@@ -457,7 +457,7 @@ const parse = (input, options) => {
   } = PLATFORM_CHARS;
 
   const globstar = opts => {
-    return `(${capture}(?:(?!${START_ANCHOR}${opts.dot ? DOTS_SLASH : DOT_LITERAL}).)*?)`;
+    return `(${capture}(?:(?!${START_ANCHOR}${opts.dot ? DOTS_SLASH : DOT_LITERAL})[\\s\\S])*?)`;
   };
 
   const nodot = opts.dot ? '' : NO_DOT;
@@ -1435,7 +1435,7 @@ parse.fastpaths = (input, options) => {
 
   const globstar = opts => {
     if (opts.noglobstar === true) return star;
-    return `(${capture}(?:(?!${START_ANCHOR}${opts.dot ? DOTS_SLASH : DOT_LITERAL}).)*?)`;
+    return `(${capture}(?:(?!${START_ANCHOR}${opts.dot ? DOTS_SLASH : DOT_LITERAL})[\\s\\S])*?)`;
   };
 
   const create = str => {
