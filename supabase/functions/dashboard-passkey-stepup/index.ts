@@ -1,8 +1,10 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
-import { createClient } from "npm:@supabase/supabase-js@2.116.0";
+import { createClient } from "npm:@supabase/supabase-js@2.119.2";
+import { readBoundedText, RequestBodyTooLargeError } from "../_shared/requestBody.ts";
 
 const PASSWORD_STAGE_WINDOW_MS = 5 * 60 * 1000;
 const PASSKEY_ASSURANCE_MS = 8 * 60 * 60 * 1000;
+const REQUEST_BODY_MAX_BYTES = 16 * 1024;
 
 const allowedOrigins = new Set([
   "https://spacecallapp.store",
@@ -101,12 +103,12 @@ function latestPasskeyUse(data: unknown): string | null {
   return latest > 0 ? new Date(latest).toISOString() : null;
 }
 
-function hasRecentPasswordAmr(claims: Record<string, unknown>, now: number) {
+function hasRecentPrimaryAmr(claims: Record<string, unknown>, now: number) {
   const amr = Array.isArray(claims.amr) ? claims.amr : [];
   return amr.some((entry) => {
     if (!entry || typeof entry !== "object") return false;
     const item = entry as Record<string, unknown>;
-    if (item.method !== "password") return false;
+    if (item.method !== "password" && item.method !== "recovery") return false;
     const timestamp =
       typeof item.timestamp === "number"
         ? item.timestamp * 1000
@@ -117,9 +119,57 @@ function hasRecentPasswordAmr(claims: Record<string, unknown>, now: number) {
   });
 }
 
+function hasFreshTotpAmr(claims: Record<string, unknown>, now: number) {
+  const amr = Array.isArray(claims.amr) ? claims.amr : [];
+  return amr.some((entry) => {
+    if (!entry || typeof entry !== "object") return false;
+    const item = entry as Record<string, unknown>;
+    if (item.method !== "totp") return false;
+    const timestamp =
+      typeof item.timestamp === "number"
+        ? item.timestamp * 1000
+        : typeof item.timestamp === "string"
+          ? Number(item.timestamp) * 1000
+          : Number.NaN;
+    return (
+      Number.isFinite(timestamp) &&
+      now - timestamp >= 0 &&
+      now - timestamp <= PASSWORD_STAGE_WINDOW_MS
+    );
+  });
+}
+
+function hasFreshPasskeyAmr(
+  claims: Record<string, unknown>,
+  ticketCreatedMs: number,
+  now: number,
+) {
+  const amr = Array.isArray(claims.amr) ? claims.amr : [];
+  return amr.some((entry) => {
+    if (!entry || typeof entry !== "object") return false;
+    const item = entry as Record<string, unknown>;
+    if (item.method !== "passkey") return false;
+    const timestamp = typeof item.timestamp === "number" || typeof item.timestamp === "string"
+      ? Number(item.timestamp) * 1000
+      : Number.NaN;
+
+    return (
+      Number.isSafeInteger(timestamp) &&
+      // Auth records AMR timestamps in seconds, while tickets preserve milliseconds.
+      timestamp >= Math.floor(ticketCreatedMs / 1000) * 1000 &&
+      now - timestamp >= 0 &&
+      now - timestamp <= PASSWORD_STAGE_WINDOW_MS
+    );
+  });
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors(req) });
   if (req.method !== "POST") return json(req, { error: "method_not_allowed" }, 405);
+  const origin = req.headers.get("origin");
+  if (origin !== null && !originAllowed(origin)) {
+    return json(req, { error: "origin_not_allowed" }, 403);
+  }
 
   const url = Deno.env.get("SUPABASE_URL");
   const serviceRole = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
@@ -167,15 +217,99 @@ Deno.serve(async (req) => {
     action?: unknown;
     ticketId?: unknown;
     passkeyAccessToken?: unknown;
+    passkeyId?: unknown;
   };
   try {
-    body = await req.json();
-  } catch {
+    const parsed = JSON.parse(await readBoundedText(req, REQUEST_BODY_MAX_BYTES));
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return json(req, { error: "invalid_json" }, 400);
+    }
+    body = parsed;
+  } catch (error) {
+    if (error instanceof RequestBodyTooLargeError) {
+      return json(req, { error: "payload_too_large" }, 413);
+    }
     return json(req, { error: "invalid_json" }, 400);
   }
 
   const action = typeof body.action === "string" ? body.action : "";
   const now = Date.now();
+
+  if (action === "begin" || action === "complete") {
+    // Supabase requires AAL2 for passkey management once native MFA is enrolled.
+    const { data: factors, error: factorsError } = await admin.auth.admin.mfa.listFactors({
+      userId: mainUser.id,
+    });
+    if (factorsError) return json(req, { error: "authorization_unavailable" }, 503);
+    if (!factors?.factors.some((factor) => factor.status === "verified")) {
+      return json(req, { error: "verified_mfa_required" }, 403);
+    }
+  }
+
+  if (action === "sensitive-status") {
+    const ready = claims.aal === "aal2" && hasFreshTotpAmr(claims, now);
+    return json(req, { ok: true, ready, method: ready ? "totp" : null });
+  }
+
+  if (action === "delete") {
+    const passkeyId = typeof body.passkeyId === "string" ? body.passkeyId : "";
+    if (!uuidLike(passkeyId)) {
+      return json(req, { error: "invalid_passkey_id" }, 400);
+    }
+    if (claims.aal !== "aal2" || !hasFreshTotpAmr(claims, now)) {
+      return json(req, { error: "fresh_totp_required" }, 403);
+    }
+
+    const { data: passkeys, error: passkeyListError } =
+      await admin.auth.admin.passkey.listPasskeys({ userId: mainUser.id });
+    if (passkeyListError) {
+      return json(req, { error: "passkey_lookup_failed" }, 503);
+    }
+
+    const root =
+      passkeys && typeof passkeys === "object"
+        ? (passkeys as unknown as Record<string, unknown>)
+        : {};
+    const items = Array.isArray(passkeys)
+      ? passkeys
+      : Array.isArray(root.passkeys)
+        ? root.passkeys
+        : Array.isArray(root.data)
+          ? root.data
+          : [];
+    const ownsPasskey = items.some(
+      (item) =>
+        item &&
+        typeof item === "object" &&
+        (item as Record<string, unknown>).id === passkeyId,
+    );
+    if (!ownsPasskey) {
+      return json(req, { error: "passkey_not_found" }, 404);
+    }
+
+    const { error: deleteError } = await admin.auth.admin.passkey.deletePasskey({
+      userId: mainUser.id,
+      passkeyId,
+    });
+    if (deleteError) {
+      return json(req, { error: "passkey_delete_failed" }, 503);
+    }
+
+    const userAgent = (req.headers.get("user-agent") ?? "").slice(0, 500);
+    await admin.from("dashboard_security_events").insert({
+      user_id: mainUser.id,
+      session_id: sessionId,
+      event_type: "passkey_deleted",
+      user_agent: userAgent || null,
+      metadata: {
+        source: "dashboard-passkey-stepup",
+        fresh_second_factor: "totp",
+        passkey_id: passkeyId,
+      },
+    });
+
+    return json(req, { ok: true });
+  }
 
   if (action === "status") {
     const { data: assurance, error: assuranceError } = await admin
@@ -191,8 +325,8 @@ Deno.serve(async (req) => {
   }
 
   if (action === "begin") {
-    if (!hasRecentPasswordAmr(claims, now)) {
-      return json(req, { error: "recent_password_required" }, 403);
+    if (!hasRecentPrimaryAmr(claims, now)) {
+      return json(req, { error: "recent_primary_auth_required" }, 403);
     }
 
     const { data: passkeys, error: passkeyError } =
@@ -273,7 +407,12 @@ Deno.serve(async (req) => {
     }
 
     const ticketExpiry = new Date(ticket.expires_at).getTime();
-    if (!Number.isFinite(ticketExpiry) || ticketExpiry <= now) {
+    const ticketCreatedMs = new Date(ticket.created_at).getTime();
+    if (
+      !Number.isFinite(ticketExpiry) ||
+      !Number.isFinite(ticketCreatedMs) ||
+      ticketExpiry <= now
+    ) {
       return json(req, { error: "ticket_expired" }, 403);
     }
 
@@ -285,6 +424,17 @@ Deno.serve(async (req) => {
       return json(req, { error: "passkey_identity_mismatch" }, 403);
     }
 
+    const passkeyClaims = decodeJwtPayload(passkeyAccessToken);
+    if (
+      !passkeyClaims ||
+      passkeyClaims.sub !== mainUser.id ||
+      !uuidLike(passkeyClaims.session_id) ||
+      passkeyClaims.session_id === sessionId ||
+      !hasFreshPasskeyAmr(passkeyClaims, ticketCreatedMs, now)
+    ) {
+      return json(req, { error: "fresh_passkey_token_required" }, 403);
+    }
+
     const { data: passkeys, error: passkeyError } =
       await admin.auth.admin.passkey.listPasskeys({ userId: mainUser.id });
     if (passkeyError) return json(req, { error: "passkey_lookup_failed" }, 503);
@@ -294,11 +444,11 @@ Deno.serve(async (req) => {
     const baselineMs = ticket.baseline_last_used_at
       ? new Date(ticket.baseline_last_used_at).getTime()
       : 0;
-    const ticketCreatedMs = new Date(ticket.created_at).getTime();
 
     if (
       !latestUsedMs ||
       latestUsedMs <= Math.max(baselineMs || 0, ticketCreatedMs - 1500) ||
+      latestUsedMs > now ||
       now - latestUsedMs > PASSWORD_STAGE_WINDOW_MS
     ) {
       return json(req, { error: "fresh_passkey_required" }, 403);

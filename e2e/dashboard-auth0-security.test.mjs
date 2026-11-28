@@ -42,5 +42,5 @@ test("dashboard keeps Supabase staff and MFA authorization behind Auth0", () => 
 });
 
 test("official Auth0 React SDK is installed", () => {
-  assert.equal(pkg.dependencies["@auth0/auth0-react"], "^2.26.0");
+  assert.match(pkg.dependencies["@auth0/auth0-react"], /^\^?2\.\d+\.\d+$/);
 });

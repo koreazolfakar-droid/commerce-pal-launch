@@ -31,6 +31,9 @@ test("dashboard access requires the current user's live session for either secon
     await db.exec(
       await migration("20261127070355_enforce_dashboard_sessions_and_order_ownership.sql"),
     );
+    await db.exec(
+      await migration("20261128170027_enforce_live_dashboard_sessions_in_production.sql"),
+    );
     const user = "10000000-0000-4000-8000-000000000001";
     const session = "20000000-0000-4000-8000-000000000002";
     await db.query("insert into auth.users values ($1)", [user]);

@@ -41,11 +41,13 @@ test("passkey proof uses an isolated non-persistent auth client", () => {
   assert.match(catalog, /verifier\.auth\.signOut\(\{ scope: "local" \}\)/);
 });
 
-test("server only begins passkey step-up after a recent password authentication", () => {
+test("server starts passkey step-up after recent password authentication or account recovery", () => {
   assert.match(edge, /PASSWORD_STAGE_WINDOW_MS = 5 \* 60 \* 1000/);
-  assert.match(edge, /hasRecentPasswordAmr\(claims, now\)/);
-  assert.match(edge, /item\.method !== "password"/);
+  assert.match(edge, /hasRecentPrimaryAmr\(claims, now\)/);
+  assert.match(edge, /item\.method !== "password" && item\.method !== "recovery"/);
   assert.match(edge, /roleRow\?\.role !== "admin"/);
+  assert.match(edge, /admin\.auth\.admin\.mfa\.listFactors/);
+  assert.match(edge, /factor\.status === "verified"/);
   assert.match(edge, /baselineLastUsedAt = latestPasskeyUse\(passkeys\)/);
   assert.match(edge, /dashboard_passkey_stepup_tickets/);
 });
@@ -53,6 +55,10 @@ test("server only begins passkey step-up after a recent password authentication"
 test("server completion binds fresh passkey proof to the original password session", () => {
   assert.match(edge, /ticket\.password_session_id !== sessionId/);
   assert.match(edge, /passkeyUser\.id !== mainUser\.id/);
+  assert.match(edge, /passkeyClaims\.sub !== mainUser\.id/);
+  assert.match(edge, /passkeyClaims\.session_id === sessionId/);
+  assert.match(edge, /method !== "passkey"/);
+  assert.match(edge, /timestamp >= Math\.floor\(ticketCreatedMs \/ 1000\) \* 1000/);
   assert.match(edge, /latestUsedMs <= Math\.max\(baselineMs \|\| 0, ticketCreatedMs - 1500\)/);
   assert.match(edge, /\.is\("consumed_at", null\)/);
   assert.match(edge, /dashboard_passkey_session_assurance/);
