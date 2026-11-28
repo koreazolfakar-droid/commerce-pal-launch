@@ -20,7 +20,8 @@ test("dashboard Supabase client opts in to passkey support", () => {
 
 test("installed supabase-js version supports passkeys", () => {
   const version = String(pkg.dependencies?.["@supabase/supabase-js"] ?? "");
-  assert.match(version, /2\.116\.0/);
+  const parts = /^\^?2\.(\d+)\.\d+$/.exec(version);
+  assert.ok(parts && Number(parts[1]) >= 116, `Unsupported Supabase SDK: ${version}`);
 });
 
 
