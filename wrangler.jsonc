@@ -13,6 +13,6 @@
     { "pattern": "app.spacecallapp.store", "custom_domain": true }
   ],
   "observability": {
-    "enabled": false
+    "enabled": true
   }
 }
