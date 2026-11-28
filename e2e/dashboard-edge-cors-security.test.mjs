@@ -18,9 +18,13 @@ test("dashboard auth throttle parses bounded streamed JSON bodies", () => {
   assert.doesNotMatch(throttle, /await req\.json\(\)/);
 });
 
-test("dashboard password update keeps JSON request parsing intact", () => {
-  assert.match(password, /await req\.json\(\)/);
-  assert.doesNotMatch(password, /req\.json\(req/);
+test("dashboard password update bounds streamed JSON and rejects foreign origins", () => {
+  assert.match(password, /JSON\.parse\(await readBoundedText\(req, 4096\)\)/);
+  assert.match(password, /RequestBodyTooLargeError/);
+  assert.match(password, /request_too_large/);
+  assert.doesNotMatch(password, /await req\.json\(\)/);
+  assert.match(password, /if \(origin && !originAllowed\(origin\)\)/);
+  assert.match(password, /Array\.isArray\(parsed\)/);
 });
 
 test("edge JWT modes are explicit so deploy defaults cannot break browser flows", () => {
