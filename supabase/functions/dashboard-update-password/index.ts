@@ -1,5 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.116.0";
+import { readBoundedText, RequestBodyTooLargeError } from "../_shared/requestBody.ts";
 
 const HIBP_RANGE_URL = "https://api.pwnedpasswords.com/range/";
 const HIBP_TIMEOUT_MS = 8_000;
@@ -98,6 +99,7 @@ async function isPasswordCompromised(password: string) {
       headers: {
         Accept: "text/plain",
         "Add-Padding": "true",
+        "User-Agent": "SpaceCall-PasswordSecurity",
       },
       cache: "no-store",
       redirect: "error",
@@ -125,6 +127,8 @@ async function isPasswordCompromised(password: string) {
 }
 
 Deno.serve(async (req) => {
+  const origin = req.headers.get("origin")?.trim();
+  if (origin && !originAllowed(origin)) return json(req, { error: "origin_not_allowed" }, 403);
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors(req) });
   if (req.method !== "POST") return json(req, { error: "method_not_allowed" }, 405);
 
@@ -142,8 +146,13 @@ Deno.serve(async (req) => {
 
   let body: { password?: unknown };
   try {
-    body = await req.json();
-  } catch {
+    const parsed: unknown = JSON.parse(await readBoundedText(req, 4096));
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return json(req, { error: "invalid_json" }, 400);
+    }
+    body = parsed as typeof body;
+  } catch (error) {
+    if (error instanceof RequestBodyTooLargeError) return json(req, { error: "request_too_large" }, 413);
     return json(req, { error: "invalid_json" }, 400);
   }
 
