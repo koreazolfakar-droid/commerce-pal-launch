@@ -248,6 +248,8 @@ try {
       "--yes",
       "deno@2.9.6",
       "run",
+      // Resolve the Edge Function's pinned imports independently of Bun's frontend SDK.
+      "--node-modules-dir=none",
       "--no-lock",
       "--allow-env",
       "--allow-net",
