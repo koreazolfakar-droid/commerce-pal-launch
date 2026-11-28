@@ -61,3 +61,18 @@ test("security backport provenance is explicit and fork version differs from vul
   assert.equal(metadata.version, "4.0.8-spacecall.1");
   assert.match(metadata.description, /CVE-2026-112366/);
 });
+
+test("CVE-2026-138148: globstar matches all filename line terminators", () => {
+  for (const separator of ["\n", "\r", "\u2028", "\u2029"]) {
+    for (const fastpaths of [true, false]) {
+      const opts = { fastpaths };
+      const input = "private/a" + separator + "b/secret.txt";
+      assert.equal(patched.isMatch(input, "**", opts), true);
+      assert.equal(patched.isMatch(input, "private/**", opts), true);
+      assert.equal(patched.isMatch(input, "**/*.txt", opts), true);
+      assert.equal(patched.isMatch(input, "**/*.js", opts), false);
+      assert.equal(patched.isMatch("private/.hidden/secret.txt", "**/*.txt", opts), false);
+      assert.equal(patched.isMatch("private/.hidden/secret.txt", "**/*.txt", { ...opts, dot: true }), true);
+    }
+  }
+});
