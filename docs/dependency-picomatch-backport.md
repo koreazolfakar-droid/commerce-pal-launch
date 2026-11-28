@@ -33,3 +33,7 @@ Track [issue #518](https://github.com/koreazolfakar-droid/commerce-pal-launch/is
 4. Do not assume a higher version or an empty `bun audit` output alone proves safety.
 
 The vendor content retains its upstream MIT LICENSE. No production credentials, login records or user data are changed by this dependency patch.
+
+## 2026-11-28: CVE-2026-138148 follow-up
+
+The new advisory (https://osv.dev/vulnerability/CVE-2026-138148) concerns globstar matching of line terminators. The local candidate changes both parser globstar paths to match any code unit while retaining the existing dotfile lookahead and caller flags. No version or lockfile change, and the earlier ReDoS mitigation remains intact. This is a local candidate, not a claim of an official upstream fix. The regression suite must cover all four ECMAScript line terminators, both parser modes and ordinary exclusions; all CI gates must pass before merge. Assess actual production exposure separately; the advisory alone does not prove a storefront data leak.
