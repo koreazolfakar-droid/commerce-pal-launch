@@ -287,6 +287,11 @@ Deno.serve(async (req) => {
       return json(req, { error: "passkey_not_found" }, 404);
     }
 
+    // The upstream lookup can outlast the fresh-MFA window. Recheck at mutation time.
+    if (!hasFreshTotpAmr(claims, Date.now())) {
+      return json(req, { error: "fresh_totp_required" }, 403);
+    }
+
     const { error: deleteError } = await admin.auth.admin.passkey.deletePasskey({
       userId: mainUser.id,
       passkeyId,
@@ -454,11 +459,23 @@ Deno.serve(async (req) => {
       return json(req, { error: "fresh_passkey_required" }, 403);
     }
 
-    const consumedAt = new Date(now).toISOString();
+    // Use the current time, not the request-start time, after remote lookups.
+    const consumeNow = Date.now();
+    if (ticketExpiry <= consumeNow) {
+      return json(req, { error: "ticket_expired" }, 403);
+    }
+    if (!hasFreshPasskeyAmr(passkeyClaims, ticketCreatedMs, consumeNow) ||
+      consumeNow - latestUsedMs > PASSWORD_STAGE_WINDOW_MS) {
+      return json(req, { error: "fresh_passkey_required" }, 403);
+    }
+    const consumedAt = new Date(consumeNow).toISOString();
     const { data: consumed, error: consumeError } = await admin
       .from("dashboard_passkey_stepup_tickets")
       .update({ consumed_at: consumedAt })
       .eq("id", ticket.id)
+      .eq("user_id", mainUser.id)
+      .eq("password_session_id", sessionId)
+      .gt("expires_at", consumedAt)
       .is("consumed_at", null)
       .select("id")
       .maybeSingle();
@@ -466,7 +483,7 @@ Deno.serve(async (req) => {
     if (consumeError) return json(req, { error: "stepup_unavailable" }, 503);
     if (!consumed?.id) return json(req, { error: "ticket_already_used" }, 409);
 
-    const assuranceExpiresAt = new Date(now + PASSKEY_ASSURANCE_MS).toISOString();
+    const assuranceExpiresAt = new Date(consumeNow + PASSKEY_ASSURANCE_MS).toISOString();
     const { error: assuranceError } = await admin
       .from("dashboard_passkey_session_assurance")
       .upsert(
