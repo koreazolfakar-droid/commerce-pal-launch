@@ -57,6 +57,7 @@ export function SupportThread({ customerId, viewerId, sender, ar, product, onCle
   const [quickRepliesOpen, setQuickRepliesOpen] = useState(false);
   const [historySearchOpen, setHistorySearchOpen] = useState(false);
   const [historyTerm, setHistoryTerm] = useState("");
+  const [archiveSearchTerm, setArchiveSearchTerm] = useState("");
   const [newIncoming, setNewIncoming] = useState(0);
   const [notifications, setNotifications] = useState(false);
   const [notificationStatus, setNotificationStatus] = useState("");
@@ -118,7 +119,27 @@ export function SupportThread({ customerId, viewerId, sender, ar, product, onCle
     const readAt = Date.parse(signals.readAt), messageAt = Date.parse(message.created_at);
     return messageAt < readAt || (messageAt === readAt && message.id === signals.readId);
   }
-  const visibleMessages = historySearchOpen && historyTerm.trim()
+  const {data: archiveResults, isFetching: archiveLoading, isError: archiveError} = useQuery({
+    queryKey: ["support-archive-search", viewerId, sender, customerId, archiveSearchTerm],
+    enabled: historySearchOpen && archiveSearchTerm.length >= 2 && archiveSearchTerm === historyTerm.trim(),
+    gcTime: 0, retry: false,
+    queryFn: async ({signal}) => {
+      const found: SupportMessage[] = [];
+      let truncated = false;
+      // Explicit bounded historical search using the existing authorized encrypted RPC.
+      for (let index = 0; index < 10; index++) {
+        if (signal.aborted) throw new Error("Search canceled");
+        const batch = await loadSupportMessages(customerId, index);
+        const needle = archiveSearchTerm.toLocaleLowerCase();
+        found.unshift(...batch.filter(message => [message.body, message.product_context?.title, message.product_context?.title_ar].join(" ").toLocaleLowerCase().includes(needle)));
+        if (batch.length < SUPPORT_PAGE_SIZE) break;
+        if (index === 9) truncated = true;
+      }
+      return {messages: [...new Map(found.map(message => [message.id,message])).values()], truncated};
+    },
+  });
+  const archiveActive = historySearchOpen && archiveSearchTerm.length >= 2 && archiveSearchTerm === historyTerm.trim();
+  const visibleMessages = archiveActive && archiveResults ? archiveResults.messages : historySearchOpen && historyTerm.trim()
     ? messages.filter(message => [message.body, message.product_context?.title, message.product_context?.title_ar].join(" ").toLocaleLowerCase().includes(historyTerm.trim().toLocaleLowerCase()))
     : messages;
   // Only notify for new incoming messages, never initial history or our own sends.
@@ -164,7 +185,7 @@ export function SupportThread({ customerId, viewerId, sender, ar, product, onCle
   }, [draft]);
   function latest() {
     setNewIncoming(0);
-    setHistorySearchOpen(false); setHistoryTerm("");
+    setHistorySearchOpen(false); setHistoryTerm(""); setArchiveSearchTerm("");
     stickToEnd.current = true;
     setNearBottom(true);
     if (page !== 0) setPage(0);
@@ -227,7 +248,7 @@ export function SupportThread({ customerId, viewerId, sender, ar, product, onCle
       <button type="button" aria-pressed={notifications} aria-label={ar ? "إشعارات المحادثة" : "Conversation notifications"} onClick={() => { if (notifications) { setNotifications(false); setNotificationStatus(ar ? "الإشعارات متوقفة." : "Notifications off."); } else void enableNotifications(); }} className={"grid size-9 shrink-0 place-items-center rounded-lg hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring " + (notifications ? "text-primary" : "")}><Bell className="size-4" aria-hidden="true"/></button>
     </div>
     {notificationStatus && <p role="status" className="bg-muted/40 px-3 py-1 text-xs text-muted-foreground">{notificationStatus}</p>}
-    {historySearchOpen && <div className="shrink-0 space-y-1 border-b border-border bg-card p-2"><div className="flex gap-2"><input autoFocus value={historyTerm} onChange={event => setHistoryTerm(event.target.value)} maxLength={100} placeholder={ar ? "ابحث في هذه الصفحة…" : "Search this page…"} aria-label={ar ? "البحث في صفحة الرسائل" : "Search this message page"} className="min-h-10 min-w-0 flex-1 rounded-lg border border-input bg-background px-3 text-sm"/><button type="button" aria-label={ar ? "إغلاق البحث" : "Close search"} onClick={() => { setHistorySearchOpen(false); setHistoryTerm(""); }} className="grid size-10 place-items-center rounded-lg hover:bg-muted"><X className="size-4"/></button></div><p role="status" className="text-xs text-muted-foreground">{ar ? "النتائج في الصفحة الحالية:" : "Results on this page:"} {visibleMessages.length} · {ar ? "استخدم الرسائل الأقدم للبحث في صفحات أخرى." : "Use older messages to search other pages."}</p></div>}
+    {historySearchOpen && <div className="shrink-0 space-y-1 border-b border-border bg-card p-2"><div className="flex gap-2"><input autoFocus value={historyTerm} onChange={event => { setHistoryTerm(event.target.value); setArchiveSearchTerm(""); }} maxLength={100} placeholder={ar ? "ابحث في هذه الصفحة…" : "Search this page…"} aria-label={ar ? "البحث في صفحة الرسائل" : "Search this message page"} className="min-h-10 min-w-0 flex-1 rounded-lg border border-input bg-background px-3 text-sm"/><button type="button" aria-label={ar ? "إغلاق البحث" : "Close search"} onClick={() => { setHistorySearchOpen(false); setHistoryTerm(""); setArchiveSearchTerm(""); }} className="grid size-10 place-items-center rounded-lg hover:bg-muted"><X className="size-4"/></button></div><button type="button" disabled={historyTerm.trim().length < 2 || archiveLoading} onClick={() => setArchiveSearchTerm(historyTerm.trim())} className="min-h-10 rounded-lg border border-border px-3 text-xs font-medium text-primary disabled:opacity-50">{ar ? "ابحث في آخر 500 رسالة" : "Search last 500 messages"}</button>{archiveLoading && <p role="status" className="text-xs text-muted-foreground">{ar ? "جارٍ البحث في السجل…" : "Searching history…"}</p>}{archiveError && archiveActive && <p role="alert" className="text-xs text-destructive">{ar ? "تعذر البحث في السجل." : "History search failed."}</p>}<p role="status" className="text-xs text-muted-foreground">{archiveActive && archiveResults ? (ar ? "نتائج البحث في السجل:" : "History matches:") : (ar ? "النتائج في الصفحة الحالية:" : "Results on this page:")} {visibleMessages.length} · {ar ? "استخدم الرسائل الأقدم للبحث في صفحات أخرى." : "Use older messages to search other pages."}</p></div>}
     <div className="relative flex min-h-0 flex-1 flex-col">
       <div ref={scroller} role="log" aria-label={ar ? "المحادثة" : "Conversation"} onScroll={event => {
         const node = event.currentTarget;
