@@ -94,3 +94,25 @@ test("catalog search is debounced and never offers results from a previous searc
   assert.equal((thread.match(/submittedTerm === term\.trim\(\) && term\.trim\(\)\.length >= 2 && !catalogLoading && catalog\?\.products/g) || []).length, 2);
   assert.equal((thread.match(/e\.preventDefault\(\); setSubmittedTerm\(term\.trim\(\)\)/g) || []).length, 2);
 });
+
+
+test("support search and quote keep content inside the authenticated thread", async () => {
+  const thread = await read("src/components/support/SupportThread.tsx");
+  assert.match(thread, /messages\.filter\(message => \[message\.body/);
+  assert.match(thread, /visibleMessages\.map/);
+  assert.match(thread, /support-reply-quote/);
+  assert.match(thread, /quote\.length \+ current\.length <= messageLimit/);
+  assert.match(thread, /setDraft\(current => quote\.length/);
+  assert.doesNotMatch(thread, /dangerouslySetInnerHTML/);
+});
+test("notification and feedback actions are explicit and private", async () => {
+  const thread = await read("src/components/support/SupportThread.tsx");
+  assert.match(thread, /if \(!previous \|\| previous === lastMessage\) return/);
+  assert.match(thread, /filter\(message => message\.sender !== sender\)/);
+  assert.match(thread, /Notification\.requestPermission\(\)/);
+  assert.match(thread, /notifications && document\.hidden/);
+  assert.match(thread, /new Notification\("Space Call", \{ body: ar \?/);
+  assert.doesNotMatch(thread, /new Notification\([^\n]*message\.body/);
+  assert.match(thread, /Add rating to message/);
+  assert.match(thread, /insertText\(\(ar \? "تقييمي لخدمة الدعم/);
+});
