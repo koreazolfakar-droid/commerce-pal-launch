@@ -1,4 +1,3 @@
-import { AskProductButton } from "@/components/support/AskProductButton";
 import {
   discountPercent,
   formatPrice,
@@ -216,7 +215,6 @@ export const ProductCard = memo(function ProductCard({
           </Button>
         </div>
       </div>
-      <AskProductButton product={product} variant={selectedVariant ?? undefined} compact />
     </article>
   );
 });

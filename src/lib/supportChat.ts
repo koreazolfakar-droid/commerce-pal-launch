@@ -70,3 +70,25 @@ export async function sendSupportOrderStatus(customerId: string, orderNumber: st
   const { error } = await looseSupabase.rpc("send_store_support_order_status", { p_customer_id: customerId, p_order_number: number, p_ar: ar });
   if (error) throw new Error(error.message);
 }
+
+/** The selected order reference is message text, not an authorization claim.
+ * The existing product RPC derives the catalog snapshot on the server.
+ * Archived catalog entries can still be discussed using the encrypted text RPC.
+ */
+export function purchasedInquiryPrefix(title: string, variant: string, orderNumber: string, ar: boolean): string {
+  const label = [title.slice(0, 250), /^default( title)?$/i.test(variant) ? "" : variant.slice(0, 100)].filter(Boolean).join(" · ");
+  return (ar ? "استفسار عن: " : "Inquiry about: ") + label + "\n" + (ar ? "رقم الطلب: " : "Order reference: ") + orderNumber.slice(0, 64) + "\n\n";
+}
+
+export async function sendSupportPurchasedInquiry(customerId: string, message: string, productId: string, variantId: string): Promise<void> {
+  const body = message.trim();
+  if (!body || body.length > SUPPORT_MAX_LENGTH) throw new Error("Invalid message length.");
+  if (productId) {
+    const { error } = await looseSupabase.rpc("send_store_support_product", { p_customer_id: customerId, p_sender: "customer", p_body: body, p_product_id: productId, p_variant_id: variantId || null });
+    if (!error) return;
+    // Only the explicit unavailable-product rejection is safe to retry as text.
+    // Never retry an ambiguous network or authorization failure as a new message.
+    if (error.code !== "22023" || !error.message.includes("Product or variant unavailable")) throw new Error(error.message);
+  }
+  await sendSupportMessage(customerId, "customer", body);
+}

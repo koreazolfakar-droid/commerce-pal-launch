@@ -16,11 +16,20 @@ test("product snapshots are server-derived, encrypted and protected by existing 
   assert.match(sql, /read_store_support_messages_impl\(p_customer_id, p_offset\)/);
   assert.match(sql, /revoke all on function public\.send_store_support_product\(uuid,text,text,uuid,uuid\) from public, anon/);
 });
-test("product actions carry selected variant, draft chips do not send, and both thread views render cards", async () => {
+test("product selection stays inside chat, draft chips do not send, and both thread views render cards", async () => {
   const [route, card, compact, launcher, thread, api, inbox] = await Promise.all(["src/routes/product.$handle.tsx", "src/components/ProductCard.tsx", "src/components/CompactProductCard.tsx", "src/components/support/SupportChatLauncher.tsx", "src/components/support/SupportThread.tsx", "src/lib/supportChat.ts", "src/dashboard/pages/SupportMessagesPage.tsx"].map(read));
-  assert.match(route, /<AskProductButton product=\{product\} variant=\{selectedVariant/);
-  assert.match(card, /<AskProductButton/);
-  assert.equal((compact.match(/<AskProductButton/g) || []).length, 3);
+  for (const source of [route, card, compact]) assert.doesNotMatch(source, /AskProductButton/);
+  assert.match(thread, /support-purchased-toggle/);
+  assert.match(thread, /support-catalog-toggle/);
+  assert.match(thread, /sendSupportPurchasedInquiry\(customerId, purchasePrefix \+ draft, purchased\.item\.productId, purchased\.item\.variantId\)/);
+  const picker = await read("src/components/support/SupportPurchasedPicker.tsx");
+  assert.match(picker, /loadMyOrders\(100\)/);
+  assert.match(picker, /loadMyOrderItems\(order!\.orderId\)/);
+  assert.match(picker, /\["support-my-order-items", viewerId, order\?\.orderId\]/);
+  assert.match(picker, /onClick=\{\(\) => onSelect\(/);
+  assert.match(api, /error\.code !== "22023"/);
+  const orderApi = await read("supabase/functions/customer-orders/index.ts");
+  assert.match(orderApi, /\.eq\("customer_user_id", user\.id\)/);
   const [provider, button, layout] = await Promise.all(["src/components/support/SupportChatContext.tsx", "src/components/support/AskProductButton.tsx", "src/components/StoreLayout.tsx"].map(read));
   assert.match(provider, /askProduct: value => \{ setProduct\(value\); setOpen\(true\); \}/);
   assert.match(button, /disabled=\{!chat\?\.ready\}/);

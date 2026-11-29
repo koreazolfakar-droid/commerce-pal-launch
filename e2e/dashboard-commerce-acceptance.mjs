@@ -599,32 +599,42 @@ try {
   const productPageResponse = await chatPage.goto("http://localhost:5173/product/" + encodeURIComponent(handle));
   assert.equal(productPageResponse?.status(), 200, "Local product detail SSR must resolve the isolated catalog fixture");
   await chatPage.getByRole("heading", { name: publicFixture.title, exact: true }).first().waitFor({ timeout: 30000 });
-  // The product CTA is disabled until the shared chat state is hydrated.
-  const productAsk = chatPage.getByRole("button", { name: "Ask about this product", exact: true });
-  await productAsk.click({ timeout: 30000 });
+  assert.equal(await chatPage.getByTestId("ask-product-button").count(), 0, "Product inquiry CTA must not appear outside chat");
+  // The isolated checkout server does not serve the customer-orders edge function.
+  // Supply only the buyer's real local database order fixture at that read boundary.
+  // The existing product-context RPC and both chat views still use the live local DB.
+  const boughtRows = data(await admin.from("store_order_items").select("*").eq("order_id", orderId), "purchased fixture items");
+  const bought = boughtRows.find(item => item.product_id === productId && item.variant_id === variantId);
+  assert.ok(bought, "Order contains the product variant");
+  const boughtOrder = await row("store_orders", orderId);
+  assert.equal(boughtOrder.customer_user_id, buyer.id);
+  await chatPage.route("**/functions/v1/customer-orders", async route => {
+    const request = route.request().postDataJSON();
+    if (request.action === "list") {
+      return route.fulfill({ json: { ok: true, orders: [{ ...boughtOrder, order_id: orderId }] } });
+    }
+    if (request.action === "items" && request.order_id === orderId) {
+      return route.fulfill({ json: { ok: true, items: boughtRows.map(item => ({ ...item, item_id: item.id })) } });
+    }
+    return route.fulfill({ status: 404, json: { error: "order_not_found" } });
+  });
+  await launcher.click({ timeout: 30000 });
   const dialog = chatPage.locator("#store-support-chat[open]");
-  const attached = dialog.getByTestId("support-product-draft");
-  try {
-    await dialog.waitFor({ timeout: 15000 });
-    await attached.waitFor({ timeout: 15000 });
-  } catch (error) {
-    console.error("Product inquiry UI diagnostic", {
-      url: chatPage.url(),
-      dialogOpen: await dialog.count(),
-      signInRequired: await dialog.getByRole("button", { name: /^(Sign in|تسجيل الدخول)$/ }).count(),
-      pageErrors: pageErrors.slice(-5),
-      draftCount: await chatPage.getByTestId("support-product-draft").count(),
-    });
-    throw error;
-  }
-  await attached.getByRole("button", { name: "Is it available?", exact: true }).click();
-  assert.equal(await chatPage.getByTestId("support-message-input").inputValue(), "Is it available?");
-  await chatPage.getByTestId("support-message-input").fill(prefix + " browser product inquiry");
+  await dialog.getByTestId("support-purchased-toggle").click({ timeout: 15000 });
+  await dialog.getByTestId("support-purchased-order").selectOption(orderId);
+  await dialog.getByTestId("support-purchased-item").filter({ hasText: bought.title }).first().click();
+  const attached = dialog.getByTestId("support-purchased-draft");
+  await attached.waitFor({ timeout: 15000 });
+  await attached.getByRole("button", { name: "Is it still under warranty?", exact: true }).click();
+  assert.equal(await chatPage.getByTestId("support-message-input").inputValue(), "Is it still under warranty?");
+  const inquiryText = prefix + " browser product inquiry";
+  await chatPage.getByTestId("support-message-input").fill(inquiryText);
   await chatPage.getByTestId("support-message-send").click();
-  await chatPage.getByRole("log").getByText(prefix + " browser product inquiry", { exact: true }).waitFor({ timeout: 20000 });
-  await page.getByRole("log").getByText(prefix + " browser product inquiry", { exact: true }).waitFor({ timeout: 20000 });
+  await chatPage.getByRole("log").getByText(inquiryText, { exact: false }).waitFor({ timeout: 20000 });
+  await page.getByRole("log").getByText(inquiryText, { exact: false }).waitFor({ timeout: 20000 });
   await page.getByTestId("support-current-product").getByTestId("support-product-card").first().waitFor({ timeout: 15000 });
-  const typedBrowserInquiry = data(await readProduct(customer), "browser product context").find(item => item.body === prefix + " browser product inquiry");
+  const typedBrowserInquiry = data(await readProduct(customer), "browser purchased product context").find(item => item.body.endsWith(inquiryText));
+  assert.ok(typedBrowserInquiry.body.includes(boughtOrder.public_order_number));
   assert.equal(typedBrowserInquiry.product_context.product_id, productId);
   assert.equal(typedBrowserInquiry.product_context.variant_id, variantId);
   await chatContext.close();
