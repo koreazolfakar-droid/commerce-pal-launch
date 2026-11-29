@@ -53,7 +53,7 @@ const NAVIGATION_GROUPS: { label: string; items: string[] }[] = [
   { label: "Overview", items: ["Dashboard", "Analytics"] },
   {
     label: "Sales & customers",
-    items: ["Orders", "Customers", "Sales"],
+    items: ["Orders", "Customers", "Messages", "Sales"],
   },
   {
     label: "Stock & purchasing",
@@ -76,7 +76,6 @@ const NAVIGATION_GROUPS: { label: string; items: string[] }[] = [
       "Coupons",
       "SEO",
       "Reviews",
-      "Messages",
     ],
   },
   { label: "Administration", items: ["Users", "Activity logs", "Security", "Settings"] },

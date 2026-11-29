@@ -244,7 +244,6 @@ export default function Sidebar({
                             {[
                               "/dashboard/marketing",
                               "/dashboard/coupons",
-                              "/dashboard/messages",
                               "/dashboard/reviews",
                             ].includes(item.href) ? (
                               <span className="dashboard-sidebar-status dashboard-sidebar-label ms-auto rounded px-1.5 py-0.5 text-[10px]">
