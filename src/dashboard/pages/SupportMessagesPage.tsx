@@ -62,8 +62,8 @@ function SupportInboxWorkspace({ viewerId }: { viewerId: string }) {
   const { data, isPending, isError, fetchStatus, refetch } = useQuery({
     queryKey: ["support-inbox", viewerId, page, inboxFilter, submittedSearch], queryFn: ({ signal }) => loadSupportInbox(page, inboxFilter, submittedSearch, signal),
     enabled: Boolean(viewerId) && !searchPending && !shortSearch,
-    refetchInterval: (query) => query.state.status === "error" ? SUPPORT_ERROR_REFRESH_MS : submittedSearch.length >= 2 ? 15000 : SUPPORT_INBOX_REFRESH_MS,
-    refetchIntervalInBackground: false, refetchOnWindowFocus: "always", refetchOnReconnect: "always", gcTime: 0, retry: false,
+    refetchInterval: (query) => query.state.status === "error" ? SUPPORT_ERROR_REFRESH_MS : submittedSearch.length >= 2 || (typeof document !== "undefined" && document.hidden) ? 15000 : SUPPORT_INBOX_REFRESH_MS,
+    refetchIntervalInBackground: true, refetchOnWindowFocus: "always", refetchOnReconnect: "always", gcTime: 0, retry: false,
   });
   const [enhancedAvailable, setEnhancedAvailable] = useState(false);
   useEffect(() => { if (data) setEnhancedAvailable(data.enhanced); }, [data]);
