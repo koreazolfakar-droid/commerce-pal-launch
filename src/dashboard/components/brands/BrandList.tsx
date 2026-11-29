@@ -96,13 +96,13 @@ export default function BrandList({
               type="button"
               onClick={() => onSelect(brand)}
               aria-pressed={selected}
-              className={`flex min-w-0 w-full flex-col items-start gap-2 rounded-xl p-2 text-start focus-visible:outline-2 focus-visible:outline-primary ${reorderMode ? "col-span-3 row-start-1 min-h-[140px]" : listView ? "col-span-3 row-start-2 min-h-20" : "col-span-3 row-start-2 min-h-[140px] justify-between"}`}
+              className={`flex min-w-0 w-full flex-col items-start gap-2 rounded-xl p-2 text-start focus-visible:outline-2 focus-visible:outline-primary ${reorderMode ? "col-span-3 row-start-1 min-h-[140px]" : listView ? "col-start-2 row-start-1 min-h-20" : "col-span-3 row-start-2 min-h-[140px] justify-between"}`}
             >
               <span className={"flex w-full min-w-0 gap-2 " + (listView ? "items-center" : "flex-col items-start")}>
                 <BrandMark brand={brand} className="size-11 shrink-0" />
                 <span className="w-full min-w-0 flex-1">
                   <span className="flex min-w-0 flex-wrap items-center gap-1.5">
-                    <span className="max-w-full min-w-0 break-all text-sm font-semibold text-foreground">
+                    <span className="max-w-full min-w-0 break-words [overflow-wrap:anywhere] text-sm font-semibold text-foreground">
                       {brand.name}
                     </span>
                     {brand.featured && (
@@ -140,7 +140,7 @@ export default function BrandList({
                 onClick={() => onAddProduct(brand)}
                 aria-label={t("Add product to") + " " + brand.name}
                 title={t("Add product to") + " " + brand.name}
-                className="col-span-3 row-start-3 flex min-h-11 justify-self-start items-center gap-1.5 rounded-lg border border-primary/30 px-3 text-xs font-semibold text-primary transition hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-primary"
+                className={"col-span-3 flex min-h-11 justify-self-start items-center gap-1.5 rounded-lg border border-primary/30 px-3 text-xs font-semibold text-primary transition hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-primary " + (listView ? "row-start-2 ms-2" : "row-start-3")}
               >
                 <Plus className="size-3" />
                 {t("Product")}
