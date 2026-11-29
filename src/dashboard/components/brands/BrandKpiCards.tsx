@@ -14,12 +14,12 @@ function Kpi({
 }) {
   const { t } = useLanguage();
   return (
-    <div className="rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-[0_8px_24px_rgba(33,47,82,.04)]">
+    <div className="rounded-2xl border border-border bg-card p-3.5 shadow-[0_8px_24px_rgba(33,47,82,.04)]">
       <div className="flex items-center gap-3">
         <span className={"grid size-9 shrink-0 place-items-center rounded-xl " + tone}>{icon}</span>
         <div className="min-w-0">
-          <div className="truncate text-[10px] font-semibold text-slate-400">{t(label)}</div>
-          <div className="mt-0.5 text-xl font-black tracking-[-.03em] text-[#14203a]">
+          <div className="truncate text-xs font-semibold text-muted-foreground">{t(label)}</div>
+          <div className="mt-0.5 text-xl font-black tracking-[-.03em] text-foreground">
             {value.toLocaleString()}
           </div>
         </div>
@@ -46,25 +46,25 @@ export default function BrandKpiCards({
         label={t("Total Brands")}
         value={total}
         icon={<Building2 className="size-4.5" />}
-        tone="bg-indigo-50 text-indigo-600"
+        tone="bg-indigo-500/10 text-indigo-600 dark:text-indigo-300"
       />
       <Kpi
         label={t("Active")}
         value={active}
         icon={<PackageCheck className="size-4.5" />}
-        tone="bg-emerald-50 text-emerald-600"
+        tone="bg-emerald-500/10 text-emerald-600 dark:text-emerald-300"
       />
       <Kpi
         label={t("Featured")}
         value={featured}
         icon={<Sparkles className="size-4.5" />}
-        tone="bg-violet-50 text-violet-600"
+        tone="bg-violet-500/10 text-violet-600 dark:text-violet-300"
       />
       <Kpi
         label={t("Assigned Products")}
         value={assignedProducts}
         icon={<EyeOff className="size-4.5" />}
-        tone="bg-sky-50 text-sky-600"
+        tone="bg-sky-500/10 text-sky-600 dark:text-sky-300"
       />
     </div>
   );
