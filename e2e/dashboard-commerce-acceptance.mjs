@@ -586,6 +586,8 @@ try {
   const inboxAction = (actor, action, value = null) => actor.rpc("support_inbox_action", {p_customer_id: buyer.id,p_action:action,p_value:value});
   for (const actor of [customer,anonymous]) {
     assert.ok((await inboxAction(actor,"read")).error, "Internal notes must be staff-only");
+    assert.ok((await inboxAction(actor,"mark_all_read")).error, "Read markers must be staff-only");
+    assert.ok((await inboxAction(actor,"category","vip")).error, "VIP labels must be staff-only");
     assert.ok((await actor.rpc("support_inbox_v2",{p_offset:0,p_filter:"all",p_search:""})).error);
     assert.ok((await actor.rpc("support_inbox_unread")).error);
   }
@@ -596,6 +598,10 @@ try {
   assert.ok((await searchSupportInbox("all","Acceptance Support Customer")).some(item=>item.customer_id===buyer.id));
   data(await inboxAction(staff,"pin","true"),"pin conversation");
   assert.equal((await searchSupportInbox("all"))[0].customer_id,buyer.id);
+  assert.ok((await searchSupportInbox("pinned")).some(item=>item.customer_id===buyer.id));
+  data(await inboxAction(staff,"category","vip"),"categorize VIP conversation");
+  assert.ok((await searchSupportInbox("vip")).some(item=>item.customer_id===buyer.id));
+  assert.ok((await searchSupportInbox("all","vip")).some(item=>item.customer_id===buyer.id));
   data(await inboxAction(staff,"category","order"),"categorize conversation");
   assert.equal((await searchSupportInbox("all")).find(item=>item.customer_id===buyer.id).category,"order");
   data(await inboxAction(staff,"note","Private acceptance note"),"save encrypted note");
@@ -606,10 +612,13 @@ try {
   data(await inboxAction(staff,"archive","false"),"restore conversation");
   const incoming = data(await readProduct(staff),"incoming messages for inbox marker").find(item=>item.sender==="customer");
   assert.ok(incoming?.id);
+  data(await inboxAction(staff,"mark_all_read"),"mark all read");
+  assert.equal(Number((await searchSupportInbox("all")).find(item=>item.customer_id===buyer.id).unread_count),0);
   data(await inboxAction(staff,"mark_unread"),"mark unread");
   assert.ok((await searchSupportInbox("unread")).some(item=>item.customer_id===buyer.id));
   assert.ok(Number(await rpc(staff,"support_inbox_unread"))>0);
   data(await inboxAction(staff,"pin","false"),"unpin conversation");
+  assert.ok(!(await searchSupportInbox("pinned")).some(item=>item.customer_id===buyer.id));
   data(await inboxAction(staff,"note",""),"clear note");
   const profileOrders = page.getByTestId("support-account-orders");
   const accountOrder = profileOrders.getByTestId("support-account-order").filter({ hasText: created.body.order.public_order_number });
