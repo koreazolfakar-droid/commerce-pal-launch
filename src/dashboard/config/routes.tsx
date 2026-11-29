@@ -67,6 +67,7 @@ const NAVIGATION_GROUPS: { label: string; items: string[] }[] = [
     label: "Storefront & marketing",
     items: [
       "Homepage",
+      "Deals",
       "Hero banners",
       "Navigation",
       "Media library",
@@ -522,6 +523,23 @@ const routes: DashboardRouteDefinition[] = [
       label: "Homepage",
       icon: "PanelsTopLeft",
       order: 0,
+    },
+  }),
+  staticRoute({
+    id: "deals",
+    path: "/dashboard/deals",
+    page: homepagePage,
+    render: (Page) => createElement(Page, { initialDeals: true }),
+    meta: {
+      eyebrow: "Storefront & marketing",
+      title: "Deals",
+      description: "Select products and manage homepage offers.",
+    },
+    navigation: {
+      section: "Store content",
+      label: "Deals",
+      icon: "Tags",
+      order: 1,
     },
   }),
   staticRoute({

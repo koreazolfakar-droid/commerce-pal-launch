@@ -4,7 +4,7 @@ import ts from "typescript";
 import { readFile } from "node:fs/promises";
 const source = await readFile(new URL("../src/lib/dealsSelection.ts", import.meta.url), "utf8");
 const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText;
-const { addDealProduct, moveDealProduct, dealProductStatus } = await import("data:text/javascript," + encodeURIComponent(compiled));
+const { addDealProduct, moveDealProduct, dealProductStatus, matchesDealSearch } = await import("data:text/javascript," + encodeURIComponent(compiled));
 test("manual deals add multiple items, avoid duplicates and cap at ten", () => {
   assert.deepEqual(addDealProduct(["a"], "b"), ["a", "b"]);
   assert.deepEqual(addDealProduct(["a"], "a"), ["a"]);
@@ -28,4 +28,12 @@ test("deals manager loads independently from the featured editor and Add items c
   assert.match(ui, /"Add items"/);
   assert.match(ui, /dealsSource: "manual"/);
   assert.match(ui, /!discountedOnly \|\|/);
+});
+
+test("search matches Sony regardless of case, punctuation and word order", () => {
+  const product = { name: "PlayStation 5 Pro", brand: "Sony", category: "Gaming", sku: "PS5-PRO", barcode: "123", handle: "sony-playstation-5-pro" };
+  assert.equal(matchesDealSearch(product, "SONY"), true);
+  assert.equal(matchesDealSearch(product, "pro sony"), true);
+  assert.equal(matchesDealSearch(product, "PS5-PRO"), true);
+  assert.equal(matchesDealSearch(product, "Samsung"), false);
 });

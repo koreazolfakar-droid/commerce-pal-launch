@@ -14,3 +14,9 @@ export function moveDealProduct(ids: string[], index: number, direction: -1 | 1)
   [next[index], next[target]] = [next[target]!, next[index]!];
   return next;
 }
+
+export function matchesDealSearch(product: { name: string; brand: string; category: string; sku: string; barcode: string; handle?: string }, query: string) {
+  const normalize = (text: string) => text.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  const haystack = normalize([product.name, product.brand, product.category, product.sku, product.barcode, product.handle ?? ""].join(" "));
+  return normalize(query).split(/\s+/).every((part) => haystack.includes(part));
+}

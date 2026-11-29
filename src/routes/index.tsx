@@ -612,7 +612,7 @@ function Index() {
     ? []
     : dealsConfig.manual
       ? manualDeals
-      : takeUniqueProducts(eligibleDeals, seenHomepageProductIds);
+      : takeUniqueProducts(eligibleDeals, seenHomepageProductIds, dealsConfig.count);
   const latest = takeUniqueProducts(newItems.filter(isHomepageMerchandise), seenHomepageProductIds);
 
   const sectionByKey = new Map(homeSections.map((section) => [section.section_key, section]));
@@ -694,7 +694,7 @@ function Index() {
               <SectionHeader
                 title={t("todaysDeals")}
                 subtitle={t("dealsDescription")}
-                action={dealsConfig.endDate ? <DealsCountdown endDate={dealsConfig.endDate} /> : undefined}
+                action={dealsConfig.countdown && dealsConfig.endDate ? <DealsCountdown endDate={dealsConfig.endDate} /> : undefined}
               />
               <Suspense fallback={<SectionFallback />}>
                 {dealsConfig.layout === "grid" ? (
