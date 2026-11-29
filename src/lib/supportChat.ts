@@ -7,10 +7,7 @@ export const SUPPORT_MAX_LENGTH = 2000;
 
 export async function loadSupportMessages(customerId: string, page = 0): Promise<SupportMessage[]> {
   const offset = Math.max(0, Math.floor(page)) * SUPPORT_PAGE_SIZE;
-  const { data, error } = await looseSupabase.from("store_support_messages")
-    .select("id,customer_id,sender,body,created_at").eq("customer_id", customerId)
-    .order("created_at", { ascending: false }).order("id", { ascending: false })
-    .range(offset, offset + SUPPORT_PAGE_SIZE - 1);
+  const { data, error } = await looseSupabase.rpc("read_store_support_messages", { p_customer_id: customerId, p_offset: offset });
   if (error) throw new Error(error.message);
   return ((data ?? []) as SupportMessage[]).reverse();
 }
@@ -18,7 +15,7 @@ export async function loadSupportMessages(customerId: string, page = 0): Promise
 export async function sendSupportMessage(customerId: string, sender: SupportMessage["sender"], message: string): Promise<void> {
   const body = message.trim();
   if (!body || body.length > SUPPORT_MAX_LENGTH) throw new Error("Invalid message length.");
-  const { error } = await looseSupabase.from("store_support_messages").insert({ customer_id: customerId, sender, body });
+  const { error } = await looseSupabase.rpc("send_store_support_message", { p_customer_id: customerId, p_sender: sender, p_body: body });
   if (error) throw new Error(error.message);
 }
 

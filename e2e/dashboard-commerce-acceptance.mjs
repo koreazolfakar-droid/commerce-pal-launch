@@ -182,23 +182,31 @@ try {
     mfa_enrolled_at: new Date().toISOString(),
   }, { onConflict: "user_id,role" }), "unverified support staff role");
   const chatBody = prefix + " support question";
-  const message = (customerId, sender, body) => ({ customer_id: customerId, sender, body });
-  data(await customer.from("store_support_messages").insert(message(buyer.id, "customer", chatBody)), "customer support message");
-  const ownMessages = data(await customer.from("store_support_messages").select("id,body,sender"), "read own messages");
+  const message = (customerId, sender, body) => ({ p_customer_id: customerId, p_sender: sender, p_body: body });
+  const sendChat = (actor, customerId, sender, body) => actor.rpc("send_store_support_message", message(customerId, sender, body));
+  const readChat = (actor, customerId) => actor.rpc("read_store_support_messages", { p_customer_id: customerId });
+  data(await sendChat(customer, buyer.id, "customer", chatBody), "customer support message");
+  const ownMessages = data(await readChat(customer, buyer.id), "read own messages");
   assert.equal(ownMessages.length, 1);
   assert.equal(ownMessages[0].body, chatBody);
-  assert.deepEqual(data(await secondCustomer.from("store_support_messages").select("id").eq("customer_id", buyer.id), "cross-customer isolation"), []);
-  assert.deepEqual(data(await unverified.from("store_support_messages").select("id").eq("customer_id", buyer.id), "MFA isolation"), []);
-  assert.ok((await anonymous.from("store_support_messages").select("id")).error);
+  assert.ok((await readChat(secondCustomer, buyer.id)).error);
+  assert.ok((await readChat(unverified, buyer.id)).error);
+  assert.ok((await readChat(anonymous, buyer.id)).error);
+  const stored = data(await admin.from("store_support_messages").select("id,body_ciphertext,key_version").eq("customer_id", buyer.id).single(), "raw encrypted message");
+  assert.equal(stored.key_version, 1);
+  assert.ok(typeof stored.body_ciphertext === "string" && stored.body_ciphertext.startsWith("\\x"));
+  assert.ok(!Buffer.from(stored.body_ciphertext.slice(2), "hex").includes(Buffer.from(chatBody)));
+  assert.ok((await admin.from("store_support_messages").select("body")).error, "No plaintext body column may exist");
   for (const attempt of [
-    anonymous.from("store_support_messages").insert(message(buyer.id, "customer", "Anonymous")),
-    secondCustomer.from("store_support_messages").insert(message(buyer.id, "customer", "Other customer")),
-    customer.from("store_support_messages").insert(message(buyer.id, "support", "Impersonation")),
-    unverified.from("store_support_messages").insert(message(buyer.id, "support", "Unverified staff")),
-    customer.from("store_support_messages").insert({...message(buyer.id, "customer", "Forged timestamp"), created_at: "2000-01-01T00:00:00Z"}),
-    customer.from("store_support_messages").insert(message(buyer.id, "customer", "x".repeat(2001))),
-    customer.from("store_support_messages").update({body:"Modified"}).eq("id", ownMessages[0].id),
+    sendChat(anonymous, buyer.id, "customer", "Anonymous"),
+    sendChat(secondCustomer, buyer.id, "customer", "Other customer"),
+    sendChat(customer, buyer.id, "support", "Impersonation"),
+    sendChat(unverified, buyer.id, "support", "Unverified staff"),
+    customer.from("store_support_messages").insert({customer_id: buyer.id, sender: "customer", body_ciphertext: stored.body_ciphertext, created_at: "2000-01-01T00:00:00Z"}),
+    sendChat(customer, buyer.id, "customer", "x".repeat(2001)),
+    customer.from("store_support_messages").update({body_ciphertext:stored.body_ciphertext}).eq("id", ownMessages[0].id),
     customer.from("store_support_messages").delete().eq("id", ownMessages[0].id),
+    customer.from("store_support_messages").select("body_ciphertext"),
     customer.rpc("list_store_support_inbox"),
     unverified.rpc("list_store_support_inbox"),
   ]) {
@@ -206,15 +214,17 @@ try {
   }
   const inbox = await rpc(staff, "list_store_support_inbox");
   assert.ok(inbox.some((item) => item.customer_id === buyer.id && item.body === chatBody));
-  data(await staff.from("store_support_messages").insert(message(buyer.id, "support", "Verified support reply")), "verified staff reply");
-  assert.equal(data(await customer.from("store_support_messages").select("id").eq("customer_id", buyer.id), "customer receives reply").length, 2);
+  data(await sendChat(staff, buyer.id, "support", "Verified support reply"), "verified staff reply");
+  assert.equal(data(await readChat(customer, buyer.id), "customer receives reply").length, 2);
   for (let i = 0; i < 8; i++) {
-    data(await secondCustomer.from("store_support_messages").insert(message(otherBuyer.id, "customer", "Rate test " + i)), "allowed rate-limited message");
+    data(await sendChat(secondCustomer, otherBuyer.id, "customer", "Same text for encryption test"), "allowed rate-limited message");
   }
-  assert.match((await secondCustomer.from("store_support_messages").insert(message(otherBuyer.id, "customer", "Ninth message"))).error?.message ?? "", /Too many messages/);
+  const repeated = data(await admin.from("store_support_messages").select("body_ciphertext").eq("customer_id", otherBuyer.id), "randomized ciphertext");
+  assert.equal(new Set(repeated.map((item) => item.body_ciphertext)).size, 8);
+  assert.match((await sendChat(secondCustomer, otherBuyer.id, "customer", "Ninth message")).error?.message ?? "", /Too many messages/);
   await secondCustomer.auth.signOut();
   await unverified.auth.signOut();
-  checked("real support messaging: customer isolation, verified staff replies, no spoofing, immutable timestamps, validation and rate limits");
+  checked("real encrypted support messaging: ciphertext at rest, randomized encryption, customer isolation, verified staff replies, no spoofing and rate limits");
 
 
   const product = await rpc(staff, "save_store_product_editor", base);
