@@ -635,6 +635,18 @@ try {
   assert.equal(await dialog.getByTestId("support-purchased-toggle").count(), 0);
   await toolsToggle.click();
   assert.equal(await toolsToggle.getAttribute("aria-expanded"), "true");
+  await dialog.getByTestId("support-catalog-toggle").click();
+  const searchPanel = dialog.getByTestId("support-customer-catalog");
+  await searchPanel.waitFor({timeout:15000});
+  await searchPanel.getByRole("textbox", {name:"Search catalog", exact:true}).fill("zznonexistentproduct999");
+  await searchPanel.getByText("No matching products. Try different words or filters.", {exact:true}).waitFor({timeout:30000});
+  await searchPanel.getByRole("button",{name:"Clear search",exact:true}).click();
+  await searchPanel.getByRole("textbox",{name:"Search catalog",exact:true}).fill(publicFixture.title);
+  await searchPanel.getByText(publicFixture.title,{exact:true}).first().waitFor({timeout:30000});
+  await searchPanel.getByRole("button",{name:"In stock only",exact:true}).click();
+  await searchPanel.getByText(publicFixture.title,{exact:true}).first().waitFor({timeout:15000});
+  await searchPanel.getByRole("button",{name:"Back to conversation",exact:true}).click();
+  await searchPanel.waitFor({state:"detached"});
   await dialog.getByTestId("support-purchased-toggle").click({ timeout: 15000 });
   await dialog.getByTestId("support-order-choice").filter({ hasText: "00001-00002" }).click();
   await dialog.getByText("Could not load order items", { exact: true }).waitFor({ timeout: 15000 });
