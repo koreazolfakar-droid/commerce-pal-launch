@@ -48,11 +48,37 @@ export async function sendSupportMessage(customerId: string, sender: SupportMess
   if (error) throw new Error(error.message);
 }
 
-export async function loadSupportInbox(page = 0): Promise<{ conversations: SupportConversation[]; hasMore: boolean }> {
-  const { data, error } = await looseSupabase.rpc("list_store_support_inbox", { p_offset: Math.max(0, Math.floor(page)) * SUPPORT_PAGE_SIZE });
+export type SupportInboxFilter = "all" | "needs_reply" | "unread" | "open" | "closed" | "archived" | "blocked";
+export type SupportInboxCategory = "" | "product" | "order" | "delivery" | "complaint" | "warranty" | "vip";
+export type SupportInboxRow = SupportConversation & { pinned?: boolean; archived?: boolean; category?: SupportInboxCategory; closed?: boolean; blocked?: boolean; unread_count?: number; product_inquiry?: boolean };
+export type SupportInboxPreferences = { pinned: boolean; archived: boolean; category: SupportInboxCategory; note: string };
+export async function loadSupportInbox(page = 0, filter: SupportInboxFilter = "all", search = ""): Promise<{ conversations: SupportInboxRow[]; hasMore: boolean; enhanced: boolean }> {
+  const offset = Math.max(0, Math.floor(page)) * SUPPORT_PAGE_SIZE;
+  const result = await looseSupabase.rpc("support_inbox_v2", { p_offset: offset, p_filter: filter, p_search: search.trim().slice(0,100) });
+  if (!result.error) {
+    const rows = (result.data ?? []) as SupportInboxRow[];
+    return { conversations: rows.slice(0, SUPPORT_PAGE_SIZE), hasMore: rows.length > SUPPORT_PAGE_SIZE, enhanced: true };
+  }
+  // Only fall back when the additive migration has not been applied. Never hide
+  // an authorization, query or connectivity failure behind the old endpoint.
+  if (result.error.code !== "PGRST202") throw new Error(result.error.message);
+  const { data, error } = await looseSupabase.rpc("list_store_support_inbox", { p_offset: offset });
   if (error) throw new Error(error.message);
-  const rows = (data ?? []) as SupportConversation[];
-  return { conversations: rows.slice(0, SUPPORT_PAGE_SIZE), hasMore: rows.length > SUPPORT_PAGE_SIZE };
+  const rows = (data ?? []) as SupportInboxRow[];
+  return { conversations: rows.slice(0, SUPPORT_PAGE_SIZE), hasMore: rows.length > SUPPORT_PAGE_SIZE, enhanced: false };
+}
+
+export async function supportInboxAction(customerId: string, action: "read" | "pin" | "archive" | "category" | "note" | "mark_read" | "mark_unread", value: string | null = null): Promise<SupportInboxPreferences | null> {
+  const { data, error } = await looseSupabase.rpc("support_inbox_action", { p_customer_id: customerId, p_action: action, p_value: value });
+  if (error?.code === "PGRST202") return null;
+  if (error) throw new Error(error.message);
+  return data as SupportInboxPreferences;
+}
+export async function loadSupportUnreadCount(): Promise<number | null> {
+  const { data, error } = await looseSupabase.rpc("support_inbox_unread");
+  if (error?.code === "PGRST202") return null;
+  if (error) throw new Error(error.message);
+  return Math.max(0, Number(data) || 0);
 }
 
 export type SupportCustomerProfile = { customer_id: string; full_name: string; phone: string; email: string; phone_verified: boolean; google_account: boolean; avatar_url: string; order_count: number; account_created_at: string };
