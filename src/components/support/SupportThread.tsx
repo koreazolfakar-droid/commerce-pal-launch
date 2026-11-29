@@ -205,10 +205,24 @@ export function SupportThread({ customerId, viewerId, sender, ar, product, onCle
   });
   const locale = ar ? "ar-LB" : "en-GB";
   useEffect(() => {
-    if (page === 0 && stickToEnd.current && scroller.current) {
+    if (page === 0 && stickToEnd.current && scroller.current && scroller.current.clientHeight > 0) {
       scroller.current.scrollTop = scroller.current.scrollHeight;
     }
   }, [lastMessage, page, toolsOpen]);
+  // Keep the latest message anchored when the mobile keyboard resizes the log.
+  // When reading older messages, preserve the user's scroll position instead.
+  useEffect(() => {
+    const log = scroller.current;
+    if (sender !== "support" || page !== 0 || !log || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => {
+      if (stickToEnd.current && log.clientHeight > 0) {
+        log.scrollTop = log.scrollHeight;
+        setNearBottom(true);
+      }
+    });
+    observer.observe(log);
+    return () => observer.disconnect();
+  }, [sender, page]);
   useEffect(() => {
     const input = composer.current;
     if (!input) return;
@@ -300,6 +314,7 @@ export function SupportThread({ customerId, viewerId, sender, ar, product, onCle
     <div className="relative flex min-h-0 flex-1 flex-col">
       <div ref={scroller} role="log" aria-label={ar ? "المحادثة" : "Conversation"} onScroll={event => {
         const node = event.currentTarget;
+        if (node.clientHeight === 0) return;
         const bottom = node.scrollHeight - node.scrollTop - node.clientHeight < 64;
         stickToEnd.current = bottom;
         setNearBottom(bottom);

@@ -476,7 +476,9 @@ try {
     p_customer_user_id: buyer.id,
   });
   assert.equal(ownership.error?.message, "order_account_conflict");
-  assert.equal((await row("store_orders", historical.order_id)).customer_user_id, null);
+  const historicalRow = await row("store_orders", historical.order_id);
+  assert.equal(historicalRow.customer_user_id, null);
+  assert.match(historicalRow.public_order_number, /^\d{5}-\d{5}$/);
 
   const created = await order(payload);
   assert.equal(created.status, 201, JSON.stringify(created.body));
@@ -487,7 +489,7 @@ try {
   for (const actor of [customer, anonymous]) {
     assert.ok((await actor.rpc("send_store_support_order_status", shareStatus)).error, "Only staff can share order status");
   }
-  assert.ok((await staff.rpc("send_store_support_order_status", { ...shareStatus, p_order_number: historical.public_order_number })).error, "Historical guest order cannot be shared with buyer");
+  assert.ok((await staff.rpc("send_store_support_order_status", { ...shareStatus, p_order_number: historicalRow.public_order_number })).error, "Historical guest order cannot be shared with buyer");
   data(await staff.rpc("send_store_support_order_status", shareStatus), "share owned order status");
   assert.ok(data(await readProduct(customer), "read shared order status").some(item => item.body === "Order status " + shareStatus.p_order_number + ": New"));
   checked("account-bound order status sharing rejects non-staff and guest orders");
@@ -580,11 +582,44 @@ try {
   await page.getByTestId("support-profile-toggle").click();
   await page.getByTestId("support-customer-profile").getByText("+96170123456", { exact: true }).waitFor({ timeout: 15000 });
   await page.getByTestId("support-customer-profile").getByText("Unverified", { exact: true }).waitFor({ timeout: 15000 });
+  const profileOrders = page.getByTestId("support-account-orders");
+  const accountOrder = profileOrders.getByTestId("support-account-order").filter({ hasText: created.body.order.public_order_number });
+  await accountOrder.waitFor({ timeout: 15000 });
+  const orderFilters = profileOrders.getByRole("group", { name: "Filter orders" });
+  await orderFilters.getByRole("button", { name: "Active", exact: true }).click();
+  await accountOrder.waitFor({ timeout: 15000 });
+  await orderFilters.getByRole("button", { name: "Delivered", exact: true }).click();
+  await profileOrders.getByText("No orders with this status.", { exact: true }).waitFor({ timeout: 15000 });
+  await orderFilters.getByRole("button", { name: "All", exact: true }).click();
+  await accountOrder.waitFor({ timeout: 15000 });
+  assert.equal(await accountOrder.getByRole("link").getAttribute("href"), "/dashboard/orders/" + orderId);
+  assert.equal(await profileOrders.getByTestId("support-account-order").filter({ hasText: historicalRow.public_order_number }).count(), 0, "Guest order must not appear in account history");
+  assert.equal(await profileOrders.locator('a[href="/dashboard/orders/' + historicalRow.id + '"]').count(), 0, "Guest order ID must not appear in account history");
+  const expectedProfileOrders = data(await admin.from("store_orders").select("id").eq("customer_user_id", buyer.id), "account-owned order fixture");
+  const actualProfileOrders = await profileOrders.getByTestId("support-account-order").getByRole("link").evaluateAll(links => links.map(link => link.getAttribute("href")).sort());
+  assert.deepEqual(actualProfileOrders, expectedProfileOrders.map(item => "/dashboard/orders/" + item.id).sort(), "Profile must list exactly the account-owned order IDs");
+
   await page.getByTestId("support-profile-close").click();
   await page.getByTestId("support-customer-profile").waitFor({ state: "hidden" });
   // Mobile profile is a separate screen, not content below the conversation.
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByTestId("support-message-input").fill(prefix + " profile draft");
+  await page.setViewportSize({ width: 390, height: 440 });
+  await page.getByTestId("support-chat-header").waitFor({ state: "visible" });
+  await page.waitForFunction(() => {
+    const header = document.querySelector('[data-testid="support-chat-header"]')?.getBoundingClientRect();
+    const input = document.querySelector('[data-testid="support-message-input"]')?.getBoundingClientRect();
+    return header && input && header.top >= 0 && input.bottom <= window.innerHeight;
+  });
+
+  const mobileHeader = await page.getByTestId("support-chat-header").boundingBox();
+  const mobileComposer = await page.getByTestId("support-message-input").boundingBox();
+  assert.ok(mobileHeader && mobileHeader.y >= 0 && mobileHeader.y + mobileHeader.height <= 440, "Customer header stays within shortened viewport");
+  assert.ok(mobileComposer && mobileComposer.y >= 0 && mobileComposer.y + mobileComposer.height <= 440, "Composer remains above simulated keyboard");
+  await page.getByTestId("support-back-to-inbox").waitFor({ state: "visible" });
+  await page.getByTestId("support-chat-header").getByText("Acceptance Support Customer", { exact: true }).waitFor({ timeout: 15000 });
+  await page.setViewportSize({ width: 390, height: 844 });
+
   await page.getByTestId("support-profile-toggle").click();
   await page.getByTestId("support-customer-profile").waitFor({ state: "visible" });
   await page.getByTestId("support-message-input").waitFor({ state: "hidden" });

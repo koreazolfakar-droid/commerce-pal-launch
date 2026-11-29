@@ -2386,3 +2386,50 @@
     height: auto;
   }
 }
+
+/* Mobile chat must stay inside the visible viewport, including when the IME opens. */
+@media (max-width: 1023px) {
+  html:has(.dashboard-theme-scope[data-messages-route="true"]),
+  body:has(.dashboard-theme-scope[data-messages-route="true"]) {
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+  .dashboard-theme-scope[data-messages-route="true"] {
+    position: fixed;
+    inset-inline: 0;
+    top: var(--support-viewport-top, 0px);
+    height: var(--support-viewport-height, 100dvh);
+    min-height: 0;
+    overflow: hidden;
+  }
+  .dashboard-theme-scope[data-messages-route="true"] .dashboard-desktop-content {
+    height: 100%;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .dashboard-theme-scope[data-messages-route="true"] .dashboard-main {
+    min-height: 0;
+    height: 0;
+    flex: 1 1 0%;
+  }
+  .dashboard-theme-scope[data-messages-route="true"] [data-support-chat-open] {
+    min-height: 0;
+    height: 100%;
+  }
+  .dashboard-theme-scope[data-messages-route="true"] [data-testid="support-chat-header"] {
+    position: relative;
+    flex-shrink: 0;
+    z-index: 2;
+    background: var(--color-card);
+  }
+  .dashboard-theme-scope[data-messages-route="true"] [data-testid="support-message-input"]:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 0;
+  }
+}
+
+.dashboard-theme-scope[data-messages-route="true"] #support-customer-profile [data-testid="support-account-order"] dd {
+  margin: 0;
+  padding: 0;
+  text-align: end;
+}

@@ -324,6 +324,31 @@ export async function listDashboardOrders(input?: {
   };
 }
 
+// Authenticated staff order history for the selected support account. Never match by
+// name, phone or email: those fields are not proof of order ownership.
+export type SupportAccountOrderFilter = "all" | "active" | "delivered" | "cancelled";
+
+export async function listSupportAccountOrders(customerId: string, page = 0, filter: SupportAccountOrderFilter = "all") {
+  await requireDashboardStaff();
+  const size = 10;
+  const start = Math.max(0, Math.trunc(page)) * size;
+  let query = supabase.from("store_orders")
+    .select("id,public_order_number,status,payment_status,total,currency,created_at,updated_at,completed_at", { count: "exact" })
+    .eq("customer_user_id", customerId);
+  if (filter === "active") query = query.in("status", ["new", "confirmed", "processing", "ready", "out_for_delivery"]);
+  if (filter === "delivered") query = query.in("status", ["delivered", "done"]);
+  if (filter === "cancelled") query = query.eq("status", "cancelled");
+  const result = await query.order("created_at", { ascending: false })
+    .order("id", { ascending: false })
+    .range(start, start + size - 1);
+  throwIfError(result.error, "Loading account orders failed");
+  return {
+    orders: result.data ?? [],
+    total: result.count ?? 0,
+    hasMore: (result.count ?? 0) > start + size,
+  };
+}
+
 export async function getDashboardOrder(id: string): Promise<DashboardOrderDetail | null> {
   await requireDashboardStaff();
 

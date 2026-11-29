@@ -174,8 +174,37 @@ function DashboardLayout() {
   }, []);
   const route = location.replace(/\/$/, "") || "/dashboard";
   const content = resolveDashboardRoute(route);
+  const workspaceRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (route !== "/dashboard/messages") return;
+    const workspace = workspaceRef.current;
+    if (!workspace) return;
+    const viewport = window.visualViewport;
+    let frame = 0;
+    const sync = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const unzoomed = !viewport || Math.abs(viewport.scale - 1) < 0.01;
+        workspace.style.setProperty("--support-viewport-height", (unzoomed && viewport ? viewport.height : window.innerHeight) + "px");
+        workspace.style.setProperty("--support-viewport-top", (unzoomed ? viewport?.offsetTop ?? 0 : 0) + "px");
+      });
+    };
+    sync();
+    viewport?.addEventListener("resize", sync);
+    viewport?.addEventListener("scroll", sync);
+    window.addEventListener("resize", sync);
+    return () => {
+      cancelAnimationFrame(frame);
+      viewport?.removeEventListener("resize", sync);
+      viewport?.removeEventListener("scroll", sync);
+      window.removeEventListener("resize", sync);
+      workspace.style.removeProperty("--support-viewport-height");
+      workspace.style.removeProperty("--support-viewport-top");
+    };
+  }, [route]);
   return (
     <div
+      ref={workspaceRef}
       className="dashboard-theme-scope min-h-screen min-h-[100dvh] overflow-x-clip bg-background text-foreground"
       data-sidebar-collapsed={sidebarCollapsed ? "true" : undefined}
       data-messages-route={route === "/dashboard/messages" ? "true" : undefined}
