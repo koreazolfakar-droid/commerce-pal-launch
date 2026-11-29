@@ -1,3 +1,7 @@
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { loadAnalyticsSnapshot } from "@/dashboard/data/analytics";
+import { analyticsRange, type AnalyticsPeriod } from "@/dashboard/lib/analytics";
 import { useLanguage } from "@/dashboard/i18n";
 import { AlertTriangle, CheckCircle2, Download, Package, Pencil } from "lucide-react";
 import type { CatalogBrand } from "@/dashboard/data/brands";
@@ -79,7 +83,7 @@ export function BrandWorkspaceInsights({ brand, products, onEdit, onExport }: { 
   const outOfStock = products.filter((product) => product.stock <= 0).length;
   const active = products.filter((product) => product.status === "Active").length;
   const stocked = products.filter((product) => product.stock > 0);
-  const costed = stocked.filter((product) => typeof product.averageCost === "number" && Number.isFinite(product.averageCost) && product.averageCost >= 0);
+  const costed = stocked.filter((product) => typeof product.averageCost === "number" && Number.isFinite(product.averageCost) && product.averageCost > 0);
   const value = costed.reduce((sum, product) => sum + product.stock * (product.averageCost ?? 0), 0);
   const stats = [
     [ar ? "المنتجات النشطة" : "Active products", active.toLocaleString()],
@@ -103,5 +107,35 @@ export function BrandWorkspaceInsights({ brand, products, onEdit, onExport }: { 
         {health.map((item) => <div key={item.key} className="flex items-center gap-2 text-sm text-muted-foreground">{item.complete ? <CheckCircle2 className="size-4 shrink-0 text-emerald-600 dark:text-emerald-300" /> : <AlertTriangle className="size-4 shrink-0 text-amber-600 dark:text-amber-300" />}<span>{ar ? item.ar : item.en}</span><span className="sr-only">{item.complete ? (ar ? "مكتمل" : "Complete") : (ar ? "ناقص" : "Missing")}</span></div>)}
       </div>
     </section>
+  );
+}
+
+export function BrandSalesPanel({ onSelect }: { onSelect: (id: string) => void }) {
+  const { lang } = useLanguage();
+  const ar = lang === "ar";
+  const [expanded, setExpanded] = useState(false);
+  const [period, setPeriod] = useState<AnalyticsPeriod>("30D");
+  const result = useQuery({
+    queryKey: ["dashboard", "brand-sales", period, "USD"],
+    queryFn: ({ signal }) => loadAnalyticsSnapshot(analyticsRange(period), false, "USD", signal),
+    enabled: expanded,
+    staleTime: 60_000,
+    retry: false,
+  });
+  return (
+    <details onToggle={(event) => setExpanded(event.currentTarget.open)} className="rounded-xl border border-border bg-card p-3">
+      <summary className="cursor-pointer text-sm font-semibold text-foreground">{ar ? "أفضل العلامات مبيعاً" : "Top selling brands"}</summary>
+      {expanded && <div className="mt-3 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-xs text-muted-foreground">{ar ? "قيمة المبيعات المكتملة بالدولار حسب تصنيف المنتج الحالي" : "Completed sales value in USD, by current product brand"}</p>
+          <select aria-label={ar ? "الفترة" : "Period"} value={period} onChange={(event) => setPeriod(event.target.value as AnalyticsPeriod)} className="min-h-10 rounded-lg border border-border bg-card px-2 text-sm">
+            <option value="7D">7 {ar ? "أيام" : "days"}</option><option value="30D">30 {ar ? "يوماً" : "days"}</option><option value="90D">90 {ar ? "يوماً" : "days"}</option><option value="12M">12 {ar ? "شهراً" : "months"}</option>
+          </select>
+        </div>
+        {result.isPending ? <p role="status" className="text-sm text-muted-foreground">{ar ? "جارٍ تحميل المبيعات…" : "Loading sales…"}</p> : result.isError ? <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">{ar ? "تعذر تحميل التحليلات" : "Unable to load analytics"}<button type="button" onClick={() => void result.refetch()} className="rounded-lg border border-border px-3 py-2">{ar ? "إعادة المحاولة" : "Retry"}</button></div> : result.data?.topBrands.length ? <div className="divide-y divide-border">
+          {result.data.topBrands.map((brand, index) => <button type="button" key={brand.brandId} onClick={() => onSelect(brand.brandId)} className="flex w-full items-center justify-between gap-2 px-1 py-3 text-start hover:bg-muted"><span className="text-sm font-medium">{index + 1}. {brand.name}</span><span className="text-sm tabular-nums">{new Intl.NumberFormat(undefined, { style: "currency", currency: "USD" }).format(brand.revenue)}</span></button>)}
+        </div> : <p className="text-sm text-muted-foreground">{ar ? "لا توجد مبيعات مكتملة لهذه الفترة" : "No completed sales in this period"}</p>}
+      </div>}
+    </details>
   );
 }
