@@ -1,5 +1,6 @@
 import { useLanguage } from "@/dashboard/i18n";
-import { ChevronDown, ChevronUp, Copy, Eye, EyeOff, Pencil, Plus, Sparkles } from "lucide-react";
+import { useState } from "react";
+import { ChevronDown, ChevronUp, Copy, Eye, EyeOff, LayoutGrid, List, Pencil, Plus, Sparkles } from "lucide-react";
 import CatalogRowActions from "@/dashboard/components/CatalogRowActions";
 import BrandMark from "@/dashboard/components/brands/BrandMark";
 import type { CatalogBrand } from "@/dashboard/data/brands";
@@ -33,56 +34,69 @@ export default function BrandList({
   onDelete: (brand: CatalogBrand) => void;
   onMove: (brandId: string, direction: -1 | 1) => void;
 }) {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
+  const [view, setView] = useState<"list" | "grid">("list");
+  const listView = view === "list" && !reorderMode;
   return (
-    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+    <div className="space-y-3">
+      {!reorderMode && (
+        <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+          <span className="text-sm font-medium text-muted-foreground" role="status">{brands.length} {lang === "ar" ? "علامة تجارية" : "brands"}</span>
+          <div role="group" aria-label={lang === "ar" ? "طريقة العرض" : "Brand view"} className="inline-flex rounded-lg border border-border bg-muted/30 p-1">
+            {([{ value: "list", label: lang === "ar" ? "قائمة" : "List", icon: List }, { value: "grid", label: lang === "ar" ? "شبكة" : "Grid", icon: LayoutGrid }] as const).map(({ value, label, icon: Icon }) => (
+              <button key={value} type="button" aria-pressed={view === value} onClick={() => setView(value)} className={"flex min-h-10 items-center gap-2 rounded-md px-3 text-xs font-semibold focus-visible:outline-2 focus-visible:outline-primary " + (view === value ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}><Icon className="size-4" aria-hidden="true" />{label}</button>
+            ))}
+          </div>
+        </div>
+      )}
+      <div className={listView ? "grid gap-2" : "grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4"}>
       {brands.map((brand, index) => {
         const selected = brand.id === selectedId;
         return (
           <div
             key={brand.id}
             className={
-              "relative min-w-0 rounded-2xl border transition " +
+              "relative min-w-0 rounded-xl border transition " +
               (selected
-                ? "border-indigo-200 bg-indigo-50/65 shadow-[0_6px_20px_rgba(89,104,234,.08)]"
-                : "border-transparent bg-white hover:border-slate-200 hover:bg-slate-50/70")
+                ? "border-primary/40 bg-primary/5"
+                : "border-border bg-card hover:bg-muted/40")
             }
           >
             <button
               type="button"
               onClick={() => onSelect(brand)}
               aria-pressed={selected}
-              className={`flex min-h-[112px] w-full flex-col items-start justify-between gap-3 px-3 py-3 text-start transition active:scale-[.99] ${reorderMode ? "pb-14" : "pe-12 pb-10"}`}
+              className={`flex w-full gap-3 p-3 text-start focus-visible:outline-2 focus-visible:outline-primary ${listView ? "min-h-24 flex-col items-start pe-16 pb-14 sm:min-h-20 sm:flex-row sm:items-center sm:pe-44 sm:pb-3" : `min-h-[140px] flex-col items-start justify-between ${reorderMode ? "pb-14" : "pe-14 pb-14"}`}`}
             >
-              <span className="flex w-full min-w-0 items-center gap-2.5">
-                <BrandMark brand={brand} className="size-10 shrink-0" />
+              <span className="flex w-full min-w-0 items-center gap-3">
+                <BrandMark brand={brand} className="size-11 shrink-0" />
                 <span className="min-w-0 flex-1">
-                  <span className="flex min-w-0 items-center gap-1.5">
-                    <span className="truncate text-[11.5px] font-black text-slate-700">
+                  <span className="flex min-w-0 flex-wrap items-center gap-1.5">
+                    <span className="max-w-full truncate text-sm font-semibold text-foreground">
                       {brand.name}
                     </span>
                     {brand.featured && (
-                      <span className="shrink-0 rounded-full bg-violet-50 px-1.5 py-0.5 text-[7px] font-black uppercase tracking-wide text-violet-700">
+                      <span className="shrink-0 rounded-full bg-violet-500/10 px-2 py-0.5 text-[10px] font-semibold text-violet-700 dark:text-violet-300">
                         {t("Featured")}
                       </span>
                     )}
                   </span>
-                  <span className="mt-1 block truncate text-[8.5px] text-slate-400">
+                  <span className="mt-1 block truncate text-xs text-muted-foreground">
                     /{brand.slug}
                   </span>
                 </span>
               </span>
 
-              <span className="flex w-full flex-wrap items-center gap-1.5 text-[9px] text-slate-400">
-                <span className="rounded-full bg-slate-50 px-2 py-1 font-semibold text-slate-500">
+              <span className="flex w-full flex-wrap items-center gap-2 text-xs text-muted-foreground sm:w-auto sm:shrink-0">
+                <span className="rounded-md bg-muted px-2 py-1 font-medium text-muted-foreground">
                   {getProductCount(brand)} {t("products")}
                 </span>
                 <span
                   className={
                     "rounded-full px-2 py-1 font-bold " +
                     (brand.active
-                      ? "bg-emerald-50 text-emerald-700"
-                      : "bg-slate-100 text-slate-500")
+                      ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                      : "bg-muted text-muted-foreground")
                   }
                 >
                   {brand.active ? t("Active") : t("Hidden")}
@@ -96,14 +110,14 @@ export default function BrandList({
                 onClick={() => onAddProduct(brand)}
                 aria-label={t("Add product to") + " " + brand.name}
                 title={t("Add product to") + " " + brand.name}
-                className="absolute bottom-2 end-2 flex h-7 items-center gap-1 rounded-lg bg-[#5968ea] px-2 text-[9px] font-bold text-white shadow-sm transition hover:bg-[#4a58d9] active:scale-95"
+                className={"absolute bottom-2 end-2 flex min-h-10 items-center gap-1.5 rounded-lg border border-primary/30 px-3 text-xs font-semibold text-primary transition hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-primary " + (listView ? "sm:bottom-auto sm:end-14 sm:top-1/2 sm:-translate-y-1/2" : "")}
               >
                 <Plus className="size-3" />
                 {t("Product")}
               </button>
             )}
 
-            <div className={reorderMode ? "absolute inset-x-2 bottom-2" : "absolute end-2 top-2"}>
+            <div className={reorderMode ? "absolute inset-x-2 bottom-2" : "absolute end-2 top-2 " + (listView ? "sm:top-1/2 sm:-translate-y-1/2" : "")}>
               {reorderMode ? (
                 <div className="flex justify-end gap-1">
                   <button
@@ -152,6 +166,7 @@ export default function BrandList({
           </div>
         );
       })}
+      </div>
     </div>
   );
 }
