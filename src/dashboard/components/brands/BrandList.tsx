@@ -3,7 +3,7 @@ import { useState } from "react";
 import { ChevronDown, ChevronUp, Copy, Eye, EyeOff, LayoutGrid, List, Pencil, Plus, Sparkles } from "lucide-react";
 import CatalogRowActions from "@/dashboard/components/CatalogRowActions";
 import BrandMark from "@/dashboard/components/brands/BrandMark";
-import type { CatalogBrand } from "@/dashboard/data/brands";
+import type { BrandBulkPatch, CatalogBrand } from "@/dashboard/data/brands";
 
 export default function BrandList({
   brands,
@@ -19,6 +19,8 @@ export default function BrandList({
   onDuplicate,
   onDelete,
   onMove,
+  onBulkUpdate,
+  onDropBrand,
 }: {
   brands: CatalogBrand[];
   selectedId: string;
@@ -33,10 +35,22 @@ export default function BrandList({
   onDuplicate: (brand: CatalogBrand) => void;
   onDelete: (brand: CatalogBrand) => void;
   onMove: (brandId: string, direction: -1 | 1) => void;
+  onBulkUpdate?: (ids: string[], patch: BrandBulkPatch) => void;
+  onDropBrand?: (sourceId: string, destinationId: string) => void;
 }) {
   const { t, lang } = useLanguage();
   const [view, setView] = useState<"list" | "grid">("list");
   const listView = view === "list" && !reorderMode;
+  const [page, setPage] = useState(0);
+  const [pageSize, setPageSize] = useState(24);
+  const [checked, setChecked] = useState<string[]>([]);
+  const pageCount = Math.max(1, Math.ceil(brands.length / pageSize));
+  const currentPage = Math.min(page, pageCount - 1);
+  const visible = reorderMode ? brands : brands.slice(currentPage * pageSize, (currentPage + 1) * pageSize);
+  const checkedIds = checked.filter((id) => visible.some((brand) => brand.id === id));
+  const isArabic = lang === "ar";
+  const changePage = (next: number) => { setPage(next); setChecked([]); };
+  const bulk = (patch: BrandBulkPatch) => { if (checkedIds.length) onBulkUpdate?.(checkedIds, patch); };
   return (
     <div className="space-y-3">
       {!reorderMode && (
@@ -49,12 +63,20 @@ export default function BrandList({
           </div>
         </div>
       )}
+      {!reorderMode && onBulkUpdate && (
+        <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-muted/30 p-2">
+          <label className="flex min-h-10 items-center gap-2 px-2 text-xs font-medium"><input type="checkbox" checked={visible.length > 0 && checkedIds.length === visible.length} onChange={(event) => setChecked(event.target.checked ? visible.map((brand) => brand.id) : [])} className="size-4 accent-primary" />{isArabic ? "تحديد الصفحة" : "Select page"} ({checkedIds.length})</label>
+          {([{ label: isArabic ? "إظهار" : "Show", patch: { active: true } }, { label: isArabic ? "إخفاء" : "Hide", patch: { active: false } }, { label: isArabic ? "تمييز" : "Feature", patch: { featured: true } }, { label: isArabic ? "إلغاء التمييز" : "Unfeature", patch: { featured: false } }] satisfies { label: string; patch: BrandBulkPatch }[]).map(({label, patch}) => <button type="button" key={label} disabled={!checkedIds.length} onClick={() => bulk(patch)} className="min-h-10 rounded-md border border-border bg-card px-3 text-xs font-medium hover:bg-muted disabled:opacity-40">{label}</button>)}
+        </div>
+      )}
       <div className={listView ? "grid gap-2" : "grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4"}>
-      {brands.map((brand, index) => {
+      {visible.map((brand, index) => {
         const selected = brand.id === selectedId;
         return (
           <div
             key={brand.id}
+            onDragOver={reorderMode && onDropBrand ? (event) => event.preventDefault() : undefined}
+            onDrop={reorderMode && onDropBrand ? (event) => { event.preventDefault(); const source = event.dataTransfer.getData("text/plain"); if (source) onDropBrand(source, brand.id); } : undefined}
             className={
               "relative min-w-0 rounded-xl border transition " +
               (selected
@@ -62,11 +84,12 @@ export default function BrandList({
                 : "border-border bg-card hover:bg-muted/40")
             }
           >
+            {!reorderMode && onBulkUpdate && <input type="checkbox" aria-label={(isArabic ? "تحديد " : "Select ") + brand.name} checked={checkedIds.includes(brand.id)} onChange={(event) => setChecked((current) => event.target.checked ? [...new Set([...current, brand.id])] : current.filter((id) => id !== brand.id))} className="absolute start-3 top-4 z-10 size-4 accent-primary" />}
             <button
               type="button"
               onClick={() => onSelect(brand)}
               aria-pressed={selected}
-              className={`flex w-full gap-3 p-3 text-start focus-visible:outline-2 focus-visible:outline-primary ${listView ? "min-h-24 flex-col items-start pe-16 pb-14 sm:min-h-20 sm:flex-row sm:items-center sm:pe-44 sm:pb-3" : `min-h-[140px] flex-col items-start justify-between ${reorderMode ? "pb-14" : "pe-14 pb-14"}`}`}
+              className={`flex w-full gap-3 p-3 ${!reorderMode && onBulkUpdate ? "ps-10" : ""} text-start focus-visible:outline-2 focus-visible:outline-primary ${listView ? "min-h-24 flex-col items-start pe-16 pb-14 sm:min-h-20 sm:flex-row sm:items-center sm:pe-44 sm:pb-3" : `min-h-[140px] flex-col items-start justify-between ${reorderMode ? "pb-14" : "pe-14 pb-14"}`}`}
             >
               <span className="flex w-full min-w-0 items-center gap-3">
                 <BrandMark brand={brand} className="size-11 shrink-0" />
@@ -120,6 +143,7 @@ export default function BrandList({
             <div className={reorderMode ? "absolute inset-x-2 bottom-2" : "absolute end-2 top-2 " + (listView ? "sm:top-1/2 sm:-translate-y-1/2" : "")}>
               {reorderMode ? (
                 <div className="flex justify-end gap-1">
+                  {onDropBrand && <span draggable onDragStart={(event) => { event.dataTransfer.setData("text/plain", brand.id); event.dataTransfer.effectAllowed = "move"; }} className="me-auto flex cursor-grab items-center px-2 text-xs text-muted-foreground" title={isArabic ? "اسحب لإعادة الترتيب" : "Drag to reorder"} aria-hidden="true">⋮⋮</span>}
                   <button
                     type="button"
                     disabled={index === 0}
@@ -167,6 +191,12 @@ export default function BrandList({
         );
       })}
       </div>
+      {!reorderMode && (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3 text-xs text-muted-foreground">
+          <label className="flex items-center gap-2">{isArabic ? "في الصفحة" : "Per page"}<select value={pageSize} onChange={(event) => { setPageSize(Number(event.target.value)); changePage(0); }} className="min-h-10 rounded-lg border border-border bg-card px-2 text-foreground">{[12,24,48].map((size) => <option key={size} value={size}>{size}</option>)}</select></label>
+          <div className="flex items-center gap-2"><button type="button" disabled={currentPage === 0} onClick={() => changePage(currentPage - 1)} className="min-h-10 rounded-lg border border-border px-3 disabled:opacity-40">{isArabic ? "السابق" : "Previous"}</button><span aria-live="polite">{currentPage + 1} / {pageCount}</span><button type="button" disabled={currentPage + 1 >= pageCount} onClick={() => changePage(currentPage + 1)} className="min-h-10 rounded-lg border border-border px-3 disabled:opacity-40">{isArabic ? "التالي" : "Next"}</button></div>
+        </div>
+      )}
     </div>
   );
 }
