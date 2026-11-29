@@ -7,23 +7,8 @@ import { AlertTriangle, CheckCircle2, Download, Package, Pencil } from "lucide-r
 import type { CatalogBrand } from "@/dashboard/data/brands";
 import type { DashboardProduct } from "@/dashboard/data/catalog";
 
-export function getBrandHealth(brand: CatalogBrand, productCount: number) {
-  return [
-    { key: "logo", complete: Boolean(brand.logo?.trim()), en: "Logo", ar: "الشعار" },
-    { key: "cover", complete: Boolean(brand.coverImage?.trim()), en: "Cover image", ar: "صورة الغلاف" },
-    { key: "description", complete: Boolean(brand.description?.trim()), en: "Description", ar: "الوصف" },
-    { key: "seoTitle", complete: Boolean(brand.seoTitle?.trim()), en: "SEO title", ar: "عنوان SEO" },
-    { key: "seoDescription", complete: Boolean(brand.seoDescription?.trim()), en: "SEO description", ar: "وصف SEO" },
-    { key: "products", complete: productCount > 0, en: "Assigned products", ar: "المنتجات المرتبطة" },
-  ];
-}
-
-export function csvCell(value: unknown) {
-  let str = String(value ?? "");
-  // Neutralize spreadsheet formulas, including whitespace-prefixed expressions.
-  if (/^[\s\uFEFF]*[=+\-@]|^[\t\r\n]/.test(str)) str = "'" + str;
-  return '"' + str.replaceAll('"', '""') + '"';
-}
+import { csvCell, getBrandHealth, prepareBrandImport } from "@/dashboard/lib/brandWorkspace";
+import DashboardModal from "@/dashboard/components/DashboardModal";
 
 export function downloadBrandsCsv(brands: CatalogBrand[], counts: (brand: CatalogBrand) => number) {
   const rows = [
@@ -138,4 +123,37 @@ export function BrandSalesPanel({ onSelect }: { onSelect: (id: string) => void }
       </div>}
     </details>
   );
+}
+
+export function BrandImportDialog({ brands, onClose, onImport }: { brands: CatalogBrand[]; onClose: () => void; onImport: (rows: CatalogBrand[]) => Promise<boolean> }) {
+  const { lang } = useLanguage();
+  const ar = lang === "ar";
+  const [rows, setRows] = useState<CatalogBrand[]>([]);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const readFile = async (file?: File) => {
+    setRows([]); setError("");
+    if (!file) return;
+    if (file.size > 250_000) { setError(ar ? "حجم الملف كبير جداً" : "CSV is too large."); return; }
+    setBusy(true);
+    try { setRows(prepareBrandImport(await file.text(), brands)); }
+    catch (cause) { setError(cause instanceof Error ? cause.message : "Invalid CSV"); }
+    finally { setBusy(false); }
+  };
+  const save = async () => {
+    if (!rows.length || busy) return;
+    setBusy(true);
+    try { if (await onImport(rows)) onClose(); }
+    finally { setBusy(false); }
+  };
+  return <DashboardModal title={ar ? "استيراد علامات من CSV" : "Import brands from CSV"} subtitle={ar ? "إضافة علامات جديدة فقط (مخفية افتراضياً)، دون تعديل أي علامة أو ربط منتجات أو استيراد صور." : "Create new hidden brands only. Existing brands, product assignments and images are not modified."} onClose={() => { if (!busy) onClose(); }}>
+    <div className="space-y-4">
+      <p className="text-sm text-muted-foreground">{ar ? "الأعمدة الإلزامية Name وSlug، وحتى 100 علامة. يمكنك إضافة Description وSEO title وSEO description." : "Required columns: Name and Slug. Up to 100 brands. Optional: Description, SEO title, SEO description."}</p>
+      <button type="button" disabled={busy} onClick={() => downloadBrandsCsv([], () => 0)} className="rounded-lg border border-border px-3 py-2 text-sm hover:bg-muted">{ar ? "تنزيل نموذج CSV" : "Download CSV template"}</button>
+      <input type="file" accept=".csv,text/csv" aria-label={ar ? "ملف CSV" : "CSV file"} disabled={busy} onChange={(event) => void readFile(event.target.files?.[0])} className="block w-full rounded-lg border border-border p-3 text-sm" />
+      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+      {rows.length > 0 && <div><p className="mb-2 text-sm font-semibold">{rows.length} {ar ? "علامة جديدة" : "new brands"}</p><ul className="max-h-48 divide-y divide-border overflow-auto">{rows.map((brand) => <li key={brand.slug} className="py-2 text-sm">{brand.name} <span className="text-xs text-muted-foreground">/{brand.slug}</span></li>)}</ul></div>}
+      <div className="flex justify-end gap-2"><button type="button" disabled={busy} onClick={onClose} className="min-h-10 rounded-lg border border-border px-4 text-sm">{ar ? "إلغاء" : "Cancel"}</button><button type="button" disabled={busy || !rows.length} onClick={() => void save()} className="min-h-10 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-50">{ar ? "تأكيد الاستيراد" : "Confirm import"}</button></div>
+    </div>
+  </DashboardModal>;
 }
