@@ -214,3 +214,15 @@ grant execute on function private.prune_pending_support_media() to service_role;
 create function public.prune_pending_support_media() returns void language sql security invoker set search_path=pg_catalog,pg_temp as $$ select private.prune_pending_support_media(); $$;
 revoke all on function public.prune_pending_support_media() from public,anon,authenticated,service_role;
 grant execute on function public.prune_pending_support_media() to service_role;
+
+-- If the conversation lifecycle migration was installed before media, attach the
+-- same database guard to new queues. Publication is independently guarded by
+-- the trigger on public.store_support_messages.
+do $$
+begin
+  if to_regprocedure('private.guard_support_conversation_write()') is not null
+    and not exists (select 1 from pg_trigger where tgrelid = 'private.store_support_media'::regclass and tgname = 'guard_support_conversation_media') then
+    execute 'create trigger guard_support_conversation_media before insert on private.store_support_media for each row execute function private.guard_support_conversation_write()';
+  end if;
+end;
+$$;
