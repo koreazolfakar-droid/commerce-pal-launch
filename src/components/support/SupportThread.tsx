@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useSupportSignals } from "./useSupportSignals";
 import { SupportProductCard } from "./SupportProductCard";
 import { PurchasedItemPreview, SupportPurchasedPicker, type PurchasedSelection } from "./SupportPurchasedPicker";
 import { fetchProductRecommendations, searchStorefront } from "@/lib/storefrontData";
@@ -74,7 +75,49 @@ export function SupportThread({ customerId, viewerId, sender, ar, product, onCle
     refetchIntervalInBackground: true,
     refetchOnWindowFocus: "always", refetchOnReconnect: "always", gcTime: 0, retry: false,
   });
+  const signals = useSupportSignals(customerId, viewerId, sender, () => { void queryClient.invalidateQueries({ queryKey: ["support-chat", viewerId, sender, customerId, 0] }); });
   const lastMessage = messages.at(-1)?.id;
+  const lastIncoming = [...messages].reverse().find(message => message.sender !== sender)?.id;
+  const markedRead = useRef<string | null>(null);
+  const signalUpdate = useRef(signals.update);
+  useEffect(() => { signalUpdate.current = signals.update; }, [signals.update]);
+  // Mark only visible opposite-party messages in a focused, unfiltered latest page.
+  useEffect(() => {
+    if (!signals.available || !lastIncoming || page !== 0 || historySearchOpen) return;
+    const mark = () => {
+      if (document.hidden || !document.hasFocus() || markedRead.current === lastIncoming) return;
+      const root = scroller.current;
+      const node = root?.querySelector('[data-support-message-id="' + lastIncoming + '"]');
+      if (!root || !node) return;
+      const a = root.getBoundingClientRect(), b = node.getBoundingClientRect();
+      if (b.top < a.top || b.bottom > a.bottom || b.height <= 0 || b.top < 0 || b.bottom > window.innerHeight) return;
+      markedRead.current = lastIncoming;
+      void signalUpdate.current(lastIncoming, null).then(ok => { if (!ok && markedRead.current === lastIncoming) markedRead.current = null; }, () => { if (markedRead.current === lastIncoming) markedRead.current = null; });
+    };
+    const root = scroller.current;
+    const timer = window.setTimeout(mark, 150);
+    root?.addEventListener("scroll", mark, { passive: true });
+    window.addEventListener("focus", mark);
+    document.addEventListener("visibilitychange", mark);
+    return () => { window.clearTimeout(timer); root?.removeEventListener("scroll", mark); window.removeEventListener("focus", mark); document.removeEventListener("visibilitychange", mark); };
+  }, [signals.available, lastIncoming, page, historySearchOpen]);
+  const typingSentAt = useRef(0);
+  const typingTimer = useRef<number | undefined>(undefined);
+  function notifyTyping(value: string) {
+    if (!signals.available) return;
+    window.clearTimeout(typingTimer.current);
+    if (value.trim() && Date.now() - typingSentAt.current >= 3000) {
+      typingSentAt.current = Date.now();
+      void signalUpdate.current(null, true).catch(() => {});
+    }
+    typingTimer.current = window.setTimeout(() => { typingSentAt.current = 0; void signalUpdate.current(null, false).catch(() => {}); }, value.trim() ? 4000 : 0);
+  }
+  useEffect(() => () => { window.clearTimeout(typingTimer.current); }, []);
+  function wasRead(message: SupportMessage) {
+    if (!signals.readAt || !signals.readId) return false;
+    const readAt = Date.parse(signals.readAt), messageAt = Date.parse(message.created_at);
+    return messageAt < readAt || (messageAt === readAt && message.id === signals.readId);
+  }
   const visibleMessages = historySearchOpen && historyTerm.trim()
     ? messages.filter(message => [message.body, message.product_context?.title, message.product_context?.title_ar].join(" ").toLocaleLowerCase().includes(historyTerm.trim().toLocaleLowerCase()))
     : messages;
@@ -137,7 +180,7 @@ export function SupportThread({ customerId, viewerId, sender, ar, product, onCle
       } else {
         await sendSupportMessage(customerId, sender, draft, selectedProduct);
       }
-      setDraft(""); clearProduct(); latest();
+      setDraft(""); notifyTyping(""); clearProduct(); latest();
       await queryClient.invalidateQueries({ queryKey: ["support-chat", viewerId, sender, customerId] });
       if (sender === "support") await queryClient.invalidateQueries({ queryKey: ["support-inbox", viewerId] });
     } catch {
@@ -174,7 +217,7 @@ export function SupportThread({ customerId, viewerId, sender, ar, product, onCle
     else setSendError("");
     composer.current?.focus();
   }
-  const status = fetchStatus === "paused" ? (ar ? "غير متصل" : "Offline") : isError ? (ar ? "إعادة الاتصال…" : "Reconnecting…") : isPending ? (ar ? "جارٍ الاتصال…" : "Connecting…") : page === 0 ? (ar ? "متزامن" : "Synced") : (ar ? "الأرشيف" : "History");
+  const status = fetchStatus === "paused" ? (ar ? "غير متصل" : "Offline") : isError ? (ar ? "إعادة الاتصال…" : "Reconnecting…") : isPending ? (ar ? "جارٍ الاتصال…" : "Connecting…") : page === 0 ? (signals.connected ? (ar ? "مباشر" : "Live") : (ar ? "متزامن" : "Synced")) : (ar ? "الأرشيف" : "History");
   return <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-background">
     <div className="flex min-h-9 items-center justify-between gap-2 border-b border-border/60 bg-card px-3 py-1.5 text-[11px] text-muted-foreground">
       <span className="flex min-w-0 items-center gap-1.5"><LockKeyhole className="size-3.5 shrink-0" aria-hidden="true"/><span className="truncate">{ar ? "محادثة مشفّرة" : "Encrypted chat"}</span></span>
@@ -209,7 +252,7 @@ export function SupportThread({ customerId, viewerId, sender, ar, product, onCle
           const previous = visibleMessages[index - 1];
           const newDay = !previous || dayKey(previous.created_at) !== dayKey(message.created_at);
           const grouped = previous?.sender === message.sender && !newDay;
-          return <div key={message.id} className="space-y-2">
+          return <div key={message.id} data-support-message-id={message.id} className="space-y-2">
             {newDay && <div data-testid="support-date-divider" className="flex justify-center py-2"><span className="rounded-full bg-muted px-3 py-1 text-[11px] font-medium text-muted-foreground">{dayLabel(message.created_at, ar)}</span></div>}
             <div className={"flex items-end gap-2 " + (mine ? "justify-end" : "justify-start")}>
               {!mine && <span aria-hidden="true" className={"grid size-7 shrink-0 place-items-center rounded-full bg-primary/10 text-primary " + (grouped ? "invisible" : "")}>{sender === "customer" ? <Headphones className="size-3.5"/> : <MessageSquareText className="size-3.5"/>}</span>}
@@ -219,7 +262,7 @@ export function SupportThread({ customerId, viewerId, sender, ar, product, onCle
                 <div className="mt-1 flex items-center justify-end gap-1 text-[10px] opacity-75">
                   <time dateTime={message.created_at}>{new Date(message.created_at).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" })}</time>
                   <button type="button" disabled={sending} data-testid="support-reply-quote" aria-label={ar ? "اقتباس الرسالة والرد عليها" : "Quote and reply to message"} onClick={() => quoteMessage(message)} className="grid size-8 place-items-center rounded-md hover:bg-current/10 focus-visible:ring-2 focus-visible:ring-current disabled:opacity-50"><Reply className="size-4" aria-hidden="true"/></button>
-                  {mine && <span title={ar ? "حُفظت الرسالة" : "Sent"} aria-label={ar ? "حُفظت الرسالة" : "Sent"}><Check className="size-3.5" aria-hidden="true"/></span>}
+                  {mine && <span title={wasRead(message) ? (ar ? "تمت القراءة" : "Read") : (ar ? "حُفظت الرسالة" : "Sent")} aria-label={wasRead(message) ? (ar ? "تمت القراءة" : "Read") : (ar ? "حُفظت الرسالة" : "Sent")} className="flex items-center gap-0.5"><Check className="size-3.5" aria-hidden="true"/>{wasRead(message) && <span>{ar ? "قُرئت" : "Read"}</span>}</span>}
                 </div>
               </div>
             </div>
@@ -228,6 +271,7 @@ export function SupportThread({ customerId, viewerId, sender, ar, product, onCle
       </div>
       {(page > 0 || !nearBottom || newIncoming > 0) && <button type="button" data-testid="support-jump-latest" onClick={latest} className="absolute bottom-3 end-3 flex min-h-10 items-center gap-2 rounded-full border border-border bg-card px-3 text-xs font-semibold text-foreground shadow-md"><ArrowDown className="size-4"/>{newIncoming > 0 ? (ar ? "رسائل جديدة: " : "New messages: ") + newIncoming : (ar ? "أحدث الرسائل" : "Latest messages")}</button>}
     </div>
+    {signals.typing && <p role="status" className="shrink-0 px-3 py-1 text-xs text-muted-foreground">{ar ? "الطرف الآخر يكتب…" : "The other participant is typing…"}</p>}
     <form className="flex max-h-[65%] shrink-0 flex-col gap-2 border-t border-border bg-card px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]" onSubmit={(e) => { e.preventDefault(); void send(); }}>
       {sendError && <p role="alert" className="text-xs text-destructive">{sendError}</p>}
 
@@ -262,7 +306,7 @@ export function SupportThread({ customerId, viewerId, sender, ar, product, onCle
       </div>
       {draft.length > messageLimit && <p role="alert" className="text-xs text-destructive">{ar ? "اختصر الرسالة لإرفاق بيانات الطلب." : "Shorten the message to include the order reference."}</p>}
       <div className="flex shrink-0 items-end gap-2">
-        <textarea ref={composer} data-testid="support-message-input" aria-label={ar ? "اكتب رسالتك" : "Write your message"} rows={1} maxLength={messageLimit} value={draft} disabled={sending} onChange={(e) => setDraft(e.target.value)} onKeyDown={e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && !e.nativeEvent.isComposing) { e.preventDefault(); void send(); } }} placeholder={ar ? "اكتب رسالة…" : "Write a message…"} className="min-h-11 max-h-[120px] min-w-0 flex-1 resize-none rounded-[22px] border border-input bg-background px-3 py-2.5 text-base leading-6 text-foreground focus-visible:outline-2 focus-visible:outline-primary" />
+        <textarea ref={composer} data-testid="support-message-input" aria-label={ar ? "اكتب رسالتك" : "Write your message"} rows={1} maxLength={messageLimit} value={draft} disabled={sending} onChange={(e) => { setDraft(e.target.value); notifyTyping(e.target.value); }} onKeyDown={e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && !e.nativeEvent.isComposing) { e.preventDefault(); void send(); } }} placeholder={ar ? "اكتب رسالة…" : "Write a message…"} className="min-h-11 max-h-[120px] min-w-0 flex-1 resize-none rounded-[22px] border border-input bg-background px-3 py-2.5 text-base leading-6 text-foreground focus-visible:outline-2 focus-visible:outline-primary" />
         <button data-testid="support-message-send" type="submit" aria-label={ar ? "إرسال" : "Send"} disabled={sending || !draft.trim() || draft.length > messageLimit} className="grid size-11 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground shadow-sm disabled:opacity-50">{sending ? <Loader2 className="size-4 animate-spin" aria-hidden="true"/> : <Send className="size-4 rtl:rotate-180" aria-hidden="true"/>}</button>
       </div>
       <p className="shrink-0 text-center text-[10px] text-muted-foreground">{ar ? "لا ترسل كلمات المرور أو بيانات البطاقات." : "Never send passwords or card details."}</p>
