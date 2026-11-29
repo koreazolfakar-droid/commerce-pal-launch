@@ -26,7 +26,7 @@ export function downloadBrandsCsv(brands: CatalogBrand[], counts: (brand: Catalo
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export function BrandCatalogAlerts({ brands, counts, onSelect }: { brands: CatalogBrand[]; counts: (brand: CatalogBrand) => number; onSelect: (brand: CatalogBrand) => void }) {
+export function BrandCatalogAlerts({ brands, counts, onSelect, onMerge }: { brands: CatalogBrand[]; counts: (brand: CatalogBrand) => number; onSelect: (brand: CatalogBrand) => void; onMerge: (source: CatalogBrand, destination: CatalogBrand) => void }) {
   const { lang } = useLanguage();
   const ar = lang === "ar";
   const missing = brands.filter((brand) => !brand.logo || !brand.seoTitle || !brand.seoDescription || !counts(brand));
@@ -52,7 +52,7 @@ export function BrandCatalogAlerts({ brands, counts, onSelect }: { brands: Catal
         </div>
         <div>
           <p className="mb-2 text-sm font-medium text-foreground">{ar ? "أسماء مكررة محتملة" : "Potential duplicate names"}</p>
-          {duplicates.length ? duplicates.map((group) => <div key={group[0].id} className="mb-2 flex flex-wrap gap-1">{group.map((brand) => <button type="button" key={brand.id} onClick={() => onSelect(brand)} className="rounded-md border border-border px-2 py-1 text-xs hover:bg-muted">{brand.name} /{brand.slug}</button>)}</div>) : <p className="text-xs text-muted-foreground">{ar ? "لا توجد أسماء متطابقة بعد التطبيع" : "No matching normalized names"}</p>}
+          {duplicates.length ? duplicates.map((group) => <div key={group[0].id} className="mb-2 flex flex-wrap gap-1">{group.map((brand) => <button type="button" key={brand.id} onClick={() => onSelect(brand)} className="rounded-md border border-border px-2 py-1 text-xs hover:bg-muted">{brand.name} /{brand.slug}</button>)}<div className="w-full space-y-1">{group.slice(1).map((source) => <button type="button" key={source.id} onClick={() => onMerge(source, group[0])} className="block rounded-md border border-border px-2 py-2 text-start text-xs font-medium hover:bg-muted">{ar ? "مراجعة دمج" : "Review merge"} /{source.slug} → /{group[0].slug}</button>)}</div></div>) : <p className="text-xs text-muted-foreground">{ar ? "لا توجد أسماء متطابقة بعد التطبيع" : "No matching normalized names"}</p>}
         </div>
       </div>
     </details>
