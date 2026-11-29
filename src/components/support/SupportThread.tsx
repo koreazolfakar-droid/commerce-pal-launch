@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useSupportSignals } from "./useSupportSignals";
+import { SupportMediaComposer } from "./SupportMediaComposer";
 import { SupportProductCard } from "./SupportProductCard";
 import { PurchasedItemPreview, SupportPurchasedPicker, type PurchasedSelection } from "./SupportPurchasedPicker";
 import { fetchProductRecommendations, searchStorefront } from "@/lib/storefrontData";
@@ -325,6 +326,7 @@ export function SupportThread({ customerId, viewerId, sender, ar, product, onCle
         {quickRepliesOpen && <div className="mb-2 grid max-h-36 gap-1 overflow-y-auto rounded-xl border border-border bg-background p-2">{replies.map(reply => <button key={reply} type="button" disabled={sending} onClick={() => insertText(reply)} className="rounded-lg px-2 py-2 text-start text-xs hover:bg-muted disabled:opacity-50">{reply}</button>)}</div>}
       </div>}
       </div>
+      <SupportMediaComposer customerId={customerId} viewerId={viewerId} sender={sender} ar={ar} disabled={sending}/>
       {draft.length > messageLimit && <p role="alert" className="text-xs text-destructive">{ar ? "اختصر الرسالة لإرفاق بيانات الطلب." : "Shorten the message to include the order reference."}</p>}
       <div className="flex shrink-0 items-end gap-2">
         <textarea ref={composer} data-testid="support-message-input" aria-label={ar ? "اكتب رسالتك" : "Write your message"} rows={1} maxLength={messageLimit} value={draft} disabled={sending} onChange={(e) => { setDraft(e.target.value); notifyTyping(e.target.value); }} onKeyDown={e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && !e.nativeEvent.isComposing) { e.preventDefault(); void send(); } }} placeholder={ar ? "اكتب رسالة…" : "Write a message…"} className="min-h-11 max-h-[120px] min-w-0 flex-1 resize-none rounded-[22px] border border-input bg-background px-3 py-2.5 text-base leading-6 text-foreground focus-visible:outline-2 focus-visible:outline-primary" />
