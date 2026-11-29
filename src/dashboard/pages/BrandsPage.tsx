@@ -1261,6 +1261,7 @@ export default function BrandsPage() {
             if (!mutationLock.current) setAssignmentOpen(false);
           }}
           onAssign={assignProducts}
+          busy={busy}
         />
       )}
 
