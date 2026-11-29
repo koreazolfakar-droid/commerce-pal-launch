@@ -211,6 +211,8 @@ export function productSearchScore(product: StoreProduct, term: string) {
 
   const fields: SearchField[] = [
     { value: node.title, weight: 140 },
+    { value: node.titleAr ?? "", weight: 140 },
+    { value: node.categoryName ?? "", weight: 95 },
     { value: node.handle, weight: 90 },
     { value: node.vendor ?? "", weight: 105 },
     { value: node.productType ?? "", weight: 95 },
