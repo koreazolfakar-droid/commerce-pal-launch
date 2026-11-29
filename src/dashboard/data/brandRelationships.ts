@@ -47,7 +47,7 @@ export async function loadBrandRelationships(brandId: string) {
   if (orders.error) throw new Error(orders.error.message);
   if (collections.error) throw new Error(collections.error.message);
   // Exclude draft, rejected and cancelled orders; these are not confirmed sourcing.
-  const validOrders = new Map((orders.data ?? []).filter((order) => ["approved", "issued", "partially_received", "received", "closed"].includes(order.status)).map((order) => [order.id, order]));
+  const validOrders = new Map((orders.data ?? []).filter((order) => ["approved", "issued", "ordered", "partially_received", "received", "closed"].includes(order.status)).map((order) => [order.id, order]));
   const supplierIds = [...new Set([...validOrders.values()].map((order) => order.supplier_id))];
   const suppliers = await loadRowsByIds(supplierIds, (ids) => supabase.from("store_suppliers").select("id,name,code,is_active").in("id", ids));
   if (suppliers.error) throw new Error(suppliers.error.message);
