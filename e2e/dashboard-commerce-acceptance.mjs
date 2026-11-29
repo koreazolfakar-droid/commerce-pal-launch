@@ -576,8 +576,23 @@ try {
   await page.getByRole("navigation", { name: "Workspace navigation" }).getByRole("button", { name: "Messages", exact: true }).click({ timeout: 60000 });
   await page.waitForURL("**/dashboard/messages");
   await page.getByRole("button", { name: new RegExp(buyer.id.slice(0, 8)) }).click({ timeout: 60000 });
+  await page.getByTestId("support-customer-profile").waitFor({ state: "hidden" });
+  await page.getByTestId("support-profile-toggle").click();
   await page.getByTestId("support-customer-profile").getByText("+96170123456", { exact: true }).waitFor({ timeout: 15000 });
   await page.getByTestId("support-customer-profile").getByText("Unverified", { exact: true }).waitFor({ timeout: 15000 });
+  await page.getByTestId("support-profile-close").click();
+  await page.getByTestId("support-customer-profile").waitFor({ state: "hidden" });
+  // Mobile profile is a separate screen, not content below the conversation.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByTestId("support-message-input").fill(prefix + " profile draft");
+  await page.getByTestId("support-profile-toggle").click();
+  await page.getByTestId("support-customer-profile").waitFor({ state: "visible" });
+  await page.getByTestId("support-message-input").waitFor({ state: "hidden" });
+  await page.getByTestId("support-profile-close").click();
+  await page.getByTestId("support-message-input").waitFor({ state: "visible" });
+  assert.equal(await page.getByTestId("support-message-input").inputValue(), prefix + " profile draft");
+  await page.getByTestId("support-message-input").fill("");
+  await page.setViewportSize({ width: 1440, height: 1000 });
   assert.equal(await page.getByTestId("support-tools-toggle").getAttribute("aria-expanded"), "false");
   await page.getByTestId("support-tools-toggle").click();
   await page.getByTestId("support-quick-replies").click();
@@ -652,7 +667,9 @@ try {
   await chatPage.getByTestId("support-message-send").click();
   await chatPage.getByRole("log").getByText(inquiryText, { exact: false }).waitFor({ timeout: 20000 });
   await page.getByRole("log").getByText(inquiryText, { exact: false }).waitFor({ timeout: 20000 });
+  await page.getByTestId("support-profile-toggle").click();
   await page.getByTestId("support-current-product").getByTestId("support-product-card").first().waitFor({ timeout: 15000 });
+  await page.getByTestId("support-profile-close").click();
   const typedBrowserInquiry = data(await readProduct(customer), "browser purchased product context").find(item => item.body.endsWith(inquiryText));
   assert.ok(typedBrowserInquiry.body.includes(boughtOrder.public_order_number));
   assert.equal(typedBrowserInquiry.product_context.product_id, productId);

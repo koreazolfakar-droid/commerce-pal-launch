@@ -2312,3 +2312,77 @@
     align-items: start;
   }
 }
+
+/* Dedicated support workspace: on mobile keep the screen for chats, not dashboard chrome. */
+@media (max-width: 1023px) {
+  .dashboard-theme-scope[data-messages-route="true"] .dashboard-header {
+    display: none;
+  }
+  .dashboard-theme-scope[data-messages-route="true"] .dashboard-main {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    max-width: none;
+    height: 100dvh;
+    min-height: 0;
+    padding: 0 0 calc(4.5rem + env(safe-area-inset-bottom));
+    overflow: hidden;
+    background: var(--color-card);
+  }
+  .dashboard-theme-scope[data-messages-route="true"]:has([data-support-chat-open="true"]) .dashboard-main {
+    padding-bottom: 0;
+  }
+  .dashboard-theme-scope[data-messages-route="true"]:has([data-support-chat-open="true"]) .dashboard-mobile-nav {
+    display: none;
+  }
+  .dashboard-theme-scope[data-messages-route="true"] [data-support-chat-open] {
+    flex: 1 1 0%;
+    height: auto;
+  }
+  .dashboard-theme-scope[data-messages-route="true"] [data-testid="support-message-input"] {
+    box-sizing: border-box;
+    min-height: 44px;
+    max-height: 104px;
+    resize: none;
+    font-size: 16px;
+    line-height: 22px;
+    padding-block: 10px;
+    field-sizing: fixed;
+  }
+}
+
+/* Chat-specific polish; do not apply global dashboard form dimensions to the composer. */
+.dashboard-theme-scope[data-messages-route="true"] [data-support-staff-thread="true"] [data-testid="support-message-input"] {
+  min-height: 44px;
+  max-height: 104px;
+  line-height: 22px;
+  padding-block: 10px;
+  resize: none;
+  box-sizing: border-box;
+  overflow-y: auto;
+}
+.dashboard-theme-scope[data-messages-route="true"] [data-support-staff-thread="true"] [role="log"] {
+  background-color: color-mix(in oklab, var(--color-muted) 32%, var(--color-background));
+  background-image: radial-gradient(color-mix(in oklab, var(--color-muted-foreground) 9%, transparent) 0.6px, transparent 0.6px);
+  background-size: 18px 18px;
+  scrollbar-width: thin;
+}
+.dashboard-theme-scope[data-messages-route="true"] #support-customer-profile dd {
+  margin-block-start: 0.375rem;
+  padding-inline-start: 1.5rem;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 1023px) {
+  .dashboard-theme-scope[data-messages-route="true"] .dashboard-desktop-content {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .dashboard-theme-scope[data-messages-route="true"] .dashboard-main {
+    flex: 1 1 0%;
+    height: auto;
+  }
+}
