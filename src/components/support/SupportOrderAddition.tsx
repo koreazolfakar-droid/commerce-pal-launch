@@ -1,7 +1,6 @@
 import { useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, ShoppingBag } from "lucide-react";
-import { loadMyOrders } from "@/lib/customerAccount";
 import { looseSupabase } from "@/integrations/supabase/looseClient";
 import { formatPrice } from "@/lib/productPricing";
 import type { SupportProductContext } from "@/lib/supportChat";
@@ -11,9 +10,10 @@ type Addition = {
   variant_title: string | null; currency: string; unit_price: number; quantity: number;
   previous_total: number; status: "pending" | "approved" | "rejected"; new_total: number | null;
 };
+type EligibleOrder = {order_id:string;public_order_number:string;currency:string;total:number;created_at:string};
 const price = (value: number, currency: string) => formatPrice(String(value), currency);
 const additionKey = (viewerId: string, customerId: string) => ["support-order-additions", viewerId, customerId];
-async function additionRpc(customerId: string, action: "list" | "request" | "approve" | "reject", params: Record<string, unknown> = {}) {
+async function additionRpc(customerId: string, action: "list" | "orders" | "request" | "approve" | "reject", params: Record<string, unknown> = {}) {
   const { data, error } = await looseSupabase.rpc("support_order_additions", { p_customer_id: customerId, p_action: action, ...params });
   if (error) throw new Error(error.message);
   return data;
@@ -26,6 +26,7 @@ function useRefreshAdditions(viewerId: string, customerId: string) {
       client.invalidateQueries({queryKey: ["support-chat", viewerId]}),
       client.invalidateQueries({queryKey: ["support-inbox", viewerId]}),
       client.invalidateQueries({queryKey: ["support-my-orders", viewerId]}),
+      client.invalidateQueries({queryKey: ["support-addition-eligible-orders", viewerId]}),
       client.invalidateQueries({queryKey: ["my-orders"]}),
       client.invalidateQueries({queryKey: ["dashboard-orders"]}),
     ]);
@@ -40,15 +41,15 @@ export function SupportAddItemComposer({ product, viewerId, ar, disabled, onDone
   const requestId = useRef<string | null>(null);
   const lock = useRef(false);
   const refresh = useRefreshAdditions(viewerId, viewerId);
-  const orders = useQuery({ queryKey: ["support-my-orders", viewerId], queryFn: () => loadMyOrders(100, true), enabled: opened && Boolean(viewerId), staleTime: 15_000, gcTime: 0, retry: false });
-  const eligible = (orders.data ?? []).filter(o => o.status === "new" && o.paymentStatus === "unpaid" && o.currency === product.currency);
-  const selected = eligible.find(o => o.orderId === orderId);
+  const orders = useQuery({ queryKey: ["support-addition-eligible-orders", viewerId], queryFn: async () => (await additionRpc(viewerId, "orders")) as EligibleOrder[], enabled: opened && Boolean(viewerId), staleTime: 15_000, gcTime: 0, retry: false });
+  const eligible = (orders.data ?? []).filter(o => o.currency === product.currency);
+  const selected = eligible.find(o => o.order_id === orderId);
   async function submit() {
     if (lock.current || disabled || !selected || !product.variant_id || !product.available || !Number.isInteger(qty) || qty < 1 || qty > 20) return;
     lock.current = true; setBusy(true); setError("");
     requestId.current ??= crypto.randomUUID();
     try {
-      await additionRpc(viewerId, "request", {p_id: requestId.current, p_order_id: selected.orderId, p_variant_id: product.variant_id, p_quantity: qty, p_expected_price: product.price});
+      await additionRpc(viewerId, "request", {p_id: requestId.current, p_order_id: selected.order_id, p_variant_id: product.variant_id, p_quantity: qty, p_expected_price: product.price, p_expected_total: selected.total});
       await refresh();
       onDone();
     } catch { setError(ar ? "تعذر إرسال الطلب. تحقق من السعر وتوفر المنتج وحالة الطلب ثم حاول مجدداً." : "Could not request addition. Check price, stock and order status, then try again."); }
@@ -59,7 +60,7 @@ export function SupportAddItemComposer({ product, viewerId, ar, disabled, onDone
     <button type="button" data-testid="support-add-item-toggle" disabled={disabled || busy} aria-expanded={opened} onClick={() => setOpened(value => !value)} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-primary/30 bg-primary/10 px-3 text-sm font-semibold text-primary"><Plus className="size-4" aria-hidden="true"/>{ar ? "إضافة إلى طلبية" : "Add item to order"}</button>
     {opened && <div className="space-y-2 rounded-xl border border-border bg-card p-2">
       <p className="text-xs text-muted-foreground">{ar ? "اختر طلبية جديدة غير مدفوعة. لن يتغير الحساب إلا بعد موافقة الدعم." : "Choose a new unpaid order. Your total changes only after staff approval."}</p>
-      {orders.isPending ? <p role="status" className="text-xs">{ar ? "جارٍ تحميل الطلبات…" : "Loading orders…"}</p> : orders.isError ? <button type="button" onClick={() => void orders.refetch()} className="text-xs text-destructive underline">{ar ? "تعذر التحميل. إعادة المحاولة" : "Could not load orders. Retry"}</button> : !eligible.length ? <p className="text-xs">{ar ? "لا توجد طلبيات جديدة غير مدفوعة بهذه العملة." : "No eligible new unpaid orders in this currency."}</p> : <div className="max-h-36 space-y-1 overflow-y-auto overscroll-contain">{eligible.map(order => <button key={order.orderId} type="button" disabled={busy || disabled} aria-pressed={orderId === order.orderId} data-testid="support-add-item-order" onClick={() => {setOrderId(order.orderId); requestId.current = null; setError("");}} className={"flex min-h-10 w-full items-center justify-between gap-2 rounded-lg border px-2 text-xs " + (orderId === order.orderId ? "border-primary bg-primary/10" : "border-border")}><bdi>#{order.publicOrderNumber}</bdi><bdi>{price(order.total,order.currency)}</bdi></button>)}</div>}
+      {orders.isPending ? <p role="status" className="text-xs">{ar ? "جارٍ تحميل الطلبات…" : "Loading orders…"}</p> : orders.isError ? <button type="button" onClick={() => void orders.refetch()} className="text-xs text-destructive underline">{ar ? "تعذر التحميل. إعادة المحاولة" : "Could not load orders. Retry"}</button> : !eligible.length ? <p className="text-xs">{ar ? "لا توجد طلبيات جديدة غير مدفوعة بهذه العملة." : "No eligible new unpaid orders in this currency."}</p> : <div className="max-h-36 space-y-1 overflow-y-auto overscroll-contain">{eligible.map(order => <button key={order.order_id} type="button" disabled={busy || disabled} aria-pressed={orderId === order.order_id} data-testid="support-add-item-order" onClick={() => {setOrderId(order.order_id); requestId.current = null; setError("");}} className={"flex min-h-10 w-full items-center justify-between gap-2 rounded-lg border px-2 text-xs " + (orderId === order.order_id ? "border-primary bg-primary/10" : "border-border")}><bdi>#{order.public_order_number}</bdi><bdi>{price(order.total,order.currency)}</bdi></button>)}</div>}
       <label className="flex items-center justify-between text-xs">{ar ? "الكمية" : "Quantity"}<input type="number" min={1} max={20} value={qty} disabled={busy || disabled} onKeyDown={e => {if(e.key==="Enter") e.preventDefault();}} onChange={e => {setQty(Number(e.target.value)); requestId.current = null; setError("");}} className="min-h-10 w-20 rounded-lg border border-border bg-background px-2 text-base"/></label>
       {selected && <p className="text-xs">{ar ? "المبلغ المتوقع بعد الإضافة:" : "Estimated updated total:"} <bdi className="font-semibold">{price(selected.total + qty * product.price,product.currency)}</bdi></p>}
       {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
