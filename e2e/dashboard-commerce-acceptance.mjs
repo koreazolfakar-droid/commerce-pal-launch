@@ -664,6 +664,11 @@ try {
   await page.getByTestId("support-profile-close").click();
   await page.getByTestId("support-message-input").waitFor({ state: "visible" });
   assert.equal(await page.getByTestId("support-message-input").inputValue(), prefix + " profile draft");
+  await page.getByTestId("support-back-to-inbox").click();
+  await page.getByTestId("support-message-input").waitFor({ state: "hidden" });
+  await page.getByRole("button", { name: new RegExp(buyer.id.slice(0, 8)) }).click({ timeout: 15000 });
+  await page.getByTestId("support-message-input").waitFor({ state: "visible" });
+  assert.equal(await page.getByTestId("support-message-input").inputValue(), prefix + " profile draft", "Returning to a staff conversation restores its unsent draft");
   await page.getByTestId("support-message-input").fill("");
   await page.setViewportSize({ width: 1440, height: 1000 });
   assert.equal(await page.getByTestId("support-tools-toggle").getAttribute("aria-expanded"), "false");
