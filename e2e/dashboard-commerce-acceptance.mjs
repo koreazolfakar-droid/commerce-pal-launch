@@ -885,6 +885,27 @@ try {
   checked(
     "staff browser → real API → database: all fulfillment stages, unpaid completion blocked, one sale",
   );
+  // Brand sales must use the actual completed sale and the current brand assignment.
+  const brandFixture = data(await staff.from("cms_brands").insert({
+    name: prefix + " Brand", slug: prefix + "-brand", description: "Local acceptance brand",
+    seo_title: "Acceptance SEO", seo_description: "Acceptance SEO description",
+    is_visible: true, is_featured: false, sort_order: 9999,
+  }).select("id").single(), "create local brand");
+  data(await staff.from("store_products").update({ brand_id: brandFixture.id }).eq("id", productId), "assign acceptance product");
+  assert.equal((await row("store_products", productId)).brand_id, brandFixture.id);
+  await page.goto("http://localhost:5173/dashboard/brands");
+  const brandSearch = page.getByPlaceholder("Search brands, products or SKU");
+  await brandSearch.fill(prefix + " Brand");
+  await page.locator("#brand-list").getByRole("button").filter({ hasText: prefix + " Brand" }).first().click();
+  await page.locator("#brand-details").getByRole("heading", { name: prefix + " Brand", exact: true }).waitFor();
+  const quick = page.getByRole("navigation", { name: "Brand quick actions" });
+  await quick.getByRole("button", { name: "Sales", exact: true }).click();
+  await page.locator("#brand-sales").getByRole("button").filter({ hasText: prefix + " Brand" }).waitFor({ timeout: 20000 });
+  await page.locator("#brand-sales").getByLabel("Period", { exact: true }).selectOption("7D");
+  await page.locator("#brand-sales").getByRole("button").filter({ hasText: prefix + " Brand" }).click();
+  await page.locator("#brand-details").getByRole("heading", { name: prefix + " Brand", exact: true }).waitFor();
+  checked("brand sales ranking and quick navigation use actual completed sale data");
+  await page.goto(`http://localhost:5173/dashboard/orders/${orderId}`);
   await page.getByLabel("Payment status", { exact: true }).selectOption("refunded");
   await eventually(
     () => row("store_orders", orderId),
@@ -1108,6 +1129,44 @@ try {
     "staff browser approves and issues PO, approves receiving, excludes damage and prevents duplicate stock",
   );
 
+
+  // Verify brand completeness, weighted cost, procurement relationships and collection creation
+  // through the actual staff browser and local database (never production).
+  await page.goto("http://localhost:5173/dashboard/brands");
+  await page.getByPlaceholder("Search brands, products or SKU").fill(prefix + " Brand");
+  await page.locator("#brand-list").getByRole("button").filter({ hasText: prefix + " Brand" }).first().click();
+  await page.locator("#brand-details").getByRole("heading", { name: prefix + " Brand", exact: true }).waitFor();
+  const brandQuick = page.getByRole("navigation", { name: "Brand quick actions" });
+  await brandQuick.getByRole("button", { name: "Stock & health", exact: true }).click();
+  const insights = page.locator("#brand-insights");
+  await insights.getByRole("heading", { name: /Brand completeness.*67%/ }).waitFor();
+  const inventoryProduct = await row("store_products", productId);
+  assert.ok(Number(inventoryProduct.average_cost) > 0, "receiving produces a known cost");
+  const stockValue = "$" + (Number(inventoryProduct.stock_quantity) * Number(inventoryProduct.average_cost)).toLocaleString("en-US", { maximumFractionDigits: 2 });
+  await insights.getByText(stockValue, { exact: true }).waitFor({ timeout: 20000 });
+  await brandQuick.getByRole("button", { name: "Collections & suppliers", exact: true }).click();
+  const relationships = page.locator("#brand-relationships");
+  await relationships.getByText("View existing relationships", { exact: true }).click();
+  await relationships.getByText(prefix + " Supplier", { exact: true }).waitFor({ timeout: 20000 });
+  await relationships.getByRole("button", { name: "Create collection", exact: true }).click();
+  const brandCollectionDialog = page.getByRole("dialog");
+  await brandCollectionDialog.getByRole("button", { name: "Create collection", exact: true }).click();
+  const createdCollection = await eventually(
+    async () => data(await admin.from("store_collections").select("*").eq("handle", prefix + "-brand-collection").maybeSingle(), "brand collection"),
+    (collection) => Boolean(collection?.id),
+    "brand collection created",
+  );
+  assert.equal(createdCollection.is_active, false);
+  const collectionMembers = await eventually(
+    async () => data(await admin.from("store_collection_products").select("product_id").eq("collection_id", createdCollection.id), "brand collection membership"),
+    (members) => members.some((member) => member.product_id === productId),
+    "brand collection product membership",
+  );
+  assert.deepEqual(collectionMembers.map((member) => member.product_id), [productId]);
+  await page.waitForURL("**/dashboard/collections/" + createdCollection.id);
+  assert.equal((await row("store_products", productId)).brand_id, brandFixture.id);
+  assert.equal(await stock(), 21, "brand tools do not change physical inventory");
+  checked("brand health, weighted stock value, supplier mapping, quick actions and hidden collection creation use real local data");
 
   // Exercise the actual rotation candidate only on the disposable local stack.
   // Keep this at the end so the v1 regression suite remains unchanged.

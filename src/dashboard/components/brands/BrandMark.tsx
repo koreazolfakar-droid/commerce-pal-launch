@@ -33,6 +33,8 @@ export default function BrandMark({
       {brand.logo && !imageFailed ? (
         <img
           src={brand.logo}
+          loading="lazy"
+          decoding="async"
           alt={`${brand.name} logo`}
           className={
             "object-contain transition-transform " +
