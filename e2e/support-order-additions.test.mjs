@@ -28,3 +28,16 @@ test("add item is explicit, order-specific and does not use the ordinary send bu
   assert.match(thread,/<SupportAddItemComposer/);
   assert.match(thread,/<SupportOrderAdditionCards/);
 });
+
+test("resolved additions leave the active tray and refresh order-specific profile data",async()=>{
+  const [ui,profile] = await Promise.all([read("src/components/support/SupportOrderAddition.tsx"),read("src/dashboard/pages/SupportMessagesPage.tsx")]);
+  assert.match(ui,/filter\(row => row.status === "pending"\)/);
+  assert.match(ui,/pending\.slice\(0,10\)/);
+  assert.match(ui,/client\.setQueryData<SupportOrderAddition\[\]>/);
+  assert.match(ui,/\["support-account-order-detail", viewerId, customerId\]/);
+  assert.match(ui,/\["support-account-orders", viewerId, customerId\]/);
+  assert.match(profile,/row.order_id === order.id && row.status === "approved"/);
+  assert.match(profile,/row.variant_id === item.variantId/);
+  assert.match(profile,/support-order-item-added/);
+  assert.match(profile,/support-order-added-history/);
+});

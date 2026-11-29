@@ -11,6 +11,7 @@ import { useCustomerAuth } from "@/components/customer-auth/CustomerAuthProvider
 import { SupportProductCard } from "@/components/support/SupportProductCard";
 import { supportProductPath, loadSupportMessages, SUPPORT_THREAD_REFRESH_MS } from "@/lib/supportChat";
 import { SupportThread } from "@/components/support/SupportThread";
+import { useSupportOrderAdditions, type SupportOrderAddition } from "@/components/support/SupportOrderAddition";
 import { loadSupportInbox, loadSupportCustomerProfiles, supportInboxAction, type SupportInboxFilter, type SupportInboxCategory, SUPPORT_INBOX_REFRESH_MS, SUPPORT_ERROR_REFRESH_MS } from "@/lib/supportChat";
 
 const advanceLabels: Partial<Record<DashboardOrderStatus, [string, string]>> = {
@@ -22,14 +23,14 @@ const advanceLabels: Partial<Record<DashboardOrderStatus, [string, string]>> = {
   done: ["Mark DONE", "إكمال الطلب"],
 };
 
-function SupportAccountOrderDetails({ orderId, viewerId, customerId, ar }: { orderId: string; viewerId: string; customerId: string; ar: boolean }) {
+function SupportAccountOrderDetails({ orderId, viewerId, customerId, ar, additions }: { orderId: string; viewerId: string; customerId: string; ar: boolean; additions: SupportOrderAddition[] }) {
   const queryClient = useQueryClient();
   const detailKey = ["support-account-order-detail", viewerId, customerId, orderId];
   const detail = useQuery({
     queryKey: detailKey,
     queryFn: () => getDashboardOrder(orderId),
     staleTime: 0, gcTime: 0, retry: false,
-    refetchOnWindowFocus: true,
+    refetchOnWindowFocus: true, refetchInterval: 15000,
   });
   const changeStatus = useMutation({
     mutationFn: ({ status, version }: { status: DashboardOrderStatus; version: number }) =>
@@ -55,10 +56,12 @@ function SupportAccountOrderDetails({ orderId, viewerId, customerId, ar }: { ord
     <div className="flex items-center justify-between gap-2"><h4 className="text-xs font-semibold">{ar ? "المنتجات المطلوبة" : "Ordered items"}</h4><span className="text-xs text-muted-foreground">{order.items.reduce((sum, item) => sum + item.quantity, 0)}</span></div>
     {!order.items.length && <p className="text-xs text-muted-foreground">{ar ? "لا توجد منتجات." : "No items."}</p>}
     <ul className="divide-y divide-border/60">
-      {order.items.map(item => <li key={item.id} data-testid="support-order-item" className="flex min-w-0 items-start gap-2 py-2">
+      {order.items.map(item => {
+        const added = item.variantId ? additions.filter(row => row.variant_id === item.variantId).reduce((sum,row) => sum + row.quantity,0) : 0;
+        return <li key={item.id} data-testid="support-order-item" className="flex min-w-0 items-start gap-2 py-2">
         <div className="grid size-10 shrink-0 place-items-center overflow-hidden rounded-lg bg-muted/50">{item.imageUrl ? <img src={item.imageUrl} alt="" loading="lazy" referrerPolicy="no-referrer" className="size-full object-contain" /> : <ShoppingBag className="size-4 text-muted-foreground" aria-hidden="true"/>}</div>
-        <div className="min-w-0 flex-1"><p className="break-words text-xs font-medium">{item.title}</p>{item.variantTitle && <p className="break-words text-[11px] text-muted-foreground">{item.variantTitle}</p>}<p className="mt-1 text-[11px] text-muted-foreground"><bdi>{item.quantity} × {formatPrice(String(item.unitPrice), order.currency)}</bdi></p><p className="text-xs font-semibold"><bdi>{formatPrice(String(item.lineTotal), order.currency)}</bdi></p></div>
-      </li>)}
+        <div className="min-w-0 flex-1"><p className="break-words text-xs font-medium">{item.title}</p>{added > 0 && <span data-testid="support-order-item-added" className="mt-1 inline-flex rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary">{ar ? "أضيف عبر المحادثة" : "Added via chat"} · +{added}</span>}{item.variantTitle && <p className="break-words text-[11px] text-muted-foreground">{item.variantTitle}</p>}<p className="mt-1 text-[11px] text-muted-foreground"><bdi>{item.quantity} × {formatPrice(String(item.unitPrice), order.currency)}</bdi></p><p className="text-xs font-semibold"><bdi>{formatPrice(String(item.lineTotal), order.currency)}</bdi></p></div>
+      </li>; })}
     </ul>
     <dl className="space-y-1 rounded-lg bg-muted/40 p-2 text-xs">
       <div className="flex justify-between gap-2"><dt>{ar ? "المجموع الفرعي" : "Subtotal"}</dt><dd><bdi>{formatPrice(String(order.subtotal), order.currency)}</bdi></dd></div>
@@ -120,6 +123,7 @@ function SupportInboxWorkspace({ viewerId }: { viewerId: string }) {
   const [ordersPage, setOrdersPage] = useState(0);
   const [expandedOrderId, setExpandedOrderId] = useState("");
   const [ordersFilter, setOrdersFilter] = useState<SupportAccountOrderFilter>("all");
+  const additions = useSupportOrderAdditions(viewerId, selected, profileOpen);
   const accountOrders = useQuery({
     queryKey: ["support-account-orders", viewerId, selected, ordersPage, ordersFilter],
     queryFn: () => listSupportAccountOrders(selected, ordersPage, ordersFilter),
@@ -237,6 +241,7 @@ function SupportInboxWorkspace({ viewerId }: { viewerId: string }) {
         {accountOrders.isError && <p role="alert" className="text-xs text-destructive">{ar ? "تعذّر تحميل الطلبات. حاول مجدداً." : "Could not load orders. Try again."}</p>}
         {accountOrders.data?.total === 0 && <p className="py-3 text-center text-sm text-muted-foreground">{ordersFilter === "all" ? (ar ? "لا توجد طلبات مرتبطة بهذا الحساب." : "No orders linked to this account.") : (ar ? "لا توجد طلبات بهذه الحالة." : "No orders with this status.")}</p>}
         {accountOrders.data?.orders.map(order => {
+          const approvedAdditions = (additions.data ?? []).filter(row => row.order_id === order.id && row.status === "approved");
           const delivered = order.status === "delivered" || order.status === "done";
           const cancelled = order.status === "cancelled";
           const activeStage = delivered ? 5 : progressStages.indexOf(order.status);
@@ -246,7 +251,8 @@ function SupportInboxWorkspace({ viewerId }: { viewerId: string }) {
             {!cancelled && activeStage >= 0 && <div className="flex gap-1" aria-label={label(orderStatuses, order.status)}>{progressStages.map((stage, index) => <span key={stage} className={"h-1 flex-1 rounded-full " + (index <= activeStage ? "bg-primary" : "bg-muted")} />)}</div>}
             <dl className="space-y-1 text-xs"><div className="flex justify-between gap-2"><dt className="text-muted-foreground">{ar ? "المجموع" : "Total"}</dt><dd className="font-semibold"><bdi>{formatPrice(String(order.total), order.currency)}</bdi></dd></div><div className="flex justify-between gap-2"><dt className="text-muted-foreground">{ar ? "الدفع" : "Payment"}</dt><dd>{label(paymentStatuses, order.payment_status)}</dd></div><div className="flex justify-between gap-2"><dt className="text-muted-foreground">{ar ? "تاريخ الطلب" : "Ordered"}</dt><dd>{new Date(order.created_at).toLocaleDateString(ar ? "ar-LB" : "en-GB")}</dd></div><div className="flex justify-between gap-2"><dt className="text-muted-foreground">{ar ? "آخر تحديث" : "Updated"}</dt><dd>{new Date(order.updated_at).toLocaleDateString(ar ? "ar-LB" : "en-GB")}</dd></div></dl>
             <button type="button" data-testid="support-order-toggle" aria-expanded={expandedOrderId === order.id} onClick={() => setExpandedOrderId(current => current === order.id ? "" : order.id)} className="flex min-h-11 w-full items-center justify-between gap-2 rounded-lg bg-muted/60 px-3 text-start text-xs font-semibold text-primary hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring">{expandedOrderId === order.id ? (ar ? "إخفاء تفاصيل الطلب" : "Hide order details") : (ar ? "عرض وإدارة الطلب" : "View & manage order")}<ChevronDown className={"size-4 shrink-0 transition-transform " + (expandedOrderId === order.id ? "rotate-180" : "")} aria-hidden="true"/></button>
-            {expandedOrderId === order.id && viewerId && <SupportAccountOrderDetails key={viewerId + ":" + selected + ":" + order.id} orderId={order.id} viewerId={viewerId} customerId={selected} ar={ar}/>}
+            {approvedAdditions.length > 0 && <div data-testid="support-order-added-history" className="space-y-1 rounded-lg border border-primary/20 bg-primary/5 p-2 text-xs"><p className="font-semibold text-primary">{ar ? "منتجات أضيفت عبر المحادثة" : "Items added via chat"}</p>{approvedAdditions.map(row => <div key={row.id} className="flex items-start justify-between gap-2"><span className="min-w-0 break-words">{row.title}{row.variant_title && !/^default( title)?$/i.test(row.variant_title) ? ` · ${row.variant_title}` : ""}</span><bdi className="shrink-0 font-medium">+{row.quantity} · {formatPrice(String(row.quantity * row.unit_price), row.currency)}</bdi></div>)}</div>}
+            {expandedOrderId === order.id && viewerId && <SupportAccountOrderDetails key={viewerId + ":" + selected + ":" + order.id} orderId={order.id} viewerId={viewerId} customerId={selected} ar={ar} additions={approvedAdditions}/>}
           </article>;
         })}
         {(ordersPage > 0 || accountOrders.data?.hasMore) && <div className="flex items-center justify-between gap-2 text-xs"><button type="button" disabled={ordersPage === 0} onClick={() => { setExpandedOrderId(""); setOrdersPage(p => Math.max(0, p - 1)); }} className="min-h-10 rounded-lg px-2 text-primary disabled:opacity-40">{ar ? "السابق" : "Previous"}</button><span>{ordersPage + 1}</span><button type="button" disabled={!accountOrders.data?.hasMore || accountOrders.isFetching} onClick={() => { setExpandedOrderId(""); setOrdersPage(p => p + 1); }} className="min-h-10 rounded-lg px-2 text-primary disabled:opacity-40">{ar ? "التالي" : "Next"}</button></div>}
