@@ -52,7 +52,7 @@ export function isUsedPhone(product: StoreProduct) {
     return false;
   const variants = node.variantConditions ?? [];
   if (variants.length) return variants.some(isPreowned);
-  if (node.condition) return isPreowned(node.condition);
+  if (node.catalogDetails || node.condition) return isPreowned(node.condition);
   return USED_TERMS.some((term) => {
     const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     return new RegExp(`(?:^|[^\\p{L}\\p{N}])${escaped}(?:$|[^\\p{L}\\p{N}])`, "u").test(text);

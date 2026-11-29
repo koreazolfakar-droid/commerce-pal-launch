@@ -42,6 +42,16 @@ test("used phones excludes headphones, compatibility accessories and unused stoc
     true,
   );
 });
+test("structured phone conditions override legacy title and tag heuristics", async () => {
+  const { isUsedPhone } = await server.ssrLoadModule("/src/lib/usedPhones.ts");
+  const phone = (title, detail) => product(title, {
+    productType: "Smartphone", catalogDetails: {}, ...detail,
+  });
+  assert.equal(isUsedPhone(phone("Used Galaxy S24", { tags: ["condition:used"] })), false);
+  assert.equal(isUsedPhone(phone("Galaxy S24", { condition: "brand_new", variantConditions: ["brand_new", "used"] })), true);
+  assert.equal(isUsedPhone(phone("Used Galaxy S24", { condition: "used", variantConditions: ["brand_new"] })), false);
+});
+
 test("warranty is a CMS policy with a dedicated public page mapping", async () => {
   const { POLICY_PAGES } = await server.ssrLoadModule("/src/lib/infoPages.ts");
   assert.equal(POLICY_PAGES.warranty, "warrantyPolicy");

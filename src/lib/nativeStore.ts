@@ -1091,6 +1091,7 @@ export async function fetchNavigationCatalogFacets() {
   const brandsById = new Map(brands.map((row) => [row.id, row]));
 
   const products: StoreProduct[] = productRows.map((row) => {
+    const details = readCatalogDetails(row.catalog_details);
     const productCollections = (linksByProduct.get(row.id) ?? [])
       .map((link) => collectionsById.get(link.collection_id))
       .filter((collection): collection is StorefrontCollectionRow => Boolean(collection));
@@ -1113,8 +1114,9 @@ export async function fetchNavigationCatalogFacets() {
         vendorHidden: Boolean(row.brand_id && !brandsById.get(row.brand_id)),
         productType: row.product_type ?? undefined,
         tags: row.tags,
-        condition: readCatalogDetails(row.catalog_details).condition || undefined,
-        variantConditions: resolvedVariantConditions(row.variants ?? [], readCatalogDetails(row.catalog_details).condition),
+        condition: details.condition || undefined,
+        catalogDetails: row.catalog_details ? details : undefined,
+        variantConditions: resolvedVariantConditions(row.variants ?? [], details.condition),
         availableForSale: true,
         priceRange: { minVariantPrice: { amount: "0", currencyCode: "USD" } },
         images: { edges: [] },
