@@ -592,12 +592,28 @@ try {
   await profileOrders.getByText("No orders with this status.", { exact: true }).waitFor({ timeout: 15000 });
   await orderFilters.getByRole("button", { name: "All", exact: true }).click();
   await accountOrder.waitFor({ timeout: 15000 });
-  assert.equal(await accountOrder.getByRole("link").getAttribute("href"), "/dashboard/orders/" + orderId);
+  assert.equal(await accountOrder.getByTestId("support-order-toggle").getAttribute("aria-expanded"), "false");
+  assert.equal(await accountOrder.getByTestId("support-order-details").count(), 0, "Order details must remain collapsed");
   assert.equal(await profileOrders.getByTestId("support-account-order").filter({ hasText: historicalRow.public_order_number }).count(), 0, "Guest order must not appear in account history");
-  assert.equal(await profileOrders.locator('a[href="/dashboard/orders/' + historicalRow.id + '"]').count(), 0, "Guest order ID must not appear in account history");
+  assert.equal(await profileOrders.locator('[data-order-id="' + historicalRow.id + '"]').count(), 0, "Guest order ID must not appear in account history");
   const expectedProfileOrders = data(await admin.from("store_orders").select("id").eq("customer_user_id", buyer.id), "account-owned order fixture");
-  const actualProfileOrders = await profileOrders.getByTestId("support-account-order").getByRole("link").evaluateAll(links => links.map(link => link.getAttribute("href")).sort());
-  assert.deepEqual(actualProfileOrders, expectedProfileOrders.map(item => "/dashboard/orders/" + item.id).sort(), "Profile must list exactly the account-owned order IDs");
+  const actualProfileOrders = await profileOrders.getByTestId("support-account-order").evaluateAll(cards => cards.map(card => card.getAttribute("data-order-id")).sort());
+  assert.deepEqual(actualProfileOrders, expectedProfileOrders.map(item => item.id).sort(), "Profile must list exactly the account-owned order IDs");
+  const profileUrl = page.url();
+  await accountOrder.getByTestId("support-order-toggle").click();
+  await accountOrder.getByTestId("support-order-details").waitFor({ timeout: 15000 });
+  const expectedItems = data(await admin.from("store_order_items").select("id,title").eq("order_id", orderId), "profile order items");
+  assert.equal(await accountOrder.getByTestId("support-order-item").count(), expectedItems.length);
+  for (const item of expectedItems) await accountOrder.getByTestId("support-order-details").getByText(item.title, { exact: true }).first().waitFor();
+  assert.equal(page.url(), profileUrl, "Order details stay inside the authenticated Messages screen");
+  await accountOrder.getByTestId("support-order-toggle").click();
+  assert.equal(await accountOrder.getByTestId("support-order-details").count(), 0);
+  await accountOrder.getByTestId("support-order-toggle").click();
+  await accountOrder.getByRole("button", { name: "Confirm order", exact: true }).click({ timeout: 15000 });
+  await eventually(() => row("store_orders", orderId), (o) => o.status === "confirmed", "order confirmed from customer profile");
+  await accountOrder.getByRole("button", { name: "Start processing", exact: true }).waitFor({ timeout: 15000 });
+  await accountOrder.getByText("Confirmed", { exact: true }).waitFor({ timeout: 15000 });
+  assert.equal(page.url(), profileUrl, "Status update must not navigate away from Messages");
 
   await page.getByTestId("support-profile-close").click();
   await page.getByTestId("support-customer-profile").waitFor({ state: "hidden" });
@@ -743,10 +759,9 @@ try {
 
   await page.goto(`http://localhost:5173/dashboard/orders/${orderId}`);
   await page
-    .getByRole("button", { name: "Confirm order", exact: true })
+    .getByRole("button", { name: "Start processing", exact: true })
     .waitFor({ timeout: 60000 });
   for (const [button, state] of [
-    ["Confirm order", "confirmed"],
     ["Start processing", "processing"],
     ["Mark ready", "ready"],
     ["Out for delivery", "out_for_delivery"],
