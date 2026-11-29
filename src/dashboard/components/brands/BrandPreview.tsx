@@ -17,21 +17,21 @@ export default function BrandPreview({
   return (
     <section
       id="brand-homepage-preview"
-      className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_8px_24px_rgba(33,47,82,.04)] sm:p-5"
+      className="rounded-2xl border border-border bg-card p-4 shadow-[0_8px_24px_rgba(33,47,82,.04)] sm:p-5"
     >
       <div className="mb-4 flex items-center justify-between gap-3">
         <div>
-          <div className="text-[12px] font-black text-[#14203a]">
+          <div className="text-[12px] font-black text-foreground">
             {t("Brand Preview on Homepage")}
           </div>
-          <div className="mt-1 text-[10px] text-slate-400">
+          <div className="mt-1 text-xs text-muted-foreground">
             {t("Visual preview only — no duplicate homepage data is created.")}
           </div>
         </div>
         <span
           className={
-            "rounded-full px-2.5 py-1 text-[9px] font-bold " +
-            (visible ? "bg-violet-50 text-violet-700" : "bg-slate-100 text-slate-500")
+            "rounded-full px-2.5 py-1 text-xs font-bold " +
+            (visible ? "bg-violet-50 text-violet-700" : "bg-muted text-muted-foreground")
           }
         >
           {visible ? t("Featured") : t("Not visible")}
@@ -39,22 +39,22 @@ export default function BrandPreview({
       </div>
 
       {visible ? (
-        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-[#fafbfe]">
+        <div className="overflow-hidden rounded-2xl border border-border bg-muted/30">
           {brand.coverImage && (
-            <div className="h-20 overflow-hidden border-b border-slate-100">
-              <img src={brand.coverImage} alt="" className="size-full object-cover" />
+            <div className="h-20 overflow-hidden border-b border-border">
+              <img src={brand.coverImage} loading="lazy" decoding="async" alt="" className="size-full object-cover" />
             </div>
           )}
           <div className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center">
             <BrandMark brand={brand} className="size-14" />
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2">
-                <h3 className="truncate text-[15px] font-black tracking-[-.03em] text-[#14203a]">
+                <h3 className="truncate text-[15px] font-black tracking-[-.03em] text-foreground">
                   {brand.name}
                 </h3>
                 <Sparkles className="size-3.5 text-violet-500" />
               </div>
-              <p className="mt-1 line-clamp-2 text-[10px] leading-4 text-slate-500">
+              <p className="mt-1 line-clamp-2 text-xs leading-4 text-muted-foreground">
                 {brand.description || t("Explore products from this Space Call brand.")}
               </p>
             </div>
@@ -63,13 +63,15 @@ export default function BrandPreview({
                 <img
                   key={product.id}
                   src={product.image}
+                  loading="lazy"
+                  decoding="async"
                   alt={product.name}
                   title={product.name}
-                  className="size-10 rounded-xl border-2 border-white bg-white object-cover shadow-sm"
+                  className="size-10 rounded-xl border-2 border-white bg-card object-cover shadow-sm"
                 />
               ))}
               {!products.length && (
-                <div className="rounded-xl border border-dashed border-slate-200 bg-white px-3 py-2 text-[9px] text-slate-400">
+                <div className="rounded-xl border border-dashed border-border bg-card px-3 py-2 text-xs text-muted-foreground">
                   {t("No products yet")}
                 </div>
               )}
@@ -77,15 +79,15 @@ export default function BrandPreview({
           </div>
         </div>
       ) : (
-        <div className="flex items-start gap-3 rounded-2xl border border-dashed border-slate-200 bg-slate-50/70 p-4">
-          <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-white text-slate-400">
+        <div className="flex items-start gap-3 rounded-2xl border border-dashed border-border bg-muted/30 p-4">
+          <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-card text-muted-foreground">
             <EyeOff className="size-4" />
           </span>
           <div>
-            <div className="text-[11px] font-bold text-slate-600">
+            <div className="text-[11px] font-bold text-foreground">
               {t("This brand is currently hidden from homepage sections.")}
             </div>
-            <div className="mt-1 text-[9px] leading-4 text-slate-400">
+            <div className="mt-1 text-xs leading-4 text-muted-foreground">
               {brand.active
                 ? t("Enable Featured to include it in homepage brand sections.")
                 : t("Hidden storefront status takes precedence even if Featured is enabled.")}
