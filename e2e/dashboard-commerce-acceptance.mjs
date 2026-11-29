@@ -172,6 +172,51 @@ try {
   await rpc(staff, "dashboard_inventory_summary");
   checked("real password + TOTP staff authentication and database authorization");
 
+  // Run real PostgREST requests against the isolated stack, never production.
+  const secondCustomer = createClient(api.href, status.ANON_KEY, options);
+  const otherBuyer = await user(secondCustomer, "support-other");
+  const unverified = createClient(api.href, status.ANON_KEY, options);
+  const unverifiedOperator = await user(unverified, "support-unverified-staff");
+  data(await admin.from("user_roles").upsert({
+    user_id: unverifiedOperator.id, role: "editor", mfa_required: true,
+    mfa_enrolled_at: new Date().toISOString(),
+  }, { onConflict: "user_id,role" }), "unverified support staff role");
+  const chatBody = prefix + " support question";
+  const message = (customerId, sender, body) => ({ customer_id: customerId, sender, body });
+  data(await customer.from("store_support_messages").insert(message(buyer.id, "customer", chatBody)), "customer support message");
+  const ownMessages = data(await customer.from("store_support_messages").select("id,body,sender"), "read own messages");
+  assert.equal(ownMessages.length, 1);
+  assert.equal(ownMessages[0].body, chatBody);
+  assert.deepEqual(data(await secondCustomer.from("store_support_messages").select("id").eq("customer_id", buyer.id), "cross-customer isolation"), []);
+  assert.deepEqual(data(await unverified.from("store_support_messages").select("id").eq("customer_id", buyer.id), "MFA isolation"), []);
+  assert.ok((await anonymous.from("store_support_messages").select("id")).error);
+  for (const attempt of [
+    anonymous.from("store_support_messages").insert(message(buyer.id, "customer", "Anonymous")),
+    secondCustomer.from("store_support_messages").insert(message(buyer.id, "customer", "Other customer")),
+    customer.from("store_support_messages").insert(message(buyer.id, "support", "Impersonation")),
+    unverified.from("store_support_messages").insert(message(buyer.id, "support", "Unverified staff")),
+    customer.from("store_support_messages").insert({...message(buyer.id, "customer", "Forged timestamp"), created_at: "2000-01-01T00:00:00Z"}),
+    customer.from("store_support_messages").insert(message(buyer.id, "customer", "x".repeat(2001))),
+    customer.from("store_support_messages").update({body:"Modified"}).eq("id", ownMessages[0].id),
+    customer.from("store_support_messages").delete().eq("id", ownMessages[0].id),
+    customer.rpc("list_store_support_inbox"),
+    unverified.rpc("list_store_support_inbox"),
+  ]) {
+    assert.ok((await attempt).error, "Unauthorized or malformed support request must fail");
+  }
+  const inbox = await rpc(staff, "list_store_support_inbox");
+  assert.ok(inbox.some((item) => item.customer_id === buyer.id && item.body === chatBody));
+  data(await staff.from("store_support_messages").insert(message(buyer.id, "support", "Verified support reply")), "verified staff reply");
+  assert.equal(data(await customer.from("store_support_messages").select("id").eq("customer_id", buyer.id), "customer receives reply").length, 2);
+  for (let i = 0; i < 8; i++) {
+    data(await secondCustomer.from("store_support_messages").insert(message(otherBuyer.id, "customer", "Rate test " + i)), "allowed rate-limited message");
+  }
+  assert.match((await secondCustomer.from("store_support_messages").insert(message(otherBuyer.id, "customer", "Ninth message"))).error?.message ?? "", /Too many messages/);
+  await secondCustomer.auth.signOut();
+  await unverified.auth.signOut();
+  checked("real support messaging: customer isolation, verified staff replies, no spoofing, immutable timestamps, validation and rate limits");
+
+
   const product = await rpc(staff, "save_store_product_editor", base);
   const productId = product.id || product.product_id;
   assert.ok(productId, "Product editor returns its id");
@@ -452,6 +497,27 @@ try {
       );
   });
   page.on("dialog", (dialog) => dialog.accept());
+  const buyerSession = data(await customer.auth.getSession(), "customer browser session").session;
+  const chatContext = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  await chatContext.addInitScript(({ session: customerSession, key }) => {
+    sessionStorage.setItem(key, JSON.stringify(customerSession));
+    localStorage.setItem("spacecall-language", "en");
+  }, { session: buyerSession, key: "sb-localhost-auth-token" });
+  const chatPage = await chatContext.newPage();
+  chatPage.on("pageerror", (e) => pageErrors.push(e.message));
+  await chatPage.goto("http://localhost:5173/contact");
+  await chatPage.getByTestId("support-chat-launcher").click({ timeout: 60000 });
+  await chatPage.getByLabel("Write your message", { exact: true }).fill(prefix + " mobile chat");
+  await chatPage.getByRole("button", { name: "Send", exact: true }).click();
+  await chatPage.getByText(prefix + " mobile chat", { exact: true }).waitFor({ timeout: 20000 });
+  await page.goto("http://localhost:5173/dashboard/messages");
+  await page.getByRole("button", { name: new RegExp(buyer.id.slice(0, 8)) }).click({ timeout: 60000 });
+  await page.getByLabel("Write your message", { exact: true }).fill(prefix + " browser reply");
+  await page.getByRole("button", { name: "Send", exact: true }).click();
+  await chatPage.getByText(prefix + " browser reply", { exact: true }).waitFor({ timeout: 20000 });
+  await chatContext.close();
+  checked("mobile storefront and staff dashboard exchange real chat messages with automatic refresh");
+
   await page.goto(`http://localhost:5173/dashboard/orders/${orderId}`);
   await page
     .getByRole("button", { name: "Confirm order", exact: true })
