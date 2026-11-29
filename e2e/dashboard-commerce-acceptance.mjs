@@ -1146,7 +1146,7 @@ try {
   await insights.getByText(stockValue, { exact: true }).waitFor({ timeout: 20000 });
   await brandQuick.getByRole("button", { name: "Collections & suppliers", exact: true }).click();
   const relationships = page.locator("#brand-relationships");
-  await relationships.getByText("View existing relationships", { exact: true }).click();
+  await relationships.locator("details[open]").waitFor();
   await relationships.getByText(prefix + " Supplier", { exact: true }).waitFor({ timeout: 20000 });
   await relationships.getByRole("button", { name: "Create collection", exact: true }).click();
   const brandCollectionDialog = page.getByRole("dialog");
