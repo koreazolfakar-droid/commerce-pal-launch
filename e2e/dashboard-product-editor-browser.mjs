@@ -39,11 +39,14 @@ await context.route("**/rest/v1/**", async route => {
     return json(product?images:[]);
   }
   if(name==="store_products")return json(product);
-  if(name==="save_store_product_editor_details"){
+  if(name==="check_store_product_csv_conflicts")return json([]);
+  if(name==="import_store_product_drafts") { assert.equal(request.postDataJSON().p_rows[0].slug, "fixture-charger"); return json(1); }
+  if(name==="store_product_expected_costs")return json(product?.expectedCost == null ? null : {expected_cost:product.expectedCost});
+  if(name==="save_store_advanced_product"){
     const body=request.postDataJSON();requests.push(body);
     if(failSave)return route.fulfill({status:503,json:{message:"Save unavailable. Retry."}});
     const p=body.p_editor,d=body.p_details;
-    product={id:productId,handle:"qa-phone",title:p.p_title,description:p.p_description,title_ar:d.titleAr,description_ar:d.descriptionAr,product_type:d.productType,tags:d.tags,brand_id:p.p_brand_id,category_id:p.p_category_id,status:p.p_status,base_price:p.p_price,compare_at_price:p.p_compare_at_price,stock_quantity:p.p_stock,sku:p.p_sku,barcode:p.p_barcode,seo_title:p.p_seo_title,seo_description:p.p_seo_description,specifications:{values:p.p_specifications,keySpecs:[]},average_cost:65,collections:p.p_collection_ids};
+    product={id:productId,handle:body.p_slug || "qa-phone",catalog_details:body.p_catalog_details,serial_tracking:body.p_serial_tracking,expectedCost:body.p_expected_cost,title:p.p_title,description:p.p_description,title_ar:d.titleAr,description_ar:d.descriptionAr,product_type:d.productType,tags:d.tags,brand_id:p.p_brand_id,category_id:p.p_category_id,status:p.p_status,base_price:p.p_price,compare_at_price:p.p_compare_at_price,stock_quantity:p.p_stock,sku:p.p_sku,barcode:p.p_barcode,seo_title:p.p_seo_title,seo_description:p.p_seo_description,specifications:{values:p.p_specifications,keySpecs:[]},average_cost:65,collections:p.p_collection_ids};
     variant={...variant,price:p.p_price,compare_at_price:p.p_compare_at_price,sku:p.p_sku,barcode:p.p_barcode,stock_quantity:p.p_stock};
     return json({id:productId,handle:product.handle,stock:variant.stock_quantity,variant_managed_separately:false});
   }
@@ -54,7 +57,7 @@ await context.route("**/rest/v1/**", async route => {
 });
 const GROUP_FOR_SECTION = {
   General: "essentials", Pricing: "essentials", Inventory: "essentials",
-  Media: "presentation", Variants: "presentation", Specifications: "presentation",
+  Media: "presentation", Condition: "presentation", Variants: "presentation", Warranty: "presentation", Specifications: "presentation",
   Collections: "discovery", "Product organization": "discovery", SEO: "discovery",
   Publishing: "review", Shipping: "review", Advanced: "review",
 };
@@ -83,14 +86,14 @@ try{
     });
     assert.ok(metrics.documentWidth<=width+1,`page overflow at ${width}px`);
     assert.ok(metrics.priceWidth>=159,`price field too narrow: ${metrics.priceWidth}px at ${width}px`);
-    for(const label of ["General","Media","Collections","Variants","Specifications","SEO","Publishing","Pricing","Inventory","Shipping","Advanced","Product organization"]){
+    for(const label of ["General","Media","Condition","Collections","Variants","Warranty","Specifications","SEO","Publishing","Pricing","Inventory","Shipping","Advanced","Product organization"]){
       await jumpToProductSection(page, label);
     }
     if([320,390,768,980,1280,1440,1920].includes(width)){
       await page.evaluate(()=>scrollTo(0,0));
       await page.screenshot({path:`${evidence}/editor-${width}.png`,fullPage:true});
     }
-    results.push({case:"responsive editor and 12 section destinations",width,pass:true,...metrics});
+    results.push({case:"responsive editor and 14 section destinations",width,pass:true,...metrics});
     console.log(JSON.stringify(results.at(-1)));
   }
   await page.setViewportSize({width:1440,height:1000});
@@ -103,6 +106,19 @@ try{
   await page.getByRole("button",{name:"Save as Draft",exact:true}).first().click();
   assert.equal(await page.getByLabel("Price",{exact:true}).getAttribute("aria-invalid"),"true");
   await page.getByLabel("Price",{exact:true}).fill("100");
+  await page.getByLabel("Expected unit cost (optional)",{exact:true}).fill("110");
+  await page.getByText("Selling price is below cost.",{exact:true}).waitFor();
+  await jumpToProductSection(page, "Condition");
+  await page.getByLabel("Product condition",{exact:true}).selectOption("used");
+  await page.getByLabel("Cosmetic grade",{exact:true}).selectOption("A");
+  await page.getByLabel("Battery health (%)",{exact:true}).fill("92");
+  await jumpToProductSection(page, "Warranty");
+  await page.getByLabel("Warranty type",{exact:true}).selectOption("store");
+  await page.getByLabel("Duration",{exact:true}).fill("6");
+  await page.getByLabel("Warranty provider",{exact:true}).fill("Space Call");
+  await page.getByRole("button",{name:"Preview",exact:true}).first().click();
+  await page.locator("#product-preview").waitFor();
+
   await page.getByLabel("Compare-at price",{exact:true}).fill("150");
   await page.getByLabel("Stock",{exact:true}).fill("3");
   await page.getByLabel("SKU",{exact:true}).fill("QA-SKU");
@@ -130,6 +146,11 @@ try{
   await page.waitForURL(`**/dashboard/products/${productId}`);
   await page.getByLabel("Title",{exact:true}).waitFor();
   assert.deepEqual(product.tags,["Android","Phone"]);
+  assert.equal(product.catalog_details.condition, "used");
+  assert.equal(product.catalog_details.grade, "A");
+  assert.equal(product.catalog_details.batteryHealth, 92);
+  assert.equal(product.catalog_details.warranty.duration, 6);
+  assert.equal(product.expectedCost, 110);
   assert.equal(product.title_ar,"هاتف للاختبار");
   assert.deepEqual(variant.options,{color:"Graphite",storage:"128GB"});
   await page.reload();
@@ -184,6 +205,30 @@ try{
   await confirmation.waitFor();await confirmation.getByRole("button",{name:"Cancel",exact:true}).click();
   assert.equal(product.status,"active");
   results.push({case:"create/edit, validation, save failure/retry, translations, tags, variant options, reload, alt text failure/retry, publish, archive cancellation",pass:true});
+  await page.goto(`${origin}/dashboard/products/new`);
+  await page.getByRole("button", {name:"Import Products",exact:true}).click();
+  await page.getByLabel("Product CSV file", {exact:true}).setInputFiles({
+    name:"products.csv", mimeType:"text/csv",
+    buffer: Buffer.from("title,slug,price,condition\nFixture Charger,fixture-charger,35,brand_new\n"),
+  });
+  await page.getByRole("button", {name:"Check against catalog",exact:true}).click();
+  await page.getByRole("button", {name:"Import as drafts (1)",exact:true}).click();
+  await page.getByText("1 products saved as drafts.", {exact:true}).waitFor();
+  await page.getByLabel("Title",{exact:true}).fill("Draft without a price");
+  await page.getByText("Draft auto-saved",{exact:true}).waitFor({timeout: 8000});
+  assert.equal(requests.at(-1).p_editor.p_price, 0);
+  assert.equal(requests.at(-1).p_editor.p_status, "draft");
+  await page.setViewportSize({width:390,height:844});
+  await page.evaluate(() => {
+    localStorage.setItem("spacecall-language","ar");
+    localStorage.setItem("spacecall-dashboard-theme","dark");
+  });
+  await page.reload();
+  await page.locator("html[dir=rtl]").waitFor({state:"attached"});
+  await page.locator("#product-condition > summary").getByText("حالة المنتج",{exact:true}).waitFor();
+  assert.equal(await page.locator(".dashboard-product-footer [role=group]").isVisible(), true);
+  assert.equal(await page.locator("html").getAttribute("data-dashboard-theme"), "dark");
+  results.push({case:"CSV, autosave without price, mobile actions, Arabic RTL and dark mode",pass:true});
   assert.deepEqual(errors,[]);
   await writeFile(`${evidence}/interaction-results.json`,JSON.stringify({results,errors,saveRequests:requests.length},null,2));
   console.log(JSON.stringify({results,errors}));

@@ -62,6 +62,7 @@ export function ConditionSelect({
     <label className={labelClass}>
       {ar ? "حالة المنتج" : "Product condition"}
       <select
+        aria-label={ar ? "حالة المنتج" : "Product condition"}
         className={inputClass}
         value={value}
         onChange={(event) => onChange(event.target.value as CatalogDetails["condition"])}
@@ -130,6 +131,7 @@ export function ConditionFields({
           <label className={labelClass}>
             {label("Cosmetic grade", "درجة الحالة الخارجية")}
             <select
+              aria-label={label("Cosmetic grade", "درجة الحالة الخارجية")}
               className={inputClass}
               value={value.grade}
               onChange={(event) => change("grade", event.target.value as CatalogDetails["grade"])}
@@ -210,6 +212,7 @@ export function WarrantyFields({
       <label className={labelClass}>
         {label("Warranty type", "نوع الكفالة")}
         <select
+          aria-label={label("Warranty type", "نوع الكفالة")}
           className={inputClass}
           value={value.type}
           onChange={(event) => {

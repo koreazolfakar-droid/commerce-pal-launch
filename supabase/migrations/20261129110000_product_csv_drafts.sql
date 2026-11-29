@@ -126,3 +126,44 @@ $$;
 
 revoke all on function public.import_store_product_drafts(jsonb) from public, anon;
 grant execute on function public.import_store_product_drafts(jsonb) to authenticated;
+
+create or replace function public.check_store_product_csv_conflicts(p_rows jsonb)
+returns jsonb
+language plpgsql
+stable
+security invoker
+set search_path = pg_catalog, pg_temp
+as $$
+begin
+  if auth.uid() is null or not private.is_dashboard_staff() then raise exception 'dashboard staff required'; end if;
+  if jsonb_typeof(p_rows) is distinct from 'array' or pg_column_size(p_rows) > 1048576
+     or jsonb_array_length(p_rows) not between 1 and 100 then
+    raise exception 'CSV validation limit is 100 rows and 1 MB of parsed data';
+  end if;
+  return (
+    with supplied as (
+      select (entry->>'row')::integer as row_number, entry->>'slug' as slug,
+        lower(btrim(entry->>'title')) as title,
+        nullif(lower(btrim(entry->>'sku')), '') as sku,
+        nullif(lower(btrim(entry->>'barcode')), '') as barcode
+      from jsonb_array_elements(p_rows) as item(entry)
+    ), errors as (
+      select input.row_number, 'Product title or slug already exists.' as message from supplied as input
+      where exists (
+        select 1 from public.store_products as product
+        where product.handle = input.slug or lower(btrim(product.title)) = input.title
+      )
+      union all
+      select input.row_number, 'SKU or barcode already exists.' from supplied as input
+      where exists (
+        select 1 from public.store_product_variants as variant
+        where lower(btrim(variant.sku)) = input.sku or lower(btrim(variant.barcode)) = input.barcode
+      )
+    )
+    select coalesce(jsonb_agg(jsonb_build_object('row', row_number, 'message', message) order by row_number, message), '[]'::jsonb)
+    from errors
+  );
+end;
+$$;
+revoke all on function public.check_store_product_csv_conflicts(jsonb) from public, anon;
+grant execute on function public.check_store_product_csv_conflicts(jsonb) to authenticated;

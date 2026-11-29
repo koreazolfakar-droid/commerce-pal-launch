@@ -1,4 +1,4 @@
-import type { ProductCsvRow } from "@/dashboard/lib/productCsvImport";
+import type { ProductCsvError, ProductCsvRow } from "@/dashboard/lib/productCsvImport";
 import { readCatalogDetails, type CatalogDetails } from "@/lib/advancedProduct";
 import { loadAllRows } from "@/dashboard/lib/loadAllRows";
 import { rpcArgs } from "@/dashboard/lib/rpcArgs";
@@ -1451,6 +1451,14 @@ export async function saveDashboardProduct(input: DashboardProductInput) {
     variantManagedSeparately: result?.variant_managed_separately === true,
     stock,
   };
+}
+
+export async function checkDashboardProductImport(rows: ProductCsvRow[]): Promise<ProductCsvError[]> {
+  await requireDashboardRole();
+  const { data, error } = await looseSupabase.rpc("check_store_product_csv_conflicts", rpcArgs({ p_rows: rows }));
+  throwIfError(error, "CSV validation failed");
+  if (!Array.isArray(data)) throw new Error("CSV validation returned an invalid result.");
+  return data as ProductCsvError[];
 }
 
 export async function importDashboardProducts(rows: ProductCsvRow[]) {

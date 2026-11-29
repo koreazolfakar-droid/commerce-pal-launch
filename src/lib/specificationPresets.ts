@@ -105,6 +105,21 @@ export const SPECIFICATION_PRESETS: Preset[] = [
     ] },
   },
   {
+    id: "monitors", label: "Monitors & displays", labelAr: "الشاشات",
+    aliases: ["monitor", "monitors", "display", "displays", "gaming-monitor", "شاشة", "شاشات"],
+    template: { sections: [
+      section("Display", "الشاشة", [["display_size", "Screen size", "حجم الشاشة", "inches"], ["display_resolution", "Resolution", "الدقة"], ["display_type", "Panel technology", "تقنية الشاشة"], ["refresh_rate", "Refresh rate", "معدل التحديث", "Hz"], ["response_time", "Response time", "زمن الاستجابة", "ms"], ["hdr", "HDR support", "دعم HDR"]]),
+      section("Connections & mounting", "التوصيل والتركيب", [["ports", "Ports", "المنافذ"], ["vesa", "VESA mount", "تثبيت VESA"], ["speaker_support", "Built-in speakers", "مكبرات الصوت المدمجة"]]),
+    ] },
+  },
+  {
+    id: "accessories", label: "Accessories", labelAr: "الإكسسوارات",
+    aliases: ["accessory", "accessories", "phone-accessories", "mobile-accessories", "اكسسوارات", "إكسسوارات"],
+    template: { sections: [
+      section("Compatibility & construction", "التوافق والتصميم", [["compatibility", "Device compatibility", "الأجهزة المتوافقة"], ["material", "Material", "الخامة"], ["dimensions", "Dimensions", "الأبعاد"], ["weight", "Weight", "الوزن", "g"], ["finish", "Finish", "التشطيب"], ["attachment_type", "Attachment type", "طريقة التركيب"], ["included_accessories", "In the box", "محتويات العلبة"]]),
+    ] },
+  },
+  {
     id: "power-banks", label: "Power banks", labelAr: "الباور بانك",
     aliases: ["power-banks", "power-bank", "powerbank", "portable-charger", "بطارية-متنقلة"],
     template: { sections: [

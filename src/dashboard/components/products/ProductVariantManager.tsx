@@ -743,8 +743,11 @@ export default function ProductVariantManager({
               <ConditionFields value={draft.details} onChange={(details) => setDraft((current) => ({ ...current, details }))} />
               <div className="grid gap-3 px-5 pb-5 sm:grid-cols-2">
                 {([["RAM", "الذاكرة RAM"], ["Region", "المنطقة"], ["SIM Type", "نوع SIM"], ["Network Type", "نوع الشبكة"]] as const).map(([key, arabic]) => (
-                  <EditorInput key={key} label={ar ? arabic : key} value={String(draft.baseOptions[key] ?? "")} maxLength={160} onChange={(value) => setDraft((current) => {
+                  <EditorInput key={key} label={ar ? arabic : key} value={optionText(draft.baseOptions, Object.keys(draft.baseOptions).filter((name) => name.toLowerCase() === key.toLowerCase()))} maxLength={160} onChange={(value) => setDraft((current) => {
                     const baseOptions = { ...current.baseOptions };
+                    for (const name of Object.keys(baseOptions)) {
+                      if (name.toLowerCase() === key.toLowerCase()) delete baseOptions[name];
+                    }
                     if (value) baseOptions[key] = value;
                     else delete baseOptions[key];
                     return { ...current, baseOptions };

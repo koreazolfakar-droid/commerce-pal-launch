@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from "react";
 import { useLanguage } from "@/dashboard/i18n";
-import { importDashboardProducts } from "@/dashboard/data/catalog";
+import { checkDashboardProductImport, importDashboardProducts } from "@/dashboard/data/catalog";
 import { downloadCsv } from "@/dashboard/lib/exportCsv";
 import {
   PRODUCT_CSV_FIELDS,
@@ -21,6 +21,8 @@ export default function ProductCsvImport({
   const ar = lang === "ar";
   const [csv, setCsv] = useState<ReturnType<typeof readProductCsv> | null>(null);
   const [mapping, setMapping] = useState<ProductCsvMapping | null>(null);
+  const [catalogErrors, setCatalogErrors] = useState<ProductCsvError[]>([]);
+  const [validated, setValidated] = useState("");
   const [problem, setProblem] = useState<ProductCsvError | null>(null);
   const [saved, setSaved] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -29,13 +31,17 @@ export default function ProductCsvImport({
     () => (csv && mapping ? validateProductCsv(csv.body, mapping, categories) : null),
     [csv, mapping, categories],
   );
-  const messages = [...(check?.errors ?? []), ...(problem ? [problem] : [])];
+  const messages = [...(check?.errors ?? []), ...catalogErrors, ...(problem ? [problem] : [])];
+  const fingerprint = JSON.stringify(check?.rows ?? []);
+  const ready = validated === fingerprint;
   const productCount = new Set(check?.rows.map((row) => row.slug)).size;
 
   const pick = async (file: File) => {
     setCsv(null);
     setMapping(null);
     setProblem(null);
+    setCatalogErrors([]);
+    setValidated("");
     setSaved(0);
     try {
       if (!file.name.toLowerCase().endsWith(".csv") || file.size > PRODUCT_CSV_MAX_BYTES) {
@@ -63,8 +69,30 @@ export default function ProductCsvImport({
     }
   };
 
+  const validateCatalog = async () => {
+    if (!check?.rows.length || check.errors.length || lock.current) return;
+    lock.current = true;
+    setBusy(true);
+    setProblem(null);
+    setCatalogErrors([]);
+    setValidated("");
+    try {
+      const errors = await checkDashboardProductImport(check.rows);
+      setCatalogErrors(errors);
+      if (!errors.length) setValidated(fingerprint);
+    } catch (cause) {
+      setProblem({
+        row: 1,
+        message: cause instanceof Error ? cause.message : "Unable to check the catalog.",
+      });
+    } finally {
+      lock.current = false;
+      setBusy(false);
+    }
+  };
+
   const save = async () => {
-    if (!check?.rows.length || check.errors.length || lock.current || saved) return;
+    if (!check?.rows.length || check.errors.length || lock.current || saved || !ready) return;
     lock.current = true;
     setBusy(true);
     setProblem(null);
@@ -142,6 +170,8 @@ export default function ProductCsvImport({
                     onChange={(event) => {
                       setMapping({ ...mapping, [field]: Number(event.target.value) });
                       setProblem(null);
+                      setCatalogErrors([]);
+                      setValidated("");
                     }}
                   >
                     <option value={-1}>{ar ? "تجاهل" : "Skip"}</option>
@@ -186,21 +216,35 @@ export default function ProductCsvImport({
                 </tbody>
               </table>
             </div>
-            <button
-              type="button"
-              disabled={busy || saved > 0 || !check?.rows.length || Boolean(check.errors.length)}
-              className="dashboard-button dashboard-button-primary w-fit rounded-lg px-3 py-2 text-xs disabled:opacity-50"
-              onClick={() => void save()}
-            >
-              {busy
-                ? ar
-                  ? "جارٍ الاستيراد…"
-                  : "Importing…"
-                : ar
-                  ? "استيراد كمسودات"
-                  : "Import as drafts"}{" "}
-              ({productCount})
-            </button>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                className="dashboard-button rounded-lg border border-border px-3 py-2 text-xs disabled:opacity-50"
+                disabled={
+                  busy || ready || saved > 0 || !check?.rows.length || Boolean(check.errors.length)
+                }
+                onClick={() => void validateCatalog()}
+              >
+                {ar ? "تحقق من الكتالوج" : "Check against catalog"}
+              </button>
+              <button
+                type="button"
+                disabled={
+                  busy || saved > 0 || !ready || !check?.rows.length || Boolean(check.errors.length)
+                }
+                className="dashboard-button dashboard-button-primary w-fit rounded-lg px-3 py-2 text-xs disabled:opacity-50"
+                onClick={() => void save()}
+              >
+                {busy
+                  ? ar
+                    ? "جارٍ الاستيراد…"
+                    : "Importing…"
+                  : ar
+                    ? "استيراد كمسودات"
+                    : "Import as drafts"}{" "}
+                ({productCount})
+              </button>
+            </div>
           </>
         ) : null}
         {messages.length ? (
