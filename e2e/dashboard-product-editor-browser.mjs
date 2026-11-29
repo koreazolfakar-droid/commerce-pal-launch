@@ -233,7 +233,10 @@ try{
   await writeFile(`${evidence}/interaction-results.json`,JSON.stringify({results,errors,saveRequests:requests.length},null,2));
   console.log(JSON.stringify({results,errors}));
 }catch(error){
-  await page.screenshot({path:`${evidence}/failure.png`,fullPage:true}).catch(()=>{});
-  console.error(JSON.stringify({url:page.url(),body:(await page.locator("body").innerText()).slice(-3000),errors,results}));
+  // Report the original failure even when the page has crashed or is navigating.
+  console.error("Original product editor browser failure:", error);
+  const body = await page.locator("body").innerText({timeout: 2000}).catch(() => "Page body unavailable");
+  console.error(JSON.stringify({url:page.url(),body:body.slice(-3000),errors,results}));
+  await page.screenshot({path:`${evidence}/failure.png`,fullPage:true,timeout:5000}).catch(()=>{});
   throw error;
 }finally{await browser.close();}

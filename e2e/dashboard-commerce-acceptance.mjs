@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import { setTimeout as pause } from "node:timers/promises";
 import { createClient } from "@supabase/supabase-js";
 import { chromium } from "@playwright/test";
+import postgres from "postgres";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const stackDir =
@@ -630,12 +631,28 @@ try {
   await profileOrders.getByText("No orders with this status.", { exact: true }).waitFor({ timeout: 15000 });
   await orderFilters.getByRole("button", { name: "All", exact: true }).click();
   await accountOrder.waitFor({ timeout: 15000 });
-  assert.equal(await accountOrder.getByRole("link").getAttribute("href"), "/dashboard/orders/" + orderId);
+  assert.equal(await accountOrder.getByTestId("support-order-toggle").getAttribute("aria-expanded"), "false");
+  assert.equal(await accountOrder.getByTestId("support-order-details").count(), 0, "Order details must remain collapsed");
   assert.equal(await profileOrders.getByTestId("support-account-order").filter({ hasText: historicalRow.public_order_number }).count(), 0, "Guest order must not appear in account history");
-  assert.equal(await profileOrders.locator('a[href="/dashboard/orders/' + historicalRow.id + '"]').count(), 0, "Guest order ID must not appear in account history");
+  assert.equal(await profileOrders.locator('[data-order-id="' + historicalRow.id + '"]').count(), 0, "Guest order ID must not appear in account history");
   const expectedProfileOrders = data(await admin.from("store_orders").select("id").eq("customer_user_id", buyer.id), "account-owned order fixture");
-  const actualProfileOrders = await profileOrders.getByTestId("support-account-order").getByRole("link").evaluateAll(links => links.map(link => link.getAttribute("href")).sort());
-  assert.deepEqual(actualProfileOrders, expectedProfileOrders.map(item => "/dashboard/orders/" + item.id).sort(), "Profile must list exactly the account-owned order IDs");
+  const actualProfileOrders = await profileOrders.getByTestId("support-account-order").evaluateAll(cards => cards.map(card => card.getAttribute("data-order-id")).sort());
+  assert.deepEqual(actualProfileOrders, expectedProfileOrders.map(item => item.id).sort(), "Profile must list exactly the account-owned order IDs");
+  const profileUrl = page.url();
+  await accountOrder.getByTestId("support-order-toggle").click();
+  await accountOrder.getByTestId("support-order-details").waitFor({ timeout: 15000 });
+  const expectedItems = data(await admin.from("store_order_items").select("id,title").eq("order_id", orderId), "profile order items");
+  assert.equal(await accountOrder.getByTestId("support-order-item").count(), expectedItems.length);
+  for (const item of expectedItems) await accountOrder.getByTestId("support-order-details").getByText(item.title, { exact: true }).first().waitFor();
+  assert.equal(page.url(), profileUrl, "Order details stay inside the authenticated Messages screen");
+  await accountOrder.getByTestId("support-order-toggle").click();
+  assert.equal(await accountOrder.getByTestId("support-order-details").count(), 0);
+  await accountOrder.getByTestId("support-order-toggle").click();
+  await accountOrder.getByRole("button", { name: "Confirm order", exact: true }).click({ timeout: 15000 });
+  await eventually(() => row("store_orders", orderId), (o) => o.status === "confirmed", "order confirmed from customer profile");
+  await accountOrder.getByRole("button", { name: "Start processing", exact: true }).waitFor({ timeout: 15000 });
+  await accountOrder.getByText("Confirmed", { exact: true }).waitFor({ timeout: 15000 });
+  assert.equal(page.url(), profileUrl, "Status update must not navigate away from Messages");
 
   await page.getByTestId("support-profile-close").click();
   await page.getByTestId("support-customer-profile").waitFor({ state: "hidden" });
@@ -786,10 +803,9 @@ try {
 
   await page.goto(`http://localhost:5173/dashboard/orders/${orderId}`);
   await page
-    .getByRole("button", { name: "Confirm order", exact: true })
+    .getByRole("button", { name: "Start processing", exact: true })
     .waitFor({ timeout: 60000 });
   for (const [button, state] of [
-    ["Confirm order", "confirmed"],
     ["Start processing", "processing"],
     ["Mark ready", "ready"],
     ["Out for delivery", "out_for_delivery"],
@@ -1080,6 +1096,86 @@ try {
   checked(
     "staff browser approves and issues PO, approves receiving, excludes damage and prevents duplicate stock",
   );
+
+
+  // Exercise the actual rotation candidate only on the disposable local stack.
+  // Keep this at the end so the v1 regression suite remains unchanged.
+  const rotateCustomer = createClient(api.href, status.ANON_KEY, options);
+  const rotateBuyer = await user(rotateCustomer, "rotation");
+  const rotationMessage = (body) => ({ ...message(rotateBuyer.id, "customer", body), p_product_id: productId, p_variant_id: variantId });
+  const readRotation = async () => data(await readProduct(rotateCustomer, rotateBuyer.id), "rotation history");
+  const v1Text = prefix + " rotation v1 text";
+  const v1Product = prefix + " rotation v1 product";
+  data(await sendChat(rotateCustomer, rotateBuyer.id, "customer", v1Text), "v1 text");
+  data(await sendProduct(rotateCustomer, rotationMessage(v1Product)), "v1 product");
+  const oldHistory = await readRotation();
+  assert.equal(oldHistory.length, 2);
+  assert.ok(oldHistory.find(m => m.body === v1Product).product_context);
+  const dbUrl = new URL(status.DB_URL);
+  assert.ok(["postgresql:", "postgres:"].includes(dbUrl.protocol));
+  assert.ok(["localhost", "127.0.0.1", "[::1]"].includes(dbUrl.hostname), "Never rotate a remote database in acceptance");
+  const sql = postgres(dbUrl.href, { max: 1 });
+  try {
+    const candidate = readFileSync(join(root, "docs/support-chat-key-rotation-candidate.sql"), "utf8");
+    await sql.unsafe(candidate).simple();
+    assert.deepEqual(await readRotation(), oldHistory, "Legacy text and product context survive activation");
+    const versions = async () => data(await admin.from("store_support_messages").select("id,key_version,body_ciphertext,context_ciphertext,created_at").eq("customer_id", rotateBuyer.id), "stored versions");
+    assert.ok((await versions()).every(m => m.key_version === 1));
+    const v2Text = prefix + " rotation v2 text";
+    const v2Product = prefix + " rotation v2 product";
+    data(await sendChat(rotateCustomer, rotateBuyer.id, "customer", v2Text), "v2 text");
+    data(await sendProduct(rotateCustomer, rotationMessage(v2Product)), "v2 product");
+    data(await sendChat(staff, rotateBuyer.id, "support", prefix + " rotation staff reply"), "v2 staff reply");
+    const before = await readRotation();
+    assert.equal(before.length, 5);
+    assert.ok(before.some(m => m.body === v2Product && m.product_context?.product_id === productId));
+    assert.deepEqual((await versions()).map(m => m.key_version).sort(), [1, 1, 2, 2, 2]);
+    assert.ok((await rpc(staff, "list_store_support_inbox")).some(m => m.customer_id === rotateBuyer.id && m.sender === "support"));
+    assert.ok((await readProduct(secondCustomer, rotateBuyer.id)).error);
+    assert.ok((await readProduct(unverified, rotateBuyer.id)).error);
+    assert.ok((await readProduct(anonymous, rotateBuyer.id)).error);
+    assert.ok((await sendChat(secondCustomer, rotateBuyer.id, "customer", "cross-account")).error);
+    assert.ok((await sendChat(rotateCustomer, rotateBuyer.id, "support", "spoofed")).error);
+    assert.ok((await rotateCustomer.from("store_support_messages").select("body_ciphertext")).error);
+    const permissions = await sql`select r.rolname, f.signature, has_function_privilege(r.rolname, f.signature, 'EXECUTE') as allowed from pg_roles r cross join (values ('private.store_support_key(integer)'), ('private.store_support_active_key_version()'), ('private.rotate_store_support_key()'), ('private.rekey_store_support_messages(integer)')) f(signature) where r.rolname in ('anon','authenticated','service_role')`;
+    assert.equal(permissions.length, 12);
+    assert.ok(permissions.every(p => !p.allowed));
+    const [{ version }] = await sql`select private.rotate_store_support_key() as version`;
+    assert.equal(version, 3);
+    const v3Text = prefix + " rotation v3 text";
+    data(await sendChat(rotateCustomer, rotateBuyer.id, "customer", v3Text), "v3 text");
+    const expected = await readRotation();
+    const rawBefore = await versions();
+    assert.deepEqual(rawBefore.map(m => m.key_version).sort(), [1, 1, 2, 2, 2, 3]);
+    await assert.rejects(sql`select private.rekey_store_support_messages(0)`);
+    let processed = 0;
+    for (let i = 0; i < 100; i++) {
+      const [{ changed }] = await sql`select private.rekey_store_support_messages(2) as changed`;
+      assert.ok(changed >= 0 && changed <= 2);
+      processed += changed;
+      if (changed === 0) break;
+    }
+    assert.ok(processed >= 5);
+    const [{ remaining }] = await sql`select count(*)::int as remaining from public.store_support_messages where key_version <> 3`;
+    assert.equal(remaining, 0);
+    assert.deepEqual(await readRotation(), expected, "All versions round-trip after bounded rekey");
+    const rawAfter = await versions();
+    for (const original of rawBefore) {
+      const updated = rawAfter.find(m => m.id === original.id);
+      assert.equal(updated.created_at, original.created_at);
+      assert.equal(updated.key_version, 3);
+      if (original.key_version !== 3) {
+        assert.notEqual(updated.body_ciphertext, original.body_ciphertext);
+        if (original.context_ciphertext) assert.notEqual(updated.context_ciphertext, original.context_ciphertext);
+      }
+    }
+    const [{ retained }] = await sql`select count(*)::int as retained from vault.secrets where name in ('space_call_support_chat_v1','space_call_support_chat_v2','space_call_support_chat_v3')`;
+    assert.equal(retained, 3);
+    checked("real local PostgreSQL + Vault: v1/v2/v3 message and product encryption, private ACLs, history preservation, and bounded rekey");
+  } finally {
+    await sql.end();
+    await rotateCustomer.auth.signOut();
+  }
 
   assert.deepEqual(pageErrors, []);
   console.log(
