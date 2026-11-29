@@ -2427,3 +2427,9 @@
     outline-offset: 0;
   }
 }
+
+.dashboard-theme-scope[data-messages-route="true"] #support-customer-profile [data-testid="support-account-order"] dd {
+  margin: 0;
+  padding: 0;
+  text-align: end;
+}
