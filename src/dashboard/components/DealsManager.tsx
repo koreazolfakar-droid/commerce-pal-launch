@@ -3,6 +3,7 @@ import { ArrowDown, ArrowLeft, ArrowUp, Check, Plus, Search, Trash2 } from "luci
 import { useLanguage } from "@/dashboard/i18n";
 import type { DashboardProduct } from "@/dashboard/data/catalog";
 import type { HomepageSection } from "@/dashboard/data/homepageSections";
+import { DealPriceEditor } from "@/dashboard/components/DealPriceEditor";
 import { readDealsConfig } from "@/lib/homeDeals";
 import { addDealProduct, moveDealProduct, dealProductStatus, matchesDealSearch } from "@/lib/dealsSelection";
 
@@ -90,20 +91,23 @@ export function DealsManager({ section, products, productsReady, loading, error,
             {selected.map((id, index) => {
               const product = byId.get(id);
               return (
-                <li key={id} className="flex flex-wrap items-center gap-3 p-3">
+                <li key={id} className="min-w-0 space-y-3 p-3">
+                  <div className="flex min-w-0 flex-wrap items-center gap-3">
                   <span className="text-xs text-muted-foreground">{index + 1}</span>
                   {product?.image && <img src={product.image} alt="" loading="lazy" className="size-12 shrink-0 rounded-md border border-border object-contain" />}
-                  <div className="min-w-0 flex-1">
+                  <div className="min-w-0 flex-[1_1_120px]">
                     <p className="break-words text-sm font-medium text-foreground">{product?.name ?? label("Product", "منتج")}</p>
                     {product && <p className="text-xs text-muted-foreground">{product.price.toFixed(2)}{product.compareAt !== null && product.compareAt > product.price ? " / " + product.compareAt.toFixed(2) : ""} · {statusText(product)}</p>}
                     {!product && productsReady && <p className="text-xs text-muted-foreground">{statusText()}</p>}
-                    {product && dealProductStatus(product) === "needs-discount" && <a href={`/dashboard/products/${encodeURIComponent(id)}`} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-9 items-center text-xs font-medium text-primary underline">{label("Set discount in product editor", "تحديد الخصم في صفحة المنتج")}</a>}
+
                   </div>
-                  <div className="flex shrink-0 gap-1">
+                  <div className="flex flex-wrap gap-1">
                     <button type="button" aria-label={label("Move up", "تحريك للأعلى")} disabled={index === 0} onClick={() => changeIds(moveDealProduct(selected, index, -1))} className={action}><ArrowUp aria-hidden className="size-4" /></button>
                     <button type="button" aria-label={label("Move down", "تحريك للأسفل")} disabled={index === selected.length - 1} onClick={() => changeIds(moveDealProduct(selected, index, 1))} className={action}><ArrowDown aria-hidden className="size-4" /></button>
                     <button type="button" aria-label={label("Remove item", "إزالة المنتج")} onClick={() => changeIds(selected.filter((value) => value !== id))} className={action}><Trash2 aria-hidden className="size-4" /></button>
                   </div>
+                  </div>
+                  {product?.status === "Active" && <DealPriceEditor productId={id} onSaved={retry} />}
                 </li>
               );
             })}

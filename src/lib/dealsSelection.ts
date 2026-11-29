@@ -20,3 +20,14 @@ export function matchesDealSearch(product: { name: string; brand: string; catego
   const haystack = normalize([product.name, product.brand, product.category, product.sku, product.barcode, product.handle ?? ""].join(" "));
   return normalize(query).split(/\s+/).every((part) => haystack.includes(part));
 }
+
+/** Percentage is based on the original compare-at price, never compounded. */
+export function calculateDealPrice(price: number, compareAt: number | null, percent: number) {
+  const original = compareAt !== null && Number.isFinite(compareAt) && compareAt > price ? compareAt : price;
+  if (!Number.isFinite(original) || original <= 0 || !Number.isFinite(percent) || percent <= 0 || percent >= 100) return null;
+  const cents = Math.round(original * 100);
+  if (!Number.isSafeInteger(cents)) return null;
+  const discountedCents = Math.round(cents * (1 - percent / 100));
+  if (discountedCents <= 0 || discountedCents >= cents) return null;
+  return { original: cents / 100, price: discountedCents / 100, savings: (cents - discountedCents) / 100 };
+}
