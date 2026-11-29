@@ -843,6 +843,45 @@ try {
     "cancellation releases only reserved stock and repeated cancellation cannot duplicate it",
   );
 
+  // Exercise the actual order amendment RPC on the isolated database.
+  const amendOrder = await order({ ...payload, idempotency_key: randomUUID() });
+  assert.equal(amendOrder.status, 201, JSON.stringify(amendOrder.body));
+  const amendId = amendOrder.body.order.order_id;
+  const amendBefore = await row("store_orders", amendId);
+  const addId = randomUUID();
+  const add = (actor, action, extra = {}) => actor.rpc("support_order_additions", {p_customer_id: buyer.id, p_action: action, ...extra});
+  const request = {p_id:addId,p_order_id:amendId,p_variant_id:variantId,p_quantity:1,p_expected_price:100,p_expected_total:Number(amendBefore.total)};
+  assert.ok((await add(secondCustomer, "orders")).error);
+  assert.ok((await add(secondCustomer, "request", request)).error);
+  assert.ok((await add(customer, "request", {...request,p_order_id:historical.order_id})).error);
+  assert.ok((await add(customer, "request", {...request,p_expected_price:1})).error);
+  assert.ok((await add(customer, "request", {...request,p_expected_total:1})).error);
+  assert.ok(data(await add(customer,"orders"),"eligible orders").some(o=>o.order_id===amendId));
+  assert.equal(data(await add(customer,"request",request),"request addition").status,"pending");
+  assert.equal(data(await add(customer,"request",request),"retry addition").status,"pending");
+  assert.equal(Number((await row("store_orders",amendId)).total),Number(amendBefore.total));
+  assert.equal(await stock(),18);
+  assert.ok((await add(customer,"approve",{p_id:addId})).error);
+  assert.ok((await add(unverified,"approve",{p_id:addId})).error);
+  const decisions = await Promise.all([add(staff,"approve",{p_id:addId}),add(staff,"approve",{p_id:addId})]);
+  for (const result of decisions) assert.equal(data(result,"idempotent approval").status,"approved");
+  const amended = await row("store_orders",amendId);
+  assert.equal(Number(amended.total),Number(amendBefore.total)+100);
+  assert.equal(amended.version,amendBefore.version+1);
+  const amendedLines = data(await admin.from("store_order_items").select("quantity,line_total").eq("order_id",amendId),"amended order lines");
+  assert.equal(amendedLines.length,1);
+  assert.equal(amendedLines[0].quantity,3);
+  assert.equal(Number(amendedLines[0].line_total),300);
+  assert.equal(await stock(),18,"Approval keeps existing soft reservation behavior");
+  assert.equal(data(await add(customer,"list"),"customer approval status").find(x=>x.id===addId).status,"approved");
+  await rpc(staff,"update_store_order_status",{p_order_id:amendId,p_status:"confirmed",p_expected_version:amended.version});
+  assert.equal(await stock(),15,"Confirmation deducts amended quantity exactly once");
+  const confirmedAmend = await row("store_orders",amendId);
+  assert.ok((await add(customer,"request",{...request,p_id:randomUUID(),p_expected_total:Number(confirmedAmend.total)})).error);
+  await rpc(staff,"update_store_order_status",{p_order_id:amendId,p_status:"cancelled",p_expected_version:confirmedAmend.version});
+  assert.equal(await stock(),18,"Cancellation releases amended quantity exactly once");
+  checked("chat additions: ownership, quoted prices, staff approval, concurrency, totals and stock lifecycle");
+
   const supplier = data(
     await staff
       .from("store_suppliers")
