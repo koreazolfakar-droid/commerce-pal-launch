@@ -1,3 +1,5 @@
+import type { CatalogDetails, ProductCondition } from "@/lib/advancedProduct";
+
 /**
  * Canonical Space Call storefront data shapes.
  *
@@ -21,6 +23,11 @@ export interface StoreProductNode {
   categorySlug?: string;
   categoryName?: string;
   productType?: string;
+  condition?: ProductCondition;
+  catalogDetails?: CatalogDetails;
+  variantConditions?: ProductCondition[];
+  noindex?: boolean;
+  canonicalPath?: string;
   seoTitle?: string;
   seoDescription?: string;
   availableForSale?: boolean;
@@ -48,6 +55,9 @@ export interface StoreProductNode {
         price: { amount: string; currencyCode: string };
         compareAtPrice?: { amount: string; currencyCode: string } | null;
         availableForSale: boolean;
+        condition?: ProductCondition;
+        catalogDetails?: CatalogDetails;
+        warrantyOverride?: boolean;
         trackInventory?: boolean;
         allowBackorder?: boolean;
         stockQuantity?: number;

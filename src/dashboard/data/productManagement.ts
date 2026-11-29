@@ -1,3 +1,4 @@
+import { readCatalogDetails, type CatalogDetails } from "@/lib/advancedProduct";
 import { rpcArgs } from "@/dashboard/lib/rpcArgs";
 import { supabase } from "@/integrations/supabase/client";
 import type { Json, Tables } from "@/integrations/supabase/types";
@@ -9,7 +10,10 @@ import {
 } from "@/dashboard/lib/imageProcessing";
 import { broadcastStorefrontRefresh, invalidateNativeStoreCache } from "@/lib/nativeStore";
 
-type VariantRow = Tables<"store_product_variants">;
+type VariantRow = Tables<"store_product_variants"> & {
+  expected_cost?: number | null;
+  store_variant_expected_costs?: { expected_cost: number | null } | null;
+};
 
 export type DashboardVariantOptionValue = string | number | boolean;
 
@@ -30,6 +34,10 @@ export type DashboardProductVariant = {
   isActive: boolean;
   createdAt: string;
   updatedAt: string;
+  details?: CatalogDetails | Omit<CatalogDetails, "warranty"> | null;
+  warrantyOverride?: boolean;
+  expectedCost?: number | null;
+  averageCost?: number;
 };
 
 export type DashboardProductVariantInput = Omit<
@@ -85,6 +93,10 @@ function mapVariant(row: VariantRow): DashboardProductVariant {
     isActive: row.is_active,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
+    details: row.catalog_details ? readCatalogDetails(row.catalog_details) : null,
+    warrantyOverride: Boolean(row.catalog_details && typeof row.catalog_details === "object" && "warranty" in row.catalog_details),
+    averageCost: Number(row.average_cost ?? 0),
+    expectedCost: row.expected_cost ?? row.store_variant_expected_costs?.expected_cost ?? null,
   };
 }
 
@@ -122,7 +134,7 @@ export async function loadDashboardProductVariants(productId: string): Promise<{
   const role = await requireDashboardStaff();
   const { data, error } = await supabase
     .from("store_product_variants")
-    .select("*")
+    .select("*,store_variant_expected_costs(expected_cost)")
     .eq("product_id", productId)
     .order("sort_order", { ascending: true })
     .order("created_at", { ascending: true });
@@ -167,6 +179,25 @@ export async function updateDashboardProductVariant(
   invalidateNativeStoreCache();
   broadcastStorefrontRefresh();
   return mapVariant(data as VariantRow);
+}
+
+export async function saveAdvancedVariantBatch(
+  productId: string,
+  batch: Array<{ input: DashboardProductVariantInput; id?: string; stockBaseline?: number; imageBaseline?: string }>,
+): Promise<DashboardProductVariant[]> {
+  await requireDashboardStaff();
+  const { data, error } = await supabase.rpc("save_store_advanced_variants" as never, rpcArgs({
+    p_product_id: productId,
+    p_batch: batch.map(({ input, id, stockBaseline, imageBaseline }) => ({
+      ...variantRpcPayload(input), id, stockBaseline, imageBaseline,
+      details: input.details ?? null,
+      expectedCost: input.expectedCost ?? null,
+    })),
+  }) as never);
+  throwIfError(error, "Saving variants failed");
+  invalidateNativeStoreCache();
+  broadcastStorefrontRefresh();
+  return ((data ?? []) as VariantRow[]).map(mapVariant);
 }
 
 export async function reorderDashboardProductVariants(

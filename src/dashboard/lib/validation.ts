@@ -10,7 +10,7 @@ export type ProductDraft = {
   descriptionAr?: string;
 };
 
-export function validateProductDraft(draft: ProductDraft) {
+export function validateProductDraft(draft: ProductDraft, allowUnpriced = false) {
   const errors: Partial<Record<keyof ProductDraft, string>> = {};
   const title = draft.title.trim();
   const price = Number(draft.price);
@@ -23,7 +23,8 @@ export function validateProductDraft(draft: ProductDraft) {
     errors.title = "Product title must be 180 characters or fewer";
   }
 
-  if (!draft.price.trim() || !Number.isFinite(price) || price <= 0) {
+  if ((!allowUnpriced || draft.price.trim()) &&
+      (!draft.price.trim() || !Number.isFinite(price) || price < 0 || (!allowUnpriced && price === 0))) {
     errors.price = "Price must be a finite number greater than zero";
   }
 

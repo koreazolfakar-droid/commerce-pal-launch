@@ -1,3 +1,5 @@
+import { ConditionFields, EditorInput, ProfitDetails, WarrantyFields } from "@/dashboard/components/products/AdvancedProductFields";
+import { EMPTY_CATALOG_DETAILS, generateVariantOptions, optionalNumber, productCondition, type CatalogDetails } from "@/lib/advancedProduct";
 import { useLanguage } from "@/dashboard/i18n";
 import { useDashboardUnsavedChanges } from "@/dashboard/hooks/useDashboardUnsavedChanges";
 import { useDashboardModal } from "@/dashboard/hooks/useDashboardModal";
@@ -26,11 +28,10 @@ import {
 
 import {
   clearDashboardVariantImage,
-  createDashboardProductVariant,
   deleteDashboardProductVariant,
   loadDashboardProductVariants,
   reorderDashboardProductVariants,
-  updateDashboardProductVariant,
+  saveAdvancedVariantBatch,
   uploadDashboardVariantImage,
   type DashboardProductVariant,
   type DashboardProductVariantInput,
@@ -52,6 +53,9 @@ type VariantDraft = {
   sortOrder: number;
   isActive: boolean;
   baseOptions: Record<string, DashboardVariantOptionValue>;
+  details: CatalogDetails;
+  warrantyOverride: boolean;
+  expectedCost: string;
 };
 
 const EMPTY_DRAFT: VariantDraft = {
@@ -69,6 +73,9 @@ const EMPTY_DRAFT: VariantDraft = {
   sortOrder: 0,
   isActive: true,
   baseOptions: {},
+  details: EMPTY_CATALOG_DETAILS,
+  warrantyOverride: false,
+  expectedCost: "",
 };
 
 function optionText(options: Record<string, DashboardVariantOptionValue>, keys: string[]) {
@@ -95,6 +102,13 @@ function draftFromVariant(variant: DashboardProductVariant): VariantDraft {
     sortOrder: variant.sortOrder,
     isActive: variant.isActive,
     baseOptions: { ...variant.options },
+    details: {
+      ...EMPTY_CATALOG_DETAILS, ...variant.details,
+      condition: variant.details?.condition || productCondition(variant.options.condition) || "",
+      modelNumber: variant.details?.modelNumber || optionText(variant.options, ["Model Number", "model number"]),
+    },
+    warrantyOverride: variant.warrantyOverride === true,
+    expectedCost: variant.expectedCost == null ? "" : String(variant.expectedCost),
   };
 }
 
@@ -104,6 +118,10 @@ function buildInput(draft: VariantDraft): DashboardProductVariantInput {
   for (const key of ["storage", "Storage", "capacity", "Capacity"]) delete options[key];
   if (draft.color.trim()) options.color = draft.color.trim();
   if (draft.storage.trim()) options.storage = draft.storage.trim();
+  delete options.condition;
+  if (draft.details.condition) options.condition = draft.details.condition;
+  if (draft.details.modelNumber.trim()) options["Model Number"] = draft.details.modelNumber.trim();
+  else delete options["Model Number"];
 
   const price = Number(draft.price);
   const compareAt = draft.compareAt.trim() ? Number(draft.compareAt) : null;
@@ -118,7 +136,11 @@ function buildInput(draft: VariantDraft): DashboardProductVariantInput {
     throw new Error("Stock must be a non-negative whole number.");
   }
 
+  const details = { ...draft.details };
+  if (!draft.warrantyOverride) delete (details as Partial<CatalogDetails>).warranty;
   return {
+    details: draft.warrantyOverride || draft.details.condition || draft.details.modelNumber ? details : null,
+    expectedCost: optionalNumber(draft.expectedCost),
     title:
       draft.title.trim() || [draft.color, draft.storage].filter(Boolean).join(" / ") || "Default",
     sku: draft.sku,
@@ -152,7 +174,14 @@ export default function ProductVariantManager({
   onSingleVariantChange?: (variant: DashboardProductVariant | null) => void;
   onBusyChange?: (busy: boolean) => void;
 }) {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
+  const ar = lang === "ar";
+  const [selectedVariants, setSelectedVariants] = useState<string[]>([]);
+  const [bulkPrice, setBulkPrice] = useState("");
+  const [dimensionText, setDimensionText] = useState("");
+  const [generationPrice, setGenerationPrice] = useState("");
+  const [customOptionName, setCustomOptionName] = useState("");
+  const [customOptionValue, setCustomOptionValue] = useState("");
   const [variants, setVariants] = useState<DashboardProductVariant[]>([]);
   const [canDelete, setCanDelete] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -226,6 +255,8 @@ export default function ProductVariantManager({
     const next = { ...EMPTY_DRAFT, baseOptions: {}, sortOrder: variants.length * 10 };
     savedDraftRef.current = next;
     setPendingImageFile(null);
+    setCustomOptionName("");
+    setCustomOptionValue("");
     setEditing(null);
     setDraft(next);
     setOpen(true);
@@ -237,6 +268,8 @@ export default function ProductVariantManager({
     const next = draftFromVariant(variant);
     savedDraftRef.current = next;
     setPendingImageFile(null);
+    setCustomOptionName("");
+    setCustomOptionValue("");
     setEditing(variant);
     setDraft(next);
     setOpen(true);
@@ -273,9 +306,10 @@ export default function ProductVariantManager({
     mutationLockRef.current = true;
     setSaving(true);
     try {
-      const saved = editing
-        ? await updateDashboardProductVariant(editing.id, input)
-        : await createDashboardProductVariant(productId, input);
+      const [saved] = await saveAdvancedVariantBatch(productId, [{
+        id: editing?.id, stockBaseline: editing?.stock, imageBaseline: editing?.imageUrl, input,
+      }]);
+      if (!saved) throw new Error("Variant save returned no row.");
       const next = [...variants.filter((variant) => variant.id !== saved.id), saved].sort(
         (a, b) => a.sortOrder - b.sortOrder || a.createdAt.localeCompare(b.createdAt),
       );
@@ -289,6 +323,44 @@ export default function ProductVariantManager({
       if (!editing) setOpen(false);
     } catch (cause) {
       toast.error(cause instanceof Error ? cause.message : "Variant save failed.");
+    } finally {
+      mutationLockRef.current = false;
+      setSaving(false);
+    }
+  };
+
+  const saveBatch = async (mode: "generate" | "price") => {
+    if (saving || mutationLockRef.current || uploading || imageBusy || reordering || deletingVariantId || open) return;
+    const price = optionalNumber(mode === "generate" ? generationPrice : bulkPrice);
+    if (price === null || !Number.isFinite(price) || price <= 0) {
+      toast.error(ar ? "أدخل سعر بيع أكبر من صفر." : "Enter a selling price greater than zero.");
+      return;
+    }
+    try {
+      const batch = mode === "price"
+        ? variants.filter((variant) => selectedVariants.includes(variant.id)).map((variant) => ({
+            id: variant.id,
+            stockBaseline: variant.stock,
+            imageBaseline: variant.imageUrl,
+            input: buildInput({ ...draftFromVariant(variant), price: String(price) }),
+          }))
+        : generateVariantOptions(dimensionText).map((entry, index) => ({
+            input: {
+              ...buildInput({ ...EMPTY_DRAFT, price: String(price), sortOrder: (variants.length + index) * 10 }),
+              title: Object.values(entry).join(" / ").slice(0, 180),
+              options: entry,
+            },
+          }));
+      if (!batch.length) return;
+      mutationLockRef.current = true;
+      setSaving(true);
+      await saveAdvancedVariantBatch(productId, batch);
+      setSelectedVariants([]);
+      setDimensionText("");
+      await load();
+      toast.success(ar ? "تم حفظ المتغيرات" : "Variants saved");
+    } catch (cause) {
+      toast.error(cause instanceof Error ? cause.message : "Variant batch failed.");
     } finally {
       mutationLockRef.current = false;
       setSaving(false);
@@ -443,6 +515,24 @@ export default function ProductVariantManager({
         </button>
       </div>
 
+      <details className="mb-4 rounded-lg border border-border p-3">
+        <summary className="cursor-pointer text-xs font-semibold">{ar ? "توليد مجموعات المتغيرات" : "Generate variant combinations"}</summary>
+        <label className="mt-3 grid gap-1 text-xs">
+          {ar ? "خيار في كل سطر، وافصل القيم بفواصل" : "One option per line, with comma-separated values"}
+          <textarea className="rounded-lg border border-input bg-background p-2" value={dimensionText} maxLength={4000}
+            onChange={(event) => setDimensionText(event.target.value)} placeholder={"color: Black, Silver\nstorage: 128 GB, 256 GB"} />
+        </label>
+        <div className="mt-2 flex flex-wrap items-end gap-2">
+          <EditorInput label={ar ? "سعر البيع" : "Selling price"} value={generationPrice} min={0.01} step={0.01} onChange={setGenerationPrice} />
+          <button type="button" disabled={saving || !dimensionText.trim()} onClick={() => void saveBatch("generate")} className="dashboard-button min-h-10 rounded-lg border border-border px-3 text-xs font-semibold">{ar ? "توليد وحفظ" : "Generate and save"}</button>
+        </div>
+      </details>
+      {selectedVariants.length ? (
+        <div className="mb-4 flex flex-wrap items-end gap-2 rounded-lg border border-border p-3">
+          <EditorInput label={ar ? "سعر المتغيرات المحددة" : "Price for selected variants"} value={bulkPrice} min={0.01} step={0.01} onChange={setBulkPrice} />
+          <button type="button" disabled={saving} onClick={() => void saveBatch("price")} className="dashboard-button min-h-10 rounded-lg border border-border px-3 text-xs font-semibold">{ar ? "تطبيق السعر" : "Apply price"} ({selectedVariants.length})</button>
+        </div>
+      ) : null}
       <div className="space-y-2">
         {variants.map((variant, index) => {
           const color = optionText(variant.options, ["color", "Color", "colour"]);
@@ -457,6 +547,12 @@ export default function ProductVariantManager({
               key={variant.id}
               className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-3 sm:grid-cols-[56px_minmax(0,1fr)_auto] sm:items-center"
             >
+              <label className="mb-2 inline-flex items-center gap-2 text-xs text-muted-foreground">
+                <input type="checkbox" checked={selectedVariants.includes(variant.id)}
+                  onChange={(event) => setSelectedVariants((current) => event.target.checked
+                    ? [...current, variant.id] : current.filter((value) => value !== variant.id))} />
+                {ar ? "تحديد للتعديل الجماعي" : "Select for bulk edit"}
+              </label>
               <div className="grid size-14 place-items-center overflow-hidden rounded-xl bg-slate-50">
                 {variant.imageUrl ? (
                   <img src={variant.imageUrl} alt="" className="size-full object-contain" />
@@ -642,6 +738,55 @@ export default function ProductVariantManager({
               />
             </div>
 
+            <details className="mt-4 rounded-lg border border-border">
+              <summary className="cursor-pointer p-3 text-sm font-semibold">{ar ? "الحالة والخيارات الإضافية" : "Condition and additional options"}</summary>
+              <ConditionFields value={draft.details} onChange={(details) => setDraft((current) => ({ ...current, details }))} />
+              <div className="grid gap-3 px-5 pb-5 sm:grid-cols-2">
+                {([["RAM", "الذاكرة RAM"], ["Region", "المنطقة"], ["SIM Type", "نوع SIM"], ["Network Type", "نوع الشبكة"]] as const).map(([key, arabic]) => (
+                  <EditorInput key={key} label={ar ? arabic : key} value={String(draft.baseOptions[key] ?? "")} maxLength={160} onChange={(value) => setDraft((current) => {
+                    const baseOptions = { ...current.baseOptions };
+                    if (value) baseOptions[key] = value;
+                    else delete baseOptions[key];
+                    return { ...current, baseOptions };
+                  })} />
+                ))}
+                {Object.entries(draft.baseOptions).filter(([key]) => !/^(color|colour|storage|capacity|condition|model number|ram|region|sim type|network type)$/i.test(key)).map(([key, value]) => (
+                  <EditorInput key={key} label={key} value={String(value)} maxLength={160} onChange={(next) => setDraft((current) => {
+                    const baseOptions = { ...current.baseOptions };
+                    if (next) baseOptions[key] = next;
+                    else delete baseOptions[key];
+                    return { ...current, baseOptions };
+                  })} />
+                ))}
+                <EditorInput label={ar ? "اسم الخيار المخصص" : "Custom option name"} value={customOptionName} maxLength={64} onChange={setCustomOptionName} />
+                <EditorInput label={ar ? "قيمة الخيار المخصص" : "Custom option value"} value={customOptionValue} maxLength={160} onChange={setCustomOptionValue} />
+                <button type="button" disabled={!customOptionName.trim() || !customOptionValue.trim()} className="dashboard-button min-h-10 rounded-lg border border-border text-xs" onClick={() => {
+                  const name = customOptionName.trim();
+                  if (/^(?:__proto__|prototype|constructor|color|colour|storage|capacity|condition|model number|ram|region|sim type|network type)$/i.test(name)) return;
+                  setDraft((current) => ({ ...current, baseOptions: { ...current.baseOptions, [name]: customOptionValue.trim() } }));
+                  setCustomOptionName("");
+                  setCustomOptionValue("");
+                }}>{ar ? "إضافة خيار" : "Add option"}</button>
+              </div>
+            </details>
+            <details className="mt-4 rounded-lg border border-border p-3">
+              <summary className="cursor-pointer text-sm font-semibold">{ar ? "الربح والكفالة" : "Profit and warranty"}</summary>
+              <div className="mt-3">
+                <ProfitDetails price={draft.price} compareAt={draft.compareAt} expectedCost={draft.expectedCost} actualCost={editing?.averageCost} onChange={(expectedCost) => setDraft((current) => ({ ...current, expectedCost }))} />
+                <CheckField label={ar ? "كفالة مستقلة للمتغير" : "Override product warranty"} checked={draft.warrantyOverride} onChange={(warrantyOverride) => setDraft((current) => ({ ...current, warrantyOverride }))} />
+                {draft.warrantyOverride ? <WarrantyFields value={draft.details.warranty} onChange={(warranty) => setDraft((current) => ({ ...current, details: { ...current.details, warranty } }))} /> : null}
+              </div>
+            </details>
+            {productImageSources.length ? (
+              <label className="mt-4 grid gap-1 text-xs">
+                {ar ? "ربط صورة من معرض المنتج" : "Link an image from the product gallery"}
+                <select className="rounded-lg border border-input bg-background p-2" value={productImageSources.includes(draft.imageUrl) ? draft.imageUrl : ""}
+                  onChange={(event) => setDraft((current) => ({ ...current, imageUrl: event.target.value }))}>
+                  <option value="">{ar ? "اختر صورة" : "Select an image"}</option>
+                  {productImageSources.map((url, index) => <option key={url} value={url}>{ar ? "صورة" : "Image"} {index + 1}</option>)}
+                </select>
+              </label>
+            ) : null}
             <div className="mt-4 grid gap-2 sm:grid-cols-3">
               <CheckField
                 label={t("Track inventory")}

@@ -1,3 +1,4 @@
+import { downloadDashboardOrderInvoice, OrderDeviceDetails } from "@/dashboard/components/orders/OrderDeviceDetails";
 import DashboardConfirmDialog from "@/dashboard/components/DashboardConfirmDialog";
 import { dashboardListHref } from "@/dashboard/lib/listContext";
 import { OrderDeliveryLocation } from "@/dashboard/components/orders/OrderDeliveryLocation";
@@ -377,10 +378,17 @@ export default function OrderDetailPage({ id }: { id: string }) {
             title={t("Order items")}
             subtitle={`${order.items.length} line item${order.items.length === 1 ? "" : "s"}`}
           >
+            {order.status === "delivered" || order.status === "done" ? (
+              <button type="button" className="dashboard-button m-3 rounded-lg border border-border px-3 py-2 text-xs font-semibold"
+                onClick={() => void downloadDashboardOrderInvoice(order, lang === "ar" ? "ar" : "en").catch((cause: unknown) => toast.error(cause instanceof Error ? cause.message : "Invoice download failed."))}>
+                {lang === "ar" ? "تنزيل الفاتورة" : "Download invoice"}
+              </button>
+            ) : null}
             {order.items.length ? (
               <div className="divide-y divide-slate-100 px-5">
                 {order.items.map((item) => (
-                  <div key={item.id} className="flex items-center gap-3 py-4">
+                  <div key={item.id}>
+                  <div className="flex items-center gap-3 py-4">
                     <div className="grid size-14 shrink-0 place-items-center overflow-hidden rounded-xl bg-slate-100">
                       {item.imageUrl ? (
                         <img src={item.imageUrl} alt="" className="size-full object-contain p-1" />
@@ -419,6 +427,8 @@ export default function OrderDetailPage({ id }: { id: string }) {
                         {money(item.unitPrice)} {t("each")}
                       </div>
                     </div>
+                  </div>
+                    <OrderDeviceDetails item={item} order={order} onSaved={load} />
                   </div>
                 ))}
               </div>

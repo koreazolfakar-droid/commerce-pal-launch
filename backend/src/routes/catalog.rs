@@ -11,8 +11,8 @@ use crate::state::AppState;
 
 const DEFAULT_LIMIT: i64 = 24;
 const MAX_LIMIT: i64 = 500;
-const PUBLIC_PRODUCT_SELECT: &str = "id,title,title_ar,handle,description,description_ar,description_html,brand_id,category_id,product_type,currency,base_price,compare_at_price,stock_quantity,track_inventory,allow_backorder,featured,best_seller,specifications,created_at,updated_at,seo_title,seo_description,tags,sort_order";
-const PUBLIC_CARD_SELECT: &str = "id,title,handle,brand_id,product_type,currency,base_price,compare_at_price,stock_quantity,track_inventory,allow_backorder,created_at,updated_at,tags,brand:cms_brands!store_products_brand_id_fkey(id,name,slug),variants:store_product_variants(id,title,price,compare_at_price,is_active,track_inventory,allow_backorder,stock_quantity,sku,barcode,image_url,options,sort_order),images:store_product_images(url,thumbnail_url,alt_text,is_primary,sort_order)";
+const PUBLIC_PRODUCT_SELECT: &str = "id,title,title_ar,handle,description,description_ar,description_html,brand_id,category_id,product_type,currency,base_price,compare_at_price,stock_quantity,track_inventory,allow_backorder,featured,best_seller,specifications,created_at,updated_at,seo_title,seo_description,tags,catalog_details,sort_order";
+const PUBLIC_CARD_SELECT: &str = "id,title,handle,brand_id,product_type,currency,base_price,compare_at_price,stock_quantity,track_inventory,allow_backorder,created_at,updated_at,tags,catalog_details,brand:cms_brands!store_products_brand_id_fkey(id,name,slug),variants:store_product_variants(id,title,price,compare_at_price,is_active,track_inventory,allow_backorder,stock_quantity,sku,barcode,image_url,options,catalog_details,sort_order),images:store_product_images(url,thumbnail_url,alt_text,is_primary,sort_order)";
 
 #[derive(Debug, Deserialize)]
 pub struct ProductListQuery {
@@ -45,6 +45,7 @@ pub struct PublicProduct {
     seo_title: Option<String>,
     seo_description: Option<String>,
     tags: Vec<String>,
+    catalog_details: Option<serde_json::Value>,
     sort_order: i32,
 }
 
@@ -64,6 +65,7 @@ pub struct PublicCatalogCard {
     created_at: String,
     updated_at: String,
     tags: Vec<String>,
+    catalog_details: Option<serde_json::Value>,
     brand: Option<PublicCatalogBrand>,
     variants: Vec<PublicCatalogVariant>,
     images: Vec<PublicCatalogImage>,
@@ -90,6 +92,7 @@ pub struct PublicCatalogVariant {
     barcode: Option<String>,
     image_url: Option<String>,
     options: serde_json::Value,
+    catalog_details: Option<serde_json::Value>,
     sort_order: i32,
 }
 
@@ -195,6 +198,7 @@ async fn query_postgres(
             seo_title,
             seo_description,
             tags,
+            catalog_details,
             sort_order
         FROM public.store_products
         WHERE status = 'active'

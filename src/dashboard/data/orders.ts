@@ -1,3 +1,4 @@
+import { type WarrantyPolicy } from "@/lib/advancedProduct";
 import { rpcArgs } from "@/dashboard/lib/rpcArgs";
 import { supabase } from "@/integrations/supabase/client";
 import { looseSupabase } from "@/integrations/supabase/looseClient";
@@ -46,6 +47,18 @@ export type DashboardOrderListItem = {
   createdAt: string;
 };
 
+export type DashboardOrderSerial = {
+  id: string;
+  lineId: string;
+  serialNumber: string | null;
+  imei1: string | null;
+  imei2: string | null;
+  verifiedAt: string | null;
+  soldAt: string | null;
+  releasedAt: string | null;
+  releaseReason: "order_cancel" | "customer_return" | null;
+};
+
 export type DashboardOrderItem = {
   id: string;
   productId: string | null;
@@ -58,6 +71,11 @@ export type DashboardOrderItem = {
   lineTotal: number;
   options: unknown;
   imageUrl: string;
+  warranty?: WarrantyPolicy;
+  warrantySaleDate?: string | null;
+  warrantyExpiry?: string | null;
+  warrantyActivation?: string | null;
+  serials: DashboardOrderSerial[];
 };
 
 export type DashboardOrderDetail = {
@@ -308,21 +326,29 @@ export async function listDashboardOrders(input?: {
 export async function getDashboardOrder(id: string): Promise<DashboardOrderDetail | null> {
   await requireDashboardStaff();
 
-  const [orderResult, itemResult] = await Promise.all([
+  const [orderResult, itemResult, serialResult] = await Promise.all([
     supabase.from("store_orders").select("*").eq("id", id).maybeSingle(),
     supabase
       .from("store_order_items")
       .select("*")
       .eq("order_id", id)
       .order("created_at", { ascending: true }),
+    looseSupabase.rpc("get_dashboard_order_serial_assignments", rpcArgs({ p_order_id: id })),
   ]);
 
   throwIfError(orderResult.error, "Loading order failed");
   throwIfError(itemResult.error, "Loading order items failed");
+  throwIfError(serialResult.error, "Loading device assignments failed");
   if (!orderResult.data) return null;
 
   const order = orderResult.data as OrderRow;
   const items = (itemResult.data ?? []) as OrderItemRow[];
+  const serialsByLine = new Map<string, DashboardOrderSerial[]>();
+  for (const serial of (serialResult.data ?? []) as DashboardOrderSerial[]) {
+    const line = serialsByLine.get(serial.lineId) ?? [];
+    line.push(serial);
+    serialsByLine.set(serial.lineId, line);
+  }
 
   const productIds = [...new Set(items.map((item) => item.product_id).filter(Boolean))] as string[];
   const imageByProduct = new Map<string, string>();
@@ -381,9 +407,30 @@ export async function getDashboardOrder(id: string): Promise<DashboardOrderDetai
       quantity: item.quantity,
       lineTotal: Number(item.line_total) || 0,
       options: item.options,
+      warranty: item.warranty_snapshot ? item.warranty_snapshot as WarrantyPolicy : undefined,
+      warrantySaleDate: item.warranty_sale_date,
+      warrantyExpiry: item.warranty_expires_on,
+      warrantyActivation: item.warranty_activation_date,
+      serials: serialsByLine.get(item.id) ?? [],
       imageUrl: item.product_id ? (imageByProduct.get(item.product_id) ?? "") : "",
     })),
   };
+}
+
+export async function processDashboardOrderSerial(orderId: string, assignmentId: string, identifier: string, returned: boolean) {
+  await requireDashboardStaff();
+  const { error } = await looseSupabase.rpc("process_dashboard_order_serial", rpcArgs({
+    p_order_id: orderId, p_assignment_id: assignmentId, p_identifier: identifier, p_return: returned,
+  }));
+  throwIfError(error, "Saving device assignment failed");
+}
+
+export async function activateDashboardOrderWarranty(orderId: string, lineId: string, date: string) {
+  await requireDashboardStaff();
+  const { error } = await looseSupabase.rpc("activate_store_order_warranty", rpcArgs({
+    p_order_id: orderId, p_line_id: lineId, p_date: date,
+  }));
+  throwIfError(error, "Activating warranty failed");
 }
 
 export async function updateDashboardOrderStatus(
