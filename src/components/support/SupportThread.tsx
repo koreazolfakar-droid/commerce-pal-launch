@@ -3,6 +3,7 @@ import { useSupportSignals } from "./useSupportSignals";
 import { SupportMediaComposer } from "./SupportMediaComposer";
 import { SupportMediaMessage, type SupportMediaMeta } from "./SupportMediaMessage";
 import { looseSupabase } from "@/integrations/supabase/looseClient";
+import { SupportAddItemComposer, SupportOrderAdditionCards } from "./SupportOrderAddition";
 import { SupportProductCard, SupportSearchResult } from "./SupportProductCard";
 import { PurchasedItemPreview, SupportPurchasedPicker, type PurchasedSelection } from "./SupportPurchasedPicker";
 import { fetchProductRecommendations, searchStorefront } from "@/lib/storefrontData";
@@ -340,6 +341,7 @@ export function SupportThread({ customerId, viewerId, sender, ar, product, onCle
             </div>
           </div>;
         })}
+        {page === 0 && !historySearchOpen && <SupportOrderAdditionCards customerId={customerId} viewerId={viewerId} staff={sender === "support"} ar={ar} canSend={canSend}/>}
       </div>
       {(page > 0 || !nearBottom || newIncoming > 0) && <button type="button" data-testid="support-jump-latest" onClick={latest} className="absolute bottom-3 end-3 flex min-h-10 items-center gap-2 rounded-full border border-border bg-card px-3 text-xs font-semibold text-foreground shadow-md"><ArrowDown className="size-4"/>{newIncoming > 0 ? (ar ? "رسائل جديدة: " : "New messages: ") + newIncoming : (ar ? "أحدث الرسائل" : "Latest messages")}</button>}
     </div>
@@ -365,6 +367,7 @@ export function SupportThread({ customerId, viewerId, sender, ar, product, onCle
         <div className="flex gap-1.5 overflow-x-auto pb-1" aria-label={ar ? "أسئلة سريعة" : "Quick questions"}>{purchasedQuestions.map(question => <button key={question} type="button" disabled={sending} onClick={() => insertText(question)} className="min-h-9 shrink-0 rounded-full border border-border px-2.5 text-xs hover:bg-muted">{question}</button>)}</div>
       </div>}
       {canSend && selectedProduct && !purchased && <div className="space-y-1.5" data-testid="support-product-draft"><div className="flex items-center justify-between gap-2"><span className="text-xs font-semibold text-primary">{ar ? "المنتج المرفق" : "Attached product"}</span><button type="button" disabled={sending} onClick={clearProduct} className="min-h-8 text-xs text-muted-foreground underline">{ar ? "إزالة" : "Remove"}</button></div><SupportProductCard product={selectedProduct} ar={ar} preview/>
+        {sender === "customer" && <SupportAddItemComposer key={selectedProduct.product_id + ":" + selectedProduct.variant_id} product={selectedProduct} viewerId={viewerId} ar={ar} disabled={sending || !canSend} onDone={() => {clearProduct();setToolsOpen(false);latest();}}/>}
         {sender === "customer" && <div className="flex gap-1.5 overflow-x-auto pb-1" aria-label={ar ? "أسئلة سريعة" : "Quick questions"}>{productQuestions.map(question => <button key={question} type="button" disabled={sending} onClick={() => insertText(question)} className="min-h-9 shrink-0 rounded-full border border-border px-2.5 text-xs hover:bg-muted">{question}</button>)}</div>}
       </div>}
       {sender === "support" && canSend && toolsOpen && <div id="support-attachment-actions" className="space-y-2 rounded-2xl border border-border/70 bg-background p-2">
