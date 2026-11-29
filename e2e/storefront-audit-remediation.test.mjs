@@ -88,3 +88,32 @@ test("lightweight navigation counts used phones without loading images or varian
     globalThis.fetch = originalFetch;
   }
 });
+
+test("public catalog can read older schemas during the migration rollout", async () => {
+  const { publicSupabase } = await server.ssrLoadModule("/src/integrations/supabase/publicClient.ts");
+  const originalFetch = globalThis.fetch;
+  const projections = [];
+  globalThis.fetch = async (input) => {
+    const url = new URL(typeof input === "string" || input instanceof URL ? input : input.url);
+    const select = url.searchParams.get("select");
+    projections.push(select);
+    if (select.includes("catalog_details")) {
+      return Response.json({ code: "42703", message: "column store_products.catalog_details does not exist" }, { status: 400 });
+    }
+    return Response.json([{ id: "legacy" }]);
+  };
+  try {
+    const result = await publicSupabase
+      .from("store_products")
+      .select("id,catalog_details,variants:store_product_variants(id,catalog_details)")
+      .limit(1);
+    assert.equal(result.error, null);
+    assert.deepEqual(result.data, [{ id: "legacy" }]);
+    assert.deepEqual(projections, [
+      "id,catalog_details,variants:store_product_variants(id,catalog_details)",
+      "id,variants:store_product_variants(id)",
+    ]);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});

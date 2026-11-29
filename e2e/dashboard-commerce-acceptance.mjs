@@ -242,6 +242,74 @@ try {
     "verified staff can create draft media while customers and anonymous readers cannot see drafts",
   );
 
+  const advancedEditor = {
+    p_editor: {
+      ...base,
+      p_title: `${prefix} Serialized phone`,
+      p_sku: `${prefix}-serial`,
+      p_status: "draft",
+      p_price: 0,
+      p_stock: 0,
+    },
+    p_details: { tags: ["acceptance"] },
+    p_catalog_details: {
+      condition: "brand_new",
+      warranty: { type: "store", duration: 6, unit: "months", start: "sale", provider: "Store", terms: "" },
+    },
+    p_expected_cost: 64,
+    p_slug: `${prefix}-advanced-phone`,
+    p_serial_tracking: true,
+  };
+  const advanced = await rpc(staff, "save_store_advanced_product", advancedEditor);
+  assert.equal(Number((await row("store_products", advanced.id)).base_price), 0);
+  assert.equal((await row("store_products", advanced.id)).serial_tracking, true);
+  assert.equal(
+    data(await staff.from("store_product_expected_costs").select("expected_cost").eq("product_id", advanced.id).single(), "staff cost").expected_cost,
+    64,
+  );
+  assert.deepEqual(data(await customer.from("store_product_expected_costs").select("expected_cost").eq("product_id", advanced.id), "private cost"), []);
+  assert.ok((await anonymous.from("store_product_expected_costs").select("expected_cost").eq("product_id", advanced.id)).error);
+  assert.match((await customer.rpc("save_store_advanced_product", advancedEditor)).error?.message ?? "", /staff required/);
+  const publishAdvanced = {
+    ...advancedEditor,
+    p_editor: { ...advancedEditor.p_editor, p_product_id: advanced.id, p_price: 85, p_status: "active" },
+  };
+  assert.match((await staff.rpc("save_store_advanced_product", publishAdvanced)).error?.message ?? "", /publication requires/);
+  data(await admin.from("store_product_images").insert({
+    product_id: advanced.id,
+    url: "https://example.test/advanced-acceptance.webp",
+    is_primary: true,
+  }), "attach local fixture media");
+  await rpc(staff, "save_store_advanced_product", publishAdvanced);
+  const used = {
+    p_title: "Refurbished 128 GB", p_price: 78, p_stock: 0, p_sort_order: 10, p_is_active: true,
+    p_track_inventory: true, p_allow_backorder: false,
+    p_options: { storage: "128 GB", condition: "refurbished" },
+    details: { condition: "refurbished", grade: "A", batteryHealth: 95 },
+    expectedCost: 55,
+  };
+  assert.equal((await rpc(staff, "save_store_advanced_variants", { p_product_id: advanced.id, p_batch: [used] }))[0].price, 78);
+  assert.match((await staff.rpc("save_store_advanced_variants", {
+    p_product_id: advanced.id, p_batch: [used],
+  })).error?.message ?? "", /duplicate variant option combination/);
+  assert.deepEqual(
+    data(await anonymous.from("store_products").select("catalog_details").eq("id", advanced.id).single(), "public merchandising").catalog_details.condition,
+    "brand_new",
+  );
+  for (const account of [customer, anonymous]) {
+    assert.ok((await account.rpc("get_dashboard_order_serial_assignments", { p_order_id: randomUUID() })).error);
+  }
+  const chargerCsv = {
+    row: 2, title: `${prefix} USB charger`, slug: `${prefix}-csv-charger`,
+    description: "", sku: `${prefix}-csv`, barcode: "", price: 25, compareAt: 35,
+    condition: "brand_new", options: {}, customSpecs: [{ name: "Power", value: "30 W" }],
+  };
+  assert.deepEqual(await rpc(staff, "check_store_product_csv_conflicts", { p_rows: [chargerCsv] }), []);
+  assert.equal(await rpc(staff, "import_store_product_drafts", { p_rows: [chargerCsv] }), 1);
+  assert.equal((await rpc(staff, "check_store_product_csv_conflicts", { p_rows: [chargerCsv] })).length, 2);
+  assert.deepEqual(data(await anonymous.from("store_products").select("id").eq("handle", chargerCsv.slug), "import draft privacy"), []);
+  checked("advanced editor, private costs, mixed conditions, serial assignment authorization and CSV run on isolated Supabase");
+
   const edge = start(
     "npx",
     [

@@ -20,7 +20,8 @@ function isNewSupabaseApiKey(value: string): boolean {
 }
 
 function createSupabaseFetch(supabaseKey: string): typeof fetch {
-  return (input, init) => {
+  let legacyCatalogUntil = 0;
+  return async (input, init) => {
     const headers = new Headers(
       typeof Request !== "undefined" && input instanceof Request ? input.headers : undefined,
     );
@@ -37,7 +38,37 @@ function createSupabaseFetch(supabaseKey: string): typeof fetch {
     }
 
     headers.set("apikey", supabaseKey);
-    return fetch(input, { ...init, headers });
+    const options = { ...init, headers };
+    const request = input instanceof Request ? input : null;
+    const url = new URL(request?.url ?? String(input));
+    const select = url.searchParams.get("select");
+    if (
+      url.hostname !== CANONICAL_SUPABASE_HOST ||
+      !/^\/rest\/v1\/store_product(?:s|_variants)$/.test(url.pathname) ||
+      (init?.method ?? request?.method ?? "GET").toUpperCase() !== "GET" ||
+      !select?.includes(",catalog_details")
+    ) {
+      return fetch(input, options);
+    }
+
+    // The Worker preview reads the live catalog before release migrations.
+    // Retry only the optional projection when PostgREST reports a missing column.
+    const legacyProjection = () => {
+      url.searchParams.set("select", select.replace(/,catalog_details(?=[,)]|$)/g, ""));
+      return fetch(request ? new Request(url, request) : url, options);
+    };
+    if (Date.now() < legacyCatalogUntil) return legacyProjection();
+    const response = await fetch(input, options);
+    if (response.status !== 400) return response;
+    const problem = await response
+      .clone()
+      .json()
+      .catch(() => null);
+    if (problem?.code !== "42703" || !String(problem.message).includes("catalog_details")) {
+      return response;
+    }
+    legacyCatalogUntil = Date.now() + 30000;
+    return legacyProjection();
   };
 }
 
@@ -94,12 +125,9 @@ let publicClient: ReturnType<typeof createPublicSupabaseClient> | undefined;
  * Supabase initialization. Requests begin only when the native storefront
  * data layer actually needs the public client.
  */
-export const publicSupabase = new Proxy(
-  {} as ReturnType<typeof createPublicSupabaseClient>,
-  {
-    get(_, prop, receiver) {
-      if (!publicClient) publicClient = createPublicSupabaseClient();
-      return Reflect.get(publicClient, prop, receiver);
-    },
+export const publicSupabase = new Proxy({} as ReturnType<typeof createPublicSupabaseClient>, {
+  get(_, prop, receiver) {
+    if (!publicClient) publicClient = createPublicSupabaseClient();
+    return Reflect.get(publicClient, prop, receiver);
   },
-);
+});
