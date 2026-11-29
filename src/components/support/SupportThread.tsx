@@ -3,10 +3,11 @@ import { useSupportSignals } from "./useSupportSignals";
 import { SupportMediaComposer } from "./SupportMediaComposer";
 import { SupportMediaMessage, type SupportMediaMeta } from "./SupportMediaMessage";
 import { looseSupabase } from "@/integrations/supabase/looseClient";
+import { SupportCatalogSearch } from "./SupportCatalogSearch";
 import { SupportAddItemComposer, SupportOrderAdditionCards } from "./SupportOrderAddition";
 import { SupportProductCard, SupportSearchResult } from "./SupportProductCard";
 import { PurchasedItemPreview, SupportPurchasedPicker, type PurchasedSelection } from "./SupportPurchasedPicker";
-import { fetchProductRecommendations, searchStorefront } from "@/lib/storefrontData";
+import { fetchProductRecommendations } from "@/lib/storefrontData";
 import { productPrimaryVariant } from "@/lib/productPricing";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowDown, Ban, Bell, Check, ChevronUp, LogOut, Headphones, Loader2, LockKeyhole, MessageSquareText, Plus, Reply, Search, Send, ShoppingBag, Star, X } from "lucide-react";
@@ -36,25 +37,9 @@ export function SupportThread({ customerId, viewerId, sender, ar, product, onCle
   const [relatedOpen, setRelatedOpen] = useState(false);
   const [orderOpen, setOrderOpen] = useState(false);
   const [orderNumber, setOrderNumber] = useState("");
-  const [term, setTerm] = useState("");
-  const [submittedTerm, setSubmittedTerm] = useState("");
-  // Debounce typing, but retain an explicit search action for keyboard and touch.
-  useEffect(() => {
-    if (!picker) return;
-    const next = term.trim();
-    if (next.length < 2) { setSubmittedTerm(""); return; }
-    const timeout = window.setTimeout(() => setSubmittedTerm(next), 300);
-    return () => window.clearTimeout(timeout);
-  }, [picker, term]);
   const selectedProduct = pickedProduct ?? (sender === "customer" ? product : null);
   const purchasePrefix = purchased ? purchasedInquiryPrefix(purchased.item.title, purchased.item.variantTitle, purchased.orderNumber, ar) : "";
   const messageLimit = SUPPORT_MAX_LENGTH - purchasePrefix.length;
-  const { data: catalog, isLoading: catalogLoading, isError: catalogError } = useQuery({
-    queryKey: ["support-product-picker", viewerId, submittedTerm],
-    queryFn: () => searchStorefront(submittedTerm),
-    enabled: picker && submittedTerm.length >= 2 && submittedTerm === term.trim(),
-    staleTime: 45_000, gcTime: 120_000, retry: false,
-  });
   function clearProduct() { setPickedProduct(null); setPurchased(null); onClearProduct?.(); }
   const [page, setPage] = useState(0);
   const [sending, setSending] = useState(false);
@@ -283,7 +268,8 @@ export function SupportThread({ customerId, viewerId, sender, ar, product, onCle
     composer.current?.focus();
   }
   const status = fetchStatus === "paused" ? (ar ? "غير متصل" : "Offline") : isError ? (ar ? "إعادة الاتصال…" : "Reconnecting…") : isPending ? (ar ? "جارٍ الاتصال…" : "Connecting…") : page === 0 ? (signals.connected ? (ar ? "مباشر" : "Live") : (ar ? "متزامن" : "Synced")) : (ar ? "الأرشيف" : "History");
-  return <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-background">
+  return <div className="relative flex min-h-0 min-w-0 flex-1 flex-col bg-background">
+    <div inert={picker && canSend} className="flex min-h-0 min-w-0 flex-1 flex-col">
     <div className={"flex shrink-0 items-center gap-2 border-b border-border/50 bg-card px-3 text-[11px] text-muted-foreground " + (sender === "support" ? "min-h-11 sm:px-4" : "min-h-9")}>
       <span className="flex min-w-0 flex-1 items-center gap-1.5"><LockKeyhole className="size-3.5 shrink-0" aria-hidden="true"/><span className="truncate">{ar ? "تشفير عند التخزين" : "Encrypted at rest"}</span></span>
       <span data-testid="support-thread-sync" role="status" className="flex shrink-0 items-center gap-1.5"><span aria-hidden="true" className={"size-1.5 rounded-full " + (isError || isPending || fetchStatus === "paused" ? "bg-amber-500" : "bg-emerald-500")} />{status}</span>
@@ -359,7 +345,6 @@ export function SupportThread({ customerId, viewerId, sender, ar, product, onCle
           <button type="button" data-testid="support-catalog-toggle" disabled={sending} aria-expanded={picker} onClick={() => { setPurchasedOpen(false); setPicker(value => !value); }} className="flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-muted/60 px-2 text-xs font-medium text-foreground disabled:opacity-50"><Search aria-hidden="true" className="size-4 shrink-0"/>{ar ? "البحث عن منتج" : "Find a product"}</button>
         </div>
         {purchasedOpen && <SupportPurchasedPicker viewerId={viewerId} ar={ar} disabled={sending} onSelect={selection => { clearProduct(); setPurchased(selection); setPurchasedOpen(false); setToolsOpen(false); }}/>}
-        {picker && <div data-testid="support-customer-catalog" className="space-y-2 rounded-xl border border-border p-2"><div className="flex gap-2"><input value={term} onChange={e => setTerm(e.target.value)} onKeyDown={e => { if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); setSubmittedTerm(term.trim()); } }} placeholder={ar ? "اسم المنتج…" : "Product name…"} maxLength={100} aria-label={ar ? "بحث في الكتالوج" : "Search catalog"} className="min-w-0 flex-1 rounded-lg border border-input bg-background px-2 text-sm" /><button type="button" disabled={term.trim().length < 2} onClick={() => setSubmittedTerm(term.trim())} className="min-h-9 rounded-lg bg-primary px-2 text-xs text-primary-foreground">{ar ? "بحث" : "Search"}</button></div>{term.trim().length >= 2 && (submittedTerm !== term.trim() || catalogLoading) && <p role="status" className="text-xs text-muted-foreground">{ar ? "جارٍ البحث…" : "Searching…"}</p>}{submittedTerm === term.trim() && catalogError && <p role="alert" className="text-xs text-destructive">{ar ? "تعذر البحث" : "Search failed"}</p>}{submittedTerm.length >= 2 && submittedTerm === term.trim() && !catalogLoading && !catalogError && catalog?.products.length === 0 && <p className="py-2 text-xs text-muted-foreground">{ar ? "لم نجد منتجات مطابقة." : "No matching products."}</p>}<div className="max-h-[min(32dvh,16rem)] divide-y divide-border/50 overflow-y-auto overscroll-contain">{submittedTerm === term.trim() && term.trim().length >= 2 && !catalogLoading && catalog?.products.slice(0, 12).flatMap(item => { const variants = item.node.variants.edges.map(edge => edge.node); return (variants.length ? variants : [productPrimaryVariant(item) ?? undefined]).map(variant => { const candidate = supportProductPreview(item, variant); return <button key={candidate.product_id + ":" + candidate.variant_id} data-testid="support-catalog-item" type="button" disabled={sending} onClick={() => { clearProduct(); setPickedProduct(candidate); setPicker(false); setToolsOpen(false); }} className="flex min-h-14 w-full items-center gap-2.5 rounded-xl p-2 text-start hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"><SupportSearchResult product={candidate} ar={ar}/></button>; }); })}</div></div>}
       </div>}
       {canSend && purchased && sender === "customer" && <div data-testid="support-purchased-draft" className="space-y-1.5 rounded-xl border border-border p-2">
         <div className="flex items-center justify-between gap-2"><span className="text-xs font-semibold text-primary">{ar ? "المنتج من طلبك" : "Product from your order"}</span><button type="button" disabled={sending} onClick={clearProduct} className="min-h-8 text-xs text-muted-foreground underline">{ar ? "إزالة" : "Remove"}</button></div>
@@ -381,7 +366,6 @@ export function SupportThread({ customerId, viewerId, sender, ar, product, onCle
         {quickRepliesOpen && <div className="grid max-h-36 gap-1 overflow-y-auto rounded-xl border border-border bg-background p-2">{replies.map(reply => <button key={reply} type="button" disabled={sending} onClick={() => insertText(reply)} className="min-h-9 rounded-lg px-2 py-2 text-start text-xs hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50">{reply}</button>)}</div>}
         {orderOpen && <div className="mb-2 flex items-center gap-2 rounded-xl border border-border p-2"><input dir="ltr" value={orderNumber} maxLength={11} onChange={e => setOrderNumber(e.target.value)} aria-label={ar ? "رقم الطلب" : "Order number"} placeholder="12345-67890" className="min-w-0 flex-1 rounded-lg border border-input bg-background px-2 py-2 text-sm"/><button type="button" onClick={() => void shareOrder()} disabled={sending || !/^\d{5}-\d{5}$/.test(orderNumber.trim())} className="min-h-9 rounded-lg bg-primary px-2 text-xs text-primary-foreground disabled:opacity-50">{ar ? "إرسال الحالة" : "Send status"}</button></div>}
         {relatedOpen && <div className="max-h-32 overflow-auto rounded-xl border border-border p-2">{relatedLoading ? <p className="text-xs">{ar ? "جارٍ التحميل…" : "Loading…"}</p> : relatedError ? <p role="alert" className="text-xs text-destructive">{ar ? "تعذر التحميل" : "Could not load products"}</p> : related.length === 0 ? <p className="text-xs text-muted-foreground">{ar ? "لا توجد منتجات مشابهة" : "No related products"}</p> : related.map(item => { const candidate = supportProductPreview(item, productPrimaryVariant(item)); return <button key={candidate.product_id} type="button" disabled={sending} onClick={() => { setPickedProduct(candidate); setRelatedOpen(false); if (!draft.trim()) setDraft(ar ? "قد يناسبك هذا المنتج أيضاً." : "You may also like this product."); }} className="flex w-full items-center gap-2 rounded-xl p-2 text-start hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"><SupportSearchResult product={candidate} ar={ar}/></button>; })}</div>}
-        {picker && <div className="mb-2 space-y-2 rounded-xl border border-border p-2"><div className="flex gap-2"><input value={term} onChange={e => setTerm(e.target.value)} onKeyDown={e => { if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); setSubmittedTerm(term.trim()); } }} placeholder={ar ? "اسم المنتج…" : "Product name…"} maxLength={100} aria-label={ar ? "بحث في الكتالوج" : "Search catalog"} className="min-w-0 flex-1 rounded-lg border border-input bg-background px-2 text-sm" /><button type="button" disabled={term.trim().length < 2} onClick={() => setSubmittedTerm(term.trim())} className="min-h-9 rounded-lg bg-primary px-2 text-xs text-primary-foreground">{ar ? "بحث" : "Search"}</button></div>{term.trim().length >= 2 && (submittedTerm !== term.trim() || catalogLoading) && <p role="status" className="text-xs text-muted-foreground">{ar ? "جارٍ البحث…" : "Searching…"}</p>}{submittedTerm === term.trim() && catalogError && <p role="alert" className="text-xs text-destructive">{ar ? "تعذر البحث" : "Search failed"}</p>}{submittedTerm.length >= 2 && submittedTerm === term.trim() && !catalogLoading && !catalogError && catalog?.products.length === 0 && <p className="py-2 text-xs text-muted-foreground">{ar ? "لم نجد منتجات مطابقة." : "No matching products."}</p>}<div className="max-h-[min(32dvh,16rem)] divide-y divide-border/50 overflow-y-auto overscroll-contain">{submittedTerm === term.trim() && term.trim().length >= 2 && !catalogLoading && catalog?.products.slice(0, 12).flatMap(item => { const variants = item.node.variants.edges.map(edge => edge.node); return (variants.length ? variants : [productPrimaryVariant(item) ?? undefined]).map(variant => { const candidate = supportProductPreview(item, variant); return <button key={candidate.product_id + ":" + candidate.variant_id} type="button" disabled={sending} onClick={() => { setPickedProduct(candidate); setPicker(false); if (!draft.trim()) setDraft(ar ? "نقترح عليك هذا المنتج." : "We recommend this product."); }} className="flex min-h-14 w-full items-center gap-2.5 rounded-xl p-2 text-start hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"><SupportSearchResult product={candidate} ar={ar}/></button>; }); })}</div></div>}
       </div>}
       <SupportMediaComposer customerId={customerId} viewerId={viewerId} sender={sender} ar={ar} disabled={sending || !canSend} actionsOpen={toolsOpen && canSend}/>
       </div>
@@ -393,5 +377,7 @@ export function SupportThread({ customerId, viewerId, sender, ar, product, onCle
       </div>
       <p className="shrink-0 text-center text-[10px] leading-tight text-muted-foreground">{ar ? "لا ترسل كلمات المرور أو بيانات البطاقات." : "Never send passwords or card details."}</p>
     </form>
+    </div>
+    {picker && canSend && <SupportCatalogSearch viewerId={viewerId} ar={ar} disabled={sending} onClose={() => setPicker(false)} onSelect={candidate => { clearProduct(); setPickedProduct(candidate); setPicker(false); setToolsOpen(false); if (sender === "support" && !draft.trim()) setDraft(ar ? "نقترح عليك هذا المنتج." : "We recommend this product."); }}/>}
   </div>;
 }
