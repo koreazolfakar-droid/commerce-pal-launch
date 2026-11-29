@@ -944,7 +944,7 @@ try {
   const brandEdit = page.getByRole("dialog", { name: "Edit brand", exact: true });
   await brandEdit.waitFor();
   assert.ok(await brandEdit.getByRole("switch").count() >= 2);
-  await brandEdit.getByRole("button", { name: "Close dialog", exact: true }).click();
+  await brandEdit.getByRole("button", { name: "Close brand form", exact: true }).click();
   await brandEdit.waitFor({ state: "hidden" });
   checked("brand filters, selection recovery, real bulk writes, keyboard menu, responsive viewport and accessible editor");
   await page.setViewportSize({ width: 1440, height: 1000 });
