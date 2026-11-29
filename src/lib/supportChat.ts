@@ -29,3 +29,11 @@ export async function loadSupportInbox(page = 0): Promise<{ conversations: Suppo
   const rows = (data ?? []) as SupportConversation[];
   return { conversations: rows.slice(0, SUPPORT_PAGE_SIZE), hasMore: rows.length > SUPPORT_PAGE_SIZE };
 }
+
+export type SupportCustomerProfile = { customer_id: string; full_name: string; phone: string; email: string; phone_verified: boolean; google_account: boolean; avatar_url: string; order_count: number; account_created_at: string };
+export async function loadSupportCustomerProfiles(ids: string[]): Promise<SupportCustomerProfile[]> {
+  if (!ids.length) return [];
+  const { data, error } = await looseSupabase.rpc("support_customer_profiles", { p_customer_ids: [...new Set(ids)].slice(0, 50) });
+  if (error) throw new Error(error.message);
+  return (data ?? []) as SupportCustomerProfile[];
+}

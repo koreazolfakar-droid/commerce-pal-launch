@@ -51,3 +51,12 @@ test("chat and inbox refresh without a full page reload and recover after reconn
     assert.doesNotMatch(source, /location\.reload/);
   }
 });
+
+test("support profiles are staff gated and tied to existing conversations and account-owned orders", async () => {
+  const sql = await read("supabase/migrations/20261129150000_support_customer_profiles.sql");
+  assert.match(sql, /auth.uid\(\) is null or not private.is_dashboard_staff\(\)/);
+  assert.match(sql, /where o.customer_user_id = u.id/);
+  assert.match(sql, /exists \(select 1 from public.store_support_messages m where m.customer_id = u.id\)/);
+  assert.match(sql, /revoke all on function public.support_customer_profiles\(uuid\[\]\) from public, anon/);
+  assert.match(sql, /u.phone_confirmed_at is not null/);
+});
