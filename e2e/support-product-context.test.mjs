@@ -1,0 +1,30 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+const read = path => readFile(new URL("../" + path, import.meta.url), "utf8");
+test("product snapshots are server-derived, encrypted and protected by existing authorization and rate limits", async () => {
+  const sql = await read("supabase/migrations/20261129160000_support_product_context.sql");
+  assert.match(sql, /p\.status = 'active'/);
+  assert.match(sql, /sv\.product_id = p\.id and sv\.is_active/);
+  assert.match(sql, /p_variant_id is null or v\.id = p_variant_id/);
+  assert.match(sql, /auth\.uid\(\) is distinct from p_customer_id/);
+  assert.match(sql, /p_sender = 'support' and not private\.is_dashboard_staff\(\)/);
+  assert.match(sql, /pg_advisory_xact_lock/);
+  assert.match(sql, /interval '24 hours'/);
+  assert.match(sql, /pgp_sym_encrypt\(snapshot::text, private\.store_support_key\(\), 'cipher-algo=aes256/);
+  assert.match(sql, /context_ciphertext bytea/);
+  assert.match(sql, /read_store_support_messages_impl\(p_customer_id, p_offset\)/);
+  assert.match(sql, /revoke all on function public\.send_store_support_product\(uuid,text,text,uuid,uuid\) from public, anon/);
+});
+test("product actions carry selected variant, draft chips do not send, and both thread views render cards", async () => {
+  const [route, card, compact, launcher, thread, api, inbox] = await Promise.all(["src/routes/product.$handle.tsx", "src/components/ProductCard.tsx", "src/components/CompactProductCard.tsx", "src/components/support/SupportChatLauncher.tsx", "src/components/support/SupportThread.tsx", "src/lib/supportChat.ts", "src/dashboard/pages/SupportMessagesPage.tsx"].map(read));
+  assert.match(route, /<AskProductButton product=\{product\} variant=\{selectedVariant/);
+  assert.match(card, /<AskProductButton/);
+  assert.equal((compact.match(/<AskProductButton/g) || []).length, 3);
+  assert.match(launcher, /addEventListener\(SUPPORT_PRODUCT_EVENT/);
+  assert.match(thread, /onClick=\{\(\) => insertText\(question\)\}/);
+  assert.match(thread, /message\.product_context/);
+  assert.match(api, /p_product_id: product\.product_id, p_variant_id: product\.variant_id/);
+  assert.match(api, /rpc\("send_store_support_message"/);
+  assert.match(inbox, /support-current-product/);
+});

@@ -1,3 +1,4 @@
+import { AskProductButton } from "@/components/support/AskProductButton";
 import { ProductDeviceSummary } from "@/components/product/ProductDeviceSummary";
 import { useLanguage } from "@/lib/i18n";
 import { useWishlistToggle } from "@/hooks/useWishlistToggle";
@@ -727,6 +728,7 @@ function ProductDetails({ product }: { product: StoreProduct }) {
               )}
             </div>
 
+            <AskProductButton product={product} variant={selectedVariant ?? undefined} />
             <ProductDeviceSummary node={node} variant={selectedVariant} language={language} />
 
             {highlights.length > 0 && (

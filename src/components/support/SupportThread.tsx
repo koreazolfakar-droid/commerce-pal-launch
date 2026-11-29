@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from "react";
+import { SupportProductCard } from "./SupportProductCard";
+import { searchStorefront } from "@/lib/storefrontData";
+import { productPrimaryVariant } from "@/lib/productPricing";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowDown, Check, ChevronUp, Headphones, Loader2, LockKeyhole, MessageSquareText, Send } from "lucide-react";
-import { loadSupportMessages, sendSupportMessage, SUPPORT_MAX_LENGTH, SUPPORT_PAGE_SIZE, SUPPORT_THREAD_REFRESH_MS, SUPPORT_ERROR_REFRESH_MS, type SupportMessage } from "@/lib/supportChat";
+import { loadSupportMessages, sendSupportMessage, SUPPORT_MAX_LENGTH, SUPPORT_PAGE_SIZE, SUPPORT_THREAD_REFRESH_MS, SUPPORT_ERROR_REFRESH_MS, supportProductPreview, supportProductTitle, type SupportProductContext, type SupportMessage } from "@/lib/supportChat";
 
 function dayKey(value: string) {
   const date = new Date(value);
@@ -16,8 +19,20 @@ function dayLabel(value: string, ar: boolean) {
   return new Date(value).toLocaleDateString(ar ? "ar-LB" : "en-GB", { dateStyle: "medium" });
 }
 
-export function SupportThread({ customerId, viewerId, sender, ar }: { customerId: string; viewerId: string; sender: SupportMessage["sender"]; ar: boolean }) {
+export function SupportThread({ customerId, viewerId, sender, ar, product, onClearProduct, onNavigate }: { customerId: string; viewerId: string; sender: SupportMessage["sender"]; ar: boolean; product?: SupportProductContext | null; onClearProduct?: () => void; onNavigate?: () => void }) {
   const [draft, setDraft] = useState("");
+  const [staffProduct, setStaffProduct] = useState<SupportProductContext | null>(null);
+  const [picker, setPicker] = useState(false);
+  const [term, setTerm] = useState("");
+  const [submittedTerm, setSubmittedTerm] = useState("");
+  const selectedProduct = sender === "support" ? staffProduct : product;
+  const { data: catalog, isFetching: catalogLoading, isError: catalogError } = useQuery({
+    queryKey: ["support-product-picker", viewerId, submittedTerm],
+    queryFn: () => searchStorefront(submittedTerm),
+    enabled: sender === "support" && picker && submittedTerm.length >= 2,
+    gcTime: 0, retry: false,
+  });
+  function clearProduct() { setStaffProduct(null); onClearProduct?.(); }
   const [page, setPage] = useState(0);
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState("");
@@ -59,8 +74,8 @@ export function SupportThread({ customerId, viewerId, sender, ar }: { customerId
     lock.current = true;
     setSending(true); setSendError("");
     try {
-      await sendSupportMessage(customerId, sender, draft);
-      setDraft(""); latest();
+      await sendSupportMessage(customerId, sender, draft, selectedProduct);
+      setDraft(""); clearProduct(); latest();
       await queryClient.invalidateQueries({ queryKey: ["support-chat", viewerId, sender, customerId] });
       if (sender === "support") await queryClient.invalidateQueries({ queryKey: ["support-inbox", viewerId] });
     } catch {
@@ -70,6 +85,7 @@ export function SupportThread({ customerId, viewerId, sender, ar }: { customerId
   const replies = ar
     ? ["مرحباً بك في Space Call! كيف يمكننا مساعدتك؟", "سأتحقق من توفر المنتج وأعود إليك.", "هل يمكنك إرسال رقم الطلب؟", "شكراً لتواصلك معنا."]
     : ["Welcome to Space Call! How can we help?", "I'll check product availability for you.", "Could you share your order number?", "Thank you for contacting us."];
+  const productQuestions = ar ? ["هل المنتج متوفر؟", "ما الألوان المتوفرة؟", "هل يوجد خصم؟", "كم مدة التوصيل؟", "هل يوجد كفالة؟"] : ["Is it available?", "What colors are available?", "Is there a discount?", "How long is delivery?", "Is there a warranty?"];
   const suggestions = ar ? ["أريد الاستفسار عن منتج", "أحتاج مساعدة بطلبي", "استفسار عن التوصيل"] : ["Product inquiry", "Help with my order", "Delivery inquiry"];
   function insertText(value: string) {
     setDraft(current => (current.trim() ? current + "\n" + value : value).slice(0, SUPPORT_MAX_LENGTH));
@@ -111,6 +127,7 @@ export function SupportThread({ customerId, viewerId, sender, ar }: { customerId
             <div className={"flex items-end gap-2 " + (mine ? "justify-end" : "justify-start")}>
               {!mine && <span aria-hidden="true" className={"grid size-7 shrink-0 place-items-center rounded-full bg-primary/10 text-primary " + (grouped ? "invisible" : "")}>{sender === "customer" ? <Headphones className="size-3.5"/> : <MessageSquareText className="size-3.5"/>}</span>}
               <div className={"max-w-[83%] min-w-0 rounded-2xl px-3 py-2 text-[14px] leading-relaxed " + (mine ? "rounded-ee-md bg-primary text-primary-foreground" : "rounded-es-md border border-border/70 bg-card text-card-foreground")}>
+                {message.product_context && <div className="mb-2"><SupportProductCard product={message.product_context} ar={ar} onNavigate={onNavigate}/></div>}
                 <p dir="auto" className="whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{message.body}</p>
                 <div className="mt-1 flex items-center justify-end gap-1 text-[10px] opacity-75">
                   <time dateTime={message.created_at}>{new Date(message.created_at).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" })}</time>
@@ -123,14 +140,19 @@ export function SupportThread({ customerId, viewerId, sender, ar }: { customerId
       </div>
       {(page > 0 || !nearBottom) && <button type="button" data-testid="support-jump-latest" onClick={latest} className="absolute bottom-3 end-3 flex min-h-10 items-center gap-2 rounded-full border border-border bg-card px-3 text-xs font-semibold text-foreground shadow-md"><ArrowDown className="size-4"/>{ar ? "أحدث الرسائل" : "Latest messages"}</button>}
     </div>
-    <form className="shrink-0 space-y-2 border-t border-border bg-card px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]" onSubmit={(e) => { e.preventDefault(); void send(); }}>
+    <form className="shrink-0 space-y-2 border-t border-border bg-card px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]" onSubmit={(e) => { e.preventDefault(); void send(); }}>
       {sendError && <p role="alert" className="text-xs text-destructive">{sendError}</p>}
+      {selectedProduct && <div className="space-y-1.5" data-testid="support-product-draft"><div className="flex items-center justify-between gap-2"><span className="text-xs font-semibold text-primary">{ar ? "المنتج المرفق" : "Attached product"}</span><button type="button" disabled={sending} onClick={clearProduct} className="min-h-8 text-xs text-muted-foreground underline">{ar ? "إزالة" : "Remove"}</button></div><SupportProductCard product={selectedProduct} ar={ar} preview/>
+        {sender === "customer" && <div className="flex gap-1.5 overflow-x-auto pb-1" aria-label={ar ? "أسئلة سريعة" : "Quick questions"}>{productQuestions.map(question => <button key={question} type="button" disabled={sending} onClick={() => insertText(question)} className="min-h-9 shrink-0 rounded-full border border-border px-2.5 text-xs hover:bg-muted">{question}</button>)}</div>}
+      </div>}
       {sender === "support" && <div>
+        <button type="button" aria-expanded={picker} onClick={() => setPicker(value => !value)} className="min-h-9 rounded-lg px-2 text-xs font-medium text-primary hover:bg-primary/10">{ar ? "إرسال بطاقة منتج" : "Send product card"}</button>
+        {picker && <div className="mb-2 space-y-2 rounded-xl border border-border p-2"><div className="flex gap-2"><input value={term} onChange={e => setTerm(e.target.value)} maxLength={100} aria-label={ar ? "بحث في الكتالوج" : "Search catalog"} className="min-w-0 flex-1 rounded-lg border border-input bg-background px-2 text-sm" /><button type="button" disabled={term.trim().length < 2} onClick={() => setSubmittedTerm(term.trim())} className="min-h-9 rounded-lg bg-primary px-2 text-xs text-primary-foreground">{ar ? "بحث" : "Search"}</button></div>{catalogLoading && <p className="text-xs">{ar ? "جارٍ البحث…" : "Searching…"}</p>}{catalogError && <p role="alert" className="text-xs text-destructive">{ar ? "تعذر البحث" : "Search failed"}</p>}<div className="max-h-32 overflow-auto">{catalog?.products.slice(0, 12).flatMap(item => { const variants = item.node.variants.edges.map(edge => edge.node); return (variants.length ? variants : [productPrimaryVariant(item) ?? undefined]).map(variant => { const candidate = supportProductPreview(item, variant); return <button key={candidate.product_id + ":" + candidate.variant_id} type="button" disabled={sending} onClick={() => { setStaffProduct(candidate); setPicker(false); if (!draft.trim()) setDraft(ar ? "نقترح عليك هذا المنتج." : "We recommend this product."); }} className="block w-full rounded-lg p-2 text-start text-xs hover:bg-muted">{supportProductTitle(candidate, ar)} · {candidate.variant} · {candidate.price} {candidate.currency}</button>; }); })}</div></div>}
         <button type="button" aria-expanded={quickRepliesOpen} data-testid="support-quick-replies" onClick={() => setQuickRepliesOpen(value => !value)} className="flex min-h-9 items-center gap-1.5 rounded-lg px-2 text-xs font-medium text-primary hover:bg-primary/10"><MessageSquareText className="size-4"/>{ar ? "ردود سريعة" : "Quick replies"}</button>
         {quickRepliesOpen && <div className="mb-2 grid max-h-36 gap-1 overflow-y-auto rounded-xl border border-border bg-background p-2">{replies.map(reply => <button key={reply} type="button" disabled={sending} onClick={() => insertText(reply)} className="rounded-lg px-2 py-2 text-start text-xs hover:bg-muted disabled:opacity-50">{reply}</button>)}</div>}
       </div>}
       <div className="flex items-end gap-2">
-        <textarea ref={composer} data-testid="support-message-input" aria-label={ar ? "اكتب رسالتك" : "Write your message"} rows={1} maxLength={SUPPORT_MAX_LENGTH} value={draft} disabled={sending} onChange={(e) => setDraft(e.target.value)} placeholder={ar ? "اكتب رسالة…" : "Write a message…"} className="min-h-11 max-h-[120px] min-w-0 flex-1 resize-none rounded-2xl border border-input bg-background px-3 py-2.5 text-base leading-6 text-foreground focus-visible:outline-2 focus-visible:outline-primary" />
+        <textarea ref={composer} data-testid="support-message-input" aria-label={ar ? "اكتب رسالتك" : "Write your message"} rows={1} maxLength={SUPPORT_MAX_LENGTH} value={draft} disabled={sending} onChange={(e) => setDraft(e.target.value)} placeholder={ar ? "اكتب رسالة…" : "Write a message…"} className="min-h-11 max-h-[120px] min-w-0 flex-1 resize-none rounded-[22px] border border-input bg-background px-3 py-2.5 text-base leading-6 text-foreground focus-visible:outline-2 focus-visible:outline-primary" />
         <button data-testid="support-message-send" type="submit" aria-label={ar ? "إرسال" : "Send"} disabled={sending || !draft.trim()} className="grid size-11 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground shadow-sm disabled:opacity-50">{sending ? <Loader2 className="size-4 animate-spin" aria-hidden="true"/> : <Send className="size-4 rtl:rotate-180" aria-hidden="true"/>}</button>
       </div>
       <p className="text-center text-[10px] text-muted-foreground">{ar ? "لا ترسل كلمات المرور أو بيانات البطاقات." : "Never send passwords or card details."}</p>
