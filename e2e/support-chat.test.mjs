@@ -81,7 +81,7 @@ test("support chat warms on intent and keeps the composer reachable", async () =
   const [launcher, thread] = await Promise.all([read("src/components/support/SupportChatLauncher.tsx"), read("src/components/support/SupportThread.tsx")]);
   assert.match(launcher, /onPointerEnter=\{\(\) => \{ if \(user\) warmThread\(\)/);
   assert.match(launcher, /onPointerDown=\{\(\) => \{ if \(user\) warmThread\(\)/);
-  assert.match(thread, /max-h-\[65%\]/);
+  assert.match(thread, /max-h-\[55%\]/);
   assert.match(thread, /overflow-y-auto overscroll-contain" data-testid="support-composer-tools"/);
   assert.match(thread, /e\.ctrlKey \|\| e\.metaKey/);
   assert.match(thread, /!e\.nativeEvent\.isComposing/);
@@ -177,4 +177,14 @@ test("photo picker preserves server quarantine and scanner freshness", async () 
   assert.match(scanner,/shell: false/);
   assert.match(scanner,/const approved = await scan\(bytes\)/);
   assert.match(scanner,/p_clean: approved/);
+});
+
+
+test("chat tools are collapsed initially without unmounting the media composer", async () => {
+  const [thread, media, card] = await Promise.all(["src/components/support/SupportThread.tsx", "src/components/support/SupportMediaComposer.tsx", "src/components/support/SupportProductCard.tsx"].map(read));
+  assert.match(thread, /\[toolsOpen, setToolsOpen\] = useState\(false\)/);
+  assert.match(thread, /data-testid="support-tools-toggle" aria-expanded=\{toolsOpen\}/);
+  assert.match(thread, /<SupportMediaComposer [^>]*actionsOpen=\{toolsOpen\}/);
+  assert.match(media, /!actionsOpen && !file && !queuedId && !notice && !recording/);
+  assert.match(card, /At time of sending/);
 });
