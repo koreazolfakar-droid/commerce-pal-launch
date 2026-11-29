@@ -103,3 +103,38 @@ revoke all on function public.send_store_support_product(uuid,text,text,uuid,uui
 revoke all on function public.read_store_support_messages_v2(uuid,integer) from public, anon;
 grant execute on function public.send_store_support_product(uuid,text,text,uuid,uuid) to authenticated;
 grant execute on function public.read_store_support_messages_v2(uuid,integer) to authenticated;
+
+-- Share a minimal order-status message only with the account owning that order.
+create function private.send_store_support_order_status_impl(p_customer_id uuid, p_order_number text, p_ar boolean)
+returns void language plpgsql volatile security definer set search_path = pg_catalog, pg_temp
+as $$
+declare order_state text; translated text;
+begin
+  if auth.uid() is null or p_customer_id is null or not private.is_dashboard_staff() then
+    raise exception 'support staff required' using errcode = '42501';
+  end if;
+  if p_order_number is null or p_order_number !~ '^[0-9]{5}-[0-9]{5}$' then
+    raise exception 'Order unavailable' using errcode = '22023';
+  end if;
+  select o.status into order_state from public.store_orders o
+    where o.customer_user_id = p_customer_id and o.public_order_number = p_order_number;
+  if order_state is null then raise exception 'Order unavailable' using errcode = '22023'; end if;
+  translated := case order_state
+    when 'pending' then case when p_ar then 'قيد الانتظار' else 'Pending' end
+    when 'confirmed' then case when p_ar then 'مؤكد' else 'Confirmed' end
+    when 'processing' then case when p_ar then 'قيد التجهيز' else 'Processing' end
+    when 'shipped' then case when p_ar then 'تم الشحن' else 'Shipped' end
+    when 'delivered' then case when p_ar then 'تم التسليم' else 'Delivered' end
+    when 'cancelled' then case when p_ar then 'ملغى' else 'Cancelled' end
+    else order_state end;
+  perform private.send_store_support_message_impl(p_customer_id, 'support',
+    (case when p_ar then 'حالة الطلب ' else 'Order status ' end) || p_order_number || ': ' || translated);
+end;
+$$;
+revoke all on function private.send_store_support_order_status_impl(uuid,text,boolean) from public, anon, authenticated;
+grant execute on function private.send_store_support_order_status_impl(uuid,text,boolean) to authenticated;
+create function public.send_store_support_order_status(p_customer_id uuid, p_order_number text, p_ar boolean default false)
+returns void language sql volatile security invoker set search_path = pg_catalog, pg_temp
+as $$ select private.send_store_support_order_status_impl(p_customer_id, p_order_number, p_ar); $$;
+revoke all on function public.send_store_support_order_status(uuid,text,boolean) from public, anon;
+grant execute on function public.send_store_support_order_status(uuid,text,boolean) to authenticated;

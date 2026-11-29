@@ -66,3 +66,11 @@ export async function loadSupportCustomerProfiles(ids: string[]): Promise<Suppor
   if (error) throw new Error(error.message);
   return (data ?? []) as SupportCustomerProfile[];
 }
+
+/** Staff-only, account-bound order status sharing. The server writes the message. */
+export async function sendSupportOrderStatus(customerId: string, orderNumber: string, ar: boolean): Promise<void> {
+  const number = orderNumber.trim();
+  if (!/^\d{5}-\d{5}$/.test(number)) throw new Error("Invalid order number.");
+  const { error } = await looseSupabase.rpc("send_store_support_order_status", { p_customer_id: customerId, p_order_number: number, p_ar: ar });
+  if (error) throw new Error(error.message);
+}
