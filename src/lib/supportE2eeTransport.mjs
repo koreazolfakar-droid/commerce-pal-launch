@@ -1,7 +1,7 @@
 // Experimental browser adapter. Never imported by the live support chat.
 // Matrix Rust crypto owns the cryptography; the adapter enforces transport
 // policy and independent enrollment, not a new cryptographic protocol.
-import { assertSupportE2eeReady } from "./supportE2eePreflight.mjs";
+import { assertSupportE2eeReady, validateSupportEnrollment } from "./supportE2eePreflight.mjs";
 
 const deny = () => new Error("Secure chat unavailable. No plaintext message was sent.");
 
@@ -46,7 +46,7 @@ export async function openExperimentalSupportSession({
       !session?.deviceId || !session?.accessToken || !session?.userId ||
       !enrollment?.participants?.includes(session.userId) ||
       typeof enrollment.roomId !== "string" || !enrollment.roomId.startsWith("!")) throw deny();
-  const pinned = Object.freeze({ roomId: enrollment.roomId, participants: Object.freeze([...enrollment.participants]) });
+  const pinned = validateSupportEnrollment(enrollment);
   const origin = new URL(session.baseUrl).origin;
   // A single cross-tab lock protects each local crypto database from
   // concurrent Matrix Rust SDK instances.
