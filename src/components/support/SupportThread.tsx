@@ -10,7 +10,7 @@ import { fetchProductRecommendations, searchStorefront } from "@/lib/storefrontD
 import { productPrimaryVariant } from "@/lib/productPricing";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowDown, Ban, Bell, Check, ChevronUp, LogOut, Headphones, Loader2, LockKeyhole, MessageSquareText, Plus, Reply, Search, Send, ShoppingBag, Star, X } from "lucide-react";
-import { loadSupportMessages, supportLifecycle, type SupportLifecycleAction, sendSupportMessage, SUPPORT_MAX_LENGTH, SUPPORT_PAGE_SIZE, SUPPORT_THREAD_REFRESH_MS, SUPPORT_ERROR_REFRESH_MS, supportProductPreview, purchasedInquiryPrefix, sendSupportPurchasedInquiry, sendSupportOrderStatus, type SupportProductContext, type SupportMessage } from "@/lib/supportChat";
+import { supportInboxAction, loadSupportMessages, supportLifecycle, type SupportLifecycleAction, sendSupportMessage, SUPPORT_MAX_LENGTH, SUPPORT_PAGE_SIZE, SUPPORT_THREAD_REFRESH_MS, SUPPORT_ERROR_REFRESH_MS, supportProductPreview, purchasedInquiryPrefix, sendSupportPurchasedInquiry, sendSupportOrderStatus, type SupportProductContext, type SupportMessage } from "@/lib/supportChat";
 
 function dayKey(value: string) {
   const date = new Date(value);
@@ -112,6 +112,32 @@ export function SupportThread({ customerId, viewerId, sender, ar, product, onCle
   });
   const lastIncoming = [...messages].reverse().find(message => message.sender !== sender)?.id;
   const markedRead = useRef<string | null>(null);
+  const inboxRead = useRef<string | null>(null);
+  useEffect(() => {
+    if (sender !== "support" || !lastIncoming || page !== 0 || historySearchOpen) return;
+    const mark = () => {
+      if (document.hidden || !document.hasFocus() || inboxRead.current === lastIncoming) return;
+      const root = scroller.current;
+      const node = root?.querySelector('[data-support-message-id="' + lastIncoming + '"]');
+      if (!root || !node) return;
+      const a = root.getBoundingClientRect(), b = node.getBoundingClientRect();
+      if (b.height <= 0 || b.top >= a.bottom || b.bottom <= a.top || b.top >= window.innerHeight || b.bottom <= 0) return;
+      inboxRead.current = lastIncoming;
+      void supportInboxAction(customerId,"mark_read",lastIncoming).then(result => {
+        if (!result) return;
+        void queryClient.invalidateQueries({queryKey:["support-inbox",viewerId]});
+        void queryClient.invalidateQueries({queryKey:["support-unread",viewerId]});
+      }).catch(() => { if (inboxRead.current === lastIncoming) inboxRead.current = null; });
+    };
+    const root = scroller.current;
+    const timer = window.setTimeout(mark,150);
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(mark);
+    if (root) observer?.observe(root);
+    root?.addEventListener("scroll",mark,{passive:true});
+    window.addEventListener("focus",mark);
+    document.addEventListener("visibilitychange",mark);
+    return () => {window.clearTimeout(timer);observer?.disconnect();root?.removeEventListener("scroll",mark);window.removeEventListener("focus",mark);document.removeEventListener("visibilitychange",mark);};
+  }, [sender,lastIncoming,page,historySearchOpen,customerId,viewerId,queryClient]);
   const signalUpdate = useRef(signals.update);
   useEffect(() => { signalUpdate.current = signals.update; }, [signals.update]);
   // Mark only visible opposite-party messages in a focused, unfiltered latest page.
