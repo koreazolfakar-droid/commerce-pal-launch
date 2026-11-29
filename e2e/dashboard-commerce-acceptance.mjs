@@ -593,6 +593,12 @@ try {
   await page.getByTestId("support-message-input").fill(prefix + " profile draft");
   await page.setViewportSize({ width: 390, height: 440 });
   await page.getByTestId("support-chat-header").waitFor({ state: "visible" });
+  await page.waitForFunction(() => {
+    const header = document.querySelector('[data-testid="support-chat-header"]')?.getBoundingClientRect();
+    const input = document.querySelector('[data-testid="support-message-input"]')?.getBoundingClientRect();
+    return header && input && header.top >= 0 && input.bottom <= window.innerHeight;
+  });
+
   const mobileHeader = await page.getByTestId("support-chat-header").boundingBox();
   const mobileComposer = await page.getByTestId("support-message-input").boundingBox();
   assert.ok(mobileHeader && mobileHeader.y >= 0 && mobileHeader.y + mobileHeader.height <= 440, "Customer header stays within shortened viewport");
