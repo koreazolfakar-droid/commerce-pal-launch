@@ -202,12 +202,25 @@ export default function BrandsPage() {
     [products, brands],
   );
 
+  const productIndex = useMemo(() => {
+    const index = new Map<string, { count: number; terms: string[] }>();
+    for (const product of products) {
+      if (!product.brandId) continue;
+      const entry = index.get(product.brandId) ?? { count: 0, terms: [] };
+      entry.count += 1;
+      entry.terms.push([product.name, product.sku, product.category].filter(Boolean).join(" ").toLowerCase());
+      index.set(product.brandId, entry);
+    }
+    return index;
+  }, [products]);
+
   const filteredBrands = useMemo(() => {
     const needle = query.trim().toLowerCase();
     const next = brands.filter((brand) => {
       const matchesSearch =
         !needle ||
-        (brand.name + " " + brand.slug + " " + brand.description).toLowerCase().includes(needle);
+        (brand.name + " " + brand.slug + " " + brand.description).toLowerCase().includes(needle) ||
+        (productIndex.get(brand.id)?.terms.some((term) => term.includes(needle)) ?? false);
       const matchesStatus =
         statusFilter === "all" || (statusFilter === "active" ? brand.active : !brand.active);
       const matchesHomepage =
@@ -219,7 +232,7 @@ export default function BrandsPage() {
     return [...next].sort((a, b) => {
       if (sortMode === "name") return a.name.localeCompare(b.name);
       if (sortMode === "products") {
-        return getBrandProductCount(products, b) - getBrandProductCount(products, a);
+        return (productIndex.get(b.id)?.count ?? 0) - (productIndex.get(a.id)?.count ?? 0);
       }
       if (sortMode === "updated") {
         return (
@@ -229,7 +242,7 @@ export default function BrandsPage() {
       }
       return a.order - b.order;
     });
-  }, [brands, products, query, statusFilter, homepageFilter, sortMode]);
+  }, [brands, productIndex, query, statusFilter, homepageFilter, sortMode]);
 
   const listBrands = reorderMode ? reorderDraft : filteredBrands;
 
@@ -720,7 +733,7 @@ export default function BrandsPage() {
             <BrandList
               brands={listBrands}
               selectedId={selected?.id || ""}
-              getProductCount={(brand) => getBrandProductCount(products, brand)}
+              getProductCount={(brand) => productIndex.get(brand.id)?.count ?? 0}
               reorderMode={reorderMode}
               onSelect={(brand) => {
                 setSelectedId(brand.id);
