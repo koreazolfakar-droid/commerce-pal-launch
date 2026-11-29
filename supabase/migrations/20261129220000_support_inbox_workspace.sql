@@ -17,7 +17,7 @@ create function private.support_inbox_action_impl(p_customer_id uuid, p_action t
 returns jsonb language plpgsql volatile security definer set search_path = pg_catalog, pg_temp
 as $$
 declare pref private.support_inbox_preferences%rowtype;
-declare target_message public.store_support_messages%rowtype;
+target_message public.store_support_messages%rowtype;
 begin
   if auth.uid() is null or not private.is_dashboard_staff() then
     raise exception 'dashboard staff required' using errcode = '42501';
@@ -53,7 +53,7 @@ begin
     end if;
   end if;
   select * into pref from private.support_inbox_preferences p where p.customer_id = p_customer_id;
-  return jsonb_build_object('pinned',coalesce(pref.pinned,false),'archived',coalesce(pref.archived,false),'category',coalesce(pref.category,''),'note',case when pref.note_ciphertext is null then '' else extensions.pgp_sym_decrypt(pref.note_ciphertext,private.store_support_key()) end);
+  return jsonb_build_object('pinned',coalesce(pref.pinned,false),'archived',coalesce(pref.archived,false),'category',coalesce(pref.category,''),'note',case when p_action not in ('read','note') or pref.note_ciphertext is null then '' else extensions.pgp_sym_decrypt(pref.note_ciphertext,private.store_support_key()) end);
 end;
 $$;
 revoke all on function private.support_inbox_action_impl(uuid,text,text) from public,anon,authenticated;
@@ -69,7 +69,7 @@ returns table(customer_id uuid,sender text,body text,created_at timestamptz,pinn
 language plpgsql stable security definer set search_path = pg_catalog, pg_temp
 as $$
 declare key_value text;
-declare term text := lower(btrim(coalesce(p_search,'')));
+term text := lower(btrim(coalesce(p_search,'')));
 begin
   if auth.uid() is null or not private.is_dashboard_staff() then raise exception 'dashboard staff required' using errcode = '42501'; end if;
   if p_filter is null or p_filter not in ('all','needs_reply','unread','open','closed','archived','blocked') or char_length(term)>100 then raise exception 'Invalid inbox filter' using errcode = '22023'; end if;
