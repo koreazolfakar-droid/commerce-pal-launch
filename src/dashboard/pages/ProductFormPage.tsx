@@ -590,7 +590,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
 
   const variantLocked = variantCount > 1;
   const publishReadiness = buildProductPublishReadiness({
-    validationErrors: validateProductDraft(form).errors,
+    validationErrors: validateProductDraft(form, false, variantLocked).errors,
     invalidSpecifications: specificationTemplate.sections.flatMap((section) =>
       section.fields.flatMap((field) => {
         const message = validateSpecificationValue(field, specifications[field.key] ?? "");
@@ -766,7 +766,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
       tags: form.tags,
       titleAr: form.titleAr,
       descriptionAr: form.descriptionAr,
-    }, status !== "Active");
+    }, status !== "Active", variantLocked);
     if (automatic && !validation.valid) return;
     setFieldErrors(validation.errors);
     if (!validation.valid) {

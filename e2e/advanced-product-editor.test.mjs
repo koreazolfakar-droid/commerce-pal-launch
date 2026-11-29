@@ -160,6 +160,24 @@ test("advanced editor drafts, publication, variant and CSV transactions, and cos
       3,
     );
 
+    const preserved = await save({
+      ...input,
+      p_product_id: draft.id,
+      p_price: 0,
+      p_stock: -1,
+      p_status: "active",
+    });
+    assert.equal(preserved.variant_managed_separately, true);
+    assert.equal(
+      (
+        await db.query(
+          "select min(price)::int as price from store_product_variants where product_id=$1",
+          [draft.id],
+        )
+      ).rows[0].price,
+      170,
+    );
+
     const csv = {
       row: 2,
       title: "CSV Laptop",

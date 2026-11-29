@@ -317,14 +317,23 @@ function drawTableHeader(ctx: CanvasRenderingContext2D, language: InvoiceLanguag
   return y + 56;
 }
 
-function rowHeight(ctx: CanvasRenderingContext2D, item: InvoiceLineItem) {
+function invoiceItemDetails(item: InvoiceLineItem, language: InvoiceLanguage) {
+  const ar = language === "ar";
+  return [
+    item.imei ? `IMEI: ${item.imei}` : "",
+    item.serialNumber ? `${ar ? "سيريال" : "Serial"}: ${item.serialNumber}` : "",
+    item.variant,
+    item.warranty ? `${ar ? "ضمان" : "Warranty"}: ${item.warranty}` : "",
+  ].filter(Boolean).join(" • ");
+}
+
+const MAX_ITEM_DETAIL_LINES = 7;
+
+function rowHeight(ctx: CanvasRenderingContext2D, item: InvoiceLineItem, language: InvoiceLanguage) {
   ctx.font = "700 18px Arial, sans-serif";
   const titleLines = Math.min(2, wrapText(ctx, item.title, 430).length);
   ctx.font = "500 16px Arial, sans-serif";
-  const detailText = [item.variant, item.warranty, item.imei, item.serialNumber]
-    .filter(Boolean)
-    .join(" • ");
-  const detailLines = Math.min(4, wrapText(ctx, detailText || "—", 280).length);
+  const detailLines = Math.min(MAX_ITEM_DETAIL_LINES, wrapText(ctx, invoiceItemDetails(item, language) || "—", 280).length);
   return Math.max(86, Math.max(titleLines, detailLines) * 24 + 36);
 }
 
@@ -334,7 +343,7 @@ function drawItemRow(
   item: InvoiceLineItem,
   y: number,
 ) {
-  const height = rowHeight(ctx, item);
+  const height = rowHeight(ctx, item, input.language);
   const bottom = y + height;
   ctx.strokeStyle = BORDER;
   ctx.lineWidth = 2;
@@ -346,17 +355,9 @@ function drawItemRow(
   ctx.direction = input.language === "ar" ? "rtl" : "ltr";
   drawWrappedText(ctx, item.title, PAGE_PADDING + 20, y + 32, 430, 25, 2);
 
-  const isArabic = input.language === "ar";
-  const details = [
-    item.variant || "",
-    item.warranty ? `${isArabic ? "ضمان" : "Warranty"}: ${item.warranty}` : "",
-    item.imei ? `IMEI: ${item.imei}` : "",
-    item.serialNumber ? `${isArabic ? "سيريال" : "Serial"}: ${item.serialNumber}` : "",
-  ].filter(Boolean);
-
   ctx.fillStyle = MUTED;
   ctx.font = "500 16px Arial, sans-serif";
-  drawWrappedText(ctx, details.join(" • ") || "—", PAGE_PADDING + 500, y + 32, 280, 24, 4);
+  drawWrappedText(ctx, invoiceItemDetails(item, input.language) || "—", PAGE_PADDING + 500, y + 32, 280, 24, MAX_ITEM_DETAIL_LINES);
 
   ctx.direction = "ltr";
   ctx.fillStyle = TEXT;
@@ -584,7 +585,7 @@ export async function createOrderInvoicePdfBlob(input: OrderInvoiceInput) {
   y = drawTableHeader(page.ctx, input.language, y);
 
   for (const item of input.items) {
-    const height = rowHeight(page.ctx, item);
+    const height = rowHeight(page.ctx, item, input.language);
     if (y + height > PAGE_HEIGHT - FOOTER_HEIGHT - 260) {
       pages.push(page.canvas);
       page = createPage(input.language);

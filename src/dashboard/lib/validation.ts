@@ -10,7 +10,11 @@ export type ProductDraft = {
   descriptionAr?: string;
 };
 
-export function validateProductDraft(draft: ProductDraft, allowUnpriced = false) {
+export function validateProductDraft(
+  draft: ProductDraft,
+  allowUnpriced = false,
+  variantManaged = false,
+) {
   const errors: Partial<Record<keyof ProductDraft, string>> = {};
   const title = draft.title.trim();
   const price = Number(draft.price);
@@ -23,12 +27,15 @@ export function validateProductDraft(draft: ProductDraft, allowUnpriced = false)
     errors.title = "Product title must be 180 characters or fewer";
   }
 
-  if ((!allowUnpriced || draft.price.trim()) &&
-      (!draft.price.trim() || !Number.isFinite(price) || price < 0 || (!allowUnpriced && price === 0))) {
+  if (
+    !variantManaged &&
+    (!allowUnpriced || draft.price.trim()) &&
+    (!draft.price.trim() || !Number.isFinite(price) || price < 0 || (!allowUnpriced && price === 0))
+  ) {
     errors.price = "Price must be a finite number greater than zero";
   }
 
-  if (compareAt !== null) {
+  if (!variantManaged && compareAt !== null) {
     if (!Number.isFinite(compareAt) || compareAt < 0) {
       errors.compareAt = "Compare-at price must be a valid non-negative number";
     } else if (Number.isFinite(price) && compareAt < price) {
@@ -37,10 +44,8 @@ export function validateProductDraft(draft: ProductDraft, allowUnpriced = false)
   }
 
   if (
-    draft.stock.trim() === "" ||
-    !Number.isFinite(stock) ||
-    !Number.isInteger(stock) ||
-    stock < 0
+    !variantManaged &&
+    (draft.stock.trim() === "" || !Number.isFinite(stock) || !Number.isInteger(stock) || stock < 0)
   ) {
     errors.stock = "Stock must be a non-negative whole number";
   }

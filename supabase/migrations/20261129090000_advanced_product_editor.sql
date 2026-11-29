@@ -1,4 +1,5 @@
--- Private draft rows may have a zero price. Preserve the stock transaction and media rules of the current editor.
+-- Allow unpriced drafts. Preserve the deployed editor's variant-owned field
+-- validation, stock transaction, and image alt text on edits.
 create or replace function public.save_store_product_editor(
   p_product_id uuid,
   p_title text,
@@ -52,15 +53,7 @@ begin
   if p_status not in ('active', 'draft', 'archived') then
     raise exception 'invalid product status';
   end if;
-  if p_price is null or p_price < 0 or (p_status = 'active' and p_price = 0) then
-    raise exception 'published price must be greater than zero';
-  end if;
-  if p_compare_at_price is not null and p_compare_at_price < p_price then
-    raise exception 'compare-at price cannot be lower than price';
-  end if;
-  if p_stock is null or p_stock < 0 then
-    raise exception 'stock cannot be negative';
-  end if;
+
 
   if p_brand_id is not null
      and not exists (select 1 from public.cms_brands where id = p_brand_id) then
@@ -140,6 +133,18 @@ begin
     from public.store_product_variants
     where product_id = v_product_id;
 
+    if v_variant_count <= 1 then
+      if p_price is null or p_price < 0 or (p_status = 'active' and p_price = 0) then
+        raise exception 'published price must be greater than zero';
+      end if;
+      if p_compare_at_price is not null and p_compare_at_price < p_price then
+        raise exception 'compare-at price cannot be lower than price';
+      end if;
+      if p_stock is null or p_stock < 0 then
+        raise exception 'stock cannot be negative';
+      end if;
+    end if;
+
     update public.store_products
     set
       title = btrim(p_title),
@@ -168,6 +173,16 @@ begin
     where id = v_product_id
     returning * into v_product;
   else
+    if p_price is null or p_price < 0 or (p_status = 'active' and p_price = 0) then
+      raise exception 'published price must be greater than zero';
+    end if;
+    if p_compare_at_price is not null and p_compare_at_price < p_price then
+      raise exception 'compare-at price cannot be lower than price';
+    end if;
+    if p_stock is null or p_stock < 0 then
+      raise exception 'stock cannot be negative';
+    end if;
+
     v_product_id := gen_random_uuid();
 
     -- The browser sends flat values, but the live catalog CHECK and trigger
@@ -416,7 +431,6 @@ begin
       update public.store_product_images
       set
         url = v_normalized_image_url,
-        alt_text = btrim(p_title),
         is_primary = true
       where id = v_image_id;
     end if;
