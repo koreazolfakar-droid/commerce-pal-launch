@@ -1,3 +1,4 @@
+import { useLocation } from "wouter";
 import { confirmDashboardDiscard } from "@/dashboard/lib/unsavedChanges";
 import { useLanguage } from "@/dashboard/i18n";
 import { useDashboardUnsavedChanges } from "@/dashboard/hooks/useDashboardUnsavedChanges";
@@ -1314,7 +1315,8 @@ function createHomepageSectionKey(type: string, suffix = Date.now()) {
   return `${base}_${suffix}`.slice(0, 80);
 }
 
-export default function HomepageBuilderPage() {
+export default function HomepageBuilderPage({ initialDeals = false }: { initialDeals?: boolean } = {}) {
+  const [, navigate] = useLocation();
   const { t, lang } = useLanguage();
   const [brands, setBrands] = useState<DashboardBrand[]>([]);
   const [products, setProducts] = useState<DashboardProduct[]>([]);
@@ -1334,7 +1336,7 @@ export default function HomepageBuilderPage() {
   useDashboardUnsavedChanges(dirty);
   const [mode, setMode] = useState<DisplayMode>("desktop");
   const [showAdd, setShowAdd] = useState(false);
-  const [dealsOpen, setDealsOpen] = useState(false);
+  const [dealsOpen, setDealsOpen] = useState(initialDeals);
   const [previewOpen, setPreviewOpen] = useState(false);
 
   const selected = sections.find((section) => section.id === selectedId) ?? sections[0];
@@ -1660,7 +1662,7 @@ export default function HomepageBuilderPage() {
         save={() => void saveChanges()}
         saving={saving}
         dirty={dirty}
-        back={() => setDealsOpen(false)}
+        back={() => { if (initialDeals) navigate("/dashboard/homepage"); else setDealsOpen(false); }}
       />
     );
   }
@@ -1715,7 +1717,7 @@ export default function HomepageBuilderPage() {
               }
               setDealsOpen(true);
             }}
-            className="dashboard-button"
+            className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-border bg-card px-4 text-sm font-semibold text-foreground"
           >
             <Zap className="size-4" /> {lang === "ar" ? "إدارة العروض" : "Deals manager"}
           </button>

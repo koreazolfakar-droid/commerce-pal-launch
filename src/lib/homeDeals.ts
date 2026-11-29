@@ -12,6 +12,8 @@ export function readDealsConfig(input: unknown) {
     manual: settings.dealsSource === "manual",
     ids: [...new Set(ids)].slice(0, 10),
     layout: settings.dealsLayout === "carousel" ? "carousel" : "grid",
+    count: typeof settings.dealsCount === "number" && Number.isFinite(settings.dealsCount) ? Math.max(1, Math.min(10, Math.trunc(settings.dealsCount))) : 10,
+    countdown: settings.dealsCountdown !== false,
     startDate: date(settings.dealsStartDate),
     endDate: date(settings.dealsEndDate),
   };
