@@ -1,6 +1,10 @@
 package store.spacecallapp.business
 
 import android.os.Bundle
+import android.net.Uri
+import android.content.ActivityNotFoundException
+import android.widget.Toast
+import androidx.browser.customtabs.CustomTabsIntent
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -30,7 +34,36 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         enableEdgeToEdge()
-        setContent { BusinessApp() }
+        setContent {
+            var demo by remember { mutableStateOf(false) }
+            if (demo) {
+                BackHandler { demo = false }
+                BusinessApp()
+            } else {
+                MaterialTheme(colorScheme = if (isSystemInDarkTheme()) darkColorScheme(primary = Color(0xFFADC6FF)) else lightColorScheme(primary = Color(0xFF2458CF))) {
+                    Surface(Modifier.fillMaxSize()) {
+                        Column(Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp),
+                            verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text("Space Call Business", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                            Spacer(Modifier.height(12.dp))
+                            Text("Customer conversations · محادثات الزبائن", style = MaterialTheme.typography.bodyMedium)
+                            Spacer(Modifier.height(24.dp))
+                            Button(onClick = { openLiveChat() }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text("Open live chats · المحادثات المباشرة") }
+                            Text("Secure staff sign-in in your browser", style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 8.dp))
+                            TextButton(onClick = { demo = true }) { Text("Offline demo · تجربة بدون اتصال") }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun openLiveChat() {
+        try {
+            CustomTabsIntent.Builder().setShowTitle(true).build().launchUrl(this, Uri.parse("https://www.spacecallapp.store/dashboard/business-chat"))
+        } catch (_: ActivityNotFoundException) {
+            Toast.makeText(this, "A trusted browser is required", Toast.LENGTH_LONG).show()
+        }
     }
 }
 

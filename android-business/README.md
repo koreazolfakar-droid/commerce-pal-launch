@@ -1,6 +1,6 @@
 # Space Call Business — support-only Android preview
 
-Standalone native Kotlin / Jetpack Compose project. Does not change the existing customer Android TWA, storefront or dashboard. All records are fictional, local to memory and reset after process death. No INTERNET permission, no real authentication or production messaging, no APK signed or published.
+Standalone native Kotlin / Jetpack Compose project. Does not change the existing customer Android TWA, storefront or dashboard. Offline demo records are fictional and local to memory. The live mode opens a browser Custom Tab to the first-party /dashboard/business-chat route. The browser preserves existing Auth0 (if configured), Turnstile, staff login, MFA and the encrypted support RPC boundary. Native code does not handle passwords, tokens or real customer records. The new web route must be deployed before live mode works. No native background push, native data transport, signed release or end-to-end verification yet.
 
 ## Run
 Open android-business/ in Android Studio with JDK 17, Android SDK 35 and compatible Gradle (8.11.1). Sync and run the debug app. Run :app:testDebugUnitTest and :app:assembleDebug. No wrapper is committed in this initial preview; use a trusted installed Gradle 8.11.1 or generate the wrapper locally. Build verification is required before release.

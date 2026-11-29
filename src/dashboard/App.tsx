@@ -1,3 +1,4 @@
+import { BUSINESS_CHAT_PATH, rememberBusinessDestination } from "@/dashboard/lib/businessNavigation";
 import DashboardConnectivity from "@/dashboard/components/layout/DashboardConnectivity";
 import DashboardErrorBoundary from "@/dashboard/components/ErrorBoundary";
 import DashboardSectionLinks from "@/dashboard/components/layout/DashboardSectionLinks";
@@ -61,11 +62,13 @@ function DashboardGate() {
           return;
         }
 
+        rememberBusinessDestination();
         setState("denied");
         navigate(status ? "/dashboard/login?mode=mfa" : "/dashboard/login");
       })
       .catch(() => {
         if (!cancelled) {
+          rememberBusinessDestination();
           setState("denied");
           navigate("/dashboard/login");
         }
@@ -174,6 +177,13 @@ function DashboardLayout() {
   }, []);
   const route = location.replace(/\/$/, "") || "/dashboard";
   const content = resolveDashboardRoute(route);
+  if (route === BUSINESS_CHAT_PATH) return (
+    <div className="dashboard-theme-scope bg-background text-foreground">
+      <DashboardErrorBoundary key={route}>
+        <Suspense fallback={<DashboardRouteFallback />}>{content}</Suspense>
+      </DashboardErrorBoundary>
+    </div>
+  );
   return (
     <div
       className="dashboard-theme-scope min-h-screen min-h-[100dvh] overflow-x-clip bg-background text-foreground"

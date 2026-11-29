@@ -219,6 +219,7 @@ const securityPage = lazyPage(() => import("@/dashboard/pages/SecurityPage"));
 const settingsPage = lazyPage(() => import("@/dashboard/pages/SettingsPage"));
 const productFeedbackPage = lazyPage(() => import("@/dashboard/pages/ProductFeedbackPage"));
 const workspacePage = lazyPage(() => import("@/dashboard/pages/WorkspacePage"));
+const businessChatPage = lazyPage(() => import("@/dashboard/pages/BusinessChatPage"));
 const supportMessagesPage = lazyPage(() => import("@/dashboard/pages/SupportMessagesPage"));
 const loginPage = lazyPage(() => import("@/dashboard/pages/LoginPage"));
 
@@ -657,6 +658,12 @@ const routes: DashboardRouteDefinition[] = [
       icon: "SearchCheck",
       order: 2,
     },
+  }),
+  staticRoute({
+    id: "business-chat",
+    path: "/dashboard/business-chat",
+    page: businessChatPage,
+    meta: { eyebrow: "Business / Support", title: "Business Chat", description: "Mobile customer support." },
   }),
   staticRoute({
     id: "messages",
