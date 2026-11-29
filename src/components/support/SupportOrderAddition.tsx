@@ -5,8 +5,8 @@ import { looseSupabase } from "@/integrations/supabase/looseClient";
 import { formatPrice } from "@/lib/productPricing";
 import type { SupportProductContext } from "@/lib/supportChat";
 
-type Addition = {
-  id: string; order_id: string; public_order_number: string; title: string;
+export type SupportOrderAddition = {
+  id: string; order_id: string; public_order_number: string; title: string; variant_id: string;
   variant_title: string | null; currency: string; unit_price: number; quantity: number;
   previous_total: number; status: "pending" | "approved" | "rejected"; new_total: number | null;
 };
@@ -17,6 +17,9 @@ async function additionRpc(customerId: string, action: "list" | "orders" | "requ
   const { data, error } = await looseSupabase.rpc("support_order_additions", { p_customer_id: customerId, p_action: action, ...params });
   if (error) throw new Error(error.message);
   return data;
+}
+export function useSupportOrderAdditions(viewerId: string, customerId: string, enabled = true) {
+  return useQuery({queryKey:additionKey(viewerId,customerId),queryFn:async () => (await additionRpc(customerId,"list")) as SupportOrderAddition[],enabled:enabled && Boolean(viewerId && customerId),refetchInterval:q=>q.state.status==="error"?15_000:5_000,gcTime:0,retry:false});
 }
 function useRefreshAdditions(viewerId: string, customerId: string) {
   const client = useQueryClient();
@@ -29,6 +32,8 @@ function useRefreshAdditions(viewerId: string, customerId: string) {
       client.invalidateQueries({queryKey: ["support-addition-eligible-orders", viewerId]}),
       client.invalidateQueries({queryKey: ["my-orders"]}),
       client.invalidateQueries({queryKey: ["dashboard-orders"]}),
+      client.invalidateQueries({queryKey: ["support-account-orders", viewerId, customerId]}),
+      client.invalidateQueries({queryKey: ["support-account-order-detail", viewerId, customerId]}),
     ]);
   };
 }
@@ -74,17 +79,26 @@ export function SupportOrderAdditionCards({customerId,viewerId,staff,ar,canSend}
   const [error, setError] = useState("");
   const lock = useRef(false);
   const refresh = useRefreshAdditions(viewerId, customerId);
-  const query = useQuery({queryKey:additionKey(viewerId,customerId),queryFn:async () => (await additionRpc(customerId,"list")) as Addition[],enabled:Boolean(viewerId && customerId),refetchInterval:q=>q.state.status==="error"?15_000:5_000,gcTime:0,retry:false});
+  const client = useQueryClient();
+  const query = useSupportOrderAdditions(viewerId, customerId);
   async function decide() {
     if (!confirm || lock.current || !staff || !canSend) return;
     lock.current=true;setBusy(true);setError("");
-    try {await additionRpc(customerId,confirm.action,{p_id:confirm.id});setConfirm(null);await refresh();}
+    try {
+      const result = await additionRpc(customerId,confirm.action,{p_id:confirm.id}) as {id:string;status:SupportOrderAddition["status"];new_total?:number};
+      if (result.id !== confirm.id || !["approved","rejected"].includes(result.status)) throw new Error("Addition not resolved");
+      await client.cancelQueries({queryKey:additionKey(viewerId,customerId),exact:true});
+      client.setQueryData<SupportOrderAddition[]>(additionKey(viewerId,customerId), rows => rows?.map(row => row.id===result.id ? {...row,status:result.status,new_total:result.new_total ?? row.new_total} : row));
+      setConfirm(null);await refresh();
+    }
     catch {setError(ar ? "تعذر تنفيذ الإجراء. قد يكون الطلب أو السعر أو المخزون تغيّر. اطلب طلب إضافة جديداً أو ارفض الطلب الحالي." : "Could not complete action. The order, price or stock may have changed. Request a new addition or reject this one.");}
     finally {lock.current=false;setBusy(false);}
   }
-  if (!query.data?.length) return null;
+  // Completed decisions already have durable messages in the thread; only active requests belong in the action tray.
+  const pending = (query.data ?? []).filter(row => row.status === "pending");
+  if (!pending.length) return null;
   return <section data-testid="support-order-additions" className="space-y-2 py-2" aria-label={ar ? "طلبات إضافة المنتجات" : "Order addition requests"}>
-    {query.data.slice(0,10).map(row => <div key={row.id} data-testid="support-order-addition-card" className="mx-auto max-w-sm space-y-2 rounded-xl border border-border bg-card p-3 text-sm">
+    {pending.slice(0,10).map(row => <div key={row.id} data-testid="support-order-addition-card" className="mx-auto max-w-sm space-y-2 rounded-xl border border-border bg-card p-3 text-sm">
       <div className="flex items-center justify-between gap-2"><span className="flex items-center gap-1.5 text-xs font-semibold"><ShoppingBag className="size-4 text-primary" aria-hidden="true"/>{ar ? "إضافة إلى الطلب" : "Add item"} · <bdi>#{row.public_order_number}</bdi></span><span className={"text-xs font-medium " + (row.status==="approved"?"text-success":row.status==="rejected"?"text-destructive":"text-muted-foreground")}>{row.status==="approved"?(ar?"تمت الإضافة":"Added"):row.status==="rejected"?(ar?"مرفوض":"Declined"):(ar?"بانتظار الموافقة":"Pending approval")}</span></div>
       <p className="break-words font-medium" dir="auto">{row.title}</p>{row.variant_title && !/^default( title)?$/i.test(row.variant_title) && <p className="text-xs text-muted-foreground" dir="auto">{row.variant_title}</p>}
       <p className="text-xs text-muted-foreground"><bdi>{price(row.unit_price,row.currency)}</bdi> × {row.quantity}</p>
