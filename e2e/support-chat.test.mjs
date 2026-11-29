@@ -203,3 +203,21 @@ test("moderation and ratings use server authorization and guard every message in
   assert.match(thread, /closed && !blocked && lifecycle.*support-post-chat-rating/);
   assert.doesNotMatch(thread, /Add rating to message/);
 });
+
+test("enhanced inbox keeps advanced filtering on the staff-only server and cancels stale searches", async () => {
+  const [inbox, client, sql] = await Promise.all([
+    read("src/dashboard/pages/SupportMessagesPage.tsx"),
+    read("src/lib/supportChat.ts"),
+    read("supabase/migrations/20261129220000_support_inbox_workspace.sql"),
+  ]);
+  assert.match(inbox, /queryFn: \(\{ signal \}\) => loadSupportInbox\(page, inboxFilter, submittedSearch, signal\)/);
+  assert.match(inbox, /searchPending \|\| shortSearch \? \[\]/);
+  assert.match(inbox, /key=\{viewerId\} viewerId=\{viewerId\}/);
+  assert.match(client, /request\.abortSignal\(signal\)/);
+  assert.match(client, /p_filter: filter, p_search:/);
+  assert.match(sql, /auth.uid\(\) is null or not private.is_dashboard_staff\(\)/);
+  assert.match(sql, /when 'pinned' then coalesce\(p.pinned,false\)/);
+  assert.match(sql, /when 'vip' then p.category='vip'/);
+  assert.match(sql, /p_action = 'mark_all_read'/);
+  assert.match(sql, /revoke all on private.support_inbox_preferences from public, anon, authenticated/);
+});
