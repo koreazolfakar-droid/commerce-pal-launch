@@ -282,8 +282,8 @@ export function SupportThread({ customerId, viewerId, sender, ar, product, onCle
     composer.current?.focus();
   }
   const status = fetchStatus === "paused" ? (ar ? "غير متصل" : "Offline") : isError ? (ar ? "إعادة الاتصال…" : "Reconnecting…") : isPending ? (ar ? "جارٍ الاتصال…" : "Connecting…") : page === 0 ? (signals.connected ? (ar ? "مباشر" : "Live") : (ar ? "متزامن" : "Synced")) : (ar ? "الأرشيف" : "History");
-  return <div className={"flex min-h-0 min-w-0 flex-1 flex-col bg-background " + (sender === "support" ? "dashboard-support-thread" : "")}>
-    <div className={"flex shrink-0 min-h-9 items-center gap-2 border-b border-border/50 bg-card px-3 text-[11px] text-muted-foreground " + (sender === "support" ? "min-h-11 sm:px-4" : "")}>
+  return <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-background">
+    <div className={"flex shrink-0 items-center gap-2 border-b border-border/50 bg-card px-3 text-[11px] text-muted-foreground " + (sender === "support" ? "min-h-11 sm:px-4" : "min-h-9")}>
       <span className="flex min-w-0 flex-1 items-center gap-1.5"><LockKeyhole className="size-3.5 shrink-0" aria-hidden="true"/><span className="truncate">{ar ? "تشفير عند التخزين" : "Encrypted at rest"}</span></span>
       <span data-testid="support-thread-sync" role="status" className="flex shrink-0 items-center gap-1.5"><span aria-hidden="true" className={"size-1.5 rounded-full " + (isError || isPending || fetchStatus === "paused" ? "bg-amber-500" : "bg-emerald-500")} />{status}</span>
       {isError && <button type="button" onClick={() => void refetch()} className="min-h-8 underline">{ar ? "إعادة المحاولة" : "Retry"}</button>}
@@ -302,7 +302,7 @@ export function SupportThread({ customerId, viewerId, sender, ar, product, onCle
         const bottom = node.scrollHeight - node.scrollTop - node.clientHeight < 64;
         stickToEnd.current = bottom;
         setNearBottom(bottom);
-      }} className={"min-h-0 flex-1 space-y-0.5 overflow-y-auto overscroll-contain bg-muted/20 px-3 py-3 sm:px-4 " + (sender === "support" ? "bg-muted/30 sm:px-6 sm:py-5" : "")}>
+      }} className={"min-h-0 flex-1 space-y-0.5 overflow-y-auto overscroll-contain px-3 py-3 " + (sender === "support" ? "bg-muted/30 sm:px-6 sm:py-5" : "bg-muted/20 sm:px-4")}>
         {(page > 0 || messages.length >= SUPPORT_PAGE_SIZE) && <div className="flex justify-center gap-2">
           {messages.length >= SUPPORT_PAGE_SIZE && <button type="button" disabled={isPending} onClick={() => { stickToEnd.current = false; setPage(p => p + 1); }} className="flex min-h-9 items-center gap-1 rounded-full border border-border bg-card px-3 text-xs text-muted-foreground"><ChevronUp className="size-3.5"/>{ar ? "رسائل أقدم" : "Older messages"}</button>}
           {page > 0 && <button type="button" onClick={() => { stickToEnd.current = true; setPage(p => Math.max(0,p-1)); }} className="min-h-9 rounded-full border border-border bg-card px-3 text-xs">{ar ? "رسائل أحدث" : "Newer messages"}</button>}
