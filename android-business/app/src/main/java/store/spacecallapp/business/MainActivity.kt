@@ -42,6 +42,7 @@ class MainActivity : ComponentActivity() {
     private var session by mutableStateOf<StaffSession?>(null)
     private var signingIn by mutableStateOf(false)
     private var authError by mutableStateOf(false)
+    private var backendUnavailable by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -49,26 +50,31 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             val scope = rememberCoroutineScope()
-            BusinessApp(session, pairing?.state?.take(8), signingIn, authError, {
-                val existing = pairing
-                if (existing != null) {
-                    try {
-                        CustomTabsIntent.Builder().setShowTitle(true).build().launchUrl(this@MainActivity, existing.url)
-                    } catch (_: ActivityNotFoundException) { pairing = null; authError = true }
-                } else if (!signingIn) {
+            BusinessApp(session, pairing?.state?.take(8), signingIn, authError, backendUnavailable, {
+                if (!signingIn) {
                     signingIn = true
                     authError = false
+                    backendUnavailable = false
                     scope.launch {
                         try {
-                            val pending = withContext(Dispatchers.Default) { Pairing.create() }
-                            pairing = pending
+                            if (!BusinessAvailability.ready()) {
+                                pairing = null
+                                backendUnavailable = true
+                            } else {
+                                val existing = pairing
+                                if (existing != null && existing.valid()) {
+                                    CustomTabsIntent.Builder().setShowTitle(true).build().launchUrl(this@MainActivity, existing.url)
+                                } else {
+                                    pairing = withContext(Dispatchers.Default) { Pairing.create() }
+                                }
+                            }
                         } catch (e: CancellationException) { throw e }
                         catch (_: Exception) { pairing = null; authError = true }
                         finally { signingIn = false }
                     }
                 }
             }, {
-                session = null; pairing = null; authError = false
+                session = null; pairing = null; authError = false; backendUnavailable = false
             })
         }
     }
@@ -91,7 +97,7 @@ private fun displayTime(value: String): String = try {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun BusinessApp(session: StaffSession?, code: String?, signingIn: Boolean, authError: Boolean, signIn: () -> Unit, signOut: () -> Unit) {
+private fun BusinessApp(session: StaffSession?, code: String?, signingIn: Boolean, authError: Boolean, backendUnavailable: Boolean, signIn: () -> Unit, signOut: () -> Unit) {
     var arabic by remember { mutableStateOf(false) }
     var darkOverride by remember { mutableStateOf<Boolean?>(null) }
     val dark = darkOverride ?: isSystemInDarkTheme()
@@ -110,6 +116,7 @@ private fun BusinessApp(session: StaffSession?, code: String?, signingIn: Boolea
                         Text(t("Customer support", "خدمة الزبائن"), color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Spacer(Modifier.height(24.dp))
                         if (code != null) Text(t("Confirm this code in the browser: ", "طابق هذا الرمز في المتصفح: ") + code)
+                        if (backendUnavailable) Text(t("Live chat sign-in is not enabled on the server yet. No dashboard will be opened.", "ربط المحادثات غير مفعّل على الخادم بعد. لن تُفتح لوحة الإدارة."), color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(bottom = 12.dp))
                         if (authError) Text(t("Connection failed. Start a new request.", "تعذّر الاتصال. ابدأ طلباً جديداً."), color = MaterialTheme.colorScheme.error)
                         Button(onClick = signIn, enabled = !signingIn, modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp)) {
                             Text(if (signingIn) t("Preparing…", "جارٍ التحضير…") else if (code != null) t("Continue secure verification", "متابعة التحقق الآمن") else t("Secure staff sign-in", "تسجيل دخول الموظف"))

@@ -17,6 +17,7 @@ internal data class StaffSession(val token: String, val expiresAt: Long) {
     fun valid() = System.currentTimeMillis() < expiresAt
 }
 internal class Pairing private constructor(private val key: KeyPair, val state: String, private val deadline: Long) {
+    fun valid() = System.currentTimeMillis() < deadline
     val url: Uri get() = Uri.parse("https://www.spacecallapp.store/dashboard/business-connect#state=" + state + "&key=" + encode(key.public.encoded))
     fun accept(uri: Uri): StaffSession {
         require(uri.scheme == "spacecallbusiness" && uri.host == "auth" && uri.toString().length < 16000)

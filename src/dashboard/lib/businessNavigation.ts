@@ -16,6 +16,7 @@ export function captureBusinessConnect() {
     sessionStorage.removeItem(PAIR);
     if (state.length === 43 && b64.test(state) && publicKey.length >= 350 && publicKey.length <= 650 && b64.test(publicKey)) {
       sessionStorage.setItem(PAIR, JSON.stringify({state, publicKey, created: Date.now()}));
+      rememberBusinessDestination();
     }
     // Neither access tokens nor private keys are ever present in the browser URL.
     history.replaceState(history.state, "", window.location.pathname + window.location.search);
@@ -46,8 +47,10 @@ export function consumeBusinessDestination() {
     const value = JSON.parse(sessionStorage.getItem(KEY) || "null") as {path: string; time: number} | null;
     sessionStorage.removeItem(KEY);
     const age = Date.now() - (value?.time ?? 0);
-    if (value && age >= 0 && age <= TTL &&
-        (value.path === BUSINESS_CHAT_PATH || value.path === BUSINESS_CONNECT_PATH)) return value.path;
+    // An expired pairing must still end on the dedicated explanation screen,
+    // never on the ordinary admin homepage. Approval independently enforces TTL.
+    if (value?.path === BUSINESS_CONNECT_PATH && age >= 0) return BUSINESS_CONNECT_PATH;
+    if (value?.path === BUSINESS_CHAT_PATH && age >= 0 && age <= TTL) return BUSINESS_CHAT_PATH;
   } catch { /* default destination */ }
   return "/dashboard";
 }

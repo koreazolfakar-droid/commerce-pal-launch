@@ -45,6 +45,7 @@ function DashboardGate() {
   const expireDashboardSession = useCallback(async () => {
     if (expiringSession.current) return;
     expiringSession.current = true;
+    rememberBusinessDestination();
     await signOutDashboard().catch(() => undefined);
     toast.info("Dashboard session expired after 30 minutes of inactivity.");
     navigate("/dashboard/login");

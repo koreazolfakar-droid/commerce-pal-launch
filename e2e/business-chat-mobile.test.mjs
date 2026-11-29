@@ -26,3 +26,12 @@ test("browser is only the protected pairing approval with existing MFA and one-t
   assert.match(pair, /state/);
   assert.match(pair, /deadline/);
 });
+
+test("Android checks deployed capability before opening any verification browser", () => {
+  const screen = read("android-business/app/src/main/java/store/spacecallapp/business/MainActivity.kt");
+  assert.match(screen, /if \(!BusinessAvailability.ready\(\)\)/);
+  const availability = read("android-business/app/src/main/java/store/spacecallapp/business/BusinessAvailability.kt");
+  assert.match(availability, /instanceFollowRedirects = false/);
+  assert.equal(JSON.parse(read("public/.well-known/space-call-business.json")).enabled, false);
+  assert.match(read("src/dashboard/lib/businessNavigation.ts"), /value\?\.path === BUSINESS_CONNECT_PATH/);
+});
