@@ -87,12 +87,21 @@ test("support chat warms on intent and keeps the composer reachable", async () =
   assert.match(thread, /!e\.nativeEvent\.isComposing/);
 });
 test("catalog search is debounced and never offers results from a previous search term", async () => {
-  const thread = await read("src/components/support/SupportThread.tsx");
-  assert.match(thread, /setTimeout\(\(\) => setSubmittedTerm\(next\), 300\)/);
-  assert.match(thread, /clearTimeout\(timeout\)/);
-  assert.match(thread, /enabled: picker && submittedTerm\.length >= 2 && submittedTerm === term\.trim\(\)/);
-  assert.equal((thread.match(/submittedTerm === term\.trim\(\) && term\.trim\(\)\.length >= 2 && !catalogLoading && catalog\?\.products/g) || []).length, 2);
-  assert.equal((thread.match(/e\.preventDefault\(\); setSubmittedTerm\(term\.trim\(\)\)/g) || []).length, 2);
+  const [search, thread, native] = await Promise.all([read("src/components/support/SupportCatalogSearch.tsx"),read("src/components/support/SupportThread.tsx"),read("src/lib/nativeStore.ts")]);
+  assert.match(search, /setTimeout\(\(\) => setSubmittedTerm\(next\), 250\)/);
+  assert.match(search, /clearTimeout\(timeout\)/);
+  assert.match(search, /enabled: submittedTerm\.length >= 2 && submittedTerm === term\.trim\(\)/);
+  assert.match(search, /const current = submittedTerm === term\.trim\(\) && submittedTerm\.length >= 2/);
+  assert.match(search, /!disabled && current && !query\.isError/);
+  assert.match(search, /setSubmittedTerm\(term\.trim\(\)\)/);
+  assert.match(search, /productsOnly: true/);
+  assert.ok(native.indexOf("if (options?.productsOnly) return") < native.indexOf("const collections = (await fetchCollections(500))"));
+  assert.match(thread, /inert=\{picker && canSend\}/);
+  assert.match(search, /group\.variants\.length>1/);
+  assert.match(search, /In stock only/);
+  assert.match(search, /Show more/);
+  assert.match(search, /aria-modal="true"/);
+  assert.match(search, /event\.key==="Escape"/);
 });
 
 
@@ -153,13 +162,15 @@ test("media remains quarantined until scanner approval and account-bound publica
 });
 
 test("catalog search uses the same visual product row for customer, staff and recommendations", async () => {
-  const [thread, card] = await Promise.all([read("src/components/support/SupportThread.tsx"),read("src/components/support/SupportProductCard.tsx")]);
-  assert.equal((thread.match(/<SupportSearchResult product=\{candidate\} ar=\{ar\}\/>/g)||[]).length,3);
+  const [thread, card, search] = await Promise.all([read("src/components/support/SupportThread.tsx"),read("src/components/support/SupportProductCard.tsx"),read("src/components/support/SupportCatalogSearch.tsx")]);
+  assert.match(thread, /<SupportCatalogSearch/);
+  assert.match(thread, /<SupportSearchResult product=\{candidate\} ar=\{ar\}\/>/);
+  assert.match(search, /<SupportSearchResult product=\{candidate\} ar=\{ar\}\/>/);
   assert.match(card,/export function SupportSearchResult/);
   assert.match(card,/ProductImage url=\{product\.image\} alt="" size=\{96\} sizes="48px"/);
   assert.match(card,/product\.available/);
   assert.match(card,/line-clamp-2/);
-  assert.match(thread,/staleTime: 45_000, gcTime: 120_000/);
+  assert.match(search,/staleTime: 60_000, gcTime: 120_000/);
   assert.match(thread,/const exact = titles\.some/);
   assert.match(thread,/display\.folded && <details/);
   assert.match(thread,/expandedMessages\.has\(message\.id\) && <p/);

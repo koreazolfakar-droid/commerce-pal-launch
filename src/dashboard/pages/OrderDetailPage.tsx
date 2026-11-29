@@ -3,7 +3,7 @@ import DashboardConfirmDialog from "@/dashboard/components/DashboardConfirmDialo
 import { dashboardListHref } from "@/dashboard/lib/listContext";
 import { OrderDeliveryLocation } from "@/dashboard/components/orders/OrderDeliveryLocation";
 import { useLanguage } from "@/dashboard/i18n";
-import { ArrowLeft, Check, Loader2, Package, RefreshCw, Send, User, X } from "lucide-react";
+import { ArrowLeft, Check, Loader2, LockKeyhole, Package, RefreshCw, Send, User, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Link, useLocation } from "wouter";
@@ -282,8 +282,9 @@ export default function OrderDetailPage({ id }: { id: string }) {
   const canCancel = ["new", "confirmed", "processing", "ready", "out_for_delivery"].includes(
     order.status,
   );
+  const isOrderLocked = ["delivered", "done", "cancelled"].includes(order.status);
   const canEditDelivery =
-    order.paymentStatus === "unpaid" && !["delivered", "done", "cancelled"].includes(order.status);
+    order.paymentStatus === "unpaid" && !isOrderLocked;
   const canAdvanceStatus = nextStatus !== "done" || order.paymentStatus !== "unpaid";
   const allowedPaymentStatuses = paymentStatusOptions(order.paymentStatus);
   const deliveryChanged = deliveryType !== order.deliveryType ||
@@ -372,6 +373,7 @@ export default function OrderDetailPage({ id }: { id: string }) {
         </div>
       </div>
 
+      {isOrderLocked && <div data-testid="dashboard-order-locked" role="status" className="mb-4 flex items-start gap-3 rounded-xl border border-border bg-muted/40 px-4 py-3 text-sm"><LockKeyhole className="mt-0.5 size-5 shrink-0 text-muted-foreground" aria-hidden="true"/><div className="min-w-0"><p className="font-semibold text-foreground">{lang==="ar"?"الطلبية مقفلة":"Order locked"}</p><p className="mt-1 text-xs text-muted-foreground">{lang==="ar"?"لا يمكن تعديل المنتجات أو الكميات أو المبلغ أو رسوم التوصيل بعد التسليم أو الإلغاء. تبقى إجراءات الدفع والاسترجاع والضمان متاحة وفق الصلاحيات.":"Items, quantities, totals and delivery fees cannot be changed after delivery or cancellation. Authorized payment, refund and warranty workflows remain available."}</p></div></div>}
       <div className="grid gap-4 xl:grid-cols-[1.45fr_1fr]">
         <div className="space-y-4">
           <Panel

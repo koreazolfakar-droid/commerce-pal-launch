@@ -88,6 +88,7 @@ export function fetchProductRecommendations(handle: string, first = 8): Promise<
 
 export function searchStorefront(
   term: string,
+  options?: { productsOnly?: boolean },
 ): Promise<{ products: StoreProduct[]; collections: StoreCollection[] }> {
-  return nativeStore.searchStorefront(term);
+  return nativeStore.searchStorefront(term, options);
 }
