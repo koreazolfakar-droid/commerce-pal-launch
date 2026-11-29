@@ -19,9 +19,9 @@ export default function BrandPreview({
       id="brand-homepage-preview"
       className="rounded-2xl border border-border bg-card p-4 shadow-[0_8px_24px_rgba(33,47,82,.04)] sm:p-5"
     >
-      <div className="mb-4 flex items-center justify-between gap-3">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <div className="text-[12px] font-black text-foreground">
+          <div className="text-sm font-semibold text-foreground">
             {t("Brand Preview on Homepage")}
           </div>
           <div className="mt-1 text-xs text-muted-foreground">
@@ -31,7 +31,7 @@ export default function BrandPreview({
         <span
           className={
             "rounded-full px-2.5 py-1 text-xs font-bold " +
-            (visible ? "bg-violet-50 text-violet-700" : "bg-muted text-muted-foreground")
+            (visible ? "bg-violet-500/10 text-violet-700 dark:text-violet-300" : "bg-muted text-muted-foreground")
           }
         >
           {visible ? t("Featured") : t("Not visible")}
@@ -62,12 +62,12 @@ export default function BrandPreview({
               {products.slice(0, 4).map((product) => (
                 <img
                   key={product.id}
-                  src={product.image}
+                  src={product.image || undefined}
                   loading="lazy"
                   decoding="async"
                   alt={product.name}
                   title={product.name}
-                  className="size-10 rounded-xl border-2 border-white bg-card object-cover shadow-sm"
+                  className="size-10 rounded-xl border-2 border-card bg-card object-cover shadow-sm"
                 />
               ))}
               {!products.length && (
@@ -84,7 +84,7 @@ export default function BrandPreview({
             <EyeOff className="size-4" />
           </span>
           <div>
-            <div className="text-[11px] font-bold text-foreground">
+            <div className="text-sm font-semibold text-foreground">
               {t("This brand is currently hidden from homepage sections.")}
             </div>
             <div className="mt-1 text-xs leading-4 text-muted-foreground">
