@@ -37,13 +37,13 @@ async function request(path) {
   assert.fail("Too many local redirects");
 }
 
-function assertDocument(result, status = 200) {
+function assertDocument(result, status = 200, frameOptions = "SAMEORIGIN") {
   const { response, body } = result;
   assert.equal(response.status, status, "Unexpected SSR status");
   assert.match(response.headers.get("content-type") ?? "", /text\/html/i);
   assert.match(body, /<html\b/i);
   assert.equal(response.headers.get("x-content-type-options"), "nosniff");
-  assert.equal(response.headers.get("x-frame-options"), "SAMEORIGIN");
+  assert.equal(response.headers.get("x-frame-options"), frameOptions);
   assert.match(response.headers.get("content-security-policy") ?? "", /default-src 'self'/);
 }
 
@@ -148,7 +148,12 @@ test(
     // This verifies routing and the anonymous shell, not an authenticated session.
     for (const path of ["/dashboard", "/dashboard/products"]) {
       const result = await request(path);
-      assertDocument(result);
+      assertDocument(result, 200, "DENY");
+      const csp = result.response.headers.get("content-security-policy") ?? "";
+      assert.ok(csp.split(",").some((policy) => policy.trim() === "frame-ancestors 'none'"), "Dashboard must deny all framing");
+      const nonce = csp.match(/script-src[^;]*'nonce-([a-f0-9]{32})'/)?.[1];
+      assert.ok(nonce, "Dashboard must preserve its SSR CSP nonce");
+      assertInlineScriptNonces(result.body, nonce);
       assertNoStore(result.response);
       assert.match(result.body, /Space Call.*Admin Dashboard/);
       assert.match(result.body, /noindex, nofollow/);

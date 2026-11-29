@@ -137,3 +137,14 @@ test("GitHub CI automatically validates important dashboard and storefront updat
   assert.match(workflow, /bun run build/);
   assert.match(workflow, /bun run test:ssr/);
 });
+
+
+test("dashboard denies all framing while preserving the SSR nonce CSP", () => {
+  const start = server.indexOf("function withDashboardNoStore(");
+  const end = server.indexOf("function withDocumentCache(", start);
+  assert.ok(start >= 0 && end > start);
+  const dashboard = server.slice(start, end);
+  assert.match(dashboard, /headers\.append\("Content-Security-Policy", "frame-ancestors 'none'"\)/);
+  assert.match(dashboard, /headers\.set\("X-Frame-Options", "DENY"\)/);
+  assert.doesNotMatch(dashboard, /headers\.set\("Content-Security-Policy"/);
+});
