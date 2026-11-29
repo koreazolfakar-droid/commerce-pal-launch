@@ -528,6 +528,9 @@ try {
   const launcher = chatPage.getByTestId("support-chat-launcher");
   await launcher.click({ timeout: 60000 });
   await chatPage.locator("#store-support-chat").waitFor({ timeout: 15000 });
+  const chatBounds = await chatPage.locator("#store-support-chat").boundingBox();
+  assert.ok(chatBounds && chatBounds.width >= 389 && chatBounds.height >= 800, "Mobile support opens full-screen");
+  await chatPage.getByTestId("support-date-divider").first().waitFor({ timeout: 15000 });
   assert.equal(await chatPage.locator("#store-support-chat").getByRole("button", { name: /^(Sign in|تسجيل الدخول)$/ }).count(), 0, "Isolated customer session must be restored before opening support");
   await chatPage.getByTestId("support-message-input").fill(prefix + " mobile chat", { timeout: 30000 });
   await chatPage.getByTestId("support-message-send").click();
@@ -538,6 +541,9 @@ try {
   await page.getByRole("button", { name: new RegExp(buyer.id.slice(0, 8)) }).click({ timeout: 60000 });
   await page.getByTestId("support-customer-profile").getByText("+96170123456", { exact: true }).waitFor({ timeout: 15000 });
   await page.getByTestId("support-customer-profile").getByText("Unverified", { exact: true }).waitFor({ timeout: 15000 });
+  await page.getByTestId("support-quick-replies").click();
+  await page.getByRole("button", { name: "Welcome to Space Call! How can we help?", exact: true }).click();
+  assert.equal(await page.getByTestId("support-message-input").inputValue(), "Welcome to Space Call! How can we help?");
   await page.getByTestId("support-message-input").fill(prefix + " browser reply");
   // Both browsers remain open: an incoming customer message must refresh the
   // staff thread AND inbox preview without a manual refresh or losing the draft.
@@ -548,6 +554,9 @@ try {
   assert.equal(await page.getByTestId("support-message-input").inputValue(), prefix + " browser reply");
   await page.getByTestId("support-message-send").click();
   await chatPage.getByText(prefix + " browser reply", { exact: true }).waitFor({ timeout: 20000 });
+  await chatPage.getByRole("button", { name: "Close chat", exact: true }).click();
+  await chatPage.locator("#store-support-chat").waitFor({ state: "detached" });
+  await launcher.waitFor({ state: "visible" });
   await chatContext.close();
   checked("mobile storefront and staff dashboard exchange real chat messages with automatic refresh");
 

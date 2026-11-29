@@ -60,3 +60,18 @@ test("support profiles are staff gated and tied to existing conversations and ac
   assert.match(sql, /revoke all on function public.support_customer_profiles\(uuid\[\]\) from public, anon/);
   assert.match(sql, /u.phone_confirmed_at is not null/);
 });
+
+test("messenger uses a keyboard-aware modal, compact timestamps and safe draft-only quick replies", async () => {
+  const [launcher, thread, inbox] = await Promise.all([read("src/components/support/SupportChatLauncher.tsx"),read("src/components/support/SupportThread.tsx"),read("src/dashboard/pages/SupportMessagesPage.tsx")]);
+  assert.match(launcher, /element.showModal\(\)/);
+  assert.match(launcher, /window.visualViewport/);
+  assert.match(launcher, /h-\[100dvh\]/);
+  assert.match(thread, /support-date-divider/);
+  assert.match(thread, /toLocaleTimeString/);
+  assert.match(thread, /stickToEnd.current/);
+  assert.match(thread, /support-jump-latest/);
+  assert.match(thread, /support-quick-replies/);
+  assert.match(thread, /setDraft\(current =>/);
+  assert.doesNotMatch(thread, /CheckCheck/);
+  assert.match(inbox, /needsReplyOnly/);
+});
