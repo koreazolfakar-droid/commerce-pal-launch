@@ -28,7 +28,7 @@ import BrandList from "@/dashboard/components/brands/BrandList";
 import BrandMark from "@/dashboard/components/brands/BrandMark";
 import BrandPreview from "@/dashboard/components/brands/BrandPreview";
 import BrandToolbar from "@/dashboard/components/brands/BrandToolbar";
-import { BrandCatalogAlerts, BrandWorkspaceInsights, downloadBrandsCsv } from "@/dashboard/components/brands/BrandWorkspaceInsights";
+import { BrandCatalogAlerts, BrandSalesPanel, BrandWorkspaceInsights, downloadBrandsCsv } from "@/dashboard/components/brands/BrandWorkspaceInsights";
 import {
   assignProductsToDashboardBrand,
   countProductsAssignedToValidBrands,
@@ -754,6 +754,7 @@ export default function BrandsPage() {
         <div className="mb-3 space-y-2">
           <div className="flex justify-end"><button type="button" disabled={!filteredBrands.length} onClick={() => downloadBrandsCsv(filteredBrands, (brand) => productIndex.get(brand.id)?.count ?? 0)} className="flex min-h-10 items-center gap-2 rounded-lg border border-border bg-card px-3 text-xs font-medium text-foreground hover:bg-muted disabled:opacity-40"><Download className="size-4" />{lang === "ar" ? "تصدير النتائج CSV" : "Export results CSV"}</button></div>
           <BrandCatalogAlerts brands={brands} counts={(brand) => productIndex.get(brand.id)?.count ?? 0} onSelect={(brand) => { setSelectedId(brand.id); setProductMenuId(null); window.requestAnimationFrame(() => document.getElementById("brand-details")?.scrollIntoView({ block: "start", behavior: "smooth" })); }} />
+          <BrandSalesPanel onSelect={(id) => { const brand = brands.find((item) => item.id === id); if (!brand) { toast.error(lang === "ar" ? "العلامة غير موجودة في الكتالوج الحالي" : "Brand is not in the current catalog"); return; } setSelectedId(brand.id); setProductMenuId(null); window.requestAnimationFrame(() => document.getElementById("brand-details")?.scrollIntoView({ block: "start", behavior: "smooth" })); }} />
         </div>
       )}
 
