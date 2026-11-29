@@ -23,7 +23,7 @@ create index support_order_additions_customer_idx on private.support_order_addit
 alter table private.support_order_additions enable row level security;
 revoke all on private.support_order_additions from public, anon, authenticated;
 
-create function private.support_order_additions_impl(p_customer_id uuid, p_action text, p_id uuid, p_order_id uuid, p_variant_id uuid, p_quantity integer, p_expected_price numeric)
+create function private.support_order_additions_impl(p_customer_id uuid, p_action text, p_id uuid, p_order_id uuid, p_variant_id uuid, p_quantity integer, p_expected_price numeric, p_expected_total numeric)
 returns jsonb language plpgsql volatile security definer set search_path = pg_catalog, pg_temp
 as $$
 declare
@@ -32,7 +32,6 @@ declare
  own boolean := actor = p_customer_id and coalesce(auth.jwt()->>'is_anonymous','false') <> 'true';
  req private.support_order_additions%rowtype;
  ord public.store_orders%rowtype;
- item public.store_order_items%rowtype;
  catalog record;
  existing_count integer;
  existing_quantity integer;
@@ -41,6 +40,10 @@ declare
 begin
  if actor is null or p_customer_id is null or not coalesce(staff or own,false) then
    raise exception 'Support access denied' using errcode='42501';
+ end if;
+ if p_action = 'orders' then
+   if not coalesce(own,false) then raise exception 'Customer order access denied' using errcode='42501'; end if;
+   return coalesce((select jsonb_agg(to_jsonb(q) order by q.created_at desc) from (select o.id as order_id,o.public_order_number,o.currency,o.total,o.created_at from public.store_orders o where o.customer_user_id=p_customer_id and o.status='new' and o.payment_status='unpaid' order by o.created_at desc,o.id desc limit 100) q),'[]'::jsonb);
  end if;
  if p_action = 'list' then
    return coalesce((select jsonb_agg(to_jsonb(q) order by q.created_at desc) from (
@@ -61,14 +64,14 @@ begin
  end if;
  select * into req from private.support_order_additions where id=p_id and customer_id=p_customer_id for update;
  if p_action='request' and found then
-   if req.order_id is distinct from p_order_id or req.variant_id is distinct from p_variant_id or req.quantity is distinct from p_quantity or req.unit_price is distinct from p_expected_price then raise exception 'Request identifier conflict'; end if;
+   if req.order_id is distinct from p_order_id or req.variant_id is distinct from p_variant_id or req.quantity is distinct from p_quantity or req.unit_price is distinct from p_expected_price or req.previous_total is distinct from p_expected_total then raise exception 'Request identifier conflict'; end if;
    return jsonb_build_object('id',req.id,'status',req.status);
  elsif p_action<>'request' then
    if not found then raise exception 'Addition request not found' using errcode='42501'; end if;
    if req.status<>'pending' then return jsonb_build_object('id',req.id,'status',req.status); end if;
    if p_action='reject' then
      update private.support_order_additions set status='rejected',decided_by=actor,decided_at=now() where id=req.id;
-     perform private.send_store_support_message_impl(p_customer_id,'support','Add item request declined: ' || req.title);
+     perform private.send_store_support_message_impl(p_customer_id,'support','Add item request declined: ' || left(req.title,250));
      return jsonb_build_object('id',req.id,'status','rejected');
    end if;
    p_order_id:=req.order_id; p_variant_id:=req.variant_id; p_quantity:=req.quantity; p_expected_price:=req.unit_price;
@@ -76,6 +79,7 @@ begin
  if p_quantity is null or p_quantity not between 1 and 20 or p_expected_price is null or p_expected_price<0 then raise exception 'Invalid addition quantity or price' using errcode='22023'; end if;
  select * into ord from public.store_orders where id=p_order_id and customer_user_id=p_customer_id for update;
  if not found or ord.status<>'new' or ord.payment_status<>'unpaid' then raise exception 'Only new unpaid orders can be amended' using errcode='22023'; end if;
+ if p_action='request' and ord.total is distinct from p_expected_total then raise exception 'Order total changed; refresh the quote' using errcode='22023'; end if;
  if p_action='approve' and (ord.version<>req.order_version or ord.total<>req.previous_total) then raise exception 'Order changed; request a new quote' using errcode='22023'; end if;
  select v.id,v.product_id,v.title as variant_title,v.sku,v.options,v.price,v.stock_quantity,v.track_inventory,p.title,p.currency
  into catalog from public.store_product_variants v join public.store_products p on p.id=v.product_id
@@ -118,10 +122,10 @@ begin
  return jsonb_build_object('id',req.id,'status','approved','new_total',result_total);
 end;
 $$;
-revoke all on function private.support_order_additions_impl(uuid,text,uuid,uuid,uuid,integer,numeric) from public, anon, authenticated;
-grant execute on function private.support_order_additions_impl(uuid,text,uuid,uuid,uuid,integer,numeric) to authenticated;
-create function public.support_order_additions(p_customer_id uuid,p_action text default 'list',p_id uuid default null,p_order_id uuid default null,p_variant_id uuid default null,p_quantity integer default null,p_expected_price numeric default null)
+revoke all on function private.support_order_additions_impl(uuid,text,uuid,uuid,uuid,integer,numeric,numeric) from public, anon, authenticated;
+grant execute on function private.support_order_additions_impl(uuid,text,uuid,uuid,uuid,integer,numeric,numeric) to authenticated;
+create function public.support_order_additions(p_customer_id uuid,p_action text default 'list',p_id uuid default null,p_order_id uuid default null,p_variant_id uuid default null,p_quantity integer default null,p_expected_price numeric default null,p_expected_total numeric default null)
 returns jsonb language sql volatile security invoker set search_path=pg_catalog,pg_temp
-as $$ select private.support_order_additions_impl(p_customer_id,p_action,p_id,p_order_id,p_variant_id,p_quantity,p_expected_price); $$;
-revoke all on function public.support_order_additions(uuid,text,uuid,uuid,uuid,integer,numeric) from public,anon;
-grant execute on function public.support_order_additions(uuid,text,uuid,uuid,uuid,integer,numeric) to authenticated;
+as $$ select private.support_order_additions_impl(p_customer_id,p_action,p_id,p_order_id,p_variant_id,p_quantity,p_expected_price,p_expected_total); $$;
+revoke all on function public.support_order_additions(uuid,text,uuid,uuid,uuid,integer,numeric,numeric) from public,anon;
+grant execute on function public.support_order_additions(uuid,text,uuid,uuid,uuid,integer,numeric,numeric) to authenticated;
