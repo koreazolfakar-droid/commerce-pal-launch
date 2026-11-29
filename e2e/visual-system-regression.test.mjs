@@ -143,7 +143,8 @@ test("dashboard command navigation keeps five reachable mobile actions and conte
 
   assert.match(dashboard, /<MobileBottomNav onMore=/);
   assert.match(dashboard, /dashboard-mobile-nav-grid grid min-h-\[68px\] grid-cols-5/);
-  assert.match(dashboard, /dashboard-mobile-nav-create/);
+  assert.match(dashboard, /label: "Messages", href: "\/dashboard\/messages", icon: MessageCircle/);
+  assert.doesNotMatch(dashboard, /label: "Add", href: "\/dashboard\/products\/new"/);
   assert.match(dashboard, /dashboard-sidebar-new-product/);
   assert.match(dashboard, /dashboard-sidebar-store/);
   assert.match(dashboard, /dashboard-header-search/);
