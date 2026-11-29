@@ -61,7 +61,7 @@ function ProductStatus({ status }: { status: DashboardProduct["status"] }) {
     status === "Active"
       ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300"
       : status === "Draft"
-        ? "bg-amber-500/10 text-amber-700 dark:text-amber-300 dark:bg-amber-500/100/15 dark:text-amber-300"
+        ? "bg-amber-500/10 text-amber-700 dark:text-amber-300"
         : "bg-muted text-muted-foreground";
 
   return (
@@ -711,7 +711,7 @@ export default function BrandsPage() {
           type="button"
           onClick={openCreate}
           aria-label={t("Add Brand")}
-          className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] end-4 z-40 flex h-12 items-center gap-2 rounded-full bg-primary px-5 text-[12px] font-bold text-white shadow-[0_10px_24px_rgba(89,104,234,.35)] transition active:scale-95 lg:hidden"
+          className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] end-4 z-40 flex h-12 items-center gap-2 rounded-full bg-primary px-5 text-sm font-bold text-primary-foreground shadow-[0_10px_24px_rgba(89,104,234,.35)] transition active:scale-95 lg:hidden"
         >
           <Plus className="size-4" /> {t("Add Brand")}
         </button>
@@ -883,7 +883,7 @@ export default function BrandsPage() {
               </button>
             </div>
             <section className="rounded-2xl border border-border bg-card p-4 shadow-[0_8px_24px_rgba(33,47,82,.04)] sm:p-5">
-              <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
+              <div className="flex flex-col gap-3">
                 <div className="flex min-w-0 items-start gap-3">
                   <BrandMark brand={selected} className="size-12" />
                   <div className="min-w-0">
@@ -925,15 +925,15 @@ export default function BrandsPage() {
                 </div>
               </div>
 
-              <div className="mt-5 grid min-w-0 gap-3 2xl:grid-cols-[minmax(0,1.4fr)_minmax(0,.8fr)]">
-                <div className="rounded-2xl border border-border bg-muted/30 p-4">
+              <div className="mt-5 grid min-w-0 gap-3">
+                <div className="min-w-0 rounded-2xl border border-border bg-muted/30 p-4">
                   <div className="text-xs font-black uppercase tracking-[.13em] text-muted-foreground">
                     {t("Description")}
                   </div>
-                  <p className="mt-2 text-sm leading-5 text-foreground">
+                  <p className="mt-2 break-words text-sm leading-5 text-foreground">
                     {selected.description || t("No description has been added for this brand yet.")}
                   </p>
-                  <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                  <div className="mt-4 grid grid-cols-2 gap-3">
                     <div>
                       <div className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
                         {t("Status")}
