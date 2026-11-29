@@ -1,6 +1,6 @@
 import { preloadDashboardRoute } from "@/dashboard/config/routes";
 import { useLanguage } from "@/dashboard/i18n";
-import { LayoutDashboard, Menu, Package, PackagePlus, ShoppingBag } from "lucide-react";
+import { LayoutDashboard, Menu, Package, MessageCircle, ShoppingBag } from "lucide-react";
 import { useLocation } from "wouter";
 
 export default function MobileBottomNav({ onMore, open }: { onMore: () => void; open: boolean }) {
@@ -10,7 +10,7 @@ export default function MobileBottomNav({ onMore, open }: { onMore: () => void; 
     { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
     { label: "Orders", href: "/dashboard/orders", icon: ShoppingBag },
     { label: "Products", href: "/dashboard/products", icon: Package },
-    { label: "Add", href: "/dashboard/products/new", icon: PackagePlus },
+    { label: "Messages", href: "/dashboard/messages", icon: MessageCircle },
   ];
 
   return (
@@ -24,7 +24,7 @@ export default function MobileBottomNav({ onMore, open }: { onMore: () => void; 
             href === "/dashboard"
               ? location === href || location === "/dashboard/"
               : href === "/dashboard/products"
-                ? location.startsWith(href) && !location.startsWith("/dashboard/products/new")
+                ? location === href || location.startsWith(href + "/")
                 : location.startsWith(href);
           return (
             <button
@@ -35,7 +35,7 @@ export default function MobileBottomNav({ onMore, open }: { onMore: () => void; 
                 void preloadDashboardRoute(href);
                 navigate(href);
               }}
-              className={`dashboard-mobile-nav-item flex min-w-0 flex-col items-center justify-center gap-1 px-1 text-[11px] font-medium ${active ? "is-active text-primary" : "text-muted-foreground"} ${href === "/dashboard/products/new" ? "dashboard-mobile-nav-create" : ""}`}
+              className={`dashboard-mobile-nav-item flex min-w-0 flex-col items-center justify-center gap-1 px-1 text-[11px] font-medium ${active ? "is-active text-primary" : "text-muted-foreground"}`}
               aria-current={active ? "page" : undefined}
             >
               <span
