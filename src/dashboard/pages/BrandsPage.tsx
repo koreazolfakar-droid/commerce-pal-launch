@@ -38,6 +38,8 @@ import {
   loadBrandsWorkspace,
   reorderDashboardBrands,
   updateDashboardBrand,
+  updateDashboardBrandVisibility,
+  type BrandBulkPatch,
   uploadDashboardBrandImage,
   type CatalogBrand,
 } from "@/dashboard/data/brands";
@@ -358,6 +360,27 @@ export default function BrandsPage() {
     }
   };
 
+  const bulkUpdate = async (ids: string[], patch: BrandBulkPatch) => {
+    if (mutationLock.current || !ids.length) return;
+    mutationLock.current = true;
+    setBusy(true);
+    try {
+      const saved = await updateDashboardBrandVisibility(ids, patch);
+      const byId = new Map(saved.map((brand) => [brand.id, brand]));
+      setBrands((current) => current.map((brand) => byId.get(brand.id) ?? brand));
+      if (saved.length !== ids.length) {
+        toast.error(lang === "ar" ? "لم يتم تحديث جميع العلامات. تحقق من الصلاحيات." : "Some brands were not updated. Check permissions.");
+      } else {
+        toast.success(lang === "ar" ? "تم تحديث العلامات المحددة" : "Selected brands updated");
+      }
+    } catch (cause) {
+      toast.error(cause instanceof Error ? cause.message : "Bulk update failed.");
+    } finally {
+      mutationLock.current = false;
+      setBusy(false);
+    }
+  };
+
   const duplicateBrand = async (brand: CatalogBrand) => {
     if (mutationLock.current) return;
     const now = new Date().toISOString();
@@ -514,6 +537,19 @@ export default function BrandsPage() {
 
       const next = [...current];
       [next[index], next[nextIndex]] = [next[nextIndex], next[index]];
+      return next;
+    });
+  };
+
+  const dropReorderItem = (sourceId: string, destinationId: string) => {
+    if (mutationLock.current || sourceId === destinationId) return;
+    setReorderDraft((current) => {
+      const source = current.findIndex((brand) => brand.id === sourceId);
+      const destination = current.findIndex((brand) => brand.id === destinationId);
+      if (source < 0 || destination < 0) return current;
+      const next = [...current];
+      const [moved] = next.splice(source, 1);
+      next.splice(destination, 0, moved);
       return next;
     });
   };
@@ -758,6 +794,8 @@ export default function BrandsPage() {
               onDuplicate={duplicateBrand}
               onDelete={requestDelete}
               onMove={moveReorderItem}
+              onBulkUpdate={bulkUpdate}
+              onDropBrand={dropReorderItem}
             />
           ) : (
             <div className="grid min-h-56 place-items-center p-5 text-center">
