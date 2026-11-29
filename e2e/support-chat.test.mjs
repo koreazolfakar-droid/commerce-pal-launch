@@ -113,8 +113,8 @@ test("notification and feedback actions are explicit and private", async () => {
   assert.match(thread, /notifications && document\.hidden/);
   assert.match(thread, /new Notification\("Space Call", \{ body: ar \?/);
   assert.doesNotMatch(thread, /new Notification\([^\n]*message\.body/);
-  assert.match(thread, /Add rating to message/);
-  assert.match(thread, /insertText\(\(ar \? "تقييمي لخدمة الدعم/);
+  assert.match(thread, /support-post-chat-rating/);
+  assert.match(thread, /changeLifecycle\("rate", rating\)/);
 });
 
 
@@ -186,7 +186,20 @@ test("chat tools are collapsed initially without unmounting the media composer",
   const [thread, media, card] = await Promise.all(["src/components/support/SupportThread.tsx", "src/components/support/SupportMediaComposer.tsx", "src/components/support/SupportProductCard.tsx"].map(read));
   assert.match(thread, /\[toolsOpen, setToolsOpen\] = useState\(false\)/);
   assert.match(thread, /data-testid="support-tools-toggle" aria-expanded=\{toolsOpen\}/);
-  assert.match(thread, /<SupportMediaComposer [^>]*actionsOpen=\{toolsOpen\}/);
+  assert.match(thread, /<SupportMediaComposer [^>]*actionsOpen=\{toolsOpen && canSend\}/);
   assert.match(media, /!actionsOpen && !file && !queuedId && !notice && !recording/);
   assert.match(card, /At time of sending/);
+});
+
+test("moderation and ratings use server authorization and guard every message insert", async () => {
+  const [sql, thread] = await Promise.all([read("supabase/migrations/20261129190200_support_conversation_lifecycle.sql"), read("src/components/support/SupportThread.tsx")]);
+  assert.match(sql, /before insert on public\.store_support_messages/);
+  assert.match(sql, /p_action in \('block','unblock'\) and not staff/);
+  assert.match(sql, /p_action = 'rate' and not coalesce\(owner_access, false\)/);
+  assert.match(sql, /state_row\.closure_id is distinct from p_closure_id/);
+  assert.match(sql, /rating is null/);
+  assert.match(sql, /revoke all on private\.support_conversation_state, private\.support_conversation_closures/);
+  assert.match(thread, /sender === "support" && lifecycle.*support-block-toggle/);
+  assert.match(thread, /closed && !blocked && lifecycle.*support-post-chat-rating/);
+  assert.doesNotMatch(thread, /Add rating to message/);
 });
