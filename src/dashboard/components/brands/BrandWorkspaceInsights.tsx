@@ -1,0 +1,107 @@
+import { useLanguage } from "@/dashboard/i18n";
+import { AlertTriangle, CheckCircle2, Download, Package, Pencil } from "lucide-react";
+import type { CatalogBrand } from "@/dashboard/data/brands";
+import type { DashboardProduct } from "@/dashboard/data/catalog";
+
+export function getBrandHealth(brand: CatalogBrand, productCount: number) {
+  return [
+    { key: "logo", complete: Boolean(brand.logo?.trim()), en: "Logo", ar: "الشعار" },
+    { key: "cover", complete: Boolean(brand.coverImage?.trim()), en: "Cover image", ar: "صورة الغلاف" },
+    { key: "description", complete: Boolean(brand.description?.trim()), en: "Description", ar: "الوصف" },
+    { key: "seoTitle", complete: Boolean(brand.seoTitle?.trim()), en: "SEO title", ar: "عنوان SEO" },
+    { key: "seoDescription", complete: Boolean(brand.seoDescription?.trim()), en: "SEO description", ar: "وصف SEO" },
+    { key: "products", complete: productCount > 0, en: "Assigned products", ar: "المنتجات المرتبطة" },
+  ];
+}
+
+export function csvCell(value: unknown) {
+  let str = String(value ?? "");
+  // Neutralize spreadsheet formulas, including whitespace-prefixed expressions.
+  if (/^[\s\uFEFF]*[=+\-@]|^[\t\r\n]/.test(str)) str = "'" + str;
+  return '"' + str.replaceAll('"', '""') + '"';
+}
+
+export function downloadBrandsCsv(brands: CatalogBrand[], counts: (brand: CatalogBrand) => number) {
+  const rows = [
+    ["Name", "Slug", "Description", "Active", "Featured", "Order", "Logo", "Cover", "Website", "SEO title", "SEO description", "Products"],
+    ...brands.map((brand) => [brand.name, brand.slug, brand.description, brand.active, brand.featured, brand.order, brand.logo, brand.coverImage, brand.website, brand.seoTitle, brand.seoDescription, counts(brand)]),
+  ];
+  const blob = new Blob(["\uFEFF" + rows.map((row) => row.map(csvCell).join(",")).join("\r\n")], { type: "text/csv;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = "space-call-brands.csv";
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+export function BrandCatalogAlerts({ brands, counts, onSelect }: { brands: CatalogBrand[]; counts: (brand: CatalogBrand) => number; onSelect: (brand: CatalogBrand) => void }) {
+  const { lang } = useLanguage();
+  const ar = lang === "ar";
+  const missing = brands.filter((brand) => !brand.logo || !brand.seoTitle || !brand.seoDescription || !counts(brand));
+  const normalize = (name: string) => name.normalize("NFKC").trim().toLocaleLowerCase().replace(/[\s_-]+/g, "");
+  const groups = new Map<string, CatalogBrand[]>();
+  for (const brand of brands) {
+    const key = normalize(brand.name);
+    if (!key) continue;
+    groups.set(key, [...(groups.get(key) ?? []), brand]);
+  }
+  const duplicates = [...groups.values()].filter((group) => group.length > 1);
+  return (
+    <details className="rounded-xl border border-border bg-card p-3">
+      <summary className="cursor-pointer text-sm font-semibold text-foreground">
+        {ar ? "مركز متابعة العلامات" : "Brand health center"} · {missing.length} {ar ? "تحتاج مراجعة" : "need review"}
+      </summary>
+      <div className="mt-3 grid gap-3 md:grid-cols-2">
+        <div>
+          <p className="mb-2 flex items-center gap-2 text-sm font-medium text-foreground"><AlertTriangle className="size-4 text-amber-600" />{ar ? "بيانات ناقصة أو لا توجد منتجات" : "Missing data or products"}</p>
+          <div className="max-h-52 space-y-1 overflow-auto">
+            {missing.length ? missing.map((brand) => <button type="button" key={brand.id} onClick={() => onSelect(brand)} className="block w-full rounded-md px-2 py-2 text-start text-sm hover:bg-muted">{brand.name}</button>) : <p className="text-xs text-muted-foreground">{ar ? "لا توجد تنبيهات" : "No alerts"}</p>}
+          </div>
+        </div>
+        <div>
+          <p className="mb-2 text-sm font-medium text-foreground">{ar ? "أسماء مكررة محتملة" : "Potential duplicate names"}</p>
+          {duplicates.length ? duplicates.map((group) => <div key={group[0].id} className="mb-2 flex flex-wrap gap-1">{group.map((brand) => <button type="button" key={brand.id} onClick={() => onSelect(brand)} className="rounded-md border border-border px-2 py-1 text-xs hover:bg-muted">{brand.name} /{brand.slug}</button>)}</div>) : <p className="text-xs text-muted-foreground">{ar ? "لا توجد أسماء متطابقة بعد التطبيع" : "No matching normalized names"}</p>}
+        </div>
+      </div>
+    </details>
+  );
+}
+
+export function BrandWorkspaceInsights({ brand, products, onEdit, onExport }: { brand: CatalogBrand; products: DashboardProduct[]; onEdit: () => void; onExport: () => void }) {
+  const { lang } = useLanguage();
+  const ar = lang === "ar";
+  const health = getBrandHealth(brand, products.length);
+  const complete = health.filter((item) => item.complete).length;
+  const stock = products.reduce((sum, product) => sum + Math.max(0, product.stock), 0);
+  const outOfStock = products.filter((product) => product.stock <= 0).length;
+  const active = products.filter((product) => product.status === "Active").length;
+  const stocked = products.filter((product) => product.stock > 0);
+  const costed = stocked.filter((product) => typeof product.averageCost === "number" && Number.isFinite(product.averageCost) && product.averageCost >= 0);
+  const value = costed.reduce((sum, product) => sum + product.stock * (product.averageCost ?? 0), 0);
+  const stats = [
+    [ar ? "المنتجات النشطة" : "Active products", active.toLocaleString()],
+    [ar ? "وحدات المخزون" : "Stock units", stock.toLocaleString()],
+    [ar ? "منتجات نفد مخزونها" : "Out of stock", outOfStock.toLocaleString()],
+    [ar ? "قيمة المخزون بالتكلفة المعروفة" : "Stock value at known cost", costed.length || !stocked.length ? "$" + value.toLocaleString(undefined, { maximumFractionDigits: 2 }) : "—"],
+  ];
+  return (
+    <section className="space-y-4 rounded-xl border border-border bg-card p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="flex items-center gap-2 text-base font-semibold text-foreground"><Package className="size-5 text-primary" />{ar ? "نظرة عامة على العلامة" : "Brand overview"}</h3>
+        <button type="button" onClick={onExport} className="flex min-h-10 items-center gap-2 rounded-lg border border-border px-3 text-xs font-medium hover:bg-muted"><Download className="size-4" />{ar ? "تصدير CSV" : "Export CSV"}</button>
+      </div>
+      <div className="grid grid-cols-2 gap-2 xl:grid-cols-4">
+        {stats.map(([label, amount]) => <div key={label} className="min-w-0 rounded-lg border border-border bg-muted/30 p-3"><p className="text-xs text-muted-foreground">{label}</p><p className="mt-1 text-lg font-semibold tabular-nums text-foreground">{amount}</p></div>)}
+      </div>
+      {costed.length < stocked.length && <p className="text-xs text-muted-foreground">{ar ? "القيمة جزئية؛ التكلفة متوفرة لـ" : "Partial value; known cost for"} {costed.length}/{stocked.length} {ar ? "من المنتجات المتوفرة" : "stocked products"}.</p>}
+      <div className="flex items-center justify-between gap-2"><h4 className="text-sm font-semibold text-foreground">{ar ? "اكتمال بيانات العلامة" : "Brand completeness"} · {Math.round(complete / health.length * 100)}%</h4><button type="button" onClick={onEdit} className="flex min-h-10 items-center gap-1.5 rounded-md px-2 text-xs font-medium text-primary hover:bg-muted"><Pencil className="size-4" />{ar ? "تعديل" : "Edit"}</button></div>
+      <progress value={complete} max={health.length} aria-label={ar ? "اكتمال البيانات" : "Brand completeness"} className="h-2 w-full accent-primary" />
+      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+        {health.map((item) => <div key={item.key} className="flex items-center gap-2 text-sm text-muted-foreground">{item.complete ? <CheckCircle2 className="size-4 shrink-0 text-emerald-600 dark:text-emerald-300" /> : <AlertTriangle className="size-4 shrink-0 text-amber-600 dark:text-amber-300" />}<span>{ar ? item.ar : item.en}</span><span className="sr-only">{item.complete ? (ar ? "مكتمل" : "Complete") : (ar ? "ناقص" : "Missing")}</span></div>)}
+      </div>
+    </section>
+  );
+}
