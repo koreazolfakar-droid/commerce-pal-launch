@@ -1091,6 +1091,10 @@ export type Database = {
           unit_price: number
           variant_id: string | null
           variant_title: string | null
+          warranty_snapshot: Json | null
+          warranty_activation_date: string | null
+          warranty_expires_on: string | null
+          warranty_sale_date: string | null
         }
         Insert: {
           created_at?: string
@@ -1105,6 +1109,10 @@ export type Database = {
           unit_price: number
           variant_id?: string | null
           variant_title?: string | null
+          warranty_snapshot?: Json | null
+          warranty_activation_date?: string | null
+          warranty_expires_on?: string | null
+          warranty_sale_date?: string | null
         }
         Update: {
           created_at?: string
@@ -1119,6 +1127,10 @@ export type Database = {
           unit_price?: number
           variant_id?: string | null
           variant_title?: string | null
+          warranty_snapshot?: Json | null
+          warranty_activation_date?: string | null
+          warranty_expires_on?: string | null
+          warranty_sale_date?: string | null
         }
         Relationships: [
           {
@@ -1410,11 +1422,26 @@ export type Database = {
           },
         ]
       }
+      store_variant_expected_costs: {
+        Row: { expected_cost: number | null; updated_at: string; variant_id: string }
+        Insert: { expected_cost?: number | null; updated_at?: string; variant_id: string }
+        Update: { expected_cost?: number | null; updated_at?: string; variant_id?: string }
+        Relationships: [
+          {
+            foreignKeyName: "store_variant_expected_costs_variant_id_fkey"
+            columns: ["variant_id"]
+            isOneToOne: true
+            referencedRelation: "store_product_variants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       store_product_variants: {
         Row: {
           allow_backorder: boolean
           average_cost: number
           barcode: string | null
+          catalog_details: Json | null
           compare_at_price: number | null
           created_at: string
           id: string
@@ -1434,6 +1461,7 @@ export type Database = {
           allow_backorder?: boolean
           average_cost?: number
           barcode?: string | null
+          catalog_details?: Json | null
           compare_at_price?: number | null
           created_at?: string
           id?: string
@@ -1453,6 +1481,7 @@ export type Database = {
           allow_backorder?: boolean
           average_cost?: number
           barcode?: string | null
+          catalog_details?: Json | null
           compare_at_price?: number | null
           created_at?: string
           id?: string
@@ -1484,6 +1513,7 @@ export type Database = {
           average_cost: number
           barcode: string | null
           base_price: number
+          catalog_details: Json | null
           best_seller: boolean
           brand_id: string | null
           category_id: string | null
@@ -1510,12 +1540,14 @@ export type Database = {
           title_ar: string | null
           track_inventory: boolean
           updated_at: string
+          serial_tracking: boolean
         }
         Insert: {
           allow_backorder?: boolean
           average_cost?: number
           barcode?: string | null
           base_price?: number
+          catalog_details?: Json | null
           best_seller?: boolean
           brand_id?: string | null
           category_id?: string | null
@@ -1542,12 +1574,14 @@ export type Database = {
           title_ar?: string | null
           track_inventory?: boolean
           updated_at?: string
+          serial_tracking?: boolean
         }
         Update: {
           allow_backorder?: boolean
           average_cost?: number
           barcode?: string | null
           base_price?: number
+          catalog_details?: Json | null
           best_seller?: boolean
           brand_id?: string | null
           category_id?: string | null
@@ -1574,6 +1608,7 @@ export type Database = {
           title_ar?: string | null
           track_inventory?: boolean
           updated_at?: string
+          serial_tracking?: boolean
         }
         Relationships: [
           {

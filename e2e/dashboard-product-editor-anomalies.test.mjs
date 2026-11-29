@@ -15,7 +15,7 @@ assert.ok(start > 0 && end > start, "variant input validation must be extractabl
 const js = ts.transpileModule(variantSource.slice(start, end), {
   compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
 }).outputText;
-const buildInput = new Function(js + "\nreturn buildInput;")();
+const buildInput = new Function("optionalNumber", js + "\nreturn buildInput;")((value) => value.trim() ? Number(value) : null);
 
 function draft(patch = {}) {
   return {
@@ -32,6 +32,8 @@ function draft(patch = {}) {
     imageUrl: "",
     sortOrder: 10,
     isActive: true,
+    expectedCost: "",
+    details: { condition: "", modelNumber: "" },
     baseOptions: { Color: "Old color", Storage: "128GB", warranty: "12 months" },
     ...patch,
   };

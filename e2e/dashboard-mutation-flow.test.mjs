@@ -84,6 +84,7 @@ test("product save is one atomic editor mutation and avoids redundant catalog re
   );
 
   assert.match(saveFlow, /looseSupabase\.rpc\(/);
+  assert.match(saveFlow, /save_store_advanced_product/);
   assert.match(saveFlow, /input\.organization \? "save_store_product_editor_details" : "save_store_product_editor"/);
   assert.match(saveFlow, /p_collection_ids: \[\.\.\.new Set\(input\.collectionIds\)\]/);
   assert.doesNotMatch(saveFlow, /from\("store_products"\)\.(?:insert|update)/);
@@ -93,7 +94,7 @@ test("product save is one atomic editor mutation and avoids redundant catalog re
 
   const editorSave = functionSlice(
     form,
-    "const handleSave = async (statusOverride?: ProductStatus) =>",
+    "const handleSave = async (statusOverride?: ProductStatus, automatic = false) =>",
     "const duplicate = async",
   );
 

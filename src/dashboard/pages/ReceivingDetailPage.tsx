@@ -829,6 +829,9 @@ export default function ReceivingDetailPage({ id }: { id: string }) {
                               ),
                             }))
                           }
+                          aria-label={t("Serial number")}
+                          autoComplete="off"
+                          maxLength={160}
                           placeholder={t("Serial number")}
                           className="h-9 rounded-lg border border-slate-200 bg-white px-2 text-[10px]"
                         />
@@ -843,6 +846,10 @@ export default function ReceivingDetailPage({ id }: { id: string }) {
                               ),
                             }))
                           }
+                          aria-label={t("IMEI 1")}
+                          inputMode="numeric"
+                          autoComplete="off"
+                          maxLength={15}
                           placeholder={t("IMEI 1")}
                           className="h-9 rounded-lg border border-slate-200 bg-white px-2 text-[10px]"
                         />
@@ -857,6 +864,10 @@ export default function ReceivingDetailPage({ id }: { id: string }) {
                               ),
                             }))
                           }
+                          aria-label={t("IMEI 2")}
+                          inputMode="numeric"
+                          autoComplete="off"
+                          maxLength={15}
                           placeholder={t("IMEI 2")}
                           className="h-9 rounded-lg border border-slate-200 bg-white px-2 text-[10px]"
                         />

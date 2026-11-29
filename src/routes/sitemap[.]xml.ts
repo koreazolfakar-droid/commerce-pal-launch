@@ -74,7 +74,9 @@ export const Route = createFileRoute("/sitemap.xml")({
             ...displayCollections(collections).map((collection) => ({
               path: `/collections/${encodeURIComponent(collection.handle)}`,
             })),
-            ...products.map((product) => ({
+            ...products.filter(({ node }) =>
+              !node.noindex && (!node.canonicalPath || node.canonicalPath === `/product/${node.handle}`),
+            ).map((product) => ({
               path: `/product/${encodeURIComponent(product.node.handle)}`,
               lastmod: productLastmod(product),
             })),

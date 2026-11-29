@@ -42,6 +42,16 @@ test("used phones excludes headphones, compatibility accessories and unused stoc
     true,
   );
 });
+test("structured phone conditions override legacy title and tag heuristics", async () => {
+  const { isUsedPhone } = await server.ssrLoadModule("/src/lib/usedPhones.ts");
+  const phone = (title, detail) => product(title, {
+    productType: "Smartphone", catalogDetails: {}, ...detail,
+  });
+  assert.equal(isUsedPhone(phone("Used Galaxy S24", { tags: ["condition:used"] })), false);
+  assert.equal(isUsedPhone(phone("Galaxy S24", { condition: "brand_new", variantConditions: ["brand_new", "used"] })), true);
+  assert.equal(isUsedPhone(phone("Used Galaxy S24", { condition: "used", variantConditions: ["brand_new"] })), false);
+});
+
 test("warranty is a CMS policy with a dedicated public page mapping", async () => {
   const { POLICY_PAGES } = await server.ssrLoadModule("/src/lib/infoPages.ts");
   assert.equal(POLICY_PAGES.warranty, "warrantyPolicy");
@@ -84,6 +94,35 @@ test("lightweight navigation counts used phones without loading images or varian
       requested.some((path) => /images|variants/.test(path)),
       false,
     );
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("public catalog can read older schemas during the migration rollout", async () => {
+  const { publicSupabase } = await server.ssrLoadModule("/src/integrations/supabase/publicClient.ts");
+  const originalFetch = globalThis.fetch;
+  const projections = [];
+  globalThis.fetch = async (input) => {
+    const url = new URL(typeof input === "string" || input instanceof URL ? input : input.url);
+    const select = url.searchParams.get("select");
+    projections.push(select);
+    if (select.includes("catalog_details")) {
+      return Response.json({ code: "42703", message: "column store_products.catalog_details does not exist" }, { status: 400 });
+    }
+    return Response.json([{ id: "legacy" }]);
+  };
+  try {
+    const result = await publicSupabase
+      .from("store_products")
+      .select("id,catalog_details,variants:store_product_variants(id,catalog_details)")
+      .limit(1);
+    assert.equal(result.error, null);
+    assert.deepEqual(result.data, [{ id: "legacy" }]);
+    assert.deepEqual(projections, [
+      "id,catalog_details,variants:store_product_variants(id,catalog_details)",
+      "id,variants:store_product_variants(id)",
+    ]);
   } finally {
     globalThis.fetch = originalFetch;
   }

@@ -2,7 +2,7 @@ import { useId, useState } from "react";
 import { Check, ChevronDown, Pipette, Search, X } from "lucide-react";
 import { useLanguage } from "@/dashboard/i18n";
 import ProductImageColorSampler from "./ProductImageColorSampler";
-import { explicitProductColorHex, findProductColor, PRODUCT_COLOR_PRESETS, searchProductColors } from "@/lib/productColorPalette";
+import { explicitProductColorHex, findProductColor, parseProductColorChannels, PRODUCT_COLOR_PRESETS, searchProductColors } from "@/lib/productColorPalette";
 
 const COMMON_COUNT = 12;
 
@@ -23,8 +23,14 @@ export default function ProductColorPicker({
   const [query, setQuery] = useState("");
   const [expanded, setExpanded] = useState(false);
   const [sampling, setSampling] = useState(false);
+  const [channels, setChannels] = useState("");
   const selected = findProductColor(value);
   const selectedHex = explicitProductColorHex(value) ?? selected?.hex;
+  const rgb = selectedHex?.slice(1).match(/.{2}/g)?.map((channel) => parseInt(channel, 16)).join(", ");
+  const applyHex = (hex: string) => {
+    const name = value.replace(/\s*\(#[a-f0-9]{6}\)\s*$|^#[a-f0-9]{6}$/i, "").trim();
+    onChange(name ? name.slice(0, 68) + " (" + hex + ")" : hex);
+  };
   const results = searchProductColors(query);
   const searching = Boolean(query.trim());
   const visible = searching || expanded ? results : results.slice(0, COMMON_COUNT);
@@ -101,6 +107,24 @@ export default function ProductColorPicker({
           maxLength={80} dir="auto"
           className="mt-2 h-11 w-full rounded-lg border border-border bg-card px-3 text-base text-foreground outline-none focus:border-primary" />
       </label>
+      <div className="flex flex-wrap items-end gap-2">
+        <label className="grid content-start gap-1 text-xs font-medium">
+          {ar ? "منتقي اللون" : "Color picker"}
+          <input type="color" className="h-10 w-14 rounded-lg border border-border bg-card p-1"
+            value={selectedHex || "#000000"} onChange={(event) => applyHex(event.target.value.toUpperCase())} />
+        </label>
+        <label className="grid min-w-32 flex-1 gap-1 text-xs font-medium">
+          HEX / RGB
+          <input value={channels} onChange={(event) => setChannels(event.target.value)} dir="ltr" maxLength={23}
+            placeholder={selectedHex || "#2255AA / 34, 85, 170"} className="h-10 rounded-lg border border-border bg-card px-2" />
+        </label>
+        <button type="button" disabled={!parseProductColorChannels(channels)} className="h-10 rounded-lg border border-border px-3 text-xs font-semibold disabled:opacity-50"
+          onClick={() => {
+            const hex = parseProductColorChannels(channels);
+            if (hex) { applyHex(hex); setChannels(""); }
+          }}>{ar ? "تطبيق" : "Apply"}</button>
+      </div>
+      {rgb ? <p className="text-xs text-muted-foreground" dir="ltr">RGB {rgb}</p> : null}
       <p className="text-xs leading-relaxed text-muted-foreground">
         {ar ? "اختر لوناً أو اكتب الاسم الرسمي كما يظهر على المنتج. الدرجات المعروضة تقريبية." : "Choose a color or enter the official product name. Swatches are approximate."}
       </p>

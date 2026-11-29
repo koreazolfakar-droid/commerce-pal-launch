@@ -14,8 +14,8 @@ test("native storefront normalizes case-duplicate variant option names", async (
     nativeStore,
     /canonicalOptionNames\(sortedVariants\.map\(\(variant\) => variant\.options\)\)/,
   );
-  assert.match(nativeStore, /optionEntries\(variant\.options, canonicalNames\)/);
-  assert.match(nativeStore, /selectedOptions: optionEntries\(variant\.options, canonicalNames\)/);
+  assert.match(nativeStore, /optionEntries\(optionsWithCondition\(variant\.options, details\.condition\), canonicalNames\)/);
+  assert.match(nativeStore, /selectedOptions: optionEntries\(optionsWithCondition\(variant\.options, details\.condition\), canonicalNames\)/);
 });
 
 test("product variant controls remain compact on mobile", async () => {

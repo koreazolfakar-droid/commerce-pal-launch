@@ -20,8 +20,8 @@ const [examples, presets] = await Promise.all([
   readPureModule("../src/lib/specificationPresets.ts"),
 ]);
 
-test("every specification field in ten starter categories has a concrete bilingual example", () => {
-  assert.equal(presets.SPECIFICATION_PRESETS.length, 10);
+test("every specification field in all starter categories has a concrete bilingual example", () => {
+  assert.equal(presets.SPECIFICATION_PRESETS.length, 12);
   for (const preset of presets.SPECIFICATION_PRESETS) {
     for (const section of preset.template.sections) {
       for (const field of section.fields) {

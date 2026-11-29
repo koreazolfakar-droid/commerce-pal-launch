@@ -24,7 +24,7 @@ const [categoryEditor, categoryForm, productEditor] = await Promise.all([
 ]);
 
 test("electronics templates are valid, localised, bounded and duplicate-key free", () => {
-  assert.equal(presets.SPECIFICATION_PRESETS.length, 10);
+  assert.equal(presets.SPECIFICATION_PRESETS.length, 12);
   for (const preset of presets.SPECIFICATION_PRESETS) {
     assert.equal(preset.template.sections.length > 0, true, preset.id);
     assert.equal(preset.template.sections.length <= 16, true, preset.id);
@@ -49,7 +49,8 @@ test("category matching is conservative and never guesses models from brand name
   assert.equal(presets.recommendSpecificationPreset("Gaming Consoles")?.id, "consoles");
   assert.equal(presets.recommendSpecificationPreset("Wall Charger")?.id, "chargers");
   assert.equal(presets.recommendSpecificationPreset("سماعات")?.id, "headphones");
-  assert.equal(presets.recommendSpecificationPreset("Phone accessories"), null);
+  assert.equal(presets.recommendSpecificationPreset("Phone accessories")?.id, "accessories");
+  assert.equal(presets.recommendSpecificationPreset("Gaming monitor")?.id, "monitors");
   assert.equal(presets.recommendSpecificationPreset("Samsung Galaxy S25 Ultra"), null);
   assert.equal(presets.recommendSpecificationPreset(""), null);
 });
