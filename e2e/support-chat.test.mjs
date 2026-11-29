@@ -1,0 +1,33 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import test from "node:test";
+
+const read = (path) => readFile(new URL("../" + path, import.meta.url), "utf8");
+test("support chat encrypts at rest and only exposes authorized RPCs", async () => {
+  const sql = await read("supabase/migrations/20261129140000_store_support_chat.sql");
+  assert.match(sql, /enable row level security/);
+  assert.match(sql, /revoke all on table public.store_support_messages from public, anon, authenticated/);
+  assert.match(sql, /body_ciphertext bytea not null/);
+  assert.doesNotMatch(sql, /body text not null/);
+  assert.match(sql, /vault.create_secret\(encode\(extensions.gen_random_bytes\(32\)/);
+  assert.match(sql, /extensions.pgp_sym_encrypt\(/);
+  assert.match(sql, /cipher-algo=aes256/);
+  assert.match(sql, /extensions.pgp_sym_decrypt\(/);
+  assert.match(sql, /revoke all on function private.store_support_key\(\) from public, anon, authenticated/);
+  assert.match(sql, /auth.uid\(\) is distinct from p_customer_id/);
+  assert.match(sql, /p_sender = 'support' and not private.is_dashboard_staff\(\)/);
+  assert.match(sql, /pg_advisory_xact_lock/);
+  assert.match(sql, /interval '24 hours'/);
+  assert.doesNotMatch(sql, /grant (insert|update|delete) on table public.store_support_messages/i);
+  for (const rpc of ["send_store_support_message", "read_store_support_messages", "list_store_support_inbox"]) {
+    assert.match(sql, new RegExp("create or replace function public\\." + rpc + "[\\s\\S]*?security invoker"));
+  }
+});
+test("storefront support is private and dashboard messages resolve to a live inbox", async () => {
+  const [layout, launcher, route, thread] = await Promise.all([read("src/components/StoreLayout.tsx"),read("src/components/support/SupportChatLauncher.tsx"),read("src/dashboard/config/routes.tsx"),read("src/components/support/SupportThread.tsx")]);
+  assert.match(layout, /<SupportChatLauncher/);
+  assert.match(launcher, /!user \?/);
+  assert.match(route, /id: "messages",[\s\S]*?page: supportMessagesPage/);
+  assert.match(thread, /refetchInterval: page === 0 \? 5000 : false/);
+  assert.doesNotMatch(thread, /dangerouslySetInnerHTML/);
+});

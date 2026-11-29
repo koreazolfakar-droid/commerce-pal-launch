@@ -172,6 +172,61 @@ try {
   await rpc(staff, "dashboard_inventory_summary");
   checked("real password + TOTP staff authentication and database authorization");
 
+  // Run real PostgREST requests against the isolated stack, never production.
+  const secondCustomer = createClient(api.href, status.ANON_KEY, options);
+  const otherBuyer = await user(secondCustomer, "support-other");
+  const unverified = createClient(api.href, status.ANON_KEY, options);
+  const unverifiedOperator = await user(unverified, "support-unverified-staff");
+  data(await admin.from("user_roles").upsert({
+    user_id: unverifiedOperator.id, role: "editor", mfa_required: true,
+    mfa_enrolled_at: new Date().toISOString(),
+  }, { onConflict: "user_id,role" }), "unverified support staff role");
+  const chatBody = prefix + " support question";
+  const message = (customerId, sender, body) => ({ p_customer_id: customerId, p_sender: sender, p_body: body });
+  const sendChat = (actor, customerId, sender, body) => actor.rpc("send_store_support_message", message(customerId, sender, body));
+  const readChat = (actor, customerId) => actor.rpc("read_store_support_messages", { p_customer_id: customerId });
+  data(await sendChat(customer, buyer.id, "customer", chatBody), "customer support message");
+  const ownMessages = data(await readChat(customer, buyer.id), "read own messages");
+  assert.equal(ownMessages.length, 1);
+  assert.equal(ownMessages[0].body, chatBody);
+  assert.ok((await readChat(secondCustomer, buyer.id)).error);
+  assert.ok((await readChat(unverified, buyer.id)).error);
+  assert.ok((await readChat(anonymous, buyer.id)).error);
+  const stored = data(await admin.from("store_support_messages").select("id,body_ciphertext,key_version").eq("customer_id", buyer.id).single(), "raw encrypted message");
+  assert.equal(stored.key_version, 1);
+  assert.ok(typeof stored.body_ciphertext === "string" && stored.body_ciphertext.startsWith("\\x"));
+  assert.ok(!Buffer.from(stored.body_ciphertext.slice(2), "hex").includes(Buffer.from(chatBody)));
+  assert.ok((await admin.from("store_support_messages").select("body")).error, "No plaintext body column may exist");
+  for (const attempt of [
+    sendChat(anonymous, buyer.id, "customer", "Anonymous"),
+    sendChat(secondCustomer, buyer.id, "customer", "Other customer"),
+    sendChat(customer, buyer.id, "support", "Impersonation"),
+    sendChat(unverified, buyer.id, "support", "Unverified staff"),
+    customer.from("store_support_messages").insert({customer_id: buyer.id, sender: "customer", body_ciphertext: stored.body_ciphertext, created_at: "2000-01-01T00:00:00Z"}),
+    sendChat(customer, buyer.id, "customer", "x".repeat(2001)),
+    customer.from("store_support_messages").update({body_ciphertext:stored.body_ciphertext}).eq("id", ownMessages[0].id),
+    customer.from("store_support_messages").delete().eq("id", ownMessages[0].id),
+    customer.from("store_support_messages").select("body_ciphertext"),
+    customer.rpc("list_store_support_inbox"),
+    unverified.rpc("list_store_support_inbox"),
+  ]) {
+    assert.ok((await attempt).error, "Unauthorized or malformed support request must fail");
+  }
+  const inbox = await rpc(staff, "list_store_support_inbox");
+  assert.ok(inbox.some((item) => item.customer_id === buyer.id && item.body === chatBody));
+  data(await sendChat(staff, buyer.id, "support", "Verified support reply"), "verified staff reply");
+  assert.equal(data(await readChat(customer, buyer.id), "customer receives reply").length, 2);
+  for (let i = 0; i < 8; i++) {
+    data(await sendChat(secondCustomer, otherBuyer.id, "customer", "Same text for encryption test"), "allowed rate-limited message");
+  }
+  const repeated = data(await admin.from("store_support_messages").select("body_ciphertext").eq("customer_id", otherBuyer.id), "randomized ciphertext");
+  assert.equal(new Set(repeated.map((item) => item.body_ciphertext)).size, 8);
+  assert.match((await sendChat(secondCustomer, otherBuyer.id, "customer", "Ninth message")).error?.message ?? "", /Too many messages/);
+  await secondCustomer.auth.signOut();
+  await unverified.auth.signOut();
+  checked("real encrypted support messaging: ciphertext at rest, randomized encryption, customer isolation, verified staff replies, no spoofing and rate limits");
+
+
   const product = await rpc(staff, "save_store_product_editor", base);
   const productId = product.id || product.product_id;
   assert.ok(productId, "Product editor returns its id");
@@ -452,6 +507,30 @@ try {
       );
   });
   page.on("dialog", (dialog) => dialog.accept());
+  const buyerSession = data(await customer.auth.getSession(), "customer browser session").session;
+  const chatContext = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  await chatContext.addInitScript(({ session: customerSession, key }) => {
+    sessionStorage.setItem(key, JSON.stringify(customerSession));
+    localStorage.setItem("space-cell-language", "en");
+  }, { session: buyerSession, key: "sb-localhost-auth-token" });
+  const chatPage = await chatContext.newPage();
+  chatPage.on("pageerror", (e) => pageErrors.push(e.message));
+  await chatPage.goto("http://localhost:5173/contact");
+  const launcher = chatPage.getByTestId("support-chat-launcher");
+  await launcher.click({ timeout: 60000 });
+  await chatPage.locator("#store-support-chat").waitFor({ timeout: 15000 });
+  assert.equal(await chatPage.locator("#store-support-chat").getByRole("button", { name: /^(Sign in|تسجيل الدخول)$/ }).count(), 0, "Isolated customer session must be restored before opening support");
+  await chatPage.getByTestId("support-message-input").fill(prefix + " mobile chat", { timeout: 30000 });
+  await chatPage.getByTestId("support-message-send").click();
+  await chatPage.getByText(prefix + " mobile chat", { exact: true }).waitFor({ timeout: 20000 });
+  await page.goto("http://localhost:5173/dashboard/messages");
+  await page.getByRole("button", { name: new RegExp(buyer.id.slice(0, 8)) }).click({ timeout: 60000 });
+  await page.getByTestId("support-message-input").fill(prefix + " browser reply");
+  await page.getByTestId("support-message-send").click();
+  await chatPage.getByText(prefix + " browser reply", { exact: true }).waitFor({ timeout: 20000 });
+  await chatContext.close();
+  checked("mobile storefront and staff dashboard exchange real chat messages with automatic refresh");
+
   await page.goto(`http://localhost:5173/dashboard/orders/${orderId}`);
   await page
     .getByRole("button", { name: "Confirm order", exact: true })
