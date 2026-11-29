@@ -701,6 +701,12 @@ try {
   await chatContext.close();
   checked("mobile storefront and staff dashboard exchange real chat messages with automatic refresh, closure, rating and chat-only moderation");
 
+  const pendingDeliveryAdditionId = randomUUID();
+  const beforeDelivery = await row("store_orders", orderId);
+  const deliveryAddition = (actor, action, extra = {}) => actor.rpc("support_order_additions", {p_customer_id:buyer.id,p_action:action,...extra});
+  const deliveryQuote = {p_id:pendingDeliveryAdditionId,p_order_id:orderId,p_variant_id:variantId,p_quantity:1,p_expected_price:100,p_expected_total:Number(beforeDelivery.total)};
+  assert.equal(data(await deliveryAddition(customer,"request",deliveryQuote),"pending addition before delivery").status,"pending");
+
   await page.goto(`http://localhost:5173/dashboard/orders/${orderId}`);
   await page
     .getByRole("button", { name: "Confirm order", exact: true })
@@ -724,6 +730,16 @@ try {
     true,
   );
   const current = await row("store_orders", orderId);
+  await page.getByTestId("dashboard-order-locked").waitFor({timeout:15000});
+  assert.equal(await page.getByRole("button",{name:"Save delivery",exact:true}).isDisabled(),true);
+  assert.ok(!data(await deliveryAddition(customer,"orders"),"eligible orders after delivery").some(o=>o.order_id===orderId));
+  const expiredAddition = data(await deliveryAddition(staff,"list"),"stale pending request after delivery").find(x=>x.id===pendingDeliveryAdditionId);
+  assert.equal(expiredAddition.status,"expired");
+  assert.equal(expiredAddition.order_status,"delivered");
+  assert.match((await deliveryAddition(staff,"approve",{p_id:pendingDeliveryAdditionId})).error?.message??"",/Order is locked/);
+  assert.match((await deliveryAddition(customer,"request",{...deliveryQuote,p_id:randomUUID()})).error?.message??"",/Order is locked/);
+  assert.equal(Number((await row("store_orders",orderId)).total),Number(beforeDelivery.total));
+  checked("delivered order locks additions and stale approval requests without changing totals");
   assert.ok(
     (
       await staff.rpc("update_store_order_status", {
