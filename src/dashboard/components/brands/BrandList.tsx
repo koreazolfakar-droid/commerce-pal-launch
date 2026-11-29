@@ -21,6 +21,7 @@ export default function BrandList({
   onMove,
   onBulkUpdate,
   onDropBrand,
+  filterKey = "",
 }: {
   brands: CatalogBrand[];
   selectedId: string;
@@ -37,20 +38,24 @@ export default function BrandList({
   onMove: (brandId: string, direction: -1 | 1) => void;
   onBulkUpdate?: (ids: string[], patch: BrandBulkPatch) => void;
   onDropBrand?: (sourceId: string, destinationId: string) => void;
+  filterKey?: string;
 }) {
   const { t, lang } = useLanguage();
   const [view, setView] = useState<"list" | "grid">("list");
   const listView = view === "list" && !reorderMode;
-  const [page, setPage] = useState(0);
+  const [pagination, setPagination] = useState({ key: filterKey, page: 0 });
+  const page = pagination.key === filterKey ? pagination.page : 0;
   const [pageSize, setPageSize] = useState(24);
-  const [checked, setChecked] = useState<string[]>([]);
+  const [selection, setSelection] = useState<{ key: string; ids: string[] }>({ key: filterKey, ids: [] });
+  const checked = selection.key === filterKey ? selection.ids : [];
+  const setChecked = (update: string[] | ((ids: string[]) => string[])) => setSelection((current) => ({ key: filterKey, ids: typeof update === "function" ? update(current.key === filterKey ? current.ids : []) : update }));
   const pageCount = Math.max(1, Math.ceil(brands.length / pageSize));
   const currentPage = Math.min(page, pageCount - 1);
   const visible = reorderMode ? brands : brands.slice(currentPage * pageSize, (currentPage + 1) * pageSize);
   const checkedIds = checked.filter((id) => visible.some((brand) => brand.id === id));
   const isArabic = lang === "ar";
-  const changePage = (next: number) => { setPage(next); setChecked([]); };
-  const bulk = (patch: BrandBulkPatch) => { if (checkedIds.length) onBulkUpdate?.(checkedIds, patch); };
+  const changePage = (next: number) => { setPagination({ key: filterKey, page: next }); setChecked([]); };
+  const bulk = (patch: BrandBulkPatch) => { if (checkedIds.length) { onBulkUpdate?.(checkedIds, patch); setChecked([]); } };
   return (
     <div className="space-y-3">
       {!reorderMode && (
@@ -149,7 +154,7 @@ export default function BrandList({
                     disabled={index === 0}
                     onClick={() => onMove(brand.id, -1)}
                     aria-label={"Move " + brand.name + " up"}
-                    className="grid size-9 place-items-center rounded-xl border border-slate-200 bg-white text-slate-500 transition hover:bg-slate-50 disabled:opacity-35"
+                    className="grid size-9 place-items-center rounded-xl border border-border bg-card text-muted-foreground transition hover:bg-muted disabled:opacity-35"
                   >
                     <ChevronUp className="size-3.5" />
                   </button>
@@ -158,7 +163,7 @@ export default function BrandList({
                     disabled={index === brands.length - 1}
                     onClick={() => onMove(brand.id, 1)}
                     aria-label={"Move " + brand.name + " down"}
-                    className="grid size-9 place-items-center rounded-xl border border-slate-200 bg-white text-slate-500 transition hover:bg-slate-50 disabled:opacity-35"
+                    className="grid size-9 place-items-center rounded-xl border border-border bg-card text-muted-foreground transition hover:bg-muted disabled:opacity-35"
                   >
                     <ChevronDown className="size-3.5" />
                   </button>
