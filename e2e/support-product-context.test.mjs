@@ -23,7 +23,7 @@ test("product selection stays inside chat, draft chips do not send, and both thr
   assert.match(thread, /support-catalog-toggle/);
   assert.match(thread, /sendSupportPurchasedInquiry\(customerId, purchasePrefix \+ draft, purchased\.item\.productId, purchased\.item\.variantId\)/);
   const picker = await read("src/components/support/SupportPurchasedPicker.tsx");
-  assert.match(picker, /loadMyOrders\(100\)/);
+  assert.match(picker, /loadMyOrders\(100, true\)/);
   assert.match(picker, /loadMyOrderItems\(order!\.orderId\)/);
   assert.match(picker, /\["support-my-order-items", viewerId, order\?\.orderId\]/);
   assert.match(picker, /onClick=\{\(\) => onSelect\(/);
@@ -42,4 +42,17 @@ test("product selection stays inside chat, draft chips do not send, and both thr
   assert.match(api, /p_product_id: product\.product_id, p_variant_id: product\.variant_id/);
   assert.match(api, /rpc\("send_store_support_message"/);
   assert.match(inbox, /support-current-product/);
+});
+
+test("support order selection is explicit and list loading avoids fetching all order details", async () => {
+  const [picker, api, edge] = await Promise.all(["src/components/support/SupportPurchasedPicker.tsx", "src/lib/customerAccount.ts", "supabase/functions/customer-orders/index.ts"].map(read));
+  assert.match(picker, /orders\.find\(candidate => candidate\.orderId === chosenOrder\);/);
+  assert.doesNotMatch(picker, /\?\? orders\[0\]/);
+  assert.doesNotMatch(picker, /order\.status !== "cancelled"/);
+  assert.match(picker, /support-order-choice/);
+  assert.match(picker, /Change order/);
+  assert.match(api, /summary_only: true/);
+  assert.match(edge, /const summaryOnly = body\.summary_only === true/);
+  assert.ok(edge.indexOf("if (summaryOnly) return json") < edge.indexOf("const historyByOrder"));
+  assert.match(edge, /\.eq\("customer_user_id", user\.id\)/);
 });
