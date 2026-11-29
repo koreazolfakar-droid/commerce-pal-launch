@@ -225,7 +225,7 @@ try {
   // The section rail scrolls within its own container, never the document.
   for (const width of [360, 390, 768, 1024, 1280, 1440]) {
     await page.setViewportSize({ width, height: 900 });
-    await page.getByLabel("Title", { exact: true }).waitFor();
+    await page.locator('.dashboard-product-editor [data-product-field="title"]').waitFor();
     const measured = await page.evaluate(() => ({
       viewport: document.documentElement.clientWidth,
       document: document.documentElement.scrollWidth,
