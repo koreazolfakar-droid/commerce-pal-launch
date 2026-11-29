@@ -92,6 +92,12 @@ export async function removeDashboardBrandImage(url: string) {
   const objectPath = brandStoragePathFromUrl(url);
   if (!objectPath) return;
   await requireDashboardStaff();
+  // Duplicated or merged brands may share an image URL. Fail closed on uncertain references.
+  const [logos, covers] = await Promise.all([
+    supabase.from("cms_brands").select("id").eq("logo_url", url).limit(1),
+    supabase.from("cms_brands").select("id").eq("cover_image_url", url).limit(1),
+  ]);
+  if (logos.error || covers.error || logos.data?.length || covers.data?.length) return;
   const { error } = await supabase.storage.from(BRAND_MEDIA_BUCKET).remove([objectPath]);
   throwIfError(error, "Removing unused brand image failed");
 }
