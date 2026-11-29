@@ -141,10 +141,40 @@ test("media remains quarantined until scanner approval and account-bound publica
   assert.doesNotMatch(sql,/grant execute on function public\.finish_support_media_scan\(uuid,boolean\) to authenticated/);
   assert.match(sql,/m\.actor_id=auth\.uid\(\) and m\.sender=p_sender for update/);
   assert.match(sql,/m\.message_id=p_message_id and m\.state='approved'/);
-  assert.match(composer,/if\(!ready\.data\)return null/);
+  assert.match(composer,/if\(!ready\.data\)return <div/);
+  assert.match(composer,/Photo sharing is currently unavailable/);
   assert.match(composer,/queued\.data!=="approved"/);
   assert.match(composer,/getTracks\(\)\.forEach\(track=>track\.stop\(\)\)/);
   assert.match(viewer,/URL\.revokeObjectURL/);
   assert.match(worker,/showNotification\("Space Call"/);
   assert.doesNotMatch(worker,/event\.data\.text\(/);
+});
+
+test("catalog search uses the same visual product row for customer, staff and recommendations", async () => {
+  const [thread, card] = await Promise.all([read("src/components/support/SupportThread.tsx"),read("src/components/support/SupportProductCard.tsx")]);
+  assert.equal((thread.match(/<SupportSearchResult product=\{candidate\} ar=\{ar\}\/>/g)||[]).length,3);
+  assert.match(card,/export function SupportSearchResult/);
+  assert.match(card,/ProductImage url=\{product\.image\} alt="" size=\{96\} sizes="48px"/);
+  assert.match(card,/product\.available/);
+  assert.match(card,/line-clamp-2/);
+  assert.match(thread,/staleTime: 45_000, gcTime: 120_000/);
+  assert.match(thread,/const exact = titles\.some/);
+  assert.match(thread,/display\.folded && <details/);
+  assert.match(thread,/expandedMessages\.has\(message\.id\) && <p/);
+  assert.match(thread,/onToggle=\{event => \{ const open = event\.currentTarget\.open/);
+});
+test("photo picker preserves server quarantine and scanner freshness", async () => {
+  const [composer, sql, scanner] = await Promise.all([read("src/components/support/SupportMediaComposer.tsx"),read("docs/support-media-migration-candidate.sql"),read("scripts/support-media-scanner.mjs")]);
+  assert.match(composer,/accept="image\/jpeg,image\/png,image\/webp"/);
+  assert.match(composer,/1600 \/ Math\.max\(bitmap\.width, bitmap\.height\)/);
+  assert.match(composer,/bitmap\.close\(\)/);
+  assert.match(composer,/validateSupportAttachment\(file\)/);
+  assert.match(sql,/scanner_heartbeat_at >= now\(\) - interval '5 minutes'/);
+  assert.match(sql,/grant execute on function public\.list_pending_support_media\(\) to service_role/);
+  assert.doesNotMatch(sql,/grant execute on function public\.list_pending_support_media\(\) to authenticated/);
+  assert.match(scanner,/--fail-if-cvd-older-than=2/);
+  assert.match(scanner,/--alert-exceeds-max=yes/);
+  assert.match(scanner,/shell: false/);
+  assert.match(scanner,/const approved = await scan\(bytes\)/);
+  assert.match(scanner,/p_clean: approved/);
 });
