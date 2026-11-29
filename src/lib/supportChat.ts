@@ -1,6 +1,29 @@
 import { looseSupabase } from "@/integrations/supabase/looseClient";
+import type { StoreProduct } from "@/lib/storeTypes";
 
-export type SupportMessage = { id: string; customer_id: string; sender: "customer" | "support"; body: string; created_at: string };
+export type SupportProductContext = {
+  product_id: string; variant_id: string | null; handle: string; title: string; title_ar?: string | null;
+  image?: string | null; price: number; compare_at?: number | null; currency: string; variant?: string | null;
+  options: Record<string, unknown>; available: boolean; brand?: string | null; category?: string | null;
+};
+export type SupportVariant = StoreProduct["node"]["variants"]["edges"][number]["node"];
+export function supportProductPreview(product: StoreProduct, variant?: SupportVariant): SupportProductContext {
+  const node = product.node;
+  return {
+    product_id: node.id, variant_id: variant?.id ?? null, handle: node.handle, title: node.title,
+    title_ar: node.titleAr, image: variant?.image?.url ?? node.images.edges[0]?.node.url,
+    price: Number(variant?.price.amount ?? node.priceRange.minVariantPrice.amount),
+    compare_at: variant?.compareAtPrice ? Number(variant.compareAtPrice.amount) : null,
+    currency: variant?.price.currencyCode ?? node.priceRange.minVariantPrice.currencyCode,
+    variant: variant?.title, options: Object.fromEntries((variant?.selectedOptions ?? []).map(o => [o.name, o.value])),
+    available: variant?.availableForSale ?? Boolean(node.availableForSale), brand: node.vendor, category: node.categoryName,
+  };
+}
+export function supportProductPath(handle: string) { return "/product/" + encodeURIComponent(handle); }
+export function supportProductTitle(product: SupportProductContext, ar: boolean) { return (ar && product.title_ar) || product.title; }
+
+
+export type SupportMessage = { id: string; customer_id: string; sender: "customer" | "support"; body: string; created_at: string; product_context?: SupportProductContext | null };
 export type SupportConversation = Omit<SupportMessage, "id">;
 export const SUPPORT_PAGE_SIZE = 50;
 export const SUPPORT_MAX_LENGTH = 2000;
@@ -11,15 +34,17 @@ export const SUPPORT_ERROR_REFRESH_MS = 10000;
 
 export async function loadSupportMessages(customerId: string, page = 0): Promise<SupportMessage[]> {
   const offset = Math.max(0, Math.floor(page)) * SUPPORT_PAGE_SIZE;
-  const { data, error } = await looseSupabase.rpc("read_store_support_messages", { p_customer_id: customerId, p_offset: offset });
+  const { data, error } = await looseSupabase.rpc("read_store_support_messages_v2", { p_customer_id: customerId, p_offset: offset });
   if (error) throw new Error(error.message);
   return ((data ?? []) as SupportMessage[]).reverse();
 }
 
-export async function sendSupportMessage(customerId: string, sender: SupportMessage["sender"], message: string): Promise<void> {
+export async function sendSupportMessage(customerId: string, sender: SupportMessage["sender"], message: string, product?: SupportProductContext | null): Promise<void> {
   const body = message.trim();
   if (!body || body.length > SUPPORT_MAX_LENGTH) throw new Error("Invalid message length.");
-  const { error } = await looseSupabase.rpc("send_store_support_message", { p_customer_id: customerId, p_sender: sender, p_body: body });
+  const { error } = product
+    ? await looseSupabase.rpc("send_store_support_product", { p_customer_id: customerId, p_sender: sender, p_body: body, p_product_id: product.product_id, p_variant_id: product.variant_id })
+    : await looseSupabase.rpc("send_store_support_message", { p_customer_id: customerId, p_sender: sender, p_body: body });
   if (error) throw new Error(error.message);
 }
 
@@ -36,4 +61,12 @@ export async function loadSupportCustomerProfiles(ids: string[]): Promise<Suppor
   const { data, error } = await looseSupabase.rpc("support_customer_profiles", { p_customer_ids: [...new Set(ids)].slice(0, 50) });
   if (error) throw new Error(error.message);
   return (data ?? []) as SupportCustomerProfile[];
+}
+
+/** Staff-only, account-bound order status sharing. The server writes the message. */
+export async function sendSupportOrderStatus(customerId: string, orderNumber: string, ar: boolean): Promise<void> {
+  const number = orderNumber.trim();
+  if (!/^\d{5}-\d{5}$/.test(number)) throw new Error("Invalid order number.");
+  const { error } = await looseSupabase.rpc("send_store_support_order_status", { p_customer_id: customerId, p_order_number: number, p_ar: ar });
+  if (error) throw new Error(error.message);
 }

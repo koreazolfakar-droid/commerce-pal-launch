@@ -231,8 +231,6 @@ try {
   const repeated = data(await admin.from("store_support_messages").select("body_ciphertext").eq("customer_id", otherBuyer.id), "randomized ciphertext");
   assert.equal(new Set(repeated.map((item) => item.body_ciphertext)).size, 8);
   assert.match((await sendChat(secondCustomer, otherBuyer.id, "customer", "Ninth message")).error?.message ?? "", /Too many messages/);
-  await secondCustomer.auth.signOut();
-  await unverified.auth.signOut();
   checked("real encrypted support messaging: ciphertext at rest, randomized encryption, customer isolation, verified staff replies, no spoofing and rate limits");
 
 
@@ -244,6 +242,37 @@ try {
     "primary variant",
   );
   const variantId = variants[0].id;
+  // Product messages exercise the actual isolated database and both authorization paths.
+  const productMessage = { ...message(buyer.id, "customer", prefix + " product inquiry"), p_product_id: productId, p_variant_id: variantId };
+  const sendProduct = (actor, params = productMessage) => actor.rpc("send_store_support_product", params);
+  const readProduct = (actor, id = buyer.id) => actor.rpc("read_store_support_messages_v2", { p_customer_id: id });
+  data(await sendProduct(customer), "send product inquiry");
+  const productThread = data(await readProduct(customer), "read typed product inquiry");
+  const inquiry = productThread.find(item => item.body === productMessage.p_body);
+  assert.equal(inquiry.product_context.product_id, productId);
+  assert.equal(inquiry.product_context.variant_id, variantId);
+  assert.equal(Number(inquiry.product_context.price), Number(variants[0].price));
+  assert.equal(inquiry.product_context.title, base.p_title);
+  assert.equal(productThread.find(item => item.body === chatBody).product_context, null, "old text stays readable");
+  const staffProductThread = data(await readProduct(staff), "staff product context");
+  assert.deepEqual(staffProductThread.find(item => item.id === inquiry.id).product_context, inquiry.product_context);
+  const encryptedContext = data(await admin.from("store_support_messages").select("context_ciphertext").eq("id", inquiry.id).single(), "encrypted product snapshot");
+  assert.ok(encryptedContext.context_ciphertext.startsWith("\\x"));
+  assert.ok(!Buffer.from(encryptedContext.context_ciphertext.slice(2), "hex").includes(Buffer.from(productId)));
+  for (const actor of [secondCustomer, anonymous, unverified]) {
+    assert.ok((await readProduct(actor)).error, "other user cannot read encrypted context");
+    assert.ok((await sendProduct(actor)).error, "other user cannot create a product inquiry in this thread");
+  }
+  assert.ok((await sendProduct(customer, { ...productMessage, p_sender: "support" })).error);
+  assert.ok((await sendProduct(customer, { ...productMessage, p_variant_id: "00000000-0000-0000-0000-000000000000" })).error);
+  assert.ok((await sendProduct(customer, { ...productMessage, p_product_id: "00000000-0000-0000-0000-000000000000" })).error);
+  assert.ok((await customer.from("store_support_messages").select("context_ciphertext")).error);
+  assert.match((await sendProduct(secondCustomer, { ...productMessage, p_customer_id: otherBuyer.id })).error?.message ?? "", /Too many messages/);
+  data(await sendProduct(staff, { ...productMessage, p_sender: "support", p_body: prefix + " staff product card" }), "verified staff product card");
+  await secondCustomer.auth.signOut();
+  await unverified.auth.signOut();
+  checked("product context: real encryption, authoritative variant and price, customer/staff isolation, shared rate limits, legacy messages");
+
   const stock = async () => {
     const variant = await row("store_product_variants", variantId),
       summary = await row("store_products", productId);
@@ -454,6 +483,14 @@ try {
   const orderId = created.body.order.order_id;
   assert.match(created.body.order.public_order_number, /^\d{5}-\d{5}$/);
   assert.equal((await row("store_orders", orderId)).customer_user_id, buyer.id);
+  const shareStatus = { p_customer_id: buyer.id, p_order_number: created.body.order.public_order_number, p_ar: false };
+  for (const actor of [customer, anonymous]) {
+    assert.ok((await actor.rpc("send_store_support_order_status", shareStatus)).error, "Only staff can share order status");
+  }
+  assert.ok((await staff.rpc("send_store_support_order_status", { ...shareStatus, p_order_number: historical.public_order_number })).error, "Historical guest order cannot be shared with buyer");
+  data(await staff.rpc("send_store_support_order_status", shareStatus), "share owned order status");
+  assert.ok(data(await readProduct(customer), "read shared order status").some(item => item.body === "Order status " + shareStatus.p_order_number + ": New"));
+  checked("account-bound order status sharing rejects non-staff and guest orders");
   assert.equal(await stock(), 20, "New orders reserve stock only when staff confirms");
   const otherOwner = await admin.rpc("create_store_order_for_customer_internal", {
     payload,
@@ -557,6 +594,39 @@ try {
   await chatPage.getByRole("button", { name: "Close chat", exact: true }).click();
   await chatPage.locator("#store-support-chat").waitFor({ state: "detached" });
   await launcher.waitFor({ state: "visible" });
+  const publicFixture = data(await anonymous.from("store_products").select("id,title,handle").eq("handle", handle).single(), "local public product fixture");
+  assert.equal(publicFixture.id, productId);
+  const productPageResponse = await chatPage.goto("http://localhost:5173/product/" + encodeURIComponent(handle));
+  assert.equal(productPageResponse?.status(), 200, "Local product detail SSR must resolve the isolated catalog fixture");
+  await chatPage.getByRole("heading", { name: publicFixture.title, exact: true }).first().waitFor({ timeout: 30000 });
+  // The product CTA is disabled until the shared chat state is hydrated.
+  const productAsk = chatPage.getByRole("button", { name: "Ask about this product", exact: true });
+  await productAsk.click({ timeout: 30000 });
+  const dialog = chatPage.locator("#store-support-chat[open]");
+  const attached = dialog.getByTestId("support-product-draft");
+  try {
+    await dialog.waitFor({ timeout: 15000 });
+    await attached.waitFor({ timeout: 15000 });
+  } catch (error) {
+    console.error("Product inquiry UI diagnostic", {
+      url: chatPage.url(),
+      dialogOpen: await dialog.count(),
+      signInRequired: await dialog.getByRole("button", { name: /^(Sign in|تسجيل الدخول)$/ }).count(),
+      pageErrors: pageErrors.slice(-5),
+      draftCount: await chatPage.getByTestId("support-product-draft").count(),
+    });
+    throw error;
+  }
+  await attached.getByRole("button", { name: "Is it available?", exact: true }).click();
+  assert.equal(await chatPage.getByTestId("support-message-input").inputValue(), "Is it available?");
+  await chatPage.getByTestId("support-message-input").fill(prefix + " browser product inquiry");
+  await chatPage.getByTestId("support-message-send").click();
+  await chatPage.getByRole("log").getByText(prefix + " browser product inquiry", { exact: true }).waitFor({ timeout: 20000 });
+  await page.getByRole("log").getByText(prefix + " browser product inquiry", { exact: true }).waitFor({ timeout: 20000 });
+  await page.getByTestId("support-current-product").getByTestId("support-product-card").first().waitFor({ timeout: 15000 });
+  const typedBrowserInquiry = data(await readProduct(customer), "browser product context").find(item => item.body === prefix + " browser product inquiry");
+  assert.equal(typedBrowserInquiry.product_context.product_id, productId);
+  assert.equal(typedBrowserInquiry.product_context.variant_id, variantId);
   await chatContext.close();
   checked("mobile storefront and staff dashboard exchange real chat messages with automatic refresh");
 
