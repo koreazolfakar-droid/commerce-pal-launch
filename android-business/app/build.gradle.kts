@@ -10,8 +10,8 @@ android {
         applicationId = "store.spacecallapp.business"
         minSdk = 26
         targetSdk = 35
-        versionCode = 3
-        versionName = "0.2.1-native"
+        versionCode = 4
+        versionName = "0.3.0-shared-messages"
     }
     buildFeatures { compose = true }
     compileOptions {

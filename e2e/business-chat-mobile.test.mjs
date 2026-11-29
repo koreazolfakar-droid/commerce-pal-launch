@@ -42,3 +42,19 @@ test("experimental token approval remains unreachable until a reviewed rollout",
   assert.match(page, /if \(!BUSINESS_PAIRING_ENABLED\) return/);
   assert.match(page, /if \(!BUSINESS_PAIRING_ENABLED \|\| !request/);
 });
+
+test("standalone Android app reuses staff Messages behind verified origin", () => {
+  const page = read("src/dashboard/pages/BusinessChatPage.tsx");
+  assert.match(page, /import SupportMessagesPage from/);
+  assert.match(page, /<SupportMessagesPage\s*\/>/);
+  const app = read("src/dashboard/App.tsx");
+  assert.match(app, /data-business-standalone="true"/);
+  assert.match(app, /getDashboardMfaStatus/);
+  const launcher = read("android-business/app/src/main/java/store/spacecallapp/business/BusinessLauncherActivity.kt");
+  assert.match(launcher, /RELATION_HANDLE_ALL_URLS/);
+  assert.match(launcher, /TrustedWebActivityIntentBuilder\(messages\)/);
+  assert.match(launcher, /if \(!result\)/);
+  const manifest = read("android-business/app/src/main/AndroidManifest.xml");
+  assert.match(manifest, /\.BusinessLauncherActivity/);
+  assert.match(manifest, /\.MainActivity" android:exported="false"/);
+});
