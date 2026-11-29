@@ -178,6 +178,7 @@ function DashboardLayout() {
     <div
       className="dashboard-theme-scope min-h-screen min-h-[100dvh] overflow-x-clip bg-background text-foreground"
       data-sidebar-collapsed={sidebarCollapsed ? "true" : undefined}
+      data-messages-route={route === "/dashboard/messages" ? "true" : undefined}
     >
       <a href="#dashboard-main" className="dashboard-skip-link">
         {t("Skip to content")}
@@ -199,7 +200,7 @@ function DashboardLayout() {
           tabIndex={-1}
           className="dashboard-main mx-auto min-w-0 max-w-[1520px] p-3 pb-24 sm:p-6 sm:pb-24 lg:p-9"
         >
-          <DashboardSectionLinks />
+          {route !== "/dashboard/messages" && <DashboardSectionLinks />}
           <DashboardErrorBoundary key={route}>
             <Suspense fallback={<DashboardRouteFallback />}>{content}</Suspense>
           </DashboardErrorBoundary>
