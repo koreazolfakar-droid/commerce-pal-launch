@@ -660,18 +660,8 @@ const routes: DashboardRouteDefinition[] = [
       order: 2,
     },
   }),
-  staticRoute({
-    id: "business-connect",
-    path: "/dashboard/business-connect",
-    page: businessConnectPage,
-    meta: { eyebrow: "Business / Security", title: "Connect Space Call Business", description: "Approve a native app session." },
-  }),
-  staticRoute({
-    id: "business-chat",
-    path: "/dashboard/business-chat",
-    page: businessChatPage,
-    meta: { eyebrow: "Business / Support", title: "Business Chat", description: "Mobile customer support." },
-  }),
+  staticRoute({ id: "business-chat", path: "/dashboard/business-chat", page: businessChatPage }),
+  staticRoute({ id: "business-connect", path: "/dashboard/business-connect", page: businessConnectPage }),
   staticRoute({
     id: "messages",
     path: "/dashboard/messages",

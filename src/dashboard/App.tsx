@@ -45,9 +45,9 @@ function DashboardGate() {
   const expireDashboardSession = useCallback(async () => {
     if (expiringSession.current) return;
     expiringSession.current = true;
-    rememberBusinessDestination();
     await signOutDashboard().catch(() => undefined);
     toast.info("Dashboard session expired after 30 minutes of inactivity.");
+    rememberBusinessDestination();
     navigate("/dashboard/login");
   }, [navigate]);
 
@@ -63,14 +63,14 @@ function DashboardGate() {
           return;
         }
 
-        rememberBusinessDestination();
         setState("denied");
+        rememberBusinessDestination();
         navigate(status ? "/dashboard/login?mode=mfa" : "/dashboard/login");
       })
       .catch(() => {
         if (!cancelled) {
-          rememberBusinessDestination();
           setState("denied");
+          rememberBusinessDestination();
           navigate("/dashboard/login");
         }
       });
@@ -84,8 +84,8 @@ function DashboardGate() {
     if (state !== "ready") return;
 
     const redirectForStatus = (status: Awaited<ReturnType<typeof getDashboardMfaStatus>>) => {
-      rememberBusinessDestination();
       setState("denied");
+      rememberBusinessDestination();
       navigate(status ? "/dashboard/login?mode=mfa" : "/dashboard/login");
     };
 
@@ -179,17 +179,52 @@ function DashboardLayout() {
   }, []);
   const route = location.replace(/\/$/, "") || "/dashboard";
   const content = resolveDashboardRoute(route);
+  const workspaceRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (route !== "/dashboard/messages" && route !== BUSINESS_CHAT_PATH) return;
+    const workspace = workspaceRef.current;
+    if (!workspace) return;
+    const viewport = window.visualViewport;
+    let frame = 0;
+    const sync = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const unzoomed = !viewport || Math.abs(viewport.scale - 1) < 0.01;
+        workspace.style.setProperty("--support-viewport-height", (unzoomed && viewport ? viewport.height : window.innerHeight) + "px");
+        workspace.style.setProperty("--support-viewport-top", (unzoomed ? viewport?.offsetTop ?? 0 : 0) + "px");
+      });
+    };
+    sync();
+    viewport?.addEventListener("resize", sync);
+    viewport?.addEventListener("scroll", sync);
+    window.addEventListener("resize", sync);
+    return () => {
+      cancelAnimationFrame(frame);
+      viewport?.removeEventListener("resize", sync);
+      viewport?.removeEventListener("scroll", sync);
+      window.removeEventListener("resize", sync);
+      workspace.style.removeProperty("--support-viewport-height");
+      workspace.style.removeProperty("--support-viewport-top");
+    };
+  }, [route]);
   if (route === BUSINESS_CHAT_PATH || route === BUSINESS_CONNECT_PATH) return (
-    <div className="dashboard-theme-scope bg-background text-foreground">
-      <DashboardErrorBoundary key={route}>
-        <Suspense fallback={<DashboardRouteFallback />}>{content}</Suspense>
-      </DashboardErrorBoundary>
+    <div ref={workspaceRef} data-messages-route={route === BUSINESS_CHAT_PATH ? "true" : undefined}
+      data-business-standalone="true" className="dashboard-theme-scope min-h-[100dvh] bg-background text-foreground">
+      <div className="dashboard-desktop-content !ms-0 min-w-0">
+        <main id="dashboard-main" className="dashboard-main !max-w-none !p-0">
+          <DashboardErrorBoundary key={route}>
+            <Suspense fallback={<DashboardRouteFallback />}>{content}</Suspense>
+          </DashboardErrorBoundary>
+        </main>
+      </div>
     </div>
   );
   return (
     <div
+      ref={workspaceRef}
       className="dashboard-theme-scope min-h-screen min-h-[100dvh] overflow-x-clip bg-background text-foreground"
       data-sidebar-collapsed={sidebarCollapsed ? "true" : undefined}
+      data-messages-route={route === "/dashboard/messages" ? "true" : undefined}
     >
       <a href="#dashboard-main" className="dashboard-skip-link">
         {t("Skip to content")}
@@ -211,7 +246,7 @@ function DashboardLayout() {
           tabIndex={-1}
           className="dashboard-main mx-auto min-w-0 max-w-[1520px] p-3 pb-24 sm:p-6 sm:pb-24 lg:p-9"
         >
-          <DashboardSectionLinks />
+          {route !== "/dashboard/messages" && <DashboardSectionLinks />}
           <DashboardErrorBoundary key={route}>
             <Suspense fallback={<DashboardRouteFallback />}>{content}</Suspense>
           </DashboardErrorBoundary>

@@ -1,10 +1,30 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Mic, Paperclip, Square, X } from "lucide-react";
+import { ImagePlus, Mic, Paperclip, Square, X } from "lucide-react";
 import { looseSupabase } from "@/integrations/supabase/looseClient";
 import { SUPPORT_ATTACHMENT_ACCEPT, SUPPORT_VOICE_MAX_MS, supportAttachmentKind, supportVoiceMimeType, validateSupportAttachment } from "@/lib/supportAttachments";
 import type { SupportMessage } from "@/lib/supportChat";
 
+// Bandwidth optimization only; the server must still validate and scan the upload.
+async function optimizePhoto(file: File): Promise<File> {
+  if (!/^image\/(jpeg|png|webp)$/.test(file.type) || file.size > 12 * 1024 * 1024 || typeof createImageBitmap !== "function") return file;
+  const bitmap = await createImageBitmap(file);
+  try {
+    if (bitmap.width * bitmap.height > 24_000_000) throw new Error("Image dimensions too large");
+    const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
+    if (scale === 1 && file.size <= 768 * 1024) return file;
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    const context = canvas.getContext("2d");
+    if (!context) return file;
+    context.fillStyle = "#fff";
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, "image/jpeg", 0.84));
+    return blob && blob.type === "image/jpeg" && blob.size > 0 && blob.size < file.size ? new File([blob], "support-photo.jpg", { type: "image/jpeg" }) : file;
+  } finally { bitmap.close(); }
+}
 function toBase64(file: Blob): Promise<string> {
   return new Promise((resolve,reject) => {
     const reader = new FileReader();
@@ -13,7 +33,7 @@ function toBase64(file: Blob): Promise<string> {
     reader.readAsDataURL(file);
   });
 }
-export function SupportMediaComposer({customerId, viewerId, sender, ar, disabled}: {customerId:string; viewerId:string; sender:SupportMessage["sender"]; ar:boolean; disabled:boolean}) {
+export function SupportMediaComposer({customerId, viewerId, sender, ar, disabled, actionsOpen = true}: {customerId:string; viewerId:string; sender:SupportMessage["sender"]; ar:boolean; disabled:boolean; actionsOpen?:boolean}) {
   const queryClient = useQueryClient();
   const [queuedId,setQueuedId] = useState("");
   const queued = useQuery({
@@ -31,6 +51,9 @@ export function SupportMediaComposer({customerId, viewerId, sender, ar, disabled
   const [working,setWorking] = useState(false);
   const [notice,setNotice] = useState("");
   const input = useRef<HTMLInputElement>(null);
+  const photoInput = useRef<HTMLInputElement>(null);
+  const [preparing,setPreparing] = useState(false);
+  const [unavailableOpen,setUnavailableOpen] = useState(false);
   const recorder = useRef<MediaRecorder|null>(null);
   const stream = useRef<MediaStream|null>(null);
   const timer = useRef<number|undefined>(undefined);
@@ -58,6 +81,16 @@ export function SupportMediaComposer({customerId, viewerId, sender, ar, disabled
     const invalid=validateSupportAttachment(value);
     if(invalid){setNotice(ar?"ملف غير صالح أو أكبر من 5MB.":"Unsupported, empty or larger than 5MB.");return;}
     setFile(value);setNotice("");
+  }
+  async function selectPhoto(value: File | null) {
+    if (!value || busy.current || disabled || !ready.data || queuedId) return;
+    if (!/^image\/(jpeg|png|webp)$/.test(value.type) || value.size <= 0 || value.size > 12 * 1024 * 1024) {
+      setNotice(ar ? "اختر صورة JPG أو PNG أو WebP حتى 12MB." : "Choose a JPG, PNG or WebP image up to 12MB."); return;
+    }
+    busy.current=true;setPreparing(true);setNotice("");
+    try { const photo = await optimizePhoto(value); if(alive.current) selectFile(photo); }
+    catch { if(alive.current) setNotice(ar ? "تعذرت معالجة الصورة. اختر صورة أخرى." : "Could not prepare the image. Choose another photo."); }
+    finally { busy.current=false; if(alive.current)setPreparing(false); }
   }
   async function startRecording() {
     const mime=supportVoiceMimeType();
@@ -98,15 +131,21 @@ export function SupportMediaComposer({customerId, viewerId, sender, ar, disabled
     }catch{if(alive.current)setNotice(ar?"تعذر إرسال المرفق.":"Could not send attachment.");}
     finally{busy.current=false;if(alive.current)setWorking(false);}
   }
-  if(!ready.data)return null;
+  if(!ready.data)return actionsOpen ? <div className="flex items-center gap-2">
+    <button type="button" aria-expanded={unavailableOpen} onClick={()=>setUnavailableOpen(value=>!value)} className="flex min-h-9 items-center gap-1.5 rounded-full border border-border px-2.5 text-xs text-muted-foreground"><ImagePlus className="size-4" aria-hidden="true"/>{ar?"إرسال صورة":"Send photo"}</button>
+    {unavailableOpen&&<p role="status" className="text-xs text-muted-foreground">{ready.isPending?(ar?"جارٍ التحقق من توفر المرفقات…":"Checking attachment availability…"):(ar?"إرسال الصور غير متاح حالياً.":"Photo sharing is currently unavailable.")}</p>}
+  </div> : null;
   const kind=file?supportAttachmentKind(file.type):null;
+  if (!actionsOpen && !file && !queuedId && !notice && !recording && !working && !preparing) return null;
   return <div className="space-y-2">
-    <div className="flex items-center gap-2">
+    <div className={(actionsOpen || recording || working || preparing) ? "flex flex-wrap items-center gap-1.5" : "hidden"}>
+      <input ref={photoInput} type="file" hidden accept="image/jpeg,image/png,image/webp" onChange={event=>{void selectPhoto(event.target.files?.[0]??null);event.target.value="";}}/>
+      <button type="button" data-testid="support-photo-picker" disabled={disabled||working||preparing||recording||Boolean(queuedId)} onClick={()=>photoInput.current?.click()} className="flex min-h-10 items-center gap-1.5 rounded-full bg-primary/10 px-3 text-xs font-semibold text-primary disabled:opacity-50"><ImagePlus className="size-4" aria-hidden="true"/>{preparing?(ar?"تحضير الصورة…":"Preparing…"):(ar?"صورة":"Photo")}</button>
       <input ref={input} type="file" hidden accept={SUPPORT_ATTACHMENT_ACCEPT} onChange={event=>{selectFile(event.target.files?.[0]??null);event.target.value="";}}/>
-      <button type="button" disabled={disabled||working||recording||Boolean(queuedId)} onClick={()=>input.current?.click()} className="flex min-h-10 items-center gap-1.5 rounded-lg border border-border px-2 text-xs"><Paperclip className="size-4"/>{ar?"مرفق":"Attachment"}</button>
-      <button type="button" disabled={disabled||working||Boolean(queuedId)} onClick={()=>recording?stopRecording():void startRecording()} className="flex min-h-10 items-center gap-1.5 rounded-lg border border-border px-2 text-xs">{recording?<Square className="size-4"/>:<Mic className="size-4"/>}{recording?(ar?"إيقاف":"Stop"):(ar?"تسجيل صوت":"Voice note")}</button>
+      <button type="button" disabled={disabled||working||preparing||recording||Boolean(queuedId)} onClick={()=>input.current?.click()} className="flex min-h-10 items-center gap-1.5 rounded-lg border border-border px-2 text-xs"><Paperclip className="size-4"/>{ar?"مرفق":"Attachment"}</button>
+      <button type="button" disabled={disabled||working||preparing||Boolean(queuedId)} onClick={()=>recording?stopRecording():void startRecording()} className="flex min-h-10 items-center gap-1.5 rounded-lg border border-border px-2 text-xs">{recording?<Square className="size-4"/>:<Mic className="size-4"/>}{recording?(ar?"إيقاف":"Stop"):(ar?"تسجيل صوت":"Voice note")}</button>
     </div>
-    {file&&<div className="space-y-2 rounded-xl border border-border p-2"><div className="flex items-center justify-between gap-2"><p className="text-xs text-muted-foreground">{(file.size/1024).toFixed(0)} KB · {file.type}</p><button type="button" disabled={working} aria-label={ar?"إزالة المرفق":"Remove attachment"} onClick={()=>setFile(null)} className="grid size-9 place-items-center rounded-lg"><X className="size-4"/></button></div>{preview&&kind==="image"&&<img src={preview} alt={ar?"معاينة المرفق":"Attachment preview"} className="max-h-28 rounded-lg object-contain"/>}{preview&&kind==="voice"&&<audio controls src={preview} className="max-w-full"/>}<button type="button" disabled={disabled||working||recording} onClick={()=>void upload()} className="min-h-10 rounded-lg bg-primary px-3 text-xs text-primary-foreground disabled:opacity-50">{ar?"رفع للفحص":"Upload for scanning"}</button></div>}
+    {file&&<div className="space-y-2 rounded-xl border border-border p-2"><div className="flex items-center justify-between gap-2"><p className="text-xs text-muted-foreground">{(file.size/1024).toFixed(0)} KB · {file.type}</p><button type="button" disabled={working} aria-label={ar?"إزالة المرفق":"Remove attachment"} onClick={()=>setFile(null)} className="grid size-9 place-items-center rounded-lg"><X className="size-4"/></button></div>{preview&&kind==="image"&&<img src={preview} alt={ar?"معاينة المرفق":"Attachment preview"} className="max-h-28 rounded-lg object-contain"/>}{preview&&kind==="voice"&&<audio controls src={preview} className="max-w-full"/>}<button type="button" disabled={disabled||working||preparing||recording} onClick={()=>void upload()} className="min-h-10 rounded-lg bg-primary px-3 text-xs text-primary-foreground disabled:opacity-50">{ar?"رفع للفحص":"Upload for scanning"}</button></div>}
     {queuedId&&<div className="space-y-1 rounded-lg border border-border p-2 text-xs">{queued.isError?(ar?"تعذر معرفة حالة الفحص.":"Could not check scan status."):queued.data==="approved"?(ar?"اكتمل الفحص، يمكنك الإرسال.":"Scan complete. Ready to send."):queued.data==="rejected"?(ar?"تم رفض الملف أثناء الفحص.":"File rejected by scanning."):queued.data==="sent"?(ar?"تم الإرسال.":"Sent."):queued.data===null?(ar?"المرفق غير متاح.":"Attachment unavailable."):(ar?"بانتظار الفحص الأمني…":"Waiting for security scan…")}{queued.data==="approved"&&<button type="button" disabled={working||disabled} onClick={()=>void publish()} className="block min-h-10 rounded-lg bg-primary px-3 text-primary-foreground">{ar?"إرسال المرفق":"Send attachment"}</button>}{queued.isError&&<button type="button" onClick={()=>void queued.refetch()} className="block min-h-9 underline">{ar?"إعادة التحقق":"Retry"}</button>}{(queued.data==="rejected"||queued.data==="sent"||queued.data===null)&&<button type="button" onClick={()=>{setQueuedId("");setNotice("");}} className="block min-h-9 underline">{ar?"إغلاق":"Dismiss"}</button>}</div>}
     {notice&&<p role="status" className="text-xs text-muted-foreground">{notice}</p>}
   </div>;

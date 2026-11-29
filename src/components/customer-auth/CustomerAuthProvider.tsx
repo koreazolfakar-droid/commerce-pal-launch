@@ -10,6 +10,7 @@ import {
 import type { Session, User } from "@supabase/supabase-js";
 
 import { supabase } from "@/integrations/supabase/client";
+import { setSupportDraftAccount } from "@/lib/supportDrafts";
 
 type CustomerOAuthError = "cancelled" | "failed" | null;
 
@@ -104,6 +105,7 @@ export function CustomerAuthProvider({ children }: { children: ReactNode }) {
       }
 
       if (!mounted) return;
+      setSupportDraftAccount(nextSession?.user.id ?? null);
       setSession(nextSession);
       setLoading(false);
       if (nextSession) restorePostAuthPath();
@@ -112,6 +114,7 @@ export function CustomerAuthProvider({ children }: { children: ReactNode }) {
         data: { subscription: authSubscription },
       } = supabase.auth.onAuthStateChange((_event, sessionAfterChange) => {
         if (!mounted) return;
+        setSupportDraftAccount(sessionAfterChange?.user.id ?? null);
         setSession(sessionAfterChange);
         setLoading(false);
         if (sessionAfterChange) restorePostAuthPath();
@@ -134,6 +137,7 @@ export function CustomerAuthProvider({ children }: { children: ReactNode }) {
   const signOut = useCallback(async () => {
     const { error } = await supabase.auth.signOut();
     if (error) throw error;
+    setSupportDraftAccount(null);
   }, []);
 
   const value = useMemo<CustomerAuthContextValue>(

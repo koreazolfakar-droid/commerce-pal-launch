@@ -50,7 +50,7 @@ export function consumeBusinessDestination() {
     // An expired pairing must still end on the dedicated explanation screen,
     // never on the ordinary admin homepage. Approval independently enforces TTL.
     if (value?.path === BUSINESS_CONNECT_PATH && age >= 0) return BUSINESS_CONNECT_PATH;
-    if (value?.path === BUSINESS_CHAT_PATH && age >= 0 && age <= TTL) return BUSINESS_CHAT_PATH;
+    if (value?.path === BUSINESS_CHAT_PATH && age >= 0) return BUSINESS_CHAT_PATH;
   } catch { /* default destination */ }
   return "/dashboard";
 }

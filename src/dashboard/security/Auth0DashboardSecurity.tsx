@@ -4,7 +4,7 @@ import { Loader2, LockKeyhole, ShieldCheck } from "lucide-react";
 
 type DashboardAuth0ContextValue = {
   enabled: boolean;
-  logoutAuth0: () => Promise<void>;
+  logoutAuth0: (destination?: "/dashboard/business-chat") => Promise<void>;
 };
 
 const DashboardAuth0Context = createContext<DashboardAuth0ContextValue>({
@@ -24,10 +24,10 @@ export const isDashboardAuth0Configured = Boolean(domain && clientId);
 function Auth0Gate({ children }: { children: ReactNode }) {
   const { error, isAuthenticated, isLoading, loginWithRedirect, logout, user } = useAuth0();
 
-  const logoutAuth0 = async () => {
+  const logoutAuth0 = async (destination?: "/dashboard/business-chat") => {
     await logout({
       logoutParams: {
-        returnTo: window.location.origin,
+        returnTo: destination === "/dashboard/business-chat" ? window.location.origin + destination : window.location.origin,
       },
     });
   };

@@ -81,7 +81,7 @@ test("support chat warms on intent and keeps the composer reachable", async () =
   const [launcher, thread] = await Promise.all([read("src/components/support/SupportChatLauncher.tsx"), read("src/components/support/SupportThread.tsx")]);
   assert.match(launcher, /onPointerEnter=\{\(\) => \{ if \(user\) warmThread\(\)/);
   assert.match(launcher, /onPointerDown=\{\(\) => \{ if \(user\) warmThread\(\)/);
-  assert.match(thread, /max-h-\[65%\]/);
+  assert.match(thread, /max-h-\[55%\]/);
   assert.match(thread, /overflow-y-auto overscroll-contain" data-testid="support-composer-tools"/);
   assert.match(thread, /e\.ctrlKey \|\| e\.metaKey/);
   assert.match(thread, /!e\.nativeEvent\.isComposing/);
@@ -113,8 +113,8 @@ test("notification and feedback actions are explicit and private", async () => {
   assert.match(thread, /notifications && document\.hidden/);
   assert.match(thread, /new Notification\("Space Call", \{ body: ar \?/);
   assert.doesNotMatch(thread, /new Notification\([^\n]*message\.body/);
-  assert.match(thread, /Add rating to message/);
-  assert.match(thread, /insertText\(\(ar \? "تقييمي لخدمة الدعم/);
+  assert.match(thread, /support-post-chat-rating/);
+  assert.match(thread, /changeLifecycle\("rate", rating\)/);
 });
 
 
@@ -141,10 +141,83 @@ test("media remains quarantined until scanner approval and account-bound publica
   assert.doesNotMatch(sql,/grant execute on function public\.finish_support_media_scan\(uuid,boolean\) to authenticated/);
   assert.match(sql,/m\.actor_id=auth\.uid\(\) and m\.sender=p_sender for update/);
   assert.match(sql,/m\.message_id=p_message_id and m\.state='approved'/);
-  assert.match(composer,/if\(!ready\.data\)return null/);
+  assert.match(composer,/if\(!ready\.data\)return actionsOpen \? <div[\s\S]*?<\/div> : null;/);
+  assert.match(composer,/if\(!file \|\| busy\.current \|\| recording \|\| disabled \|\| !ready\.data \|\| validateSupportAttachment\(file\)\)return;/);
+  assert.match(composer,/if\(!queuedId \|\| queued\.data!=="approved" \|\| busy\.current \|\| disabled \|\| !ready\.data\)return;/);
+  assert.match(composer,/Photo sharing is currently unavailable/);
   assert.match(composer,/queued\.data!=="approved"/);
   assert.match(composer,/getTracks\(\)\.forEach\(track=>track\.stop\(\)\)/);
   assert.match(viewer,/URL\.revokeObjectURL/);
   assert.match(worker,/showNotification\("Space Call"/);
   assert.doesNotMatch(worker,/event\.data\.text\(/);
+});
+
+test("catalog search uses the same visual product row for customer, staff and recommendations", async () => {
+  const [thread, card] = await Promise.all([read("src/components/support/SupportThread.tsx"),read("src/components/support/SupportProductCard.tsx")]);
+  assert.equal((thread.match(/<SupportSearchResult product=\{candidate\} ar=\{ar\}\/>/g)||[]).length,3);
+  assert.match(card,/export function SupportSearchResult/);
+  assert.match(card,/ProductImage url=\{product\.image\} alt="" size=\{96\} sizes="48px"/);
+  assert.match(card,/product\.available/);
+  assert.match(card,/line-clamp-2/);
+  assert.match(thread,/staleTime: 45_000, gcTime: 120_000/);
+  assert.match(thread,/const exact = titles\.some/);
+  assert.match(thread,/display\.folded && <details/);
+  assert.match(thread,/expandedMessages\.has\(message\.id\) && <p/);
+  assert.match(thread,/onToggle=\{event => \{ const open = event\.currentTarget\.open/);
+});
+test("photo picker preserves server quarantine and scanner freshness", async () => {
+  const [composer, sql, scanner] = await Promise.all([read("src/components/support/SupportMediaComposer.tsx"),read("docs/support-media-migration-candidate.sql"),read("scripts/support-media-scanner.mjs")]);
+  assert.match(composer,/accept="image\/jpeg,image\/png,image\/webp"/);
+  assert.match(composer,/1600 \/ Math\.max\(bitmap\.width, bitmap\.height\)/);
+  assert.match(composer,/bitmap\.close\(\)/);
+  assert.match(composer,/validateSupportAttachment\(file\)/);
+  assert.match(sql,/scanner_heartbeat_at >= now\(\) - interval '5 minutes'/);
+  assert.match(sql,/grant execute on function public\.list_pending_support_media\(\) to service_role/);
+  assert.doesNotMatch(sql,/grant execute on function public\.list_pending_support_media\(\) to authenticated/);
+  assert.match(scanner,/--fail-if-cvd-older-than=2/);
+  assert.match(scanner,/--alert-exceeds-max=yes/);
+  assert.match(scanner,/shell: false/);
+  assert.match(scanner,/const approved = await scan\(bytes\)/);
+  assert.match(scanner,/p_clean: approved/);
+});
+
+
+test("chat tools are collapsed initially without unmounting the media composer", async () => {
+  const [thread, media, card] = await Promise.all(["src/components/support/SupportThread.tsx", "src/components/support/SupportMediaComposer.tsx", "src/components/support/SupportProductCard.tsx"].map(read));
+  assert.match(thread, /\[toolsOpen, setToolsOpen\] = useState\(false\)/);
+  assert.match(thread, /data-testid="support-tools-toggle" aria-expanded=\{toolsOpen\}/);
+  assert.match(thread, /<SupportMediaComposer [^>]*actionsOpen=\{toolsOpen && canSend\}/);
+  assert.match(media, /!actionsOpen && !file && !queuedId && !notice && !recording/);
+  assert.match(card, /At time of sending/);
+});
+
+test("moderation and ratings use server authorization and guard every message insert", async () => {
+  const [sql, thread] = await Promise.all([read("supabase/migrations/20261129190200_support_conversation_lifecycle.sql"), read("src/components/support/SupportThread.tsx")]);
+  assert.match(sql, /before insert on public\.store_support_messages/);
+  assert.match(sql, /p_action in \('block','unblock'\) and not staff/);
+  assert.match(sql, /p_action = 'rate' and not coalesce\(owner_access, false\)/);
+  assert.match(sql, /state_row\.closure_id is distinct from p_closure_id/);
+  assert.match(sql, /rating is null/);
+  assert.match(sql, /revoke all on private\.support_conversation_state, private\.support_conversation_closures/);
+  assert.match(thread, /sender === "support" && lifecycle.*support-block-toggle/);
+  assert.match(thread, /closed && !blocked && lifecycle.*support-post-chat-rating/);
+  assert.doesNotMatch(thread, /Add rating to message/);
+});
+
+test("enhanced inbox keeps advanced filtering on the staff-only server and cancels stale searches", async () => {
+  const [inbox, client, sql] = await Promise.all([
+    read("src/dashboard/pages/SupportMessagesPage.tsx"),
+    read("src/lib/supportChat.ts"),
+    read("supabase/migrations/20261129220000_support_inbox_workspace.sql"),
+  ]);
+  assert.match(inbox, /queryFn: \(\{ signal \}\) => loadSupportInbox\(page, inboxFilter, submittedSearch, signal\)/);
+  assert.match(inbox, /searchPending \|\| shortSearch \? \[\]/);
+  assert.match(inbox, /key=\{viewerId\} viewerId=\{viewerId\}/);
+  assert.match(client, /request\.abortSignal\(signal\)/);
+  assert.match(client, /p_filter: filter, p_search:/);
+  assert.match(sql, /auth.uid\(\) is null or not private.is_dashboard_staff\(\)/);
+  assert.match(sql, /when 'pinned' then coalesce\(p.pinned,false\)/);
+  assert.match(sql, /when 'vip' then p.category='vip'/);
+  assert.match(sql, /p_action = 'mark_all_read'/);
+  assert.match(sql, /revoke all on private.support_inbox_preferences from public, anon, authenticated/);
 });

@@ -19,10 +19,11 @@ test("brand and category rows share the same responsive action surface", async (
 
   assert.match(brands, /CatalogRowActions/);
   assert.match(categories, /CatalogRowActions/);
-  assert.match(brands, /grid-cols-2/);
-  assert.match(brands, /sm:grid-cols-3/);
-  assert.match(brands, /lg:grid-cols-4/);
-  assert.match(brands, /min-h-\[112px\]/);
+  assert.match(brands, /view === "list" && !reorderMode/);
+  assert.match(brands, /aria-pressed=\{view === value\}/);
+  assert.match(brands, /grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4/);
+  assert.match(brands, /min-h-\[140px\]/);
+  assert.match(brands, /aria-label=\{t\("Add product to"\)/);
   assert.match(brands, /Assign Products/);
   assert.match(categories, /min-h-\[72px\]/);
   assert.match(categories, /size-11 shrink-0/);

@@ -18,7 +18,8 @@ create index store_support_media_actor_time on private.store_support_media(actor
 create index store_support_media_customer_time on private.store_support_media(customer_id,created_at desc);
 create table private.store_support_media_config (
   singleton boolean primary key default true check(singleton),
-  scanner_ready boolean not null default false
+  scanner_ready boolean not null default false,
+  scanner_heartbeat_at timestamptz
 );
 alter table private.store_support_media_config enable row level security;
 revoke all on private.store_support_media_config from public, anon, authenticated, service_role;
@@ -34,7 +35,7 @@ revoke all on function private.support_media_allowed(uuid,text) from public,anon
 
 create function private.support_media_available() returns boolean
 language sql stable security definer set search_path = pg_catalog, pg_temp as $$
-select auth.uid() is not null and coalesce(auth.jwt()->>'is_anonymous','false') <> 'true' and exists(select 1 from private.store_support_media_config where singleton and scanner_ready);
+select auth.uid() is not null and coalesce(auth.jwt()->>'is_anonymous','false') <> 'true' and exists(select 1 from private.store_support_media_config where singleton and scanner_ready and scanner_heartbeat_at >= now() - interval '5 minutes');
 $$;
 revoke all on function private.support_media_available() from public,anon,authenticated;
 grant execute on function private.support_media_available() to authenticated;
@@ -179,3 +180,49 @@ create function public.list_support_media_metadata(p_customer_id uuid,p_sender t
 language sql stable security invoker set search_path=pg_catalog,pg_temp as $$ select * from private.list_support_media_metadata(p_customer_id,p_sender,p_message_ids); $$;
 revoke all on function public.list_support_media_metadata(uuid,text,uuid[]) from public,anon;
 grant execute on function public.list_support_media_metadata(uuid,text,uuid[]) to authenticated;
+
+-- The scanner pulls a bounded batch of opaque identifiers, never customer PII.
+create function private.list_pending_support_media() returns table(id uuid)
+language sql stable security definer set search_path=pg_catalog,pg_temp as $$
+ select m.id from private.store_support_media m where m.state='pending' and m.created_at>=now()-interval '24 hours'
+ order by m.created_at,m.id limit 10;
+$$;
+revoke all on function private.list_pending_support_media() from public,anon,authenticated,service_role;
+grant execute on function private.list_pending_support_media() to service_role;
+create function public.list_pending_support_media() returns table(id uuid) language sql stable security invoker set search_path=pg_catalog,pg_temp as $$ select * from private.list_pending_support_media(); $$;
+revoke all on function public.list_pending_support_media() from public,anon,authenticated,service_role;
+grant execute on function public.list_pending_support_media() to service_role;
+
+-- Health is not an activation switch: the administrator must enable scanner_ready
+-- after acceptance tests. A stopped or unhealthy worker closes upload capability.
+create function private.support_media_scanner_heartbeat() returns void
+language sql security definer set search_path=pg_catalog,pg_temp as $$
+ update private.store_support_media_config set scanner_heartbeat_at=now() where singleton;
+$$;
+revoke all on function private.support_media_scanner_heartbeat() from public,anon,authenticated,service_role;
+grant execute on function private.support_media_scanner_heartbeat() to service_role;
+create function public.support_media_scanner_heartbeat() returns void language sql security invoker set search_path=pg_catalog,pg_temp as $$ select private.support_media_scanner_heartbeat(); $$;
+revoke all on function public.support_media_scanner_heartbeat() from public,anon,authenticated,service_role;
+grant execute on function public.support_media_scanner_heartbeat() to service_role;
+
+create function private.prune_pending_support_media() returns void
+language sql security definer set search_path=pg_catalog,pg_temp as $$
+ delete from private.store_support_media where message_id is null and created_at<now()-interval '24 hours';
+$$;
+revoke all on function private.prune_pending_support_media() from public,anon,authenticated,service_role;
+grant execute on function private.prune_pending_support_media() to service_role;
+create function public.prune_pending_support_media() returns void language sql security invoker set search_path=pg_catalog,pg_temp as $$ select private.prune_pending_support_media(); $$;
+revoke all on function public.prune_pending_support_media() from public,anon,authenticated,service_role;
+grant execute on function public.prune_pending_support_media() to service_role;
+
+-- If the conversation lifecycle migration was installed before media, attach the
+-- same database guard to new queues. Publication is independently guarded by
+-- the trigger on public.store_support_messages.
+do $$
+begin
+  if to_regprocedure('private.guard_support_conversation_write()') is not null
+    and not exists (select 1 from pg_trigger where tgrelid = 'private.store_support_media'::regclass and tgname = 'guard_support_conversation_media') then
+    execute 'create trigger guard_support_conversation_media before insert on private.store_support_media for each row execute function private.guard_support_conversation_write()';
+  end if;
+end;
+$$;

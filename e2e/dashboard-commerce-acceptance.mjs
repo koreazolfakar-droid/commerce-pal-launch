@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import { setTimeout as pause } from "node:timers/promises";
 import { createClient } from "@supabase/supabase-js";
 import { chromium } from "@playwright/test";
+import postgres from "postgres";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const stackDir =
@@ -476,7 +477,9 @@ try {
     p_customer_user_id: buyer.id,
   });
   assert.equal(ownership.error?.message, "order_account_conflict");
-  assert.equal((await row("store_orders", historical.order_id)).customer_user_id, null);
+  const historicalRow = await row("store_orders", historical.order_id);
+  assert.equal(historicalRow.customer_user_id, null);
+  assert.match(historicalRow.public_order_number, /^\d{5}-\d{5}$/);
 
   const created = await order(payload);
   assert.equal(created.status, 201, JSON.stringify(created.body));
@@ -487,7 +490,7 @@ try {
   for (const actor of [customer, anonymous]) {
     assert.ok((await actor.rpc("send_store_support_order_status", shareStatus)).error, "Only staff can share order status");
   }
-  assert.ok((await staff.rpc("send_store_support_order_status", { ...shareStatus, p_order_number: historical.public_order_number })).error, "Historical guest order cannot be shared with buyer");
+  assert.ok((await staff.rpc("send_store_support_order_status", { ...shareStatus, p_order_number: historicalRow.public_order_number })).error, "Historical guest order cannot be shared with buyer");
   data(await staff.rpc("send_store_support_order_status", shareStatus), "share owned order status");
   assert.ok(data(await readProduct(customer), "read shared order status").some(item => item.body === "Order status " + shareStatus.p_order_number + ": New"));
   checked("account-bound order status sharing rejects non-staff and guest orders");
@@ -576,8 +579,117 @@ try {
   await page.getByRole("navigation", { name: "Workspace navigation" }).getByRole("button", { name: "Messages", exact: true }).click({ timeout: 60000 });
   await page.waitForURL("**/dashboard/messages");
   await page.getByRole("button", { name: new RegExp(buyer.id.slice(0, 8)) }).click({ timeout: 60000 });
+  await page.getByTestId("support-customer-profile").waitFor({ state: "hidden" });
+  await page.getByTestId("support-profile-toggle").click();
   await page.getByTestId("support-customer-profile").getByText("+96170123456", { exact: true }).waitFor({ timeout: 15000 });
   await page.getByTestId("support-customer-profile").getByText("Unverified", { exact: true }).waitFor({ timeout: 15000 });
+  // Test the actual database RPCs, not only rendered inbox controls.
+  const inboxAction = (actor, action, value = null) => actor.rpc("support_inbox_action", {p_customer_id: buyer.id,p_action:action,p_value:value});
+  for (const actor of [customer,anonymous]) {
+    assert.ok((await inboxAction(actor,"read")).error, "Internal notes must be staff-only");
+    assert.ok((await inboxAction(actor,"mark_all_read")).error, "Read markers must be staff-only");
+    assert.ok((await inboxAction(actor,"category","vip")).error, "VIP labels must be staff-only");
+    assert.ok((await actor.rpc("support_inbox_v2",{p_offset:0,p_filter:"all",p_search:""})).error);
+    assert.ok((await actor.rpc("support_inbox_unread")).error);
+  }
+  const searchSupportInbox = (filter, search = "") => rpc(staff,"support_inbox_v2",{p_offset:0,p_filter:filter,p_search:search});
+  const initial = await searchSupportInbox("all");
+  assert.ok(initial.some(item => item.customer_id === buyer.id));
+  assert.ok((await searchSupportInbox("all",created.body.order.public_order_number)).some(item=>item.customer_id===buyer.id));
+  assert.ok((await searchSupportInbox("all","Acceptance Support Customer")).some(item=>item.customer_id===buyer.id));
+  data(await inboxAction(staff,"pin","true"),"pin conversation");
+  assert.equal((await searchSupportInbox("all"))[0].customer_id,buyer.id);
+  assert.ok((await searchSupportInbox("pinned")).some(item=>item.customer_id===buyer.id));
+  data(await inboxAction(staff,"category","vip"),"categorize VIP conversation");
+  assert.ok((await searchSupportInbox("vip")).some(item=>item.customer_id===buyer.id));
+  assert.ok((await searchSupportInbox("all","vip")).some(item=>item.customer_id===buyer.id));
+  data(await inboxAction(staff,"category","order"),"categorize conversation");
+  assert.equal((await searchSupportInbox("all")).find(item=>item.customer_id===buyer.id).category,"order");
+  data(await inboxAction(staff,"note","Private acceptance note"),"save encrypted note");
+  assert.equal(data(await inboxAction(staff,"read"),"read note").note,"Private acceptance note");
+  data(await inboxAction(staff,"archive","true"),"archive conversation");
+  assert.ok(!(await searchSupportInbox("all")).some(item=>item.customer_id===buyer.id));
+  assert.ok((await searchSupportInbox("archived")).some(item=>item.customer_id===buyer.id));
+  data(await inboxAction(staff,"archive","false"),"restore conversation");
+  const incoming = data(await readProduct(staff),"incoming messages for inbox marker").find(item=>item.sender==="customer");
+  assert.ok(incoming?.id);
+  data(await inboxAction(staff,"mark_all_read"),"mark all read");
+  assert.equal(Number((await searchSupportInbox("all")).find(item=>item.customer_id===buyer.id).unread_count),0);
+  data(await inboxAction(staff,"mark_unread"),"mark unread");
+  assert.ok((await searchSupportInbox("unread")).some(item=>item.customer_id===buyer.id));
+  assert.ok(Number(await rpc(staff,"support_inbox_unread"))>0);
+  data(await inboxAction(staff,"pin","false"),"unpin conversation");
+  assert.ok(!(await searchSupportInbox("pinned")).some(item=>item.customer_id===buyer.id));
+  data(await inboxAction(staff,"note",""),"clear note");
+  const profileOrders = page.getByTestId("support-account-orders");
+  const accountOrder = profileOrders.getByTestId("support-account-order").filter({ hasText: created.body.order.public_order_number });
+  await accountOrder.waitFor({ timeout: 15000 });
+  const orderFilters = profileOrders.getByRole("group", { name: "Filter orders" });
+  await orderFilters.getByRole("button", { name: "Active", exact: true }).click();
+  await accountOrder.waitFor({ timeout: 15000 });
+  await orderFilters.getByRole("button", { name: "Delivered", exact: true }).click();
+  await profileOrders.getByText("No orders with this status.", { exact: true }).waitFor({ timeout: 15000 });
+  await orderFilters.getByRole("button", { name: "All", exact: true }).click();
+  await accountOrder.waitFor({ timeout: 15000 });
+  assert.equal(await accountOrder.getByTestId("support-order-toggle").getAttribute("aria-expanded"), "false");
+  assert.equal(await accountOrder.getByTestId("support-order-details").count(), 0, "Order details must remain collapsed");
+  assert.equal(await profileOrders.getByTestId("support-account-order").filter({ hasText: historicalRow.public_order_number }).count(), 0, "Guest order must not appear in account history");
+  assert.equal(await profileOrders.locator('[data-order-id="' + historicalRow.id + '"]').count(), 0, "Guest order ID must not appear in account history");
+  const expectedProfileOrders = data(await admin.from("store_orders").select("id").eq("customer_user_id", buyer.id), "account-owned order fixture");
+  const actualProfileOrders = await profileOrders.getByTestId("support-account-order").evaluateAll(cards => cards.map(card => card.getAttribute("data-order-id")).sort());
+  assert.deepEqual(actualProfileOrders, expectedProfileOrders.map(item => item.id).sort(), "Profile must list exactly the account-owned order IDs");
+  const profileUrl = page.url();
+  await accountOrder.getByTestId("support-order-toggle").click();
+  await accountOrder.getByTestId("support-order-details").waitFor({ timeout: 15000 });
+  const expectedItems = data(await admin.from("store_order_items").select("id,title").eq("order_id", orderId), "profile order items");
+  assert.equal(await accountOrder.getByTestId("support-order-item").count(), expectedItems.length);
+  for (const item of expectedItems) await accountOrder.getByTestId("support-order-details").getByText(item.title, { exact: true }).first().waitFor();
+  assert.equal(page.url(), profileUrl, "Order details stay inside the authenticated Messages screen");
+  await accountOrder.getByTestId("support-order-toggle").click();
+  assert.equal(await accountOrder.getByTestId("support-order-details").count(), 0);
+  await accountOrder.getByTestId("support-order-toggle").click();
+  await accountOrder.getByRole("button", { name: "Confirm order", exact: true }).click({ timeout: 15000 });
+  await eventually(() => row("store_orders", orderId), (o) => o.status === "confirmed", "order confirmed from customer profile");
+  await accountOrder.getByRole("button", { name: "Start processing", exact: true }).waitFor({ timeout: 15000 });
+  await accountOrder.getByText("Confirmed", { exact: true }).waitFor({ timeout: 15000 });
+  assert.equal(page.url(), profileUrl, "Status update must not navigate away from Messages");
+
+  await page.getByTestId("support-profile-close").click();
+  await page.getByTestId("support-customer-profile").waitFor({ state: "hidden" });
+  // Mobile profile is a separate screen, not content below the conversation.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByTestId("support-message-input").fill(prefix + " profile draft");
+  await page.setViewportSize({ width: 390, height: 440 });
+  await page.getByTestId("support-chat-header").waitFor({ state: "visible" });
+  await page.waitForFunction(() => {
+    const header = document.querySelector('[data-testid="support-chat-header"]')?.getBoundingClientRect();
+    const input = document.querySelector('[data-testid="support-message-input"]')?.getBoundingClientRect();
+    return header && input && header.top >= 0 && input.bottom <= window.innerHeight;
+  });
+
+  const mobileHeader = await page.getByTestId("support-chat-header").boundingBox();
+  const mobileComposer = await page.getByTestId("support-message-input").boundingBox();
+  assert.ok(mobileHeader && mobileHeader.y >= 0 && mobileHeader.y + mobileHeader.height <= 440, "Customer header stays within shortened viewport");
+  assert.ok(mobileComposer && mobileComposer.y >= 0 && mobileComposer.y + mobileComposer.height <= 440, "Composer remains above simulated keyboard");
+  await page.getByTestId("support-back-to-inbox").waitFor({ state: "visible" });
+  await page.getByTestId("support-chat-header").getByText("Acceptance Support Customer", { exact: true }).waitFor({ timeout: 15000 });
+  await page.setViewportSize({ width: 390, height: 844 });
+
+  await page.getByTestId("support-profile-toggle").click();
+  await page.getByTestId("support-customer-profile").waitFor({ state: "visible" });
+  await page.getByTestId("support-message-input").waitFor({ state: "hidden" });
+  await page.getByTestId("support-profile-close").click();
+  await page.getByTestId("support-message-input").waitFor({ state: "visible" });
+  assert.equal(await page.getByTestId("support-message-input").inputValue(), prefix + " profile draft");
+  await page.getByTestId("support-back-to-inbox").click();
+  await page.getByTestId("support-message-input").waitFor({ state: "hidden" });
+  await page.getByRole("button", { name: new RegExp(buyer.id.slice(0, 8)) }).click({ timeout: 15000 });
+  await page.getByTestId("support-message-input").waitFor({ state: "visible" });
+  assert.equal(await page.getByTestId("support-message-input").inputValue(), prefix + " profile draft", "Returning to a staff conversation restores its unsent draft");
+  await page.getByTestId("support-message-input").fill("");
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  assert.equal(await page.getByTestId("support-tools-toggle").getAttribute("aria-expanded"), "false");
+  await page.getByTestId("support-tools-toggle").click();
   await page.getByTestId("support-quick-replies").click();
   await page.getByRole("button", { name: "Welcome to Space Call! How can we help?", exact: true }).click();
   assert.equal(await page.getByTestId("support-message-input").inputValue(), "Welcome to Space Call! How can we help?");
@@ -608,10 +720,17 @@ try {
   assert.ok(bought, "Order contains the product variant");
   const boughtOrder = await row("store_orders", orderId);
   assert.equal(boughtOrder.customer_user_id, buyer.id);
+  const olderOrderId = "00000000-0000-4000-8000-000000000010";
+  let olderOrderRequests = 0;
   await chatPage.route("**/functions/v1/customer-orders", async route => {
     const request = route.request().postDataJSON();
     if (request.action === "list") {
-      return route.fulfill({ json: { ok: true, orders: [{ ...boughtOrder, order_id: orderId }] } });
+      assert.equal(request.summary_only, true);
+      return route.fulfill({ json: { ok: true, orders: [{ ...boughtOrder, order_id: orderId }, { ...boughtOrder, order_id: olderOrderId, public_order_number: "00001-00002", status: "cancelled", created_at: "2026-01-01T00:00:00Z" }] } });
+    }
+    if (request.action === "items" && request.order_id === olderOrderId) {
+      olderOrderRequests++;
+      return route.fulfill({ status: 503, json: { error: "temporarily_unavailable" } });
     }
     if (request.action === "items" && request.order_id === orderId) {
       return route.fulfill({ json: { ok: true, items: boughtRows.map(item => ({ ...item, item_id: item.id })) } });
@@ -620,9 +739,20 @@ try {
   });
   await launcher.click({ timeout: 30000 });
   const dialog = chatPage.locator("#store-support-chat[open]");
+  const toolsToggle = dialog.getByTestId("support-tools-toggle");
+  await toolsToggle.waitFor({ timeout: 15000 });
+  assert.equal(await toolsToggle.getAttribute("aria-expanded"), "false");
+  assert.equal(await dialog.getByTestId("support-purchased-toggle").count(), 0);
+  await toolsToggle.click();
+  assert.equal(await toolsToggle.getAttribute("aria-expanded"), "true");
   await dialog.getByTestId("support-purchased-toggle").click({ timeout: 15000 });
-  await dialog.getByTestId("support-purchased-order").selectOption(orderId);
+  await dialog.getByTestId("support-order-choice").filter({ hasText: "00001-00002" }).click();
+  await dialog.getByText("Could not load order items", { exact: true }).waitFor({ timeout: 15000 });
+  assert.equal(olderOrderRequests, 1);
+  await dialog.getByRole("button", { name: "Change order", exact: true }).click();
+  await dialog.locator(`[data-testid="support-order-choice"][data-order-id="${orderId}"]`).click();
   await dialog.getByTestId("support-purchased-item").filter({ hasText: bought.title }).first().click();
+  assert.equal(await toolsToggle.getAttribute("aria-expanded"), "false");
   const attached = dialog.getByTestId("support-purchased-draft");
   await attached.waitFor({ timeout: 15000 });
   await attached.getByRole("button", { name: "Is it still under warranty?", exact: true }).click();
@@ -632,20 +762,50 @@ try {
   await chatPage.getByTestId("support-message-send").click();
   await chatPage.getByRole("log").getByText(inquiryText, { exact: false }).waitFor({ timeout: 20000 });
   await page.getByRole("log").getByText(inquiryText, { exact: false }).waitFor({ timeout: 20000 });
+  await page.getByTestId("support-profile-toggle").click();
   await page.getByTestId("support-current-product").getByTestId("support-product-card").first().waitFor({ timeout: 15000 });
+  await page.getByTestId("support-profile-close").click();
   const typedBrowserInquiry = data(await readProduct(customer), "browser purchased product context").find(item => item.body.endsWith(inquiryText));
   assert.ok(typedBrowserInquiry.body.includes(boughtOrder.public_order_number));
   assert.equal(typedBrowserInquiry.product_context.product_id, productId);
   assert.equal(typedBrowserInquiry.product_context.variant_id, variantId);
+  const lifecycle = (actor, action = "read", closureId = null, rating = null, customerId = buyer.id) => actor.rpc("support_conversation_lifecycle", { p_customer_id: customerId, p_action: action, p_closure_id: closureId, p_rating: rating });
+  assert.ok((await lifecycle(secondCustomer)).error, "cross-account state read rejected");
+  assert.ok((await lifecycle(customer, "block")).error, "customer cannot block");
+  assert.ok((await lifecycle(unverified, "block")).error, "unverified staff cannot block");
+  await dialog.getByTestId("support-end-chat").click({ timeout: 15000 });
+  await dialog.getByTestId("support-confirm-action").click();
+  await dialog.getByTestId("support-post-chat-rating").waitFor({ timeout: 15000 });
+  const closed = data(await lifecycle(customer), "read closed support conversation");
+  assert.equal(closed.closed_by, "customer");
+  assert.ok(closed.closure_id);
+  assert.match((await sendChat(customer, buyer.id, "customer", "closed chat attempt")).error?.message ?? "", /Support conversation closed/);
+  assert.ok((await lifecycle(staff, "rate", closed.closure_id, 5)).error, "staff cannot rate for customer");
+  await dialog.getByRole("button", {name: "5 out of 5", exact: true}).click();
+  await dialog.getByRole("button", {name: "Submit rating", exact: true}).click();
+  await eventually(async () => data(await lifecycle(customer), "read rating"), value => value.rating === 5, "customer rating");
+  assert.ok((await lifecycle(customer, "rate", closed.closure_id, 1)).error, "rating cannot be overwritten");
+  await dialog.getByTestId("support-reopen-chat").click();
+  await dialog.getByTestId("support-message-input").waitFor({ timeout: 15000 });
+  await page.getByTestId("support-block-toggle").click({ timeout: 15000 });
+  await page.getByTestId("support-confirm-action").click();
+  await dialog.getByTestId("support-conversation-blocked").waitFor({ timeout: 15000 });
+  assert.match((await sendChat(customer, buyer.id, "customer", "blocked chat attempt")).error?.message ?? "", /Support conversation blocked/);
+  assert.match((await sendProduct(customer)).error?.message ?? "", /Support conversation blocked/);
+  assert.ok((await lifecycle(customer, "unblock")).error, "customer cannot remove block");
+  assert.ok(data(await readChat(customer, buyer.id), "blocked customer retains history").length > 0);
+  await page.getByTestId("support-block-toggle").click({ timeout: 15000 });
+  await page.getByTestId("support-confirm-action").click();
+  await dialog.getByTestId("support-message-input").waitFor({ timeout: 15000 });
+  assert.equal(data(await lifecycle(customer), "read unblocked state").blocked, false);
   await chatContext.close();
-  checked("mobile storefront and staff dashboard exchange real chat messages with automatic refresh");
+  checked("mobile storefront and staff dashboard exchange real chat messages with automatic refresh, closure, rating and chat-only moderation");
 
   await page.goto(`http://localhost:5173/dashboard/orders/${orderId}`);
   await page
-    .getByRole("button", { name: "Confirm order", exact: true })
+    .getByRole("button", { name: "Start processing", exact: true })
     .waitFor({ timeout: 60000 });
   for (const [button, state] of [
-    ["Confirm order", "confirmed"],
     ["Start processing", "processing"],
     ["Mark ready", "ready"],
     ["Out for delivery", "out_for_delivery"],
@@ -725,6 +885,27 @@ try {
   checked(
     "staff browser → real API → database: all fulfillment stages, unpaid completion blocked, one sale",
   );
+  // Brand sales must use the actual completed sale and the current brand assignment.
+  const brandFixture = data(await staff.from("cms_brands").insert({
+    name: prefix + " Brand", slug: prefix + "-brand", description: "Local acceptance brand",
+    seo_title: "Acceptance SEO", seo_description: "Acceptance SEO description",
+    is_visible: true, is_featured: false, sort_order: 9999,
+  }).select("id").single(), "create local brand");
+  data(await staff.from("store_products").update({ brand_id: brandFixture.id }).eq("id", productId), "assign acceptance product");
+  assert.equal((await row("store_products", productId)).brand_id, brandFixture.id);
+  await page.goto("http://localhost:5173/dashboard/brands");
+  const brandSearch = page.getByPlaceholder("Search brands, products or SKU");
+  await brandSearch.fill(prefix + " Brand");
+  await page.locator("#brand-list").getByRole("button").filter({ hasText: prefix + " Brand" }).first().click();
+  await page.locator("#brand-details").getByRole("heading", { name: prefix + " Brand", exact: true }).waitFor();
+  const quick = page.getByRole("navigation", { name: "Brand quick actions" });
+  await quick.getByRole("button", { name: "Sales", exact: true }).click();
+  await page.locator("#brand-sales").getByRole("button").filter({ hasText: prefix + " Brand" }).waitFor({ timeout: 20000 });
+  await page.locator("#brand-sales").getByLabel("Period", { exact: true }).selectOption("7D");
+  await page.locator("#brand-sales").getByRole("button").filter({ hasText: prefix + " Brand" }).click();
+  await page.locator("#brand-details").getByRole("heading", { name: prefix + " Brand", exact: true }).waitFor();
+  checked("brand sales ranking and quick navigation use actual completed sale data");
+  await page.goto(`http://localhost:5173/dashboard/orders/${orderId}`);
   await page.getByLabel("Payment status", { exact: true }).selectOption("refunded");
   await eventually(
     () => row("store_orders", orderId),
@@ -776,6 +957,56 @@ try {
   checked(
     "cancellation releases only reserved stock and repeated cancellation cannot duplicate it",
   );
+
+  // Exercise the actual order amendment RPC on the isolated database.
+  const amendOrder = await order({ ...payload, idempotency_key: randomUUID() });
+  assert.equal(amendOrder.status, 201, JSON.stringify(amendOrder.body));
+  const amendId = amendOrder.body.order.order_id;
+  const amendBefore = await row("store_orders", amendId);
+  const addId = randomUUID();
+  const add = (actor, action, extra = {}) => actor.rpc("support_order_additions", {p_customer_id: buyer.id, p_action: action, ...extra});
+  const request = {p_id:addId,p_order_id:amendId,p_variant_id:variantId,p_quantity:1,p_expected_price:100,p_expected_total:Number(amendBefore.total)};
+  assert.ok((await add(secondCustomer, "orders")).error);
+  assert.ok((await add(secondCustomer, "request", request)).error);
+  assert.ok((await add(customer, "request", {...request,p_order_id:historical.order_id})).error);
+  assert.ok((await add(customer, "request", {...request,p_expected_price:1})).error);
+  assert.ok((await add(customer, "request", {...request,p_expected_total:1})).error);
+  assert.ok(data(await add(customer,"orders"),"eligible orders").some(o=>o.order_id===amendId));
+  assert.equal(data(await add(customer,"request",request),"request addition").status,"pending");
+  assert.equal(data(await add(customer,"request",request),"retry addition").status,"pending");
+  assert.equal(Number((await row("store_orders",amendId)).total),Number(amendBefore.total));
+  assert.equal(await stock(),18);
+  assert.ok((await add(customer,"approve",{p_id:addId})).error);
+  assert.ok((await add(unverified,"approve",{p_id:addId})).error);
+  await page.setViewportSize({width:1440,height:900});
+  await page.goto("http://localhost:5173/dashboard/messages");
+  await page.getByRole("button", {name:new RegExp(buyer.id.slice(0,8))}).click({timeout:60000});
+  const additionCard = page.getByTestId("support-order-addition-card").filter({hasText:amendBefore.public_order_number});
+  await additionCard.waitFor({state:"visible",timeout:20000});
+  const decisions = await Promise.all([add(staff,"approve",{p_id:addId}),add(staff,"approve",{p_id:addId})]);
+  for (const result of decisions) assert.equal(data(result,"idempotent approval").status,"approved");
+  const amended = await row("store_orders",amendId);
+  assert.equal(Number(amended.total),Number(amendBefore.total)+100);
+  assert.equal(amended.version,amendBefore.version+1);
+  const amendedLines = data(await admin.from("store_order_items").select("quantity,line_total").eq("order_id",amendId),"amended order lines");
+  assert.equal(amendedLines.length,1);
+  assert.equal(amendedLines[0].quantity,3);
+  assert.equal(Number(amendedLines[0].line_total),300);
+  assert.equal(await stock(),18,"Approval keeps existing soft reservation behavior");
+  assert.equal(data(await add(customer,"list"),"customer approval status").find(x=>x.id===addId).status,"approved");
+  await additionCard.waitFor({state:"hidden",timeout:20000});
+  await page.getByTestId("support-profile-toggle").click();
+  const amendedProfileOrder = page.getByTestId("support-account-order").filter({hasText:amendBefore.public_order_number});
+  await amendedProfileOrder.getByTestId("support-order-added-history").waitFor({timeout:20000});
+  await amendedProfileOrder.getByTestId("support-order-toggle").click();
+  await amendedProfileOrder.getByTestId("support-order-item-added").getByText("Added via chat · +1",{exact:true}).waitFor({timeout:20000});
+  await rpc(staff,"update_store_order_status",{p_order_id:amendId,p_status:"confirmed",p_expected_version:amended.version});
+  assert.equal(await stock(),15,"Confirmation deducts amended quantity exactly once");
+  const confirmedAmend = await row("store_orders",amendId);
+  assert.ok((await add(customer,"request",{...request,p_id:randomUUID(),p_expected_total:Number(confirmedAmend.total)})).error);
+  await rpc(staff,"update_store_order_status",{p_order_id:amendId,p_status:"cancelled",p_expected_version:confirmedAmend.version});
+  assert.equal(await stock(),18,"Cancellation releases amended quantity exactly once");
+  checked("chat additions: ownership, quoted prices, staff approval, concurrency, totals and stock lifecycle");
 
   const supplier = data(
     await staff
@@ -897,6 +1128,135 @@ try {
   checked(
     "staff browser approves and issues PO, approves receiving, excludes damage and prevents duplicate stock",
   );
+
+
+  // Verify brand completeness, weighted cost, procurement relationships and collection creation
+  // through the actual staff browser and local database (never production).
+  await page.goto("http://localhost:5173/dashboard/brands");
+  await page.getByPlaceholder("Search brands, products or SKU").fill(prefix + " Brand");
+  await page.locator("#brand-list").getByRole("button").filter({ hasText: prefix + " Brand" }).first().click();
+  await page.locator("#brand-details").getByRole("heading", { name: prefix + " Brand", exact: true }).waitFor();
+  const brandQuick = page.getByRole("navigation", { name: "Brand quick actions" });
+  await brandQuick.getByRole("button", { name: "Stock & health", exact: true }).click();
+  const insights = page.locator("#brand-insights");
+  await insights.getByRole("heading", { name: /Brand completeness.*67%/ }).waitFor();
+  const inventoryProduct = await row("store_products", productId);
+  assert.ok(Number(inventoryProduct.average_cost) > 0, "receiving produces a known cost");
+  const stockValue = "$" + (Number(inventoryProduct.stock_quantity) * Number(inventoryProduct.average_cost)).toLocaleString("en-US", { maximumFractionDigits: 2 });
+  await insights.getByText(stockValue, { exact: true }).waitFor({ timeout: 20000 });
+  await brandQuick.getByRole("button", { name: "Collections & suppliers", exact: true }).click();
+  const relationships = page.locator("#brand-relationships");
+  await relationships.getByText("View existing relationships", { exact: true }).click();
+  await relationships.getByText(prefix + " Supplier", { exact: true }).waitFor({ timeout: 20000 });
+  await relationships.getByRole("button", { name: "Create collection", exact: true }).click();
+  const brandCollectionDialog = page.getByRole("dialog");
+  await brandCollectionDialog.getByRole("button", { name: "Create collection", exact: true }).click();
+  const createdCollection = await eventually(
+    async () => data(await admin.from("store_collections").select("*").eq("handle", prefix + "-brand-collection").maybeSingle(), "brand collection"),
+    (collection) => Boolean(collection?.id),
+    "brand collection created",
+  );
+  assert.equal(createdCollection.is_active, false);
+  const collectionMembers = await eventually(
+    async () => data(await admin.from("store_collection_products").select("product_id").eq("collection_id", createdCollection.id), "brand collection membership"),
+    (members) => members.some((member) => member.product_id === productId),
+    "brand collection product membership",
+  );
+  assert.deepEqual(collectionMembers.map((member) => member.product_id), [productId]);
+  await page.waitForURL("**/dashboard/collections/" + createdCollection.id);
+  assert.equal((await row("store_products", productId)).brand_id, brandFixture.id);
+  assert.equal(await stock(), 21, "brand tools do not change physical inventory");
+  checked("brand health, weighted stock value, supplier mapping, quick actions and hidden collection creation use real local data");
+
+  // Exercise the actual rotation candidate only on the disposable local stack.
+  // Keep this at the end so the v1 regression suite remains unchanged.
+  const rotateCustomer = createClient(api.href, status.ANON_KEY, options);
+  const rotateBuyer = await user(rotateCustomer, "rotation");
+  const rotationMessage = (body) => ({ ...message(rotateBuyer.id, "customer", body), p_product_id: productId, p_variant_id: variantId });
+  const readRotation = async () => data(await readProduct(rotateCustomer, rotateBuyer.id), "rotation history");
+  const v1Text = prefix + " rotation v1 text";
+  const v1Product = prefix + " rotation v1 product";
+  data(await sendChat(rotateCustomer, rotateBuyer.id, "customer", v1Text), "v1 text");
+  data(await sendProduct(rotateCustomer, rotationMessage(v1Product)), "v1 product");
+  const oldHistory = await readRotation();
+  assert.equal(oldHistory.length, 2);
+  assert.ok(oldHistory.find(m => m.body === v1Product).product_context);
+  const dbUrl = new URL(status.DB_URL);
+  assert.ok(["postgresql:", "postgres:"].includes(dbUrl.protocol));
+  assert.ok(["localhost", "127.0.0.1", "[::1]"].includes(dbUrl.hostname), "Never rotate a remote database in acceptance");
+  const sql = postgres(dbUrl.href, { max: 1 });
+  try {
+    const candidate = readFileSync(join(root, "docs/support-chat-key-rotation-candidate.sql"), "utf8");
+    await sql.unsafe(candidate).simple();
+    assert.deepEqual(await readRotation(), oldHistory, "Legacy text and product context survive activation");
+    const versions = async () => data(await admin.from("store_support_messages").select("id,key_version,body_ciphertext,context_ciphertext,created_at").eq("customer_id", rotateBuyer.id), "stored versions");
+    assert.ok((await versions()).every(m => m.key_version === 1));
+    const v2Text = prefix + " rotation v2 text";
+    const v2Product = prefix + " rotation v2 product";
+    data(await sendChat(rotateCustomer, rotateBuyer.id, "customer", v2Text), "v2 text");
+    data(await sendProduct(rotateCustomer, rotationMessage(v2Product)), "v2 product");
+    data(await sendChat(staff, rotateBuyer.id, "support", prefix + " rotation staff reply"), "v2 staff reply");
+    const before = await readRotation();
+    assert.equal(before.length, 5);
+    assert.ok(before.some(m => m.body === v2Product && m.product_context?.product_id === productId));
+    assert.deepEqual((await versions()).map(m => m.key_version).sort(), [1, 1, 2, 2, 2]);
+    assert.ok((await rpc(staff, "list_store_support_inbox")).some(m => m.customer_id === rotateBuyer.id && m.sender === "support"));
+    assert.ok((await readProduct(secondCustomer, rotateBuyer.id)).error);
+    assert.ok((await readProduct(unverified, rotateBuyer.id)).error);
+    assert.ok((await readProduct(anonymous, rotateBuyer.id)).error);
+    assert.ok((await sendChat(secondCustomer, rotateBuyer.id, "customer", "cross-account")).error);
+    assert.ok((await sendChat(rotateCustomer, rotateBuyer.id, "support", "spoofed")).error);
+    assert.ok((await rotateCustomer.from("store_support_messages").select("body_ciphertext")).error);
+    const permissions = await sql`select r.rolname, f.signature, has_function_privilege(r.rolname, f.signature, 'EXECUTE') as allowed from pg_roles r cross join (values ('private.store_support_key(integer)'), ('private.store_support_active_key_version()'), ('private.rotate_store_support_key()'), ('private.rekey_store_support_messages(integer)')) f(signature) where r.rolname in ('anon','authenticated','service_role')`;
+    assert.equal(permissions.length, 12);
+    assert.ok(permissions.every(p => !p.allowed));
+    const [{ version }] = await sql`select private.rotate_store_support_key() as version`;
+    assert.equal(version, 3);
+    const v3Text = prefix + " rotation v3 text";
+    data(await sendChat(rotateCustomer, rotateBuyer.id, "customer", v3Text), "v3 text");
+    const expected = await readRotation();
+    const rawBefore = await versions();
+    assert.deepEqual(rawBefore.map(m => m.key_version).sort(), [1, 1, 2, 2, 2, 3]);
+    await assert.rejects(sql`select private.rekey_store_support_messages(0)`);
+    let processed = 0;
+    for (let i = 0; i < 100; i++) {
+      const [{ changed }] = await sql`select private.rekey_store_support_messages(2) as changed`;
+      assert.ok(changed >= 0 && changed <= 2);
+      processed += changed;
+      if (changed === 0) break;
+    }
+    assert.ok(processed >= 5);
+    const [{ remaining }] = await sql`select count(*)::int as remaining from public.store_support_messages where key_version <> 3`;
+    assert.equal(remaining, 0);
+    assert.deepEqual(await readRotation(), expected, "All versions round-trip after bounded rekey");
+    const rawAfter = await versions();
+    for (const original of rawBefore) {
+      const updated = rawAfter.find(m => m.id === original.id);
+      assert.equal(updated.created_at, original.created_at);
+      assert.equal(updated.key_version, 3);
+      if (original.key_version !== 3) {
+        assert.notEqual(updated.body_ciphertext, original.body_ciphertext);
+        if (original.context_ciphertext) assert.notEqual(updated.context_ciphertext, original.context_ciphertext);
+      }
+    }
+    const [{ retained }] = await sql`select count(*)::int as retained from vault.secrets where name in ('space_call_support_chat_v1','space_call_support_chat_v2','space_call_support_chat_v3')`;
+    assert.equal(retained, 3);
+    checked("real local PostgreSQL + Vault: v1/v2/v3 message and product encryption, private ACLs, history preservation, and bounded rekey");
+
+    await sql.unsafe(readFileSync(join(root, "docs/support-chat-service-role-hardening.sql"), "utf8")).simple();
+    const directAccess = await sql`select r.rolname, has_table_privilege(r.rolname, 'public.store_support_messages', 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER') as allowed from pg_roles r where r.rolname in ('anon','authenticated','service_role')`;
+    assert.equal(directAccess.length, 3);
+    assert.ok(directAccess.every(role => !role.allowed));
+    assert.ok((await admin.from("store_support_messages").select("body_ciphertext")).error, "service role cannot export encrypted messages directly");
+    assert.deepEqual(await readRotation(), expected, "Authorized RPC remains readable after service role restriction");
+    data(await sendChat(staff, rotateBuyer.id, "support", prefix + " restricted service role"), "staff reply through existing RPC");
+    assert.ok((await readRotation()).some(m => m.body === prefix + " restricted service role"));
+    checked("service role cannot directly access message table; authenticated customer and staff RPCs still work");
+
+  } finally {
+    await sql.end();
+    await rotateCustomer.auth.signOut();
+  }
 
   assert.deepEqual(pageErrors, []);
   console.log(

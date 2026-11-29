@@ -1,5 +1,5 @@
-import { lazy, Suspense, useEffect, useState } from "react";
 import { captureBusinessConnect } from "@/dashboard/lib/businessNavigation";
+import { lazy, Suspense, useEffect, useState } from "react";
 import Auth0DashboardSecurity from "@/dashboard/security/Auth0DashboardSecurity";
 import { ThemeProvider } from "@/dashboard/contexts/ThemeContext";
 

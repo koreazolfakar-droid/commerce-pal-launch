@@ -1,0 +1,110 @@
+import { useRef, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Plus, ShoppingBag } from "lucide-react";
+import { looseSupabase } from "@/integrations/supabase/looseClient";
+import { formatPrice } from "@/lib/productPricing";
+import type { SupportProductContext } from "@/lib/supportChat";
+
+export type SupportOrderAddition = {
+  id: string; order_id: string; public_order_number: string; title: string; variant_id: string;
+  variant_title: string | null; currency: string; unit_price: number; quantity: number;
+  previous_total: number; status: "pending" | "approved" | "rejected"; new_total: number | null;
+};
+type EligibleOrder = {order_id:string;public_order_number:string;currency:string;total:number;created_at:string};
+const price = (value: number, currency: string) => formatPrice(String(value), currency);
+const additionKey = (viewerId: string, customerId: string) => ["support-order-additions", viewerId, customerId];
+async function additionRpc(customerId: string, action: "list" | "orders" | "request" | "approve" | "reject", params: Record<string, unknown> = {}) {
+  const { data, error } = await looseSupabase.rpc("support_order_additions", { p_customer_id: customerId, p_action: action, ...params });
+  if (error) throw new Error(error.message);
+  return data;
+}
+export function useSupportOrderAdditions(viewerId: string, customerId: string, enabled = true) {
+  return useQuery({queryKey:additionKey(viewerId,customerId),queryFn:async () => (await additionRpc(customerId,"list")) as SupportOrderAddition[],enabled:enabled && Boolean(viewerId && customerId),refetchInterval:q=>q.state.status==="error"?15_000:5_000,gcTime:0,retry:false});
+}
+function useRefreshAdditions(viewerId: string, customerId: string) {
+  const client = useQueryClient();
+  return async () => {
+    await Promise.all([
+      client.invalidateQueries({queryKey: additionKey(viewerId, customerId)}),
+      client.invalidateQueries({queryKey: ["support-chat", viewerId]}),
+      client.invalidateQueries({queryKey: ["support-inbox", viewerId]}),
+      client.invalidateQueries({queryKey: ["support-my-orders", viewerId]}),
+      client.invalidateQueries({queryKey: ["support-addition-eligible-orders", viewerId]}),
+      client.invalidateQueries({queryKey: ["my-orders"]}),
+      client.invalidateQueries({queryKey: ["dashboard-orders"]}),
+      client.invalidateQueries({queryKey: ["support-account-orders", viewerId, customerId]}),
+      client.invalidateQueries({queryKey: ["support-account-order-detail", viewerId, customerId]}),
+    ]);
+  };
+}
+export function SupportAddItemComposer({ product, viewerId, ar, disabled, onDone }: {product: SupportProductContext; viewerId: string; ar: boolean; disabled: boolean; onDone: () => void}) {
+  const [orderId, setOrderId] = useState("");
+  const [qty, setQty] = useState(1);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [opened, setOpened] = useState(false);
+  const requestId = useRef<string | null>(null);
+  const lock = useRef(false);
+  const refresh = useRefreshAdditions(viewerId, viewerId);
+  const orders = useQuery({ queryKey: ["support-addition-eligible-orders", viewerId], queryFn: async () => (await additionRpc(viewerId, "orders")) as EligibleOrder[], enabled: opened && Boolean(viewerId), staleTime: 15_000, gcTime: 0, retry: false });
+  const eligible = (orders.data ?? []).filter(o => o.currency === product.currency);
+  const selected = eligible.find(o => o.order_id === orderId);
+  async function submit() {
+    if (lock.current || disabled || !selected || !product.variant_id || !product.available || !Number.isInteger(qty) || qty < 1 || qty > 20) return;
+    lock.current = true; setBusy(true); setError("");
+    requestId.current ??= crypto.randomUUID();
+    try {
+      await additionRpc(viewerId, "request", {p_id: requestId.current, p_order_id: selected.order_id, p_variant_id: product.variant_id, p_quantity: qty, p_expected_price: product.price, p_expected_total: selected.total});
+      await refresh();
+      onDone();
+    } catch { setError(ar ? "تعذر إرسال الطلب. تحقق من السعر وتوفر المنتج وحالة الطلب ثم حاول مجدداً." : "Could not request addition. Check price, stock and order status, then try again."); }
+    finally {lock.current = false; setBusy(false);}
+  }
+  if (!product.variant_id || !product.available) return null;
+  return <div className="space-y-2">
+    <button type="button" data-testid="support-add-item-toggle" disabled={disabled || busy} aria-expanded={opened} onClick={() => setOpened(value => !value)} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-primary/30 bg-primary/10 px-3 text-sm font-semibold text-primary"><Plus className="size-4" aria-hidden="true"/>{ar ? "إضافة إلى طلبية" : "Add item to order"}</button>
+    {opened && <div className="space-y-2 rounded-xl border border-border bg-card p-2">
+      <p className="text-xs text-muted-foreground">{ar ? "اختر طلبية جديدة غير مدفوعة. لن يتغير الحساب إلا بعد موافقة الدعم." : "Choose a new unpaid order. Your total changes only after staff approval."}</p>
+      {orders.isPending ? <p role="status" className="text-xs">{ar ? "جارٍ تحميل الطلبات…" : "Loading orders…"}</p> : orders.isError ? <button type="button" onClick={() => void orders.refetch()} className="text-xs text-destructive underline">{ar ? "تعذر التحميل. إعادة المحاولة" : "Could not load orders. Retry"}</button> : !eligible.length ? <p className="text-xs">{ar ? "لا توجد طلبيات جديدة غير مدفوعة بهذه العملة." : "No eligible new unpaid orders in this currency."}</p> : <div className="max-h-36 space-y-1 overflow-y-auto overscroll-contain">{eligible.map(order => <button key={order.order_id} type="button" disabled={busy || disabled} aria-pressed={orderId === order.order_id} data-testid="support-add-item-order" onClick={() => {setOrderId(order.order_id); requestId.current = null; setError("");}} className={"flex min-h-10 w-full items-center justify-between gap-2 rounded-lg border px-2 text-xs " + (orderId === order.order_id ? "border-primary bg-primary/10" : "border-border")}><bdi>#{order.public_order_number}</bdi><bdi>{price(order.total,order.currency)}</bdi></button>)}</div>}
+      <label className="flex items-center justify-between text-xs">{ar ? "الكمية" : "Quantity"}<input type="number" min={1} max={20} value={qty} disabled={busy || disabled} onKeyDown={e => {if(e.key==="Enter") e.preventDefault();}} onChange={e => {setQty(Number(e.target.value)); requestId.current = null; setError("");}} className="min-h-10 w-20 rounded-lg border border-border bg-background px-2 text-base"/></label>
+      {selected && <p className="text-xs">{ar ? "المبلغ المتوقع بعد الإضافة:" : "Estimated updated total:"} <bdi className="font-semibold">{price(selected.total + qty * product.price,product.currency)}</bdi></p>}
+      {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
+      <button type="button" data-testid="support-add-item-request" disabled={disabled || busy || !selected || !Number.isInteger(qty) || qty<1 || qty>20} onClick={() => void submit()} className="min-h-10 w-full rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground disabled:opacity-50">{busy ? (ar ? "جارٍ الإرسال…" : "Sending…") : (ar ? "طلب موافقة الدعم" : "Request addition")}</button>
+    </div>}
+  </div>;
+}
+export function SupportOrderAdditionCards({customerId,viewerId,staff,ar,canSend}: {customerId:string;viewerId:string;staff:boolean;ar:boolean;canSend:boolean}) {
+  const [confirm, setConfirm] = useState<{id:string;action:"approve"|"reject"}|null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const lock = useRef(false);
+  const refresh = useRefreshAdditions(viewerId, customerId);
+  const client = useQueryClient();
+  const query = useSupportOrderAdditions(viewerId, customerId);
+  async function decide() {
+    if (!confirm || lock.current || !staff || !canSend) return;
+    lock.current=true;setBusy(true);setError("");
+    try {
+      const result = await additionRpc(customerId,confirm.action,{p_id:confirm.id}) as {id:string;status:SupportOrderAddition["status"];new_total?:number};
+      if (result.id !== confirm.id || !["approved","rejected"].includes(result.status)) throw new Error("Addition not resolved");
+      await client.cancelQueries({queryKey:additionKey(viewerId,customerId),exact:true});
+      client.setQueryData<SupportOrderAddition[]>(additionKey(viewerId,customerId), rows => rows?.map(row => row.id===result.id ? {...row,status:result.status,new_total:result.new_total ?? row.new_total} : row));
+      setConfirm(null);await refresh();
+    }
+    catch {setError(ar ? "تعذر تنفيذ الإجراء. قد يكون الطلب أو السعر أو المخزون تغيّر. اطلب طلب إضافة جديداً أو ارفض الطلب الحالي." : "Could not complete action. The order, price or stock may have changed. Request a new addition or reject this one.");}
+    finally {lock.current=false;setBusy(false);}
+  }
+  // Completed decisions already have durable messages in the thread; only active requests belong in the action tray.
+  const pending = (query.data ?? []).filter(row => row.status === "pending");
+  if (!pending.length) return null;
+  return <section data-testid="support-order-additions" className="space-y-2 py-2" aria-label={ar ? "طلبات إضافة المنتجات" : "Order addition requests"}>
+    {pending.slice(0,10).map(row => <div key={row.id} data-testid="support-order-addition-card" className="mx-auto max-w-sm space-y-2 rounded-xl border border-border bg-card p-3 text-sm">
+      <div className="flex items-center justify-between gap-2"><span className="flex items-center gap-1.5 text-xs font-semibold"><ShoppingBag className="size-4 text-primary" aria-hidden="true"/>{ar ? "إضافة إلى الطلب" : "Add item"} · <bdi>#{row.public_order_number}</bdi></span><span className={"text-xs font-medium " + (row.status==="approved"?"text-success":row.status==="rejected"?"text-destructive":"text-muted-foreground")}>{row.status==="approved"?(ar?"تمت الإضافة":"Added"):row.status==="rejected"?(ar?"مرفوض":"Declined"):(ar?"بانتظار الموافقة":"Pending approval")}</span></div>
+      <p className="break-words font-medium" dir="auto">{row.title}</p>{row.variant_title && !/^default( title)?$/i.test(row.variant_title) && <p className="text-xs text-muted-foreground" dir="auto">{row.variant_title}</p>}
+      <p className="text-xs text-muted-foreground"><bdi>{price(row.unit_price,row.currency)}</bdi> × {row.quantity}</p>
+      <div className="flex justify-between gap-2 border-t border-border pt-2 text-xs"><span>{ar?"الحساب السابق":"Previous total"} <bdi>{price(row.previous_total,row.currency)}</bdi></span><span className="font-semibold">{ar?"الحساب الجديد":"New total"} <bdi>{price(row.new_total ?? row.previous_total + row.unit_price*row.quantity,row.currency)}</bdi>{row.status!=="approved" && <span className="block font-normal text-muted-foreground">{ar?"تقديري":"Proposed"}</span>}</span></div>
+      {staff && canSend && row.status==="pending" && <div className="flex gap-2"><button type="button" disabled={busy} data-testid="support-add-item-approve" onClick={()=>{setError("");setConfirm({id:row.id,action:"approve"});}} className="min-h-10 flex-1 rounded-lg bg-primary px-2 text-xs font-semibold text-primary-foreground">{ar?"موافقة وإضافة":"Approve & add"}</button><button type="button" disabled={busy} onClick={()=>{setError("");setConfirm({id:row.id,action:"reject"});}} className="min-h-10 rounded-lg border border-border px-3 text-xs">{ar?"رفض":"Decline"}</button></div>}
+      {confirm?.id===row.id && <div className="space-y-2 border-t border-border pt-2"><p className="text-xs">{confirm.action==="approve"?(ar?"تأكيد إضافة المنتج وتعديل إجمالي الطلب؟":"Confirm adding the item and updating the order total?"):(ar?"رفض طلب الإضافة؟":"Decline this addition?")}</p>{error && <p role="alert" className="text-xs text-destructive">{error}</p>}<div className="flex gap-2"><button type="button" disabled={busy||!canSend} data-testid="support-add-item-confirm" onClick={()=>void decide()} className="min-h-10 rounded-lg bg-primary px-3 text-xs text-primary-foreground">{busy?(ar?"جارٍ التنفيذ…":"Working…"):(ar?"تأكيد":"Confirm")}</button><button type="button" disabled={busy} onClick={()=>setConfirm(null)} className="min-h-10 rounded-lg border border-border px-3 text-xs">{ar?"إلغاء":"Cancel"}</button></div></div>}
+    </div>)}
+  </section>;
+}

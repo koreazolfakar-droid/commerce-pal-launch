@@ -1,38 +1,166 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { getDashboardOrder, listSupportAccountOrders, nextOrderStatus, updateDashboardOrderStatus, type DashboardOrderStatus, type SupportAccountOrderFilter } from "@/dashboard/data/orders";
+import { formatPrice } from "@/lib/productPricing";
 import { fetchProductByHandle } from "@/lib/storefrontData";
 import { productPrimaryVariant } from "@/lib/productPricing";
 import { supportProductPreview } from "@/lib/supportChat";
-import { useQuery } from "@tanstack/react-query";
-import { MessageCircle } from "lucide-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ArrowLeft, MessageCircle, RefreshCw, Search, ChevronDown, ChevronLeft, ChevronRight, Phone, Mail, ShoppingBag, CalendarDays, Copy, Pin, X, MoreVertical } from "lucide-react";
 import { useLanguage } from "@/dashboard/i18n";
 import { useCustomerAuth } from "@/components/customer-auth/CustomerAuthProvider";
 import { SupportProductCard } from "@/components/support/SupportProductCard";
 import { supportProductPath, loadSupportMessages, SUPPORT_THREAD_REFRESH_MS } from "@/lib/supportChat";
 import { SupportThread } from "@/components/support/SupportThread";
-import { loadSupportInbox, loadSupportCustomerProfiles, SUPPORT_INBOX_REFRESH_MS, SUPPORT_ERROR_REFRESH_MS } from "@/lib/supportChat";
+import { useSupportOrderAdditions, type SupportOrderAddition } from "@/components/support/SupportOrderAddition";
+import { loadSupportInbox, loadSupportCustomerProfiles, supportInboxAction, type SupportInboxFilter, type SupportInboxCategory, SUPPORT_INBOX_REFRESH_MS, SUPPORT_ERROR_REFRESH_MS } from "@/lib/supportChat";
+
+const advanceLabels: Partial<Record<DashboardOrderStatus, [string, string]>> = {
+  confirmed: ["Confirm order", "تأكيد الطلب"],
+  processing: ["Start processing", "بدء التحضير"],
+  ready: ["Mark ready", "الطلب جاهز"],
+  out_for_delivery: ["Out for delivery", "إرسال للتوصيل"],
+  delivered: ["Mark delivered", "تم التسليم"],
+  done: ["Mark DONE", "إكمال الطلب"],
+};
+
+function SupportAccountOrderDetails({ orderId, viewerId, customerId, ar, additions }: { orderId: string; viewerId: string; customerId: string; ar: boolean; additions: SupportOrderAddition[] }) {
+  const queryClient = useQueryClient();
+  const detailKey = ["support-account-order-detail", viewerId, customerId, orderId];
+  const detail = useQuery({
+    queryKey: detailKey,
+    queryFn: () => getDashboardOrder(orderId),
+    staleTime: 0, gcTime: 0, retry: false,
+    refetchOnWindowFocus: true, refetchInterval: 15000,
+  });
+  const changeStatus = useMutation({
+    mutationFn: ({ status, version }: { status: DashboardOrderStatus; version: number }) =>
+      updateDashboardOrderStatus(orderId, status, version),
+    onMutate: () => queryClient.cancelQueries({ queryKey: detailKey, exact: true }),
+    onSuccess: (saved) => {
+      queryClient.setQueryData(detailKey, saved);
+    },
+    onSettled: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: detailKey, exact: true }),
+        queryClient.invalidateQueries({ queryKey: ["support-account-orders", viewerId, customerId] }),
+      ]);
+    },
+  });
+  const order = detail.data;
+  if (detail.isPending) return <p role="status" className="text-xs text-muted-foreground">{ar ? "جارٍ تحميل المنتجات…" : "Loading ordered items…"}</p>;
+  if (detail.isError || !order || order.id !== orderId) return <div className="space-y-2"><p role="alert" className="text-xs text-destructive">{ar ? "تعذّر تحميل تفاصيل الطلب." : "Could not load order details."}</p><button type="button" onClick={() => void detail.refetch()} className="min-h-10 text-xs font-medium text-primary">{ar ? "إعادة المحاولة" : "Try again"}</button></div>;
+  const next = nextOrderStatus(order.status);
+  const needsPayment = next === "done" && order.paymentStatus === "unpaid";
+  const action = next && advanceLabels[next]?.[ar ? 1 : 0];
+  return <div data-testid="support-order-details" className="space-y-3 border-t border-border/60 pt-3">
+    <div className="flex items-center justify-between gap-2"><h4 className="text-xs font-semibold">{ar ? "المنتجات المطلوبة" : "Ordered items"}</h4><span className="text-xs text-muted-foreground">{order.items.reduce((sum, item) => sum + item.quantity, 0)}</span></div>
+    {!order.items.length && <p className="text-xs text-muted-foreground">{ar ? "لا توجد منتجات." : "No items."}</p>}
+    <ul className="divide-y divide-border/60">
+      {order.items.map(item => {
+        const added = item.variantId ? additions.filter(row => row.variant_id === item.variantId).reduce((sum,row) => sum + row.quantity,0) : 0;
+        return <li key={item.id} data-testid="support-order-item" className="flex min-w-0 items-start gap-2 py-2">
+        <div className="grid size-10 shrink-0 place-items-center overflow-hidden rounded-lg bg-muted/50">{item.imageUrl ? <img src={item.imageUrl} alt="" loading="lazy" referrerPolicy="no-referrer" className="size-full object-contain" /> : <ShoppingBag className="size-4 text-muted-foreground" aria-hidden="true"/>}</div>
+        <div className="min-w-0 flex-1"><p className="break-words text-xs font-medium">{item.title}</p>{added > 0 && <span data-testid="support-order-item-added" className="mt-1 inline-flex rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary">{ar ? "أضيف عبر المحادثة" : "Added via chat"} · +{added}</span>}{item.variantTitle && <p className="break-words text-[11px] text-muted-foreground">{item.variantTitle}</p>}<p className="mt-1 text-[11px] text-muted-foreground"><bdi>{item.quantity} × {formatPrice(String(item.unitPrice), order.currency)}</bdi></p><p className="text-xs font-semibold"><bdi>{formatPrice(String(item.lineTotal), order.currency)}</bdi></p></div>
+      </li>; })}
+    </ul>
+    <dl className="space-y-1 rounded-lg bg-muted/40 p-2 text-xs">
+      <div className="flex justify-between gap-2"><dt>{ar ? "المجموع الفرعي" : "Subtotal"}</dt><dd><bdi>{formatPrice(String(order.subtotal), order.currency)}</bdi></dd></div>
+      <div className="flex justify-between gap-2"><dt>{ar ? "التوصيل" : "Delivery"}</dt><dd><bdi>{formatPrice(String(order.shippingTotal), order.currency)}</bdi></dd></div>
+      {order.discountTotal > 0 && <div className="flex justify-between gap-2"><dt>{ar ? "الخصم" : "Discount"}</dt><dd><bdi>−{formatPrice(String(order.discountTotal), order.currency)}</bdi></dd></div>}
+      <div className="flex justify-between gap-2 border-t border-border pt-1 font-semibold"><dt>{ar ? "الإجمالي" : "Total"}</dt><dd><bdi>{formatPrice(String(order.total), order.currency)}</bdi></dd></div>
+    </dl>
+    {next && action && <div className="space-y-2">
+      <button type="button" data-testid="support-order-advance" disabled={changeStatus.isPending || detail.isFetching || needsPayment} onClick={() => {
+        if (next === "delivered" && !window.confirm(ar ? "تأكيد تسليم هذا الطلب؟" : "Confirm this order was delivered?")) return;
+        changeStatus.mutate({ status: next, version: order.version });
+      }} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground disabled:opacity-50 focus-visible:ring-2 focus-visible:ring-ring">{changeStatus.isPending ? (ar ? "جارٍ الحفظ…" : "Saving…") : action}</button>
+      {needsPayment && <p className="text-xs text-muted-foreground">{ar ? "يجب تسجيل الدفع قبل إكمال الطلب." : "Record payment before completing the order."}</p>}
+    </div>}
+    {changeStatus.isError && <p role="alert" className="text-xs text-destructive">{ar ? "تعذّر تأكيد تحديث الحالة. تحقّق من الحالة المحدّثة قبل إعادة المحاولة." : "Could not confirm the status update. Check the refreshed status before retrying."}</p>}
+    {changeStatus.isSuccess && <p role="status" className="text-xs font-medium text-primary">{ar ? "تم تحديث حالة الطلب." : "Order status updated."}</p>}
+    {!next && <p className="text-xs text-muted-foreground">{ar ? "لا توجد إجراءات حالة إضافية." : "No further status actions."}</p>}
+  </div>;
+}
 
 export default function SupportMessagesPage() {
-  const { lang } = useLanguage();
-  const ar = lang === "ar";
   const { user } = useCustomerAuth();
   const viewerId = user?.id ?? "";
+  return <SupportInboxWorkspace key={viewerId} viewerId={viewerId} />;
+}
+
+function SupportInboxWorkspace({ viewerId }: { viewerId: string }) {
+  const { lang } = useLanguage();
+  const ar = lang === "ar";
   const [page, setPage] = useState(0);
   const [selected, setSelected] = useState("");
   const [search, setSearch] = useState("");
-  const [needsReplyOnly, setNeedsReplyOnly] = useState(false);
+  const [inboxFilter, setInboxFilter] = useState<SupportInboxFilter>("all");
+  const [submittedSearch, setSubmittedSearch] = useState("");
+  const [actionMenu, setActionMenu] = useState("");
+  const [noteDraft, setNoteDraft] = useState<string | null>(null);
+  const queryClient = useQueryClient();
+  const searchPending = search.trim() !== submittedSearch;
+  const shortSearch = search.trim().length === 1;
+  useEffect(() => {
+    const timer = window.setTimeout(() => { setSubmittedSearch(search.trim()); setPage(0); }, 350);
+    return () => window.clearTimeout(timer);
+  }, [search]);
+  const organization = useMutation({
+    mutationFn: async (args: {id: string; action: "pin" | "archive" | "category" | "note" | "mark_all_read" | "mark_unread"; value?: string}) => {
+      const result = await supportInboxAction(args.id, args.action, args.value);
+      if (!result) throw new Error("Inbox upgrade unavailable");
+      return result;
+    },
+    onSuccess: (result, args) => {
+      if (args.action === "note") { queryClient.setQueryData(["support-inbox-preferences", viewerId, args.id], result); if (args.id === selected) setNoteDraft(null); }
+      setActionMenu("");
+      void queryClient.invalidateQueries({queryKey: ["support-inbox", viewerId]});
+      void queryClient.invalidateQueries({queryKey: ["support-unread", viewerId]});
+      void queryClient.invalidateQueries({queryKey: ["support-inbox-preferences", viewerId, args.id]});
+    },
+  });
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [ordersPage, setOrdersPage] = useState(0);
+  const [expandedOrderId, setExpandedOrderId] = useState("");
+  const [ordersFilter, setOrdersFilter] = useState<SupportAccountOrderFilter>("all");
+  const additions = useSupportOrderAdditions(viewerId, selected, profileOpen);
+  const accountOrders = useQuery({
+    queryKey: ["support-account-orders", viewerId, selected, ordersPage, ordersFilter],
+    queryFn: () => listSupportAccountOrders(selected, ordersPage, ordersFilter),
+    enabled: Boolean(viewerId && selected && profileOpen),
+    staleTime: 10000, refetchInterval: 15000, refetchOnWindowFocus: true, gcTime: 0, retry: false,
+  });
   const { data, isPending, isError, fetchStatus, refetch } = useQuery({
-    queryKey: ["support-inbox", viewerId, page], queryFn: () => loadSupportInbox(page),
-    enabled: Boolean(viewerId),
-    refetchInterval: (query) => query.state.status === "error" ? SUPPORT_ERROR_REFRESH_MS : SUPPORT_INBOX_REFRESH_MS,
+    queryKey: ["support-inbox", viewerId, page, inboxFilter, submittedSearch], queryFn: ({ signal }) => loadSupportInbox(page, inboxFilter, submittedSearch, signal),
+    enabled: Boolean(viewerId) && !searchPending && !shortSearch,
+    refetchInterval: (query) => query.state.status === "error" ? SUPPORT_ERROR_REFRESH_MS : submittedSearch.length >= 2 || (typeof document !== "undefined" && document.hidden) ? 15000 : SUPPORT_INBOX_REFRESH_MS,
     refetchIntervalInBackground: true, refetchOnWindowFocus: "always", refetchOnReconnect: "always", gcTime: 0, retry: false,
   });
-  const ids = [...new Set([selected, ...(data?.conversations ?? []).map(row => row.customer_id)].filter(Boolean))].slice(0,50).sort();
+  const [enhancedAvailable, setEnhancedAvailable] = useState(false);
+  useEffect(() => { if (data) setEnhancedAvailable(data.enhanced); }, [data]);
+  const enhanced = data?.enhanced ?? enhancedAvailable;
+  const prefs = useQuery({
+    queryKey: ["support-inbox-preferences", viewerId, selected],
+    queryFn: () => supportInboxAction(selected, "read"),
+    enabled: Boolean(viewerId && selected && profileOpen && enhanced),
+    staleTime: 10000, gcTime: 0, retry: false,
+  });
+  const ids = [...new Set((data?.conversations ?? []).map(row => row.customer_id))].slice(0,50).sort();
   const { data: profiles = [], isError: profilesError } = useQuery({
     queryKey: ["support-customer-profiles", viewerId, ids], queryFn: () => loadSupportCustomerProfiles(ids),
     enabled: Boolean(viewerId && ids.length), staleTime: 30000, refetchInterval: 60000, gcTime: 0, retry: false,
   });
   const profileById = new Map(profiles.map(profile => [profile.customer_id, profile]));
-  const selectedProfile = profileById.get(selected);
+  const listedProfile = profileById.get(selected);
+  // The selected account must remain stable when polling changes the inbox page.
+  const selectedProfileQuery = useQuery({
+    queryKey: ["support-selected-profile", viewerId, selected],
+    queryFn: async () => (await loadSupportCustomerProfiles([selected])).find(profile => profile.customer_id === selected) ?? null,
+    enabled: Boolean(viewerId && selected),
+    initialData: listedProfile,
+    staleTime: 30000, refetchInterval: 60000, gcTime: 0, retry: false,
+  });
+  const selectedProfile = selectedProfileQuery.data ?? listedProfile;
   // Same key as the latest thread: shared cache, no extra polling request.
   const { data: latestMessages = [] } = useQuery({
     queryKey: ["support-chat", viewerId, "support", selected, 0],
@@ -45,46 +173,92 @@ export default function SupportMessagesPage() {
   const { data: currentCatalogProduct, isPending: currentCatalogPending, isError: currentCatalogError } = useQuery({
     queryKey: ["support-current-catalog", viewerId, savedProduct?.handle],
     queryFn: () => fetchProductByHandle(savedProduct!.handle),
-    enabled: Boolean(savedProduct?.handle), staleTime: 15000, refetchInterval: 30000, gcTime: 0, retry: false,
+    enabled: Boolean(profileOpen && savedProduct?.handle), staleTime: 15000, refetchInterval: 30000, gcTime: 0, retry: false,
   });
   const liveVariant = savedProduct?.variant_id ? currentCatalogProduct?.node.variants.edges.find(edge => edge.node.id === savedProduct.variant_id)?.node : currentCatalogProduct ? productPrimaryVariant(currentCatalogProduct) : undefined;
   const liveProduct = currentCatalogProduct && (!savedProduct?.variant_id || liveVariant) ? supportProductPreview(currentCatalogProduct, liveVariant) : null;
   const [copyState, setCopyState] = useState("");
 
-  const conversations = (data?.conversations ?? []).filter((row) => {
+  const needsReplyOnly = inboxFilter === "needs_reply";
+  const needsReplyCount = (data?.conversations ?? []).filter(row => row.sender === "customer" && !row.closed && !row.blocked).length;
+  const filters: [SupportInboxFilter,string,string][] = [["all","All","الكل"],["needs_reply","Needs reply","بانتظار الرد"],["unread","Unread","غير مقروءة"],["open","Open","مفتوحة"],["closed","Closed","منتهية"],["pinned","Pinned","مثبتة"],["archived","Archived","الأرشيف"],["blocked","Blocked","محظورة"],["vip","VIP","VIP"]];
+  const categories: [SupportInboxCategory,string,string][] = [["","No label","دون تصنيف"],["product","Product inquiry","استفسار عن منتج"],["order","Order","طلبية"],["delivery","Delivery","توصيل"],["complaint","Complaint","شكوى"],["warranty","Warranty","كفالة"],["vip","VIP","VIP"]];
+  const categoryLabel = (category: SupportInboxCategory) => categories.find(item => item[0] === category)?.[ar ? 2 : 1];
+  const conversations = (searchPending || shortSearch ? [] : data?.conversations ?? []).filter((row) => {
     const profile = profileById.get(row.customer_id);
+    if (data?.enhanced) return true;
     return (!needsReplyOnly || row.sender === "customer") && [row.body, row.customer_id, profile?.full_name, profile?.phone, profile?.email].join(" ").toLowerCase().includes(search.trim().toLowerCase());
   });
-  return <div className="min-w-0 space-y-4">
-    <header className="flex flex-wrap items-center justify-between gap-3"><div><h1 className="text-2xl font-semibold">{ar ? "محادثات الدعم" : "Support inbox"}</h1><p className="text-sm text-muted-foreground">{ar ? "استقبل رسائل الزبائن وردّ عليها من هنا." : "Read customer messages and reply here."}</p></div><div className="flex flex-wrap items-center gap-3"><span role="status" data-testid="support-inbox-sync" className="flex items-center gap-2 text-xs text-muted-foreground"><span aria-hidden="true" className={"size-2 rounded-full " + (isError || fetchStatus === "paused" ? "bg-amber-500" : "bg-emerald-500")} />{fetchStatus === "paused" ? (ar ? "غير متصل" : "Offline") : isError ? (ar ? "إعادة الاتصال…" : "Reconnecting…") : isPending ? (ar ? "جارٍ الاتصال…" : "Connecting…") : (ar ? "تحديث تلقائي" : "Auto refresh")}</span><button type="button" onClick={() => void refetch()} className="min-h-11 rounded-lg border border-border px-4 text-sm">{ar ? "تحديث" : "Refresh"}</button></div></header>
-    <div className="grid min-w-0 gap-3 lg:grid-cols-[minmax(240px,300px)_minmax(0,1fr)] xl:grid-cols-[minmax(240px,300px)_minmax(0,1fr)_minmax(200px,260px)]">
-      <aside className={"min-w-0 rounded-xl border border-border bg-card p-3 " + (selected ? "hidden lg:block" : "")}>
-        <input aria-label={ar ? "بحث في الصفحة" : "Search this page"} value={search} onChange={(e) => setSearch(e.target.value)} placeholder={ar ? "الاسم، الهاتف، البريد…" : "Name, phone, email…"} className="mb-3 min-h-11 w-full rounded-lg border border-input bg-background px-3 text-sm" />
-        <div className="mb-2 flex gap-2">
-          <button type="button" aria-pressed={!needsReplyOnly} onClick={() => setNeedsReplyOnly(false)} className={"min-h-10 flex-1 rounded-lg border px-2 text-xs font-medium " + (!needsReplyOnly ? "border-primary/30 bg-primary/10 text-primary" : "border-border text-muted-foreground")}>{ar ? "الكل" : "All"}</button>
-          <button type="button" aria-pressed={needsReplyOnly} onClick={() => setNeedsReplyOnly(true)} className={"min-h-10 flex-1 rounded-lg border px-2 text-xs font-medium " + (needsReplyOnly ? "border-primary/30 bg-primary/10 text-primary" : "border-border text-muted-foreground")}>{ar ? "بانتظار الرد" : "Needs reply"} · {(data?.conversations ?? []).filter(row => row.sender === "customer").length}</button>
+  const selectedRow = data?.conversations.find(row => row.customer_id === selected);
+  const orderStatuses: Record<string, [string, string]> = {new: ["New", "جديد"], confirmed: ["Confirmed", "مؤكد"], processing: ["Processing", "قيد التجهيز"], ready: ["Ready", "جاهز"], out_for_delivery: ["Out for delivery", "قيد التوصيل"], delivered: ["Delivered", "تم التوصيل"], done: ["Completed", "مكتمل"], cancelled: ["Cancelled", "ملغى"]};
+  const paymentStatuses: Record<string, [string, string]> = {unpaid: ["Unpaid", "غير مدفوع"], paid: ["Paid", "مدفوع"], refunded: ["Refunded", "مسترد"], partially_refunded: ["Partially refunded", "مسترد جزئياً"]};
+  const label = (labels: Record<string, [string, string]>, value: string) => labels[value]?.[ar ? 1 : 0] ?? (ar ? "غير معروف" : "Unknown");
+  const progressStages = ["new", "confirmed", "processing", "ready", "out_for_delivery", "delivered"];
+  return <div data-support-chat-open={selected ? "true" : "false"} className="flex h-full min-h-0 min-w-0 flex-col bg-card lg:block lg:h-auto lg:space-y-3 lg:bg-transparent">
+    <header className={"shrink-0 items-center justify-between gap-2 border-b border-border px-3 py-2 lg:border-0 lg:px-1 " + (selected ? "hidden lg:flex" : "flex")}>
+      <h1 className="text-xl font-bold tracking-tight">{ar ? "المحادثات" : "Chats"}</h1>
+      <div className="flex items-center gap-1.5"><span role="status" data-testid="support-inbox-sync" className="flex items-center gap-2 text-xs text-muted-foreground"><span aria-hidden="true" className={"size-2 rounded-full " + (isError || fetchStatus === "paused" ? "bg-amber-500" : "bg-emerald-500")} />{fetchStatus === "paused" ? (ar ? "غير متصل" : "Offline") : isError ? (ar ? "إعادة الاتصال…" : "Reconnecting…") : isPending ? (ar ? "جارٍ الاتصال…" : "Connecting…") : (ar ? "متزامن" : "Synced")}</span><button type="button" onClick={() => void refetch()} aria-label={ar ? "تحديث" : "Refresh"} className="grid size-10 place-items-center rounded-lg hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"><RefreshCw className="size-4" aria-hidden="true" /></button></div>
+    </header>
+    <div className={"grid min-h-0 min-w-0 flex-1 grid-rows-[minmax(0,1fr)] overflow-hidden bg-card lg:rounded-2xl lg:border lg:border-border lg:shadow-sm lg:h-[clamp(420px,calc(100dvh-13rem),900px)] lg:grid-cols-[minmax(220px,290px)_minmax(0,1fr)] " + (selected && profileOpen ? "xl:grid-cols-[minmax(240px,300px)_minmax(0,1fr)_minmax(230px,270px)]" : "")}>
+      <aside aria-label={ar ? "قائمة المحادثات" : "Conversation list"} className={"min-h-0 min-w-0 flex-col overflow-hidden bg-card lg:border-e lg:border-border " + (selected ? "hidden lg:flex" : "flex")}>
+        <div className="shrink-0 space-y-2 border-b border-border px-3 py-2 lg:p-4"><div className="hidden items-center justify-between gap-2 lg:flex"><h2 className="text-base font-semibold tracking-tight">{ar ? "الرسائل" : "Messages"}</h2><span className="rounded-full bg-muted px-2.5 py-1 text-xs text-muted-foreground">{data?.conversations.length ?? 0}</span></div>
+          <label className="relative block"><Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true"/><span className="sr-only">{ar ? "بحث في المحادثات" : "Search conversations"}</span><input value={search} onChange={(e) => { setSearch(e.target.value); void queryClient.cancelQueries({queryKey:["support-inbox",viewerId]}); }} maxLength={100} placeholder={ar ? "اسم، طلبية أو رسالة…" : "Name, order or message…"} className="min-h-10 w-full rounded-full border border-transparent bg-muted/60 ps-10 pe-10 text-sm placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-primary" />{search && <button type="button" aria-label={ar ? "مسح البحث" : "Clear search"} onClick={() => setSearch("")} className="absolute end-1 top-1/2 grid size-9 -translate-y-1/2 place-items-center rounded-full text-muted-foreground hover:bg-muted"><X className="size-4"/></button>}</label>
+          <div className="flex gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none]" role="group" aria-label={ar ? "تصفية المحادثات" : "Filter conversations"}>{filters.filter(([value]) => enhanced || value === "all" || value === "needs_reply").map(([value,en,arabic]) => <button key={value} type="button" aria-pressed={inboxFilter === value} onClick={() => { setInboxFilter(value); setPage(0); }} className={"min-h-9 shrink-0 rounded-full px-3 text-xs font-semibold focus-visible:ring-2 focus-visible:ring-ring " + (inboxFilter === value ? "bg-primary text-primary-foreground" : "bg-muted/60 text-muted-foreground hover:bg-muted")}>{ar ? arabic : en}{!enhanced && value === "needs_reply" ? " · " + needsReplyCount : ""}</button>)}</div>
+          {submittedSearch.length >= 2 && data?.enhanced && <p className="text-[10px] text-muted-foreground">{ar ? "بحث الحسابات والطلبات وآخر 1000 رسالة." : "Accounts, orders and latest 1,000 messages."}</p>}
+          {organization.isError && <p role="alert" className="text-xs text-destructive">{ar ? "تعذّر حفظ التغيير. حاول مجدداً." : "Could not save change. Try again."}</p>}
         </div>
-        {isPending && <p className="p-3 text-sm text-muted-foreground">{ar ? "جارٍ التحميل…" : "Loading…"}</p>}
-        {isError && <p role="alert" className="p-3 text-sm text-destructive">{ar ? "تعذّر تحميل المحادثات." : "Could not load conversations."}</p>}
-        {!isPending && !isError && !conversations.length && <p className="p-3 text-sm text-muted-foreground">{ar ? "لا توجد محادثات مطابقة." : "No matching conversations."}</p>}
-        <div className="max-h-[55dvh] divide-y divide-border overflow-y-auto">{conversations.map((row) => { const profile = profileById.get(row.customer_id); return <button key={row.customer_id} type="button" aria-pressed={selected === row.customer_id} onClick={() => { setCopyState(""); setSelected(row.customer_id); }} className={"block w-full min-w-0 rounded-lg p-3 text-start " + (selected === row.customer_id ? "bg-muted" : "hover:bg-muted/50")}><div className="flex items-center justify-between gap-2"><span className="flex min-w-0 items-center gap-2"><span className="grid size-9 shrink-0 place-items-center overflow-hidden rounded-full bg-primary/10 text-xs font-bold text-primary">{profile?.avatar_url ? <img src={profile.avatar_url} alt="" referrerPolicy="no-referrer" className="size-full object-cover" /> : (profile?.full_name?.slice(0,2).toUpperCase() || "SC")}</span><span className="min-w-0"><strong className="block truncate text-sm">{profile?.full_name || (ar ? "زبون" : "Customer")}</strong><span className="block text-xs text-muted-foreground">{row.customer_id.slice(0, 8)}</span></span></span>{row.sender === "customer" && <span className="rounded-full bg-primary/10 px-2 py-1 text-xs font-medium text-primary">{ar ? "بانتظار الرد" : "Needs reply"}</span>}</div><p className="mt-1 truncate text-sm text-muted-foreground">{row.body}</p><p className="mt-1 text-xs text-muted-foreground">{new Date(row.created_at).toLocaleString(ar ? "ar-LB" : "en-GB")}</p></button>; })}</div>
-        <div className="mt-3 flex items-center justify-between gap-2 text-xs"><button type="button" disabled={page === 0} onClick={() => setPage((p) => Math.max(0,p-1))} className="min-h-10 underline disabled:opacity-40">{ar ? "السابق" : "Previous"}</button><span>{page+1}</span><button type="button" disabled={!data?.hasMore} onClick={() => setPage((p) => p+1)} className="min-h-10 underline disabled:opacity-40">{ar ? "التالي" : "Next"}</button></div>
+        {shortSearch ? <p className="p-4 text-sm text-muted-foreground">{ar ? "أدخل حرفين على الأقل للبحث." : "Enter at least two characters to search."}</p> : (isPending || searchPending) && <div role="status" aria-label={ar ? "جارٍ تحميل المحادثات" : "Loading conversations"} className="space-y-3 p-3">{Array.from({length:5},(_,i) => <div key={i} aria-hidden="true" className="flex items-center gap-3 motion-safe:animate-pulse"><span className="size-11 shrink-0 rounded-full bg-muted"/><span className="flex-1 space-y-2"><span className="block h-3 w-2/5 rounded bg-muted"/><span className="block h-3 w-3/4 rounded bg-muted"/></span></div>)}</div>}
+        {isError && <div className="space-y-2 p-4"><p role="alert" className="text-sm text-destructive">{ar ? "تعذّر تحميل المحادثات." : "Could not load conversations."}</p><button type="button" onClick={() => void refetch()} className="min-h-10 text-sm font-medium text-primary underline">{ar ? "إعادة المحاولة" : "Try again"}</button></div>}
+        {!searchPending && !shortSearch && !isPending && !isError && !conversations.length && <div className="grid justify-items-center gap-2 px-4 py-10 text-center"><MessageCircle className="size-7 text-muted-foreground" aria-hidden="true"/><p className="text-sm font-medium">{search || inboxFilter !== "all" ? (ar ? "لا توجد نتائج مطابقة" : "No matching conversations") : (ar ? "لا توجد محادثات بعد" : "No conversations yet")}</p><p className="text-xs text-muted-foreground">{search ? (ar ? "جرّب اسمًا أو رقم طلب أو كلمة مختلفة." : "Try another name, order number or word.") : inboxFilter !== "all" ? (ar ? "لا توجد محادثات بهذا التصنيف." : "No conversations in this filter.") : (ar ? "ستظهر رسائل الزبائن هنا." : "Customer messages will appear here.")}</p></div>}
+        <div className="min-h-0 flex-1 divide-y divide-border/60 overflow-y-auto overscroll-contain lg:space-y-1 lg:divide-y-0 lg:p-2">{conversations.map((row) => { const profile = profileById.get(row.customer_id); return <div key={row.customer_id} onContextMenu={event => { if (data?.enhanced) { event.preventDefault(); setActionMenu(row.customer_id); } }} onKeyDown={event => { if (event.key === "Escape") setActionMenu(""); }} className="relative flex items-center gap-0"><button type="button" aria-pressed={selected === row.customer_id} onClick={() => { setCopyState(""); setProfileOpen(false); setOrdersPage(0); setExpandedOrderId(""); setOrdersFilter("all"); setNoteDraft(null); setActionMenu(""); setSelected(row.customer_id); }} className={"block min-h-[72px] flex-1 min-w-0 border border-transparent px-3 py-2 text-start lg:rounded-xl transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary " + (selected === row.customer_id ? "border-primary/25 bg-primary/10" : "border-transparent hover:bg-muted/60")}><span className="flex min-w-0 items-center gap-3"><span className="grid size-11 shrink-0 place-items-center overflow-hidden rounded-full bg-primary/10 text-xs font-bold text-primary">{profile?.avatar_url ? <img src={profile.avatar_url} alt="" referrerPolicy="no-referrer" className="size-full object-cover" /> : (profile?.full_name?.slice(0,2).toUpperCase() || "SC")}</span><span className="min-w-0 flex-1"><span className="flex min-w-0 items-start justify-between gap-2"><strong className={"truncate text-[15px] " + ((row.unread_count ?? 0) > 0 ? "font-bold" : "font-semibold")}>{profile?.full_name || profile?.email || (ar ? "زبون" : "Customer")}</strong>{row.pinned && <Pin className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true"/>}<time dateTime={row.created_at} className="shrink-0 text-[11px] text-muted-foreground">{new Date(row.created_at).toDateString() === new Date().toDateString() ? new Date(row.created_at).toLocaleTimeString(ar ? "ar-LB" : "en-GB", { hour: "2-digit", minute: "2-digit" }) : new Date(row.created_at).toLocaleDateString(ar ? "ar-LB" : "en-GB", { day: "numeric", month: "short" })}</time></span><span className="sr-only">{row.customer_id.slice(0, 8)}</span><span className="mt-1 flex min-w-0 items-center gap-2"><span className="min-w-0 flex-1 truncate text-sm leading-5 text-muted-foreground" dir="auto">{row.body}</span>{!data?.enhanced && row.sender === "customer" && <span title={ar ? "بانتظار الرد" : "Needs reply"} className="size-2.5 shrink-0 rounded-full bg-primary"><span className="sr-only">{ar ? "بانتظار الرد" : "Needs reply"}</span></span>}{(row.unread_count ?? 0) > 0 && <span aria-label={(ar ? "غير مقروءة: " : "Unread: ") + row.unread_count} className="grid min-w-5 h-5 shrink-0 place-items-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground">{Number(row.unread_count) > 99 ? "99+" : row.unread_count}</span>}</span>{(row.category || row.product_inquiry || row.closed || row.blocked || row.archived) && <span className="mt-1 flex items-center gap-2 text-[10px] text-muted-foreground">{row.category ? categoryLabel(row.category) : row.product_inquiry ? (ar ? "استفسار عن منتج" : "Product inquiry") : ""}{row.blocked ? (ar ? "محظورة" : "Blocked") : row.closed ? (ar ? "منتهية" : "Closed") : row.archived ? (ar ? "مؤرشفة" : "Archived") : ""}</span>}</span></span></button>{data?.enhanced && <div className="shrink-0 pe-1"><button type="button" aria-label={ar ? "خيارات المحادثة" : "Conversation options"} aria-expanded={actionMenu === row.customer_id} onClick={() => setActionMenu(value => value === row.customer_id ? "" : row.customer_id)} className="grid size-10 place-items-center rounded-lg text-muted-foreground hover:bg-muted"><MoreVertical className="size-4"/></button></div>}{actionMenu === row.customer_id && <div className="absolute end-2 top-10 z-20 min-w-40 rounded-xl border border-border bg-card p-1 shadow-lg">{([["pin",String(!row.pinned),row.pinned ? (ar ? "إلغاء التثبيت" : "Unpin") : (ar ? "تثبيت" : "Pin")],["archive",String(!row.archived),row.archived ? (ar ? "استعادة" : "Restore") : (ar ? "أرشفة" : "Archive")],["mark_all_read",undefined,ar ? "تحديد كمقروءة" : "Mark read"],["mark_unread",undefined,ar ? "تحديد كغير مقروءة" : "Mark unread"]] as const).map(([action,value,label]) => <button key={action} type="button" disabled={organization.isPending} onClick={() => organization.mutate({id: row.customer_id,action,value})} className="block min-h-10 w-full rounded-lg px-3 text-start text-sm hover:bg-muted">{label}</button>)}<button type="button" className="block min-h-10 w-full px-3 text-start text-xs text-muted-foreground" onClick={() => setActionMenu("")}>{ar ? "إغلاق" : "Close"}</button></div>}</div>; })}</div>
+        <div className={(page > 0 || data?.hasMore ? "flex" : "hidden") + " shrink-0 items-center justify-between gap-2 border-t border-border px-3 py-1 text-xs"}><button type="button" disabled={page === 0} onClick={() => setPage((p) => Math.max(0,p-1))} className="flex min-h-9 items-center gap-1 rounded-lg px-2 font-medium text-muted-foreground hover:bg-muted disabled:opacity-40"><ChevronLeft className="size-4 rtl:rotate-180" aria-hidden="true"/>{ar ? "السابق" : "Previous"}</button><span className="text-muted-foreground">{ar ? "صفحة" : "Page"} {page+1}</span><button type="button" disabled={!data?.hasMore} onClick={() => setPage((p) => p+1)} className="flex min-h-9 items-center gap-1 rounded-lg px-2 font-medium text-muted-foreground hover:bg-muted disabled:opacity-40">{ar ? "التالي" : "Next"}<ChevronRight className="size-4 rtl:rotate-180" aria-hidden="true"/></button></div>
       </aside>
-      <section className={"min-h-0 min-w-0 flex-col rounded-xl border border-border bg-card " + (selected ? "flex h-[min(72dvh,760px)] min-h-[340px]" : "hidden lg:flex lg:min-h-[400px]")}>
-        {selected && viewerId ? <><header className="flex flex-wrap items-center justify-between gap-2 border-b border-border p-3"><strong className="text-sm">{selectedProfile?.full_name || (ar ? "محادثة الزبون" : "Customer conversation")} · {selected.slice(0,8)}</strong>{currentInterest && <span className="rounded-full bg-primary/10 px-2 py-1 text-xs font-medium text-primary">{ar ? "استفسار عن منتج" : "Product inquiry"}</span>}<button type="button" onClick={() => setSelected("")} className="min-h-10 rounded-lg border border-border px-3 text-sm">{ar ? "العودة للقائمة" : "Back to inbox"}</button></header><SupportThread key={viewerId + selected} customerId={selected} viewerId={viewerId} sender="support" ar={ar} /></> : <div className="grid flex-1 place-content-center gap-3 p-6 text-center text-muted-foreground"><MessageCircle className="mx-auto size-8" /><p>{ar ? "اختر محادثة." : "Select a conversation."}</p></div>}
+      <section className={"min-h-0 min-w-0 overflow-hidden bg-card " + (selected ? (profileOpen ? "hidden xl:flex" : "flex") + " h-full max-h-full flex-col" : "hidden lg:flex lg:flex-col")}>
+        {selected && viewerId ? <><header data-testid="support-chat-header" className="flex min-h-14 shrink-0 items-center justify-between gap-2 border-b border-border bg-card px-2 py-1 sm:px-4"><div className="flex min-w-0 flex-1 items-center gap-2"><button type="button" data-testid="support-back-to-inbox" onClick={() => { setSelected(""); setExpandedOrderId(""); setProfileOpen(false); setOrdersPage(0); }} aria-label={ar ? "العودة لقائمة المحادثات" : "Back to conversations"} className="grid size-10 shrink-0 place-items-center rounded-lg hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring lg:hidden"><ArrowLeft className="size-5 rtl:rotate-180" aria-hidden="true" /></button><button type="button" data-testid="support-profile-toggle" aria-expanded={profileOpen} aria-controls="support-customer-profile" aria-label={ar ? "عرض ملف الزبون" : "Open customer profile"} onClick={() => { setOrdersPage(0); setExpandedOrderId(""); setProfileOpen(value => !value); }} className="flex min-h-11 min-w-0 items-center gap-2 rounded-lg text-start hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring"><span className="grid size-10 shrink-0 place-items-center overflow-hidden rounded-full bg-primary/10 text-xs font-bold text-primary">{selectedProfile?.avatar_url ? <img src={selectedProfile.avatar_url} alt="" referrerPolicy="no-referrer" className="size-full object-cover" /> : (selectedProfile?.full_name?.slice(0,2).toUpperCase() || "SC")}</span><span className="min-w-0"><span className="block truncate text-sm font-semibold">{selectedProfile?.full_name || selectedProfile?.email || (ar ? "محادثة الزبون" : "Customer conversation")}</span><span className="block truncate text-xs text-muted-foreground">{currentInterest ? (ar ? "استفسار عن منتج" : "Product inquiry") : (ar ? "دعم" : "Support")}</span></span><ChevronRight className="size-4 shrink-0 text-muted-foreground rtl:rotate-180" aria-hidden="true"/></button></div><div className="flex shrink-0 items-center gap-2">{selectedRow && <span className={"hidden rounded-full px-2.5 py-1 text-xs font-medium sm:inline-flex " + (selectedRow.sender === "customer" ? "bg-amber-500/10 text-foreground" : "bg-muted text-muted-foreground")}>{selectedRow.sender === "customer" ? (ar ? "بانتظار الرد" : "Needs reply") : (ar ? "تم الرد" : "Replied")}</span>}</div></header><SupportThread key={viewerId + selected} customerId={selected} viewerId={viewerId} sender="support" ar={ar} /></> : <div className="grid flex-1 place-content-center justify-items-center gap-3 bg-muted/20 p-6 text-center"><span className="grid size-14 place-items-center rounded-2xl bg-primary/10 text-primary"><MessageCircle className="size-7" aria-hidden="true" /></span><h2 className="font-semibold">{ar ? "ابدأ من قائمة المحادثات" : "Choose a conversation"}</h2><p className="max-w-xs text-sm text-muted-foreground">{ar ? "اختر رسالة لعرض تفاصيلها والرد على الزبون." : "Select a message to see its details and reply to the customer."}</p></div>}
       </section>
-      {selected && <aside data-testid="support-customer-profile" className="min-w-0 space-y-3 rounded-xl border border-border bg-card p-4 lg:col-span-2 xl:col-span-1">
-        <h2 className="font-semibold">{ar ? "معلومات الزبون" : "Customer profile"}</h2>
-        {currentInterest?.product_context && <section className="space-y-2 border-b border-border pb-3" data-testid="support-current-product"><h3 className="text-sm font-semibold">{ar ? "الاستفسار الحالي عن منتج" : "Current product inquiry"}</h3><SupportProductCard product={currentInterest.product_context} ar={ar}/><h3 className="text-xs font-semibold">{ar ? "بيانات الكتالوج الحالية" : "Current catalog details"}</h3>{liveProduct ? <SupportProductCard product={liveProduct} ar={ar} preview/> : <p className="text-xs text-muted-foreground">{currentCatalogPending ? (ar ? "جارٍ التحميل…" : "Loading…") : currentCatalogError ? (ar ? "تعذر التحديث" : "Could not refresh") : (ar ? "المنتج أو المتغير لم يعد متاحاً" : "Product or variant no longer listed")}</p>}<p className="text-xs text-muted-foreground">{new Date(currentInterest.created_at).toLocaleString(ar ? "ar-LB" : "en-GB")}</p><button type="button" onClick={() => { const context = currentInterest.product_context; if (context) void navigator.clipboard.writeText(window.location.origin + supportProductPath(context.handle)).then(() => setCopyState(ar ? "تم النسخ" : "Copied"), () => setCopyState(ar ? "تعذر النسخ" : "Copy failed")); }} className="min-h-9 rounded-lg border border-border px-3 text-xs">{ar ? "نسخ رابط المنتج" : "Copy product link"}</button><span role="status" className="ms-2 text-xs text-muted-foreground">{copyState}</span><h3 className="text-xs font-semibold">{ar ? "الاهتمام الأخير بالمنتجات (آخر 50 رسالة)" : "Recent product interest (last 50 messages)"}</h3>{productInterests.slice(1, 4).map(item => item.product_context && <div key={item.id}><SupportProductCard product={item.product_context} ar={ar}/><p className="text-xs text-muted-foreground">{new Date(item.created_at).toLocaleString(ar ? "ar-LB" : "en-GB")}</p></div>)}</section>}
-        {profilesError ? <p role="alert" className="text-xs text-destructive">{ar ? "تعذّر تحميل الملف الشخصي." : "Could not load customer profile."}</p> : selectedProfile ? <>
-          <div className="flex items-center gap-3"><span className="grid size-12 shrink-0 place-items-center overflow-hidden rounded-full bg-primary/10 font-semibold text-primary">{selectedProfile.avatar_url ? <img src={selectedProfile.avatar_url} alt="" referrerPolicy="no-referrer" className="size-full object-cover" /> : (selectedProfile.full_name.slice(0,2).toUpperCase() || "SC")}</span><div className="min-w-0"><p className="break-words font-semibold">{selectedProfile.full_name || (ar ? "زبون" : "Customer")}</p><p className="text-xs text-muted-foreground">{selectedProfile.google_account ? "Google" : (ar ? "حساب مسجّل" : "Registered account")}</p></div></div>
-          <dl className="space-y-3 text-sm">
-            <div><dt className="text-xs text-muted-foreground">{ar ? "رقم الهاتف" : "Phone"}</dt><dd dir="ltr" className="break-all text-start">{selectedProfile.phone || "—"}</dd>{selectedProfile.phone && <p className="text-xs text-muted-foreground">{selectedProfile.phone_verified ? (ar ? "موثّق" : "Verified") : (ar ? "غير موثّق" : "Unverified")}</p>}</div>
-            <div><dt className="text-xs text-muted-foreground">{ar ? "البريد الإلكتروني" : "Email"}</dt><dd className="break-all">{selectedProfile.email || "—"}</dd></div>
-            <div><dt className="text-xs text-muted-foreground">{ar ? "الطلبات المرتبطة بالحساب" : "Account orders"}</dt><dd>{selectedProfile.order_count}</dd></div>
-            <div><dt className="text-xs text-muted-foreground">{ar ? "تاريخ التسجيل" : "Joined"}</dt><dd>{new Date(selectedProfile.account_created_at).toLocaleDateString(ar ? "ar-LB" : "en-GB")}</dd></div>
+      {selected && profileOpen && <aside id="support-customer-profile" data-testid="support-customer-profile" className="flex min-h-0 min-w-0 flex-col overflow-hidden bg-card lg:border-s lg:border-border">
+        <header className="flex min-h-14 shrink-0 items-center gap-2 border-b border-border px-2 py-1"><button type="button" data-testid="support-profile-close" onClick={() => { setExpandedOrderId(""); setProfileOpen(false); }} aria-label={ar ? "العودة للمحادثة" : "Back to conversation"} className="grid size-10 shrink-0 place-items-center rounded-lg hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"><ArrowLeft className="size-5 rtl:rotate-180" aria-hidden="true"/></button><h2 className="text-base font-semibold">{ar ? "معلومات الزبون" : "Customer profile"}</h2></header>
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain bg-muted/20 p-3 sm:p-4">
+        {!selectedProfile && (profilesError || selectedProfileQuery.isError) ? <p role="alert" className="text-xs text-destructive">{ar ? "تعذّر تحميل الملف الشخصي." : "Could not load customer profile."}</p> : selectedProfile ? <>
+          <div className="flex flex-col items-center gap-2 rounded-2xl border border-border/60 bg-card px-3 py-5 text-center"><span className="grid size-20 shrink-0 place-items-center overflow-hidden rounded-full bg-primary/10 font-semibold text-primary">{selectedProfile.avatar_url ? <img src={selectedProfile.avatar_url} alt="" referrerPolicy="no-referrer" className="size-full object-cover" /> : (selectedProfile.full_name.slice(0,2).toUpperCase() || "SC")}</span><div className="min-w-0"><p className="break-words text-lg font-semibold tracking-tight">{selectedProfile.full_name || (ar ? "زبون" : "Customer")}</p><p className="text-xs text-muted-foreground">{selectedProfile.google_account ? "Google" : (ar ? "حساب مسجّل" : "Registered account")}</p></div></div>
+          <dl className="divide-y divide-border/60 rounded-2xl border border-border/60 bg-card px-3 text-sm">
+            <div className="py-3"><dt className="flex items-center gap-2 text-xs text-muted-foreground"><Phone className="size-4" aria-hidden="true"/>{ar ? "رقم الهاتف" : "Phone"}</dt><dd dir="ltr" className="break-all text-start">{selectedProfile.phone || "—"}</dd>{selectedProfile.phone && <p className="text-xs text-muted-foreground">{selectedProfile.phone_verified ? (ar ? "موثّق" : "Verified") : (ar ? "غير موثّق" : "Unverified")}</p>}</div>
+            <div className="py-3"><dt className="flex items-center gap-2 text-xs text-muted-foreground"><Mail className="size-4" aria-hidden="true"/>{ar ? "البريد الإلكتروني" : "Email"}</dt><dd className="break-all">{selectedProfile.email || "—"}</dd></div>
+            
+            <div className="py-3"><dt className="flex items-center gap-2 text-xs text-muted-foreground"><CalendarDays className="size-4" aria-hidden="true"/>{ar ? "تاريخ التسجيل" : "Joined"}</dt><dd>{new Date(selectedProfile.account_created_at).toLocaleDateString(ar ? "ar-LB" : "en-GB")}</dd></div>
           </dl>
         </> : <p className="text-sm text-muted-foreground">{ar ? "جارٍ تحميل الملف…" : "Loading profile…"}</p>}
+      {prefs.data && <section className="space-y-3 rounded-2xl border border-border/60 bg-card p-3"><h3 className="text-sm font-semibold">{ar ? "تنظيم المحادثة" : "Conversation organization"}</h3>
+        <label className="block space-y-1 text-xs font-medium">{ar ? "التصنيف" : "Category"}<select value={prefs.data.category} disabled={organization.isPending} onChange={e => organization.mutate({id:selected,action:"category",value:e.target.value})} className="block min-h-11 w-full rounded-lg border border-border bg-background px-2 text-sm">{categories.map(([value,en,arabic]) => <option key={value} value={value}>{ar ? arabic : en}</option>)}</select></label>
+        <label className="block space-y-1 text-xs font-medium">{ar ? "ملاحظة داخلية (للإدارة فقط)" : "Internal note (staff only)"}<textarea rows={3} maxLength={1000} value={noteDraft ?? prefs.data.note} onChange={e => setNoteDraft(e.target.value)} className="block w-full rounded-lg border border-border bg-background p-2 text-sm"/></label><button type="button" disabled={noteDraft === null || organization.isPending} onClick={() => organization.mutate({id:selected,action:"note",value:noteDraft ?? ""})} className="min-h-10 rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground disabled:opacity-50">{ar ? "حفظ الملاحظة" : "Save note"}</button>{organization.isError && <p role="alert" className="text-xs text-destructive">{ar ? "تعذّر الحفظ." : "Could not save."}</p>}{organization.isSuccess && <p role="status" className="text-xs text-muted-foreground">{ar ? "تم الحفظ" : "Saved"}</p>}</section>}
+      <section data-testid="support-account-orders" className="space-y-3 rounded-2xl border border-border/60 bg-card p-3">
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="flex min-w-0 items-center gap-2 text-sm font-semibold"><ShoppingBag className="size-4 shrink-0" aria-hidden="true"/>{ar ? "طلبات الزبون" : "Customer orders"}{accountOrders.data && <span className="rounded-full bg-muted px-2 py-0.5 text-xs">{accountOrders.data.total}</span>}</h3>
+          <button type="button" aria-label={ar ? "تحديث الطلبات" : "Refresh orders"} onClick={() => void accountOrders.refetch()} className="grid size-9 shrink-0 place-items-center rounded-lg hover:bg-muted"><RefreshCw className={"size-4 " + (accountOrders.isFetching ? "animate-spin" : "")} aria-hidden="true"/></button>
+        </div>
+        <div role="group" aria-label={ar ? "تصفية الطلبات" : "Filter orders"} className="flex flex-wrap gap-1.5">{([["all", "All", "الكل"], ["active", "Active", "جارية"], ["delivered", "Delivered", "مسلّمة"], ["cancelled", "Cancelled", "ملغاة"]] as const).map(([filter, en, arabic]) => <button key={filter} type="button" aria-pressed={ordersFilter === filter} onClick={() => { setOrdersPage(0); setExpandedOrderId(""); setOrdersFilter(filter); }} className={"min-h-9 rounded-full px-3 text-xs font-medium " + (ordersFilter === filter ? "bg-primary/10 text-primary" : "bg-muted/60 text-muted-foreground hover:bg-muted")}>{ar ? arabic : en}</button>)}</div>
+        {accountOrders.isPending && <p role="status" className="text-xs text-muted-foreground">{ar ? "جارٍ تحميل الطلبات…" : "Loading orders…"}</p>}
+        {accountOrders.isError && <p role="alert" className="text-xs text-destructive">{ar ? "تعذّر تحميل الطلبات. حاول مجدداً." : "Could not load orders. Try again."}</p>}
+        {accountOrders.data?.total === 0 && <p className="py-3 text-center text-sm text-muted-foreground">{ordersFilter === "all" ? (ar ? "لا توجد طلبات مرتبطة بهذا الحساب." : "No orders linked to this account.") : (ar ? "لا توجد طلبات بهذه الحالة." : "No orders with this status.")}</p>}
+        {accountOrders.data?.orders.map(order => {
+          const approvedAdditions = (additions.data ?? []).filter(row => row.order_id === order.id && row.status === "approved");
+          const delivered = order.status === "delivered" || order.status === "done";
+          const cancelled = order.status === "cancelled";
+          const activeStage = delivered ? 5 : progressStages.indexOf(order.status);
+          return <article key={order.id} data-order-id={order.id} data-testid="support-account-order" className="space-y-2 rounded-xl border border-border/70 p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2"><span dir="ltr" className="font-semibold text-sm">#{order.public_order_number}</span><span className={"rounded-full px-2 py-1 text-[11px] font-medium " + (delivered ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400" : cancelled ? "bg-destructive/10 text-destructive" : "bg-primary/10 text-primary")}>{label(orderStatuses, order.status)}</span></div>
+            {delivered && <p className="text-xs font-medium text-emerald-700 dark:text-emerald-400">{ar ? "تم تسليم الطلب بحسب حالة النظام" : "Delivery recorded in the system"}</p>}
+            {!cancelled && activeStage >= 0 && <div className="flex gap-1" aria-label={label(orderStatuses, order.status)}>{progressStages.map((stage, index) => <span key={stage} className={"h-1 flex-1 rounded-full " + (index <= activeStage ? "bg-primary" : "bg-muted")} />)}</div>}
+            <dl className="space-y-1 text-xs"><div className="flex justify-between gap-2"><dt className="text-muted-foreground">{ar ? "المجموع" : "Total"}</dt><dd className="font-semibold"><bdi>{formatPrice(String(order.total), order.currency)}</bdi></dd></div><div className="flex justify-between gap-2"><dt className="text-muted-foreground">{ar ? "الدفع" : "Payment"}</dt><dd>{label(paymentStatuses, order.payment_status)}</dd></div><div className="flex justify-between gap-2"><dt className="text-muted-foreground">{ar ? "تاريخ الطلب" : "Ordered"}</dt><dd>{new Date(order.created_at).toLocaleDateString(ar ? "ar-LB" : "en-GB")}</dd></div><div className="flex justify-between gap-2"><dt className="text-muted-foreground">{ar ? "آخر تحديث" : "Updated"}</dt><dd>{new Date(order.updated_at).toLocaleDateString(ar ? "ar-LB" : "en-GB")}</dd></div></dl>
+            <button type="button" data-testid="support-order-toggle" aria-expanded={expandedOrderId === order.id} onClick={() => setExpandedOrderId(current => current === order.id ? "" : order.id)} className="flex min-h-11 w-full items-center justify-between gap-2 rounded-lg bg-muted/60 px-3 text-start text-xs font-semibold text-primary hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring">{expandedOrderId === order.id ? (ar ? "إخفاء تفاصيل الطلب" : "Hide order details") : (ar ? "عرض وإدارة الطلب" : "View & manage order")}<ChevronDown className={"size-4 shrink-0 transition-transform " + (expandedOrderId === order.id ? "rotate-180" : "")} aria-hidden="true"/></button>
+            {approvedAdditions.length > 0 && <div data-testid="support-order-added-history" className="space-y-1 rounded-lg border border-primary/20 bg-primary/5 p-2 text-xs"><p className="font-semibold text-primary">{ar ? "منتجات أضيفت عبر المحادثة" : "Items added via chat"}</p>{approvedAdditions.map(row => <div key={row.id} className="flex items-start justify-between gap-2"><span className="min-w-0 break-words">{row.title}{row.variant_title && !/^default( title)?$/i.test(row.variant_title) ? ` · ${row.variant_title}` : ""}</span><bdi className="shrink-0 font-medium">+{row.quantity} · {formatPrice(String(row.quantity * row.unit_price), row.currency)}</bdi></div>)}</div>}
+            {expandedOrderId === order.id && viewerId && <SupportAccountOrderDetails key={viewerId + ":" + selected + ":" + order.id} orderId={order.id} viewerId={viewerId} customerId={selected} ar={ar} additions={approvedAdditions}/>}
+          </article>;
+        })}
+        {(ordersPage > 0 || accountOrders.data?.hasMore) && <div className="flex items-center justify-between gap-2 text-xs"><button type="button" disabled={ordersPage === 0} onClick={() => { setExpandedOrderId(""); setOrdersPage(p => Math.max(0, p - 1)); }} className="min-h-10 rounded-lg px-2 text-primary disabled:opacity-40">{ar ? "السابق" : "Previous"}</button><span>{ordersPage + 1}</span><button type="button" disabled={!accountOrders.data?.hasMore || accountOrders.isFetching} onClick={() => { setExpandedOrderId(""); setOrdersPage(p => p + 1); }} className="min-h-10 rounded-lg px-2 text-primary disabled:opacity-40">{ar ? "التالي" : "Next"}</button></div>}
+      </section>
+      {currentInterest?.product_context && <section className="space-y-3 rounded-2xl border border-border/60 bg-card p-3" data-testid="support-current-product"><h3 className="text-sm font-semibold">{ar ? "الاستفسار الحالي عن منتج" : "Current product inquiry"}</h3><SupportProductCard product={currentInterest.product_context} ar={ar}/><details className="rounded-xl border border-border/60 p-2"><summary className="cursor-pointer text-xs font-semibold">{ar ? "السعر والتوفر الحالي" : "Current price & availability"}</summary><div className="pt-2">{liveProduct ? <SupportProductCard product={liveProduct} ar={ar} preview/> : <p className="text-xs text-muted-foreground">{currentCatalogPending ? (ar ? "جارٍ التحميل…" : "Loading…") : currentCatalogError ? (ar ? "تعذر التحديث" : "Could not refresh") : (ar ? "المنتج أو المتغير لم يعد متاحاً" : "Product or variant no longer listed")}</p>}</div></details><p className="text-xs text-muted-foreground">{new Date(currentInterest.created_at).toLocaleString(ar ? "ar-LB" : "en-GB")}</p><button type="button" onClick={() => { const context = currentInterest.product_context; if (context) void navigator.clipboard.writeText(window.location.origin + supportProductPath(context.handle)).then(() => setCopyState(ar ? "تم النسخ" : "Copied"), () => setCopyState(ar ? "تعذر النسخ" : "Copy failed")); }} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border px-3 text-xs font-medium"><Copy className="size-4" aria-hidden="true"/>{ar ? "نسخ رابط المنتج" : "Copy product link"}</button><span role="status" className="ms-2 text-xs text-muted-foreground">{copyState}</span>{productInterests.length > 1 && <h3 className="text-xs font-semibold">{ar ? "منتجات أخرى (آخر 50 رسالة)" : "Other products (last 50 messages)"}</h3>}{productInterests.slice(1, 4).map(item => item.product_context && <div key={item.id}><SupportProductCard product={item.product_context} ar={ar}/><p className="text-xs text-muted-foreground">{new Date(item.created_at).toLocaleString(ar ? "ar-LB" : "en-GB")}</p></div>)}</section>}
+        </div>
       </aside>}
     </div>
   </div>;

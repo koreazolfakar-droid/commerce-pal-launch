@@ -92,6 +92,12 @@ export async function removeDashboardBrandImage(url: string) {
   const objectPath = brandStoragePathFromUrl(url);
   if (!objectPath) return;
   await requireDashboardStaff();
+  // Duplicated or merged brands may share an image URL. Fail closed on uncertain references.
+  const [logos, covers] = await Promise.all([
+    supabase.from("cms_brands").select("id").eq("logo_url", url).limit(1),
+    supabase.from("cms_brands").select("id").eq("cover_image_url", url).limit(1),
+  ]);
+  if (logos.error || covers.error || logos.data?.length || covers.data?.length) return;
   const { error } = await supabase.storage.from(BRAND_MEDIA_BUCKET).remove([objectPath]);
   throwIfError(error, "Removing unused brand image failed");
 }
@@ -208,6 +214,17 @@ export async function createDashboardBrand(brand: CatalogBrand) {
   return mapBrand(data as BrandRow);
 }
 
+export async function importDashboardBrands(brands: CatalogBrand[]) {
+  await requireDashboardStaff();
+  if (!brands.length || brands.length > 100) throw new Error("Import 1–100 brands.");
+  const payload = brands.map((brand) => toBrandPayload({ ...brand, active: false, featured: false }));
+  const { data, error } = await supabase.from("cms_brands").insert(payload).select("*");
+  throwIfError(error, "Importing brands failed");
+  invalidateNativeStoreCache();
+  broadcastStorefrontRefresh();
+  return ((data ?? []) as BrandRow[]).map(mapBrand);
+}
+
 export async function updateDashboardBrand(brand: CatalogBrand) {
   await requireDashboardStaff();
 
@@ -240,6 +257,20 @@ export async function updateDashboardBrand(brand: CatalogBrand) {
   invalidateNativeStoreCache();
   broadcastStorefrontRefresh();
   return mapBrand(data as BrandRow);
+}
+
+export type BrandBulkPatch = { active: boolean } | { featured: boolean };
+
+export async function updateDashboardBrandVisibility(brandIds: string[], patch: BrandBulkPatch) {
+  await requireDashboardStaff();
+  const ids = [...new Set(brandIds.filter(Boolean))];
+  if (!ids.length) return [];
+  const payload = "active" in patch ? { is_visible: patch.active } : { is_featured: patch.featured };
+  const { data, error } = await supabase.from("cms_brands").update(payload).in("id", ids).select("*");
+  throwIfError(error, "Updating brand visibility failed");
+  invalidateNativeStoreCache();
+  broadcastStorefrontRefresh();
+  return ((data ?? []) as BrandRow[]).map(mapBrand);
 }
 
 export async function assignProductsToDashboardBrand(productIds: string[], brandId: string | null) {
