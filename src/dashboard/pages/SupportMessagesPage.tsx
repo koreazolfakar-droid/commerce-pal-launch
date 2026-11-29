@@ -14,10 +14,14 @@ import { SupportThread } from "@/components/support/SupportThread";
 import { loadSupportInbox, loadSupportCustomerProfiles, supportInboxAction, type SupportInboxFilter, type SupportInboxCategory, SUPPORT_INBOX_REFRESH_MS, SUPPORT_ERROR_REFRESH_MS } from "@/lib/supportChat";
 
 export default function SupportMessagesPage() {
-  const { lang } = useLanguage();
-  const ar = lang === "ar";
   const { user } = useCustomerAuth();
   const viewerId = user?.id ?? "";
+  return <SupportInboxWorkspace key={viewerId} viewerId={viewerId} />;
+}
+
+function SupportInboxWorkspace({ viewerId }: { viewerId: string }) {
+  const { lang } = useLanguage();
+  const ar = lang === "ar";
   const [page, setPage] = useState(0);
   const [selected, setSelected] = useState("");
   const [search, setSearch] = useState("");
@@ -104,6 +108,7 @@ export default function SupportMessagesPage() {
   const liveProduct = currentCatalogProduct && (!savedProduct?.variant_id || liveVariant) ? supportProductPreview(currentCatalogProduct, liveVariant) : null;
   const [copyState, setCopyState] = useState("");
 
+  const needsReplyOnly = inboxFilter === "needs_reply";
   const needsReplyCount = (data?.conversations ?? []).filter(row => row.sender === "customer" && !row.closed && !row.blocked).length;
   const filters: [SupportInboxFilter,string,string][] = [["all","All","الكل"],["needs_reply","Needs reply","بانتظار الرد"],["unread","Unread","غير مقروءة"],["open","Open","مفتوحة"],["closed","Closed","منتهية"],["pinned","Pinned","مثبتة"],["archived","Archived","الأرشيف"],["blocked","Blocked","محظورة"],["vip","VIP","VIP"]];
   const categories: [SupportInboxCategory,string,string][] = [["","No label","دون تصنيف"],["product","Product inquiry","استفسار عن منتج"],["order","Order","طلبية"],["delivery","Delivery","توصيل"],["complaint","Complaint","شكوى"],["warranty","Warranty","كفالة"],["vip","VIP","VIP"]];
@@ -111,7 +116,7 @@ export default function SupportMessagesPage() {
   const conversations = (searchPending || shortSearch ? [] : data?.conversations ?? []).filter((row) => {
     const profile = profileById.get(row.customer_id);
     if (data?.enhanced) return true;
-    return (inboxFilter !== "needs_reply" || row.sender === "customer") && [row.body, row.customer_id, profile?.full_name, profile?.phone, profile?.email].join(" ").toLowerCase().includes(search.trim().toLowerCase());
+    return (!needsReplyOnly || row.sender === "customer") && [row.body, row.customer_id, profile?.full_name, profile?.phone, profile?.email].join(" ").toLowerCase().includes(search.trim().toLowerCase());
   });
   const selectedRow = data?.conversations.find(row => row.customer_id === selected);
   const orderStatuses: Record<string, [string, string]> = {new: ["New", "جديد"], confirmed: ["Confirmed", "مؤكد"], processing: ["Processing", "قيد التجهيز"], ready: ["Ready", "جاهز"], out_for_delivery: ["Out for delivery", "قيد التوصيل"], delivered: ["Delivered", "تم التوصيل"], done: ["Completed", "مكتمل"], cancelled: ["Cancelled", "ملغى"]};
@@ -126,7 +131,7 @@ export default function SupportMessagesPage() {
     <div className={"grid min-h-0 min-w-0 flex-1 grid-rows-[minmax(0,1fr)] overflow-hidden bg-card lg:rounded-2xl lg:border lg:border-border lg:shadow-sm lg:h-[clamp(420px,calc(100dvh-13rem),900px)] lg:grid-cols-[minmax(220px,290px)_minmax(0,1fr)] " + (selected && profileOpen ? "xl:grid-cols-[minmax(240px,300px)_minmax(0,1fr)_minmax(230px,270px)]" : "")}>
       <aside aria-label={ar ? "قائمة المحادثات" : "Conversation list"} className={"min-h-0 min-w-0 flex-col overflow-hidden bg-card lg:border-e lg:border-border " + (selected ? "hidden lg:flex" : "flex")}>
         <div className="shrink-0 space-y-2 border-b border-border px-3 py-2 lg:p-4"><div className="hidden items-center justify-between gap-2 lg:flex"><h2 className="text-base font-semibold tracking-tight">{ar ? "الرسائل" : "Messages"}</h2><span className="rounded-full bg-muted px-2.5 py-1 text-xs text-muted-foreground">{data?.conversations.length ?? 0}</span></div>
-          <label className="relative block"><Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true"/><span className="sr-only">{ar ? "بحث في المحادثات" : "Search conversations"}</span><input value={search} onChange={(e) => setSearch(e.target.value)} maxLength={100} placeholder={ar ? "اسم، طلبية أو رسالة…" : "Name, order or message…"} className="min-h-10 w-full rounded-full border border-transparent bg-muted/60 ps-10 pe-10 text-sm placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-primary" />{search && <button type="button" aria-label={ar ? "مسح البحث" : "Clear search"} onClick={() => setSearch("")} className="absolute end-1 top-1/2 grid size-9 -translate-y-1/2 place-items-center rounded-full text-muted-foreground hover:bg-muted"><X className="size-4"/></button>}</label>
+          <label className="relative block"><Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true"/><span className="sr-only">{ar ? "بحث في المحادثات" : "Search conversations"}</span><input value={search} onChange={(e) => { setSearch(e.target.value); void queryClient.cancelQueries({queryKey:["support-inbox",viewerId]}); }} maxLength={100} placeholder={ar ? "اسم، طلبية أو رسالة…" : "Name, order or message…"} className="min-h-10 w-full rounded-full border border-transparent bg-muted/60 ps-10 pe-10 text-sm placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-primary" />{search && <button type="button" aria-label={ar ? "مسح البحث" : "Clear search"} onClick={() => setSearch("")} className="absolute end-1 top-1/2 grid size-9 -translate-y-1/2 place-items-center rounded-full text-muted-foreground hover:bg-muted"><X className="size-4"/></button>}</label>
           <div className="flex gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none]" role="group" aria-label={ar ? "تصفية المحادثات" : "Filter conversations"}>{filters.filter(([value]) => enhanced || value === "all" || value === "needs_reply").map(([value,en,arabic]) => <button key={value} type="button" aria-pressed={inboxFilter === value} onClick={() => { setInboxFilter(value); setPage(0); }} className={"min-h-9 shrink-0 rounded-full px-3 text-xs font-semibold focus-visible:ring-2 focus-visible:ring-ring " + (inboxFilter === value ? "bg-primary text-primary-foreground" : "bg-muted/60 text-muted-foreground hover:bg-muted")}>{ar ? arabic : en}{!enhanced && value === "needs_reply" ? " · " + needsReplyCount : ""}</button>)}</div>
           {submittedSearch.length >= 2 && data?.enhanced && <p className="text-[10px] text-muted-foreground">{ar ? "بحث الحسابات والطلبات وآخر 1000 رسالة." : "Accounts, orders and latest 1,000 messages."}</p>}
           {organization.isError && <p role="alert" className="text-xs text-destructive">{ar ? "تعذّر حفظ التغيير. حاول مجدداً." : "Could not save change. Try again."}</p>}
