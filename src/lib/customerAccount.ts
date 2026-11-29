@@ -360,13 +360,14 @@ type CustomerOrdersEdgeResponse = {
   error?: string;
 };
 
-export async function loadMyOrders(limit = 30): Promise<CustomerOrderSummary[]> {
+export async function loadMyOrders(limit = 30, summaryOnly = false): Promise<CustomerOrderSummary[]> {
   const { data, error } = await supabase.functions.invoke<CustomerOrdersEdgeResponse>(
     "customer-orders",
     {
       body: {
         action: "list",
         limit: Math.max(1, Math.min(limit, 100)),
+        ...(summaryOnly ? { summary_only: true } : {}),
       },
     },
   );
