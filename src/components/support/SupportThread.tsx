@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { readSupportDraft, writeSupportDraft } from "@/lib/supportDrafts";
 import { useSupportSignals } from "./useSupportSignals";
 import { SupportMediaComposer } from "./SupportMediaComposer";
 import { SupportMediaMessage, type SupportMediaMeta } from "./SupportMediaMessage";
@@ -26,7 +27,10 @@ function dayLabel(value: string, ar: boolean) {
 }
 
 export function SupportThread({ customerId, viewerId, sender, ar, product, onClearProduct, onNavigate }: { customerId: string; viewerId: string; sender: SupportMessage["sender"]; ar: boolean; product?: SupportProductContext | null; onClearProduct?: () => void; onNavigate?: () => void }) {
-  const [draft, setDraft] = useState("");
+  const [draft, setDraft] = useState(() => sender === "support" ? readSupportDraft(viewerId, customerId) : "");
+  useEffect(() => {
+    if (sender === "support") writeSupportDraft(viewerId, customerId, draft);
+  }, [sender, viewerId, customerId, draft]);
   const [expandedMessages, setExpandedMessages] = useState<Set<string>>(() => new Set());
   const [pickedProduct, setPickedProduct] = useState<SupportProductContext | null>(null);
   const [picker, setPicker] = useState(false);
