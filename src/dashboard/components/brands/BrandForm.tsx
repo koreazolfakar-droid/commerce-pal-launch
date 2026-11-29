@@ -29,14 +29,14 @@ function Field({
   const { t } = useLanguage();
   return (
     <label className="block">
-      <span className="mb-1.5 block text-[11px] font-bold text-slate-600">{t(label)}</span>
+      <span className="mb-1.5 block text-sm font-bold text-muted-foreground">{t(label)}</span>
       <input
         type={type}
         min={min}
         value={value}
         onChange={(event) => onChange(event.target.value)}
         placeholder={placeholder}
-        className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-[12px] text-slate-700 outline-none transition placeholder:text-slate-300 focus:border-[#6974eb] focus:ring-4 focus:ring-[#6974eb]/10"
+        className="h-11 w-full rounded-xl border border-border bg-card px-3 text-sm text-foreground outline-none transition placeholder:text-muted-foreground focus:border-primary focus:ring-4 focus:ring-primary/20"
       />
     </label>
   );
@@ -58,16 +58,19 @@ function Toggle({
     <button
       type="button"
       onClick={() => onChange(!checked)}
-      className="flex w-full items-center justify-between gap-4 rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-start transition hover:border-indigo-200"
+      role="switch"
+      aria-checked={checked}
+      aria-label={t(title)}
+      className="flex w-full items-center justify-between gap-4 rounded-xl border border-border bg-card px-3.5 py-3 text-start transition hover:border-primary"
     >
       <span className="min-w-0">
-        <span className="block text-[11px] font-bold text-slate-700">{t(title)}</span>
-        <span className="mt-0.5 block text-[10px] leading-4 text-slate-400">{t(description)}</span>
+        <span className="block text-sm font-bold text-foreground">{t(title)}</span>
+        <span className="mt-0.5 block text-xs leading-4 text-muted-foreground">{t(description)}</span>
       </span>
       <span
         className={
           "relative h-6 w-11 shrink-0 rounded-full transition " +
-          (checked ? "bg-[#5968ea]" : "bg-slate-200")
+          (checked ? "bg-primary" : "bg-muted-foreground/40")
         }
       >
         <span
@@ -160,6 +163,7 @@ export default function BrandForm({
   };
 
   const submit = async () => {
+    if (saving) return;
     const name = draft.name.trim();
     if (!name) {
       toast.error("Brand name is required.");
@@ -241,16 +245,16 @@ export default function BrandForm({
         aria-modal="true"
         aria-label={mode === "create" ? t("Create brand") : t("Edit brand")}
         tabIndex={-1}
-        className="max-h-[94dvh] w-full overflow-y-auto rounded-t-2xl bg-white shadow-2xl sm:max-w-2xl sm:rounded-2xl"
+        className="max-h-[94dvh] w-full overflow-y-auto rounded-t-2xl border border-border bg-card text-card-foreground shadow-2xl sm:max-w-2xl sm:rounded-2xl"
       >
-        <div className="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-slate-100 bg-white/95 px-5 py-4 backdrop-blur sm:px-6">
+        <div className="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-border bg-card/95 px-5 py-4 backdrop-blur sm:px-6">
           <div className="flex min-w-0 items-center gap-3">
             <BrandMark brand={draft} className="size-11" />
             <div className="min-w-0">
-              <div className="text-[10px] font-bold uppercase tracking-[.15em] text-[#6a70e7]">
+              <div className="text-xs font-bold uppercase tracking-[.15em] text-primary">
                 {mode === "create" ? t("New brand") : t("Edit brand")}
               </div>
-              <h2 className="mt-1 truncate text-[19px] font-black tracking-[-.03em] text-[#14203a]">
+              <h2 className="mt-1 truncate text-[19px] font-black tracking-[-.03em] text-foreground">
                 {mode === "create" ? t("Create Brand") : draft.name || t("Brand")}
               </h2>
             </div>
@@ -321,7 +325,7 @@ export default function BrandForm({
               onClick={requestClose}
               disabled={saving}
               aria-label={t("Close brand form")}
-              className="grid size-11 shrink-0 place-items-center rounded-xl border border-slate-200 text-slate-400 transition hover:bg-slate-50 disabled:opacity-50"
+              className="grid size-11 shrink-0 place-items-center rounded-xl border border-border text-muted-foreground transition hover:bg-muted/40 disabled:opacity-50"
             >
               <X className="size-4" />
             </button>
@@ -330,7 +334,7 @@ export default function BrandForm({
 
         <div className="space-y-6 px-5 py-5 sm:px-6">
           <section>
-            <div className="mb-3 text-[10px] font-black uppercase tracking-[.14em] text-slate-400">
+            <div className="mb-3 text-xs font-black uppercase tracking-[.14em] text-muted-foreground">
               {t("Basic information")}
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
@@ -354,7 +358,7 @@ export default function BrandForm({
               />
             </div>
             <label className="mt-4 block">
-              <span className="mb-1.5 block text-[11px] font-bold text-slate-600">
+              <span className="mb-1.5 block text-sm font-bold text-muted-foreground">
                 {t("Description")}
               </span>
               <textarea
@@ -362,18 +366,18 @@ export default function BrandForm({
                 onChange={(event) => patch({ description: event.target.value })}
                 rows={4}
                 placeholder={t("Describe this brand and the products Space Call carries.")}
-                className="w-full resize-none rounded-xl border border-slate-200 bg-white p-3 text-[12px] leading-5 text-slate-700 outline-none focus:border-[#6974eb] focus:ring-4 focus:ring-[#6974eb]/10"
+                className="w-full resize-none rounded-xl border border-border bg-card p-3 text-sm leading-5 text-foreground outline-none focus:border-primary focus:ring-4 focus:ring-primary/20"
               />
             </label>
           </section>
 
           <section>
-            <div className="mb-3 text-[10px] font-black uppercase tracking-[.14em] text-slate-400">
+            <div className="mb-3 text-xs font-black uppercase tracking-[.14em] text-muted-foreground">
               {t("Brand identity")}
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
-              <div className="rounded-2xl border border-slate-200 bg-slate-50/60 p-3">
-                <div className="mb-2 text-[11px] font-bold text-slate-600">{t("Logo")}</div>
+              <div className="rounded-2xl border border-border bg-muted/30 p-3">
+                <div className="mb-2 text-sm font-bold text-muted-foreground">{t("Logo")}</div>
                 <div className="flex items-center gap-3">
                   <BrandMark brand={draft} className="size-16" />
                   <div className="min-w-0 flex-1 space-y-2">
@@ -404,7 +408,7 @@ export default function BrandForm({
                       type="button"
                       disabled={saving}
                       onClick={() => logoInput.current?.click()}
-                      className="flex h-9 w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-[10px] font-bold text-slate-600 transition hover:border-indigo-200 disabled:opacity-50"
+                      className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-border bg-card px-3 text-xs font-bold text-muted-foreground transition hover:border-primary disabled:opacity-50"
                     >
                       <UploadCloud className="size-3.5" />
                       {pendingLogo
@@ -440,7 +444,7 @@ export default function BrandForm({
                               setRemoveLogo(false);
                             });
                           }}
-                          className="text-[9px] font-bold text-indigo-600"
+                          className="text-xs font-bold text-primary"
                         >
                           {t("Adjust")}
                         </button>
@@ -451,7 +455,7 @@ export default function BrandForm({
                             setRemoveLogo(true);
                             patch({ logo: undefined });
                           }}
-                          className="text-[9px] font-bold text-rose-600"
+                          className="text-xs font-bold text-destructive"
                         >
                           {t("Remove logo")}
                         </button>
@@ -460,9 +464,9 @@ export default function BrandForm({
                   </div>
                 </div>
               </div>
-              <div className="rounded-2xl border border-slate-200 bg-slate-50/60 p-3">
-                <div className="mb-2 text-[11px] font-bold text-slate-600">{t("Cover image")}</div>
-                <div className="relative grid h-16 place-items-center overflow-hidden rounded-xl border border-slate-200 bg-white">
+              <div className="rounded-2xl border border-border bg-muted/30 p-3">
+                <div className="mb-2 text-sm font-bold text-muted-foreground">{t("Cover image")}</div>
+                <div className="relative grid h-16 place-items-center overflow-hidden rounded-xl border border-border bg-card">
                   {draft.coverImage ? (
                     <img
                       src={draft.coverImage}
@@ -470,7 +474,7 @@ export default function BrandForm({
                       className="size-full object-cover"
                     />
                   ) : (
-                    <ImageIcon className="size-5 text-slate-300" />
+                    <ImageIcon className="size-5 text-muted-foreground" />
                   )}
                 </div>
                 <input
@@ -501,7 +505,7 @@ export default function BrandForm({
                     type="button"
                     disabled={saving}
                     onClick={() => coverInput.current?.click()}
-                    className="flex h-9 flex-1 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-[10px] font-bold text-slate-600 transition hover:border-indigo-200 disabled:opacity-50"
+                    className="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl border border-border bg-card px-3 text-xs font-bold text-muted-foreground transition hover:border-primary disabled:opacity-50"
                   >
                     <UploadCloud className="size-3.5" />
                     {pendingCover
@@ -537,7 +541,7 @@ export default function BrandForm({
                             setRemoveCover(false);
                           });
                         }}
-                        className="text-[9px] font-bold text-indigo-600"
+                        className="text-xs font-bold text-primary"
                       >
                         {t("Adjust")}
                       </button>
@@ -548,7 +552,7 @@ export default function BrandForm({
                           setRemoveCover(true);
                           patch({ coverImage: undefined });
                         }}
-                        className="text-[9px] font-bold text-rose-600"
+                        className="text-xs font-bold text-destructive"
                       >
                         {t("Remove")}
                       </button>
@@ -558,7 +562,7 @@ export default function BrandForm({
               </div>
               {pendingLogo ? (
                 <div className="sm:col-span-2 space-y-3">
-                  <div className="rounded-2xl border border-emerald-100 bg-emerald-50/45 p-3">
+                  <div className="rounded-2xl border border-emerald-500/25 bg-emerald-500/5 p-3">
                     <Toggle
                       title={t("Remove white background")}
                       description="Keeps only white/off-white pixels connected to the image edges, so interior white logo details stay protected."
@@ -566,10 +570,10 @@ export default function BrandForm({
                       onChange={setRemoveLogoBackground}
                     />
                     {removeLogoBackground ? (
-                      <label className="mt-3 block rounded-xl border border-emerald-100 bg-white px-3 py-2.5">
-                        <span className="flex items-center justify-between gap-3 text-[10px] font-bold text-slate-600">
+                      <label className="mt-3 block rounded-xl border border-emerald-500/25 bg-card px-3 py-2.5">
+                        <span className="flex items-center justify-between gap-3 text-xs font-bold text-muted-foreground">
                           <span>{t("Background tolerance")}</span>
-                          <span className="rounded-full bg-emerald-50 px-2 py-1 text-[9px] font-black text-emerald-700">
+                          <span className="rounded-full bg-emerald-500/10 px-2 py-1 text-xs font-black text-emerald-700 dark:text-emerald-300">
                             {logoBackgroundTolerance}
                           </span>
                         </span>
@@ -585,7 +589,7 @@ export default function BrandForm({
                           className="mt-2 w-full accent-emerald-600"
                           aria-label={t("Logo background removal tolerance")}
                         />
-                        <span className="mt-1 block text-[8px] leading-3 text-slate-400">
+                        <span className="mt-1 block text-xs leading-4 text-muted-foreground">
                           {t(
                             "Lower is safer. Raise it only when the uploaded background is gray/off-white.",
                           )}
@@ -615,8 +619,8 @@ export default function BrandForm({
                   />
                 </div>
               ) : null}
-              <details className="sm:col-span-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5">
-                <summary className="cursor-pointer text-[10px] font-bold text-slate-500">
+              <details className="sm:col-span-2 rounded-xl border border-border bg-card px-3 py-2.5">
+                <summary className="cursor-pointer text-xs font-bold text-muted-foreground">
                   {t("Use image URLs instead")}
                 </summary>
                 <div className="mt-3 grid gap-3 sm:grid-cols-2">
@@ -651,7 +655,7 @@ export default function BrandForm({
                 />
               </div>
             </div>
-            <div className="mt-3 flex items-center gap-3 rounded-xl border border-dashed border-slate-200 bg-slate-50 p-3 text-[10px] text-slate-400">
+            <div className="mt-3 flex items-center gap-3 rounded-xl border border-dashed border-border bg-muted/40 p-3 text-xs text-muted-foreground">
               <ImageIcon className="size-4 shrink-0" />
               {t(
                 "JPG, PNG, WebP and AVIF are optimized automatically. Brand logos can also remove edge-connected white backgrounds and save as transparent WebP.",
@@ -660,7 +664,7 @@ export default function BrandForm({
           </section>
 
           <section>
-            <div className="mb-3 text-[10px] font-black uppercase tracking-[.14em] text-slate-400">
+            <div className="mb-3 text-xs font-black uppercase tracking-[.14em] text-muted-foreground">
               {t("Visibility")}
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
@@ -678,7 +682,7 @@ export default function BrandForm({
               />
             </div>
             {!draft.active && draft.featured && (
-              <div className="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-[10px] leading-4 text-amber-700">
+              <div className="mt-2 rounded-xl bg-amber-500/10 px-3 py-2 text-xs leading-4 text-amber-700 dark:text-amber-300">
                 {t(
                   "Featured remains saved, but Hidden status takes precedence until the brand is active again.",
                 )}
@@ -687,7 +691,7 @@ export default function BrandForm({
           </section>
 
           <section>
-            <div className="mb-3 text-[10px] font-black uppercase tracking-[.14em] text-slate-400">
+            <div className="mb-3 text-xs font-black uppercase tracking-[.14em] text-muted-foreground">
               {t("Order")}
             </div>
             <div className="max-w-[220px]">
@@ -702,7 +706,7 @@ export default function BrandForm({
           </section>
 
           <section>
-            <div className="mb-3 text-[10px] font-black uppercase tracking-[.14em] text-slate-400">
+            <div className="mb-3 text-xs font-black uppercase tracking-[.14em] text-muted-foreground">
               {t("SEO")}
             </div>
             <div className="space-y-4">
@@ -713,7 +717,7 @@ export default function BrandForm({
                 placeholder={draft.name ? draft.name + " | Space Call" : t("Brand | Space Call")}
               />
               <label className="block">
-                <span className="mb-1.5 block text-[11px] font-bold text-slate-600">
+                <span className="mb-1.5 block text-sm font-bold text-muted-foreground">
                   {t("Meta Description")}
                 </span>
                 <textarea
@@ -721,19 +725,19 @@ export default function BrandForm({
                   onChange={(event) => patch({ seoDescription: event.target.value })}
                   rows={3}
                   placeholder={t("Short search description for this brand.")}
-                  className="w-full resize-none rounded-xl border border-slate-200 bg-white p-3 text-[12px] leading-5 text-slate-700 outline-none focus:border-[#6974eb] focus:ring-4 focus:ring-[#6974eb]/10"
+                  className="w-full resize-none rounded-xl border border-border bg-card p-3 text-sm leading-5 text-foreground outline-none focus:border-primary focus:ring-4 focus:ring-primary/20"
                 />
               </label>
             </div>
           </section>
         </div>
 
-        <div className="sticky bottom-0 grid grid-cols-2 gap-2 border-t border-slate-100 bg-white/95 px-5 py-4 backdrop-blur sm:flex sm:justify-end sm:px-6">
+        <div className="sticky bottom-0 grid grid-cols-2 gap-2 border-t border-border bg-card/95 px-5 py-4 backdrop-blur sm:flex sm:justify-end sm:px-6">
           <button
             type="button"
             onClick={requestClose}
             disabled={saving}
-            className="h-10 w-full rounded-xl border border-slate-200 bg-white px-4 text-[11px] font-bold text-slate-600 disabled:opacity-50 sm:w-auto"
+            className="min-h-11 w-full rounded-xl border border-border bg-card px-4 text-sm font-bold text-muted-foreground disabled:opacity-50 sm:w-auto"
           >
             {t("Cancel")}
           </button>
@@ -741,7 +745,7 @@ export default function BrandForm({
             type="button"
             onClick={() => void submit()}
             disabled={saving}
-            className="flex h-10 w-full min-w-32 items-center justify-center gap-2 rounded-xl bg-[#5968ea] px-4 text-[11px] font-bold text-white shadow-[0_8px_18px_rgba(89,104,234,.22)] disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
+            className="flex min-h-11 w-full min-w-32 items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground shadow-[0_8px_18px_rgba(89,104,234,.22)] disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
           >
             {saving ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />}
             {saving ? t("Saving…") : mode === "create" ? t("Create Brand") : t("Save Brand")}
