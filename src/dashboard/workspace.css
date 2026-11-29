@@ -1581,9 +1581,6 @@
     padding: 0.75rem;
     box-shadow: 0 8px 32px rgb(12 24 46 / 0.11);
   }
-  .dashboard-theme-scope .dashboard-product-editor .dashboard-product-footer > div:first-child {
-    display: none;
-  }
   .dashboard-theme-scope .dashboard-product-editor [data-product-section] {
     scroll-margin-bottom: 11rem;
   }

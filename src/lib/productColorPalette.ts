@@ -66,3 +66,34 @@ export function explicitProductColorHex(value: string): string | null {
   const match = value.trim().match(/^(?:#[0-9a-f]{6}|[^\r\n]+ \(#[0-9a-f]{6}\))$/i);
   return match ? match[0].match(/#[0-9a-f]{6}(?=\)?$)/i)![0].toUpperCase() : null;
 }
+
+export function parseProductColorChannels(input: string): string | null {
+  const value = input.trim();
+  if (/^#[0-9a-f]{6}$/i.test(value)) return value.toUpperCase();
+  const rgb = /^(?:rgb\(\s*)?(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*\)?$/i.exec(value);
+  if (!rgb || /^rgb\(/i.test(value) !== value.endsWith(")")) return null;
+  const channels = rgb.slice(1).map(Number);
+  return channels.some((channel) => channel > 255) ? null : productColorHex(channels);
+}
+
+export function productColorHex(channels: readonly number[]) {
+  return "#" + channels.map((channel) => channel.toString(16).padStart(2, "0")).join("").toUpperCase();
+}
+
+export function dominantProductColors(pixels: Uint8ClampedArray) {
+  const colors = new Map<number, { count: number; sum: [number, number, number] }>();
+  for (let i = 0; i + 3 < pixels.length; i += 4) {
+    if (pixels[i + 3] < 180) continue;
+    const [r, g, b] = [pixels[i], pixels[i + 1], pixels[i + 2]];
+    const bucket = ((r >> 5) << 6) + ((g >> 5) << 3) + (b >> 5);
+    const color = colors.get(bucket) ?? { count: 0, sum: [0, 0, 0] };
+    color.count += 1;
+    color.sum[0] += r;
+    color.sum[1] += g;
+    color.sum[2] += b;
+    colors.set(bucket, color);
+  }
+  return [...colors.values()].sort((a, b) => b.count - a.count).slice(0, 5).map(({ count, sum }) =>
+    productColorHex(sum.map((value) => Math.round(value / count))),
+  );
+}

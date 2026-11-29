@@ -1,3 +1,4 @@
+import { CONDITION_LABELS, productCondition, readCatalogDetails, type CatalogDetails } from "@/lib/advancedProduct";
 import { usedPhoneProducts } from "@/lib/usedPhones";
 import { publicSupabase } from "@/integrations/supabase/publicClient";
 import type { Json, Tables } from "@/integrations/supabase/types";
@@ -27,6 +28,7 @@ type StorefrontProductRow = Pick<
   | "category_id"
   | "product_type"
   | "specifications"
+  | "catalog_details"
   | "created_at"
   | "updated_at"
   | "seo_title"
@@ -56,6 +58,7 @@ type StorefrontVariantRow = Pick<
   | "barcode"
   | "image_url"
   | "options"
+  | "catalog_details"
   | "sort_order"
 >;
 type StorefrontImageRow = Pick<
@@ -79,8 +82,8 @@ type StorefrontCategoryRow = Pick<
 type StorefrontNavigationCategoryRow = Pick<CategoryRow, "id" | "name" | "slug" | "sort_order">;
 type NavigationProductRow = Pick<
   ProductRow,
-  "id" | "title" | "handle" | "brand_id" | "category_id" | "product_type" | "tags"
->;
+  "id" | "title" | "handle" | "brand_id" | "category_id" | "product_type" | "tags" | "catalog_details"
+> & { variants?: Array<Pick<VariantRow, "options" | "is_active">> };
 
 type RustCatalogCardBrand = {
   id: string;
@@ -101,6 +104,7 @@ type RustCatalogCardVariant = {
   barcode: string | null;
   image_url: string | null;
   options: Json;
+  catalog_details?: Json;
   sort_order: number;
 };
 
@@ -127,15 +131,16 @@ type RustCatalogCardRow = {
   created_at: string;
   updated_at: string;
   tags: string[];
+  catalog_details?: Json;
   brand: RustCatalogCardBrand | null;
   variants: RustCatalogCardVariant[];
   images: RustCatalogCardImage[];
 };
 
 const STOREFRONT_PRODUCT_SELECT =
-  "id,title,title_ar,description,description_ar,description_html,handle,brand_id,category_id,product_type,specifications,created_at,updated_at,seo_title,seo_description,tags,base_price,compare_at_price,currency,track_inventory,allow_backorder,stock_quantity,best_seller,sort_order" as const;
+  "id,title,title_ar,description,description_ar,description_html,handle,brand_id,category_id,product_type,specifications,catalog_details,created_at,updated_at,seo_title,seo_description,tags,base_price,compare_at_price,currency,track_inventory,allow_backorder,stock_quantity,best_seller,sort_order" as const;
 const STOREFRONT_VARIANT_SELECT =
-  "id,product_id,title,price,compare_at_price,is_active,track_inventory,allow_backorder,stock_quantity,sku,barcode,image_url,options,sort_order" as const;
+  "id,product_id,title,price,compare_at_price,is_active,track_inventory,allow_backorder,stock_quantity,sku,barcode,image_url,options,catalog_details,sort_order" as const;
 const STOREFRONT_IMAGE_SELECT =
   "product_id,url,thumbnail_url,alt_text,is_primary,sort_order" as const;
 const STOREFRONT_COLLECTION_SELECT =
@@ -145,7 +150,7 @@ const STOREFRONT_BRAND_SELECT = "id,name,slug" as const;
 const STOREFRONT_CATEGORY_SELECT = "id,name,slug,is_active,spec_template" as const;
 const STOREFRONT_NAVIGATION_CATEGORY_SELECT = "id,name,slug,sort_order" as const;
 const STOREFRONT_NAVIGATION_PRODUCT_SELECT =
-  "id,title,handle,brand_id,category_id,product_type,tags" as const;
+  "id,title,handle,brand_id,category_id,product_type,tags,catalog_details,variants:store_product_variants(options,is_active)" as const;
 const RUST_CATALOG_BASE_URL = "https://space-call-rust-backend-production.up.railway.app";
 const RUST_CATALOG_TIMEOUT_MS = 1_800;
 // The Rust catalogue is a canary only. Keep the public Supabase catalogue as
@@ -281,11 +286,32 @@ function optionEntries(
     if (!["string", "number", "boolean"].includes(typeof raw)) continue;
     const normalized = normalizeOptionName(rawName);
     if (!normalized) continue;
-    const name = canonicalNames?.get(normalized) ?? rawName.trim().replace(/\s+/g, " ");
-    entries.set(name, String(raw));
+    const condition = normalized === "condition" ? productCondition(raw) : undefined;
+    const name = condition ? "Condition" : canonicalNames?.get(normalized) ?? rawName.trim().replace(/\s+/g, " ");
+    entries.set(name, condition ? CONDITION_LABELS[condition][0] : String(raw));
   }
 
   return [...entries].map(([name, optionValue]) => ({ name, value: optionValue }));
+}
+
+function conditionFromOptions(options: Json) {
+  return options && typeof options === "object" && !Array.isArray(options)
+    ? productCondition(options.condition)
+    : undefined;
+}
+
+function optionsWithCondition(options: Json, defaultCondition: CatalogDetails["condition"]): Json {
+  if (!defaultCondition || conditionFromOptions(options)) return options;
+  const supplied = options && typeof options === "object" && !Array.isArray(options) ? options : {};
+  return { ...supplied, condition: defaultCondition };
+}
+
+function resolvedVariantConditions(variants: Array<{ options: Json; is_active: boolean }>, defaultCondition: CatalogDetails["condition"]) {
+  return [...new Set(variants.filter((variant) => variant.is_active)
+    .flatMap((variant) => {
+      const condition = conditionFromOptions(variant.options) || defaultCondition;
+      return condition ? [condition] : [];
+    }))];
 }
 
 function groupByProduct<T extends { product_id: string }>(rows: T[]) {
@@ -310,6 +336,7 @@ function buildProduct(
   brand?: StorefrontBrandRow,
   category?: StorefrontCategoryRow,
 ): StoreProduct {
+  const details = readCatalogDetails(row.catalog_details);
   const sortedVariants = [...variants].sort((a, b) => a.sort_order - b.sort_order);
   const sortedImages = [...images].sort(
     (a, b) => Number(b.is_primary) - Number(a.is_primary) || a.sort_order - b.sort_order,
@@ -328,7 +355,7 @@ function buildProduct(
   const canonicalNames = canonicalOptionNames(sortedVariants.map((variant) => variant.options));
   const optionValues = new Map<string, string[]>();
   for (const variant of sortedVariants) {
-    for (const option of optionEntries(variant.options, canonicalNames)) {
+    for (const option of optionEntries(optionsWithCondition(variant.options, details.condition), canonicalNames)) {
       const values = optionValues.get(option.name) ?? [];
       if (!values.includes(option.value)) values.push(option.value);
       optionValues.set(option.name, values);
@@ -349,13 +376,16 @@ function buildProduct(
             ? null
             : money(Number(variant.compare_at_price), row.currency),
         availableForSale,
+        condition: conditionFromOptions(variant.options) || details.condition || undefined,
+        catalogDetails: variant.catalog_details ? readCatalogDetails(variant.catalog_details) : undefined,
+        warrantyOverride: Boolean(variant.catalog_details && typeof variant.catalog_details === "object" && "warranty" in variant.catalog_details),
         trackInventory: variant.track_inventory,
         allowBackorder: variant.allow_backorder,
         stockQuantity: variant.stock_quantity,
         sku: variant.sku,
         barcode: variant.barcode,
         image: variant.image_url ? { url: variant.image_url, altText: null } : null,
-        selectedOptions: optionEntries(variant.options, canonicalNames),
+        selectedOptions: optionEntries(optionsWithCondition(variant.options, details.condition), canonicalNames),
       },
     };
   });
@@ -386,7 +416,19 @@ function buildProduct(
       createdAt: row.created_at,
       updatedAt: row.updated_at,
       tags: row.tags,
-      specificationGroups: specificationGroups(category?.spec_template, row.specifications),
+      condition: details.condition || undefined,
+      catalogDetails: row.catalog_details ? details : undefined,
+      variantConditions: resolvedVariantConditions(sortedVariants, details.condition),
+      noindex: details.noindex,
+      canonicalPath: details.canonicalPath || undefined,
+      specificationGroups: [
+        ...specificationGroups(category?.spec_template, row.specifications),
+        ...(details.customSpecs.length ? [{
+          title: "Additional specifications",
+          titleAr: "مواصفات إضافية",
+          rows: details.customSpecs.map(({ name, value }) => ({ label: name, value })),
+        }] : []),
+      ],
       priceRange: { minVariantPrice: money(minPrice, row.currency) },
       compareAtPriceRange:
         minCompare == null ? undefined : { minVariantPrice: money(minCompare, row.currency) },
@@ -731,7 +773,7 @@ function isRustCatalogRow(value: unknown): value is StorefrontProductRow {
     typeof row.created_at === "string" &&
     typeof row.updated_at === "string" &&
     typeof row.sort_order === "number" &&
-    Array.isArray(row.tags)
+    Array.isArray(row.tags) && "catalog_details" in row
   );
 }
 
@@ -776,6 +818,7 @@ function isRustCatalogCardRow(value: unknown): value is RustCatalogCardRow {
     typeof row.created_at === "string" &&
     typeof row.updated_at === "string" &&
     Array.isArray(row.tags) &&
+    "catalog_details" in row &&
     Array.isArray(row.variants) &&
     Array.isArray(row.images)
   );
@@ -786,6 +829,7 @@ function moneyValue(value: Json | null | undefined) {
 }
 
 function buildPreviewProduct(row: RustCatalogCardRow): StoreProduct {
+  const details = readCatalogDetails(row.catalog_details);
   const variants = [...row.variants]
     .filter((variant) => variant.is_active)
     .sort((a, b) => a.sort_order - b.sort_order);
@@ -803,20 +847,23 @@ function buildPreviewProduct(row: RustCatalogCardRow): StoreProduct {
             ? null
             : money(Number(variant.compare_at_price), row.currency),
         availableForSale,
+        condition: conditionFromOptions(variant.options) || details.condition || undefined,
+        catalogDetails: variant.catalog_details ? readCatalogDetails(variant.catalog_details) : undefined,
+        warrantyOverride: Boolean(variant.catalog_details && typeof variant.catalog_details === "object" && "warranty" in variant.catalog_details),
         trackInventory: variant.track_inventory,
         allowBackorder: variant.allow_backorder,
         stockQuantity: variant.stock_quantity,
         sku: variant.sku,
         barcode: variant.barcode,
         image: variant.image_url ? { url: variant.image_url, altText: null } : null,
-        selectedOptions: optionEntries(variant.options, canonicalNames),
+        selectedOptions: optionEntries(optionsWithCondition(variant.options, details.condition), canonicalNames),
       },
     };
   });
 
   const optionValues = new Map<string, string[]>();
   for (const variant of variants) {
-    for (const option of optionEntries(variant.options, canonicalNames)) {
+    for (const option of optionEntries(optionsWithCondition(variant.options, details.condition), canonicalNames)) {
       const values = optionValues.get(option.name) ?? [];
       if (!values.includes(option.value)) values.push(option.value);
       optionValues.set(option.name, values);
@@ -852,6 +899,11 @@ function buildPreviewProduct(row: RustCatalogCardRow): StoreProduct {
       vendorSlug: row.brand?.slug,
       vendorHidden: Boolean(row.brand_id && !row.brand),
       productType: row.product_type ?? undefined,
+      condition: details.condition || undefined,
+      catalogDetails: row.catalog_details ? details : undefined,
+      variantConditions: resolvedVariantConditions(variants, details.condition),
+      noindex: details.noindex,
+      canonicalPath: details.canonicalPath || undefined,
       availableForSale,
       createdAt: row.created_at,
       updatedAt: row.updated_at,
@@ -1039,6 +1091,7 @@ export async function fetchNavigationCatalogFacets() {
   const brandsById = new Map(brands.map((row) => [row.id, row]));
 
   const products: StoreProduct[] = productRows.map((row) => {
+    const details = readCatalogDetails(row.catalog_details);
     const productCollections = (linksByProduct.get(row.id) ?? [])
       .map((link) => collectionsById.get(link.collection_id))
       .filter((collection): collection is StorefrontCollectionRow => Boolean(collection));
@@ -1061,6 +1114,9 @@ export async function fetchNavigationCatalogFacets() {
         vendorHidden: Boolean(row.brand_id && !brandsById.get(row.brand_id)),
         productType: row.product_type ?? undefined,
         tags: row.tags,
+        condition: details.condition || undefined,
+        catalogDetails: row.catalog_details ? details : undefined,
+        variantConditions: resolvedVariantConditions(row.variants ?? [], details.condition),
         availableForSale: true,
         priceRange: { minVariantPrice: { amount: "0", currencyCode: "USD" } },
         images: { edges: [] },

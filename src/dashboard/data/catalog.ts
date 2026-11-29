@@ -1,3 +1,5 @@
+import type { ProductCsvError, ProductCsvRow } from "@/dashboard/lib/productCsvImport";
+import { readCatalogDetails, type CatalogDetails } from "@/lib/advancedProduct";
 import { loadAllRows } from "@/dashboard/lib/loadAllRows";
 import { rpcArgs } from "@/dashboard/lib/rpcArgs";
 import { createEphemeralPasskeyClient, supabase } from "@/integrations/supabase/client";
@@ -44,7 +46,7 @@ type ProductListRow = Pick<
   | "seo_description"
 >;
 type ProductDetailRow = ProductListRow &
-  Pick<ProductRow, "specifications" | "tags" | "title_ar" | "description_ar" | "average_cost">;
+  Pick<ProductRow, "specifications" | "tags" | "title_ar" | "description_ar" | "average_cost" | "catalog_details" | "serial_tracking">;
 type VariantListRow = Pick<
   VariantRow,
   "product_id" | "price" | "compare_at_price" | "sku" | "barcode" | "sort_order"
@@ -161,6 +163,9 @@ export type DashboardProduct = {
   variantCount: number;
   organization?: ProductOrganization;
   averageCost?: number;
+  catalogDetails?: CatalogDetails;
+  expectedCost?: number | null;
+  serialTracking?: boolean;
 };
 
 export type DashboardProductSearchItem = {
@@ -190,6 +195,7 @@ export type DashboardProductInput = {
   specifications: ProductSpecificationValues;
   collectionIds: string[];
   organization?: ProductOrganization;
+  advanced?: { details: CatalogDetails; expectedCost: number | null; slug: string; serialTracking?: boolean };
 };
 
 function throwIfError(error: { message: string } | null, label: string) {
@@ -1274,7 +1280,7 @@ export async function getDashboardProduct(id: string): Promise<DashboardProduct 
   const productResult = await supabase
     .from("store_products")
     .select(
-      "id,handle,title,description,brand_id,category_id,product_type,base_price,compare_at_price,stock_quantity,status,sku,barcode,seo_title,seo_description,specifications,tags,title_ar,description_ar,average_cost",
+      "id,handle,title,description,brand_id,category_id,product_type,base_price,compare_at_price,stock_quantity,status,sku,barcode,seo_title,seo_description,specifications,tags,title_ar,description_ar,average_cost,catalog_details,serial_tracking",
     )
     .eq("id", id)
     .maybeSingle();
@@ -1283,7 +1289,7 @@ export async function getDashboardProduct(id: string): Promise<DashboardProduct 
   if (!productResult.data) return null;
 
   const row = productResult.data as ProductDetailRow;
-  const [variantResult, imageResult, brandResult, categoryResult] = await Promise.all([
+  const [variantResult, imageResult, brandResult, categoryResult, costResult] = await Promise.all([
     supabase
       .from("store_product_variants")
       .select("product_id,price,compare_at_price,sku,barcode,sort_order")
@@ -1300,12 +1306,16 @@ export async function getDashboardProduct(id: string): Promise<DashboardProduct 
     row.category_id
       ? supabase.from("store_categories").select("name").eq("id", row.category_id).maybeSingle()
       : Promise.resolve({ data: null, error: null }),
+  row.catalog_details
+      ? looseSupabase.from("store_product_expected_costs").select("expected_cost").eq("product_id", id).maybeSingle()
+      : Promise.resolve({ data: null, error: null }),
   ]);
 
   throwIfError(variantResult.error, "Loading product variants failed");
   throwIfError(imageResult.error, "Loading product images failed");
   throwIfError(brandResult.error, "Loading product brand failed");
   throwIfError(categoryResult.error, "Loading product category failed");
+  throwIfError(costResult.error, "Loading expected cost failed");
 
   const variants = (variantResult.data ?? []) as VariantListRow[];
   const images = (imageResult.data ?? []) as ImageListRow[];
@@ -1346,6 +1356,9 @@ export async function getDashboardProduct(id: string): Promise<DashboardProduct 
       descriptionAr: row.description_ar ?? "",
     },
     averageCost: Number(row.average_cost ?? 0),
+    catalogDetails: readCatalogDetails(row.catalog_details),
+    serialTracking: row.serial_tracking,
+    expectedCost: costResult.data?.expected_cost == null ? null : Number(costResult.data.expected_cost),
   };
 }
 
@@ -1395,12 +1408,20 @@ export async function saveDashboardProduct(input: DashboardProductInput) {
     ),
     p_collection_ids: [...new Set(input.collectionIds)],
   };
-  const { data, error } = await looseSupabase.rpc(
-    input.organization ? "save_store_product_editor_details" : "save_store_product_editor",
-    rpcArgs(
-      input.organization ? { p_editor: editorArgs, p_details: input.organization } : editorArgs,
-    ),
-  );
+  const details = input.organization ?? { productType: "", tags: [], titleAr: "", descriptionAr: "" };
+  const { data, error } = input.advanced
+    ? await looseSupabase.rpc("save_store_advanced_product", rpcArgs({
+        p_editor: editorArgs,
+        p_details: details,
+        p_catalog_details: input.advanced.details,
+        p_expected_cost: input.advanced.expectedCost,
+        p_slug: input.advanced.slug,
+        p_serial_tracking: input.advanced.serialTracking ?? false,
+      }))
+    : await looseSupabase.rpc(
+        input.organization ? "save_store_product_editor_details" : "save_store_product_editor",
+        rpcArgs(input.organization ? { p_editor: editorArgs, p_details: input.organization } : editorArgs),
+      );
   if (error?.message.includes("product_editor_stock_conflict")) {
     throw new Error(
       "Stock changed in another session. Refresh the product before adjusting inventory.",
@@ -1430,6 +1451,23 @@ export async function saveDashboardProduct(input: DashboardProductInput) {
     variantManagedSeparately: result?.variant_managed_separately === true,
     stock,
   };
+}
+
+export async function checkDashboardProductImport(rows: ProductCsvRow[]): Promise<ProductCsvError[]> {
+  await requireDashboardRole();
+  const { data, error } = await looseSupabase.rpc("check_store_product_csv_conflicts", rpcArgs({ p_rows: rows }));
+  throwIfError(error, "CSV validation failed");
+  if (!Array.isArray(data)) throw new Error("CSV validation returned an invalid result.");
+  return data as ProductCsvError[];
+}
+
+export async function importDashboardProducts(rows: ProductCsvRow[]) {
+  await requireDashboardRole();
+  const { data, error } = await looseSupabase.rpc("import_store_product_drafts", rpcArgs({ p_rows: rows }));
+  throwIfError(error, "Import failed");
+  const count = Number(data);
+  if (!Number.isInteger(count) || count < 1) throw new Error("Import returned an invalid result.");
+  return count;
 }
 
 export type DashboardProductImage = {

@@ -78,9 +78,9 @@ test("media and variant edits stay on existing persistence and stock ledgers", (
     "reorderDashboardProductImages", "deleteDashboardProductImage",
   ]) assert.ok(media.includes(fn), `media integration lost: ${fn}`);
   assert.match(variants, /loadDashboardProductVariants/);
-  assert.match(variants, /updateDashboardProductVariant/);
+  assert.match(variants, /saveAdvancedVariantBatch/);
   assert.match(form, /variantManagedSeparately/);
-  assert.match(form, /expectedStock: id && !variantLocked/);
+  assert.match(form, /expectedStock: \(id \|\| partialDraftIdRef\.current\) && !variantLocked/);
   assert.match(sql, /'product_editor'/);
   assert.match(sql, /store_inventory_movements/);
 });

@@ -24,7 +24,7 @@ const FORM_GROUPS = [
     ar: "تفاصيل المنتج",
     hintEn: "Images, variants and specifications",
     hintAr: "الصور والنسخ والمواصفات",
-    ids: ["product-media", "product-variants", "product-specifications"],
+    ids: ["product-media", "product-condition", "product-variants", "product-warranty", "product-specifications"],
   },
   {
     id: "discovery",

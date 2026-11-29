@@ -1,3 +1,4 @@
+import { ProductDeviceSummary } from "@/components/product/ProductDeviceSummary";
 import { useLanguage } from "@/lib/i18n";
 import { useWishlistToggle } from "@/hooks/useWishlistToggle";
 import { createFileRoute, Link, notFound, useRouter } from "@tanstack/react-router";
@@ -94,7 +95,7 @@ export const Route = createFileRoute("/product/$handle")({
         { name: "description", content: description },
         {
           name: "robots",
-          content: "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1",
+          content: product.node.noindex ? "noindex, follow" : "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1",
         },
         ...socialMeta({
           title: fullTitle,
@@ -104,7 +105,7 @@ export const Route = createFileRoute("/product/$handle")({
           ...(image ? { image } : {}),
         }),
       ],
-      links: [canonicalLink(path)],
+      links: [canonicalLink(product.node.canonicalPath || path)],
       scripts: [
         jsonLd(productJsonLd(product)),
         jsonLd(
@@ -725,6 +726,8 @@ function ProductDetails({ product }: { product: StoreProduct }) {
                 </div>
               )}
             </div>
+
+            <ProductDeviceSummary node={node} variant={selectedVariant} language={language} />
 
             {highlights.length > 0 && (
               <section

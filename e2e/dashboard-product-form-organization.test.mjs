@@ -4,17 +4,17 @@ import test from "node:test";
 
 const read = (path) => readFile(new URL(path, import.meta.url), "utf8");
 
-test("product setup map organizes all twelve existing jump targets into four unique stages", async () => {
+test("product setup map organizes fourteen existing and new jump targets into four unique stages", async () => {
   const source = await read("../src/dashboard/components/products/ProductFormMap.tsx");
   const groups = [...source.matchAll(/ids:\s*\[([^\]]+)\]/g)];
   assert.equal(groups.length, 4);
   const ids = groups.flatMap((match) =>
     [...match[1].matchAll(/"(product-[\w-]+)"/g)].map((item) => item[1]));
-  assert.equal(ids.length, 12, "all existing form destinations should be preserved");
-  assert.equal(new Set(ids).size, 12, "each section should appear in one group only");
+  assert.equal(ids.length, 14, "all existing form destinations should be preserved");
+  assert.equal(new Set(ids).size, 14, "each section should appear in one group only");
   for (const required of [
     "product-information", "product-pricing", "product-inventory",
-    "product-media", "product-variants", "product-specifications",
+    "product-media", "product-condition", "product-variants", "product-warranty", "product-specifications",
     "product-collections", "product-organization", "product-seo",
     "product-publishing", "product-shipping", "product-advanced",
   ]) assert.ok(ids.includes(required), "missing section: " + required);

@@ -1,3 +1,4 @@
+import { dominantProductColors } from "@/lib/productColorPalette";
 import { useEffect, useRef, useState } from "react";
 import type { KeyboardEvent, PointerEvent } from "react";
 import { Pipette, Upload, X } from "lucide-react";
@@ -23,6 +24,7 @@ function SampleImage({ source, onApply, onCancel }: {
   const [ready, setReady] = useState(false);
   const [point, setPoint] = useState<Point | null>(null);
   const [hex, setHex] = useState("");
+  const [dominant, setDominant] = useState<string[]>([]);
   const [name, setName] = useState("");
   const [error, setError] = useState("");
   const sample = (next: Point) => {
@@ -52,6 +54,22 @@ function SampleImage({ source, onApply, onCancel }: {
       setError(ar ? "تعذرت قراءة الصورة. اختر نسخة منها من جهازك." : "Unable to read image pixels. Choose a local copy instead.");
     }
   };
+  const loadPalette = (image: HTMLImageElement) => {
+    try {
+      const canvas = document.createElement("canvas");
+      canvas.width = 48;
+      canvas.height = 48;
+      const context = canvas.getContext("2d");
+      if (!context) return;
+      context.drawImage(image, 0, 0, 48, 48);
+      setDominant(dominantProductColors(context.getImageData(0, 0, 48, 48).data));
+    } catch {
+      setDominant([]);
+    }
+  };
+  const EyeDropper = (typeof window === "undefined" ? undefined : (window as Window & {
+    EyeDropper?: new () => { open: () => Promise<{ sRGBHex: string }> };
+  }).EyeDropper);
   const pointerSample = (event: PointerEvent<HTMLImageElement>) => {
     const rect = event.currentTarget.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
@@ -77,7 +95,7 @@ function SampleImage({ source, onApply, onCancel }: {
           className="block h-auto max-h-[420px] w-auto max-w-full touch-none select-none cursor-crosshair focus-visible:outline-2 focus-visible:outline-primary"
           draggable={false} tabIndex={0} role="button"
           aria-label={ar ? "حدد لون الصورة باللمس أو الأسهم" : "Sample image color using touch or arrow keys"}
-          onLoad={() => { setReady(true); setError(""); }}
+          onLoad={(event) => { setReady(true); setError(""); loadPalette(event.currentTarget); }}
           onError={() => { setReady(false); setHex(""); setError(ar ? "تعذر فتح الصورة. اختر صورة من جهازك." : "Image could not be opened. Choose a local image."); }}
           onPointerDown={(event) => {
             if (event.button !== 0) return;
@@ -103,6 +121,18 @@ function SampleImage({ source, onApply, onCancel }: {
         ) : null}
       </div>
       <canvas ref={canvasRef} width={1} height={1} hidden />
+      {dominant.length ? (
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <span>{ar ? "الألوان الرئيسية" : "Dominant colors"}</span>
+          {dominant.map((color) => <button type="button" key={color} title={color} aria-label={color}
+            className="size-9 rounded-full border border-foreground/25" style={{ backgroundColor: color }}
+            onClick={() => { setHex(color); setPoint(null); setError(""); }} />)}
+        </div>
+      ) : null}
+      {EyeDropper ? <button type="button" className="min-h-10 rounded-lg border border-border px-3 text-xs"
+        onClick={() => void new EyeDropper().open().then(({ sRGBHex }) => {
+          setHex(sRGBHex.toUpperCase()); setPoint(null); setError("");
+        }).catch(() => {})}>{ar ? "اختيار لون من الشاشة" : "Pick a screen color"}</button> : null}
       {error ? <p role="alert" className="text-xs text-destructive">{error}</p> : null}
       <div className="flex items-center gap-3 rounded-lg border border-border bg-card p-3">
         <span aria-hidden="true" className="size-10 shrink-0 rounded-lg border border-border" style={{ backgroundColor: hex || undefined }} />

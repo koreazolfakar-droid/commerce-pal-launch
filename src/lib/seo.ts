@@ -250,7 +250,9 @@ export function productJsonLd(product: StoreProduct) {
       availability: productInStock(product)
         ? "https://schema.org/InStock"
         : "https://schema.org/OutOfStock",
-      itemCondition: "https://schema.org/NewCondition",
+      itemCondition: `https://schema.org/${{
+        brand_new: "NewCondition", open_box: "UsedCondition", refurbished: "RefurbishedCondition", used: "UsedCondition",
+      }[variant?.condition ?? node.condition ?? "brand_new"]}`,
       areaServed: {
         "@type": "Country",
         name: "Lebanon",
