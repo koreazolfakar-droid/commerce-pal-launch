@@ -77,3 +77,13 @@ export function prepareBrandImport(input: string, existing: CatalogBrand[]): Cat
     return { id: "", name, slug, description, seoTitle, seoDescription, active: false, featured: false, order: order + index + 1 };
   });
 }
+
+export function summarizeBrandInventoryCosts(rows: { stock_quantity: number; average_cost: number }[]) {
+  const stocked = rows.filter((row) => Number.isFinite(row.stock_quantity) && row.stock_quantity > 0);
+  const costed = stocked.filter((row) => Number.isFinite(row.average_cost) && row.average_cost > 0);
+  return {
+    stocked: stocked.length,
+    costed: costed.length,
+    value: costed.reduce((sum, row) => sum + row.stock_quantity * row.average_cost, 0),
+  };
+}
