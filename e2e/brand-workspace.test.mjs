@@ -5,7 +5,7 @@ import ts from "typescript";
 
 const source = await readFile(new URL("../src/dashboard/lib/brandWorkspace.ts", import.meta.url), "utf8");
 const js = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext } }).outputText;
-const { parseBrandCsv, prepareBrandImport, csvCell, moveBrand, getBrandHealth } = await import("data:text/javascript;base64," + Buffer.from(js).toString("base64"));
+const { parseBrandCsv, prepareBrandImport, csvCell, moveBrand, getBrandHealth, summarizeBrandInventoryCosts } = await import("data:text/javascript;base64," + Buffer.from(js).toString("base64"));
 
 const apple = { id: "a", name: "Apple", slug: "apple", active: true, featured: true, order: 2, description: "Phones" };
 
@@ -39,4 +39,27 @@ test("drag reorder preserves every record and rejects unknown IDs", () => {
 test("brand health never invents SEO or assigned product data", () => {
   assert.equal(getBrandHealth(apple,0).filter(x=>x.complete).length, 1);
   assert.equal(getBrandHealth({...apple, logo:"url", coverImage:"url", seoTitle:"Title", seoDescription:"Desc"},2).every(x=>x.complete), true);
+});
+
+test("stock value uses positive known average costs and reports incomplete coverage", () => {
+  assert.deepEqual(summarizeBrandInventoryCosts([
+    { stock_quantity: 3, average_cost: 120 },
+    { stock_quantity: 2, average_cost: 0 },
+    { stock_quantity: 4, average_cost: 25 },
+    { stock_quantity: 0, average_cost: 500 },
+    { stock_quantity: -1, average_cost: 200 },
+  ]), { stocked: 3, costed: 2, value: 460 });
+  assert.deepEqual(summarizeBrandInventoryCosts([]), { stocked: 0, costed: 0, value: 0 });
+});
+test("relationship tools preserve existing collection memberships and use confirmed purchasing history", async () => {
+  const data = await readFile(new URL("../src/dashboard/data/brandRelationships.ts", import.meta.url), "utf8");
+  const page = await readFile(new URL("../src/dashboard/pages/BrandsPage.tsx", import.meta.url), "utf8");
+  assert.match(data, /eq\("brand_id", brandId\)/);
+  assert.match(data, /isActive: false, isFeatured: false/);
+  assert.match(data, /saveDashboardCollectionProducts\(collection.id, ids\)/);
+  assert.match(data, /assigned: false as const/);
+  assert.match(data, /store_purchase_order_items/);
+  assert.match(data, /store_suppliers/);
+  assert.match(page, /BrandRelationshipPanel key=\{selected.id\}/);
+  assert.match(page, /Brand quick actions/);
 });
