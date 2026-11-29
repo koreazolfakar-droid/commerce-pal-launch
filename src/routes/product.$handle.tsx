@@ -22,6 +22,7 @@ import {
   Minus,
   Plus,
   ShoppingBag,
+  Check,
   Share2,
   Zap,
 } from "lucide-react";
@@ -307,6 +308,9 @@ function ProductDetails({ product }: { product: StoreProduct }) {
 
   const addItem = useCartStore((state) => state.addItem);
   const cartLoading = useCartStore((state) => state.isLoading);
+  const inCartQuantity = useCartStore(
+    (state) => state.items.find((item) => item.variantId === selectedVariant?.id)?.quantity ?? 0,
+  );
   const wishlisted = useWishlistStore((state) => state.handles.includes(node.handle));
   const toggleWishlist = useWishlistToggle();
   const addRecentlyViewed = useRecentlyViewedStore((state) => state.add);
@@ -348,7 +352,13 @@ function ProductDetails({ product }: { product: StoreProduct }) {
   };
 
   const handleAddToCart = async (checkout = false) => {
-    if (!selectedVariant) return;
+    if (!selectedVariant || pending !== null || cartLoading || !inStock) return;
+    const variantId = selectedVariant.id;
+    const before = useCartStore.getState().items.find((item) => item.variantId === variantId)?.quantity ?? 0;
+    if (before >= maxQuantity) {
+      if (checkout) await router.navigate({ to: "/cart" });
+      return;
+    }
     setPending(checkout ? "buy" : "cart");
     try {
       const success = await addItem({
@@ -363,7 +373,10 @@ function ProductDetails({ product }: { product: StoreProduct }) {
         toast.error(t("addToCartFailed"), { position: "top-center" });
         return;
       }
-      toast.success(`${displayTitle}: ${t("addedToCart")}`, { position: "top-center" });
+      const after = useCartStore.getState().items.find((item) => item.variantId === variantId)?.quantity ?? 0;
+      if (after > before) {
+        toast.success(`${displayTitle}: ${t("addedToCart")}`, { position: "top-center" });
+      }
       if (checkout) {
         await router.navigate({ to: "/cart" });
       }
@@ -651,15 +664,29 @@ function ProductDetails({ product }: { product: StoreProduct }) {
               <Button
                 size="lg"
                 onClick={() => handleAddToCart()}
-                disabled={busy || !inStock}
+                disabled={busy || !inStock || inCartQuantity >= maxQuantity}
                 className="press h-auto min-h-12 gap-1.5 whitespace-normal rounded-xl px-2 py-2 text-center leading-tight sm:gap-2 sm:px-3"
               >
                 {pending === "cart" ? (
                   <Loader2 aria-hidden className="h-4 w-4 animate-spin" />
                 ) : (
-                  <ShoppingBag aria-hidden className="h-4 w-4" />
+                  inCartQuantity > 0 ? (
+                    inCartQuantity >= maxQuantity ? (
+                      <Check aria-hidden className="h-4 w-4" />
+                    ) : (
+                      <Plus aria-hidden className="h-4 w-4" />
+                    )
+                  ) : (
+                    <ShoppingBag aria-hidden className="h-4 w-4" />
+                  )
                 )}
-                {t(inStock ? "addToCart" : "soldOut")}
+                {!inStock
+                  ? t("soldOut")
+                  : inCartQuantity >= maxQuantity
+                    ? language === "ar" ? "تمت الإضافة" : "Added"
+                    : inCartQuantity > 0
+                      ? language === "ar" ? "أضف المزيد" : "Add more"
+                      : t("addToCart")}
               </Button>
               <Button
                 size="lg"
@@ -675,6 +702,28 @@ function ProductDetails({ product }: { product: StoreProduct }) {
                 )}
                 {language === "ar" ? "اشترِ الآن" : "Buy now"}
               </Button>
+            </div>
+
+            <div role="status" aria-live="polite" aria-atomic="true" className={inCartQuantity > 0 ? undefined : "sr-only"}>
+              {inCartQuantity > 0 && (
+                <div
+                  data-testid="product-in-cart"
+                  className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-xl border border-success/25 bg-success/10 px-3 py-2"
+                >
+                  <span className="inline-flex min-w-0 items-center gap-2 text-xs font-semibold text-success">
+                    <Check aria-hidden className="h-4 w-4 shrink-0" />
+                    {language === "ar"
+                      ? `تمت الإضافة إلى السلة (${inCartQuantity})`
+                      : `Added to cart (${inCartQuantity})`}
+                  </span>
+                  <Link
+                    to="/cart"
+                    className="inline-flex min-h-8 items-center rounded-md text-xs font-semibold text-foreground underline-offset-4 hover:underline"
+                  >
+                    {language === "ar" ? "عرض السلة" : "View cart"}
+                  </Link>
+                </div>
+              )}
             </div>
 
             {highlights.length > 0 && (
