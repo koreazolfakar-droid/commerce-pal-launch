@@ -242,6 +242,20 @@ export async function updateDashboardBrand(brand: CatalogBrand) {
   return mapBrand(data as BrandRow);
 }
 
+export type BrandBulkPatch = { active: boolean } | { featured: boolean };
+
+export async function updateDashboardBrandVisibility(brandIds: string[], patch: BrandBulkPatch) {
+  await requireDashboardStaff();
+  const ids = [...new Set(brandIds.filter(Boolean))];
+  if (!ids.length) return [];
+  const payload = "active" in patch ? { is_visible: patch.active } : { is_featured: patch.featured };
+  const { data, error } = await supabase.from("cms_brands").update(payload).in("id", ids).select("*");
+  throwIfError(error, "Updating brand visibility failed");
+  invalidateNativeStoreCache();
+  broadcastStorefrontRefresh();
+  return ((data ?? []) as BrandRow[]).map(mapBrand);
+}
+
 export async function assignProductsToDashboardBrand(productIds: string[], brandId: string | null) {
   await requireDashboardStaff();
   const ids = [...new Set(productIds.filter(Boolean))];
