@@ -42,6 +42,11 @@ export function DealsManager({ section, products, productsReady, loading, error,
     .filter((product) => !discountedOnly || dealProductStatus(product) === "discounted")
     .filter((product) => matchesDealSearch(product, query)), [products, query, discountedOnly, brand, category, includeInactive]);
   const invalidDates = Boolean(config.startDate && config.endDate && config.startDate > config.endDate);
+  const today = new Date().toISOString().slice(0, 10);
+  const scheduled = (!config.startDate || today >= config.startDate) && (!config.endDate || today <= config.endDate);
+  const selectedDiscounted = selected.filter((id) => dealProductStatus(byId.get(id)) === "discounted").length;
+  const selectedNeedsDiscount = selected.filter((id) => dealProductStatus(byId.get(id)) === "needs-discount").length;
+
   const parentHidden = !section.enabled || !section.showOnStorefront || section.status !== "published";
   const changeIds = (ids: string[]) => update({ dealsProductIds: ids, dealsSource: "manual" });
   const control = "min-h-11 rounded-lg border border-border bg-background px-3 text-sm text-foreground";
@@ -67,6 +72,21 @@ export function DealsManager({ section, products, productsReady, loading, error,
         <button type="button" onClick={save} disabled={!dirty || invalidDates || saving} className={primary}>{saving ? label("Saving…", "جارٍ الحفظ…") : label("Save changes", "حفظ التغييرات")}</button>
       </header>
       {parentHidden && <p role="status" className="rounded-lg border border-border bg-card p-3 text-sm text-muted-foreground">{label("The parent homepage section is hidden or unpublished. Enable and publish it in Homepage Builder to show deals.", "قسم المنتجات المميزة مخفي أو غير منشور. فعّله وانشره من إدارة الصفحة الرئيسية لإظهار العروض.")}</p>}
+      <section data-testid="deals-publish-readiness" aria-label={label("Storefront visibility", "حالة الظهور في المتجر")} className="min-w-0 space-y-2 rounded-xl border border-border bg-card p-4">
+        <h2 className="text-base font-semibold text-foreground">{label("Storefront visibility", "حالة الظهور في المتجر")}</h2>
+        {!config.enabled ? <p className="text-sm text-muted-foreground">{label("Hidden: the deals section is switched off.", "مخفي: قسم العروض غير مفعّل.")}</p>
+          : parentHidden ? <p className="text-sm text-muted-foreground">{label("Hidden: the parent homepage section is not published or enabled.", "مخفي: القسم الرئيسي غير منشور أو غير مفعّل.")}</p>
+          : !scheduled ? <p className="text-sm text-muted-foreground">{label("Hidden: outside the scheduled dates.", "مخفي: خارج فترة العرض المحددة.")}</p>
+          : config.manual && productsReady && selectedDiscounted === 0 ? <p role="status" className="break-words text-sm text-destructive">{label("Hidden: no selected product has a catalog discount. Set a discount (%) below and save your selection.", "مخفي: لا يوجد منتج مختار بسعر مخفّض. حدّد نسبة الخصم أدناه واحفظ اختيارك.")}</p>
+          : <p className="text-sm text-muted-foreground">{label("Enabled. Only eligible discounted products appear on the storefront.", "مفعّل. تظهر فقط المنتجات المخفّضة المؤهلة في المتجر.")}</p>}
+        {config.manual && productsReady && <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+          <span>{selectedDiscounted}/{selected.length} {label("with catalog discount", "لديها خصم في الكتالوج")}</span>
+          <span>{selectedNeedsDiscount} {label("need a discount", "تحتاج خصماً")}</span>
+        </div>}
+        {dirty && <p className="text-xs text-muted-foreground">{label("Selection or display settings have unsaved changes.", "اختيار المنتجات أو إعدادات العرض فيها تغييرات غير محفوظة.")}</p>}
+        <p className="text-xs text-muted-foreground">{label("Actual visibility also depends on active variants and stock. Prices are not changed by saving display settings.", "الظهور الفعلي يعتمد أيضاً على الإصدارات النشطة والمخزون. حفظ إعدادات العرض لا يغيّر الأسعار.")}</p>
+        <a href="/#deals" target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 items-center text-sm font-medium text-primary underline">{label("View storefront", "عرض المتجر")}</a>
+      </section>
       <section className="space-y-4 rounded-xl border border-border bg-card p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-base font-semibold text-foreground">{label("Products", "المنتجات")} <span className="text-sm font-normal text-muted-foreground">({selected.length}/10)</span></h2>

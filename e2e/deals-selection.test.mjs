@@ -53,3 +53,10 @@ test("inline deals pricing updates only price columns and guards against stale w
   assert.match(data, /\.update\(\{ price: next.price, compare_at_price: next.original \}\)/);
   assert.match(data, /\.eq\("updated_at", variant.updatedAt\)/);
 });
+
+test("manager explains why an empty manual deals section is hidden", async () => {
+  const ui = await readFile(new URL("../src/dashboard/components/DealsManager.tsx", import.meta.url), "utf8");
+  assert.match(ui, /data-testid="deals-publish-readiness"/);
+  assert.match(ui, /selectedDiscounted === 0/);
+  assert.match(ui, /Hidden: no selected product has a catalog discount/);
+});
