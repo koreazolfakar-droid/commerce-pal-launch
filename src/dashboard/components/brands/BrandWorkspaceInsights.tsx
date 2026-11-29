@@ -8,7 +8,7 @@ import { AlertTriangle, CheckCircle2, Download, Package, Pencil } from "lucide-r
 import type { CatalogBrand } from "@/dashboard/data/brands";
 import type { DashboardProduct } from "@/dashboard/data/catalog";
 
-import { csvCell, getBrandHealth, prepareBrandImport } from "@/dashboard/lib/brandWorkspace";
+import { csvCell, getBrandHealth, prepareBrandImport, summarizeBrandInventoryCosts } from "@/dashboard/lib/brandWorkspace";
 import DashboardModal from "@/dashboard/components/DashboardModal";
 
 export function downloadBrandsCsv(brands: CatalogBrand[], counts: (brand: CatalogBrand) => number) {
@@ -69,14 +69,12 @@ export function BrandWorkspaceInsights({ brand, products, onEdit, onExport }: { 
   const outOfStock = products.filter((product) => product.stock <= 0).length;
   const active = products.filter((product) => product.status === "Active").length;
   const costQuery = useQuery({ queryKey: ["dashboard", "brand-costs", brand.id, products.map((product) => product.id + ":" + product.stock).sort().join(",")], queryFn: () => loadBrandInventoryCosts(brand.id), staleTime: 30_000, retry: false });
-  const stocked = (costQuery.data ?? []).filter((product) => product.stock_quantity > 0);
-  const costed = stocked.filter((product) => Number.isFinite(product.average_cost) && product.average_cost > 0);
-  const value = costed.reduce((sum, product) => sum + product.stock_quantity * product.average_cost, 0);
+  const { stocked, costed, value } = summarizeBrandInventoryCosts(costQuery.data ?? []);
   const stats = [
     [ar ? "المنتجات النشطة" : "Active products", active.toLocaleString()],
     [ar ? "وحدات المخزون" : "Stock units", stock.toLocaleString()],
     [ar ? "منتجات نفد مخزونها" : "Out of stock", outOfStock.toLocaleString()],
-    [ar ? "قيمة المخزون بالتكلفة المعروفة" : "Stock value at known cost", costQuery.isSuccess && (costed.length || !stocked.length) ? "$" + value.toLocaleString(undefined, { maximumFractionDigits: 2 }) : "—"],
+    [ar ? "قيمة المخزون بالتكلفة المعروفة" : "Stock value at known cost", costQuery.isSuccess && (costed || !stocked) ? "$" + value.toLocaleString(undefined, { maximumFractionDigits: 2 }) : "—"],
   ];
   return (
     <section id="brand-insights" className="scroll-mt-24 space-y-4 rounded-xl border border-border bg-card p-4">
@@ -89,7 +87,7 @@ export function BrandWorkspaceInsights({ brand, products, onEdit, onExport }: { 
       </div>
       {costQuery.isPending && <p role="status" className="text-xs text-muted-foreground">{ar ? "جارٍ تحميل تكلفة المخزون…" : "Loading inventory cost…"}</p>}
       {costQuery.isError && <p role="alert" className="text-xs text-muted-foreground">{ar ? "تعذر تحميل تكلفة المخزون" : "Unable to load inventory cost"} <button type="button" onClick={() => void costQuery.refetch()} className="underline">{ar ? "إعادة المحاولة" : "Retry"}</button></p>}
-      {costQuery.isSuccess && costed.length < stocked.length && <p className="text-xs text-muted-foreground">{ar ? "القيمة جزئية؛ التكلفة متوفرة لـ" : "Partial value; known cost for"} {costed.length}/{stocked.length} {ar ? "من المنتجات المتوفرة" : "stocked products"}.</p>}
+      {costQuery.isSuccess && costed < stocked && <p className="text-xs text-muted-foreground">{ar ? "القيمة جزئية؛ التكلفة متوفرة لـ" : "Partial value; known cost for"} {costed}/{stocked} {ar ? "من المنتجات المتوفرة" : "stocked products"}.</p>}
       <div className="flex items-center justify-between gap-2"><h4 className="text-sm font-semibold text-foreground">{ar ? "اكتمال بيانات العلامة" : "Brand completeness"} · {Math.round(complete / health.length * 100)}%</h4><button type="button" onClick={onEdit} className="flex min-h-10 items-center gap-1.5 rounded-md px-2 text-xs font-medium text-primary hover:bg-muted"><Pencil className="size-4" />{ar ? "تعديل" : "Edit"}</button></div>
       <progress value={complete} max={health.length} aria-label={ar ? "اكتمال البيانات" : "Brand completeness"} className="h-2 w-full accent-primary" />
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
