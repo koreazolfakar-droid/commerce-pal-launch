@@ -75,3 +75,22 @@ test("messenger uses a keyboard-aware modal, compact timestamps and safe draft-o
   assert.doesNotMatch(thread, /CheckCheck/);
   assert.match(inbox, /needsReplyOnly/);
 });
+
+
+test("support chat warms on intent and keeps the composer reachable", async () => {
+  const [launcher, thread] = await Promise.all([read("src/components/support/SupportChatLauncher.tsx"), read("src/components/support/SupportThread.tsx")]);
+  assert.match(launcher, /onPointerEnter=\{\(\) => \{ if \(user\) warmThread\(\)/);
+  assert.match(launcher, /onPointerDown=\{\(\) => \{ if \(user\) warmThread\(\)/);
+  assert.match(thread, /max-h-\[65%\]/);
+  assert.match(thread, /overflow-y-auto overscroll-contain" data-testid="support-composer-tools"/);
+  assert.match(thread, /e\.ctrlKey \|\| e\.metaKey/);
+  assert.match(thread, /!e\.nativeEvent\.isComposing/);
+});
+test("catalog search is debounced and never offers results from a previous search term", async () => {
+  const thread = await read("src/components/support/SupportThread.tsx");
+  assert.match(thread, /setTimeout\(\(\) => setSubmittedTerm\(next\), 300\)/);
+  assert.match(thread, /clearTimeout\(timeout\)/);
+  assert.match(thread, /enabled: picker && submittedTerm\.length >= 2 && submittedTerm === term\.trim\(\)/);
+  assert.equal((thread.match(/submittedTerm === term\.trim\(\) && term\.trim\(\)\.length >= 2 && !catalogLoading && catalog\?\.products/g) || []).length, 2);
+  assert.equal((thread.match(/e\.preventDefault\(\); setSubmittedTerm\(term\.trim\(\)\)/g) || []).length, 2);
+});
