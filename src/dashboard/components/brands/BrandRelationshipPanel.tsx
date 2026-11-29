@@ -29,14 +29,15 @@ export default function BrandRelationshipPanel({ brand, products }: { brand: Cat
     retry: false,
   });
   const start = () => {
-    setTitle(brand.name + (ar ? " - مجموعة" : " collection"));
-    setHandle(brand.slug + "-collection");
+    setTitle((brand.name + (ar ? " - مجموعة" : " collection")).slice(0, 160));
+    setHandle(brand.slug.slice(0, 149).replace(/-+$/, "") + "-collection");
     setIds(products.map((product) => product.id));
     setSearch("");
     setOpen(true);
   };
   const visible = products.filter((product) => [product.name, product.sku, product.category].join(" ").toLowerCase().includes(search.trim().toLowerCase()));
-  const selectedIds = ids.filter((id) => products.some((product) => product.id === id));
+  const productIdSet = new Set(products.map((product) => product.id));
+  const selectedIds = ids.filter((id) => productIdSet.has(id));
   const valid = title.trim().length >= 2 && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(handle) && handle.length <= 160 && selectedIds.length > 0;
   const create = async () => {
     if (!valid || lock.current) return;
@@ -61,10 +62,10 @@ export default function BrandRelationshipPanel({ brand, products }: { brand: Cat
   return <section id="brand-relationships" className="scroll-mt-24 space-y-3 rounded-xl border border-border bg-card p-4">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <h3 className="text-base font-semibold text-foreground">{ar ? "المجموعات والموردون" : "Collections & suppliers"}</h3>
-      <button type="button" onClick={start} disabled={!products.length} className="flex min-h-10 items-center gap-2 rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground disabled:opacity-50"><FolderPlus className="size-4" />{ar ? "إنشاء مجموعة" : "Create collection"}</button>
+      <button type="button" onClick={start} disabled={!products.length} className="flex min-h-11 items-center gap-2 rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground disabled:opacity-50"><FolderPlus className="size-4" />{ar ? "إنشاء مجموعة" : "Create collection"}</button>
     </div>
-    <details onToggle={(event) => setExpanded(event.currentTarget.open)}>
-      <summary className="cursor-pointer py-2 text-sm font-medium text-muted-foreground">{ar ? "عرض الارتباطات الفعلية" : "View existing relationships"}</summary>
+    <details id="brand-relationships-details" onToggle={(event) => setExpanded(event.currentTarget.open)}>
+      <summary className="cursor-pointer min-h-11 py-3 text-sm font-medium text-muted-foreground">{ar ? "عرض الارتباطات الفعلية" : "View existing relationships"}</summary>
       {expanded && <div className="mt-3 space-y-3">
         {query.isPending ? <p role="status" className="text-sm text-muted-foreground">{ar ? "جارٍ التحميل…" : "Loading…"}</p> : query.isError ? <p role="alert" className="text-sm text-muted-foreground">{ar ? "تعذر تحميل الارتباطات" : "Unable to load relationships"} <button type="button" onClick={() => void query.refetch()} className="underline">{ar ? "إعادة المحاولة" : "Retry"}</button></p> : query.data && <>
           <div className="flex justify-end"><button type="button" disabled={query.isFetching} onClick={() => void query.refetch()} className="flex items-center gap-2 text-xs text-primary"><RefreshCw className="size-4" />{ar ? "تحديث" : "Refresh"}</button></div>
@@ -78,7 +79,7 @@ export default function BrandRelationshipPanel({ brand, products }: { brand: Cat
               <h4 className="mb-2 flex items-center gap-2 text-sm font-semibold"><Truck className="size-4" />{ar ? "الموردون من سجل الشراء" : "Suppliers from purchase history"} ({query.data.suppliers.length})</h4>
               <p className="mb-2 text-xs text-muted-foreground">{ar ? "ارتباط مستنتج من أوامر الشراء المؤكدة لمنتجات العلامة الحالية، وليس عقد توريد حصرياً." : "Inferred from confirmed purchase orders for current brand products, not an exclusive supplier agreement."}</p>
               {query.data.suppliers.length ? query.data.suppliers.map((supplier) => <div key={supplier.id} className="border-t border-border py-3 text-sm"><span className="font-medium">{supplier.name}</span> <span className="text-xs text-muted-foreground">{supplier.is_active ? (ar ? "نشط" : "Active") : (ar ? "غير نشط" : "Inactive")}</span><p className="text-xs text-muted-foreground">{supplier.productCount} {ar ? "منتج" : "products"} · {supplier.orderCount} {ar ? "أمر شراء" : "purchase orders"}</p></div>) : <p className="text-xs text-muted-foreground">{ar ? "لا توجد أوامر شراء مؤكدة مرتبطة" : "No confirmed linked purchase orders"}</p>}
-              <button type="button" onClick={() => navigate("/dashboard/suppliers")} className="mt-2 flex min-h-10 items-center gap-2 text-xs font-medium text-primary"><ExternalLink className="size-4" />{ar ? "إدارة الموردين" : "Manage suppliers"}</button>
+              <button type="button" onClick={() => navigate("/dashboard/suppliers")} className="mt-2 flex min-h-11 items-center gap-2 text-xs font-medium text-primary"><ExternalLink className="size-4" />{ar ? "إدارة الموردين" : "Manage suppliers"}</button>
             </div>
           </div>
         </>}
@@ -89,8 +90,8 @@ export default function BrandRelationshipPanel({ brand, products }: { brand: Cat
         <label className="block text-sm">{ar ? "اسم المجموعة" : "Collection name"}<input value={title} maxLength={160} disabled={saving} onChange={(event) => setTitle(event.target.value)} className="mt-1 min-h-11 w-full rounded-lg border border-border bg-card px-3" /></label>
         <label className="block text-sm">Handle<input value={handle} maxLength={160} disabled={saving} onChange={(event) => setHandle(event.target.value.toLowerCase())} className="mt-1 min-h-11 w-full rounded-lg border border-border bg-card px-3" /></label>
         <input aria-label={ar ? "بحث المنتجات" : "Search products"} value={search} disabled={saving} onChange={(event) => setSearch(event.target.value)} placeholder={ar ? "بحث المنتجات" : "Search products"} className="min-h-11 w-full rounded-lg border border-border bg-card px-3 text-sm" />
-        <label className="flex items-center gap-2 text-sm"><input type="checkbox" disabled={saving || !visible.length} checked={visible.length > 0 && visible.every((product) => ids.includes(product.id))} onChange={(event) => setIds((previous) => event.target.checked ? [...new Set([...previous, ...visible.map((product) => product.id)])] : previous.filter((id) => !visible.some((product) => product.id === id)))} className="accent-primary" />{ar ? "تحديد النتائج" : "Select results"} ({selectedIds.length})</label>
-        <div className="max-h-52 divide-y divide-border overflow-auto">{visible.map((product) => <label key={product.id} className="flex min-h-10 items-center gap-2 py-2 text-sm"><input type="checkbox" disabled={saving} checked={ids.includes(product.id)} onChange={(event) => setIds((previous) => event.target.checked ? [...new Set([...previous, product.id])] : previous.filter((id) => id !== product.id))} className="accent-primary" /><span>{product.name} <span className="text-xs text-muted-foreground">{product.sku}</span></span></label>)}</div>
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" disabled={saving || !visible.length} checked={visible.length > 0 && visible.every((product) => ids.includes(product.id))} onChange={(event) => setIds((previous) => event.target.checked ? [...new Set([...previous, ...visible.map((product) => product.id)])] : previous.filter((id) => !visible.some((product) => product.id === id)))} className="size-4 shrink-0 accent-primary" />{ar ? "تحديد النتائج" : "Select results"} ({selectedIds.length})</label>
+        <div className="max-h-52 divide-y divide-border overflow-auto">{visible.map((product) => <label key={product.id} className="flex min-h-11 items-center gap-2 py-2 text-sm"><input type="checkbox" disabled={saving} checked={ids.includes(product.id)} onChange={(event) => setIds((previous) => event.target.checked ? [...new Set([...previous, product.id])] : previous.filter((id) => id !== product.id))} className="accent-primary" /><span className="min-w-0 break-words">{product.name} <span className="text-xs text-muted-foreground">{product.sku}</span></span></label>)}</div>
         <button type="button" disabled={!valid || saving} onClick={() => void create()} className="min-h-11 w-full rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-50">{saving ? (ar ? "جارٍ الإنشاء…" : "Creating…") : (ar ? "إنشاء المجموعة" : "Create collection")}</button>
       </div>
     </DashboardModal>}
