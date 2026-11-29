@@ -501,19 +501,22 @@ try {
   const chatContext = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   await chatContext.addInitScript(({ session: customerSession, key }) => {
     sessionStorage.setItem(key, JSON.stringify(customerSession));
-    localStorage.setItem("spacecall-language", "en");
+    localStorage.setItem("space-cell-language", "en");
   }, { session: buyerSession, key: "sb-localhost-auth-token" });
   const chatPage = await chatContext.newPage();
   chatPage.on("pageerror", (e) => pageErrors.push(e.message));
   await chatPage.goto("http://localhost:5173/contact");
-  await chatPage.getByTestId("support-chat-launcher").click({ timeout: 60000 });
-  await chatPage.getByLabel("Write your message", { exact: true }).fill(prefix + " mobile chat");
-  await chatPage.getByRole("button", { name: "Send", exact: true }).click();
+  const launcher = chatPage.getByTestId("support-chat-launcher");
+  await launcher.click({ timeout: 60000 });
+  await chatPage.locator("#store-support-chat").waitFor({ timeout: 15000 });
+  assert.equal(await chatPage.locator("#store-support-chat").getByRole("button", { name: /^(Sign in|تسجيل الدخول)$/ }).count(), 0, "Isolated customer session must be restored before opening support");
+  await chatPage.getByTestId("support-message-input").fill(prefix + " mobile chat", { timeout: 30000 });
+  await chatPage.getByTestId("support-message-send").click();
   await chatPage.getByText(prefix + " mobile chat", { exact: true }).waitFor({ timeout: 20000 });
   await page.goto("http://localhost:5173/dashboard/messages");
   await page.getByRole("button", { name: new RegExp(buyer.id.slice(0, 8)) }).click({ timeout: 60000 });
-  await page.getByLabel("Write your message", { exact: true }).fill(prefix + " browser reply");
-  await page.getByRole("button", { name: "Send", exact: true }).click();
+  await page.getByTestId("support-message-input").fill(prefix + " browser reply");
+  await page.getByTestId("support-message-send").click();
   await chatPage.getByText(prefix + " browser reply", { exact: true }).waitFor({ timeout: 20000 });
   await chatContext.close();
   checked("mobile storefront and staff dashboard exchange real chat messages with automatic refresh");

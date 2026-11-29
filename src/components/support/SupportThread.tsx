@@ -54,8 +54,8 @@ export function SupportThread({ customerId, viewerId, sender, ar }: { customerId
     <form className="space-y-2 border-t border-border p-3" onSubmit={(e) => { e.preventDefault(); void send(); }}>
       {sendError && <p role="alert" className="text-xs text-destructive">{sendError}</p>}
       <div className="flex items-end gap-2">
-        <textarea aria-label={ar ? "اكتب رسالتك" : "Write your message"} rows={2} maxLength={SUPPORT_MAX_LENGTH} value={draft} disabled={sending} onChange={(e) => setDraft(e.target.value)} placeholder={ar ? "اكتب رسالتك…" : "Write a message…"} className="min-w-0 flex-1 resize-none rounded-xl border border-input bg-background p-2 text-base text-foreground" />
-        <button type="submit" aria-label={ar ? "إرسال" : "Send"} disabled={sending || !draft.trim()} className="grid size-11 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground disabled:opacity-50"><Send className="size-4 rtl:rotate-180" /></button>
+        <textarea data-testid="support-message-input" aria-label={ar ? "اكتب رسالتك" : "Write your message"} rows={2} maxLength={SUPPORT_MAX_LENGTH} value={draft} disabled={sending} onChange={(e) => setDraft(e.target.value)} placeholder={ar ? "اكتب رسالتك…" : "Write a message…"} className="min-w-0 flex-1 resize-none rounded-xl border border-input bg-background p-2 text-base text-foreground" />
+        <button data-testid="support-message-send" type="submit" aria-label={ar ? "إرسال" : "Send"} disabled={sending || !draft.trim()} className="grid size-11 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground disabled:opacity-50"><Send className="size-4 rtl:rotate-180" /></button>
       </div>
       <p className="text-xs text-muted-foreground">{ar ? "لا ترسل كلمات المرور أو بيانات البطاقات." : "Never send passwords or card details."}</p>
     </form>
