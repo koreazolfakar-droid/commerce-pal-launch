@@ -224,9 +224,9 @@ try{
     localStorage.setItem("spacecall-dashboard-theme","dark");
   });
   await page.reload();
-  await page.locator("html[dir=rtl]").waitFor({state:"attached"});
+  await page.locator('html[dir=rtl][data-dashboard-theme="dark"]').waitFor({state:"attached"});
   await page.locator("#product-condition > summary").getByText("حالة المنتج",{exact:true}).waitFor();
-  assert.equal(await page.locator(".dashboard-product-footer [role=group]").isVisible(), true);
+  await page.locator(".dashboard-product-footer [role=group]").waitFor({state:"visible"});
   assert.equal(await page.locator("html").getAttribute("data-dashboard-theme"), "dark");
   results.push({case:"CSV, autosave without price, mobile actions, Arabic RTL and dark mode",pass:true});
   assert.deepEqual(errors,[]);
