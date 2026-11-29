@@ -94,3 +94,57 @@ test("catalog search is debounced and never offers results from a previous searc
   assert.equal((thread.match(/submittedTerm === term\.trim\(\) && term\.trim\(\)\.length >= 2 && !catalogLoading && catalog\?\.products/g) || []).length, 2);
   assert.equal((thread.match(/e\.preventDefault\(\); setSubmittedTerm\(term\.trim\(\)\)/g) || []).length, 2);
 });
+
+
+test("support search and quote keep content inside the authenticated thread", async () => {
+  const thread = await read("src/components/support/SupportThread.tsx");
+  assert.match(thread, /messages\.filter\(message => \[message\.body/);
+  assert.match(thread, /visibleMessages\.map/);
+  assert.match(thread, /support-reply-quote/);
+  assert.match(thread, /quote\.length \+ current\.length <= messageLimit/);
+  assert.match(thread, /setDraft\(current => quote\.length/);
+  assert.doesNotMatch(thread, /dangerouslySetInnerHTML/);
+});
+test("notification and feedback actions are explicit and private", async () => {
+  const thread = await read("src/components/support/SupportThread.tsx");
+  assert.match(thread, /if \(!previous \|\| previous === lastMessage\) return/);
+  assert.match(thread, /filter\(message => message\.sender !== sender\)/);
+  assert.match(thread, /Notification\.requestPermission\(\)/);
+  assert.match(thread, /notifications && document\.hidden/);
+  assert.match(thread, /new Notification\("Space Call", \{ body: ar \?/);
+  assert.doesNotMatch(thread, /new Notification\([^\n]*message\.body/);
+  assert.match(thread, /Add rating to message/);
+  assert.match(thread, /insertText\(\(ar \? "تقييمي لخدمة الدعم/);
+});
+
+
+test("realtime metadata is isolated from encrypted message content", async () => {
+  const [sql, hook, thread] = await Promise.all([read("docs/support-signals-migration-candidate.sql"),read("src/components/support/useSupportSignals.ts"),read("src/components/support/SupportThread.tsx")]);
+  assert.match(sql,/alter table public\.store_support_signals enable row level security/);
+  assert.match(sql,/grant select on table public\.store_support_signals to authenticated/);
+  assert.match(sql,/auth\.uid\(\) is distinct from p_customer_id/);
+  assert.match(sql,/m\.id = p_read_id and m\.customer_id = p_customer_id and m\.sender <> p_sender/);
+  assert.match(sql,/interval '5 seconds'/);
+  assert.doesNotMatch(sql,/add table public\.store_support_messages/);
+  assert.match(hook,/table: "store_support_signals"/);
+  assert.match(hook,/supabase\.removeChannel/);
+  assert.match(thread,/document\.hidden \|\| !document\.hasFocus\(\)/);
+  assert.match(thread,/b\.top < a\.top \|\| b\.bottom > a\.bottom/);
+  assert.match(thread,/Date\.now\(\) - typingSentAt\.current >= 3000/);
+  assert.match(thread,/index < 10/);
+});
+test("media remains quarantined until scanner approval and account-bound publication", async () => {
+  const [sql, composer, viewer, worker] = await Promise.all([read("docs/support-media-migration-candidate.sql"),read("src/components/support/SupportMediaComposer.tsx"),read("src/components/support/SupportMediaMessage.tsx"),read("public/support-notifications/sw.js")]);
+  assert.match(sql,/scanner_ready boolean not null default false/);
+  assert.match(sql,/extensions\.pgp_sym_encrypt_bytea\(raw/);
+  assert.match(sql,/grant execute on function public\.finish_support_media_scan\(uuid,boolean\) to service_role/);
+  assert.doesNotMatch(sql,/grant execute on function public\.finish_support_media_scan\(uuid,boolean\) to authenticated/);
+  assert.match(sql,/m\.actor_id=auth\.uid\(\) and m\.sender=p_sender for update/);
+  assert.match(sql,/m\.message_id=p_message_id and m\.state='approved'/);
+  assert.match(composer,/if\(!ready\.data\)return null/);
+  assert.match(composer,/queued\.data!=="approved"/);
+  assert.match(composer,/getTracks\(\)\.forEach\(track=>track\.stop\(\)\)/);
+  assert.match(viewer,/URL\.revokeObjectURL/);
+  assert.match(worker,/showNotification\("Space Call"/);
+  assert.doesNotMatch(worker,/event\.data\.text\(/);
+});
