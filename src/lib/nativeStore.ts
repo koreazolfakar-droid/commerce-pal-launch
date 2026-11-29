@@ -1577,7 +1577,7 @@ export async function fetchProductRecommendations(handle: string, first = 8) {
   return current ? rankProductRecommendations(current, products, first) : [];
 }
 
-export async function searchStorefront(term: string) {
+export async function searchStorefront(term: string, options?: { productsOnly?: boolean }) {
   const normalized = term.trim();
   if (!normalized) {
     return { products: [] as StoreProduct[], collections: [] as StoreCollection[] };
@@ -1596,6 +1596,8 @@ export async function searchStorefront(term: string) {
         }),
     )
     .map((entry) => entry.product);
+
+  if (options?.productsOnly) return { products, collections: [] as StoreCollection[] };
 
   const collections = (await fetchCollections(500))
     .map((collection) => ({
