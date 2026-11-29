@@ -36,7 +36,7 @@ export default function BrandList({
   onDuplicate: (brand: CatalogBrand) => void;
   onDelete: (brand: CatalogBrand) => void;
   onMove: (brandId: string, direction: -1 | 1) => void;
-  onBulkUpdate?: (ids: string[], patch: BrandBulkPatch) => void;
+  onBulkUpdate?: (ids: string[], patch: BrandBulkPatch) => Promise<boolean>;
   onDropBrand?: (sourceId: string, destinationId: string) => void;
   filterKey?: string;
 }) {
@@ -44,9 +44,11 @@ export default function BrandList({
   const [view, setView] = useState<"list" | "grid">("list");
   const listView = view === "list" && !reorderMode;
   const [pagination, setPagination] = useState({ key: filterKey, page: 0 });
+  if (pagination.key !== filterKey) setPagination({ key: filterKey, page: 0 });
   const page = pagination.key === filterKey ? pagination.page : 0;
   const [pageSize, setPageSize] = useState(24);
   const [selection, setSelection] = useState<{ key: string; ids: string[] }>({ key: filterKey, ids: [] });
+  if (selection.key !== filterKey) setSelection({ key: filterKey, ids: [] });
   const checked = selection.key === filterKey ? selection.ids : [];
   const setChecked = (update: string[] | ((ids: string[]) => string[])) => setSelection((current) => ({ key: filterKey, ids: typeof update === "function" ? update(current.key === filterKey ? current.ids : []) : update }));
   const pageCount = Math.max(1, Math.ceil(brands.length / pageSize));
@@ -55,26 +57,26 @@ export default function BrandList({
   const checkedIds = checked.filter((id) => visible.some((brand) => brand.id === id));
   const isArabic = lang === "ar";
   const changePage = (next: number) => { setPagination({ key: filterKey, page: next }); setChecked([]); };
-  const bulk = (patch: BrandBulkPatch) => { if (checkedIds.length) { onBulkUpdate?.(checkedIds, patch); setChecked([]); } };
+  const bulk = async (patch: BrandBulkPatch) => { if (checkedIds.length && await onBulkUpdate?.(checkedIds, patch)) setChecked([]); };
   return (
-    <div className="space-y-3">
+    <div className="@container min-w-0 space-y-3">
       {!reorderMode && (
         <div className="flex flex-wrap items-center justify-between gap-2 px-1">
           <span className="text-sm font-medium text-muted-foreground" role="status">{brands.length} {lang === "ar" ? "علامة تجارية" : "brands"}</span>
           <div role="group" aria-label={lang === "ar" ? "طريقة العرض" : "Brand view"} className="inline-flex rounded-lg border border-border bg-muted/30 p-1">
             {([{ value: "list", label: lang === "ar" ? "قائمة" : "List", icon: List }, { value: "grid", label: lang === "ar" ? "شبكة" : "Grid", icon: LayoutGrid }] as const).map(({ value, label, icon: Icon }) => (
-              <button key={value} type="button" aria-pressed={view === value} onClick={() => setView(value)} className={"flex min-h-10 items-center gap-2 rounded-md px-3 text-xs font-semibold focus-visible:outline-2 focus-visible:outline-primary " + (view === value ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}><Icon className="size-4" aria-hidden="true" />{label}</button>
+              <button key={value} type="button" aria-pressed={view === value} onClick={() => setView(value)} className={"flex min-h-11 items-center gap-2 rounded-md px-3 text-xs font-semibold focus-visible:outline-2 focus-visible:outline-primary " + (view === value ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}><Icon className="size-4" aria-hidden="true" />{label}</button>
             ))}
           </div>
         </div>
       )}
       {!reorderMode && onBulkUpdate && (
         <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-muted/30 p-2">
-          <label className="flex min-h-10 items-center gap-2 px-2 text-xs font-medium"><input type="checkbox" checked={visible.length > 0 && checkedIds.length === visible.length} onChange={(event) => setChecked(event.target.checked ? visible.map((brand) => brand.id) : [])} className="size-4 accent-primary" />{isArabic ? "تحديد الصفحة" : "Select page"} ({checkedIds.length})</label>
-          {([{ label: isArabic ? "إظهار" : "Show", patch: { active: true } }, { label: isArabic ? "إخفاء" : "Hide", patch: { active: false } }, { label: isArabic ? "تمييز" : "Feature", patch: { featured: true } }, { label: isArabic ? "إلغاء التمييز" : "Unfeature", patch: { featured: false } }] satisfies { label: string; patch: BrandBulkPatch }[]).map(({label, patch}) => <button type="button" key={label} disabled={!checkedIds.length} onClick={() => bulk(patch)} className="min-h-10 rounded-md border border-border bg-card px-3 text-xs font-medium hover:bg-muted disabled:opacity-40">{label}</button>)}
+          <label className="flex min-h-11 items-center gap-2 px-2 text-xs font-medium"><input type="checkbox" checked={visible.length > 0 && checkedIds.length === visible.length} onChange={(event) => setChecked(event.target.checked ? visible.map((brand) => brand.id) : [])} className="size-4 accent-primary" />{isArabic ? "تحديد الصفحة" : "Select page"} ({checkedIds.length})</label>
+          {([{ label: isArabic ? "إظهار" : "Show", patch: { active: true } }, { label: isArabic ? "إخفاء" : "Hide", patch: { active: false } }, { label: isArabic ? "تمييز" : "Feature", patch: { featured: true } }, { label: isArabic ? "إلغاء التمييز" : "Unfeature", patch: { featured: false } }] satisfies { label: string; patch: BrandBulkPatch }[]).map(({label, patch}) => <button type="button" key={label} disabled={!checkedIds.length} onClick={() => void bulk(patch)} className="min-h-11 rounded-md border border-border bg-card px-3 text-xs font-medium hover:bg-muted disabled:opacity-40">{label}</button>)}
         </div>
       )}
-      <div className={listView ? "grid gap-2" : "grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4"}>
+      <div className={listView ? "grid gap-2" : "grid grid-cols-1 gap-3 @min-[360px]:grid-cols-2 @min-[660px]:grid-cols-3 @min-[900px]:grid-cols-4"}>
       {visible.map((brand, index) => {
         const selected = brand.id === selectedId;
         return (
@@ -94,13 +96,13 @@ export default function BrandList({
               type="button"
               onClick={() => onSelect(brand)}
               aria-pressed={selected}
-              className={`flex w-full gap-3 p-3 ${!reorderMode && onBulkUpdate ? "ps-10" : ""} text-start focus-visible:outline-2 focus-visible:outline-primary ${listView ? "min-h-24 flex-col items-start pe-16 pb-14 sm:min-h-20 sm:flex-row sm:items-center sm:pe-44 sm:pb-3" : `min-h-[140px] flex-col items-start justify-between ${reorderMode ? "pb-14" : "pe-14 pb-14"}`}`}
+              className={`flex w-full flex-col items-start gap-2 rounded-xl p-3 ${!reorderMode && onBulkUpdate ? "ps-10" : ""} text-start focus-visible:outline-2 focus-visible:outline-primary ${listView ? "min-h-24 pe-14" : "min-h-[140px] justify-between " + (reorderMode ? "" : "pe-14")}`}
             >
               <span className="flex w-full min-w-0 items-center gap-3">
                 <BrandMark brand={brand} className="size-11 shrink-0" />
                 <span className="min-w-0 flex-1">
                   <span className="flex min-w-0 flex-wrap items-center gap-1.5">
-                    <span className="max-w-full truncate text-sm font-semibold text-foreground">
+                    <span className="max-w-full break-words text-sm font-semibold text-foreground">
                       {brand.name}
                     </span>
                     {brand.featured && (
@@ -115,7 +117,7 @@ export default function BrandList({
                 </span>
               </span>
 
-              <span className="flex w-full flex-wrap items-center gap-2 text-xs text-muted-foreground sm:w-auto sm:shrink-0">
+              <span className="flex w-full min-w-0 flex-wrap items-center gap-2 text-xs text-muted-foreground">
                 <span className="rounded-md bg-muted px-2 py-1 font-medium text-muted-foreground">
                   {getProductCount(brand)} {t("products")}
                 </span>
@@ -138,14 +140,14 @@ export default function BrandList({
                 onClick={() => onAddProduct(brand)}
                 aria-label={t("Add product to") + " " + brand.name}
                 title={t("Add product to") + " " + brand.name}
-                className={"absolute bottom-2 end-2 flex min-h-10 items-center gap-1.5 rounded-lg border border-primary/30 px-3 text-xs font-semibold text-primary transition hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-primary " + (listView ? "sm:bottom-auto sm:end-14 sm:top-1/2 sm:-translate-y-1/2" : "")}
+                className="mb-2 ms-3 flex min-h-11 max-w-[calc(100%-1.5rem)] items-center gap-1.5 rounded-lg border border-primary/30 px-3 text-xs font-semibold text-primary transition hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-primary"
               >
                 <Plus className="size-3" />
                 {t("Product")}
               </button>
             )}
 
-            <div className={reorderMode ? "absolute inset-x-2 bottom-2" : "absolute end-2 top-2 " + (listView ? "sm:top-1/2 sm:-translate-y-1/2" : "")}>
+            <div className={reorderMode ? "px-2 pb-2" : "absolute end-2 top-2"}>
               {reorderMode ? (
                 <div className="flex justify-end gap-1">
                   {onDropBrand && <span draggable onDragStart={(event) => { event.dataTransfer.setData("text/plain", brand.id); event.dataTransfer.effectAllowed = "move"; }} className="me-auto flex cursor-grab items-center px-2 text-xs text-muted-foreground" title={isArabic ? "اسحب لإعادة الترتيب" : "Drag to reorder"} aria-hidden="true">⋮⋮</span>}
@@ -153,8 +155,8 @@ export default function BrandList({
                     type="button"
                     disabled={index === 0}
                     onClick={() => onMove(brand.id, -1)}
-                    aria-label={"Move " + brand.name + " up"}
-                    className="grid size-9 place-items-center rounded-xl border border-border bg-card text-muted-foreground transition hover:bg-muted disabled:opacity-35"
+                    aria-label={isArabic ? "نقل " + brand.name + " إلى الأعلى" : "Move " + brand.name + " up"}
+                    className="grid size-11 place-items-center rounded-xl border border-border bg-card text-muted-foreground transition hover:bg-muted disabled:opacity-35"
                   >
                     <ChevronUp className="size-3.5" />
                   </button>
@@ -162,8 +164,8 @@ export default function BrandList({
                     type="button"
                     disabled={index === brands.length - 1}
                     onClick={() => onMove(brand.id, 1)}
-                    aria-label={"Move " + brand.name + " down"}
-                    className="grid size-9 place-items-center rounded-xl border border-border bg-card text-muted-foreground transition hover:bg-muted disabled:opacity-35"
+                    aria-label={isArabic ? "نقل " + brand.name + " إلى الأسفل" : "Move " + brand.name + " down"}
+                    className="grid size-11 place-items-center rounded-xl border border-border bg-card text-muted-foreground transition hover:bg-muted disabled:opacity-35"
                   >
                     <ChevronDown className="size-3.5" />
                   </button>
@@ -198,8 +200,8 @@ export default function BrandList({
       </div>
       {!reorderMode && (
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3 text-xs text-muted-foreground">
-          <label className="flex items-center gap-2">{isArabic ? "في الصفحة" : "Per page"}<select value={pageSize} onChange={(event) => { setPageSize(Number(event.target.value)); changePage(0); }} className="min-h-10 rounded-lg border border-border bg-card px-2 text-foreground">{[12,24,48].map((size) => <option key={size} value={size}>{size}</option>)}</select></label>
-          <div className="flex items-center gap-2"><button type="button" disabled={currentPage === 0} onClick={() => changePage(currentPage - 1)} className="min-h-10 rounded-lg border border-border px-3 disabled:opacity-40">{isArabic ? "السابق" : "Previous"}</button><span aria-live="polite">{currentPage + 1} / {pageCount}</span><button type="button" disabled={currentPage + 1 >= pageCount} onClick={() => changePage(currentPage + 1)} className="min-h-10 rounded-lg border border-border px-3 disabled:opacity-40">{isArabic ? "التالي" : "Next"}</button></div>
+          <label className="flex items-center gap-2">{isArabic ? "في الصفحة" : "Per page"}<select value={pageSize} onChange={(event) => { setPageSize(Number(event.target.value)); changePage(0); }} className="min-h-11 rounded-lg border border-border bg-card px-2 text-foreground">{[12,24,48].map((size) => <option key={size} value={size}>{size}</option>)}</select></label>
+          <div className="flex items-center gap-2"><button type="button" disabled={currentPage === 0} onClick={() => changePage(currentPage - 1)} className="min-h-11 rounded-lg border border-border px-3 disabled:opacity-40">{isArabic ? "السابق" : "Previous"}</button><span aria-live="polite">{currentPage + 1} / {pageCount}</span><button type="button" disabled={currentPage + 1 >= pageCount} onClick={() => changePage(currentPage + 1)} className="min-h-11 rounded-lg border border-border px-3 disabled:opacity-40">{isArabic ? "التالي" : "Next"}</button></div>
         </div>
       )}
     </div>
