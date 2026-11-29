@@ -2312,3 +2312,41 @@
     align-items: start;
   }
 }
+
+/* Dedicated support workspace: on mobile keep the screen for chats, not dashboard chrome. */
+@media (max-width: 1023px) {
+  .dashboard-theme-scope[data-messages-route="true"] .dashboard-header {
+    display: none;
+  }
+  .dashboard-theme-scope[data-messages-route="true"] .dashboard-main {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    max-width: none;
+    height: 100dvh;
+    min-height: 0;
+    padding: 0 0 calc(4.5rem + env(safe-area-inset-bottom));
+    overflow: hidden;
+    background: var(--color-card);
+  }
+  .dashboard-theme-scope[data-messages-route="true"]:has([data-support-chat-open="true"]) .dashboard-main {
+    padding-bottom: 0;
+  }
+  .dashboard-theme-scope[data-messages-route="true"]:has([data-support-chat-open="true"]) .dashboard-mobile-nav {
+    display: none;
+  }
+  .dashboard-theme-scope[data-messages-route="true"] [data-support-chat-open] {
+    flex: 1 1 0%;
+    height: auto;
+  }
+  .dashboard-theme-scope[data-messages-route="true"] [data-testid="support-message-input"] {
+    box-sizing: border-box;
+    min-height: 44px;
+    max-height: 104px;
+    resize: none;
+    font-size: 16px;
+    line-height: 22px;
+    padding-block: 10px;
+    field-sizing: fixed;
+  }
+}
