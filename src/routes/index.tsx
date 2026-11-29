@@ -23,7 +23,8 @@ import {
 } from "@/lib/queries";
 import type { HomepageProductSource } from "@/lib/storefrontData";
 import { findFacetMerchandising } from "@/lib/homeMerchandising";
-import { productDiscountPercent } from "@/lib/productPricing";
+import { productDiscountPercent, productInStock } from "@/lib/productPricing";
+import { readDealsConfig, dealsVisible } from "@/lib/homeDeals";
 import {
   canonicalLink,
   jsonLd,
@@ -206,21 +207,20 @@ function SectionFallback() {
   return <ProductRailSkeleton />;
 }
 
-function DealsCountdown() {
+function DealsCountdown({ endDate }: { endDate: string }) {
   const { t } = useLanguage();
   const [left, setLeft] = useState<number | null>(null);
   useEffect(() => {
     const tick = () => {
       const now = new Date();
-      const end = new Date(now);
-      end.setHours(23, 59, 59, 999);
-      setLeft(end.getTime() - now.getTime());
+      const end = endDate ? Date.parse(endDate + "T23:59:59.999Z") : NaN;
+      setLeft(Number.isFinite(end) ? Math.max(0, end - now.getTime()) : null);
     };
     tick();
     const timer = setInterval(tick, 1000);
     return () => clearInterval(timer);
-  }, []);
-  if (left === null) return null;
+  }, [endDate]);
+  if (left === null || left <= 0) return null;
   const total = Math.max(0, Math.floor(left / 1000));
   const parts = [Math.floor(total / 3600), Math.floor((total % 3600) / 60), total % 60];
   return (
@@ -529,6 +529,14 @@ function Index() {
     (section) => section.section_key === "featured_products",
   );
   const featuredProductConfig = cmsFeaturedProductConfig(featuredMerchSection);
+  const dealsConfig = readDealsConfig(featuredMerchSection ? cmsBuilderState(featuredMerchSection)["settings"] : undefined);
+  const [dealsDay, setDealsDay] = useState(() => new Date().toISOString().slice(0, 10));
+  useEffect(() => {
+    const tick = () => setDealsDay(new Date().toISOString().slice(0, 10));
+    tick();
+    const timer = setInterval(tick, 1000);
+    return () => clearInterval(timer);
+  }, []);
   const { data: navigationCatalog } = useQuery(navigationCatalogQueryOptions());
   const {
     data: catalog,
@@ -553,6 +561,11 @@ function Index() {
   const { data: configuredFeaturedProducts = [] } = useQuery({
     ...homepageConfiguredProductsQueryOptions(featuredProductConfig),
     enabled: secondaryQueriesReady,
+  });
+
+  const { data: manuallySelectedDeals = [] } = useQuery({
+    ...homepageConfiguredProductsQueryOptions({ source: "manual", sourceValue: "", manualProductIds: dealsConfig.ids, count: Math.max(1, dealsConfig.ids.length) }),
+    enabled: secondaryQueriesReady && dealsConfig.manual && dealsConfig.ids.length > 0 && dealsVisible(dealsConfig, dealsDay),
   });
 
   const isHomepageMerchandise = (product: NonNullable<typeof catalog>["products"][number]) =>
@@ -585,14 +598,21 @@ function Index() {
     : brands;
 
   const seenHomepageProductIds = new Set<string>();
+  const eligibleDeals = (dealsConfig.manual ? manuallySelectedDeals : merchandiseProducts)
+    .filter(isHomepageMerchandise)
+    .filter((product) => productInStock(product) && productDiscountPercent(product) !== null);
+  const manualDeals = dealsConfig.manual && dealsVisible(dealsConfig, dealsDay)
+    ? takeUniqueProducts(eligibleDeals, seenHomepageProductIds)
+    : [];
   const best = takeUniqueProducts(
     configuredFeaturedProducts.filter(isHomepageMerchandise),
     seenHomepageProductIds,
   );
-  const deals = takeUniqueProducts(
-    merchandiseProducts.filter((product) => productDiscountPercent(product) !== null),
-    seenHomepageProductIds,
-  );
+  const deals = !dealsVisible(dealsConfig, dealsDay)
+    ? []
+    : dealsConfig.manual
+      ? manualDeals
+      : takeUniqueProducts(eligibleDeals, seenHomepageProductIds);
   const latest = takeUniqueProducts(newItems.filter(isHomepageMerchandise), seenHomepageProductIds);
 
   const sectionByKey = new Map(homeSections.map((section) => [section.section_key, section]));
@@ -674,10 +694,10 @@ function Index() {
               <SectionHeader
                 title={t("todaysDeals")}
                 subtitle={t("dealsDescription")}
-                action={<DealsCountdown />}
+                action={dealsConfig.endDate ? <DealsCountdown endDate={dealsConfig.endDate} /> : undefined}
               />
               <Suspense fallback={<SectionFallback />}>
-                {deals.length <= 2 ? (
+                {dealsConfig.layout === "grid" ? (
                   <LazyDealSpotlight products={deals} />
                 ) : (
                   <LazyProductRail products={deals} storageKey="space-cell-home-deals-view" />
