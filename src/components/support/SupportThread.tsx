@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useSupportSignals } from "./useSupportSignals";
 import { SupportMediaComposer } from "./SupportMediaComposer";
+import { SupportMediaMessage, type SupportMediaMeta } from "./SupportMediaMessage";
+import { looseSupabase } from "@/integrations/supabase/looseClient";
 import { SupportProductCard } from "./SupportProductCard";
 import { PurchasedItemPreview, SupportPurchasedPicker, type PurchasedSelection } from "./SupportPurchasedPicker";
 import { fetchProductRecommendations, searchStorefront } from "@/lib/storefrontData";
@@ -79,6 +81,13 @@ export function SupportThread({ customerId, viewerId, sender, ar, product, onCle
   });
   const signals = useSupportSignals(customerId, viewerId, sender, () => { void queryClient.invalidateQueries({ queryKey: ["support-chat", viewerId, sender, customerId, 0] }); });
   const lastMessage = messages.at(-1)?.id;
+  const mediaMessageIds = messages.map(message=>message.id);
+  const { data: mediaMetadata = [] } = useQuery({
+    queryKey:["support-media-metadata",viewerId,sender,customerId,mediaMessageIds],
+    enabled:signals.available && mediaMessageIds.length>0,
+    queryFn:async()=>{const {data,error}=await looseSupabase.rpc("list_support_media_metadata",{p_customer_id:customerId,p_sender:sender,p_message_ids:mediaMessageIds});if(error)throw new Error(error.message);return (data??[]) as SupportMediaMeta[];},
+    gcTime:0,retry:false,
+  });
   const lastIncoming = [...messages].reverse().find(message => message.sender !== sender)?.id;
   const markedRead = useRef<string | null>(null);
   const signalUpdate = useRef(signals.update);
@@ -281,6 +290,7 @@ export function SupportThread({ customerId, viewerId, sender, ar, product, onCle
               <div className={"max-w-[83%] min-w-0 rounded-2xl px-3 py-2 text-[14px] leading-relaxed " + (mine ? "rounded-ee-md bg-primary text-primary-foreground" : "rounded-es-md border border-border/70 bg-card text-card-foreground")}>
                 {message.product_context && <div className="mb-2"><SupportProductCard product={message.product_context} ar={ar} onNavigate={onNavigate}/></div>}
                 <p dir="auto" className="whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{message.body}</p>
+                {mediaMetadata.filter(meta=>meta.message_id===message.id).map(meta=><SupportMediaMessage key={meta.message_id} meta={meta} customerId={customerId} sender={sender} ar={ar}/>)}
                 <div className="mt-1 flex items-center justify-end gap-1 text-[10px] opacity-75">
                   <time dateTime={message.created_at}>{new Date(message.created_at).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" })}</time>
                   <button type="button" disabled={sending} data-testid="support-reply-quote" aria-label={ar ? "اقتباس الرسالة والرد عليها" : "Quote and reply to message"} onClick={() => quoteMessage(message)} className="grid size-8 place-items-center rounded-md hover:bg-current/10 focus-visible:ring-2 focus-visible:ring-current disabled:opacity-50"><Reply className="size-4" aria-hidden="true"/></button>
@@ -325,8 +335,8 @@ export function SupportThread({ customerId, viewerId, sender, ar, product, onCle
         <button type="button" aria-expanded={quickRepliesOpen} data-testid="support-quick-replies" onClick={() => setQuickRepliesOpen(value => !value)} className="flex min-h-9 items-center gap-1.5 rounded-lg px-2 text-xs font-medium text-primary hover:bg-primary/10"><MessageSquareText className="size-4"/>{ar ? "ردود سريعة" : "Quick replies"}</button>
         {quickRepliesOpen && <div className="mb-2 grid max-h-36 gap-1 overflow-y-auto rounded-xl border border-border bg-background p-2">{replies.map(reply => <button key={reply} type="button" disabled={sending} onClick={() => insertText(reply)} className="rounded-lg px-2 py-2 text-start text-xs hover:bg-muted disabled:opacity-50">{reply}</button>)}</div>}
       </div>}
-      </div>
       <SupportMediaComposer customerId={customerId} viewerId={viewerId} sender={sender} ar={ar} disabled={sending}/>
+      </div>
       {draft.length > messageLimit && <p role="alert" className="text-xs text-destructive">{ar ? "اختصر الرسالة لإرفاق بيانات الطلب." : "Shorten the message to include the order reference."}</p>}
       <div className="flex shrink-0 items-end gap-2">
         <textarea ref={composer} data-testid="support-message-input" aria-label={ar ? "اكتب رسالتك" : "Write your message"} rows={1} maxLength={messageLimit} value={draft} disabled={sending} onChange={(e) => { setDraft(e.target.value); notifyTyping(e.target.value); }} onKeyDown={e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && !e.nativeEvent.isComposing) { e.preventDefault(); void send(); } }} placeholder={ar ? "اكتب رسالة…" : "Write a message…"} className="min-h-11 max-h-[120px] min-w-0 flex-1 resize-none rounded-[22px] border border-input bg-background px-3 py-2.5 text-base leading-6 text-foreground focus-visible:outline-2 focus-visible:outline-primary" />
