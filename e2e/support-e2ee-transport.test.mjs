@@ -6,7 +6,7 @@ const origin = "https://matrix.example.test";
 const roomId = "!private:example.test";
 const customer = "@customer:example.test";
 const staff = "@staff:example.test";
-const enrollment = { roomId, participants: [customer, staff] };
+const enrollment = { roomId, participants: [customer, staff], masterKeys: {[customer]:"A".repeat(43),[staff]:"B".repeat(43)} };
 const endpoint = (type, room = roomId) => origin + "/_matrix/client/v3/rooms/" + encodeURIComponent(room) + "/send/" + type + "/transaction";
 const encrypted = { algorithm:"m.megolm.v1.aes-sha2", ciphertext:"synthetic-ciphertext", session_id:"session" };
 const put = body => ({ method:"PUT", body:JSON.stringify(body), headers:{"content-type":"application/json"} });
@@ -57,7 +57,8 @@ function fixture({ wireType = "m.room.encrypted", trusted = true, available = tr
     isEncryptionEnabledInRoom: async () => true,
     getUserDeviceInfo: async () => new Map(enrollment.participants.map(id=>[id,new Map([["device",{}]])])),
     getUserVerificationStatus: async () => ({needsUserApproval:false,isCrossSigningVerified:()=>trusted}),
-    getDeviceVerificationStatus: async () => ({crossSigningVerified:true,signedByOwner:true}),
+    getUserCrossSigningKeys: async id => ({master_key:{user_id:id,usage:["master"],keys:{["ed25519:"+enrollment.masterKeys[id]]:enrollment.masterKeys[id]}}}),
+    getDeviceVerificationStatus: async () => ({crossSigningVerified:true,signedByOwner:true, blocked:false }),
   };
   const sdk = {createClient(opts) {
     assert.equal(opts.useAuthorizationHeader,true);
