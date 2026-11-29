@@ -50,14 +50,18 @@ class MainActivity : ComponentActivity() {
         setContent {
             val scope = rememberCoroutineScope()
             BusinessApp(session, pairing?.state?.take(8), signingIn, authError, {
-                if (!signingIn) {
+                val existing = pairing
+                if (existing != null) {
+                    try {
+                        CustomTabsIntent.Builder().setShowTitle(true).build().launchUrl(this@MainActivity, existing.url)
+                    } catch (_: ActivityNotFoundException) { pairing = null; authError = true }
+                } else if (!signingIn) {
                     signingIn = true
                     authError = false
                     scope.launch {
                         try {
                             val pending = withContext(Dispatchers.Default) { Pairing.create() }
                             pairing = pending
-                            CustomTabsIntent.Builder().setShowTitle(true).build().launchUrl(this@MainActivity, pending.url)
                         } catch (e: CancellationException) { throw e }
                         catch (_: Exception) { pairing = null; authError = true }
                         finally { signingIn = false }
@@ -108,8 +112,9 @@ private fun BusinessApp(session: StaffSession?, code: String?, signingIn: Boolea
                         if (code != null) Text(t("Confirm this code in the browser: ", "طابق هذا الرمز في المتصفح: ") + code)
                         if (authError) Text(t("Connection failed. Start a new request.", "تعذّر الاتصال. ابدأ طلباً جديداً."), color = MaterialTheme.colorScheme.error)
                         Button(onClick = signIn, enabled = !signingIn, modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp)) {
-                            Text(if (signingIn) t("Preparing…", "جارٍ التحضير…") else t("Secure staff sign-in", "تسجيل دخول الموظف"))
+                            Text(if (signingIn) t("Preparing…", "جارٍ التحضير…") else if (code != null) t("Continue secure verification", "متابعة التحقق الآمن") else t("Secure staff sign-in", "تسجيل دخول الموظف"))
                         }
+                        if (code != null) TextButton(onClick = signOut) { Text(t("Cancel / new code", "إلغاء / رمز جديد")) }
                         Text(t("Browser for verification only. Chats open here.", "المتصفح للتحقق فقط. المحادثات داخل التطبيق."), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 12.dp))
                         TextButton(onClick = { arabic = !arabic }) { Text(if (arabic) "English" else "العربية") }
                     }
