@@ -483,6 +483,14 @@ try {
   const orderId = created.body.order.order_id;
   assert.match(created.body.order.public_order_number, /^\d{5}-\d{5}$/);
   assert.equal((await row("store_orders", orderId)).customer_user_id, buyer.id);
+  const shareStatus = { p_customer_id: buyer.id, p_order_number: created.body.order.public_order_number, p_ar: false };
+  for (const actor of [customer, anonymous]) {
+    assert.ok((await actor.rpc("send_store_support_order_status", shareStatus)).error, "Only staff can share order status");
+  }
+  assert.ok((await staff.rpc("send_store_support_order_status", { ...shareStatus, p_order_number: historical.public_order_number })).error, "Historical guest order cannot be shared with buyer");
+  data(await staff.rpc("send_store_support_order_status", shareStatus), "share owned order status");
+  assert.ok(data(await readProduct(customer), "read shared order status").some(item => item.body === "Order status " + shareStatus.p_order_number + ": New"));
+  checked("account-bound order status sharing rejects non-staff and guest orders");
   assert.equal(await stock(), 20, "New orders reserve stock only when staff confirms");
   const otherOwner = await admin.rpc("create_store_order_for_customer_internal", {
     payload,
@@ -586,8 +594,12 @@ try {
   await chatPage.getByRole("button", { name: "Close chat", exact: true }).click();
   await chatPage.locator("#store-support-chat").waitFor({ state: "detached" });
   await launcher.waitFor({ state: "visible" });
-  await chatPage.goto("http://localhost:5173/product/" + encodeURIComponent(handle));
-  await chatPage.getByTestId("ask-product-button").first().click({ timeout: 60000 });
+  const publicFixture = data(await anonymous.from("store_products").select("id,title,handle").eq("handle", handle).single(), "local public product fixture");
+  assert.equal(publicFixture.id, productId);
+  const productPageResponse = await chatPage.goto("http://localhost:5173/product/" + encodeURIComponent(handle));
+  assert.equal(productPageResponse?.status(), 200, "Local product detail SSR must resolve the isolated catalog fixture");
+  await chatPage.getByRole("heading", { name: publicFixture.title, exact: true }).first().waitFor({ timeout: 30000 });
+  await chatPage.getByTestId("ask-product-button").first().click({ timeout: 30000 });
   const attached = chatPage.getByTestId("support-product-draft");
   await attached.waitFor({ timeout: 15000 });
   await attached.getByRole("button", { name: "Is it available?", exact: true }).click();
@@ -599,6 +611,7 @@ try {
   await page.getByTestId("support-current-product").getByTestId("support-product-card").first().waitFor({ timeout: 15000 });
   const typedBrowserInquiry = data(await readProduct(customer), "browser product context").find(item => item.body === prefix + " browser product inquiry");
   assert.equal(typedBrowserInquiry.product_context.product_id, productId);
+  assert.equal(typedBrowserInquiry.product_context.variant_id, variantId);
   await chatContext.close();
   checked("mobile storefront and staff dashboard exchange real chat messages with automatic refresh");
 

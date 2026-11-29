@@ -120,9 +120,11 @@ begin
     where o.customer_user_id = p_customer_id and o.public_order_number = p_order_number;
   if order_state is null then raise exception 'Order unavailable' using errcode = '22023'; end if;
   translated := case order_state
+    when 'new' then case when p_ar then 'جديد' else 'New' end
     when 'pending' then case when p_ar then 'قيد الانتظار' else 'Pending' end
     when 'confirmed' then case when p_ar then 'مؤكد' else 'Confirmed' end
     when 'processing' then case when p_ar then 'قيد التجهيز' else 'Processing' end
+    when 'ready' then case when p_ar then 'جاهز' else 'Ready' end
     when 'shipped' then case when p_ar then 'تم الشحن' else 'Shipped' end
     when 'delivered' then case when p_ar then 'تم التسليم' else 'Delivered' end
     when 'cancelled' then case when p_ar then 'ملغى' else 'Cancelled' end
