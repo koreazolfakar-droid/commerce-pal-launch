@@ -1,5 +1,5 @@
 import { useLanguage } from "@/dashboard/i18n";
-import { Building2, EyeOff, PackageCheck, Sparkles } from "lucide-react";
+import { Building2, Package, PackageCheck, Sparkles } from "lucide-react";
 
 function Kpi({
   label,
@@ -18,8 +18,8 @@ function Kpi({
       <div className="flex items-center gap-3">
         <span className={"grid size-9 shrink-0 place-items-center rounded-xl " + tone}>{icon}</span>
         <div className="min-w-0">
-          <div className="truncate text-xs font-semibold text-muted-foreground">{t(label)}</div>
-          <div className="mt-0.5 text-xl font-black tracking-[-.03em] text-foreground">
+          <div className="break-words text-xs font-semibold text-muted-foreground">{t(label)}</div>
+          <div className="mt-0.5 text-xl font-semibold tabular-nums tracking-[-.03em] text-foreground">
             {value.toLocaleString()}
           </div>
         </div>
@@ -41,7 +41,7 @@ export default function BrandKpiCards({
 }) {
   const { t } = useLanguage();
   return (
-    <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+    <div className="mb-4 grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
       <Kpi
         label={t("Total Brands")}
         value={total}
@@ -63,7 +63,7 @@ export default function BrandKpiCards({
       <Kpi
         label={t("Assigned Products")}
         value={assignedProducts}
-        icon={<EyeOff className="size-4.5" />}
+        icon={<Package className="size-4.5" />}
         tone="bg-sky-500/10 text-sky-600 dark:text-sky-300"
       />
     </div>
