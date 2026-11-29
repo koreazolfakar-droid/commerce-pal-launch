@@ -4,7 +4,7 @@ import { ProductImage } from "@/components/ProductImage";
 import { formatPrice } from "@/lib/productPricing";
 import { supportProductTitle, type SupportProductContext } from "@/lib/supportChat";
 
-export function SupportSearchResult({ product, ar }: { product: SupportProductContext; ar: boolean }) {
+export function SupportSearchResult({ product, ar, hideChevron = false, hidePrice = false }: { product: SupportProductContext; ar: boolean; hideChevron?: boolean; hidePrice?: boolean }) {
   const title = supportProductTitle(product, ar);
   const variant = product.variant && !/^default( title)?$/i.test(product.variant.trim()) ? product.variant : "";
   return <>
@@ -14,9 +14,9 @@ export function SupportSearchResult({ product, ar }: { product: SupportProductCo
     <span className="min-w-0 flex-1">
       <span dir="auto" className="block text-sm font-semibold leading-snug">{title}</span>
       {variant && <span dir="auto" className="mt-0.5 block text-xs text-muted-foreground">{variant}</span>}
-      <span className="mt-1 flex flex-wrap items-center gap-2 text-xs"><bdi className="font-semibold text-primary">{formatPrice(String(product.price), product.currency)}</bdi><span className={product.available ? "text-success" : "text-destructive"}>{product.available ? (ar ? "متوفر" : "Available") : (ar ? "غير متوفر" : "Unavailable")}</span></span>
+      <span className="mt-1 flex flex-wrap items-center gap-2 text-xs">{!hidePrice && <bdi className="font-semibold text-primary">{formatPrice(String(product.price), product.currency)}</bdi>}<span className={product.available ? "text-success" : "text-destructive"}>{product.available ? (ar ? "متوفر" : "Available") : (ar ? "غير متوفر" : "Unavailable")}</span></span>
     </span>
-    <ChevronRight className="size-4 shrink-0 text-muted-foreground rtl:rotate-180" aria-hidden="true"/>
+    {!hideChevron && <ChevronRight className="size-4 shrink-0 text-muted-foreground rtl:rotate-180" aria-hidden="true"/>}
   </>;
 }
 
