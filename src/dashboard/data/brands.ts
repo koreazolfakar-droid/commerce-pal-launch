@@ -208,6 +208,17 @@ export async function createDashboardBrand(brand: CatalogBrand) {
   return mapBrand(data as BrandRow);
 }
 
+export async function importDashboardBrands(brands: CatalogBrand[]) {
+  await requireDashboardStaff();
+  if (!brands.length || brands.length > 100) throw new Error("Import 1–100 brands.");
+  const payload = brands.map((brand) => toBrandPayload({ ...brand, active: false, featured: false }));
+  const { data, error } = await supabase.from("cms_brands").insert(payload).select("*");
+  throwIfError(error, "Importing brands failed");
+  invalidateNativeStoreCache();
+  broadcastStorefrontRefresh();
+  return ((data ?? []) as BrandRow[]).map(mapBrand);
+}
+
 export async function updateDashboardBrand(brand: CatalogBrand) {
   await requireDashboardStaff();
 
