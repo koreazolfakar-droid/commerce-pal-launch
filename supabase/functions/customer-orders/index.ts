@@ -298,7 +298,8 @@ Deno.serve(async (req: Request) => {
     Math.min(Number.isFinite(requestedLimit) ? Math.trunc(requestedLimit) : 30, MAX_LIMIT),
   );
 
-  const columns =
+  const summaryOnly = body.summary_only === true;
+  const columns = summaryOnly ? "id,order_number,public_order_number,status,currency,total,created_at,customer_user_id" :
     "id,order_number,public_order_number,status,payment_status,payment_method,currency,subtotal,shipping_total,discount_total,total,delivery_address,city,delivery_location,created_at,completed_at,customer_user_id";
 
   const results = new Map<string, Record<string, unknown>>();
@@ -316,6 +317,7 @@ Deno.serve(async (req: Request) => {
     .select(columns)
     .eq("customer_user_id", user.id)
     .order("created_at", { ascending: false })
+    .order("id", { ascending: false })
     .limit(limit);
   if (byUser.error) {
     console.error("customer-orders user lookup failed", byUser.error.message);
@@ -326,6 +328,10 @@ Deno.serve(async (req: Request) => {
   const orderRows = [...results.values()]
     .sort((a, b) => String(b.created_at || "").localeCompare(String(a.created_at || "")))
     .slice(0, limit);
+
+  // The chat picker needs only the owned order identifiers and labels. Avoid
+  // loading addresses, history, item previews and image rows for every order.
+  if (summaryOnly) return json(req, 200, { ok: true, orders: orderRows.map(row => publicOrder(row)) });
 
   const historyByOrder = new Map<string, Array<{ status: string; created_at: string }>>();
   const orderIds = orderRows
