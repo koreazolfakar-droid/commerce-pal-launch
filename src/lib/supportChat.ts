@@ -4,6 +4,10 @@ export type SupportMessage = { id: string; customer_id: string; sender: "custome
 export type SupportConversation = Omit<SupportMessage, "id">;
 export const SUPPORT_PAGE_SIZE = 50;
 export const SUPPORT_MAX_LENGTH = 2000;
+// Keep the encrypted RPC boundary; poll only while a chat or inbox is mounted.
+export const SUPPORT_THREAD_REFRESH_MS = 2000;
+export const SUPPORT_INBOX_REFRESH_MS = 3000;
+export const SUPPORT_ERROR_REFRESH_MS = 10000;
 
 export async function loadSupportMessages(customerId: string, page = 0): Promise<SupportMessage[]> {
   const offset = Math.max(0, Math.floor(page)) * SUPPORT_PAGE_SIZE;
