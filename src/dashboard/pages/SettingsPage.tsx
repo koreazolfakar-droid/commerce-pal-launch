@@ -14,11 +14,13 @@ import {
   type DashboardSiteSettings,
 } from "@/dashboard/data/settings";
 import { SITE_URL } from "@/lib/storeConfig";
+import { BrandColorPicker } from "@/dashboard/components/BrandColorPicker";
 
 type Tab = "identity" | "contact" | "social" | "delivery";
 
 const EMPTY: DashboardSiteSettings = {
   siteName: "",
+  brandColor: "",
   logoUrl: "",
   taglineEn: "",
   taglineAr: "",
@@ -462,6 +464,13 @@ export default function SettingsPage() {
                       onChange={(value) => update("taglineAr", value)}
                       dir="rtl"
                     />
+                    <div className="sm:col-span-2">
+                      <BrandColorPicker
+                        value={settings.brandColor}
+                        onChange={(value) => update("brandColor", value)}
+                        arabic={lang === "ar"}
+                      />
+                    </div>
                     <div className="sm:col-span-2 rounded-xl border border-slate-100 bg-slate-50 p-3 text-[10px] leading-5 text-slate-500">
                       {t("Production domain:")}
                       <span className="font-bold text-slate-700">{SITE_URL}</span>
