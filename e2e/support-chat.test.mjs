@@ -160,6 +160,8 @@ test("catalog search uses the same visual product row for customer, staff and re
   assert.match(thread,/staleTime: 45_000, gcTime: 120_000/);
   assert.match(thread,/const exact = titles\.some/);
   assert.match(thread,/display\.folded && <details/);
+  assert.match(thread,/expandedMessages\.has\(message\.id\) && <p/);
+  assert.match(thread,/onToggle=\{event => \{ const open = event\.currentTarget\.open/);
 });
 test("photo picker preserves server quarantine and scanner freshness", async () => {
   const [composer, sql, scanner] = await Promise.all([read("src/components/support/SupportMediaComposer.tsx"),read("docs/support-media-migration-candidate.sql"),read("scripts/support-media-scanner.mjs")]);
