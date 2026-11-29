@@ -36,7 +36,8 @@ export default function SupportMessagesPage() {
       if (!result) throw new Error("Inbox upgrade unavailable");
       return result;
     },
-    onSuccess: (_, args) => {
+    onSuccess: (result, args) => {
+      if (args.action === "note") { queryClient.setQueryData(["support-inbox-preferences", viewerId, args.id], result); if (args.id === selected) setNoteDraft(null); }
       setActionMenu("");
       void queryClient.invalidateQueries({queryKey: ["support-inbox", viewerId]});
       void queryClient.invalidateQueries({queryKey: ["support-unread", viewerId]});
@@ -58,10 +59,13 @@ export default function SupportMessagesPage() {
     refetchInterval: (query) => query.state.status === "error" ? SUPPORT_ERROR_REFRESH_MS : submittedSearch.length >= 2 ? 15000 : SUPPORT_INBOX_REFRESH_MS,
     refetchIntervalInBackground: true, refetchOnWindowFocus: "always", refetchOnReconnect: "always", gcTime: 0, retry: false,
   });
+  const [enhancedAvailable, setEnhancedAvailable] = useState(false);
+  useEffect(() => { if (data) setEnhancedAvailable(data.enhanced); }, [data]);
+  const enhanced = data?.enhanced ?? enhancedAvailable;
   const prefs = useQuery({
     queryKey: ["support-inbox-preferences", viewerId, selected],
     queryFn: () => supportInboxAction(selected, "read"),
-    enabled: Boolean(viewerId && selected && profileOpen && data?.enhanced),
+    enabled: Boolean(viewerId && selected && profileOpen && enhanced),
     staleTime: 10000, gcTime: 0, retry: false,
   });
   const ids = [...new Set([selected, ...(data?.conversations ?? []).map(row => row.customer_id)].filter(Boolean))].slice(0,50).sort();
@@ -121,7 +125,7 @@ export default function SupportMessagesPage() {
       <aside aria-label={ar ? "قائمة المحادثات" : "Conversation list"} className={"min-h-0 min-w-0 flex-col overflow-hidden bg-card lg:border-e lg:border-border " + (selected ? "hidden lg:flex" : "flex")}>
         <div className="shrink-0 space-y-2 border-b border-border px-3 py-2 lg:p-4"><div className="hidden items-center justify-between gap-2 lg:flex"><h2 className="text-base font-semibold tracking-tight">{ar ? "الرسائل" : "Messages"}</h2><span className="rounded-full bg-muted px-2.5 py-1 text-xs text-muted-foreground">{data?.conversations.length ?? 0}</span></div>
           <label className="relative block"><Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true"/><span className="sr-only">{ar ? "بحث في المحادثات" : "Search conversations"}</span><input value={search} onChange={(e) => setSearch(e.target.value)} maxLength={100} placeholder={ar ? "اسم، طلبية أو رسالة…" : "Name, order or message…"} className="min-h-10 w-full rounded-full border border-transparent bg-muted/60 ps-10 pe-10 text-sm placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-primary" />{search && <button type="button" aria-label={ar ? "مسح البحث" : "Clear search"} onClick={() => setSearch("")} className="absolute end-1 top-1/2 grid size-9 -translate-y-1/2 place-items-center rounded-full text-muted-foreground hover:bg-muted"><X className="size-4"/></button>}</label>
-          <div className="flex gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none]" role="group" aria-label={ar ? "تصفية المحادثات" : "Filter conversations"}>{filters.filter(([value]) => data?.enhanced || value === "all" || value === "needs_reply").map(([value,en,arabic]) => <button key={value} type="button" aria-pressed={inboxFilter === value} onClick={() => { setInboxFilter(value); setPage(0); }} className={"min-h-9 shrink-0 rounded-full px-3 text-xs font-semibold focus-visible:ring-2 focus-visible:ring-ring " + (inboxFilter === value ? "bg-primary text-primary-foreground" : "bg-muted/60 text-muted-foreground hover:bg-muted")}>{ar ? arabic : en}{!data?.enhanced && value === "needs_reply" ? " · " + needsReplyCount : ""}</button>)}</div>
+          <div className="flex gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none]" role="group" aria-label={ar ? "تصفية المحادثات" : "Filter conversations"}>{filters.filter(([value]) => enhanced || value === "all" || value === "needs_reply").map(([value,en,arabic]) => <button key={value} type="button" aria-pressed={inboxFilter === value} onClick={() => { setInboxFilter(value); setPage(0); }} className={"min-h-9 shrink-0 rounded-full px-3 text-xs font-semibold focus-visible:ring-2 focus-visible:ring-ring " + (inboxFilter === value ? "bg-primary text-primary-foreground" : "bg-muted/60 text-muted-foreground hover:bg-muted")}>{ar ? arabic : en}{!enhanced && value === "needs_reply" ? " · " + needsReplyCount : ""}</button>)}</div>
           {submittedSearch.length >= 2 && data?.enhanced && <p className="text-[10px] text-muted-foreground">{ar ? "بحث الحسابات والطلبات وآخر 1000 رسالة." : "Accounts, orders and latest 1,000 messages."}</p>}
           {organization.isError && <p role="alert" className="text-xs text-destructive">{ar ? "تعذّر حفظ التغيير. حاول مجدداً." : "Could not save change. Try again."}</p>}
         </div>
