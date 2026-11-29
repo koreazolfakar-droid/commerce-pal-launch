@@ -5,5 +5,4 @@ export const unavailableDashboardRoutes = new Set([
   "/dashboard/marketing",
   "/dashboard/coupons",
   "/dashboard/reviews",
-  "/dashboard/messages",
 ]);

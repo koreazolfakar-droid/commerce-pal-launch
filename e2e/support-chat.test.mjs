@@ -31,3 +31,10 @@ test("storefront support is private and dashboard messages resolve to a live inb
   assert.match(thread, /refetchInterval: page === 0 \? 5000 : false/);
   assert.doesNotMatch(thread, /dangerouslySetInnerHTML/);
 });
+
+test("the operational support inbox is visible in the sales and customers sidebar group", async () => {
+  const [capabilities, routes, sidebar] = await Promise.all([read("src/dashboard/config/capabilities.ts"), read("src/dashboard/config/routes.tsx"), read("src/dashboard/components/layout/DashboardSidebar.tsx")]);
+  assert.doesNotMatch(capabilities, /"\/dashboard\/messages"/);
+  assert.match(routes, /label: "Sales & customers",\s*items: \["Orders", "Customers", "Messages", "Sales"\]/);
+  assert.doesNotMatch(sidebar, /"\/dashboard\/messages"/);
+});
