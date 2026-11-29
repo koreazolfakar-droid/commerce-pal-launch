@@ -12,13 +12,28 @@ function encoded(value: ArrayBuffer | Uint8Array) {
   return btoa(String.fromCharCode(...new Uint8Array(value))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
+// Release gate: a public capability file is not an authorization boundary.
+// Keep the experimental bearer-token handoff unreachable in production.
+const BUSINESS_PAIRING_ENABLED: boolean = false;
+
 export default function BusinessConnectPage() {
+  if (!BUSINESS_PAIRING_ENABLED) return <main className="grid min-h-dvh place-items-center p-5">
+    <section className="w-full max-w-sm space-y-4 rounded-3xl border border-border bg-card p-6 text-center">
+      <ShieldCheck className="mx-auto size-10 text-primary"/>
+      <h1 className="text-xl font-semibold">Space Call Business</h1>
+      <p role="status">Mobile sign-in is not enabled yet. Return to the app. / تسجيل دخول التطبيق غير مفعّل بعد. ارجع إلى التطبيق.</p>
+    </section>
+  </main>;
+  return <ExperimentalBusinessConnectPage />;
+}
+
+function ExperimentalBusinessConnectPage() {
   const [request] = useState(() => getBusinessConnect());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [link, setLink] = useState("");
   async function approve() {
-    if (!request || busy || link || Date.now() - request.created > 300000) return;
+    if (!BUSINESS_PAIRING_ENABLED || !request || busy || link || Date.now() - request.created > 300000) return;
     setBusy(true); setError("");
     try {
       const status = await getDashboardMfaStatus();

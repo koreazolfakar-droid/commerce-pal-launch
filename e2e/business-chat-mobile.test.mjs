@@ -35,3 +35,10 @@ test("Android checks deployed capability before opening any verification browser
   assert.equal(JSON.parse(read("public/.well-known/space-call-business.json")).enabled, false);
   assert.match(read("src/dashboard/lib/businessNavigation.ts"), /value\?\.path === BUSINESS_CONNECT_PATH/);
 });
+
+test("experimental token approval remains unreachable until a reviewed rollout", () => {
+  const page = read("src/dashboard/pages/BusinessConnectPage.tsx");
+  assert.match(page, /BUSINESS_PAIRING_ENABLED: boolean = false/);
+  assert.match(page, /if \(!BUSINESS_PAIRING_ENABLED\) return/);
+  assert.match(page, /if \(!BUSINESS_PAIRING_ENABLED \|\| !request/);
+});

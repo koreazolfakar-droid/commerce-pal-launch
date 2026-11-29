@@ -4,3 +4,5 @@ Native Kotlin / Jetpack Compose inbox and message thread. No demo records or web
 JDK 17, Gradle 8.11.1, Android SDK 35. Run :app:testDebugUnitTest :app:assembleDebug. Deploy the matching web approval route to a controlled staging environment and configure matching build endpoint before testing with staff credentials. Never use actual customer data for the unreviewed debug build.
 ## Remaining
 Independent security review, signed release, real device testing, background FCM, attachment storage and scanning, read receipts, typing, reliable scoped mobile sessions and revocation. No production deployment in this PR.
+
+Production release gate: both the public capability and browser approval component are deliberately disabled. Merging is not activation; replace the experimental handoff with a reviewed scoped server exchange and pass staging tests before enabling.
