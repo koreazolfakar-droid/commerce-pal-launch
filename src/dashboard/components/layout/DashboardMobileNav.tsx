@@ -1,3 +1,6 @@
+import { useQuery } from "@tanstack/react-query";
+import { useCustomerAuth } from "@/components/customer-auth/CustomerAuthProvider";
+import { loadSupportUnreadCount } from "@/lib/supportChat";
 import { preloadDashboardRoute } from "@/dashboard/config/routes";
 import { useLanguage } from "@/dashboard/i18n";
 import { LayoutDashboard, Menu, Package, MessageCircle, ShoppingBag } from "lucide-react";
@@ -6,6 +9,8 @@ import { useLocation } from "wouter";
 export default function MobileBottomNav({ onMore, open }: { onMore: () => void; open: boolean }) {
   const { t } = useLanguage();
   const [location, navigate] = useLocation();
+  const { user } = useCustomerAuth();
+  const unread = useQuery({queryKey: ["support-unread", user?.id], queryFn: loadSupportUnreadCount, enabled: Boolean(user?.id), staleTime: 5000, refetchInterval: 10000, retry: false, gcTime: 0});
   const items = [
     { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
     { label: "Orders", href: "/dashboard/orders", icon: ShoppingBag },
@@ -39,9 +44,10 @@ export default function MobileBottomNav({ onMore, open }: { onMore: () => void; 
               aria-current={active ? "page" : undefined}
             >
               <span
-                className={`dashboard-mobile-nav-icon grid size-9 place-items-center rounded-xl ${active ? "bg-accent" : ""}`}
+                className={`dashboard-mobile-nav-icon relative grid size-9 place-items-center rounded-xl ${active ? "bg-accent" : ""}`}
               >
                 <Icon className="size-[18px]" strokeWidth={active ? 2.2 : 1.8} />
+                {href === "/dashboard/messages" && !unread.isError && (unread.data ?? 0) > 0 && <span aria-label={String(unread.data) + " " + t("Unread messages")} className="absolute -end-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground">{(unread.data ?? 0) > 99 ? "99+" : unread.data}</span>}
               </span>
               <span className="max-w-full truncate">{t(label)}</span>
             </button>
