@@ -209,6 +209,8 @@ function ProductStatus({ onRetry }: { onRetry?: () => void }) {
 }
 
 // Suggestions can fail independently of the purchase experience.
+const LazyProductFeedback = lazy(() => import("@/components/product/ProductFeedback"));
+
 const LazyProductSuggestions = lazy(() =>
   import("@/components/product/ProductSuggestions").catch(() => ({ default: () => null })),
 );
@@ -879,6 +881,10 @@ function ProductDetails({ product }: { product: StoreProduct }) {
           shipping={content.shipping}
           language={language}
         />
+
+        <Suspense fallback={null}>
+          <LazyProductFeedback key={node.id} productId={node.id} language={language} />
+        </Suspense>
 
         <DeferredProductSuggestions product={product} brand={brand} category={category} />
       </div>

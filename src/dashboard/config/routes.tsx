@@ -217,6 +217,7 @@ const seoPage = lazyPage(() => import("@/dashboard/pages/SeoPage"));
 const mediaPage = lazyPage(() => import("@/dashboard/pages/MediaLibraryPage"));
 const securityPage = lazyPage(() => import("@/dashboard/pages/SecurityPage"));
 const settingsPage = lazyPage(() => import("@/dashboard/pages/SettingsPage"));
+const productFeedbackPage = lazyPage(() => import("@/dashboard/pages/ProductFeedbackPage"));
 const workspacePage = lazyPage(() => import("@/dashboard/pages/WorkspacePage"));
 const supportMessagesPage = lazyPage(() => import("@/dashboard/pages/SupportMessagesPage"));
 const loginPage = lazyPage(() => import("@/dashboard/pages/LoginPage"));
@@ -677,11 +678,11 @@ const routes: DashboardRouteDefinition[] = [
   staticRoute({
     id: "reviews",
     path: "/dashboard/reviews",
-    page: workspacePage,
+    page: productFeedbackPage,
     meta: {
       eyebrow: "Management / Reviews",
-      title: "Reviews",
-      description: "Review management will appear here when its live integration is connected.",
+      title: "Reviews & Q&A",
+      description: "Manage verified reviews, product questions, and moderation reports.",
     },
     navigation: {
       section: "Management",
@@ -689,7 +690,6 @@ const routes: DashboardRouteDefinition[] = [
       icon: "Star",
       order: 2,
     },
-    render: (Page, _match, path) => createElement(Page, { path, key: path }),
   }),
   staticRoute({
     id: "media",
