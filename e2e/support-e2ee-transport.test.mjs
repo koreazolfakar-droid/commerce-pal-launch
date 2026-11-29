@@ -47,11 +47,12 @@ test("read-only sync is available and insecure origins are rejected", async () =
   assert.throws(() => createEncryptedRoomFetch({origin:"http://matrix.example.test",roomId,fetchImpl:()=>{}}));
 });
 
-function fixture({ wireType = "m.room.encrypted", trusted = true, available = true } = {}) {
+function fixture({ wireType = "m.room.encrypted", trusted = true, available = true, events = [] } = {}) {
   const calls = [];
   const lifecycle = [];
   class Isolation {}
   const crypto = {
+    getEncryptionInfoForEvent: async event => event.info,
     setDeviceIsolationMode(mode) { assert.ok(mode instanceof Isolation); lifecycle.push("isolation"); },
     isEncryptionEnabledInRoom: async () => true,
     getUserDeviceInfo: async () => new Map(enrollment.participants.map(id=>[id,new Map([["device",{}]])])),
@@ -70,6 +71,7 @@ function fixture({ wireType = "m.room.encrypted", trusted = true, available = tr
       getRoom: () => ({
         getJoinedMembers: () => enrollment.participants.map(userId=>({userId})),
         getMembersWithMembership: () => [],
+        getLiveTimeline: () => ({getEvents: () => events}),
       }),
       async sendTextMessage(room, body) {
         const response = await opts.fetchFn(endpoint(wireType,room), put(wireType === "m.room.encrypted" ? encrypted : {body}));
@@ -78,7 +80,7 @@ function fixture({ wireType = "m.room.encrypted", trusted = true, available = tr
     };
   }};
   return { calls, lifecycle, options: {
-    sdk, OnlySignedDevicesIsolationMode:Isolation, enrollment,
+    sdk, OnlySignedDevicesIsolationMode:Isolation, EventShieldColour:{NONE:"none"}, enrollment,
     session:{baseUrl:origin,deviceId:"device",accessToken:"synthetic-token",userId:customer},
     storageKey:new Uint8Array(32), lockManager:{request:async (_key,_opts,fn)=>fn(available?{}:null)},
     fetchImpl:async request => { calls.push(request); return new Response(JSON.stringify({event_id:"$event"})); },
@@ -104,4 +106,28 @@ test("SDK plaintext downgrade, unverified identity and unavailable lock fail clo
     finally { await session.close(); }
   }
   await assert.rejects(openExperimentalSupportSession(fixture({available:false}).options));
+});
+
+function event(id, options = {}) {
+  return {
+    getId:()=>id, getSender:()=>options.sender ?? staff,
+    getRoomId:()=>options.room ?? roomId,
+    getWireType:()=>options.wireType ?? "m.room.encrypted",
+    getType:()=>"m.room.message",
+    isDecryptionFailure:()=>options.failed ?? false,
+    getContent:()=>({msgtype:"m.text",body:"test text",formatted_body:"<b>ignore</b>"}),
+    getTs:()=>123, info:options.info === undefined ? {shieldColour:"none",shieldReason:null} : options.info,
+  };
+}
+test("only decrypted and authenticated text from enrolled peers is returned", async () => {
+  const {options} = fixture({events:[
+    event("$good"), event("$good"), event("$plain",{wireType:"m.room.message"}),
+    event("$failed",{failed:true}), event("$unknown",{info:null}),
+    event("$warning",{info:{shieldColour:"red",shieldReason:"unknown"}}),
+    event("$other",{sender:"@other:example.test"}), event("$wrong-room",{room:"!other:example.test"}),
+  ]});
+  const session = await openExperimentalSupportSession(options);
+  try {
+    assert.deepEqual(await session.readVerifiedText(),[{id:"$good",sender:staff,body:"test text",timestamp:123}]);
+  } finally { await session.close(); }
 });
