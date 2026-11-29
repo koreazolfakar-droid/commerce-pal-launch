@@ -10,6 +10,7 @@ create table private.support_inbox_preferences (
   read_id uuid,
   check ((read_at is null) = (read_id is null))
 );
+create index store_support_messages_recent_inbox_idx on public.store_support_messages(created_at desc,id desc);
 alter table private.support_inbox_preferences enable row level security;
 revoke all on private.support_inbox_preferences from public, anon, authenticated;
 
