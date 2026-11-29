@@ -26,7 +26,7 @@ begin
   if not exists (select 1 from public.store_support_messages m where m.customer_id = p_customer_id) then
     raise exception 'Conversation unavailable' using errcode = '22023';
   end if;
-  if p_action is null or p_action not in ('read','pin','archive','category','note','mark_read','mark_unread') then
+  if p_action is null or p_action not in ('read','pin','archive','category','note','mark_read','mark_all_read','mark_unread') then
     raise exception 'Invalid inbox action' using errcode = '22023';
   end if;
   if p_action <> 'read' then
@@ -47,6 +47,14 @@ begin
       if not found then raise exception 'Invalid read marker' using errcode = '22023'; end if;
       update private.support_inbox_preferences p set read_at = target_message.created_at, read_id = target_message.id
       where p.customer_id = p_customer_id and (p.read_at is null or (p.read_at,p.read_id) < (target_message.created_at,target_message.id));
+    elsif p_action = 'mark_all_read' then
+      select * into target_message from public.store_support_messages m
+      where m.customer_id = p_customer_id and m.sender = 'customer'
+      order by m.created_at desc,m.id desc limit 1;
+      if found then
+        update private.support_inbox_preferences p set read_at = target_message.created_at, read_id = target_message.id
+        where p.customer_id = p_customer_id and (p.read_at is null or (p.read_at,p.read_id) < (target_message.created_at,target_message.id));
+      end if;
     else
       -- Mark just the latest incoming message unread; keep older ones read.
       select * into target_message from public.store_support_messages m where m.customer_id = p_customer_id and m.sender = 'customer' order by m.created_at desc,m.id desc offset 1 limit 1;
@@ -73,7 +81,7 @@ declare key_value text;
 term text := lower(btrim(coalesce(p_search,'')));
 begin
   if auth.uid() is null or not private.is_dashboard_staff() then raise exception 'dashboard staff required' using errcode = '42501'; end if;
-  if p_filter is null or p_filter not in ('all','needs_reply','unread','open','closed','archived','blocked') or char_length(term)>100 then raise exception 'Invalid inbox filter' using errcode = '22023'; end if;
+  if p_filter is null or p_filter not in ('all','needs_reply','unread','open','closed','archived','blocked','pinned','vip') or char_length(term)>100 then raise exception 'Invalid inbox filter' using errcode = '22023'; end if;
   key_value := private.store_support_key();
   return query
   with latest as (
@@ -95,8 +103,9 @@ begin
       and (case p_filter when 'needs_reply' then l.sender='customer' and s.closure_id is null and s.blocked_at is null
         when 'unread' then exists(select 1 from public.store_support_messages m where m.customer_id=l.customer_id and m.sender='customer' and (p.read_at is null or (m.created_at,m.id)>(p.read_at,p.read_id)))
         when 'open' then s.closure_id is null and s.blocked_at is null when 'closed' then s.closure_id is not null
-        when 'blocked' then s.blocked_at is not null else true end)
+        when 'blocked' then s.blocked_at is not null when 'pinned' then coalesce(p.pinned,false) when 'vip' then p.category='vip' else true end)
       and (char_length(term)<2 or exists(select 1 from matched x where x.customer_id=l.customer_id)
+        or strpos(lower(coalesce(p.category,'')),term)>0
         or exists(select 1 from auth.users u left join public.store_customer_profiles cp on cp.user_id=u.id where u.id=l.customer_id and strpos(lower(concat_ws(' ',cp.full_name,cp.phone,u.email,u.raw_user_meta_data->>'full_name',u.raw_user_meta_data->>'name')),term)>0)
         or exists(select 1 from public.store_orders o where o.customer_user_id=l.customer_id and strpos(lower(o.public_order_number),term)>0))
     order by coalesce(p.pinned,false) desc,l.created_at desc,l.id desc
