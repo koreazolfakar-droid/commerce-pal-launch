@@ -583,6 +583,13 @@ try {
   const profileOrders = page.getByTestId("support-account-orders");
   const accountOrder = profileOrders.getByTestId("support-account-order").filter({ hasText: created.body.order.public_order_number });
   await accountOrder.waitFor({ timeout: 15000 });
+  const orderFilters = profileOrders.getByRole("group", { name: "Filter orders" });
+  await orderFilters.getByRole("button", { name: "Active", exact: true }).click();
+  await accountOrder.waitFor({ timeout: 15000 });
+  await orderFilters.getByRole("button", { name: "Delivered", exact: true }).click();
+  await profileOrders.getByText("No orders with this status.", { exact: true }).waitFor({ timeout: 15000 });
+  await orderFilters.getByRole("button", { name: "All", exact: true }).click();
+  await accountOrder.waitFor({ timeout: 15000 });
   assert.equal(await accountOrder.getByRole("link").getAttribute("href"), "/dashboard/orders/" + orderId);
   assert.equal(await profileOrders.getByTestId("support-account-order").filter({ hasText: historical.public_order_number }).count(), 0, "Guest order must not appear in account history");
 
@@ -604,6 +611,7 @@ try {
   assert.ok(mobileHeader && mobileHeader.y >= 0 && mobileHeader.y + mobileHeader.height <= 440, "Customer header stays within shortened viewport");
   assert.ok(mobileComposer && mobileComposer.y >= 0 && mobileComposer.y + mobileComposer.height <= 440, "Composer remains above simulated keyboard");
   await page.getByTestId("support-back-to-inbox").waitFor({ state: "visible" });
+  await page.getByTestId("support-chat-header").getByText("Acceptance Support Customer", { exact: true }).waitFor({ timeout: 15000 });
   await page.setViewportSize({ width: 390, height: 844 });
 
   await page.getByTestId("support-profile-toggle").click();
