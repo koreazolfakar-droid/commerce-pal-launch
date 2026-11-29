@@ -578,6 +578,8 @@ try {
   await page.getByRole("button", { name: new RegExp(buyer.id.slice(0, 8)) }).click({ timeout: 60000 });
   await page.getByTestId("support-customer-profile").getByText("+96170123456", { exact: true }).waitFor({ timeout: 15000 });
   await page.getByTestId("support-customer-profile").getByText("Unverified", { exact: true }).waitFor({ timeout: 15000 });
+  assert.equal(await page.getByTestId("support-tools-toggle").getAttribute("aria-expanded"), "false");
+  await page.getByTestId("support-tools-toggle").click();
   await page.getByTestId("support-quick-replies").click();
   await page.getByRole("button", { name: "Welcome to Space Call! How can we help?", exact: true }).click();
   assert.equal(await page.getByTestId("support-message-input").inputValue(), "Welcome to Space Call! How can we help?");
@@ -620,9 +622,16 @@ try {
   });
   await launcher.click({ timeout: 30000 });
   const dialog = chatPage.locator("#store-support-chat[open]");
+  const toolsToggle = dialog.getByTestId("support-tools-toggle");
+  await toolsToggle.waitFor({ timeout: 15000 });
+  assert.equal(await toolsToggle.getAttribute("aria-expanded"), "false");
+  assert.equal(await dialog.getByTestId("support-purchased-toggle").count(), 0);
+  await toolsToggle.click();
+  assert.equal(await toolsToggle.getAttribute("aria-expanded"), "true");
   await dialog.getByTestId("support-purchased-toggle").click({ timeout: 15000 });
   await dialog.getByTestId("support-purchased-order").selectOption(orderId);
   await dialog.getByTestId("support-purchased-item").filter({ hasText: bought.title }).first().click();
+  assert.equal(await toolsToggle.getAttribute("aria-expanded"), "false");
   const attached = dialog.getByTestId("support-purchased-draft");
   await attached.waitFor({ timeout: 15000 });
   await attached.getByRole("button", { name: "Is it still under warranty?", exact: true }).click();
