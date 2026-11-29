@@ -610,10 +610,17 @@ try {
   assert.ok(bought, "Order contains the product variant");
   const boughtOrder = await row("store_orders", orderId);
   assert.equal(boughtOrder.customer_user_id, buyer.id);
+  const olderOrderId = "00000000-0000-4000-8000-000000000010";
+  let olderOrderRequests = 0;
   await chatPage.route("**/functions/v1/customer-orders", async route => {
     const request = route.request().postDataJSON();
     if (request.action === "list") {
-      return route.fulfill({ json: { ok: true, orders: [{ ...boughtOrder, order_id: orderId }] } });
+      assert.equal(request.summary_only, true);
+      return route.fulfill({ json: { ok: true, orders: [{ ...boughtOrder, order_id: orderId }, { ...boughtOrder, order_id: olderOrderId, public_order_number: "00001-00002", status: "cancelled", created_at: "2026-01-01T00:00:00Z" }] } });
+    }
+    if (request.action === "items" && request.order_id === olderOrderId) {
+      olderOrderRequests++;
+      return route.fulfill({ status: 503, json: { error: "temporarily_unavailable" } });
     }
     if (request.action === "items" && request.order_id === orderId) {
       return route.fulfill({ json: { ok: true, items: boughtRows.map(item => ({ ...item, item_id: item.id })) } });
@@ -629,7 +636,11 @@ try {
   await toolsToggle.click();
   assert.equal(await toolsToggle.getAttribute("aria-expanded"), "true");
   await dialog.getByTestId("support-purchased-toggle").click({ timeout: 15000 });
-  await dialog.getByTestId("support-purchased-order").selectOption(orderId);
+  await dialog.getByTestId("support-order-choice").filter({ hasText: "00001-00002" }).click();
+  await dialog.getByText("Could not load order items", { exact: true }).waitFor({ timeout: 15000 });
+  assert.equal(olderOrderRequests, 1);
+  await dialog.getByRole("button", { name: "Change order", exact: true }).click();
+  await dialog.locator(`[data-testid="support-order-choice"][data-order-id="${orderId}"]`).click();
   await dialog.getByTestId("support-purchased-item").filter({ hasText: bought.title }).first().click();
   assert.equal(await toolsToggle.getAttribute("aria-expanded"), "false");
   const attached = dialog.getByTestId("support-purchased-draft");
