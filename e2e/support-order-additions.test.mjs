@@ -28,3 +28,16 @@ test("add item is explicit, order-specific and does not use the ordinary send bu
   assert.match(thread,/<SupportAddItemComposer/);
   assert.match(thread,/<SupportOrderAdditionCards/);
 });
+
+test("delivered order additions are locked even if a customer requested the item before delivery", async()=>{
+ const [sql,ui,dashboard]=await Promise.all([read("supabase/migrations/20261129211000_support_order_final_state_lock.sql"),read("src/components/support/SupportOrderAddition.tsx"),read("src/dashboard/pages/OrderDetailPage.tsx")]);
+ assert.match(sql,/ord\.status in \('delivered','done','cancelled'\)/);
+ assert.match(sql,/where id=p_order_id and customer_user_id=p_customer_id for update/);
+ assert.match(sql,/then 'expired' else a\.status end as status/);
+ assert.match(sql,/o\.version=a\.order_version and o\.total=a\.previous_total/);
+ assert.match(ui,/row\.status==="pending" && row\.order_status==="new" && row\.payment_status==="unpaid"/);
+ assert.match(ui,/support-addition-locked/);
+ assert.match(dashboard,/const isOrderLocked = \["delivered", "done", "cancelled"\]/);
+ assert.match(dashboard,/dashboard-order-locked/);
+ assert.match(dashboard,/order\.paymentStatus === "unpaid" && !isOrderLocked/);
+});
