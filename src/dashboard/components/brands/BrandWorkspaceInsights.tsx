@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { loadBrandInventoryCosts } from "@/dashboard/data/brandRelationships";
 import { loadAnalyticsSnapshot } from "@/dashboard/data/analytics";
 import { analyticsRange, type AnalyticsPeriod } from "@/dashboard/lib/analytics";
 import { useLanguage } from "@/dashboard/i18n";
@@ -29,7 +30,7 @@ export function downloadBrandsCsv(brands: CatalogBrand[], counts: (brand: Catalo
 export function BrandCatalogAlerts({ brands, counts, onSelect, onMerge }: { brands: CatalogBrand[]; counts: (brand: CatalogBrand) => number; onSelect: (brand: CatalogBrand) => void; onMerge: (source: CatalogBrand, destination: CatalogBrand) => void }) {
   const { lang } = useLanguage();
   const ar = lang === "ar";
-  const missing = brands.filter((brand) => !brand.logo || !brand.seoTitle || !brand.seoDescription || !counts(brand));
+  const missing = brands.filter((brand) => getBrandHealth(brand, counts(brand)).some((item) => !item.complete));
   const normalize = (name: string) => name.normalize("NFKC").trim().toLocaleLowerCase().replace(/[\s_-]+/g, "");
   const groups = new Map<string, CatalogBrand[]>();
   for (const brand of brands) {
@@ -67,17 +68,18 @@ export function BrandWorkspaceInsights({ brand, products, onEdit, onExport }: { 
   const stock = products.reduce((sum, product) => sum + Math.max(0, product.stock), 0);
   const outOfStock = products.filter((product) => product.stock <= 0).length;
   const active = products.filter((product) => product.status === "Active").length;
-  const stocked = products.filter((product) => product.stock > 0);
-  const costed = stocked.filter((product) => typeof product.averageCost === "number" && Number.isFinite(product.averageCost) && product.averageCost > 0);
-  const value = costed.reduce((sum, product) => sum + product.stock * (product.averageCost ?? 0), 0);
+  const costQuery = useQuery({ queryKey: ["dashboard", "brand-costs", brand.id, products.map((product) => product.id + ":" + product.stock).sort().join(",")], queryFn: () => loadBrandInventoryCosts(brand.id), staleTime: 30_000, retry: false });
+  const stocked = (costQuery.data ?? []).filter((product) => product.stock_quantity > 0);
+  const costed = stocked.filter((product) => Number.isFinite(product.average_cost) && product.average_cost > 0);
+  const value = costed.reduce((sum, product) => sum + product.stock_quantity * product.average_cost, 0);
   const stats = [
     [ar ? "المنتجات النشطة" : "Active products", active.toLocaleString()],
     [ar ? "وحدات المخزون" : "Stock units", stock.toLocaleString()],
     [ar ? "منتجات نفد مخزونها" : "Out of stock", outOfStock.toLocaleString()],
-    [ar ? "قيمة المخزون بالتكلفة المعروفة" : "Stock value at known cost", costed.length || !stocked.length ? "$" + value.toLocaleString(undefined, { maximumFractionDigits: 2 }) : "—"],
+    [ar ? "قيمة المخزون بالتكلفة المعروفة" : "Stock value at known cost", costQuery.isSuccess && (costed.length || !stocked.length) ? "$" + value.toLocaleString(undefined, { maximumFractionDigits: 2 }) : "—"],
   ];
   return (
-    <section className="space-y-4 rounded-xl border border-border bg-card p-4">
+    <section id="brand-insights" className="scroll-mt-24 space-y-4 rounded-xl border border-border bg-card p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="flex items-center gap-2 text-base font-semibold text-foreground"><Package className="size-5 text-primary" />{ar ? "نظرة عامة على العلامة" : "Brand overview"}</h3>
         <button type="button" onClick={onExport} className="flex min-h-10 items-center gap-2 rounded-lg border border-border px-3 text-xs font-medium hover:bg-muted"><Download className="size-4" />{ar ? "تصدير CSV" : "Export CSV"}</button>
@@ -85,7 +87,9 @@ export function BrandWorkspaceInsights({ brand, products, onEdit, onExport }: { 
       <div className="grid grid-cols-2 gap-2 xl:grid-cols-4">
         {stats.map(([label, amount]) => <div key={label} className="min-w-0 rounded-lg border border-border bg-muted/30 p-3"><p className="text-xs text-muted-foreground">{label}</p><p className="mt-1 text-lg font-semibold tabular-nums text-foreground">{amount}</p></div>)}
       </div>
-      {costed.length < stocked.length && <p className="text-xs text-muted-foreground">{ar ? "القيمة جزئية؛ التكلفة متوفرة لـ" : "Partial value; known cost for"} {costed.length}/{stocked.length} {ar ? "من المنتجات المتوفرة" : "stocked products"}.</p>}
+      {costQuery.isPending && <p role="status" className="text-xs text-muted-foreground">{ar ? "جارٍ تحميل تكلفة المخزون…" : "Loading inventory cost…"}</p>}
+      {costQuery.isError && <p role="alert" className="text-xs text-muted-foreground">{ar ? "تعذر تحميل تكلفة المخزون" : "Unable to load inventory cost"} <button type="button" onClick={() => void costQuery.refetch()} className="underline">{ar ? "إعادة المحاولة" : "Retry"}</button></p>}
+      {costQuery.isSuccess && costed.length < stocked.length && <p className="text-xs text-muted-foreground">{ar ? "القيمة جزئية؛ التكلفة متوفرة لـ" : "Partial value; known cost for"} {costed.length}/{stocked.length} {ar ? "من المنتجات المتوفرة" : "stocked products"}.</p>}
       <div className="flex items-center justify-between gap-2"><h4 className="text-sm font-semibold text-foreground">{ar ? "اكتمال بيانات العلامة" : "Brand completeness"} · {Math.round(complete / health.length * 100)}%</h4><button type="button" onClick={onEdit} className="flex min-h-10 items-center gap-1.5 rounded-md px-2 text-xs font-medium text-primary hover:bg-muted"><Pencil className="size-4" />{ar ? "تعديل" : "Edit"}</button></div>
       <progress value={complete} max={health.length} aria-label={ar ? "اكتمال البيانات" : "Brand completeness"} className="h-2 w-full accent-primary" />
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
@@ -108,7 +112,7 @@ export function BrandSalesPanel({ onSelect }: { onSelect: (id: string) => void }
     retry: false,
   });
   return (
-    <details onToggle={(event) => setExpanded(event.currentTarget.open)} className="rounded-xl border border-border bg-card p-3">
+    <details id="brand-sales" onToggle={(event) => setExpanded(event.currentTarget.open)} className="scroll-mt-24 rounded-xl border border-border bg-card p-3">
       <summary className="cursor-pointer text-sm font-semibold text-foreground">{ar ? "أفضل العلامات مبيعاً" : "Top selling brands"}</summary>
       {expanded && <div className="mt-3 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
