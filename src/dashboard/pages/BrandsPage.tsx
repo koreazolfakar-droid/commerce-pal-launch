@@ -28,6 +28,7 @@ import BrandList from "@/dashboard/components/brands/BrandList";
 import BrandMark from "@/dashboard/components/brands/BrandMark";
 import BrandPreview from "@/dashboard/components/brands/BrandPreview";
 import BrandToolbar from "@/dashboard/components/brands/BrandToolbar";
+import BrandRelationshipPanel from "@/dashboard/components/brands/BrandRelationshipPanel";
 import { BrandCatalogAlerts, BrandImportDialog, BrandSalesPanel, BrandWorkspaceInsights, downloadBrandsCsv } from "@/dashboard/components/brands/BrandWorkspaceInsights";
 import {
   assignProductsToDashboardBrand,
@@ -1001,6 +1002,18 @@ export default function BrandsPage() {
               </div>
             </section>
 
+            <nav aria-label={lang === "ar" ? "أدوات العلامة السريعة" : "Brand quick actions"} className="flex flex-wrap gap-2 rounded-xl border border-border bg-card p-3">
+              {[
+                { label: lang === "ar" ? "تعديل وSEO" : "Edit & SEO", action: () => openEdit(selected) },
+                { label: lang === "ar" ? "ربط المنتجات" : "Assign products", action: () => setAssignmentOpen(true) },
+                { label: lang === "ar" ? "المخزون والاكتمال" : "Stock & health", action: () => document.getElementById("brand-insights")?.scrollIntoView({ block: "start", behavior: "smooth" }) },
+                { label: lang === "ar" ? "المبيعات" : "Sales", action: () => { const panel = document.getElementById("brand-sales"); if (panel instanceof HTMLDetailsElement) panel.open = true; panel?.scrollIntoView({ block: "start", behavior: "smooth" }); } },
+                { label: lang === "ar" ? "المجموعات والموردون" : "Collections & suppliers", action: () => document.getElementById("brand-relationships")?.scrollIntoView({ block: "start", behavior: "smooth" }) },
+                { label: lang === "ar" ? "المعاينة" : "Preview", action: () => document.getElementById("brand-homepage-preview")?.scrollIntoView({ block: "start", behavior: "smooth" }) },
+                { label: lang === "ar" ? "تصدير" : "Export CSV", action: () => downloadBrandsCsv([selected], () => assignedProducts.length) },
+              ].map(({ label, action }) => <button type="button" key={label} onClick={action} className="min-h-10 rounded-lg border border-border px-3 text-xs font-medium text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-primary">{label}</button>)}
+            </nav>
+            <BrandRelationshipPanel key={selected.id} brand={selected} products={assignedProducts} />
             <BrandWorkspaceInsights brand={selected} products={assignedProducts} onEdit={() => openEdit(selected)} onExport={() => downloadBrandsCsv([selected], () => assignedProducts.length)} />
 
             <section
