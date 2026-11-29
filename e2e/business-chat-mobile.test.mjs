@@ -2,23 +2,27 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 const read = path => readFileSync(new URL("../" + path, import.meta.url), "utf8");
-test("business chat stays behind the dashboard gate and uses existing support RPC client", () => {
-  const app = read("src/dashboard/App.tsx");
-  const mount = read("src/dashboard/AppMount.tsx");
-  const page = read("src/dashboard/pages/BusinessChatPage.tsx");
-  assert.match(app, /<Route component=\{DashboardGate\}/);
-  assert.match(app, /if \(route === BUSINESS_CHAT_PATH\)/);
-  assert.match(mount, /<Auth0DashboardSecurity>/);
-  assert.match(page, /loadSupportInbox/);
-  assert.match(page, /loadSupportCustomerProfiles/);
-  assert.match(page, /<SupportThread[^>]+sender="support"/);
+test("native transport stays behind authenticated existing RPC boundaries", () => {
+  const api = read("android-business/app/src/main/java/store/spacecallapp/business/SupportApi.kt");
+  assert.match(api, /list_store_support_inbox/);
+  assert.match(api, /read_store_support_messages_v2/);
+  assert.match(api, /send_store_support_message/);
+  assert.match(api, /instanceFollowRedirects = false/);
+  const screen = read("android-business/app/src/main/java/store/spacecallapp/business/MainActivity.kt");
+  assert.doesNotMatch(screen, /demoInbox|\/dashboard\/business-chat|WebView/);
+  assert.match(screen, /api\.thread/);
+  assert.match(screen, /api\.send/);
 });
-test("business login return is fixed and Android opens only the first-party chat route", () => {
-  const navigation = read("src/dashboard/lib/businessNavigation.ts");
-  const activity = read("android-business/app/src/main/java/store/spacecallapp/business/MainActivity.kt");
-  assert.match(navigation, /BUSINESS_CHAT_PATH = "\/dashboard\/business-chat"/);
-  assert.match(navigation, /sessionStorage\.removeItem\(KEY\)/);
-  assert.match(activity, /CustomTabsIntent/);
-  assert.match(activity, /https:\/\/www\.spacecallapp\.store\/dashboard\/business-chat/);
-  assert.doesNotMatch(activity, /WebView|service_role/);
+test("browser is only the protected pairing approval with existing MFA and one-time request", () => {
+  assert.match(read("src/dashboard/AppMount.tsx"), /<Auth0DashboardSecurity>/);
+  assert.match(read("src/dashboard/App.tsx"), /<Route component=\{DashboardGate\}/);
+  const page = read("src/dashboard/pages/BusinessConnectPage.tsx");
+  assert.match(page, /status.currentLevel !== "aal2"/);
+  assert.match(page, /getUser\(session.access_token\)/);
+  assert.match(page, /AES-GCM/);
+  assert.match(page, /RSA-OAEP/);
+  assert.doesNotMatch(page, /session\.refresh_token/);
+  const pair = read("android-business/app/src/main/java/store/spacecallapp/business/Pairing.kt");
+  assert.match(pair, /state/);
+  assert.match(pair, /deadline/);
 });

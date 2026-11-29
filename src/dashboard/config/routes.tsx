@@ -219,6 +219,7 @@ const securityPage = lazyPage(() => import("@/dashboard/pages/SecurityPage"));
 const settingsPage = lazyPage(() => import("@/dashboard/pages/SettingsPage"));
 const productFeedbackPage = lazyPage(() => import("@/dashboard/pages/ProductFeedbackPage"));
 const workspacePage = lazyPage(() => import("@/dashboard/pages/WorkspacePage"));
+const businessConnectPage = lazyPage(() => import("@/dashboard/pages/BusinessConnectPage"));
 const businessChatPage = lazyPage(() => import("@/dashboard/pages/BusinessChatPage"));
 const supportMessagesPage = lazyPage(() => import("@/dashboard/pages/SupportMessagesPage"));
 const loginPage = lazyPage(() => import("@/dashboard/pages/LoginPage"));
@@ -658,6 +659,12 @@ const routes: DashboardRouteDefinition[] = [
       icon: "SearchCheck",
       order: 2,
     },
+  }),
+  staticRoute({
+    id: "business-connect",
+    path: "/dashboard/business-connect",
+    page: businessConnectPage,
+    meta: { eyebrow: "Business / Security", title: "Connect Space Call Business", description: "Approve a native app session." },
   }),
   staticRoute({
     id: "business-chat",

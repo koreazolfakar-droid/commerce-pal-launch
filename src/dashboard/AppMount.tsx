@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from "react";
+import { captureBusinessConnect } from "@/dashboard/lib/businessNavigation";
 import Auth0DashboardSecurity from "@/dashboard/security/Auth0DashboardSecurity";
 import { ThemeProvider } from "@/dashboard/contexts/ThemeContext";
 
@@ -60,7 +61,7 @@ const App = lazy(loadDashboardApp);
 
 export default function AppMount() {
   const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
+  useEffect(() => { captureBusinessConnect(); setMounted(true); }, []);
   if (!mounted) return <div className="min-h-screen bg-background" />;
   return (
     <ThemeProvider defaultTheme="light" switchable>
