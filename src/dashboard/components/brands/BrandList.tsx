@@ -85,33 +85,33 @@ export default function BrandList({
             onDragOver={reorderMode && onDropBrand ? (event) => event.preventDefault() : undefined}
             onDrop={reorderMode && onDropBrand ? (event) => { event.preventDefault(); const source = event.dataTransfer.getData("text/plain"); if (source) onDropBrand(source, brand.id); } : undefined}
             className={
-              "relative min-w-0 rounded-xl border transition " +
+              "relative grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-start rounded-xl border p-2 transition " +
               (selected
                 ? "border-primary/40 bg-primary/5"
                 : "border-border bg-card hover:bg-muted/40")
             }
           >
-            {!reorderMode && onBulkUpdate && <input type="checkbox" aria-label={(isArabic ? "تحديد " : "Select ") + brand.name} checked={checkedIds.includes(brand.id)} onChange={(event) => setChecked((current) => event.target.checked ? [...new Set([...current, brand.id])] : current.filter((id) => id !== brand.id))} className="absolute start-3 top-4 z-10 size-4 accent-primary" />}
+            {!reorderMode && onBulkUpdate && <input type="checkbox" aria-label={(isArabic ? "تحديد " : "Select ") + brand.name} checked={checkedIds.includes(brand.id)} onChange={(event) => setChecked((current) => event.target.checked ? [...new Set([...current, brand.id])] : current.filter((id) => id !== brand.id))} className="col-start-1 row-start-1 m-3 size-4 accent-primary" />}
             <button
               type="button"
               onClick={() => onSelect(brand)}
               aria-pressed={selected}
-              className={`flex w-full flex-col items-start gap-2 rounded-xl p-3 ${!reorderMode && onBulkUpdate ? "ps-10" : ""} text-start focus-visible:outline-2 focus-visible:outline-primary ${listView ? "min-h-24 pe-14" : "min-h-[140px] justify-between " + (reorderMode ? "" : "pe-14")}`}
+              className={`flex min-w-0 w-full flex-col items-start gap-2 rounded-xl p-2 text-start focus-visible:outline-2 focus-visible:outline-primary ${reorderMode ? "col-span-3 row-start-1 min-h-[140px]" : listView ? "col-span-3 row-start-2 min-h-20" : "col-span-3 row-start-2 min-h-[140px] justify-between"}`}
             >
-              <span className="flex w-full min-w-0 items-center gap-3">
+              <span className={"flex w-full min-w-0 gap-2 " + (listView ? "items-center" : "flex-col items-start")}>
                 <BrandMark brand={brand} className="size-11 shrink-0" />
-                <span className="min-w-0 flex-1">
+                <span className="w-full min-w-0 flex-1">
                   <span className="flex min-w-0 flex-wrap items-center gap-1.5">
-                    <span className="max-w-full break-words text-sm font-semibold text-foreground">
+                    <span className="max-w-full min-w-0 break-all text-sm font-semibold text-foreground">
                       {brand.name}
                     </span>
                     {brand.featured && (
-                      <span className="shrink-0 rounded-full bg-violet-500/10 px-2 py-0.5 text-[10px] font-semibold text-violet-700 dark:text-violet-300">
+                      <span className="rounded-full bg-violet-500/10 px-2 py-0.5 text-xs font-semibold text-violet-700 dark:text-violet-300">
                         {t("Featured")}
                       </span>
                     )}
                   </span>
-                  <span className="mt-1 block truncate text-xs text-muted-foreground">
+                  <span className="mt-1 block max-w-full truncate text-xs text-muted-foreground">
                     /{brand.slug}
                   </span>
                 </span>
@@ -140,14 +140,14 @@ export default function BrandList({
                 onClick={() => onAddProduct(brand)}
                 aria-label={t("Add product to") + " " + brand.name}
                 title={t("Add product to") + " " + brand.name}
-                className="mb-2 ms-3 flex min-h-11 max-w-[calc(100%-1.5rem)] items-center gap-1.5 rounded-lg border border-primary/30 px-3 text-xs font-semibold text-primary transition hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-primary"
+                className="col-span-3 row-start-3 flex min-h-11 justify-self-start items-center gap-1.5 rounded-lg border border-primary/30 px-3 text-xs font-semibold text-primary transition hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-primary"
               >
                 <Plus className="size-3" />
                 {t("Product")}
               </button>
             )}
 
-            <div className={reorderMode ? "px-2 pb-2" : "absolute end-2 top-2"}>
+            <div className={reorderMode ? "col-span-3 row-start-2 px-2 pb-2" : "col-start-3 row-start-1 justify-self-end"}>
               {reorderMode ? (
                 <div className="flex justify-end gap-1">
                   {onDropBrand && <span draggable onDragStart={(event) => { event.dataTransfer.setData("text/plain", brand.id); event.dataTransfer.effectAllowed = "move"; }} className="me-auto flex cursor-grab items-center px-2 text-xs text-muted-foreground" title={isArabic ? "اسحب لإعادة الترتيب" : "Drag to reorder"} aria-hidden="true">⋮⋮</span>}
