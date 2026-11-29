@@ -781,7 +781,7 @@ export default function BrandsPage() {
           <div>
             <div className="text-sm font-bold text-indigo-800">{t("Reorder Brands")}</div>
             <div className="mt-0.5 text-xs leading-4 text-indigo-600">
-              {t("Use Up and Down controls on any screen size. Save Order normalizes positions.")}
+              {t("Use Up and Down controls on any screen size. Save Order normalizes positions.")} {lang === "ar" ? "أو اسحب المقبض لترتيب العلامات." : "Or drag the handle to reorder."}
             </div>
           </div>
         </div>
@@ -795,13 +795,14 @@ export default function BrandsPage() {
           {listBrands.length ? (
             <BrandList
               brands={listBrands}
+              filterKey={JSON.stringify([query, statusFilter, homepageFilter, sortMode, reorderMode])}
               selectedId={selected?.id || ""}
               getProductCount={(brand) => productIndex.get(brand.id)?.count ?? 0}
               reorderMode={reorderMode}
               onSelect={(brand) => {
                 setSelectedId(brand.id);
                 setProductMenuId(null);
-                if (typeof window !== "undefined" && window.innerWidth < 1024) {
+                if (typeof window !== "undefined" && !reorderMode) {
                   window.requestAnimationFrame(() => {
                     document.getElementById("brand-details")?.scrollIntoView({
                       behavior: "smooth",
@@ -1039,6 +1040,8 @@ export default function BrandsPage() {
                           {product.image ? (
                             <img
                               src={product.image}
+                              loading="lazy"
+                              decoding="async"
                               alt=""
                               className="h-full w-full object-contain p-1.5 xl:p-1"
                             />
