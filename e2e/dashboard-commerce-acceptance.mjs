@@ -186,6 +186,15 @@ try {
   const sendChat = (actor, customerId, sender, body) => actor.rpc("send_store_support_message", message(customerId, sender, body));
   const readChat = (actor, customerId) => actor.rpc("read_store_support_messages", { p_customer_id: customerId });
   data(await sendChat(customer, buyer.id, "customer", chatBody), "customer support message");
+  data(await customer.from("store_customer_profiles").upsert({ user_id: buyer.id, full_name: "Acceptance Support Customer", phone: "+96170123456" }, { onConflict: "user_id" }), "saved customer profile");
+  const customerDetails = await rpc(staff, "support_customer_profiles", { p_customer_ids: [buyer.id, otherBuyer.id] });
+  assert.equal(customerDetails.length, 1, "Only customers with support conversations are returned");
+  assert.equal(customerDetails[0].full_name, "Acceptance Support Customer");
+  assert.equal(customerDetails[0].phone, "+96170123456");
+  assert.equal(customerDetails[0].phone_verified, false);
+  for (const actor of [customer, anonymous, unverified]) {
+    assert.ok((await actor.rpc("support_customer_profiles", { p_customer_ids: [buyer.id] })).error, "Staff MFA required for profile lookup");
+  }
   const ownMessages = data(await readChat(customer, buyer.id), "read own messages");
   assert.equal(ownMessages.length, 1);
   assert.equal(ownMessages[0].body, chatBody);
@@ -527,6 +536,8 @@ try {
   await page.getByRole("navigation", { name: "Workspace navigation" }).getByRole("button", { name: "Messages", exact: true }).click({ timeout: 60000 });
   await page.waitForURL("**/dashboard/messages");
   await page.getByRole("button", { name: new RegExp(buyer.id.slice(0, 8)) }).click({ timeout: 60000 });
+  await page.getByTestId("support-customer-profile").getByText("+96170123456", { exact: true }).waitFor({ timeout: 15000 });
+  await page.getByTestId("support-customer-profile").getByText("Unverified", { exact: true }).waitFor({ timeout: 15000 });
   await page.getByTestId("support-message-input").fill(prefix + " browser reply");
   // Both browsers remain open: an incoming customer message must refresh the
   // staff thread AND inbox preview without a manual refresh or losing the draft.
