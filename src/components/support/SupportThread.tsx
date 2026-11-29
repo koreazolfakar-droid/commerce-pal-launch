@@ -26,6 +26,7 @@ function dayLabel(value: string, ar: boolean) {
 
 export function SupportThread({ customerId, viewerId, sender, ar, product, onClearProduct, onNavigate }: { customerId: string; viewerId: string; sender: SupportMessage["sender"]; ar: boolean; product?: SupportProductContext | null; onClearProduct?: () => void; onNavigate?: () => void }) {
   const [draft, setDraft] = useState("");
+  const [expandedMessages, setExpandedMessages] = useState<Set<string>>(() => new Set());
   const [pickedProduct, setPickedProduct] = useState<SupportProductContext | null>(null);
   const [picker, setPicker] = useState(false);
   const [purchasedOpen, setPurchasedOpen] = useState(false);
@@ -303,7 +304,7 @@ export function SupportThread({ customerId, viewerId, sender, ar, product, onCle
               <div className={"max-w-[86%] min-w-0 rounded-2xl px-2.5 py-1.5 text-[14px] leading-normal " + (mine ? "rounded-ee-md bg-primary text-primary-foreground" : "rounded-es-md border border-border/70 bg-card text-card-foreground")}>
                 {message.product_context && <div className="mb-2"><SupportProductCard product={message.product_context} ar={ar} onNavigate={onNavigate}/></div>}
                 <p dir="auto" className="whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{display.body}</p>
-                {display.folded && <details className="mt-1 text-[11px] opacity-90"><summary className="cursor-pointer">{ar ? "النص الكامل" : "Full message"}</summary><p dir="auto" className="mt-1 whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{message.body}</p></details>}
+                {display.folded && <details className="mt-1 text-[11px] opacity-90" onToggle={event => { const open = event.currentTarget.open; setExpandedMessages(current => { if (current.has(message.id) === open) return current; const next = new Set(current); if (open) next.add(message.id); else next.delete(message.id); return next; }); }}><summary className="cursor-pointer">{ar ? "النص الكامل" : "Full message"}</summary>{expandedMessages.has(message.id) && <p dir="auto" className="mt-1 whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{message.body}</p>}</details>}
                 {mediaMetadata.filter(meta=>meta.message_id===message.id).map(meta=><SupportMediaMessage key={meta.message_id} meta={meta} customerId={customerId} sender={sender} ar={ar}/>)}
                 <div className="flex items-center justify-end gap-1 text-[10px] opacity-80">
                   <time dateTime={message.created_at}>{new Date(message.created_at).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" })}</time>
