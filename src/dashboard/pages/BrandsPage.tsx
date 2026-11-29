@@ -28,7 +28,7 @@ import BrandList from "@/dashboard/components/brands/BrandList";
 import BrandMark from "@/dashboard/components/brands/BrandMark";
 import BrandPreview from "@/dashboard/components/brands/BrandPreview";
 import BrandToolbar from "@/dashboard/components/brands/BrandToolbar";
-import { BrandCatalogAlerts, BrandSalesPanel, BrandWorkspaceInsights, downloadBrandsCsv } from "@/dashboard/components/brands/BrandWorkspaceInsights";
+import { BrandCatalogAlerts, BrandImportDialog, BrandSalesPanel, BrandWorkspaceInsights, downloadBrandsCsv } from "@/dashboard/components/brands/BrandWorkspaceInsights";
 import {
   assignProductsToDashboardBrand,
   countProductsAssignedToValidBrands,
@@ -41,11 +41,13 @@ import {
   reorderDashboardBrands,
   updateDashboardBrand,
   updateDashboardBrandVisibility,
+  importDashboardBrands,
   type BrandBulkPatch,
   uploadDashboardBrandImage,
   type CatalogBrand,
 } from "@/dashboard/data/brands";
 import type { DashboardProduct } from "@/dashboard/data/catalog";
+import { moveBrand } from "@/dashboard/lib/brandWorkspace";
 
 type EditState = {
   mode: "create" | "edit";
@@ -121,6 +123,7 @@ export default function BrandsPage() {
   const [homepageFilter, setHomepageFilter] = useState("all");
   const [sortMode, setSortMode] = useState("order");
   const [editing, setEditing] = useState<EditState | null>(null);
+  const [importOpen, setImportOpen] = useState(false);
   const [assignmentOpen, setAssignmentOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<CatalogBrand | null>(null);
   const [deleteDestination, setDeleteDestination] = useState("unbranded");
@@ -362,6 +365,26 @@ export default function BrandsPage() {
     }
   };
 
+  const importBrands = async (rows: CatalogBrand[]) => {
+    if (mutationLock.current) return false;
+    mutationLock.current = true;
+    setBusy(true);
+    try {
+      const created = await importDashboardBrands(rows);
+      setBrands((current) => [...current, ...created.filter((brand) => !current.some((item) => item.id === brand.id))]);
+      if (created.length) setSelectedId(created[0].id);
+      if (created.length !== rows.length) { toast.error(lang === "ar" ? "تحقق من نتائج الاستيراد قبل المحاولة مرة أخرى" : "Check import results before retrying."); return false; }
+      toast.success(lang === "ar" ? "تم استيراد العلامات" : "Brands imported successfully");
+      return true;
+    } catch (cause) {
+      toast.error(cause instanceof Error ? cause.message : "Import failed.");
+      return false;
+    } finally {
+      mutationLock.current = false;
+      setBusy(false);
+    }
+  };
+
   const bulkUpdate = async (ids: string[], patch: BrandBulkPatch) => {
     if (mutationLock.current || !ids.length) return;
     mutationLock.current = true;
@@ -545,15 +568,7 @@ export default function BrandsPage() {
 
   const dropReorderItem = (sourceId: string, destinationId: string) => {
     if (mutationLock.current || sourceId === destinationId) return;
-    setReorderDraft((current) => {
-      const source = current.findIndex((brand) => brand.id === sourceId);
-      const destination = current.findIndex((brand) => brand.id === destinationId);
-      if (source < 0 || destination < 0) return current;
-      const next = [...current];
-      const [moved] = next.splice(source, 1);
-      next.splice(destination, 0, moved);
-      return next;
-    });
+    setReorderDraft((current) => moveBrand(current, sourceId, destinationId));
   };
 
   const saveReorder = async () => {
@@ -656,6 +671,8 @@ export default function BrandsPage() {
             onSave={saveBrand}
           />
         )}
+        <button type="button" onClick={() => setImportOpen(true)} className="mt-3 rounded-lg border border-border px-3 py-2 text-sm">{lang === "ar" ? "استيراد CSV" : "Import CSV"}</button>
+        {importOpen && <BrandImportDialog brands={brands} onClose={() => setImportOpen(false)} onImport={importBrands} />}
       </div>
     );
   }
@@ -752,7 +769,7 @@ export default function BrandsPage() {
 
       {!reorderMode && (
         <div className="mb-3 space-y-2">
-          <div className="flex justify-end"><button type="button" disabled={!filteredBrands.length} onClick={() => downloadBrandsCsv(filteredBrands, (brand) => productIndex.get(brand.id)?.count ?? 0)} className="flex min-h-10 items-center gap-2 rounded-lg border border-border bg-card px-3 text-xs font-medium text-foreground hover:bg-muted disabled:opacity-40"><Download className="size-4" />{lang === "ar" ? "تصدير النتائج CSV" : "Export results CSV"}</button></div>
+          <div className="flex flex-wrap justify-end gap-2"><button type="button" onClick={() => setImportOpen(true)} className="flex min-h-10 items-center gap-2 rounded-lg border border-border bg-card px-3 text-xs font-medium text-foreground hover:bg-muted"><Plus className="size-4" />{lang === "ar" ? "استيراد CSV" : "Import CSV"}</button><button type="button" disabled={!filteredBrands.length} onClick={() => downloadBrandsCsv(filteredBrands, (brand) => productIndex.get(brand.id)?.count ?? 0)} className="flex min-h-10 items-center gap-2 rounded-lg border border-border bg-card px-3 text-xs font-medium text-foreground hover:bg-muted disabled:opacity-40"><Download className="size-4" />{lang === "ar" ? "تصدير النتائج CSV" : "Export results CSV"}</button></div>
           <BrandCatalogAlerts brands={brands} counts={(brand) => productIndex.get(brand.id)?.count ?? 0} onSelect={(brand) => { setSelectedId(brand.id); setProductMenuId(null); window.requestAnimationFrame(() => document.getElementById("brand-details")?.scrollIntoView({ block: "start", behavior: "smooth" })); }} />
           <BrandSalesPanel onSelect={(id) => { const brand = brands.find((item) => item.id === id); if (!brand) { toast.error(lang === "ar" ? "العلامة غير موجودة في الكتالوج الحالي" : "Brand is not in the current catalog"); return; } setSelectedId(brand.id); setProductMenuId(null); window.requestAnimationFrame(() => document.getElementById("brand-details")?.scrollIntoView({ block: "start", behavior: "smooth" })); }} />
         </div>
@@ -1218,6 +1235,8 @@ export default function BrandsPage() {
           onSave={saveBrand}
         />
       )}
+
+      {importOpen && <BrandImportDialog brands={brands} onClose={() => setImportOpen(false)} onImport={importBrands} />}
 
       {assignmentOpen && selected && (
         <BrandAssignmentDialog
