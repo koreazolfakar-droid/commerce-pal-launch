@@ -219,6 +219,7 @@ const mediaPage = lazyPage(() => import("@/dashboard/pages/MediaLibraryPage"));
 const securityPage = lazyPage(() => import("@/dashboard/pages/SecurityPage"));
 const settingsPage = lazyPage(() => import("@/dashboard/pages/SettingsPage"));
 const workspacePage = lazyPage(() => import("@/dashboard/pages/WorkspacePage"));
+const supportMessagesPage = lazyPage(() => import("@/dashboard/pages/SupportMessagesPage"));
 const loginPage = lazyPage(() => import("@/dashboard/pages/LoginPage"));
 
 function staticRoute(
@@ -660,11 +661,11 @@ const routes: DashboardRouteDefinition[] = [
   staticRoute({
     id: "messages",
     path: "/dashboard/messages",
-    page: workspacePage,
+    page: supportMessagesPage,
     meta: {
       eyebrow: "Management / Inbox",
       title: "Messages",
-      description: "Keep customer conversations and internal requests moving.",
+      description: "Read and reply to private customer support conversations.",
     },
     navigation: {
       section: "Management",

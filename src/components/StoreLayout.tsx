@@ -1,4 +1,5 @@
 import { useEffect, type CSSProperties, type ReactNode } from "react";
+import { SupportChatLauncher } from "@/components/support/SupportChatLauncher";
 import { useQuery } from "@tanstack/react-query";
 import { cmsQueryOptions } from "@/lib/cmsQuery";
 import { brandPalette } from "@/lib/brandColor";
@@ -74,6 +75,7 @@ export function StoreLayout({ children }: { children: ReactNode }) {
       {onHomePage && <DeferredSiteFooter />}
       <BottomNav />
       <DeferredCartDrawer />
+      {!onCartPage && pathname !== "/checkout" && <SupportChatLauncher productPage={onProductPage} />}
     </div>
   );
 }
