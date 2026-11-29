@@ -1,3 +1,5 @@
+import { PageTitle } from "@/dashboard/components/layout/PageTitle";
+import { useLanguage } from "@/dashboard/i18n";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -34,6 +36,8 @@ function FeedbackCard({ item, onSaved }: { item: FeedbackRow; onSaved: () => Pro
 }
 
 export default function ProductFeedbackPage() {
+  const { lang } = useLanguage();
+  const ar = lang === "ar";
   const [filter,setFilter] = useState<FeedbackState | "all">("pending");
   const [page,setPage] = useState(0);
   const client = useQueryClient();
@@ -48,7 +52,11 @@ export default function ProductFeedbackPage() {
   });
   const rows=query.data ?? [];
   return <div className="space-y-4">
-    <div className="rounded-xl border border-border bg-card p-4"><h2 className="text-lg font-semibold">Reviews & Q&amp;A</h2><p className="text-sm text-muted-foreground">Publish genuine customer feedback, answer questions and review reports. Never hide a review solely because it is negative.</p></div>
+    <PageTitle
+      eyebrow={ar ? "إدارة المتجر" : "Store management"}
+      title={ar ? "المراجعات والأسئلة" : "Reviews & Q&A"}
+      description={ar ? "إدارة المراجعات الموثقة والأسئلة والبلاغات. لا تخفِ مراجعة لمجرد أنها سلبية." : "Publish genuine customer feedback, answer questions and review reports. Never hide a review solely because it is negative."}
+    />
     <div className="flex flex-wrap gap-2">{(["pending","published","hidden","all"] as const).map(state => <Button key={state} variant={filter === state ? "default" : "outline"} className="capitalize" onClick={() => {setFilter(state);setPage(0);}}>{state}</Button>)}</div>
     {query.isPending ? <p role="status">Loading feedback…</p> : query.isError ? <div className="space-y-2"><p role="alert">Feedback is unavailable. Verify the database integration and dashboard session.</p><Button variant="outline" onClick={() => void query.refetch()}>Retry</Button></div> : rows.length ? <div className="grid gap-4 xl:grid-cols-2">{rows.slice(0,PAGE).map(item => <FeedbackCard key={item.id+item.updated_at} item={item} onSaved={() => client.invalidateQueries({queryKey:["dashboard-product-feedback"]})} />)}</div> : <p className="rounded-xl border border-dashed p-6 text-sm text-muted-foreground">No feedback in this queue.</p>}
     <div className="flex justify-between"><Button variant="outline" disabled={!page} onClick={() => setPage(p => p-1)}>Previous</Button><Button variant="outline" disabled={rows.length <= PAGE} onClick={() => setPage(p => p+1)}>Next</Button></div>
