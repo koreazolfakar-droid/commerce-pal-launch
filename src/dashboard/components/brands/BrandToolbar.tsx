@@ -19,7 +19,7 @@ function Select({
       <select
         value={value}
         onChange={(event) => onChange(event.target.value)}
-        className="min-h-11 w-full appearance-none rounded-xl border border-border bg-card ps-3 pe-8 text-xs font-semibold text-foreground outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20"
+        className="min-h-11 w-full appearance-none rounded-xl border border-border bg-card ps-3 pe-8 text-sm font-medium text-foreground outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20"
       >
         {options.map((option) => (
           <option key={option.value} value={option.value}>
@@ -58,7 +58,7 @@ export default function BrandToolbar({
     Boolean(query.trim()) || status !== "all" || homepage !== "all" || sort !== "order";
   return (
     <div className="mb-3 rounded-2xl border border-border bg-card p-3 shadow-[0_8px_24px_rgba(33,47,82,.04)]">
-      <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-[minmax(220px,1fr)_150px_160px_170px_auto]">
+      <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,150px)_minmax(0,160px)_minmax(0,170px)_auto]">
         <label className="relative sm:col-span-2 xl:col-span-1">
           <span className="sr-only">{t("Search Brands")}</span>
           <Search className="absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -70,7 +70,7 @@ export default function BrandToolbar({
           />
         </label>
         <Select
-          label={t("Status")}
+          label="Status"
           value={status}
           onChange={onStatusChange}
           options={[
@@ -80,7 +80,7 @@ export default function BrandToolbar({
           ]}
         />
         <Select
-          label={t("Homepage")}
+          label="Homepage"
           value={homepage}
           onChange={onHomepageChange}
           options={[
@@ -90,7 +90,7 @@ export default function BrandToolbar({
           ]}
         />
         <Select
-          label={t("Sort")}
+          label="Sort"
           value={sort}
           onChange={onSortChange}
           options={[
@@ -104,7 +104,7 @@ export default function BrandToolbar({
           <button
             type="button"
             onClick={onReset}
-            className="flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-border bg-card px-3 text-xs font-bold text-foreground transition hover:bg-muted"
+            className="flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-border bg-card px-3 text-sm font-medium text-foreground transition hover:bg-muted"
           >
             <RotateCcw className="size-3.5" />
             {t("Reset")}
