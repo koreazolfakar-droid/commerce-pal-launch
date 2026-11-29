@@ -28,7 +28,7 @@ test("storefront support is private and dashboard messages resolve to a live inb
   assert.match(layout, /<SupportChatLauncher/);
   assert.match(launcher, /!user \?/);
   assert.match(route, /id: "messages",[\s\S]*?page: supportMessagesPage/);
-  assert.match(thread, /refetchInterval: page === 0 \? 5000 : false/);
+  assert.match(thread, /refetchInterval: \(query\) => page === 0 \?/);
   assert.doesNotMatch(thread, /dangerouslySetInnerHTML/);
 });
 
@@ -37,4 +37,17 @@ test("the operational support inbox is visible in the sales and customers sideba
   assert.doesNotMatch(capabilities, /"\/dashboard\/messages"/);
   assert.match(routes, /label: "Sales & customers",\s*items: \["Orders", "Customers", "Messages", "Sales"\]/);
   assert.doesNotMatch(sidebar, /"\/dashboard\/messages"/);
+});
+
+test("chat and inbox refresh without a full page reload and recover after reconnect", async () => {
+  const [api, thread, inbox] = await Promise.all([read("src/lib/supportChat.ts"), read("src/components/support/SupportThread.tsx"), read("src/dashboard/pages/SupportMessagesPage.tsx")]);
+  assert.match(api, /SUPPORT_THREAD_REFRESH_MS = 2000/);
+  assert.match(api, /SUPPORT_INBOX_REFRESH_MS = 3000/);
+  for (const source of [thread, inbox]) {
+    assert.match(source, /refetchIntervalInBackground: true/);
+    assert.match(source, /refetchOnWindowFocus: "always"/);
+    assert.match(source, /refetchOnReconnect: "always"/);
+    assert.match(source, /SUPPORT_ERROR_REFRESH_MS/);
+    assert.doesNotMatch(source, /location\.reload/);
+  }
 });

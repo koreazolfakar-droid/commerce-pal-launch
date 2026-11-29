@@ -4,7 +4,7 @@ import { MessageCircle } from "lucide-react";
 import { useLanguage } from "@/dashboard/i18n";
 import { useCustomerAuth } from "@/components/customer-auth/CustomerAuthProvider";
 import { SupportThread } from "@/components/support/SupportThread";
-import { loadSupportInbox } from "@/lib/supportChat";
+import { loadSupportInbox, SUPPORT_INBOX_REFRESH_MS, SUPPORT_ERROR_REFRESH_MS } from "@/lib/supportChat";
 
 export default function SupportMessagesPage() {
   const { lang } = useLanguage();
@@ -14,13 +14,15 @@ export default function SupportMessagesPage() {
   const [page, setPage] = useState(0);
   const [selected, setSelected] = useState("");
   const [search, setSearch] = useState("");
-  const { data, isPending, isError, refetch } = useQuery({
+  const { data, isPending, isError, fetchStatus, refetch } = useQuery({
     queryKey: ["support-inbox", viewerId, page], queryFn: () => loadSupportInbox(page),
-    enabled: Boolean(viewerId), refetchInterval: 10000, gcTime: 0, retry: false,
+    enabled: Boolean(viewerId),
+    refetchInterval: (query) => query.state.status === "error" ? SUPPORT_ERROR_REFRESH_MS : SUPPORT_INBOX_REFRESH_MS,
+    refetchIntervalInBackground: true, refetchOnWindowFocus: "always", refetchOnReconnect: "always", gcTime: 0, retry: false,
   });
   const conversations = (data?.conversations ?? []).filter((row) => (row.body + " " + row.customer_id).toLowerCase().includes(search.trim().toLowerCase()));
   return <div className="min-w-0 space-y-4">
-    <header className="flex flex-wrap items-center justify-between gap-3"><div><h1 className="text-2xl font-semibold">{ar ? "محادثات الدعم" : "Support inbox"}</h1><p className="text-sm text-muted-foreground">{ar ? "استقبل رسائل الزبائن وردّ عليها من هنا." : "Read customer messages and reply here."}</p></div><button type="button" onClick={() => void refetch()} className="min-h-11 rounded-lg border border-border px-4 text-sm">{ar ? "تحديث" : "Refresh"}</button></header>
+    <header className="flex flex-wrap items-center justify-between gap-3"><div><h1 className="text-2xl font-semibold">{ar ? "محادثات الدعم" : "Support inbox"}</h1><p className="text-sm text-muted-foreground">{ar ? "استقبل رسائل الزبائن وردّ عليها من هنا." : "Read customer messages and reply here."}</p></div><div className="flex flex-wrap items-center gap-3"><span role="status" data-testid="support-inbox-sync" className="flex items-center gap-2 text-xs text-muted-foreground"><span aria-hidden="true" className={"size-2 rounded-full " + (isError || fetchStatus === "paused" ? "bg-amber-500" : "bg-emerald-500")} />{fetchStatus === "paused" ? (ar ? "غير متصل" : "Offline") : isError ? (ar ? "إعادة الاتصال…" : "Reconnecting…") : isPending ? (ar ? "جارٍ الاتصال…" : "Connecting…") : (ar ? "تحديث تلقائي" : "Auto refresh")}</span><button type="button" onClick={() => void refetch()} className="min-h-11 rounded-lg border border-border px-4 text-sm">{ar ? "تحديث" : "Refresh"}</button></div></header>
     <div className="grid min-w-0 gap-3 lg:grid-cols-[minmax(250px,320px)_minmax(0,1fr)]">
       <aside className={"min-w-0 rounded-xl border border-border bg-card p-3 " + (selected ? "hidden lg:block" : "")}>
         <input aria-label={ar ? "بحث في الصفحة" : "Search this page"} value={search} onChange={(e) => setSearch(e.target.value)} placeholder={ar ? "بحث في الرسائل…" : "Search messages on this page…"} className="mb-3 min-h-11 w-full rounded-lg border border-input bg-background px-3 text-sm" />

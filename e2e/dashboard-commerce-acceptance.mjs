@@ -528,6 +528,13 @@ try {
   await page.waitForURL("**/dashboard/messages");
   await page.getByRole("button", { name: new RegExp(buyer.id.slice(0, 8)) }).click({ timeout: 60000 });
   await page.getByTestId("support-message-input").fill(prefix + " browser reply");
+  // Both browsers remain open: an incoming customer message must refresh the
+  // staff thread AND inbox preview without a manual refresh or losing the draft.
+  await chatPage.getByTestId("support-message-input").fill(prefix + " automatic update");
+  await chatPage.getByTestId("support-message-send").click();
+  await page.getByRole("log").getByText(prefix + " automatic update", { exact: true }).waitFor({ timeout: 15000 });
+  await page.getByRole("button", { name: new RegExp(buyer.id.slice(0, 8)) }).getByText(prefix + " automatic update", { exact: true }).waitFor({ timeout: 15000 });
+  assert.equal(await page.getByTestId("support-message-input").inputValue(), prefix + " browser reply");
   await page.getByTestId("support-message-send").click();
   await chatPage.getByText(prefix + " browser reply", { exact: true }).waitFor({ timeout: 20000 });
   await chatContext.close();
