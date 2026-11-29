@@ -646,8 +646,37 @@ try {
   assert.ok(typedBrowserInquiry.body.includes(boughtOrder.public_order_number));
   assert.equal(typedBrowserInquiry.product_context.product_id, productId);
   assert.equal(typedBrowserInquiry.product_context.variant_id, variantId);
+  const lifecycle = (actor, action = "read", closureId = null, rating = null, customerId = buyer.id) => actor.rpc("support_conversation_lifecycle", { p_customer_id: customerId, p_action: action, p_closure_id: closureId, p_rating: rating });
+  assert.ok((await lifecycle(secondCustomer)).error, "cross-account state read rejected");
+  assert.ok((await lifecycle(customer, "block")).error, "customer cannot block");
+  assert.ok((await lifecycle(unverified, "block")).error, "unverified staff cannot block");
+  await dialog.getByTestId("support-end-chat").click({ timeout: 15000 });
+  await dialog.getByTestId("support-confirm-action").click();
+  await dialog.getByTestId("support-post-chat-rating").waitFor({ timeout: 15000 });
+  const closed = data(await lifecycle(customer), "read closed support conversation");
+  assert.equal(closed.closed_by, "customer");
+  assert.ok(closed.closure_id);
+  assert.match((await sendChat(customer, buyer.id, "customer", "closed chat attempt")).error?.message ?? "", /Support conversation closed/);
+  assert.ok((await lifecycle(staff, "rate", closed.closure_id, 5)).error, "staff cannot rate for customer");
+  await dialog.getByRole("button", {name: "5 out of 5", exact: true}).click();
+  await dialog.getByRole("button", {name: "Submit rating", exact: true}).click();
+  await eventually(async () => data(await lifecycle(customer), "read rating"), value => value.rating === 5, "customer rating");
+  assert.ok((await lifecycle(customer, "rate", closed.closure_id, 1)).error, "rating cannot be overwritten");
+  await dialog.getByTestId("support-reopen-chat").click();
+  await dialog.getByTestId("support-message-input").waitFor({ timeout: 15000 });
+  await page.getByTestId("support-block-toggle").click({ timeout: 15000 });
+  await page.getByTestId("support-confirm-action").click();
+  await dialog.getByTestId("support-conversation-blocked").waitFor({ timeout: 15000 });
+  assert.match((await sendChat(customer, buyer.id, "customer", "blocked chat attempt")).error?.message ?? "", /Support conversation blocked/);
+  assert.match((await sendProduct(customer)).error?.message ?? "", /Support conversation blocked/);
+  assert.ok((await lifecycle(customer, "unblock")).error, "customer cannot remove block");
+  assert.ok(data(await readChat(customer, buyer.id), "blocked customer retains history").length > 0);
+  await page.getByTestId("support-block-toggle").click({ timeout: 15000 });
+  await page.getByTestId("support-confirm-action").click();
+  await dialog.getByTestId("support-message-input").waitFor({ timeout: 15000 });
+  assert.equal(data(await lifecycle(customer), "read unblocked state").blocked, false);
   await chatContext.close();
-  checked("mobile storefront and staff dashboard exchange real chat messages with automatic refresh");
+  checked("mobile storefront and staff dashboard exchange real chat messages with automatic refresh, closure, rating and chat-only moderation");
 
   await page.goto(`http://localhost:5173/dashboard/orders/${orderId}`);
   await page
