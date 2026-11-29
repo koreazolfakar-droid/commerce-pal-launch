@@ -47,9 +47,15 @@ test("storefront cards prefer thumbnails while original product media stays avai
   assert.match(rust, /store_product_images\(url,thumbnail_url,alt_text,is_primary,sort_order\)/);
   assert.match(rust, /thumbnail_url: Option<String>/);
 
-  for (const source of [productCard, compactCard, deal]) {
+  for (const source of [productCard, compactCard]) {
     assert.match(source, /image\?\.thumbnailUrl \?\? image\?\.url/);
   }
+  // Deals now reuse the same thumbnail-aware card, including original-image fallback.
+  assert.match(deal, /import \{ CompactProductCard \} from "@\/components\/CompactProductCard"/);
+  assert.match(deal, /<CompactProductCard key=\{product\.node\.id\} product=\{product\} listItem market\s*\/>/);
+  const marketCard = compactCard.slice(compactCard.indexOf("if (market)"));
+  assert.match(marketCard, /url=\{image\?\.thumbnailUrl \?\? image\?\.url\}/);
+  assert.match(marketCard, /fallbackUrl=\{image\?\.url\}/);
   assert.match(recent, /thumbnailUrl \?\? product\.node\.images\.edges\[0\]\.node\.url/);
   assert.match(search, /image\?\.thumbnailUrl \?\? image\?\.url/);
 });

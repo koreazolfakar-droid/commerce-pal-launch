@@ -420,10 +420,12 @@ function ManualProductPicker({
   products,
   selectedIds,
   onChange,
+  dealsOnly = false,
 }: {
   products: DashboardProduct[];
   selectedIds: string[];
   onChange: (ids: string[]) => void;
+  dealsOnly?: boolean;
 }) {
   const { t } = useLanguage();
   const [query, setQuery] = useState("");
@@ -433,11 +435,13 @@ function ManualProductPicker({
     .map((id) => byId.get(id))
     .filter((product): product is DashboardProduct => Boolean(product));
   const normalizedQuery = query.trim().toLowerCase();
+  const discounted = (product: DashboardProduct) => product.compareAt !== null && product.compareAt > product.price && product.price > 0;
   const available =
     ids.length >= 10
       ? []
       : products
           .filter((product) => product.status === "Active" && !ids.includes(product.id))
+          .filter((product) => !dealsOnly || discounted(product))
           .filter((product) => {
             if (!normalizedQuery) return true;
             return [product.name, product.brand, product.category, product.sku]
@@ -503,6 +507,7 @@ function ManualProductPicker({
                 <div className="truncate text-[11px] font-bold text-slate-700">{product.name}</div>
                 <div className="truncate text-[9px] text-slate-400">
                   {[product.brand, product.category].filter(Boolean).join(" · ")}
+                  {dealsOnly && (discounted(product) ? ` · ${product.price} / ${product.compareAt}` : ` · ${t("Not discounted")}`)}
                 </div>
               </div>
               <button
@@ -604,7 +609,7 @@ function Editor({
   section: HomepageSection;
   update: (patch: Partial<HomepageSection>) => void;
 }) {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const set = (key: keyof HomepageSection, value: unknown) => update({ [key]: value });
   const settings = section.settings;
   const setSetting = (key: string, value: unknown) =>
@@ -817,6 +822,58 @@ function Editor({
           </div>
         </div>
       )}
+      {section.sectionId === "featured_products" && (
+        <section id="dashboard-deals-manager" className="space-y-4 rounded-2xl border border-border bg-card p-5">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <h2 className="text-base font-semibold text-foreground">{lang === "ar" ? "إدارة عروض اليوم" : "Today's deals manager"}</h2>
+              <p className="mt-1 text-xs text-muted-foreground">
+                {lang === "ar" ? "اختر حتى 10 منتجات ورتّبها. الأسعار تُدار من صفحة المنتج." : "Choose and order up to 10 products. Actual prices are managed in the product editor."}
+              </p>
+            </div>
+            <label className="flex shrink-0 items-center gap-2 text-xs text-foreground">
+              <input type="checkbox" checked={settings.dealsEnabled !== false} onChange={(e) => setSetting("dealsEnabled", e.target.checked)} />
+              {lang === "ar" ? "إظهار" : "Show"}
+            </label>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="grid gap-1 text-xs font-medium text-foreground">
+              {lang === "ar" ? "اختيار المنتجات" : "Product selection"}
+              <select className="h-11 rounded-lg border border-border bg-background px-3" value={settings.dealsSource === "manual" ? "manual" : "automatic"} onChange={(e) => setSetting("dealsSource", e.target.value)}>
+                <option value="automatic">{lang === "ar" ? "تلقائي — المنتجات المخفّضة" : "Automatic — discounted products"}</option>
+                <option value="manual">{lang === "ar" ? "يدوي — اختيار وترتيب المنتجات" : "Manual — choose and order products"}</option>
+              </select>
+            </label>
+            <label className="grid gap-1 text-xs font-medium text-foreground">
+              {lang === "ar" ? "شكل العرض" : "Layout"}
+              <select className="h-11 rounded-lg border border-border bg-background px-3" value={settings.dealsLayout === "carousel" ? "carousel" : "grid"} onChange={(e) => setSetting("dealsLayout", e.target.value)}>
+                <option value="grid">{lang === "ar" ? "شبكة مدمجة" : "Compact grid"}</option>
+                <option value="carousel">{lang === "ar" ? "تمرير أفقي" : "Carousel"}</option>
+              </select>
+            </label>
+            {(["dealsStartDate", "dealsEndDate"] as const).map((key) => (
+              <label key={key} className="grid gap-1 text-xs font-medium text-foreground">
+                {key === "dealsStartDate" ? (lang === "ar" ? "بداية ظهور القسم (UTC)" : "Section starts (UTC)") : (lang === "ar" ? "آخر يوم للظهور (UTC)" : "Last visible day (UTC)")}
+                <input type="date" className="h-11 rounded-lg border border-border bg-background px-3" value={String(settings[key] ?? "")} onChange={(e) => setSetting(key, e.target.value)} />
+              </label>
+            ))}
+          </div>
+          <p className="text-xs text-muted-foreground">
+            {lang === "ar" ? "الجدولة تتحكم بظهور القسم فقط، ولا تغيّر سعر المنتج. المنتجات غير المخفّضة أو غير المتوفرة تُخفى تلقائياً." : "Scheduling controls section visibility only; it does not change prices. Non-discounted or unavailable items are automatically hidden."}
+          </p>
+          {settings.dealsSource === "manual" && (productsReady ? (
+            <ManualProductPicker
+              products={products}
+              selectedIds={Array.isArray(settings.dealsProductIds) ? settings.dealsProductIds.filter((id): id is string => typeof id === "string") : []}
+              onChange={(ids) => setSetting("dealsProductIds", ids)}
+              dealsOnly
+            />
+          ) : (
+            <p role="status" className="text-xs text-muted-foreground">{lang === "ar" ? "جارٍ تحميل المنتجات…" : "Loading products…"}</p>
+          ))}
+        </section>
+      )}
+
       {["product-carousel", "featured-products"].includes(section.type) && (
         <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_8px_24px_rgba(33,47,82,.04)]">
           <div className="mb-1 text-[13px] font-bold text-[#14203a]">{t("Products and order")}</div>
@@ -1376,7 +1433,7 @@ export default function HomepageBuilderPage() {
   const needsManualProducts =
     Boolean(selected) &&
     ["product-carousel", "featured-products"].includes(selected.type) &&
-    selectedProductSource === "manual";
+    (selectedProductSource === "manual" || (selected.sectionId === "featured_products" && selected.settings.dealsSource === "manual"));
 
   useEffect(() => {
     if (!needsManualProducts || productsReady) return;
@@ -1677,6 +1734,21 @@ export default function HomepageBuilderPage() {
           >
             {saving ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />}{" "}
             {t("Publish all")}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              const featured = sections.find((item) => item.sectionId === "featured_products");
+              if (!featured) {
+                toast.error(lang === "ar" ? "قسم المنتجات المميزة غير موجود." : "Featured products section is missing.");
+                return;
+              }
+              setSelectedId(featured.id);
+              requestAnimationFrame(() => document.getElementById("dashboard-deals-manager")?.scrollIntoView({ block: "start", behavior: "smooth" }));
+            }}
+            className="dashboard-button"
+          >
+            <Zap className="size-4" /> {lang === "ar" ? "إدارة العروض" : "Deals manager"}
           </button>
           <button
             onClick={() => setShowAdd(true)}
