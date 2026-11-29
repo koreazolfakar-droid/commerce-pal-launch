@@ -1,0 +1,45 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import test from "node:test";
+
+const sql = await readFile(new URL("../docs/support-chat-key-rotation-candidate.sql", import.meta.url), "utf8");
+
+test("rotation retains old secrets, provisions new random keys and blocks legacy media deployments", () => {
+  assert.match(sql, /to_regclass\('private\.store_support_media'\) is not null/);
+  assert.match(sql, /vault\.create_secret\(encode\(extensions\.gen_random_bytes\(32\)/);
+  assert.match(sql, /where singleton for update/);
+  assert.doesNotMatch(sql, /(?:delete from|update|truncate)\s+vault\.secrets/i);
+  assert.match(sql, /alter column key_version drop default/);
+  assert.match(sql, /do \$\$ begin perform private\.rotate_store_support_key\(\); end; \$\$/);
+});
+
+test("message and product writers select and persist the same explicit key version", () => {
+  assert.equal((sql.match(/active_version := private\.store_support_active_key_version\(\)/g) || []).length, 2);
+  assert.equal((sql.match(/encryption_key := private\.store_support_key\(active_version\)/g) || []).length, 2);
+  assert.match(sql, /sender, body_ciphertext, key_version\)/);
+  assert.match(sql, /sender, body_ciphertext, context_ciphertext, key_version\)/);
+  assert.equal((sql.match(/disable-mdc=0'\), active_version\);/g) || []).length, 2);
+  assert.match(sql, /pgp_sym_encrypt\(snapshot::text, encryption_key/);
+  assert.match(sql, /auth\.uid\(\) is distinct from p_customer_id/);
+  assert.match(sql, /p_sender = 'support' and not private\.is_dashboard_staff\(\)/);
+});
+
+test("all history, inbox and product reads use the stored key version", () => {
+  assert.match(sql, /pgp_sym_decrypt\(m\.body_ciphertext, private\.store_support_key\(m\.key_version\)\)/);
+  assert.match(sql, /pgp_sym_decrypt\(latest\.body_ciphertext, private\.store_support_key\(latest\.key_version\)\)/);
+  assert.match(sql, /pgp_sym_decrypt\(m\.context_ciphertext, private\.store_support_key\(m\.key_version\)\)/);
+  assert.match(sql, /s\.body_ciphertext, s\.key_version, s\.created_at/);
+  assert.match(sql, /m\.body_ciphertext, m\.key_version, m\.created_at/);
+});
+
+test("key helpers and maintenance are private; legacy rekey is bounded and atomic", () => {
+  for (const signature of ["store_support_key(integer)", "store_support_active_key_version()", "rotate_store_support_key()", "rekey_store_support_messages(integer)"]) {
+    assert.ok(sql.includes("revoke all on function private." + signature + " from public, anon, authenticated, service_role"));
+  }
+  assert.doesNotMatch(sql, /create (?:or replace )?function public\./i);
+  assert.match(sql, /p_limit not between 1 and 500/);
+  assert.match(sql, /where key_version < target_version/);
+  assert.match(sql, /for update skip locked/);
+  assert.match(sql, /key_version = target_version/);
+  assert.match(sql, /get diagnostics changed = row_count/);
+});
