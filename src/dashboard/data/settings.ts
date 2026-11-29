@@ -5,11 +5,13 @@ import type { Tables } from "@/integrations/supabase/types";
 import { getDashboardRole } from "@/dashboard/data/catalog";
 import { convertProductImageToWebp } from "@/dashboard/lib/imageProcessing";
 import { STORE_CONFIG } from "@/lib/storeConfig";
+import { normalizeBrandColor } from "@/lib/brandColor";
 
 type SettingRow = Tables<"cms_site_settings">;
 
 export type DashboardSiteSettings = {
   siteName: string;
+  brandColor: string;
   logoUrl: string;
   taglineEn: string;
   taglineAr: string;
@@ -37,6 +39,7 @@ type SettingDefinition = {
 };
 
 const DEFINITIONS: SettingDefinition[] = [
+  { field: "brandColor", key: "brand_color", group: "branding", type: "text", label: "Brand color" },
   { field: "siteName", key: "site_name", group: "branding", type: "text", label: "Store name" },
   { field: "logoUrl", key: "logo_url", group: "branding", type: "url", label: "Logo URL" },
   {
@@ -109,6 +112,7 @@ async function requireDashboardStaff() {
 function fallbackSettings(): DashboardSiteSettings {
   return {
     siteName: STORE_CONFIG.name,
+    brandColor: "",
     logoUrl: "",
     taglineEn: "",
     taglineAr: "",
@@ -174,6 +178,7 @@ export async function loadDashboardSiteSettings(): Promise<DashboardSiteSettings
     if (stored !== undefined) next[definition.field] = stored;
   }
 
+  next.brandColor = normalizeBrandColor(next.brandColor) ?? "";
   return next;
 }
 
@@ -196,7 +201,13 @@ export async function saveDashboardSiteSettings(
     throw new Error("Delivery fee must be between 0 and 10000.");
   }
 
+  const brandColor = normalizeBrandColor(input.brandColor);
+  if (input.brandColor.trim() && !brandColor) {
+    throw new Error("Brand color must be a six-digit hexadecimal color.");
+  }
+
   const normalized: DashboardSiteSettings = {
+    brandColor: brandColor ?? "",
     siteName,
     logoUrl: validateOptionalHttpUrl(input.logoUrl, "Logo URL"),
     taglineEn: input.taglineEn.trim().slice(0, 180),

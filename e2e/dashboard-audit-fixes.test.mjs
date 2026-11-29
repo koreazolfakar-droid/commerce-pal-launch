@@ -587,7 +587,9 @@ test("media deletion is blocked for nested and URL-encoded references in Postgre
 });
 
 test("saved empty settings remain empty while missing settings keep their defaults", async () => {
+  const { normalizeBrandColor } = await moduleFrom("../src/lib/brandColor.ts");
   const settings = await moduleFrom("../src/dashboard/data/settings.ts", {
+    normalizeBrandColor,
     STORE_CONFIG: {
       name: "Space Call",
       whatsappNumber: "111",
@@ -608,6 +610,7 @@ test("saved empty settings remain empty while missing settings keep their defaul
   const result = await settings.loadDashboardSiteSettings();
   assert.equal(result.whatsappNumber, "");
   assert.equal(result.instagramUrl, "https://example.com/default");
+  assert.equal(result.brandColor, "");
 });
 
 test("navigation guard cancels programmatic departure, permits consent, and restores history methods", async () => {

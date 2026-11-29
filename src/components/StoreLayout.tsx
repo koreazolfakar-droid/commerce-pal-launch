@@ -1,4 +1,7 @@
-import { type CSSProperties, type ReactNode } from "react";
+import { useEffect, type CSSProperties, type ReactNode } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { cmsQueryOptions } from "@/lib/cmsQuery";
+import { brandPalette } from "@/lib/brandColor";
 import { useRouterState } from "@tanstack/react-router";
 
 import { BottomNav, MOBILE_NAV_HEIGHT } from "@/components/BottomNav";
@@ -10,9 +13,29 @@ import { DeferredSiteFooter } from "@/components/DeferredSiteFooter";
 import "../dark-black.css";
 import "../ui-overhaul.css";
 import "../design-consistency.css";
+import "../store-brand.css";
 
 /** Shared store chrome: desktop header, mobile app bar, footer and bottom nav. */
 export function StoreLayout({ children }: { children: ReactNode }) {
+  const { data: cms } = useQuery(cmsQueryOptions());
+  const brandColor = cms?.settings["brand_color"];
+  useEffect(() => {
+    const palette = brandPalette(brandColor);
+    if (!palette) return;
+    const root = document.documentElement;
+    root.dataset.storeBrand = "custom";
+    root.style.setProperty("--store-brand-light", palette.light);
+    root.style.setProperty("--store-brand-dark", palette.dark);
+    root.style.setProperty("--store-brand-light-text", palette.lightText);
+    root.style.setProperty("--store-brand-dark-text", palette.darkText);
+    return () => {
+      delete root.dataset.storeBrand;
+      for (const key of ["light", "dark", "light-text", "dark-text"]) {
+        root.style.removeProperty(`--store-brand-${key}`);
+      }
+    };
+  }, [brandColor]);
+
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const onHomePage = pathname === "/";
   const onCartPage = pathname === "/cart";

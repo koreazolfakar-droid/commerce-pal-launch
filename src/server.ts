@@ -278,6 +278,9 @@ function withDashboardNoStore(request: Request, response: Response): Response {
   headers.set("CDN-Cache-Control", "no-store");
   headers.set("Surrogate-Control", "no-store");
   headers.set("Pragma", "no-cache");
+  // Apply an independent CSP policy so the SSR nonce and existing directives remain intact.
+  headers.append("Content-Security-Policy", "frame-ancestors 'none'");
+  headers.set("X-Frame-Options", "DENY");
   return new Response(response.body, {
     status: response.status,
     statusText: response.statusText,

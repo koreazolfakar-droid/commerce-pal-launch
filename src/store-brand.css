@@ -1,0 +1,20 @@
+/* Override branding only. Status colors, product images and neutral surfaces stay unchanged. */
+html[data-store-brand="custom"] {
+  --primary: var(--store-brand-light);
+  --primary-foreground: var(--store-brand-light-text);
+  --ring: var(--primary);
+  --accent: color-mix(in srgb, var(--primary) 8%, var(--background));
+  --accent-foreground: var(--primary);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-ring: var(--ring);
+  --sidebar-accent: var(--accent);
+  --sidebar-accent-foreground: var(--accent-foreground);
+  --chart-1: var(--primary);
+}
+
+html.dark[data-store-brand="custom"] {
+  --primary: var(--store-brand-dark);
+  --primary-foreground: var(--store-brand-dark-text);
+  --accent: color-mix(in srgb, var(--primary) 12%, var(--background));
+}

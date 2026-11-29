@@ -95,3 +95,23 @@ test("mobile purchase actions sit side by side and keep normal navigation", asyn
     expect(addBox!.height).toBeGreaterThanOrEqual(44);
   }
 });
+
+
+test("product confirms the exact cart variant and keeps feedback after reload", async ({ page }) => {
+  await addFixtureProduct(page);
+  const actions = page.getByTestId("product-purchase-actions");
+  const confirmation = page.getByTestId("product-in-cart");
+  await expect(confirmation).toContainText("Added to cart (1)");
+  await expect(actions.getByRole("button", { name: "Add more", exact: true })).toBeVisible();
+  await actions.getByRole("button", { name: "Add more", exact: true }).click();
+  await expect(confirmation).toContainText("Added to cart (2)");
+  await expectCartCount(page, 2);
+  await page.reload();
+  await expect(confirmation).toContainText("Added to cart (2)");
+  await page.getByRole("button", { name: "Storage: 512GB", exact: true }).click();
+  await expect(confirmation).toHaveCount(0);
+  await expect(actions.getByRole("button", { name: "Add to cart", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Storage: 256GB", exact: true }).click();
+  await expect(confirmation).toContainText("Added to cart (2)");
+  await expect(confirmation.getByRole("link", { name: "View cart" })).toHaveAttribute("href", "/cart");
+});
