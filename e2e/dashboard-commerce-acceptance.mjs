@@ -1183,6 +1183,17 @@ try {
     const [{ retained }] = await sql`select count(*)::int as retained from vault.secrets where name in ('space_call_support_chat_v1','space_call_support_chat_v2','space_call_support_chat_v3')`;
     assert.equal(retained, 3);
     checked("real local PostgreSQL + Vault: v1/v2/v3 message and product encryption, private ACLs, history preservation, and bounded rekey");
+
+    await sql.unsafe(readFileSync(join(root, "docs/support-chat-service-role-hardening.sql"), "utf8")).simple();
+    const directAccess = await sql`select r.rolname, has_table_privilege(r.rolname, 'public.store_support_messages', 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER') as allowed from pg_roles r where r.rolname in ('anon','authenticated','service_role')`;
+    assert.equal(directAccess.length, 3);
+    assert.ok(directAccess.every(role => !role.allowed));
+    assert.ok((await admin.from("store_support_messages").select("body_ciphertext")).error, "service role cannot export encrypted messages directly");
+    assert.deepEqual(await readRotation(), expected, "Authorized RPC remains readable after service role restriction");
+    data(await sendChat(staff, rotateBuyer.id, "support", prefix + " restricted service role"), "staff reply through existing RPC");
+    assert.ok((await readRotation()).some(m => m.body === prefix + " restricted service role"));
+    checked("service role cannot directly access message table; authenticated customer and staff RPCs still work");
+
   } finally {
     await sql.end();
     await rotateCustomer.auth.signOut();

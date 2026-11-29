@@ -1,0 +1,52 @@
+name: Support Matrix E2EE integration (experimental)
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'src/lib/supportE2ee*.mjs'
+      - 'e2e/support-e2ee*.test.mjs'
+      - 'e2e/matrix-integration/**'
+      - '.github/workflows/support-matrix-integration.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: support-matrix-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  matrix-crypto:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6.1.0
+        with:
+          persist-credentials: false
+      - name: Check supported Node runtime
+        run: node -e "if (+process.versions.node.split('.')[0] < 22) process.exit(1)"
+      - name: Install isolated pinned SDK and audit dependencies
+        run: |
+          npm install --prefix e2e/matrix-integration --ignore-scripts --no-fund --no-audit
+          npm audit --prefix e2e/matrix-integration --audit-level=high
+      - name: Start disposable loopback-only Synapse
+        env:
+          SYNAPSE_IMAGE: matrixdotorg/synapse:v1.166.0
+        run: |
+          set -euo pipefail
+          docker volume create space-call-matrix-ci
+          docker run --rm -v space-call-matrix-ci:/data -e SYNAPSE_SERVER_NAME=localhost -e SYNAPSE_REPORT_STATS=no "$SYNAPSE_IMAGE" generate
+          docker run -d --name space-call-matrix-ci -p 127.0.0.1:18008:8008 -v space-call-matrix-ci:/data "$SYNAPSE_IMAGE"
+          for attempt in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:18008/_matrix/client/versions >/dev/null; then break; fi
+            sleep 2
+          done
+          curl -fsS http://127.0.0.1:18008/_matrix/client/versions >/dev/null
+          for user in customer staff outsider; do
+            docker exec space-call-matrix-ci register_new_matrix_user -c /data/homeserver.yaml -u "$user" -p local-ci-only-not-a-production-secret --no-admin http://localhost:8008
+          done
+      - name: Verify actual encrypted bidirectional messaging
+        run: node e2e/matrix-integration/real-encrypted-room.mjs
+      - name: Remove disposable data
+        if: always()
+        run: |
+          docker rm -f space-call-matrix-ci || true
+          docker volume rm space-call-matrix-ci || true

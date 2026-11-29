@@ -1,0 +1,12 @@
+{
+  "name": "space-call-matrix-integration",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "dependencies": {
+    "matrix-js-sdk": "45.2.0",
+    "@matrix-org/matrix-sdk-crypto-wasm": "18.9.2"
+  }
+}
