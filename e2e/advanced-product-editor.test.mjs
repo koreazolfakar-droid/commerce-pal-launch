@@ -393,6 +393,34 @@ test("serialized devices share the receiving ledger and preserve warranty and re
     await reserve(secondOrder);
     assert.equal((await assignments(secondOrder))[0].imei1, imei);
 
+    const [secondAssignment] = await assignments(secondOrder);
+    const processSecond = (isReturn) =>
+      db.query("select process_dashboard_order_serial($1,$2,$3,$4)", [
+        secondOrder,
+        secondAssignment.id,
+        imei,
+        isReturn,
+      ]);
+    await processSecond(false);
+    await db.query("update store_orders set status='out_for_delivery' where id=$1", [secondOrder]);
+    const cancelSecond = () =>
+      db.transaction(async (tx) => {
+        await tx.query(
+          "update store_product_variants set stock_quantity=stock_quantity+1 where id=$1",
+          [variant],
+        );
+        await tx.query("update store_orders set status='cancelled' where id=$1", [secondOrder]);
+      });
+    await assert.rejects(cancelSecond(), /confirm returned devices before cancelling/);
+    assert.equal(
+      (await db.query("select stock_quantity from store_product_variants where id=$1", [variant]))
+        .rows[0].stock_quantity,
+      0,
+    );
+    await processSecond(true);
+    await cancelSecond();
+    assert.equal((await assignments(secondOrder))[0].releaseReason, "order_cancel");
+
     await db.exec("set role anon");
     await assert.rejects(assignments(order), /permission denied/);
     await db.exec("reset role");

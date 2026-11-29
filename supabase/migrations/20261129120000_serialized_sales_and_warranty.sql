@@ -17,6 +17,8 @@ create table private.store_order_serial_assignments (
   verified_at timestamptz,
   verified_by uuid references auth.users(id) on delete set null,
   sold_at timestamptz,
+  cancellation_return_at timestamptz,
+  cancellation_return_by uuid references auth.users(id) on delete set null,
   released_at timestamptz,
   released_by uuid references auth.users(id) on delete set null,
   release_reason text check (release_reason in ('order_cancel', 'customer_return'))
@@ -244,6 +246,11 @@ begin
       where order_id = new.id and warranty_snapshot is not null;
     end if;
   elsif new.status = 'cancelled' then
+    if old.status = 'out_for_delivery' and exists (
+      select 1 from private.store_order_serial_assignments as assignment
+      join public.store_order_items as line on line.id = assignment.order_item_id
+      where line.order_id = new.id and assignment.released_at is null and assignment.cancellation_return_at is null
+    ) then raise exception 'confirm returned devices before cancelling an order already out for delivery'; end if;
     for unit_id in
       update private.store_order_serial_assignments as assignment
       set released_at = now(), released_by = auth.uid(), release_reason = 'order_cancel'
@@ -275,7 +282,8 @@ begin
     select jsonb_agg(jsonb_build_object(
       'id', assignment.id, 'lineId', item.id, 'serialNumber', serial.serial_number,
       'imei1', serial.imei1, 'imei2', serial.imei2, 'verifiedAt', assignment.verified_at,
-      'soldAt', assignment.sold_at, 'releasedAt', assignment.released_at, 'releaseReason', assignment.release_reason
+      'soldAt', assignment.sold_at, 'releasedAt', assignment.released_at, 'releaseReason', assignment.release_reason,
+      'cancellationReturnAt', assignment.cancellation_return_at
     ) order by assignment.reserved_at, assignment.id)
     from private.store_order_serial_assignments as assignment
     join public.store_order_items as item on item.id = assignment.order_item_id
@@ -309,6 +317,12 @@ begin
        lower(coalesce(unit.serial_number, '')), coalesce(unit.imei1, ''), coalesce(unit.imei2, '')
      )) then raise exception 'identifier does not match an assigned device'; end if;
   if p_return then
+    if current_order.status = 'out_for_delivery' then
+      update private.store_order_serial_assignments
+      set cancellation_return_at = now(), cancellation_return_by = auth.uid()
+      where id = p_assignment_id and cancellation_return_at is null;
+      return;
+    end if;
     if current_order.status not in ('delivered', 'done') or unit.sold_at is null
        or current_order.payment_status not in ('refunded', 'partially_refunded') then
       raise exception 'a delivered, refunded device is required to record a return';

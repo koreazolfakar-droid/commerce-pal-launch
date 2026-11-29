@@ -93,6 +93,8 @@ function Device({
     (order.paymentStatus === "refunded" || order.paymentStatus === "partially_refunded") &&
     (order.status === "delivered" || order.status === "done"),
   );
+  const canVerifyCancellationReturn =
+    order.status === "out_for_delivery" && !serial.releasedAt && !serial.cancellationReturnAt;
   const canVerify =
     !serial.releasedAt &&
     !serial.verifiedAt &&
@@ -103,7 +105,12 @@ function Device({
     lock.current = true;
     setBusy(true);
     try {
-      await processDashboardOrderSerial(order.id, serial.id, identifier, canReturn);
+      await processDashboardOrderSerial(
+        order.id,
+        serial.id,
+        identifier,
+        canReturn || canVerifyCancellationReturn,
+      );
       setIdentifier("");
       await onSaved();
     } catch (cause) {
@@ -134,7 +141,12 @@ function Device({
       ) : serial.verifiedAt ? (
         <span>{ar ? "تم التحقق" : "Verified"}</span>
       ) : null}
-      {canVerify || canReturn ? (
+      {!serial.releasedAt && serial.cancellationReturnAt ? (
+        <span>
+          {ar ? "تم تأكيد استلام الوحدة لإلغاء الطلب" : "Device received for cancellation"}
+        </span>
+      ) : null}
+      {canVerify || canReturn || canVerifyCancellationReturn ? (
         <form className="flex flex-wrap gap-2" onSubmit={save}>
           <input
             className="min-w-36 flex-1 rounded-md border border-input bg-background px-2 py-1.5"
@@ -151,13 +163,17 @@ function Device({
             disabled={busy || !identifier.trim()}
             className="rounded-md border border-border px-2 font-semibold disabled:opacity-60"
           >
-            {canReturn
+            {canVerifyCancellationReturn
               ? ar
-                ? "إعادة الوحدة الصالحة إلى المخزون"
-                : "Restock verified return"
-              : ar
-                ? "تأكيد الوحدة"
-                : "Verify device"}
+                ? "تأكيد الاستلام قبل الإلغاء"
+                : "Confirm return for cancellation"
+              : canReturn
+                ? ar
+                  ? "إعادة الوحدة الصالحة إلى المخزون"
+                  : "Restock verified return"
+                : ar
+                  ? "تأكيد الوحدة"
+                  : "Verify device"}
           </button>
         </form>
       ) : null}

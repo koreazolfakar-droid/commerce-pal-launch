@@ -56,6 +56,7 @@ export type DashboardOrderSerial = {
   verifiedAt: string | null;
   soldAt: string | null;
   releasedAt: string | null;
+  cancellationReturnAt: string | null;
   releaseReason: "order_cancel" | "customer_return" | null;
 };
 

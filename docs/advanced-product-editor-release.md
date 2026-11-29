@@ -21,5 +21,5 @@ The product editor uses the current catalog, media, procurement and inventory ta
 
 - Staff may save drafts with a title and no price. A new publication needs an image and a positive price for each active variant.
 - Each CSV transaction accepts up to 100 rows. Repeated explicit slugs group variants. Imports create private drafts and never assign inventory.
-- A serialized product takes quantity through existing receiving. A staff member verifies allocated units before shipping, and a verified, usable customer return enters the existing inventory ledger. Warranty starts at delivery or a staff-recorded activation date, according to its sale snapshot.
+- A serialized product takes quantity through existing receiving. A staff member verifies allocated units before shipping. Verify physical return before cancelling a serialized order already out for delivery. A verified, usable customer return enters the existing inventory ledger. Warranty starts at delivery or a staff-recorded activation date, according to its sale snapshot.
 - Expected gross margin uses actual receiving cost when available, before taxes and shipping. The low-margin alert uses a 10% threshold.
