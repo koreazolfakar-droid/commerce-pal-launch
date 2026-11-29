@@ -45,7 +45,7 @@ begin
   end if;
   if (select count(*) from public.store_support_messages m
       where m.customer_id = new.customer_id and m.sender = new.sender
-        and m.created_at >= now() - interval '1 minute') >= case when new.sender = 'customer' then 8 else 30 end then
+        and m.created_at >= now() - interval '1 minute') >= (case when new.sender = 'customer' then 8 else 30 end) then
     raise exception 'Too many messages. Please try again in a minute.';
   end if;
   if new.sender = 'customer' and (select count(*) from public.store_support_messages m
