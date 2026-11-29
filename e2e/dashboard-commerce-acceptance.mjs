@@ -580,11 +580,26 @@ try {
   await page.getByTestId("support-profile-toggle").click();
   await page.getByTestId("support-customer-profile").getByText("+96170123456", { exact: true }).waitFor({ timeout: 15000 });
   await page.getByTestId("support-customer-profile").getByText("Unverified", { exact: true }).waitFor({ timeout: 15000 });
+  const profileOrders = page.getByTestId("support-account-orders");
+  const accountOrder = profileOrders.getByTestId("support-account-order").filter({ hasText: created.body.order.public_order_number });
+  await accountOrder.waitFor({ timeout: 15000 });
+  assert.equal(await accountOrder.getByRole("link").getAttribute("href"), "/dashboard/orders/" + orderId);
+  assert.equal(await profileOrders.getByTestId("support-account-order").filter({ hasText: historical.public_order_number }).count(), 0, "Guest order must not appear in account history");
+
   await page.getByTestId("support-profile-close").click();
   await page.getByTestId("support-customer-profile").waitFor({ state: "hidden" });
   // Mobile profile is a separate screen, not content below the conversation.
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByTestId("support-message-input").fill(prefix + " profile draft");
+  await page.setViewportSize({ width: 390, height: 440 });
+  await page.getByTestId("support-chat-header").waitFor({ state: "visible" });
+  const mobileHeader = await page.getByTestId("support-chat-header").boundingBox();
+  const mobileComposer = await page.getByTestId("support-message-input").boundingBox();
+  assert.ok(mobileHeader && mobileHeader.y >= 0 && mobileHeader.y + mobileHeader.height <= 440, "Customer header stays within shortened viewport");
+  assert.ok(mobileComposer && mobileComposer.y >= 0 && mobileComposer.y + mobileComposer.height <= 440, "Composer remains above simulated keyboard");
+  await page.getByTestId("support-back-to-inbox").waitFor({ state: "visible" });
+  await page.setViewportSize({ width: 390, height: 844 });
+
   await page.getByTestId("support-profile-toggle").click();
   await page.getByTestId("support-customer-profile").waitFor({ state: "visible" });
   await page.getByTestId("support-message-input").waitFor({ state: "hidden" });
