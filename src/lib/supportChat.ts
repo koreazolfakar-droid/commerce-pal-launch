@@ -19,10 +19,6 @@ export function supportProductPreview(product: StoreProduct, variant?: SupportVa
     available: variant?.availableForSale ?? Boolean(node.availableForSale), brand: node.vendor, category: node.categoryName,
   };
 }
-export const SUPPORT_PRODUCT_EVENT = "space-call:ask-product";
-export function askSupportProduct(product: StoreProduct, variant?: SupportVariant) {
-  window.dispatchEvent(new CustomEvent(SUPPORT_PRODUCT_EVENT, { detail: supportProductPreview(product, variant) }));
-}
 export function supportProductPath(handle: string) { return "/product/" + encodeURIComponent(handle); }
 export function supportProductTitle(product: SupportProductContext, ar: boolean) { return (ar && product.title_ar) || product.title; }
 

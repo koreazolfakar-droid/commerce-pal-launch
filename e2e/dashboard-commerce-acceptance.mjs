@@ -599,9 +599,24 @@ try {
   const productPageResponse = await chatPage.goto("http://localhost:5173/product/" + encodeURIComponent(handle));
   assert.equal(productPageResponse?.status(), 200, "Local product detail SSR must resolve the isolated catalog fixture");
   await chatPage.getByRole("heading", { name: publicFixture.title, exact: true }).first().waitFor({ timeout: 30000 });
-  await chatPage.getByTestId("ask-product-button").first().click({ timeout: 30000 });
-  const attached = chatPage.getByTestId("support-product-draft");
-  await attached.waitFor({ timeout: 15000 });
+  // The product CTA is disabled until the shared chat state is hydrated.
+  const productAsk = chatPage.getByRole("button", { name: "Ask about this product", exact: true });
+  await productAsk.click({ timeout: 30000 });
+  const dialog = chatPage.locator("#store-support-chat[open]");
+  const attached = dialog.getByTestId("support-product-draft");
+  try {
+    await dialog.waitFor({ timeout: 15000 });
+    await attached.waitFor({ timeout: 15000 });
+  } catch (error) {
+    console.error("Product inquiry UI diagnostic", {
+      url: chatPage.url(),
+      dialogOpen: await dialog.count(),
+      signInRequired: await dialog.getByRole("button", { name: /^(Sign in|تسجيل الدخول)$/ }).count(),
+      pageErrors: pageErrors.slice(-5),
+      draftCount: await chatPage.getByTestId("support-product-draft").count(),
+    });
+    throw error;
+  }
   await attached.getByRole("button", { name: "Is it available?", exact: true }).click();
   assert.equal(await chatPage.getByTestId("support-message-input").inputValue(), "Is it available?");
   await chatPage.getByTestId("support-message-input").fill(prefix + " browser product inquiry");

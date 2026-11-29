@@ -21,7 +21,13 @@ test("product actions carry selected variant, draft chips do not send, and both 
   assert.match(route, /<AskProductButton product=\{product\} variant=\{selectedVariant/);
   assert.match(card, /<AskProductButton/);
   assert.equal((compact.match(/<AskProductButton/g) || []).length, 3);
-  assert.match(launcher, /addEventListener\(SUPPORT_PRODUCT_EVENT/);
+  const [provider, button, layout] = await Promise.all(["src/components/support/SupportChatContext.tsx", "src/components/support/AskProductButton.tsx", "src/components/StoreLayout.tsx"].map(read));
+  assert.match(provider, /askProduct: value => \{ setProduct\(value\); setOpen\(true\); \}/);
+  assert.match(button, /disabled=\{!chat\?\.ready\}/);
+  assert.match(button, /chat\?\.askProduct\(supportProductPreview\(product, variant\)\)/);
+  assert.match(layout, /<SupportChatProvider/);
+  assert.match(launcher, /const \{ ready, open, setOpen, product, setProduct \} = chat/);
+  assert.doesNotMatch(api, /dispatchEvent\(/);
   assert.match(thread, /onClick=\{\(\) => insertText\(question\)\}/);
   assert.match(thread, /message\.product_context/);
   assert.match(api, /p_product_id: product\.product_id, p_variant_id: product\.variant_id/);

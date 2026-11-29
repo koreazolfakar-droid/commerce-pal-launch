@@ -1,5 +1,6 @@
 import { useEffect, type CSSProperties, type ReactNode } from "react";
 import { SupportChatLauncher } from "@/components/support/SupportChatLauncher";
+import { SupportChatProvider } from "@/components/support/SupportChatContext";
 import { useQuery } from "@tanstack/react-query";
 import { cmsQueryOptions } from "@/lib/cmsQuery";
 import { brandPalette } from "@/lib/brandColor";
@@ -48,6 +49,7 @@ export function StoreLayout({ children }: { children: ReactNode }) {
   } as CSSProperties;
 
   return (
+    <SupportChatProvider enabled={!onCartPage && pathname !== "/checkout"}>
     <div
       className="store-layout flex min-h-[100dvh] min-w-0 flex-col bg-background"
       data-cart-page={onCartPage}
@@ -77,5 +79,6 @@ export function StoreLayout({ children }: { children: ReactNode }) {
       <DeferredCartDrawer />
       {!onCartPage && pathname !== "/checkout" && <SupportChatLauncher productPage={onProductPage} />}
     </div>
+    </SupportChatProvider>
   );
 }
