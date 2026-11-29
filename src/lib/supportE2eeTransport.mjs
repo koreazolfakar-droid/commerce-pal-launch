@@ -39,10 +39,10 @@ export function createEncryptedRoomFetch({ origin, roomId, fetchImpl }) {
 // Must be supplied by a trusted local enrollment flow, never populated from
 // Supabase or a Matrix room's mutable membership list alone.
 export async function openExperimentalSupportSession({
-  sdk, OnlySignedDevicesIsolationMode, session, enrollment, storageKey,
+  sdk, OnlySignedDevicesIsolationMode, EventShieldColour, session, enrollment, storageKey,
   lockManager = globalThis.navigator?.locks, fetchImpl = globalThis.fetch,
 }) {
-  if (!lockManager?.request || !(storageKey instanceof Uint8Array) || storageKey.length !== 32 ||
+  if (EventShieldColour?.NONE === undefined || !lockManager?.request || !(storageKey instanceof Uint8Array) || storageKey.length !== 32 ||
       !session?.deviceId || !session?.accessToken || !session?.userId ||
       !enrollment?.participants?.includes(session.userId) ||
       typeof enrollment.roomId !== "string" || !enrollment.roomId.startsWith("!")) throw deny();
@@ -93,6 +93,33 @@ export async function openExperimentalSupportSession({
             if (typeof result?.event_id !== "string" || !result.event_id) throw deny();
             return { eventId: result.event_id };
           } finally { sending = false; }
+        },
+        async readVerifiedText() {
+          if (closed) throw deny();
+          await assertSupportE2eeReady(client, pinned);
+          const events = client.getRoom(pinned.roomId).getLiveTimeline().getEvents().slice(-100);
+          const messages = [];
+          const seen = new Set();
+          for (const event of events) {
+            const sender = event.getSender();
+            const id = event.getId();
+            if (!pinned.participants.includes(sender) || !id || seen.has(id) ||
+                event.getRoomId() !== pinned.roomId || event.getWireType() !== "m.room.encrypted" ||
+                event.getType() !== "m.room.message" || event.isDecryptionFailure()) continue;
+            const info = await crypto.getEncryptionInfoForEvent(event);
+            if (!info || info.shieldColour !== EventShieldColour.NONE || info.shieldReason != null) continue;
+            const body = event.getContent();
+            if (body?.msgtype !== "m.text" || typeof body.body !== "string" ||
+                !body.body.trim() || body.body.length > 2000) continue;
+            seen.add(id);
+            // Only plain text is returned, never formatted HTML or arbitrary
+            // event content. Render through React text nodes, not innerHTML.
+            messages.push({ id, sender, body: body.body, timestamp: event.getTs() });
+          }
+          if (closed) throw deny();
+          await assertSupportE2eeReady(client, pinned);
+          if (closed) throw deny();
+          return messages;
         },
         close,
       }));
