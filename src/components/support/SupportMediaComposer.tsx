@@ -33,7 +33,7 @@ function toBase64(file: Blob): Promise<string> {
     reader.readAsDataURL(file);
   });
 }
-export function SupportMediaComposer({customerId, viewerId, sender, ar, disabled}: {customerId:string; viewerId:string; sender:SupportMessage["sender"]; ar:boolean; disabled:boolean}) {
+export function SupportMediaComposer({customerId, viewerId, sender, ar, disabled, actionsOpen = true}: {customerId:string; viewerId:string; sender:SupportMessage["sender"]; ar:boolean; disabled:boolean; actionsOpen?:boolean}) {
   const queryClient = useQueryClient();
   const [queuedId,setQueuedId] = useState("");
   const queued = useQuery({
@@ -131,13 +131,14 @@ export function SupportMediaComposer({customerId, viewerId, sender, ar, disabled
     }catch{if(alive.current)setNotice(ar?"تعذر إرسال المرفق.":"Could not send attachment.");}
     finally{busy.current=false;if(alive.current)setWorking(false);}
   }
-  if(!ready.data)return <div className="flex items-center gap-2">
+  if(!ready.data)return actionsOpen ? <div className="flex items-center gap-2">
     <button type="button" aria-expanded={unavailableOpen} onClick={()=>setUnavailableOpen(value=>!value)} className="flex min-h-9 items-center gap-1.5 rounded-full border border-border px-2.5 text-xs text-muted-foreground"><ImagePlus className="size-4" aria-hidden="true"/>{ar?"إرسال صورة":"Send photo"}</button>
     {unavailableOpen&&<p role="status" className="text-xs text-muted-foreground">{ready.isPending?(ar?"جارٍ التحقق من توفر المرفقات…":"Checking attachment availability…"):(ar?"إرسال الصور غير متاح حالياً.":"Photo sharing is currently unavailable.")}</p>}
-  </div>;
+  </div> : null;
   const kind=file?supportAttachmentKind(file.type):null;
+  if (!actionsOpen && !file && !queuedId && !notice && !recording && !working && !preparing) return null;
   return <div className="space-y-2">
-    <div className="flex items-center gap-2">
+    <div className={(actionsOpen || recording || working || preparing) ? "flex flex-wrap items-center gap-1.5" : "hidden"}>
       <input ref={photoInput} type="file" hidden accept="image/jpeg,image/png,image/webp" onChange={event=>{void selectPhoto(event.target.files?.[0]??null);event.target.value="";}}/>
       <button type="button" data-testid="support-photo-picker" disabled={disabled||working||preparing||recording||Boolean(queuedId)} onClick={()=>photoInput.current?.click()} className="flex min-h-10 items-center gap-1.5 rounded-full bg-primary/10 px-3 text-xs font-semibold text-primary disabled:opacity-50"><ImagePlus className="size-4" aria-hidden="true"/>{preparing?(ar?"تحضير الصورة…":"Preparing…"):(ar?"صورة":"Photo")}</button>
       <input ref={input} type="file" hidden accept={SUPPORT_ATTACHMENT_ACCEPT} onChange={event=>{selectFile(event.target.files?.[0]??null);event.target.value="";}}/>
