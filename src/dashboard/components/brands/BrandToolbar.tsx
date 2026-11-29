@@ -19,15 +19,15 @@ function Select({
       <select
         value={value}
         onChange={(event) => onChange(event.target.value)}
-        className="h-10 w-full appearance-none rounded-xl border border-slate-200 bg-white ps-3 pe-8 text-[10px] font-semibold text-slate-600 outline-none transition focus:border-indigo-300 focus:ring-2 focus:ring-indigo-100"
+        className="min-h-11 w-full appearance-none rounded-xl border border-border bg-card ps-3 pe-8 text-xs font-semibold text-foreground outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20"
       >
         {options.map((option) => (
           <option key={option.value} value={option.value}>
-            {option.label}
+            {t(option.label)}
           </option>
         ))}
       </select>
-      <ChevronDown className="pointer-events-none absolute end-2.5 top-1/2 size-3.5 -translate-y-1/2 text-slate-400" />
+      <ChevronDown className="pointer-events-none absolute end-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
     </label>
   );
 }
@@ -53,20 +53,20 @@ export default function BrandToolbar({
   onSortChange: (value: string) => void;
   onReset: () => void;
 }) {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const hasFilters =
     Boolean(query.trim()) || status !== "all" || homepage !== "all" || sort !== "order";
   return (
-    <div className="mb-3 rounded-2xl border border-slate-200/80 bg-white p-3 shadow-[0_8px_24px_rgba(33,47,82,.04)]">
+    <div className="mb-3 rounded-2xl border border-border bg-card p-3 shadow-[0_8px_24px_rgba(33,47,82,.04)]">
       <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-[minmax(220px,1fr)_150px_160px_170px_auto]">
         <label className="relative sm:col-span-2 xl:col-span-1">
           <span className="sr-only">{t("Search Brands")}</span>
-          <Search className="absolute start-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
+          <Search className="absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <input
             value={query}
             onChange={(event) => onQueryChange(event.target.value)}
-            placeholder={t("Search brands")}
-            className="h-10 w-full rounded-xl border border-slate-200 bg-white ps-9 pe-3 text-[11px] outline-none transition placeholder:text-slate-400 focus:border-indigo-300 focus:ring-2 focus:ring-indigo-100"
+            placeholder={lang === "ar" ? "ابحث عن علامة، منتج أو SKU" : "Search brands, products or SKU"}
+            className="min-h-11 w-full rounded-xl border border-border bg-card ps-9 pe-3 text-sm outline-none transition placeholder:text-muted-foreground focus:border-primary focus:ring-2 focus:ring-primary/20"
           />
         </label>
         <Select
@@ -104,7 +104,7 @@ export default function BrandToolbar({
           <button
             type="button"
             onClick={onReset}
-            className="flex h-10 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-[10px] font-bold text-slate-600 transition hover:bg-slate-50"
+            className="flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-border bg-card px-3 text-xs font-bold text-foreground transition hover:bg-muted"
           >
             <RotateCcw className="size-3.5" />
             {t("Reset")}
