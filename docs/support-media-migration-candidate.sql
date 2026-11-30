@@ -1,13 +1,13 @@
 -- Migration candidate; deliberately disabled until a trusted scanning worker exists.
 -- Requires the versioned key rotation and Support V2 thread helpers first.
 -- The existing thread writer supplies authorization, lifecycle, version and rate limits.
-do $ begin
+do $$ begin
   if to_regprocedure('private.store_support_key(integer)') is null
      or to_regprocedure('private.store_support_active_key_version()') is null
      or to_regprocedure('private.write_support_thread_message(uuid,text,text,uuid,uuid,uuid,uuid,uuid)') is null then
     raise exception 'Versioned support thread prerequisites missing';
   end if;
-end $;
+end $$;
 create table private.store_support_media (
   id uuid primary key default gen_random_uuid(),
   customer_id uuid not null references auth.users(id) on delete cascade,
