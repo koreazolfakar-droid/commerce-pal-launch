@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createEncryptedRoomFetch, openExperimentalSupportSession } from "../src/lib/supportE2eeTransport.mjs";
+import { createEncryptedRoomFetch, openExperimentalSupportSession, openProtectedSupportSession } from "../src/lib/supportE2eeTransport.mjs";
+
+import { createDeviceKeyEnvelope } from "../src/lib/supportE2eeDeviceKey.mjs";
 
 const origin = "https://matrix.example.test";
 const roomId = "!private:example.test";
@@ -185,4 +187,20 @@ test("session refuses non-HTTPS and non-origin-only homeserver URLs", async () =
     options.session.baseUrl = url;
     await assert.rejects(openExperimentalSupportSession(options));
   }
+});
+
+test("protected session unlocks an existing device and never falls back on failure", async () => {
+  const {options,calls,lifecycle}=fixture();
+  const passphrase="synthetic long test passphrase";
+  const envelope=await createDeviceKeyEnvelope({session:options.session,passphrase});
+  for(const invalid of [{envelope:null},{passphrase:"wrong synthetic passphrase"}]) {
+    await assert.rejects(openProtectedSupportSession({...options,envelope,passphrase,...invalid}));
+    assert.equal(lifecycle.length,0);
+    assert.equal(calls.length,0);
+  }
+  const session=await openProtectedSupportSession({...options,envelope,passphrase});
+  try {
+    assert.deepEqual(await session.sendText("protected"),{eventId:"$event"});
+  } finally { await session.close(); }
+  await assert.rejects(session.sendText("after close"));
 });
