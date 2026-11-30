@@ -1065,6 +1065,9 @@ try {
   await page.getByRole("button", {name:new RegExp(buyer.id.slice(0,8))}).click({timeout:60000});
   const additionCard = page.getByTestId("support-order-addition-card").filter({hasText:amendBefore.public_order_number});
   await additionCard.waitFor({state:"visible",timeout:20000});
+  await additionCard.getByTestId("support-add-item-approve").click();
+  await additionCard.getByTestId("support-add-item-confirm").click();
+  await additionCard.getByText("Approved ✓",{exact:true}).waitFor({timeout:20000});
   const decisions = await Promise.all([add(staff,"approve",{p_id:addId}),add(staff,"approve",{p_id:addId})]);
   for (const result of decisions) assert.equal(data(result,"idempotent approval").status,"approved");
   const amended = await row("store_orders",amendId);
@@ -1076,7 +1079,11 @@ try {
   assert.equal(Number(amendedLines[0].line_total),300);
   assert.equal(await stock(),18,"Approval keeps existing soft reservation behavior");
   assert.equal(data(await add(customer,"list"),"customer approval status").find(x=>x.id===addId).status,"approved");
-  await additionCard.waitFor({state:"hidden",timeout:20000});
+  await additionCard.getByText("Approved ✓",{exact:true}).waitFor({timeout:20000});
+  assert.equal(await additionCard.getByTestId("support-add-item-approve").count(),0);
+  await page.reload();
+  await page.getByRole("button", {name:new RegExp(buyer.id.slice(0,8))}).click({timeout:60000});
+  await additionCard.getByText("Approved ✓",{exact:true}).waitFor({timeout:20000});
   await page.getByTestId("support-profile-toggle").click();
   const amendedProfileOrder = page.getByTestId("support-account-order").filter({hasText:amendBefore.public_order_number});
   await amendedProfileOrder.getByTestId("support-order-added-history").waitFor({timeout:20000});
