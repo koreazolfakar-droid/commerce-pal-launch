@@ -201,7 +201,13 @@ try {
   strictSendPolicies.set(a.user_id,rotation);
   let roster;
   await assertSupportE2eeReady(alice,enrollment,value=>{roster=value;});
-  const sendStrict=()=>rotation.send(roster,()=>sendAndReceive(alice,bob,"rotation-"+randomUUID()));
+  // Synapse's normal per-user message rate limit is independent of key
+  // rotation. Pace sends outside the authorized operation so no HTTP 429
+  // retry or stale ciphertext is permitted by the rotation policy.
+  const sendStrict=async()=>{
+    await sleep(5500);
+    return rotation.send(roster,()=>sendAndReceive(alice,bob,"rotation-"+randomUUID()));
+  };
   const first=await sendStrict();
   for(let i=1;i<SUPPORT_ROTATION_MESSAGES;i++) assert.equal(await sendStrict(),first);
   const second=await sendStrict();
