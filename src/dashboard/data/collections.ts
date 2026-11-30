@@ -63,6 +63,22 @@ function throwIfError(error: { message: string } | null, label: string) {
   if (error) throw new Error(`${label}: ${error.message}`);
 }
 
+const COLLECTION_PAGE_SIZE = 100;
+
+async function readAllPages<T>(
+  label: string,
+  read: (start: number, end: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>,
+): Promise<T[]> {
+  const rows: T[] = [];
+  for (let start = 0; ; start += COLLECTION_PAGE_SIZE) {
+    const result = await read(start, start + COLLECTION_PAGE_SIZE - 1);
+    throwIfError(result.error, label);
+    const page = result.data ?? [];
+    rows.push(...page);
+    if (page.length < COLLECTION_PAGE_SIZE) return rows;
+  }
+}
+
 async function requireDashboardStaff() {
   const role = await getDashboardRole();
   if (!role) throw new Error("Dashboard authentication is required.");
@@ -91,42 +107,41 @@ function mapCollection(row: CollectionRow, productCount = 0): DashboardCollectio
 export async function listDashboardCollections(): Promise<DashboardCollectionListItem[]> {
   await requireDashboardStaff();
 
-  const [collectionResult, membershipResult] = await Promise.all([
-    supabase
-      .from("store_collections")
-      .select("*")
-      .order("sort_order", { ascending: true })
-      .order("title", { ascending: true }),
-    supabase.from("store_collection_products").select("collection_id"),
+  const [collections, memberships] = await Promise.all([
+    readAllPages<CollectionRow>("Loading collections failed", (start, end) =>
+      supabase.from("store_collections").select("*")
+        .order("sort_order", { ascending: true }).order("title", { ascending: true })
+        .order("id", { ascending: true }).range(start, end)),
+    readAllPages<{ collection_id: string; product_id: string }>("Loading collection memberships failed", (start, end) =>
+      supabase.from("store_collection_products").select("collection_id,product_id")
+        .order("collection_id").order("product_id").range(start, end)),
   ]);
 
-  throwIfError(collectionResult.error, "Loading collections failed");
-  throwIfError(membershipResult.error, "Loading collection memberships failed");
-
   const counts = new Map<string, number>();
-  for (const item of membershipResult.data ?? []) {
+  for (const item of memberships) {
     counts.set(item.collection_id, (counts.get(item.collection_id) ?? 0) + 1);
   }
 
-  return ((collectionResult.data ?? []) as CollectionRow[]).map((row) =>
-    mapCollection(row, counts.get(row.id) ?? 0),
-  );
+  return collections.map((row) => mapCollection(row, counts.get(row.id) ?? 0));
 }
 
 async function loadProductImages(productIds: string[]) {
   const imageByProduct = new Map<string, string>();
   if (!productIds.length) return imageByProduct;
 
-  const { data, error } = await supabase
-    .from("store_product_images")
-    .select("product_id,url,is_primary,sort_order")
-    .in("product_id", productIds)
-    .order("is_primary", { ascending: false })
-    .order("sort_order", { ascending: true });
-
-  throwIfError(error, "Loading product images failed");
-  for (const image of (data ?? []) as ProductImageRow[]) {
-    if (!imageByProduct.has(image.product_id)) imageByProduct.set(image.product_id, image.url);
+  for (let start = 0; start < productIds.length; start += COLLECTION_PAGE_SIZE) {
+    const ids = productIds.slice(start, start + COLLECTION_PAGE_SIZE);
+    const images = await readAllPages<ProductImageRow>("Loading product images failed", (from, to) =>
+      supabase.from("store_product_images")
+        .select("product_id,url,is_primary,sort_order")
+        .in("product_id", ids)
+        .order("is_primary", { ascending: false })
+        .order("sort_order", { ascending: true })
+        .order("id", { ascending: true })
+        .range(from, to));
+    for (const image of images) {
+      if (!imageByProduct.has(image.product_id)) imageByProduct.set(image.product_id, image.url);
+    }
   }
   return imageByProduct;
 }
@@ -136,35 +151,28 @@ export async function getDashboardCollection(
 ): Promise<DashboardCollectionDetail | null> {
   await requireDashboardStaff();
 
-  const [collectionResult, membershipResult, productResult] = await Promise.all([
+  const [collectionResult, memberships, products] = await Promise.all([
     supabase.from("store_collections").select("*").eq("id", id).maybeSingle(),
-    supabase
-      .from("store_collection_products")
-      .select("product_id,sort_order")
-      .eq("collection_id", id)
-      .order("sort_order", { ascending: true }),
-    supabase
-      .from("store_products")
-      .select("id,title,status,base_price,currency,stock_quantity,brand_id")
-      .order("title", { ascending: true }),
+    readAllPages<{ product_id: string; sort_order: number }>("Loading collection products failed", (start, end) =>
+      supabase.from("store_collection_products").select("product_id,sort_order")
+        .eq("collection_id", id).order("sort_order", { ascending: true }).order("product_id").range(start, end)),
+    readAllPages<ProductRow>("Loading products failed", (start, end) =>
+      supabase.from("store_products").select("id,title,status,base_price,currency,stock_quantity,brand_id")
+        .order("title", { ascending: true }).order("id").range(start, end)),
   ]);
 
   throwIfError(collectionResult.error, "Loading collection failed");
-  throwIfError(membershipResult.error, "Loading collection products failed");
-  throwIfError(productResult.error, "Loading products failed");
   if (!collectionResult.data) return null;
-
-  const products = (productResult.data ?? []) as ProductRow[];
   const productIds = products.map((product) => product.id);
   const imageByProduct = await loadProductImages(productIds);
 
   const productById = new Map(products.map((product) => [product.id, product]));
-  const memberIds = new Set((membershipResult.data ?? []).map((item) => item.product_id));
+  const memberIds = new Set(memberships.map((item) => item.product_id));
 
   const members: DashboardCollectionProduct[] = [];
-  for (const membership of membershipResult.data ?? []) {
+  for (const membership of memberships) {
     const product = productById.get(membership.product_id);
-    if (!product) continue;
+    if (!product) throw new Error("Collection membership is incomplete; reload before making changes.");
     members.push({
       id: product.id,
       title: product.title,
