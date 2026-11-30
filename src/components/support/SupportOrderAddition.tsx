@@ -3,7 +3,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, ShoppingBag } from "lucide-react";
 import { looseSupabase } from "@/integrations/supabase/looseClient";
 import { formatPrice } from "@/lib/productPricing";
-import type { SupportProductContext } from "@/lib/supportChat";
+import { fetchProductByHandle } from "@/lib/storefrontData";
+import { supportProductPreview, type SupportProductContext } from "@/lib/supportChat";
 
 export type SupportOrderAddition = {
   id: string; order_id: string; public_order_number: string; title: string; variant_id: string;
@@ -56,12 +57,12 @@ function useRefreshAdditions(viewerId: string, customerId: string) {
     ]);
   };
 }
-export function SupportAddItemComposer({ product, viewerId, ar, disabled, onDone }: {product: SupportProductContext; viewerId: string; ar: boolean; disabled: boolean; onDone: () => void}) {
+export function SupportAddItemComposer({ product, viewerId, ar, disabled, onDone, initiallyOpen=false }: {product: SupportProductContext; viewerId: string; ar: boolean; disabled: boolean; onDone: () => void; initiallyOpen?:boolean}) {
   const [orderId, setOrderId] = useState("");
   const [qty, setQty] = useState(1);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [opened, setOpened] = useState(false);
+  const [opened, setOpened] = useState(initiallyOpen);
   const requestId = useRef<string | null>(null);
   const lock = useRef(false);
   const refresh = useRefreshAdditions(viewerId, viewerId);
@@ -94,7 +95,7 @@ export function SupportAddItemComposer({ product, viewerId, ar, disabled, onDone
   }
   if (!product.variant_id || !product.available) return null;
   return <div className="space-y-2">
-    <button type="button" data-testid="support-add-item-toggle" disabled={disabled || busy} aria-expanded={opened} onClick={() => setOpened(value => !value)} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-primary/30 bg-primary/10 px-3 text-sm font-semibold text-primary"><Plus className="size-4" aria-hidden="true"/>{ar ? "إضافة إلى طلبية" : "Add item to order"}</button>
+    {!initiallyOpen && <button type="button" data-testid="support-add-item-toggle" disabled={disabled || busy} aria-expanded={opened} onClick={() => setOpened(value => !value)} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-primary/30 bg-primary/10 px-3 text-sm font-semibold text-primary"><Plus className="size-4" aria-hidden="true"/>{ar ? "إضافة إلى طلبية" : "Add item to order"}</button>}
     {opened && <div className="space-y-2 rounded-xl border border-border bg-card p-2">
       <p className="text-xs text-muted-foreground">{ar ? "اختر طلبية جديدة غير مدفوعة. لن يتغير الحساب إلا بعد موافقة الدعم." : "Choose a new unpaid order. Your total changes only after staff approval."}</p>
       {orders.isPending ? <p role="status" className="text-xs">{ar ? "جارٍ تحميل الطلبات…" : "Loading orders…"}</p> : orders.isError ? <button type="button" onClick={() => void orders.refetch()} className="text-xs text-destructive underline">{ar ? "تعذر التحميل. إعادة المحاولة" : "Could not load orders. Retry"}</button> : !eligible.length ? <p className="text-xs">{ar ? "لا توجد طلبيات جديدة غير مدفوعة بهذه العملة." : "No eligible new unpaid orders in this currency."}</p> : <div className="max-h-36 space-y-1 overflow-y-auto overscroll-contain">{eligible.map(order => <button key={order.order_id} type="button" disabled={busy || disabled} aria-pressed={orderId === order.order_id} data-testid="support-add-item-order" onClick={() => {setOrderId(order.order_id); requestId.current = null; setError("");}} className={"flex min-h-10 w-full items-center justify-between gap-2 rounded-lg border px-2 text-xs " + (orderId === order.order_id ? "border-primary bg-primary/10" : "border-border")}><bdi>#{order.public_order_number}</bdi><bdi>{price(order.total,order.currency)}</bdi></button>)}</div>}
@@ -104,6 +105,19 @@ export function SupportAddItemComposer({ product, viewerId, ar, disabled, onDone
       <button type="button" data-testid="support-add-item-request" disabled={disabled || busy || !selected || !Number.isInteger(qty) || qty<1 || qty>20} onClick={() => void submit()} className="min-h-10 w-full rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground disabled:opacity-50">{busy ? (ar ? "جارٍ الإرسال…" : "Sending…") : (ar ? "طلب موافقة الدعم" : "Request addition")}</button>
     </div>}
   </div>;
+}
+// A conversation card is only a historical snapshot. Refresh the selected variant
+// before quoting an order amendment; the server still validates price and stock.
+export function SupportMessageAddition({product,viewerId,ar,disabled,onDone}:{product:SupportProductContext;viewerId:string;ar:boolean;disabled:boolean;onDone:()=>void}) {
+  const current=useQuery({queryKey:["support-addition-live-product",viewerId,product.handle],queryFn:()=>fetchProductByHandle(product.handle),enabled:Boolean(viewerId&&product.handle),gcTime:0,staleTime:0,retry:false});
+  if(current.isPending)return <p role="status" className="p-2 text-xs">{ar?"جارٍ التحقق من السعر والتوفر…":"Checking current price and availability…"}</p>;
+  if(current.isError)return <button type="button" onClick={()=>void current.refetch()} className="min-h-10 text-xs text-destructive underline">{ar?"تعذر التحقق. إعادة المحاولة":"Could not check product. Retry"}</button>;
+  const item=current.data;
+  const variant=item?.node.variants.edges.find(edge=>edge.node.id===product.variant_id)?.node;
+  if(!item||item.node.id!==product.product_id||!variant)return <p role="status" className="p-2 text-xs text-muted-foreground">{ar?"هذا الخيار لم يعد متوفراً. اختر المنتج مجدداً من المتجر.":"This variant is no longer available. Choose the product again from the store."}</p>;
+  const live=supportProductPreview(item,variant);
+  if(!live.available)return <p role="status" className="p-2 text-xs text-muted-foreground">{ar?"المنتج غير متوفر حالياً.":"Product is currently unavailable."}</p>;
+  return <div className="space-y-2 pt-1"><p className="text-xs">{ar?"السعر الحالي:":"Current price:"} <bdi className="font-semibold">{price(live.price,live.currency)}</bdi></p><SupportAddItemComposer key={live.product_id+":"+live.variant_id+":"+live.price+":"+live.currency} product={live} viewerId={viewerId} ar={ar} disabled={disabled} onDone={onDone} initiallyOpen/></div>;
 }
 export function SupportOrderAdditionCards({customerId,viewerId,staff,ar,canSend,rows,inline=false}: {customerId:string;viewerId:string;staff:boolean;ar:boolean;canSend:boolean;rows:SupportOrderAddition[];inline?:boolean}) {
   const [confirm, setConfirm] = useState<{id:string;action:"approve"|"reject";viewerId:string;customerId:string}|null>(null);

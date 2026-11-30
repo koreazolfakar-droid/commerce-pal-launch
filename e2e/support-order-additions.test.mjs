@@ -74,3 +74,13 @@ test("message links are server-generated, scoped to the customer and bounded by 
   assert.match(sql,/auth.uid\(\)=p_customer_id/);
   assert.match(sql,/ord.version<>req.order_version/);
 });
+
+ test("historical product cards expose explicit customer consent and staff invitation, not implicit approval",async()=>{
+ const [ui,thread]=await Promise.all([read("src/components/support/SupportOrderAddition.tsx"),read("src/components/support/SupportThread.tsx")]);
+ assert.match(thread,/support-message-add-item/);
+ assert.match(thread,/support-invite-add-item/);
+ assert.match(thread,/prepareAdditionInvitation/);
+ assert.match(ui,/fetchProductByHandle\(product.handle\)/);
+ assert.match(ui,/edge.node.id===product.variant_id/);
+ assert.match(ui,/additionRpc\(viewerId, "request"/);
+ });
