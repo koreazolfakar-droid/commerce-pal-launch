@@ -52,3 +52,36 @@ test("no unsolicited, repeated, stale, expired or concurrent wire send",async()=
   assert.throws(()=>f.policy.authorizeWire("new"));
   assert.throws(()=>createSupportKeyRotation({crypto:{},roomId:"!test"}));
 });
+
+test("revocation during asynchronous discard cannot resurrect an outbound operation",async()=>{
+  let release, transmitted=0;
+  const gate=new Promise(resolve=>{release=resolve;});
+  const policy=createSupportKeyRotation({roomId:"!test",crypto:{forceDiscardSession:()=>gate}});
+  const pending=policy.send("verified",async()=>{policy.authorizeWire("synthetic");transmitted++;});
+  policy.invalidate();
+  release();
+  await assert.rejects(pending);
+  assert.equal(transmitted,0);
+});
+test("rollback after an intermediate observation retires the previously active session",async()=>{
+  const f=fixture();
+  assert.equal(await f.send(),1);
+  f.advance(1000);
+  assert.equal(await f.send(),1);
+  f.advance(-500,1);
+  await assert.rejects(f.send("devices","session-1"));
+  assert.equal(await f.send(),3);
+});
+test("clock rollback at wire boundary invalidates the authorization even if clock recovers",async()=>{
+  const f=fixture();
+  await f.send();
+  f.advance(1000);
+  await f.send();
+  await assert.rejects(f.policy.send("devices",async()=>{
+    f.advance(-500,1);
+    assert.throws(()=>f.policy.authorizeWire("session-1"));
+    f.advance(500,1);
+    assert.throws(()=>f.policy.authorizeWire("session-1"));
+  }));
+  assert.equal(await f.send(),2);
+});
