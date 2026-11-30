@@ -6,7 +6,7 @@ import { useSupportMessageReceipts } from "./useSupportMessageReceipts";
 import { SupportMediaComposer } from "./SupportMediaComposer";
 import { SupportMediaMessage, type SupportMediaMeta } from "./SupportMediaMessage";
 import { looseSupabase } from "@/integrations/supabase/looseClient";
-import { SupportAddItemComposer, SupportOrderAdditionCards, useSupportOrderAdditions, useSupportAdditionsForMessages } from "./SupportOrderAddition";
+import { SupportAddItemComposer, SupportOrderAdditionCards, useSupportOrderAdditions, useSupportAdditionsForMessages, type SupportOrderAddition } from "./SupportOrderAddition";
 import { SupportProductCard, SupportSearchResult } from "./SupportProductCard";
 import { PurchasedItemPreview, SupportPurchasedPicker, type PurchasedSelection } from "./SupportPurchasedPicker";
 import { fetchProductRecommendations, searchStorefront } from "@/lib/storefrontData";
@@ -232,8 +232,10 @@ export function SupportThread({ customerId, viewerId, sender, ar, product, custo
   const additions=useSupportOrderAdditions(viewerId,customerId);
   const byMessage=useSupportAdditionsForMessages(viewerId,customerId,visibleMessages.map(message=>message.id),signals.connected);
   const pendingAdditions=(additions.data??[]).filter(row=>row.status==="pending");
-  const linkedAdditions=new Map([...(additions.data??[]),...(byMessage.data??[])].filter(row=>row.request_message_id).map(row=>[row.request_message_id,row]));
-  const linkedDecisions=new Map((byMessage.data??[]).filter(row=>row.decision_message_id).map(row=>[row.decision_message_id,row]));
+  const linkedAdditions=new Map<string,SupportOrderAddition>();
+  for(const row of [...(additions.data??[]),...(byMessage.data??[])]) if(row.request_message_id) linkedAdditions.set(row.request_message_id,row);
+  const linkedDecisions=new Map<string,SupportOrderAddition>();
+  for(const row of byMessage.data??[]) if(row.decision_message_id) linkedDecisions.set(row.decision_message_id,row);
   // Only notify for new incoming messages, never initial history or our own sends.
   useEffect(() => {
     if (page !== 0 || isPending || isError) return;

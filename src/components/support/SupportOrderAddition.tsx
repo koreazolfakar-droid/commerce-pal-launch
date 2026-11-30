@@ -23,7 +23,7 @@ export function useSupportOrderAdditions(viewerId: string, customerId: string, e
   return useQuery({queryKey:additionKey(viewerId,customerId),queryFn:async () => (await additionRpc(customerId,"list")) as SupportOrderAddition[],enabled:enabled && Boolean(viewerId && customerId),refetchInterval:q=>q.state.status==="error"?15_000:5_000,gcTime:0,retry:false});
 }
 export function useSupportAdditionsForMessages(viewerId: string, customerId: string, ids: string[], connected:boolean) {
-  return useQuery({queryKey:["support-additions-by-message",viewerId,customerId,ids],enabled:Boolean(viewerId && customerId && ids.length),gcTime:0,retry:false,refetchInterval:q=>q.state.status==="error"?15000:connected?15000:5000,queryFn:async ({signal})=>{
+  return useQuery<SupportOrderAddition[]>({queryKey:["support-additions-by-message",viewerId,customerId,ids],enabled:Boolean(viewerId && customerId && ids.length),gcTime:0,retry:false,refetchInterval:q=>q.state.status==="error"?15000:connected?15000:5000,queryFn:async ({signal})=>{
     const {data,error}=await looseSupabase.rpc("support_order_additions_for_messages",{p_customer_id:customerId,p_message_ids:ids}).abortSignal(signal);
     if(error?.code==="PGRST202") return [] as SupportOrderAddition[];
     if(error) throw new Error(error.message);
@@ -31,7 +31,7 @@ export function useSupportAdditionsForMessages(viewerId: string, customerId: str
   }});
 }
 export function useSupportAdditionsForOrders(viewerId:string, customerId:string, ids:string[], enabled:boolean) {
-  return useQuery({queryKey:["support-additions-by-order",viewerId,customerId,ids],enabled:enabled&&Boolean(viewerId&&customerId&&ids.length),gcTime:0,retry:false,refetchInterval:15000,queryFn:async ({signal})=>{
+  return useQuery<SupportOrderAddition[]>({queryKey:["support-additions-by-order",viewerId,customerId,ids],enabled:enabled&&Boolean(viewerId&&customerId&&ids.length),gcTime:0,retry:false,refetchInterval:15000,queryFn:async ({signal})=>{
     const {data,error}=await looseSupabase.rpc("support_order_additions_for_orders",{p_customer_id:customerId,p_order_ids:ids}).abortSignal(signal);
     if(error?.code==="PGRST202") return ((await additionRpc(customerId,"list")) as SupportOrderAddition[]).filter(row=>ids.includes(row.order_id));
     if(error)throw new Error(error.message);
