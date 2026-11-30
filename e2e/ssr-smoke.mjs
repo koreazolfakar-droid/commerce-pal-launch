@@ -41,12 +41,14 @@ for (const [name, value] of Object.entries({
   "x-frame-options": "SAMEORIGIN",
   "referrer-policy": "strict-origin-when-cross-origin",
   "permissions-policy":
-    "camera=(), microphone=(), geolocation=(self), payment=(), display-capture=()",
+    "camera=(), microphone=(self), geolocation=(self), payment=(), display-capture=()",
 })) {
   assert.equal(home.response.headers.get(name), value);
 }
 const csp = home.response.headers.get("content-security-policy") ?? "";
 assert.match(csp, /default-src 'self'/);
+assert.match(csp, /(?:^|;\s*)media-src 'self' blob:(?:\s|;)/);
+assert.doesNotMatch(csp, /(?:^|;\s*)script-src[^;]*\bblob:/);
 assert.doesNotMatch(
   csp,
   /connect-src[^;]*myshopify|form-action[^;]*myshopify|frame-src[^;]*myshopify|checkout\.shopify\.com/,
