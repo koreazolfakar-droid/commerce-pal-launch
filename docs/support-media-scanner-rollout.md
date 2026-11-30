@@ -10,3 +10,6 @@ This change adds the scanner worker and readiness gate; it does not enable photo
 5. Apply reviewed migrations, deploy scanner, then release the client after staged acceptance. Keep scanner_ready false during rollback or uncertainty.
 
 Reference: https://docs.clamav.net/manual/Usage/Scanning.html
+
+## Versioned encryption compatibility
+Install this candidate only after the versioned key helpers and V2 writer are verified. Each encrypted attachment records its key version; publication uses the existing version-aware thread writer. Retain historical Vault keys for attachments even after message rekeying. The disposable commerce test exercises real PostgreSQL/PostgREST and scanner-role authorization, with an explicitly simulated verdict; it does not certify ClamAV, production readiness or E2EE. Keep `scanner_ready=false` until the real scanner is deployed and clean/rejected files are verified. No production schema or activation changes are authorized by a passing source test alone.
