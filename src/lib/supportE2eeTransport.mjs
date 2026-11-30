@@ -3,13 +3,16 @@
 // policy and independent enrollment, not a new cryptographic protocol.
 import { assertSupportE2eeReady, validateSupportEnrollment } from "./supportE2eePreflight.mjs";
 
+import { unlockDeviceKeyEnvelope } from "./supportE2eeDeviceKey.mjs";
+
 const deny = () => new Error("Secure chat unavailable. No plaintext message was sent.");
 
-export function createEncryptedRoomFetch({ origin, roomId, fetchImpl }) {
+export function createEncryptedRoomFetch({ origin, roomId, fetchImpl, sessionSignal }) {
   const base = new URL(origin);
   if (base.protocol !== "https:" || base.username || base.password ||
       base.pathname !== "/" || base.search || base.hash || typeof fetchImpl !== "function") throw deny();
   return async (input, init) => {
+    if (sessionSignal?.aborted) throw deny();
     const request = new Request(input, init);
     const url = new URL(request.url);
     if (url.origin !== base.origin || !url.pathname.startsWith("/_matrix/client/") ||
@@ -17,7 +20,10 @@ export function createEncryptedRoomFetch({ origin, roomId, fetchImpl }) {
     // Inspect every room send, not only calls made by our composer. Reject
     // unrecognized forms and alternate rooms, including encoded delimiters.
     const parts = url.pathname.split("/").map(part => decodeURIComponent(part));
+    if (!["v3", "r0"].includes(parts[3])) throw deny();
     if (parts.some(part => part.includes("/") || part.includes("\\") || part === "." || part === "..")) throw deny();
+    const roomWrite = parts[4] === "rooms" && !["GET","HEAD"].includes(request.method);
+    if (roomWrite && (parts[5] !== roomId || url.search || !parts[6])) throw deny();
     if (parts[4] === "rooms" && parts[6] === "send") {
       if (parts.length !== 9 || parts[5] !== roomId ||
           parts[7] !== "m.room.encrypted" || request.method !== "PUT") throw deny();
@@ -30,9 +36,25 @@ export function createEncryptedRoomFetch({ origin, roomId, fetchImpl }) {
     // This text-only adapter cannot send media, state changes, or messages
     // through other room-write routes. Other crypto/sync API calls remain
     // necessary for the SDK; this is not a general network DLP system.
-    if (parts[4] === "rooms" && !["GET","HEAD"].includes(request.method) &&
-        parts[6] !== "send" && parts[6] !== "receipt" && parts[6] !== "read_markers") throw deny();
-    return fetchImpl(new Request(request, { redirect: "error", credentials: "omit" }));
+    if (roomWrite && parts[6] !== "send") {
+      const eventId = value => typeof value === "string" && /^\$[^\s]+$/.test(value) && value.length <= 512;
+      if (request.method !== "POST") throw deny();
+      const body = await request.clone().json().catch(() => null);
+      if (!body || typeof body !== "object" || Array.isArray(body)) throw deny();
+      if (parts[6] === "receipt") {
+        if (parts.length !== 9 || !["m.read", "m.read.private"].includes(parts[7]) || !eventId(parts[8]) ||
+            Object.keys(body).some(key => key !== "thread_id") ||
+            (Object.hasOwn(body, "thread_id") && body.thread_id !== "main" && !eventId(body.thread_id))) throw deny();
+      } else if (parts[6] === "read_markers") {
+        if (parts.length !== 7 || !Object.keys(body).length || Object.entries(body).some(([key,value]) =>
+          !["m.fully_read","m.read","m.read.private"].includes(key) || !eventId(value))) throw deny();
+      } else throw deny();
+    }
+    // Membership and room creation are independently provisioned, never by this adapter.
+    if (!["GET","HEAD"].includes(request.method) && ["join","knock","createRoom","directory"].includes(parts[4])) throw deny();
+    if (sessionSignal?.aborted) throw deny();
+    const signal = sessionSignal ? AbortSignal.any([request.signal, sessionSignal]) : request.signal;
+    return fetchImpl(new Request(request, { redirect: "error", credentials: "omit", signal }));
   };
 }
 
@@ -47,7 +69,10 @@ export async function openExperimentalSupportSession({
       !enrollment?.participants?.includes(session.userId) ||
       typeof enrollment.roomId !== "string" || !enrollment.roomId.startsWith("!")) throw deny();
   const pinned = validateSupportEnrollment(enrollment);
-  const origin = new URL(session.baseUrl).origin;
+  const base = new URL(session.baseUrl);
+  if (base.protocol !== "https:" || base.username || base.password || base.pathname !== "/" || base.search || base.hash) throw deny();
+  const origin = base.origin;
+  const controller = new AbortController();
   // A single cross-tab lock protects each local crypto database from
   // concurrent Matrix Rust SDK instances.
   const prefix = "space-call-e2ee:" + JSON.stringify([origin, session.userId, session.deviceId]);
@@ -62,6 +87,7 @@ export async function openExperimentalSupportSession({
   const close = async () => {
     if (!closed) {
       closed = true;
+      controller.abort();
       try { client?.stopClient(); } finally { release(); }
     }
     await lockTask;
@@ -72,7 +98,7 @@ export async function openExperimentalSupportSession({
       client = sdk.createClient({
         baseUrl: origin, userId: session.userId, deviceId: session.deviceId,
         accessToken: session.accessToken, useAuthorizationHeader: true, disableVoip: true,
-        fetchFn: createEncryptedRoomFetch({ origin, roomId: pinned.roomId, fetchImpl }),
+        fetchFn: createEncryptedRoomFetch({ origin, roomId: pinned.roomId, fetchImpl, sessionSignal: controller.signal }),
       });
       await client.initRustCrypto({ useIndexedDB: true, cryptoDatabasePrefix: prefix, storageKey });
       const crypto = client.getCrypto();
@@ -90,7 +116,7 @@ export async function openExperimentalSupportSession({
             // The SDK encrypts at send time; the fetch guard refuses any
             // plaintext room event if the SDK sees a downgrade or race.
             const result = await client.sendTextMessage(pinned.roomId, value.trim());
-            if (typeof result?.event_id !== "string" || !result.event_id) throw deny();
+            if (closed || typeof result?.event_id !== "string" || !result.event_id) throw deny();
             return { eventId: result.event_id };
           } finally { sending = false; }
         },
@@ -125,8 +151,31 @@ export async function openExperimentalSupportSession({
       }));
       await held;
     } catch {
+      controller.abort();
       try { client?.stopClient(); } finally { rejectReady(deny()); }
     }
   }).catch(() => rejectReady(deny()));
   return ready;
+}
+
+// Explicitly unlock an existing device; a missing or damaged envelope must
+// never create a replacement crypto database key automatically.
+export async function openProtectedSupportSession({ envelope, passphrase, ...options }) {
+  const session = Object.freeze({ ...options.session });
+  const enrollment = validateSupportEnrollment(options.enrollment);
+  const storageKey = await unlockDeviceKeyEnvelope({ session, passphrase, envelope });
+  try {
+    const transport = await openExperimentalSupportSession({ ...options, session, enrollment, storageKey });
+    return Object.freeze({
+      sendText: transport.sendText,
+      readVerifiedText: transport.readVerifiedText,
+      async close() {
+        try { await transport.close(); }
+        finally { storageKey.fill(0); }
+      },
+    });
+  } catch (error) {
+    storageKey.fill(0);
+    throw error;
+  }
 }
