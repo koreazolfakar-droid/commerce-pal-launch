@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Download } from "lucide-react";
+import { SupportVoicePlayer } from "./SupportVoicePlayer";
 import { looseSupabase } from "@/integrations/supabase/looseClient";
 import { supportAttachmentKind } from "@/lib/supportAttachments";
 import type { SupportMessage } from "@/lib/supportChat";
@@ -32,7 +33,7 @@ export function SupportMediaMessage({meta,customerId,sender,ar}:{meta:SupportMed
     <p className="text-xs font-medium">{ar?"مرفق تم فحصه":"Scanned attachment"} · {Math.ceil(meta.size_bytes/1024)} KB</p>
     {!url?<button type="button" disabled={loading} onClick={()=>void load()} className="flex min-h-10 items-center gap-2 text-xs font-medium text-primary"><Download className="size-4"/>{loading?(ar?"جارٍ التحميل…":"Loading…"):(ar?"فتح المرفق":"Open attachment")}</button>:<>
       {kind==="image"&&<img src={url} alt={ar?"صورة مرفقة":"Attached image"} className="max-h-48 w-full rounded-lg object-contain"/>}
-      {kind==="voice"&&<audio controls src={url} className="max-w-full"/>}
+      {kind==="voice"&&<SupportVoicePlayer url={url} ar={ar}/>}
       <a href={url} download={"space-call-attachment."+ext} className="inline-flex min-h-10 items-center gap-2 text-xs font-medium text-primary"><Download className="size-4"/>{ar?"تنزيل الملف":"Download file"}</a>
     </>}
     {error&&<p role="alert" className="text-xs text-destructive">{ar?"تعذر تحميل المرفق.":"Could not load attachment."}</p>}
