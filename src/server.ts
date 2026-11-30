@@ -347,7 +347,9 @@ export function withSecurityHeaders(response: Response): Response {
   const headers = new Headers(response.headers);
   headers.set("X-Content-Type-Options", "nosniff");
   headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
-  headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=(self), payment=(), display-capture=()");
+  // Support voice capture is initiated by the user on this origin only. The
+  // storefront chat is available across SPA routes; cross-origin capture remains denied.
+  headers.set("Permissions-Policy", "camera=(), microphone=(self), geolocation=(self), payment=(), display-capture=()");
   headers.set("X-Frame-Options", "SAMEORIGIN");
   headers.set("X-DNS-Prefetch-Control", "off");
   headers.set("Origin-Agent-Cluster", "?1");

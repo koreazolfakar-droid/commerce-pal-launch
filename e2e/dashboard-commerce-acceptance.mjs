@@ -536,7 +536,7 @@ try {
     "frontend",
   );
   await ready("http://localhost:5173/dashboard", frontend);
-  browser = await chromium.launch({ headless: true });
+  browser = await chromium.launch({ headless: true, args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"] });
   const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
   await context.addInitScript(
     ({ session, key }) => {
@@ -1308,10 +1308,85 @@ try {
       await threadPage.locator(`[data-support-message-id="${original.id}"][data-support-highlight="true"]`).waitFor();
       assert.equal(await threadPage.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
       checked("V2 real mobile browser: product reply, draft preservation, offline retry, idempotency and older-message jump");
+
+      // Browser-only voice exercise. The media migration/scanner is not installed
+      // on this disposable stack. Override availability ONLY in this test, and
+      // never call the upload/publish RPC. Use Chromium's synthetic mic stream.
+      await v2Browser.grantPermissions(["microphone"], {origin: "http://localhost:5173"});
+      await threadPage.route("**/rest/v1/rpc/support_media_available", route => route.fulfill({json:true}));
+      let attemptedUpload = false;
+      await threadPage.route("**/rest/v1/rpc/queue_support_media", route => { attemptedUpload = true; return route.abort(); });
+      await threadPage.reload();
+      await threadPage.getByTestId("support-chat-launcher").click();
+      await threadPage.getByTestId("support-tools-toggle").click();
+      const record = threadPage.getByRole("button", {name:"Voice note", exact:true});
+      await record.click({timeout:20000});
+      const recorder = threadPage.getByTestId("support-voice-recording");
+      try { await recorder.waitFor({timeout:15000}); }
+      catch (error) {
+        const mic = await threadPage.evaluate(() => ({
+          secure: isSecureContext,
+          mediaDevices: Boolean(navigator.mediaDevices?.getUserMedia),
+          mime: typeof MediaRecorder !== "undefined" && MediaRecorder.isTypeSupported("audio/webm;codecs=opus"),
+          policy: document.featurePolicy?.allowsFeature("microphone") ?? null,
+        }));
+        const notices = await threadPage.getByRole("status").allTextContents();
+        throw new Error("Voice recorder did not start: " + JSON.stringify({mic,notices}), {cause:error});
+      }
+      await eventually(() => recorder.getByRole("status").innerText(), value => /^0:0[1-9]$/.test(value), "voice recording elapsed time");
+      await recorder.getByRole("button", {name:"Pause",exact:true}).click();
+      const pausedTime = await recorder.getByRole("status").innerText();
+      await recorder.getByRole("button", {name:"Resume",exact:true}).waitFor();
+      await threadPage.waitForTimeout(1100);
+      assert.equal(await recorder.getByRole("status").innerText(), pausedTime, "Paused voice timer must not advance");
+      await recorder.getByRole("button", {name:"Resume",exact:true}).click();
+      await eventually(() => recorder.getByRole("status").innerText(), value => value !== pausedTime, "voice recording resumes its timer");
+      await threadPage.getByRole("button", {name:"Stop",exact:true}).click();
+      const voice = threadPage.getByTestId("support-voice-player");
+      await voice.waitFor();
+      const audio = voice.locator("audio");
+      await audio.evaluate(element => element.play());
+      assert.equal(await audio.evaluate(element => element.paused),false,"Recorded audio must really play under CSP");
+      for (const rate of [1.5,2,1]) {
+        await voice.getByTestId("support-voice-speed").click();
+        assert.equal(await audio.evaluate(element => element.playbackRate),rate);
+      }
+      await threadPage.getByRole("button",{name:"Remove attachment",exact:true}).click();
+      await voice.waitFor({state:"detached"});
+      await record.click();
+      await recorder.waitFor();
+      await recorder.getByRole("button",{name:"Pause",exact:true}).click();
+      await recorder.getByRole("button",{name:"Cancel recording",exact:true}).click();
+      await recorder.waitFor({state:"detached"});
+      assert.equal(await voice.count(),0);
+      assert.equal(attemptedUpload,false);
+      checked("voice browser controls with synthetic microphone: duration, pause/resume, preview, playback speed and cancel; no scanner or upload claimed");
     } finally {
       await sql`update private.support_thread_settings set enabled = false`;
       await v2Browser.close();
       await v2Customer.auth.signOut();
+    }
+
+    // Seed only disposable test rows so the existing server's ten-pending
+    // quota is preserved. The browser reads them through the real staff RPC.
+    const fixtureIds = Array.from({length:6}, () => randomUUID());
+    try {
+      for (const id of fixtureIds) await sql`
+        insert into private.support_order_additions(id,customer_id,order_id,product_id,variant_id,title,variant_title,currency,unit_price,quantity,order_version,previous_total)
+        select ${id},customer_id,order_id,product_id,variant_id,title,variant_title,currency,unit_price,quantity,order_version,previous_total
+        from private.support_order_additions where id=${addId}
+      `;
+      await page.goto("http://localhost:5173/dashboard/messages");
+      await page.getByRole("button",{name:new RegExp(buyer.id.slice(0,8))}).click({timeout:60000});
+      const tray = page.getByTestId("support-order-additions");
+      await tray.waitFor({timeout:20000});
+      assert.equal(await tray.getByTestId("support-order-addition-card").count(),5);
+      await tray.getByTestId("support-additions-show-more").click();
+      assert.equal(await tray.getByTestId("support-order-addition-card").count(),6);
+      assert.equal(await tray.getByTestId("support-additions-show-more").count(),0);
+      checked("order addition tray browser pagination uses real authorized database rows and preserves the server quota");
+    } finally {
+      for (const id of fixtureIds) await sql`delete from private.support_order_additions where id=${id}`;
     }
 
     const candidate = readFileSync(join(root, "docs/support-chat-key-rotation-candidate.sql"), "utf8");
