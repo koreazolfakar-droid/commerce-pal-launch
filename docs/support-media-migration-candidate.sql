@@ -1,5 +1,13 @@
 -- Migration candidate; deliberately disabled until a trusted scanning worker exists.
--- The existing send RPC supplies the conversation authorization and message rate limits.
+-- Requires the versioned key rotation and Support V2 thread helpers first.
+-- The existing thread writer supplies authorization, lifecycle, version and rate limits.
+do $ begin
+  if to_regprocedure('private.store_support_key(integer)') is null
+     or to_regprocedure('private.store_support_active_key_version()') is null
+     or to_regprocedure('private.write_support_thread_message(uuid,text,text,uuid,uuid,uuid,uuid,uuid)') is null then
+    raise exception 'Versioned support thread prerequisites missing';
+  end if;
+end $;
 create table private.store_support_media (
   id uuid primary key default gen_random_uuid(),
   customer_id uuid not null references auth.users(id) on delete cascade,
@@ -7,6 +15,7 @@ create table private.store_support_media (
   sender text not null check(sender in ('customer','support')),
   mime text not null check(mime in ('image/jpeg','image/png','image/webp','application/pdf','audio/webm','audio/ogg','audio/mp4')),
   encrypted_bytes bytea not null,
+  key_version integer not null check(key_version >= 1),
   size_bytes integer not null check(size_bytes between 1 and 5242880),
   state text not null default 'pending' check(state in ('pending','approved','rejected')),
   message_id uuid unique references public.store_support_messages(id) on delete cascade,
@@ -45,7 +54,7 @@ grant execute on function public.support_media_available() to authenticated;
 
 create function private.queue_support_media(p_customer_id uuid,p_sender text,p_mime text,p_base64 text) returns uuid
 language plpgsql security definer set search_path=pg_catalog,pg_temp as $$
-declare raw bytea; signature text; item_id uuid;
+declare raw bytea; signature text; item_id uuid; active_version integer;
 begin
  if not coalesce(private.support_media_allowed(p_customer_id,p_sender),false) then raise exception 'support access denied' using errcode='42501'; end if;
  if not private.support_media_available() then raise exception 'media scanning unavailable' using errcode='55000'; end if;
@@ -68,10 +77,11 @@ begin
  perform pg_advisory_xact_lock(hashtextextended(p_customer_id::text,88272));
  if (select count(*) from private.store_support_media m where m.actor_id=auth.uid() and m.created_at>=now()-interval '24 hours')>=10
  or (select count(*) from private.store_support_media m where m.customer_id=p_customer_id and m.created_at>=now()-interval '24 hours')>=20
- or (select count(*) from private.store_support_media m where m.actor_id=auth.uid() and m.state='pending')>=3
+ or (select count(*) from private.store_support_media m where m.actor_id=auth.uid() and m.state='pending' and m.created_at>=now()-interval '24 hours')>=3
  then raise exception 'attachment limit reached'; end if;
- insert into private.store_support_media(customer_id,actor_id,sender,mime,encrypted_bytes,size_bytes)
- values(p_customer_id,auth.uid(),p_sender,p_mime,extensions.pgp_sym_encrypt_bytea(raw,private.store_support_key(),'cipher-algo=aes256, compress-algo=0, disable-mdc=0'),octet_length(raw))
+ active_version:=private.store_support_active_key_version();
+ insert into private.store_support_media(customer_id,actor_id,sender,mime,encrypted_bytes,size_bytes,key_version)
+ values(p_customer_id,auth.uid(),p_sender,p_mime,extensions.pgp_sym_encrypt_bytea(raw,private.store_support_key(active_version),'cipher-algo=aes256, compress-algo=0, disable-mdc=0'),octet_length(raw),active_version)
  returning id into item_id;
  return item_id;
 end; $$;
@@ -90,7 +100,7 @@ language plpgsql stable security definer set search_path=pg_catalog,pg_temp as $
 declare result jsonb;
 begin
  if not coalesce(private.support_media_allowed(p_customer_id,p_sender),false) then raise exception 'support access denied' using errcode='42501'; end if;
- select jsonb_build_object('mime',m.mime,'base64',encode(extensions.pgp_sym_decrypt_bytea(m.encrypted_bytes,private.store_support_key()),'base64')) into result
+ select jsonb_build_object('mime',m.mime,'base64',encode(extensions.pgp_sym_decrypt_bytea(m.encrypted_bytes,private.store_support_key(m.key_version)),'base64')) into result
  from private.store_support_media m join public.store_support_messages s on s.id=m.message_id and s.customer_id=m.customer_id
  where m.customer_id=p_customer_id and m.message_id=p_message_id and m.state='approved';
  return result;
@@ -106,7 +116,7 @@ grant execute on function public.read_support_media(uuid,text,uuid) to authentic
 -- The scanner must perform real malware scanning and content validation before approving.
 create function private.scan_support_media_item(p_id uuid) returns jsonb
 language sql stable security definer set search_path=pg_catalog,pg_temp as $$
- select jsonb_build_object('mime',m.mime,'base64',encode(extensions.pgp_sym_decrypt_bytea(m.encrypted_bytes,private.store_support_key()),'base64'))
+ select jsonb_build_object('mime',m.mime,'base64',encode(extensions.pgp_sym_decrypt_bytea(m.encrypted_bytes,private.store_support_key(m.key_version)),'base64'))
  from private.store_support_media m where m.id=p_id and m.state='pending' and m.created_at>=now()-interval '24 hours';
 $$;
 revoke all on function private.scan_support_media_item(uuid) from public,anon,authenticated,service_role;
@@ -146,19 +156,15 @@ language plpgsql security definer set search_path=pg_catalog,pg_temp as $$
 declare item private.store_support_media%rowtype; message_uuid uuid; label text;
 begin
  if not coalesce(private.support_media_allowed(p_customer_id,p_sender),false) then raise exception 'support access denied' using errcode='42501'; end if;
- if not private.support_media_available() then raise exception 'media unavailable' using errcode='55000'; end if;
  perform pg_advisory_xact_lock(hashtextextended(p_customer_id::text || ':' || p_sender,61029));
  select * into item from private.store_support_media m where m.id=p_id and m.customer_id=p_customer_id and m.actor_id=auth.uid() and m.sender=p_sender for update;
  if item.id is null or item.state<>'approved' then raise exception 'attachment unavailable'; end if;
  if item.message_id is not null then return item.message_id; end if;
+ if not private.support_media_available() then raise exception 'media unavailable' using errcode='55000'; end if;
  if item.created_at<now()-interval '24 hours' then raise exception 'attachment expired'; end if;
- if p_sender='support' and not exists(select 1 from public.store_support_messages m where m.customer_id=p_customer_id and m.sender='customer') then raise exception 'conversation unavailable'; end if;
- if (select count(*) from public.store_support_messages m where m.customer_id=p_customer_id and m.sender=p_sender and m.created_at>=now()-interval '1 minute') >= (case when p_sender='customer' then 8 else 30 end)
- or (p_sender='customer' and (select count(*) from public.store_support_messages m where m.customer_id=p_customer_id and m.sender='customer' and m.created_at>=now()-interval '24 hours')>=100)
- then raise exception 'message limit reached'; end if;
  label:=case when item.mime like 'image/%' then 'Image / صورة' when item.mime like 'audio/%' then 'Voice note / رسالة صوتية' else 'Document / مستند' end;
- insert into public.store_support_messages(customer_id,sender,body_ciphertext)
- values(p_customer_id,p_sender,extensions.pgp_sym_encrypt(label,private.store_support_key(),'cipher-algo=aes256, compress-algo=0, disable-mdc=0')) returning id into message_uuid;
+ -- No client-supplied request ID: the locked queue row is the idempotency boundary.
+ message_uuid:=(private.write_support_thread_message(p_customer_id,p_sender,label,null,null,auth.uid(),null,null)->>'id')::uuid;
  update private.store_support_media set message_id=message_uuid where id=item.id;
  return message_uuid;
 end; $$;
