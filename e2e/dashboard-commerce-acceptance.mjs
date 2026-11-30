@@ -787,6 +787,13 @@ try {
   assert.ok(typedBrowserInquiry.body.includes(boughtOrder.public_order_number));
   assert.equal(typedBrowserInquiry.product_context.product_id, productId);
   assert.equal(typedBrowserInquiry.product_context.variant_id, variantId);
+  const inquiryBubble=page.locator(`[data-support-message-id="${typedBrowserInquiry.id}"]`);
+  await inquiryBubble.getByTestId("support-invite-add-item").click();
+  assert.match(await page.getByTestId("support-message-input").inputValue(),/tap Add item to order/);
+  await page.getByTestId("support-product-draft").waitFor();
+  await page.getByTestId("support-message-input").fill("");
+  await page.getByTestId("support-product-draft").getByRole("button",{name:"Remove",exact:true}).click();
+  await page.getByTestId("support-reply-cancel").click();
   const lifecycle = (actor, action = "read", closureId = null, rating = null, customerId = buyer.id) => actor.rpc("support_conversation_lifecycle", { p_customer_id: customerId, p_action: action, p_closure_id: closureId, p_rating: rating });
   assert.ok((await lifecycle(secondCustomer)).error, "cross-account state read rejected");
   assert.ok((await lifecycle(customer, "block")).error, "customer cannot block");
@@ -1057,8 +1064,13 @@ try {
     await catalog.getByRole("button",{name:"Search",exact:true}).click();
     await catalog.getByTestId("support-catalog-item").filter({hasText:publicFixture.title}).first().click({timeout:30000});
     await customerPage.getByTestId("support-add-item-toggle").click();
-    await customerPage.getByTestId("support-add-item-order").filter({hasText:amendBefore.public_order_number}).click();
-    await customerPage.getByTestId("support-add-item-request").click();
+    await customerPage.getByTestId("support-add-item-order").filter({hasText:amendBefore.public_order_number}).waitFor();
+    // A historical inquiry card is a second, direct entry point to the same authorized request.
+    await customerPage.getByTestId("support-product-draft").getByRole("button",{name:"Remove",exact:true}).click();
+    const source=customerPage.locator(`[data-support-message-id="${typedBrowserInquiry.id}"]`);
+    await source.getByTestId("support-message-add-item").click();
+    await source.getByTestId("support-add-item-order").filter({hasText:amendBefore.public_order_number}).click();
+    await source.getByTestId("support-add-item-request").click();
     const card = customerPage.getByTestId("support-order-addition-card").filter({hasText:amendBefore.public_order_number});
     await card.getByText("Pending approval",{exact:true}).waitFor({timeout:20000});
     assert.equal(await card.evaluate(node=>{const r=node.getBoundingClientRect();return r.height>0 && r.top<innerHeight && r.bottom>0;}),true,"Pending request is on screen");
