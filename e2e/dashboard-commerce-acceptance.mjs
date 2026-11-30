@@ -1130,9 +1130,26 @@ try {
   await rpc(staff,"update_store_order_status",{p_order_id:amendId,p_status:"confirmed",p_expected_version:amended.version});
   assert.equal(await stock(),15,"Confirmation deducts amended quantity exactly once");
   const confirmedAmend = await row("store_orders",amendId);
-  assert.ok((await add(customer,"request",{...request,p_id:randomUUID(),p_expected_total:Number(confirmedAmend.total)})).error);
-  await rpc(staff,"update_store_order_status",{p_order_id:amendId,p_status:"cancelled",p_expected_version:confirmedAmend.version});
-  assert.equal(await stock(),18,"Cancellation releases amended quantity exactly once");
+  assert.ok(data(await add(customer,"orders"),"confirmed eligible orders").some(o=>o.order_id===amendId && o.status==="confirmed"));
+  const confirmedRequest={...request,p_id:randomUUID(),p_expected_total:Number(confirmedAmend.total)};
+  assert.ok((await add(secondCustomer,"request",confirmedRequest)).error);
+  assert.equal(data(await add(customer,"request",confirmedRequest),"confirmed addition request").status,"pending");
+  assert.equal(await stock(),15,"Customer request must not reserve inventory before approval");
+  assert.ok((await add(customer,"approve",{p_id:confirmedRequest.p_id})).error);
+  const confirmedDecisions=await Promise.all([1,2].map(()=>add(staff,"approve",{p_id:confirmedRequest.p_id})));
+  for(const result of confirmedDecisions)assert.equal(data(result,"confirmed idempotent approval").status,"approved");
+  assert.equal(await stock(),14,"Confirmed amendment reserves only the added unit once");
+  const afterConfirmed=await row("store_orders",amendId);
+  assert.equal(afterConfirmed.status,"confirmed");
+  assert.equal(Number(afterConfirmed.total),Number(confirmedAmend.total)+100);
+  assert.equal(afterConfirmed.version,confirmedAmend.version+1);
+  const confirmedItems=data(await admin.from("store_order_items").select("quantity,line_total").eq("order_id",amendId),"confirmed amended lines");
+  assert.equal(confirmedItems.length,1);assert.equal(confirmedItems[0].quantity,4);
+  assert.equal(Number(confirmedItems[0].line_total),400);
+  await rpc(staff,"update_store_order_status",{p_order_id:amendId,p_status:"cancelled",p_expected_version:afterConfirmed.version});
+  assert.equal(await stock(),18,"Cancellation releases original and added reservations exactly once");
+  assert.ok((await add(customer,"request",{...confirmedRequest,p_id:randomUUID(),p_expected_total:Number(afterConfirmed.total)})).error);
+  assert.ok(!data(await add(customer,"orders"),"cancelled ineligible").some(o=>o.order_id===amendId));
   checked("chat additions: ownership, quoted prices, staff approval, concurrency, totals and stock lifecycle");
 
   const supplier = data(
