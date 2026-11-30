@@ -46,6 +46,7 @@ export function SupportAddItemComposer({ product, viewerId, ar, disabled, onDone
   const requestId = useRef<string | null>(null);
   const lock = useRef(false);
   const refresh = useRefreshAdditions(viewerId, viewerId);
+  const client = useQueryClient();
   const orders = useQuery({ queryKey: ["support-addition-eligible-orders", viewerId], queryFn: async () => (await additionRpc(viewerId, "orders")) as EligibleOrder[], enabled: opened && Boolean(viewerId), staleTime: 15_000, gcTime: 0, retry: false });
   const eligible = (orders.data ?? []).filter(o => o.currency === product.currency);
   const selected = eligible.find(o => o.order_id === orderId);
@@ -54,9 +55,21 @@ export function SupportAddItemComposer({ product, viewerId, ar, disabled, onDone
     lock.current = true; setBusy(true); setError("");
     requestId.current ??= crypto.randomUUID();
     try {
-      await additionRpc(viewerId, "request", {p_id: requestId.current, p_order_id: selected.order_id, p_variant_id: product.variant_id, p_quantity: qty, p_expected_price: product.price, p_expected_total: selected.total});
-      await refresh();
+      const result = await additionRpc(viewerId, "request", {p_id: requestId.current, p_order_id: selected.order_id, p_variant_id: product.variant_id, p_quantity: qty, p_expected_price: product.price, p_expected_total: selected.total}) as {id:string;status:SupportOrderAddition["status"]};
+      if (result.id !== requestId.current || !["pending","approved","rejected"].includes(result.status)) throw new Error("Unconfirmed addition request");
+      // Only display a pending card after the server has acknowledged this request.
+      // Do not turn a successful commit into a failed send if a refetch fails.
+      if (result.status === "pending") {
+        const key = additionKey(viewerId,viewerId);
+        await client.cancelQueries({queryKey:key,exact:true});
+        client.setQueryData<SupportOrderAddition[]>(key, rows => {
+          const existing = rows?.find(row => row.id === result.id);
+          if (existing) return rows;
+          return [{id:result.id,order_id:selected.order_id,public_order_number:selected.public_order_number,title:product.title,variant_id:product.variant_id!,variant_title:product.variant ?? null,currency:product.currency,unit_price:product.price,quantity:qty,previous_total:selected.total,status:"pending",new_total:null},...(rows ?? [])];
+        });
+      }
       onDone();
+      void refresh().catch(() => {});
     } catch { setError(ar ? "تعذر إرسال الطلب. تحقق من السعر وتوفر المنتج وحالة الطلب ثم حاول مجدداً." : "Could not request addition. Check price, stock and order status, then try again."); }
     finally {lock.current = false; setBusy(false);}
   }
@@ -100,7 +113,7 @@ export function SupportOrderAdditionCards({customerId,viewerId,staff,ar,canSend}
   // Completed decisions already have durable messages in the thread; only active requests belong in the action tray.
   if (query.isError && !query.data) return <div className="flex items-center justify-between gap-2 px-2 py-2 text-xs" role="status"><span>{ar ? "تعذر تحميل طلبات الإضافة." : "Could not load addition requests."}</span><button type="button" className="min-h-10 text-primary underline" onClick={() => void query.refetch()}>{ar ? "إعادة المحاولة" : "Retry"}</button></div>;
   if (!pending.length) return null;
-  return <section data-testid="support-order-additions" className="space-y-2 py-2" aria-label={ar ? "طلبات إضافة المنتجات" : "Order addition requests"}>
+  return <section data-testid="support-order-additions" className="max-h-[min(30dvh,15rem)] space-y-2 overflow-y-auto overscroll-contain border-t border-border bg-card px-3 py-2" aria-label={ar ? "طلبات إضافة المنتجات" : "Order addition requests"}>
     {pending.slice(0,visibleCount).map(row => <div key={row.id} data-testid="support-order-addition-card" className="mx-auto max-w-sm space-y-2 rounded-xl border border-border bg-card p-3 text-sm">
       <div className="flex items-center justify-between gap-2"><span className="flex items-center gap-1.5 text-xs font-semibold"><ShoppingBag className="size-4 text-primary" aria-hidden="true"/>{ar ? "إضافة إلى الطلب" : "Add item"} · <bdi>#{row.public_order_number}</bdi></span><span className={"text-xs font-medium " + (row.status==="approved"?"text-success":row.status==="rejected"?"text-destructive":"text-muted-foreground")}>{row.status==="approved"?(ar?"تمت الإضافة":"Added"):row.status==="rejected"?(ar?"مرفوض":"Declined"):(ar?"بانتظار الموافقة":"Pending approval")}</span></div>
       <p className="break-words font-medium" dir="auto">{row.title}</p>{row.variant_title && !/^default( title)?$/i.test(row.variant_title) && <p className="text-xs text-muted-foreground" dir="auto">{row.variant_title}</p>}

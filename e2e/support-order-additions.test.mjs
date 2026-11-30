@@ -27,6 +27,10 @@ test("add item is explicit, order-specific and does not use the ordinary send bu
   assert.match(ui,/support-add-item-confirm/);
   assert.match(thread,/<SupportAddItemComposer/);
   assert.match(thread,/<SupportOrderAdditionCards/);
+  assert.match(ui,/result\.id !== requestId\.current/);
+  assert.match(ui,/client\.setQueryData<SupportOrderAddition\[\]>\(key/);
+  assert.match(ui,/max-h-\[min\(30dvh,15rem\)\]/);
+  assert.doesNotMatch(thread,/page === 0 && !historySearchOpen && <SupportOrderAdditionCards/);
 });
 
 test("resolved additions leave the active tray and refresh order-specific profile data",async()=>{

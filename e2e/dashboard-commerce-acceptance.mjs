@@ -1012,7 +1012,7 @@ try {
   assert.equal(amendOrder.status, 201, JSON.stringify(amendOrder.body));
   const amendId = amendOrder.body.order.order_id;
   const amendBefore = await row("store_orders", amendId);
-  const addId = randomUUID();
+  let addId = randomUUID();
   const add = (actor, action, extra = {}) => actor.rpc("support_order_additions", {p_customer_id: buyer.id, p_action: action, ...extra});
   const request = {p_id:addId,p_order_id:amendId,p_variant_id:variantId,p_quantity:1,p_expected_price:100,p_expected_total:Number(amendBefore.total)};
   assert.ok((await add(secondCustomer, "orders")).error);
@@ -1021,7 +1021,40 @@ try {
   assert.ok((await add(customer, "request", {...request,p_expected_price:1})).error);
   assert.ok((await add(customer, "request", {...request,p_expected_total:1})).error);
   assert.ok(data(await add(customer,"orders"),"eligible orders").some(o=>o.order_id===amendId));
-  assert.equal(data(await add(customer,"request",request),"request addition").status,"pending");
+  // Submit from the real mobile customer UI, not an RPC-only shortcut.
+  const additionBrowser = await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+  await additionBrowser.addInitScript(session => {
+    sessionStorage.setItem("sb-localhost-auth-token",JSON.stringify(session));
+    localStorage.setItem("space-cell-language","en");
+  },buyerSession);
+  try {
+    const customerPage = await additionBrowser.newPage();
+    customerPage.on("pageerror",error=>pageErrors.push(error.message));
+    await customerPage.goto("http://localhost:5173/contact");
+    await customerPage.getByTestId("support-chat-launcher").click();
+    await customerPage.getByTestId("support-tools-toggle").click();
+    await customerPage.getByTestId("support-catalog-toggle").click();
+    const catalog = customerPage.getByTestId("support-customer-catalog");
+    await catalog.getByRole("textbox",{name:"Search catalog"}).fill(publicFixture.title);
+    await catalog.getByRole("button",{name:"Search",exact:true}).click();
+    await catalog.getByTestId("support-catalog-item").filter({hasText:publicFixture.title}).first().click({timeout:30000});
+    await customerPage.getByTestId("support-add-item-toggle").click();
+    await customerPage.getByTestId("support-add-item-order").filter({hasText:amendBefore.public_order_number}).click();
+    await customerPage.getByTestId("support-add-item-request").click();
+    const card = customerPage.getByTestId("support-order-addition-card").filter({hasText:amendBefore.public_order_number});
+    await card.getByText("Pending approval",{exact:true}).waitFor({timeout:20000});
+    assert.equal(await card.evaluate(node=>{const r=node.getBoundingClientRect();return r.height>0 && r.top<innerHeight && r.bottom>0;}),true,"Pending request is on screen");
+    const pendingRows = data(await add(customer,"list"),"browser addition");
+    const saved = pendingRows.find(x=>x.order_id===amendId && x.status==="pending");
+    assert.ok(saved,"Browser request must persist to the real database");
+    assert.equal(saved.variant_id,variantId);
+    addId=saved.id;
+    request.p_id=addId;
+    await customerPage.reload();
+    await customerPage.getByTestId("support-chat-launcher").click();
+    await card.getByText("Pending approval",{exact:true}).waitFor({timeout:20000});
+    checked("customer mobile Add Item submits a real request and its pending card survives reload");
+  } finally { await additionBrowser.close(); }
   assert.equal(data(await add(customer,"request",request),"retry addition").status,"pending");
   assert.equal(Number((await row("store_orders",amendId)).total),Number(amendBefore.total));
   assert.equal(await stock(),18);
@@ -1381,6 +1414,10 @@ try {
       const tray = page.getByTestId("support-order-additions");
       await tray.waitFor({timeout:20000});
       assert.equal(await tray.getByTestId("support-order-addition-card").count(),5);
+      assert.equal(await tray.evaluate(node => !node.closest('[role="log"]')),true,"Pending requests must remain visible outside message history");
+      await page.getByRole("button",{name:"Search messages",exact:true}).click();
+      await tray.waitFor({state:"visible"});
+      await page.getByRole("button",{name:"Close search",exact:true}).click();
       await tray.getByTestId("support-additions-show-more").click();
       assert.equal(await tray.getByTestId("support-order-addition-card").count(),6);
       assert.equal(await tray.getByTestId("support-additions-show-more").count(),0);
@@ -1455,6 +1492,69 @@ try {
     data(await sendChat(staff, rotateBuyer.id, "support", prefix + " restricted service role"), "staff reply through existing RPC");
     assert.ok((await readRotation()).some(m => m.body === prefix + " restricted service role"));
     checked("service role cannot directly access message table; authenticated customer and staff RPCs still work");
+
+    // Install only in this disposable database, AFTER versioned encryption.
+    // The scanner verdict below exercises the service-role protocol, not malware detection.
+    await sql.unsafe(readFileSync(join(root, "docs/support-media-migration-candidate.sql"), "utf8")).simple();
+    await sql`notify pgrst, 'reload schema'`;
+    const mediaCustomer = createClient(api.href,status.ANON_KEY,options);
+    const mediaBuyer = await user(mediaCustomer,"support-media");
+    const owner = mediaBuyer.id;
+    const mediaCall = (actor,name,extra={}) => actor.rpc(name,{p_customer_id:owner,p_sender:"customer",...extra});
+    const cleanPng = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jX1sAAAAASUVORK5CYII=","base64");
+    const payloadMedia = {p_mime:"image/png",p_base64:cleanPng.toString("base64")};
+    try {
+      await eventually(() => mediaCustomer.rpc("support_media_available"), r => !r.error && r.data === false,"media API installed and disabled");
+      assert.ok((await mediaCall(mediaCustomer,"queue_support_media",payloadMedia)).error);
+      assert.ok((await mediaCustomer.rpc("support_media_scanner_heartbeat")).error);
+      assert.ok((await mediaCustomer.rpc("list_pending_support_media")).error);
+      await rpc(admin,"support_media_scanner_heartbeat");
+      assert.equal(await rpc(mediaCustomer,"support_media_available"),false,"heartbeat cannot activate uploads");
+      // Operator activation only in isolated acceptance, not production.
+      await sql`update private.store_support_media_config set scanner_ready=true where singleton`;
+      assert.equal(await rpc(mediaCustomer,"support_media_available"),true);
+      assert.ok((await mediaCall(secondCustomer,"queue_support_media",payloadMedia)).error);
+      assert.ok((await mediaCall(mediaCustomer,"queue_support_media",{...payloadMedia,p_base64:Buffer.from("not a PNG image").toString("base64")})).error);
+      const queuedMedia = data(await mediaCall(mediaCustomer,"queue_support_media",payloadMedia),"queue image");
+      const [rawMedia] = await sql`select key_version, encrypted_bytes, size_bytes from private.store_support_media where id=${queuedMedia}`;
+      assert.equal(rawMedia.key_version,3);
+      assert.equal(rawMedia.size_bytes,cleanPng.length);
+      assert.notDeepEqual(rawMedia.encrypted_bytes,cleanPng);
+      assert.ok((await mediaCall(mediaCustomer,"publish_support_media",{p_id:queuedMedia})).error,"pending item cannot publish");
+      assert.ok((await mediaCustomer.rpc("finish_support_media_scan",{p_id:queuedMedia,p_clean:true})).error);
+      assert.ok((await mediaCustomer.rpc("scan_support_media_item",{p_id:queuedMedia})).error);
+      const scannerItem = await rpc(admin,"scan_support_media_item",{p_id:queuedMedia});
+      assert.deepEqual(Buffer.from(scannerItem.base64,"base64"),cleanPng);
+      const [{version:mediaVersion}] = await sql`select private.rotate_store_support_key() as version`;
+      assert.equal(mediaVersion,4);
+      await rpc(admin,"finish_support_media_scan",{p_id:queuedMedia,p_clean:true});
+      const published = await Promise.all([1,2].map(()=>mediaCall(mediaCustomer,"publish_support_media",{p_id:queuedMedia})));
+      const mediaId = data(published[0],"publish approved image");
+      assert.equal(data(published[1],"idempotent publication"),mediaId);
+      const downloaded = data(await mediaCall(mediaCustomer,"read_support_media",{p_message_id:mediaId}),"read approved image");
+      assert.deepEqual(Buffer.from(downloaded.base64,"base64"),cleanPng);
+      assert.ok((await mediaCall(secondCustomer,"read_support_media",{p_message_id:mediaId})).error);
+      assert.ok((await mediaCall(unverified,"read_support_media",{p_sender:"support",p_message_id:mediaId})).error);
+      const [storedLabel] = await sql`select key_version from public.store_support_messages where id=${mediaId}`;
+      assert.equal(storedLabel.key_version,4);
+      const metadata = data(await mediaCall(staff,"list_support_media_metadata",{p_sender:"support",p_message_ids:[mediaId]}),"staff metadata");
+      assert.equal(metadata[0].size_bytes,cleanPng.length);
+      const staffRead = data(await mediaCall(staff,"read_support_media",{p_sender:"support",p_message_id:mediaId}),"staff read");
+      assert.deepEqual(Buffer.from(staffRead.base64,"base64"),cleanPng);
+      const rejectedId = data(await mediaCall(mediaCustomer,"queue_support_media",payloadMedia),"queue for reject");
+      await rpc(admin,"finish_support_media_scan",{p_id:rejectedId,p_clean:false});
+      assert.ok((await mediaCall(mediaCustomer,"publish_support_media",{p_id:rejectedId})).error);
+      const [rejected] = await sql`select state, octet_length(encrypted_bytes)::int as bytes from private.store_support_media where id=${rejectedId}`;
+      assert.deepEqual(rejected,{state:"rejected",bytes:0});
+      await sql`update private.store_support_media_config set scanner_heartbeat_at=now()-interval '6 minutes' where singleton`;
+      assert.equal(await rpc(mediaCustomer,"support_media_available"),false);
+      assert.ok((await mediaCall(mediaCustomer,"queue_support_media",payloadMedia)).error);
+      assert.equal(data(await mediaCall(mediaCustomer,"publish_support_media",{p_id:queuedMedia}),"retry already published during outage"),mediaId);
+      checked("media versioned ciphertext, real database ACLs, quarantine, scanner-role protocol, key rotation, atomic publication and stale-heartbeat fail-closed (verdict simulated)");
+    } finally {
+      await sql`update private.store_support_media_config set scanner_ready=false where singleton`;
+      await mediaCustomer.auth.signOut();
+    }
 
   } finally {
     await sql.end();
