@@ -15,6 +15,10 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowDown, Ban, Bell, Check, CheckCheck, ChevronUp, LogOut, Headphones, Loader2, LockKeyhole, MessageSquareText, Plus, Reply, Search, Send, ShoppingBag, Star, X } from "lucide-react";
 import { supportInboxAction, loadSupportThread, supportLifecycle, type SupportLifecycleAction, sendSupportMessage, SUPPORT_MAX_LENGTH, SUPPORT_THREAD_REFRESH_MS, SUPPORT_ERROR_REFRESH_MS, supportProductPreview, purchasedInquiryPrefix, sendSupportPurchasedInquiry, sendSupportOrderStatus, EMPTY_SUPPORT_MESSAGES, type SupportHistoryCursor, type SupportProductContext, type SupportMessage } from "@/lib/supportChat";
 
+type ArchiveStart = {offset:number;cursor:SupportHistoryCursor|null};
+type ArchiveResult = {messages:SupportMessage[];next:ArchiveStart|null};
+const firstArchiveStart:ArchiveStart={offset:0,cursor:null};
+
 function dayKey(value: string) {
   const date = new Date(value);
   return [date.getFullYear(), date.getMonth(), date.getDate()].join("-");
@@ -76,9 +80,12 @@ export function SupportThread({ customerId, viewerId, sender, ar, product, custo
   const [additionDrawerOpen,setAdditionDrawerOpen]=useState(false);
   const [historyTerm, setHistoryTerm] = useState("");
   const [archiveSearchTerm, setArchiveSearchTerm] = useState("");
+  const [archiveStarts,setArchiveStarts]=useState<ArchiveStart[]>([firstArchiveStart]);
+  const archiveStart=archiveStarts[archiveStarts.length-1];
   const [newIncoming, setNewIncoming] = useState(0);
   const [unreadDivider, setUnreadDivider] = useState<string | null>(null);
   const [notifications, setNotifications] = useState(false);
+  const notificationWorker=useRef<ServiceWorkerRegistration|null>(null);
   const [notificationStatus, setNotificationStatus] = useState("");
   const [rating, setRating] = useState(0);
   const [lifecycleBusy, setLifecycleBusy] = useState(false);
@@ -203,26 +210,26 @@ export function SupportThread({ customerId, viewerId, sender, ar, product, custo
     const readAt = Date.parse(signals.readAt), messageAt = Date.parse(message.created_at);
     return messageAt < readAt || (messageAt === readAt && message.id === signals.readId);
   }
-  const {data: archiveResults, isFetching: archiveLoading, isError: archiveError} = useQuery({
-    queryKey: ["support-archive-search", viewerId, sender, customerId, archiveSearchTerm],
+  const {data: archiveResults, isFetching: archiveLoading, isError: archiveError} = useQuery<ArchiveResult>({
+    queryKey: ["support-archive-search", viewerId, sender, customerId, archiveSearchTerm, archiveStart.offset,archiveStart.cursor],
     enabled: historySearchOpen && archiveSearchTerm.length >= 2 && archiveSearchTerm === historyTerm.trim(),
     gcTime: 0, retry: false,
     queryFn: async ({signal}) => {
       const found: SupportMessage[] = [];
-      let truncated = false;
-      let before: SupportHistoryCursor | null = null;
-      // Explicit bounded historical search using the existing authorized encrypted RPC.
+      let next:ArchiveStart|null=null;
+      let before=archiveStart.cursor;
+      // Each explicit batch reads at most ten pages, then offers the next cursor.
       for (let index = 0; index < 10; index++) {
         if (signal.aborted) throw new Error("Search canceled");
-        const result = await loadSupportThread(customerId, index, before, signal);
+        const result = await loadSupportThread(customerId, archiveStart.offset+index, before, signal);
         const batch = result.messages;
         const needle = archiveSearchTerm.toLocaleLowerCase();
         found.unshift(...batch.filter(message => [message.body, message.product_context?.title, message.product_context?.title_ar].join(" ").toLocaleLowerCase().includes(needle)));
         if (!result.has_older || !batch.length) break;
-        if (result.structured) before = { direction: "older", id: batch[0].id };
-        if (index === 9) truncated = true;
+        before=result.structured?{direction:"older",id:batch[0].id}:null;
+        if(index===9) next={offset:archiveStart.offset+index+1,cursor:before};
       }
-      return {messages: [...new Map(found.map(message => [message.id,message])).values()], truncated};
+      return {messages: [...new Map(found.map(message => [message.id,message])).values()], next};
     },
   });
   const archiveActive = historySearchOpen && archiveSearchTerm.length >= 2 && archiveSearchTerm === historyTerm.trim();
@@ -251,13 +258,19 @@ export function SupportThread({ customerId, viewerId, sender, ar, product, custo
       setUnreadDivider(current => current ?? incoming[0].id);
     }
     if (notifications && document.hidden && typeof Notification !== "undefined" && Notification.permission === "granted") {
-      try { new Notification("Space Call", { body: ar ? "وصلت رسالة جديدة في محادثة الدعم." : "You have a new support message.", tag: "space-call-support" }); } catch { /* The in-app indicator remains available on unsupported platforms. */ }
+      const worker=notificationWorker.current;
+      const path=sender==="support"?"/dashboard/messages":"/";
+      if(worker?.active) void worker.showNotification("Space Call",{body:ar?"وصلت رسالة جديدة في محادثة الدعم.":"You have a new support message.",tag:"space-call-support",data:{path}}).catch(()=>{});
+      else { try { new Notification("Space Call", { body: ar ? "وصلت رسالة جديدة في محادثة الدعم." : "You have a new support message.", tag: "space-call-support" }); } catch { /* The in-app indicator remains available on unsupported platforms. */ } }
     }
   }, [page, isPending, isError, lastMessage, messages, sender, notifications, ar]);
   async function enableNotifications() {
     if (typeof Notification === "undefined") { setNotificationStatus(ar ? "الإشعارات غير مدعومة على هذا الجهاز." : "Notifications are not supported on this device."); return; }
     try {
       const permission = await Notification.requestPermission();
+      if(permission==="granted" && "serviceWorker" in navigator) {
+        try { notificationWorker.current=await navigator.serviceWorker.register("/support-notifications/sw.js",{scope:"/support-notifications/"}); } catch { /* Retain the foreground notification fallback. */ }
+      }
       setNotifications(permission === "granted");
       setNotificationStatus(permission === "granted" ? (ar ? "الإشعارات مفعّلة أثناء فتح المحادثة." : "Notifications enabled while the conversation is open.") : (ar ? "لم يتم منح إذن الإشعارات." : "Notification permission was not granted."));
     } catch { setNotificationStatus(ar ? "تعذر تفعيل الإشعارات." : "Could not enable notifications."); }
@@ -443,7 +456,7 @@ export function SupportThread({ customerId, viewerId, sender, ar, product, custo
     {confirmAction && <div role="group" aria-label={ar ? "تأكيد الإجراء" : "Confirm action"} className="shrink-0 space-y-2 border-b border-border bg-card p-3 text-xs"><p>{confirmAction === "close" ? (ar ? "إنهاء المحادثة الحالية؟ يمكنك فتحها مجدداً لاحقاً." : "End this conversation? You can reopen it later.") : confirmAction === "block" ? (ar ? "حظر المراسلة فقط لهذا الحساب؟" : "Block support messages for this account only?") : (ar ? "السماح بالمراسلة مجدداً؟" : "Allow support messaging again?")}</p><div className="flex gap-2"><button type="button" data-testid="support-confirm-action" onClick={() => void changeLifecycle(confirmAction)} className="min-h-9 rounded-lg bg-primary px-3 text-primary-foreground">{ar ? "تأكيد" : "Confirm"}</button><button type="button" onClick={() => setConfirmAction(null)} className="min-h-9 rounded-lg border border-border px-3">{ar ? "إلغاء" : "Cancel"}</button></div></div>}
     {lifecycleError && <p role="alert" className="shrink-0 px-3 py-1 text-xs text-destructive">{lifecycleError}</p>}
     {notificationStatus && <p role="status" className="bg-muted/40 px-3 py-1 text-xs text-muted-foreground">{notificationStatus}</p>}
-    {historySearchOpen && <div className="shrink-0 space-y-1 border-b border-border bg-card p-2"><div className="flex gap-2"><input autoFocus value={historyTerm} onChange={event => { setHistoryTerm(event.target.value); setArchiveSearchTerm(""); }} maxLength={100} placeholder={ar ? "ابحث في هذه الصفحة…" : "Search this page…"} aria-label={ar ? "البحث في صفحة الرسائل" : "Search this message page"} className="min-h-10 min-w-0 flex-1 rounded-lg border border-input bg-background px-3 text-sm"/><button type="button" aria-label={ar ? "إغلاق البحث" : "Close search"} onClick={() => { setHistorySearchOpen(false); setHistoryTerm(""); setArchiveSearchTerm(""); }} className="grid size-10 place-items-center rounded-lg hover:bg-muted"><X className="size-4"/></button></div><button type="button" disabled={historyTerm.trim().length < 2 || archiveLoading} onClick={() => setArchiveSearchTerm(historyTerm.trim())} className="min-h-10 rounded-lg border border-border px-3 text-xs font-medium text-primary disabled:opacity-50">{ar ? "ابحث في آخر 500 رسالة" : "Search last 500 messages"}</button>{archiveLoading && <p role="status" className="text-xs text-muted-foreground">{ar ? "جارٍ البحث في السجل…" : "Searching history…"}</p>}{archiveError && archiveActive && <p role="alert" className="text-xs text-destructive">{ar ? "تعذر البحث في السجل." : "History search failed."}</p>}<p role="status" className="text-xs text-muted-foreground">{archiveActive && archiveResults ? (ar ? "نتائج البحث في السجل:" : "History matches:") : (ar ? "النتائج في الصفحة الحالية:" : "Results on this page:")} {visibleMessages.length} · {ar ? "استخدم الرسائل الأقدم للبحث في صفحات أخرى." : "Use older messages to search other pages."}</p></div>}
+    {historySearchOpen && <div className="shrink-0 space-y-1 border-b border-border bg-card p-2"><div className="flex gap-2"><input autoFocus value={historyTerm} onChange={event => { setHistoryTerm(event.target.value); setArchiveSearchTerm(""); }} maxLength={100} placeholder={ar ? "ابحث في هذه الصفحة…" : "Search this page…"} aria-label={ar ? "البحث في صفحة الرسائل" : "Search this message page"} className="min-h-10 min-w-0 flex-1 rounded-lg border border-input bg-background px-3 text-sm"/><button type="button" aria-label={ar ? "إغلاق البحث" : "Close search"} onClick={() => { setHistorySearchOpen(false); setHistoryTerm(""); setArchiveSearchTerm(""); }} className="grid size-10 place-items-center rounded-lg hover:bg-muted"><X className="size-4"/></button></div><button type="button" disabled={historyTerm.trim().length < 2 || archiveLoading} onClick={() => {setArchiveStarts([firstArchiveStart]);setArchiveSearchTerm(historyTerm.trim());}} className="min-h-10 rounded-lg border border-border px-3 text-xs font-medium text-primary disabled:opacity-50">{ar ? "ابحث في آخر 500 رسالة" : "Search last 500 messages"}</button>{archiveLoading && <p role="status" className="text-xs text-muted-foreground">{ar ? "جارٍ البحث في السجل…" : "Searching history…"}</p>}{archiveError && archiveActive && <p role="alert" className="text-xs text-destructive">{ar ? "تعذر البحث في السجل." : "History search failed."}</p>}<p role="status" className="text-xs text-muted-foreground">{archiveActive && archiveResults ? (ar ? "نتائج البحث في السجل:" : "History matches:") : (ar ? "النتائج في الصفحة الحالية:" : "Results on this page:")} {visibleMessages.length} · {ar ? "الدفعة" : "Batch"} {archiveActive?archiveStarts.length:1}</p>{archiveActive && <div className="flex items-center gap-2">{archiveStarts.length>1 && <button type="button" disabled={archiveLoading} onClick={()=>setArchiveStarts(starts=>starts.slice(0,-1))} className="min-h-9 text-xs text-primary underline">{ar?"نتائج أحدث":"Newer results"}</button>}{archiveResults?.next && <button type="button" disabled={archiveLoading} onClick={()=>{const next=archiveResults.next;if(next)setArchiveStarts(starts=>[...starts,next]);}} className="min-h-9 text-xs text-primary underline">{ar?"البحث في 500 رسالة أقدم":"Search 500 older messages"}</button>}</div>}</div>}
     <div className="relative flex min-h-0 flex-1 flex-col">
       <div ref={scroller} role="log" aria-label={ar ? "المحادثة" : "Conversation"} onScroll={event => {
         const node = event.currentTarget;

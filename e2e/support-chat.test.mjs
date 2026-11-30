@@ -245,3 +245,14 @@ test("smart inbox exposes all supported filters without misrepresenting page tot
   assert.match(inbox, /profile\?\.order_count/);
   assert.match(inbox, /data\?\.enhanced && actionMenu === row\.customer_id/);
 });
+
+test("history search has bounded cursor batches and media recovery is actor scoped",async()=>{
+  const thread=await read("src/components/support/SupportThread.tsx");
+  const composer=await read("src/components/support/SupportMediaComposer.tsx");
+  const candidate=await read("docs/support-media-migration-candidate.sql");
+  assert.match(thread,/archiveStart.offset\+index/);
+  assert.match(thread,/Search 500 older messages/);
+  assert.match(composer,/resume_support_media/);
+  assert.match(candidate,/m.actor_id=auth.uid\(\) and m.sender=p_sender/);
+  assert.match(candidate,/m.message_id is null and m.state in \('pending','approved'\)/);
+});

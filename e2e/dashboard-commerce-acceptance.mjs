@@ -1531,6 +1531,9 @@ try {
       assert.ok((await mediaCall(secondCustomer,"queue_support_media",payloadMedia)).error);
       assert.ok((await mediaCall(mediaCustomer,"queue_support_media",{...payloadMedia,p_base64:Buffer.from("not a PNG image").toString("base64")})).error);
       const queuedMedia = data(await mediaCall(mediaCustomer,"queue_support_media",payloadMedia),"queue image");
+      assert.equal(data(await mediaCall(mediaCustomer,"resume_support_media"),"restore own queue"),queuedMedia);
+      assert.ok((await mediaCall(secondCustomer,"resume_support_media")).error,"cannot restore another customer queue");
+      assert.equal(data(await mediaCall(staff,"resume_support_media",{p_sender:"support"}),"staff separate queue"),null);
       const [rawMedia] = await sql`select key_version, encrypted_bytes, size_bytes from private.store_support_media where id=${queuedMedia}`;
       assert.equal(rawMedia.key_version,3);
       assert.equal(rawMedia.size_bytes,cleanPng.length);
@@ -1546,6 +1549,7 @@ try {
       const published = await Promise.all([1,2].map(()=>mediaCall(mediaCustomer,"publish_support_media",{p_id:queuedMedia})));
       const mediaId = data(published[0],"publish approved image");
       assert.equal(data(published[1],"idempotent publication"),mediaId);
+      assert.equal(data(await mediaCall(mediaCustomer,"resume_support_media"),"published queue cleared"),null);
       const downloaded = data(await mediaCall(mediaCustomer,"read_support_media",{p_message_id:mediaId}),"read approved image");
       assert.deepEqual(Buffer.from(downloaded.base64,"base64"),cleanPng);
       assert.ok((await mediaCall(secondCustomer,"read_support_media",{p_message_id:mediaId})).error);
