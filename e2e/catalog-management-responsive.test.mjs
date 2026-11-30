@@ -21,7 +21,7 @@ test("brand and category rows share the same responsive action surface", async (
   assert.match(categories, /CatalogRowActions/);
   assert.match(brands, /view === "list" && !reorderMode/);
   assert.match(brands, /aria-pressed=\{view === value\}/);
-  assert.match(brands, /grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4/);
+  assert.match(brands, /grid-cols-1 gap-3 @min-\[360px\]:grid-cols-2 @min-\[660px\]:grid-cols-3 @min-\[900px\]:grid-cols-4/);
   assert.match(brands, /min-h-\[140px\]/);
   assert.match(brands, /aria-label=\{t\("Add product to"\)/);
   assert.match(brands, /Assign Products/);
@@ -29,17 +29,19 @@ test("brand and category rows share the same responsive action surface", async (
   assert.match(categories, /size-11 shrink-0/);
 });
 
-test("Brands use a full-width card grid while Categories keep master-detail navigation", async () => {
+test("Brands use adaptive master-detail layout while Categories retain their existing navigation", async () => {
   const [brands, categories] = await Promise.all([
     read("src/dashboard/pages/BrandsPage.tsx"),
     read("src/dashboard/pages/CategoriesPage.tsx"),
   ]);
 
-  assert.doesNotMatch(brands, /lg:grid-cols-\[320px_minmax\(0,1fr\)\]/);
+  assert.match(brands, /xl:grid-cols-\[minmax\(0,0\.7fr\)_minmax\(0,1fr\)\]/);
   assert.doesNotMatch(brands, /lg:sticky lg:top-\[6\.5rem\]/);
   assert.match(brands, /id="brand-list"/);
   assert.match(brands, /id="brand-details"/);
   assert.match(brands, /Back to brands/);
+  assert.match(brands, /visibleProducts\.map/);
+  assert.match(brands, /brand-relationships-details/);
   assert.match(brands, /Assign Products/);
   assert.match(brands, /Delete Brand/);
   assert.match(brands, /requestDelete\(selected\)/);
@@ -76,4 +78,22 @@ test("catalog editors and brand marks stay visually consistent across viewports"
   }
 
   assert.match(categoryForm, /CategoryGlyph slug=\{draft\.slug \|\| draft\.name \|\| "category"\}/);
+});
+
+test("brand editor and action menus use theme tokens and accessible controls", async () => {
+  const [form, actions, list, page] = await Promise.all([
+    read("src/dashboard/components/brands/BrandForm.tsx"),
+    read("src/dashboard/components/CatalogRowActions.tsx"),
+    read("src/dashboard/components/brands/BrandList.tsx"),
+    read("src/dashboard/pages/BrandsPage.tsx"),
+  ]);
+  assert.match(form, /role="switch"/);
+  assert.match(form, /aria-checked=\{checked\}/);
+  assert.match(form, /bg-card\/95/);
+  assert.match(actions, /onKeyDown/);
+  assert.match(actions, /event.key === "Escape"/);
+  assert.match(list, /await onBulkUpdate\?\.\(checkedIds, patch\)/);
+  assert.match(page, /const selected = listBrands\.find/);
+  assert.match(page, /visibleProducts = assignedProducts\.slice/);
+  assert.match(page, /return saved.length === ids.length/);
 });

@@ -61,7 +61,7 @@ function ProductStatus({ status }: { status: DashboardProduct["status"] }) {
     status === "Active"
       ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300"
       : status === "Draft"
-        ? "bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300"
+        ? "bg-amber-500/10 text-amber-700 dark:text-amber-300"
         : "bg-muted text-muted-foreground";
 
   return (
@@ -97,7 +97,7 @@ function Toggle({
       <span
         className={
           "relative h-6 w-11 shrink-0 rounded-full transition " +
-          (checked ? "bg-[#5968ea]" : "bg-slate-200")
+          (checked ? "bg-primary" : "bg-muted-foreground/30")
         }
       >
         <span
@@ -166,7 +166,7 @@ export default function BrandsPage() {
     };
   }, [loadVersion]);
 
-  const selected = brands.find((brand) => brand.id === selectedId) || brands[0];
+
 
   const patchProductBrandAssignments = (productIds: string[], destination: CatalogBrand | null) => {
     const ids = new Set(productIds);
@@ -198,10 +198,7 @@ export default function BrandsPage() {
     );
   };
 
-  const assignedProducts = useMemo(
-    () => (selected ? getProductsForBrand(products, selected) : []),
-    [products, selected],
-  );
+
 
   const activeCount = useMemo(() => brands.filter((brand) => brand.active).length, [brands]);
   const featuredCount = useMemo(() => brands.filter((brand) => brand.featured).length, [brands]);
@@ -253,6 +250,24 @@ export default function BrandsPage() {
   }, [brands, productIndex, query, statusFilter, homepageFilter, sortMode]);
 
   const listBrands = reorderMode ? reorderDraft : filteredBrands;
+  const selected = listBrands.find((brand) => brand.id === selectedId) ?? listBrands[0];
+  const assignedProducts = useMemo(
+    () => (selected ? getProductsForBrand(products, selected) : []),
+    [products, selected],
+  );
+  const [productPagination, setProductPagination] = useState({ brandId: "", page: 0 });
+  const productBrandId = selected?.id ?? "";
+  if (productPagination.brandId !== productBrandId) setProductPagination({ brandId: productBrandId, page: 0 });
+  const productPageCount = Math.max(1, Math.ceil(assignedProducts.length / 12));
+  const productPage = Math.min(productPagination.brandId === productBrandId ? productPagination.page : 0, productPageCount - 1);
+  const visibleProducts = assignedProducts.slice(productPage * 12, (productPage + 1) * 12);
+  const changeProductPage = (page: number) => { setProductMenuId(null); setProductPagination({ brandId: productBrandId, page }); };
+  const selectFromOverview = (brand: CatalogBrand) => {
+    if (!filteredBrands.some((item) => item.id === brand.id)) resetFilters();
+    setSelectedId(brand.id);
+    setProductMenuId(null);
+    window.requestAnimationFrame(() => document.getElementById("brand-details")?.scrollIntoView({ block: "start", behavior: "smooth" }));
+  };
 
   const openCreate = () => {
     if (mutationLock.current) return;
@@ -330,6 +345,7 @@ export default function BrandsPage() {
           product.brandId === saved.id ? { ...product, brand: saved.name } : product,
         ),
       );
+      if (editing?.mode === "create") resetFilters();
       setSelectedId(saved.id);
 
       toast.success(
@@ -373,7 +389,7 @@ export default function BrandsPage() {
     try {
       const created = await importDashboardBrands(rows);
       setBrands((current) => [...current, ...created.filter((brand) => !current.some((item) => item.id === brand.id))]);
-      if (created.length) setSelectedId(created[0].id);
+      if (created.length) { resetFilters(); setSelectedId(created[0].id); }
       if (created.length !== rows.length) { toast.error(lang === "ar" ? "تحقق من نتائج الاستيراد قبل المحاولة مرة أخرى" : "Check import results before retrying."); return false; }
       toast.success(lang === "ar" ? "تم استيراد العلامات" : "Brands imported successfully");
       return true;
@@ -387,7 +403,7 @@ export default function BrandsPage() {
   };
 
   const bulkUpdate = async (ids: string[], patch: BrandBulkPatch) => {
-    if (mutationLock.current || !ids.length) return;
+    if (mutationLock.current || !ids.length) return false;
     mutationLock.current = true;
     setBusy(true);
     try {
@@ -399,8 +415,10 @@ export default function BrandsPage() {
       } else {
         toast.success(lang === "ar" ? "تم تحديث العلامات المحددة" : "Selected brands updated");
       }
+      return saved.length === ids.length;
     } catch (cause) {
       toast.error(cause instanceof Error ? cause.message : "Bulk update failed.");
+      return false;
     } finally {
       mutationLock.current = false;
       setBusy(false);
@@ -427,6 +445,7 @@ export default function BrandsPage() {
     try {
       const created = await createDashboardBrand(duplicate);
       setBrands((current) => [...current, created].sort((a, b) => a.order - b.order));
+      resetFilters();
       setSelectedId(created.id);
       toast.success("Brand duplicated in Supabase without copying product assignments.");
     } catch (cause) {
@@ -629,7 +648,7 @@ export default function BrandsPage() {
 
   if (error) {
     return (
-      <div role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 p-6 text-sm text-rose-700 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-200">
+      <div role="alert" className="rounded-2xl border border-destructive/30 bg-destructive/10 p-6 text-sm text-destructive dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-200">
         <p>{error}</p>
         <button type="button" onClick={() => setLoadVersion((current) => current + 1)} className="mt-4 min-h-10 rounded-xl border border-current px-4 font-semibold">
           {lang === "ar" ? "إعادة المحاولة" : "Retry"}
@@ -654,7 +673,7 @@ export default function BrandsPage() {
             <button
               type="button"
               onClick={openCreate}
-              className="mt-4 inline-flex h-10 items-center gap-2 rounded-xl bg-[#5968ea] px-4 text-sm font-bold text-white"
+              className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground"
             >
               <Plus className="size-4" />
               {t("Add Brand")}
@@ -692,7 +711,7 @@ export default function BrandsPage() {
           type="button"
           onClick={openCreate}
           aria-label={t("Add Brand")}
-          className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] end-4 z-40 flex h-12 items-center gap-2 rounded-full bg-[#5968ea] px-5 text-[12px] font-bold text-white shadow-[0_10px_24px_rgba(89,104,234,.35)] transition active:scale-95 lg:hidden"
+          className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] end-4 z-40 flex h-12 items-center gap-2 rounded-full bg-primary px-5 text-sm font-bold text-primary-foreground shadow-[0_10px_24px_rgba(89,104,234,.35)] transition active:scale-95 lg:hidden"
         >
           <Plus className="size-4" /> {t("Add Brand")}
         </button>
@@ -702,13 +721,13 @@ export default function BrandsPage() {
           <PageTitle eyebrow="Commerce / Catalog" title="Brands Management" description="Manage Space Call brands, identity, visibility, order, SEO, and product assignments." />
         </div>
 
-        <div className="grid w-full shrink-0 grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap">
+        <div className={"grid w-full shrink-0 gap-2 sm:flex sm:w-auto sm:flex-wrap " + (reorderMode ? "grid-cols-2" : "grid-cols-1") }>
           {!reorderMode ? (
             <>
               <button
                 type="button"
                 onClick={startReorder}
-                className="flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-border bg-card px-4 text-sm font-bold text-foreground transition hover:bg-muted/50 sm:w-auto"
+                className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-border bg-card px-4 text-sm font-bold text-foreground transition hover:bg-muted/50 sm:w-auto"
               >
                 <GripVertical className="size-4" />
                 {t("Reorder")}
@@ -716,7 +735,7 @@ export default function BrandsPage() {
               <button
                 type="button"
                 onClick={openCreate}
-                className="flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-[#5968ea] px-4 text-sm font-bold text-white shadow-[0_8px_18px_rgba(89,104,234,.22)] sm:w-auto"
+                className="hidden min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground shadow-sm sm:w-auto lg:flex"
               >
                 <Plus className="size-4" />
                 {t("Add Brand")}
@@ -737,7 +756,7 @@ export default function BrandsPage() {
               <button
                 type="button"
                 onClick={saveReorder}
-                className="flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-[#5968ea] px-4 text-sm font-bold text-white sm:w-auto"
+                className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground sm:w-auto"
               >
                 <Check className="size-4" />
                 {t("Save Order")}
@@ -771,27 +790,27 @@ export default function BrandsPage() {
       {!reorderMode && (
         <div className="mb-3 space-y-2">
           <div className="flex flex-wrap justify-end gap-2"><button type="button" onClick={() => setImportOpen(true)} className="flex min-h-10 items-center gap-2 rounded-lg border border-border bg-card px-3 text-xs font-medium text-foreground hover:bg-muted"><Plus className="size-4" />{lang === "ar" ? "استيراد CSV" : "Import CSV"}</button><button type="button" disabled={!filteredBrands.length} onClick={() => downloadBrandsCsv(filteredBrands, (brand) => productIndex.get(brand.id)?.count ?? 0)} className="flex min-h-10 items-center gap-2 rounded-lg border border-border bg-card px-3 text-xs font-medium text-foreground hover:bg-muted disabled:opacity-40"><Download className="size-4" />{lang === "ar" ? "تصدير النتائج CSV" : "Export results CSV"}</button></div>
-          <BrandCatalogAlerts brands={brands} counts={(brand) => productIndex.get(brand.id)?.count ?? 0} onSelect={(brand) => { setSelectedId(brand.id); setProductMenuId(null); window.requestAnimationFrame(() => document.getElementById("brand-details")?.scrollIntoView({ block: "start", behavior: "smooth" })); }} onMerge={(source, destination) => requestDelete(source, destination.id)} />
-          <BrandSalesPanel onSelect={(id) => { const brand = brands.find((item) => item.id === id); if (!brand) { toast.error(lang === "ar" ? "العلامة غير موجودة في الكتالوج الحالي" : "Brand is not in the current catalog"); return; } setSelectedId(brand.id); setProductMenuId(null); window.requestAnimationFrame(() => document.getElementById("brand-details")?.scrollIntoView({ block: "start", behavior: "smooth" })); }} />
+          <BrandCatalogAlerts brands={brands} counts={(brand) => productIndex.get(brand.id)?.count ?? 0} onSelect={selectFromOverview} onMerge={(source, destination) => requestDelete(source, destination.id)} />
+          <BrandSalesPanel onSelect={(id) => { const brand = brands.find((item) => item.id === id); if (!brand) { toast.error(lang === "ar" ? "العلامة غير موجودة في الكتالوج الحالي" : "Brand is not in the current catalog"); return; } selectFromOverview(brand); }} />
         </div>
       )}
 
       {reorderMode && (
-        <div className="mb-3 flex items-start gap-3 rounded-2xl border border-indigo-100 bg-indigo-50/60 p-3.5">
-          <GripVertical className="mt-0.5 size-4 shrink-0 text-indigo-500" />
+        <div className="mb-3 flex items-start gap-3 rounded-2xl border border-primary/20 bg-primary/5 p-3.5">
+          <GripVertical className="mt-0.5 size-4 shrink-0 text-primary" />
           <div>
-            <div className="text-sm font-bold text-indigo-800">{t("Reorder Brands")}</div>
-            <div className="mt-0.5 text-xs leading-4 text-indigo-600">
+            <div className="text-sm font-bold text-foreground">{t("Reorder Brands")}</div>
+            <div className="mt-0.5 text-xs leading-4 text-primary">
               {t("Use Up and Down controls on any screen size. Save Order normalizes positions.")} {lang === "ar" ? "أو اسحب المقبض لترتيب العلامات." : "Or drag the handle to reorder."}
             </div>
           </div>
         </div>
       )}
 
-      <div className="space-y-4">
+      <div className={reorderMode ? "space-y-4" : "grid min-w-0 gap-4 xl:grid-cols-[minmax(0,0.7fr)_minmax(0,1fr)] xl:items-start"}>
         <section
           id="brand-list"
-          className="scroll-mt-[6.5rem] rounded-2xl border border-border bg-card p-2.5 shadow-[0_8px_24px_rgba(33,47,82,.04)] sm:p-3"
+          className="min-w-0 scroll-mt-[6.5rem] rounded-2xl border border-border bg-card p-2.5 shadow-[0_8px_24px_rgba(33,47,82,.04)] sm:p-3"
         >
           {listBrands.length ? (
             <BrandList
@@ -803,7 +822,7 @@ export default function BrandsPage() {
               onSelect={(brand) => {
                 setSelectedId(brand.id);
                 setProductMenuId(null);
-                if (typeof window !== "undefined" && !reorderMode) {
+                if (typeof window !== "undefined" && !reorderMode && window.innerWidth < 1280) {
                   window.requestAnimationFrame(() => {
                     document.getElementById("brand-details")?.scrollIntoView({
                       behavior: "smooth",
@@ -836,7 +855,7 @@ export default function BrandsPage() {
                 <button
                   type="button"
                   onClick={resetFilters}
-                  className="mt-3 inline-flex items-center gap-1.5 text-xs font-bold text-[#5968ea]"
+                  className="mt-3 inline-flex items-center gap-1.5 text-xs font-bold text-primary"
                 >
                   <RotateCcw className="size-3.5" />
                   {t("Reset filters")}
@@ -846,9 +865,9 @@ export default function BrandsPage() {
           )}
         </section>
 
-        {selected && (
+        {selected && !reorderMode && (
           <div id="brand-details" className="min-w-0 scroll-mt-[6.5rem] space-y-4">
-            <div className="lg:hidden">
+            <div className="xl:hidden">
               <button
                 type="button"
                 onClick={() =>
@@ -857,19 +876,19 @@ export default function BrandsPage() {
                     block: "start",
                   })
                 }
-                className="flex h-9 items-center gap-2 rounded-xl border border-border bg-card px-3 text-xs font-bold text-foreground shadow-sm"
+                className="flex min-h-11 items-center gap-2 rounded-xl border border-border bg-card px-3 text-xs font-bold text-foreground shadow-sm"
               >
-                <ChevronDown className="size-3.5 rotate-90" />
+                <ChevronDown className="size-3.5 rotate-90 rtl:-rotate-90" />
                 {t("Back to brands")}
               </button>
             </div>
             <section className="rounded-2xl border border-border bg-card p-4 shadow-[0_8px_24px_rgba(33,47,82,.04)] sm:p-5">
-              <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
+              <div className="flex flex-col gap-3">
                 <div className="flex min-w-0 items-start gap-3">
                   <BrandMark brand={selected} className="size-12" />
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <h2 className="truncate text-[18px] font-black tracking-[-.03em] text-foreground">
+                      <h2 className="min-w-0 break-words text-lg font-semibold tracking-tight text-foreground">
                         {selected.name}
                       </h2>
                       <span
@@ -877,56 +896,28 @@ export default function BrandsPage() {
                           "rounded-full px-2 py-1 text-xs font-black " +
                           (selected.active
                             ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300"
-                            : "bg-slate-100 text-muted-foreground")
+                            : "bg-muted text-muted-foreground")
                         }
                       >
                         {selected.active ? t("Active") : t("Hidden")}
                       </span>
                       {selected.featured && (
-                        <span className="rounded-full bg-violet-50 px-2 py-1 text-xs font-black text-violet-700">
+                        <span className="rounded-full bg-violet-500/10 px-2 py-1 text-xs font-black text-violet-700 dark:text-violet-300">
                           {t("Featured")}
                         </span>
                       )}
                     </div>
-                    <p className="mt-1 text-xs text-muted-foreground">
+                    <p className="mt-1 break-all text-xs text-muted-foreground">
                       /{selected.slug} · {assignedProducts.length} {t("assigned products")}
                     </p>
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
-                  <button
-                    type="button"
-                    onClick={() => openEdit(selected)}
-                    className="flex h-10 items-center justify-center gap-1.5 rounded-xl border border-border bg-card px-3 text-xs font-bold text-foreground transition hover:bg-muted/50 active:scale-[.98]"
-                  >
-                    <Pencil className="size-3.5" />
-                    {t("Edit Brand")}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setAssignmentOpen(true)}
-                    className="flex h-10 items-center justify-center gap-1.5 rounded-xl border border-indigo-100 bg-indigo-50 px-3 text-xs font-bold text-indigo-700 transition hover:bg-indigo-100 active:scale-[.98]"
-                  >
-                    <Plus className="size-3.5" />
-                    {t("Assign Products")}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      document
-                        .getElementById("brand-homepage-preview")
-                        ?.scrollIntoView({ behavior: "smooth", block: "center" })
-                    }
-                    className="flex h-10 items-center justify-center gap-1.5 rounded-xl border border-border bg-card px-3 text-xs font-bold text-foreground transition hover:bg-muted/50 active:scale-[.98]"
-                  >
-                    <Eye className="size-3.5" />
-                    {t("Preview")}
-                  </button>
+                <div className="flex flex-wrap gap-2">
                   <button
                     type="button"
                     onClick={() => requestDelete(selected)}
-                    className="flex h-10 items-center justify-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3 text-xs font-bold text-rose-700 transition hover:bg-rose-100 active:scale-[.98]"
+                    className="flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-destructive/30 bg-destructive/10 px-3 text-xs font-bold text-destructive transition hover:bg-destructive/15 active:scale-[.98]"
                   >
                     <Trash2 className="size-3.5" />
                     {t("Delete Brand")}
@@ -934,15 +925,15 @@ export default function BrandsPage() {
                 </div>
               </div>
 
-              <div className="mt-5 grid gap-3 xl:grid-cols-[1.4fr_.8fr]">
-                <div className="rounded-2xl border border-border bg-muted/30 p-4">
+              <div className="mt-5 grid min-w-0 gap-3">
+                <div className="min-w-0 rounded-2xl border border-border bg-muted/30 p-4">
                   <div className="text-xs font-black uppercase tracking-[.13em] text-muted-foreground">
                     {t("Description")}
                   </div>
-                  <p className="mt-2 text-sm leading-5 text-foreground">
+                  <p className="mt-2 break-words text-sm leading-5 text-foreground">
                     {selected.description || t("No description has been added for this brand yet.")}
                   </p>
-                  <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                  <div className="mt-4 grid grid-cols-2 gap-3">
                     <div>
                       <div className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
                         {t("Status")}
@@ -992,7 +983,7 @@ export default function BrandsPage() {
                     description="Show this brand in homepage sections"
                   />
                   {!selected.active && selected.featured && (
-                    <div className="rounded-xl bg-amber-50 px-3 py-2 text-xs leading-4 text-amber-700">
+                    <div className="rounded-xl bg-amber-500/10 px-3 py-2 text-xs leading-4 text-amber-700 dark:text-amber-300">
                       {t(
                         "Hidden status takes precedence. Featured remains saved but is not effectively visible.",
                       )}
@@ -1002,23 +993,23 @@ export default function BrandsPage() {
               </div>
             </section>
 
-            <nav aria-label={lang === "ar" ? "أدوات العلامة السريعة" : "Brand quick actions"} className="flex flex-wrap gap-2 rounded-xl border border-border bg-card p-3">
+            <nav aria-label={lang === "ar" ? "أدوات العلامة السريعة" : "Brand quick actions"} className="grid grid-cols-2 gap-2 rounded-xl border border-border bg-card p-3 sm:grid-cols-3">
               {[
                 { label: lang === "ar" ? "تعديل وSEO" : "Edit & SEO", action: () => openEdit(selected) },
                 { label: lang === "ar" ? "ربط المنتجات" : "Assign products", action: () => setAssignmentOpen(true) },
                 { label: lang === "ar" ? "المخزون والاكتمال" : "Stock & health", action: () => document.getElementById("brand-insights")?.scrollIntoView({ block: "start", behavior: "smooth" }) },
                 { label: lang === "ar" ? "المبيعات" : "Sales", action: () => { const panel = document.getElementById("brand-sales"); if (panel instanceof HTMLDetailsElement) panel.open = true; panel?.scrollIntoView({ block: "start", behavior: "smooth" }); } },
-                { label: lang === "ar" ? "المجموعات والموردون" : "Collections & suppliers", action: () => document.getElementById("brand-relationships")?.scrollIntoView({ block: "start", behavior: "smooth" }) },
+                { label: lang === "ar" ? "المجموعات والموردون" : "Collections & suppliers", action: () => { const details = document.getElementById("brand-relationships-details"); if (details instanceof HTMLDetailsElement) details.open = true; document.getElementById("brand-relationships")?.scrollIntoView({ block: "start", behavior: "smooth" }); } },
                 { label: lang === "ar" ? "المعاينة" : "Preview", action: () => document.getElementById("brand-homepage-preview")?.scrollIntoView({ block: "start", behavior: "smooth" }) },
                 { label: lang === "ar" ? "تصدير" : "Export CSV", action: () => downloadBrandsCsv([selected], () => assignedProducts.length) },
-              ].map(({ label, action }) => <button type="button" key={label} onClick={action} className="min-h-10 rounded-lg border border-border px-3 text-xs font-medium text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-primary">{label}</button>)}
+              ].map(({ label, action }) => <button type="button" key={label} onClick={action} className="min-h-11 min-w-0 break-words rounded-lg border border-border px-2 text-sm font-medium text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-primary">{label}</button>)}
             </nav>
             <BrandRelationshipPanel key={selected.id} brand={selected} products={assignedProducts} />
             <BrandWorkspaceInsights brand={selected} products={assignedProducts} onEdit={() => openEdit(selected)} onExport={() => downloadBrandsCsv([selected], () => assignedProducts.length)} />
 
             <section
               id="brand-products"
-              className="scroll-mt-5 overflow-hidden rounded-2xl border border-border bg-card shadow-[0_8px_24px_rgba(33,47,82,.04)]"
+              className="@container min-w-0 scroll-mt-[6.5rem] rounded-2xl border border-border bg-card shadow-[0_8px_24px_rgba(33,47,82,.04)]"
             >
               <div className="flex flex-col gap-3 border-b border-border p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
                 <div>
@@ -1034,7 +1025,7 @@ export default function BrandsPage() {
                 <button
                   type="button"
                   onClick={() => setAssignmentOpen(true)}
-                  className="flex h-9 items-center justify-center gap-1.5 rounded-xl bg-[#5968ea] px-3 text-xs font-bold text-white"
+                  className="flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-primary px-3 text-xs font-bold text-primary-foreground"
                 >
                   <Plus className="size-3.5" />
                   {t("Assign Products")}
@@ -1043,20 +1034,20 @@ export default function BrandsPage() {
 
               {assignedProducts.length ? (
                 <div className="divide-y divide-border">
-                  {assignedProducts.map((product) => (
+                  {visibleProducts.map((product) => (
                     <div
                       key={product.id}
-                      className="relative grid gap-3 p-4 xl:grid-cols-[minmax(0,1.5fr)_minmax(90px,.8fr)_80px_80px_82px_36px] xl:items-center xl:px-5"
+                      className="relative grid gap-3 p-4 @min-[720px]:grid-cols-[minmax(0,1.5fr)_minmax(90px,.8fr)_80px_80px_82px_36px] @min-[720px]:items-center @min-[720px]:px-5"
                     >
-                      <div className="flex min-w-0 items-center gap-3 pe-12 xl:pe-0">
-                        <div className="grid size-14 shrink-0 place-items-center overflow-hidden rounded-2xl bg-muted/50 xl:size-11 xl:rounded-xl">
+                      <div className="flex min-w-0 items-center gap-3 pe-12 @min-[720px]:pe-0">
+                        <div className="grid size-14 shrink-0 place-items-center overflow-hidden rounded-2xl bg-muted/50 @min-[720px]:size-11 @min-[720px]:rounded-xl">
                           {product.image ? (
                             <img
                               src={product.image}
                               loading="lazy"
                               decoding="async"
                               alt=""
-                              className="h-full w-full object-contain p-1.5 xl:p-1"
+                              className="h-full w-full object-contain p-1.5 @min-[720px]:p-1"
                             />
                           ) : (
                             <div className="text-xs font-bold text-muted-foreground">
@@ -1065,42 +1056,42 @@ export default function BrandsPage() {
                           )}
                         </div>
                         <div className="min-w-0 flex-1">
-                          <div className="line-clamp-2 text-[13px] font-black leading-5 text-foreground xl:truncate xl:text-sm xl:leading-normal">
+                          <div className="line-clamp-2 text-[13px] font-black leading-5 text-foreground @min-[720px]:truncate @min-[720px]:text-sm @min-[720px]:leading-normal">
                             {product.name}
                           </div>
-                          <div className="mt-1 truncate text-xs font-medium text-muted-foreground xl:text-xs">
+                          <div className="mt-1 truncate text-xs font-medium text-muted-foreground @min-[720px]:text-xs">
                             {product.category || t("Uncategorized")}
                           </div>
                         </div>
                       </div>
 
-                      <div className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-2xl bg-muted/30 p-3 xl:contents">
+                      <div className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-2xl bg-muted/30 p-3 @min-[720px]:contents">
                         <div className="min-w-0">
-                          <div className="text-xs font-bold uppercase tracking-wide text-muted-foreground xl:hidden">
+                          <div className="text-xs font-bold uppercase tracking-wide text-muted-foreground @min-[720px]:hidden">
                             {t("SKU")}
                           </div>
-                          <div className="mt-1 truncate font-mono text-xs font-semibold text-foreground xl:mt-0 xl:text-xs xl:font-normal xl:text-muted-foreground">
+                          <div className="mt-1 truncate font-mono text-xs font-semibold text-foreground @min-[720px]:mt-0 @min-[720px]:text-xs @min-[720px]:font-normal @min-[720px]:text-muted-foreground">
                             {product.sku || "—"}
                           </div>
                         </div>
 
                         <div className="min-w-0">
-                          <div className="text-xs font-bold uppercase tracking-wide text-muted-foreground xl:hidden">
+                          <div className="text-xs font-bold uppercase tracking-wide text-muted-foreground @min-[720px]:hidden">
                             {t("Price")}
                           </div>
-                          <div className="mt-1 text-sm font-black text-foreground xl:mt-0 xl:text-xs xl:font-bold">
+                          <div className="mt-1 text-sm font-black text-foreground @min-[720px]:mt-0 @min-[720px]:text-xs @min-[720px]:font-bold">
                             {"$" + product.price.toLocaleString()}
                           </div>
                         </div>
 
                         <div className="min-w-0">
-                          <div className="text-xs font-bold uppercase tracking-wide text-muted-foreground xl:hidden">
+                          <div className="text-xs font-bold uppercase tracking-wide text-muted-foreground @min-[720px]:hidden">
                             {t("Stock")}
                           </div>
                           <div
                             className={
-                              "mt-1 text-sm font-black xl:mt-0 xl:text-xs xl:font-bold " +
-                              (product.stock < 10 ? "text-rose-600" : "text-foreground")
+                              "mt-1 text-sm font-black @min-[720px]:mt-0 @min-[720px]:text-xs @min-[720px]:font-bold " +
+                              (product.stock < 10 ? "text-rose-600 dark:text-rose-300" : "text-foreground")
                             }
                           >
                             {product.stock}
@@ -1108,19 +1099,19 @@ export default function BrandsPage() {
                         </div>
 
                         <div className="min-w-0">
-                          <div className="text-xs font-bold uppercase tracking-wide text-muted-foreground xl:hidden">
+                          <div className="text-xs font-bold uppercase tracking-wide text-muted-foreground @min-[720px]:hidden">
                             {t("Status")}
                           </div>
-                          <div className="mt-1 xl:mt-0">
+                          <div className="mt-1 @min-[720px]:mt-0">
                             <ProductStatus status={product.status} />
                           </div>
                         </div>
                       </div>
 
-                      <div className="absolute end-3 top-3 xl:static">
+                      <div className="absolute end-3 top-3 @min-[720px]:static">
                         <button
                           type="button"
-                          aria-label={"Actions for " + product.name}
+                          aria-label={lang === "ar" ? "إجراءات " + product.name : "Actions for " + product.name}
                           onClick={() =>
                             setProductMenuId((current) =>
                               current === product.id ? null : product.id,
@@ -1145,7 +1136,7 @@ export default function BrandsPage() {
                               className="fixed inset-x-3 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-[80] max-h-[70dvh] overflow-y-auto rounded-2xl border border-border bg-card p-2 shadow-2xl lg:absolute lg:inset-x-auto lg:bottom-auto lg:end-12 lg:top-1/2 lg:z-50 lg:max-h-none lg:w-44 lg:-translate-y-1/2 lg:overflow-hidden lg:rounded-xl lg:p-1.5 lg:shadow-xl"
                             >
                               <div className="px-2.5 pb-2 pt-1 lg:hidden">
-                                <div className="mx-auto mb-3 h-1 w-9 rounded-full bg-slate-200" />
+                                <div className="mx-auto mb-3 h-1 w-9 rounded-full bg-muted-foreground/30" />
                                 <div className="truncate text-sm font-black text-foreground">
                                   {product.name}
                                 </div>
@@ -1200,7 +1191,7 @@ export default function BrandsPage() {
                                 type="button"
                                 role="menuitem"
                                 onClick={() => removeProductFromBrand(product)}
-                                className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2.5 text-start text-sm font-semibold text-amber-700 hover:bg-amber-50 lg:min-h-0 lg:gap-2 lg:rounded-lg lg:px-2.5 lg:py-2 lg:text-xs"
+                                className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2.5 text-start text-sm font-semibold text-amber-700 dark:text-amber-300 hover:bg-amber-500/10 lg:min-h-0 lg:gap-2 lg:rounded-lg lg:px-2.5 lg:py-2 lg:text-xs"
                               >
                                 <X className="size-4 lg:size-3.5" />
                                 {t("Remove from Brand")}
@@ -1222,7 +1213,7 @@ export default function BrandsPage() {
                     <button
                       type="button"
                       onClick={() => setAssignmentOpen(true)}
-                      className="mt-3 inline-flex h-9 items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-3 text-xs font-bold text-indigo-700"
+                      className="mt-3 inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-primary/30 bg-primary/10 px-3 text-xs font-bold text-primary"
                     >
                       <Plus className="size-3.5" />
                       {t("Assign Products")}
@@ -1230,6 +1221,14 @@ export default function BrandsPage() {
                   </div>
                 </div>
               )}
+              {productPageCount > 1 && <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border p-3 text-sm text-muted-foreground">
+                <span>{productPage * 12 + 1}–{Math.min((productPage + 1) * 12, assignedProducts.length)} / {assignedProducts.length}</span>
+                <div className="flex items-center gap-2">
+                  <button type="button" disabled={productPage === 0} onClick={() => changeProductPage(productPage - 1)} className="min-h-11 rounded-lg border border-border px-3 disabled:opacity-40">{lang === "ar" ? "السابق" : "Previous"}</button>
+                  <span aria-live="polite">{productPage + 1} / {productPageCount}</span>
+                  <button type="button" disabled={productPage + 1 >= productPageCount} onClick={() => changeProductPage(productPage + 1)} className="min-h-11 rounded-lg border border-border px-3 disabled:opacity-40">{lang === "ar" ? "التالي" : "Next"}</button>
+                </div>
+              </div>}
             </section>
 
             <BrandPreview brand={selected} products={assignedProducts} />
@@ -1262,6 +1261,7 @@ export default function BrandsPage() {
             if (!mutationLock.current) setAssignmentOpen(false);
           }}
           onAssign={assignProducts}
+          busy={busy}
         />
       )}
 
@@ -1277,7 +1277,7 @@ export default function BrandsPage() {
         >
           {getBrandProductCount(products, deleteTarget) > 0 ? (
             <div className="space-y-4">
-              <div className="rounded-xl bg-amber-50 p-3 text-xs leading-5 text-amber-800">
+              <div className="rounded-xl bg-amber-500/10 p-3 text-xs leading-5 text-amber-800 dark:text-amber-300">
                 <b>
                   {getBrandProductCount(products, deleteTarget)} {t("products")}
                 </b>{" "}
@@ -1318,7 +1318,7 @@ export default function BrandsPage() {
               type="button"
               onClick={() => setDeleteTarget(null)}
               disabled={deleting}
-              className="h-10 rounded-xl border border-slate-200 px-4 text-sm font-bold text-foreground disabled:cursor-not-allowed disabled:opacity-50"
+              className="h-10 rounded-xl border border-border px-4 text-sm font-bold text-foreground disabled:cursor-not-allowed disabled:opacity-50"
             >
               {t("Cancel")}
             </button>
@@ -1327,7 +1327,7 @@ export default function BrandsPage() {
               onClick={confirmDelete}
               disabled={deleting}
               aria-busy={deleting}
-              className="flex h-10 items-center gap-2 rounded-xl bg-rose-600 px-4 text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-60"
+              className="flex min-h-11 items-center gap-2 rounded-xl bg-rose-600 px-4 text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-60"
             >
               {deleting ? (
                 <Loader2 className="size-4 animate-spin" />
@@ -1384,7 +1384,7 @@ export default function BrandsPage() {
                 setMoveProduct(null);
                 setMoveDestination("");
               }}
-              className="h-10 rounded-xl border border-slate-200 px-4 text-sm font-bold text-foreground"
+              className="h-10 rounded-xl border border-border px-4 text-sm font-bold text-foreground"
             >
               {t("Cancel")}
             </button>
@@ -1393,7 +1393,7 @@ export default function BrandsPage() {
               disabled={!moveDestination || busy}
               aria-busy={busy}
               onClick={confirmMoveProduct}
-              className="flex h-10 items-center gap-2 rounded-xl bg-[#5968ea] px-4 text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-50"
+              className="flex min-h-11 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground disabled:cursor-not-allowed disabled:opacity-50"
             >
               <MoveRight className="size-4" />
               {t("Move Product")}

@@ -17,7 +17,12 @@ test("catalog actions use a mobile bottom sheet instead of covering list rows", 
   assert.match(actions, /bg-slate-950\/20/);
   assert.match(actions, /lg:absolute/);
   assert.match(actions, /lg:top-11/);
-  assert.match(actions, /lg:w-48/);
+  // The wider desktop menu fits the new readable action labels; mobile remains a bounded bottom sheet.
+  assert.match(actions, /lg:w-56/);
+  assert.match(actions, /lg:max-w-\[calc\(100vw-2rem\)\]/);
+  assert.match(actions, /max-h-\[70dvh\] overflow-y-auto/);
+  assert.match(actions, /event.key === "Escape"/);
+  assert.match(actions, /event.key === "ArrowDown"/);
   assert.match(actions, /role="menuitem"/);
 
   assert.match(brands, /entityType="Brand"/);
