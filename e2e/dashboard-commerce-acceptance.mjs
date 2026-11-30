@@ -1012,7 +1012,7 @@ try {
   assert.equal(amendOrder.status, 201, JSON.stringify(amendOrder.body));
   const amendId = amendOrder.body.order.order_id;
   const amendBefore = await row("store_orders", amendId);
-  const addId = randomUUID();
+  let addId = randomUUID();
   const add = (actor, action, extra = {}) => actor.rpc("support_order_additions", {p_customer_id: buyer.id, p_action: action, ...extra});
   const request = {p_id:addId,p_order_id:amendId,p_variant_id:variantId,p_quantity:1,p_expected_price:100,p_expected_total:Number(amendBefore.total)};
   assert.ok((await add(secondCustomer, "orders")).error);
@@ -1021,7 +1021,40 @@ try {
   assert.ok((await add(customer, "request", {...request,p_expected_price:1})).error);
   assert.ok((await add(customer, "request", {...request,p_expected_total:1})).error);
   assert.ok(data(await add(customer,"orders"),"eligible orders").some(o=>o.order_id===amendId));
-  assert.equal(data(await add(customer,"request",request),"request addition").status,"pending");
+  // Submit from the real mobile customer UI, not an RPC-only shortcut.
+  const additionBrowser = await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+  await additionBrowser.addInitScript(session => {
+    sessionStorage.setItem("sb-localhost-auth-token",JSON.stringify(session));
+    localStorage.setItem("space-cell-language","en");
+  },buyerSession);
+  try {
+    const customerPage = await additionBrowser.newPage();
+    customerPage.on("pageerror",error=>pageErrors.push(error.message));
+    await customerPage.goto("http://localhost:5173/contact");
+    await customerPage.getByTestId("support-chat-launcher").click();
+    await customerPage.getByTestId("support-tools-toggle").click();
+    await customerPage.getByTestId("support-catalog-toggle").click();
+    const catalog = customerPage.getByTestId("support-customer-catalog");
+    await catalog.getByRole("textbox",{name:"Search catalog"}).fill(publicFixture.title);
+    await catalog.getByRole("button",{name:"Search",exact:true}).click();
+    await catalog.getByTestId("support-catalog-item").filter({hasText:publicFixture.title}).first().click({timeout:30000});
+    await customerPage.getByTestId("support-add-item-toggle").click();
+    await customerPage.getByTestId("support-add-item-order").filter({hasText:amendBefore.public_order_number}).click();
+    await customerPage.getByTestId("support-add-item-request").click();
+    const card = customerPage.getByTestId("support-order-addition-card").filter({hasText:amendBefore.public_order_number});
+    await card.getByText("Pending approval",{exact:true}).waitFor({timeout:20000});
+    assert.equal(await card.evaluate(node=>{const r=node.getBoundingClientRect();return r.height>0 && r.top<innerHeight && r.bottom>0;}),true,"Pending request is on screen");
+    const pendingRows = data(await add(customer,"list"),"browser addition");
+    const saved = pendingRows.find(x=>x.order_id===amendId && x.status==="pending");
+    assert.ok(saved,"Browser request must persist to the real database");
+    assert.equal(saved.variant_id,variantId);
+    addId=saved.id;
+    request.p_id=addId;
+    await customerPage.reload();
+    await customerPage.getByTestId("support-chat-launcher").click();
+    await card.getByText("Pending approval",{exact:true}).waitFor({timeout:20000});
+    checked("customer mobile Add Item submits a real request and its pending card survives reload");
+  } finally { await additionBrowser.close(); }
   assert.equal(data(await add(customer,"request",request),"retry addition").status,"pending");
   assert.equal(Number((await row("store_orders",amendId)).total),Number(amendBefore.total));
   assert.equal(await stock(),18);
