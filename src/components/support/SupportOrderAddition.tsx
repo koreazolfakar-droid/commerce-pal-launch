@@ -30,12 +30,21 @@ export function useSupportAdditionsForMessages(viewerId: string, customerId: str
     return (data??[]) as SupportOrderAddition[];
   }});
 }
+export function useSupportAdditionsForOrders(viewerId:string, customerId:string, ids:string[], enabled:boolean) {
+  return useQuery({queryKey:["support-additions-by-order",viewerId,customerId,ids],enabled:enabled&&Boolean(viewerId&&customerId&&ids.length),gcTime:0,retry:false,refetchInterval:15000,queryFn:async ({signal})=>{
+    const {data,error}=await looseSupabase.rpc("support_order_additions_for_orders",{p_customer_id:customerId,p_order_ids:ids}).abortSignal(signal);
+    if(error?.code==="PGRST202") return ((await additionRpc(customerId,"list")) as SupportOrderAddition[]).filter(row=>ids.includes(row.order_id));
+    if(error)throw new Error(error.message);
+    return (data??[]) as SupportOrderAddition[];
+  }});
+}
 function useRefreshAdditions(viewerId: string, customerId: string) {
   const client = useQueryClient();
   return async () => {
     await Promise.all([
       client.invalidateQueries({queryKey: additionKey(viewerId, customerId)}),
       client.invalidateQueries({queryKey: ["support-additions-by-message",viewerId,customerId]}),
+      client.invalidateQueries({queryKey: ["support-additions-by-order",viewerId,customerId]}),
       client.invalidateQueries({queryKey: ["support-chat", viewerId]}),
       client.invalidateQueries({queryKey: ["support-inbox", viewerId]}),
       client.invalidateQueries({queryKey: ["support-my-orders", viewerId]}),
@@ -115,6 +124,7 @@ export function SupportOrderAdditionCards({customerId,viewerId,staff,ar,canSend,
       if (result.id !== activeConfirm.id || !["approved","rejected"].includes(result.status)) throw new Error("Addition not resolved");
       await client.cancelQueries({queryKey:additionKey(viewerId,customerId),exact:true});
       client.setQueryData<SupportOrderAddition[]>(additionKey(viewerId,customerId), rows => rows?.map(row => row.id===result.id ? {...row,status:result.status,new_total:result.new_total ?? row.new_total} : row));
+      client.setQueriesData<SupportOrderAddition[]>({queryKey:["support-additions-by-message",viewerId,customerId]},rows=>rows?.map(row=>row.id===result.id?{...row,status:result.status,new_total:result.new_total??row.new_total}:row));
       setConfirm(null);void refresh().catch(() => {});
     }
     catch (cause) {
@@ -138,7 +148,7 @@ export function SupportOrderAdditionCards({customerId,viewerId,staff,ar,canSend,
   }
   // Inline cards are attached to an authoritative message ID. The optional drawer lists pending actions only.
   if (!pending.length && !resolved.length) return null;
-  return <section data-testid="support-order-additions" className="space-y-2 py-2" aria-label={ar ? "طلبات إضافة المنتجات" : "Order addition requests"}>
+  return <section data-testid={inline?"support-order-additions-inline":"support-order-additions"} className="space-y-2 py-2" aria-label={ar ? "طلبات إضافة المنتجات" : "Order addition requests"}>
     {[...pending.slice(0,visibleCount), ...(inline ? resolved : [])].map(row => <div key={row.id} data-testid="support-order-addition-card" className={"space-y-2 rounded-xl border border-border bg-card p-3 text-sm " + (inline ? "w-full" : "max-w-[min(85%,24rem)] " + (staff ? "me-auto" : "ms-auto"))}>
       <div className="flex items-center justify-between gap-2"><span className="flex items-center gap-1.5 text-xs font-semibold"><ShoppingBag className="size-4 text-primary" aria-hidden="true"/>{ar ? "إضافة إلى الطلب" : "Add item"} · <bdi>#{row.public_order_number}</bdi></span><span className={"text-xs font-medium " + (row.status==="approved"?"text-success":row.status==="rejected"?"text-destructive":"text-muted-foreground")}>{row.status==="approved"?(ar?"تمت الموافقة والإضافة":"Approved ✓"):row.status==="rejected"?(ar?"مرفوض":"Declined"):(ar?"بانتظار الموافقة":"Pending approval")}</span></div>
       <p className="break-words font-medium" dir="auto">{row.title}</p>{row.variant_title && !/^default( title)?$/i.test(row.variant_title) && <p className="text-xs text-muted-foreground" dir="auto">{row.variant_title}</p>}

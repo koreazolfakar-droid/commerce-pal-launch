@@ -108,6 +108,35 @@ begin
 end;
 $$;
 
+-- Preserve older pending requests when an exact, unique transaction-time match exists.
+-- Unmatched rows remain accessible through the explicit pending actions drawer.
+do $
+declare a record; candidate uuid; matches integer;
+begin
+ for a in select x.*,o.public_order_number from private.support_order_additions x
+   join public.store_orders o on o.id=x.order_id and o.customer_user_id=x.customer_id
+   where x.request_message_id is null
+ loop
+   begin
+     if (select count(*) from private.support_order_additions x where x.customer_id=a.customer_id and x.created_at=a.created_at) <> 1 then
+       continue;
+     end if;
+     select count(*), (array_agg(m.id))[1] into matches,candidate
+     from public.store_support_messages m
+     where m.customer_id=a.customer_id and m.sender='customer' and m.created_at=a.created_at
+       and extensions.pgp_sym_decrypt(m.body_ciphertext,private.support_thread_key(m.key_version)) =
+         'Add item request · Order #' || a.public_order_number || ' · Qty ' || a.quantity::text || ' · ' || a.currency || ' ' || (a.unit_price*a.quantity)::numeric(12,2)::text;
+     if matches=1 and not exists(select 1 from private.support_order_additions x where x.request_message_id=candidate) then
+       update private.support_order_additions set request_message_id=candidate where id=a.id;
+     end if;
+   exception when others then
+     -- Do not guess a link or prevent rollout because a historical key is unavailable.
+     continue;
+   end;
+ end loop;
+end;
+$;
+
 -- Bounded message lookup also works for older pages and archive search.
 create function private.support_order_additions_for_messages_impl(p_customer_id uuid,p_message_ids uuid[])
 returns jsonb language plpgsql stable security definer set search_path=pg_catalog,pg_temp as $$
@@ -135,3 +164,32 @@ returns jsonb language sql stable security invoker set search_path=pg_catalog,pg
 as $$ select private.support_order_additions_for_messages_impl(p_customer_id,p_message_ids); $$;
 revoke all on function public.support_order_additions_for_messages(uuid,uuid[]) from public,anon,authenticated,service_role;
 grant execute on function public.support_order_additions_for_messages(uuid,uuid[]) to authenticated;
+
+-- Order-specific history is independent of the latest 30 conversation requests.
+create index support_order_additions_order_idx on private.support_order_additions(customer_id,order_id,created_at desc);
+create function private.support_order_additions_for_orders_impl(p_customer_id uuid,p_order_ids uuid[])
+returns jsonb language plpgsql stable security definer set search_path=pg_catalog,pg_temp as $$
+begin
+ if auth.uid() is null or p_customer_id is null or not (
+   coalesce(private.is_dashboard_staff(),false) or
+   (auth.uid()=p_customer_id and coalesce(auth.jwt()->>'is_anonymous','false') <> 'true')
+ ) then raise exception 'Support access denied' using errcode='42501'; end if;
+ if p_order_ids is null or cardinality(p_order_ids)>50 then
+   raise exception 'Invalid order list' using errcode='22023';
+ end if;
+ return coalesce((select jsonb_agg(to_jsonb(q) order by q.created_at desc) from (
+   select a.id,a.order_id,o.public_order_number,a.product_id,a.variant_id,a.title,a.variant_title,
+   a.currency,a.unit_price,a.quantity,a.previous_total,a.status,a.new_total,a.created_at,
+   a.request_message_id,a.decision_message_id
+   from private.support_order_additions a join public.store_orders o on o.id=a.order_id and o.customer_user_id=a.customer_id
+   where a.customer_id=p_customer_id and a.order_id=any(p_order_ids) and a.status='approved'
+ ) q),'[]'::jsonb);
+end;
+$$;
+revoke all on function private.support_order_additions_for_orders_impl(uuid,uuid[]) from public,anon,authenticated,service_role;
+grant execute on function private.support_order_additions_for_orders_impl(uuid,uuid[]) to authenticated;
+create function public.support_order_additions_for_orders(p_customer_id uuid,p_order_ids uuid[])
+returns jsonb language sql stable security invoker set search_path=pg_catalog,pg_temp
+as $$ select private.support_order_additions_for_orders_impl(p_customer_id,p_order_ids); $$;
+revoke all on function public.support_order_additions_for_orders(uuid,uuid[]) from public,anon,authenticated,service_role;
+grant execute on function public.support_order_additions_for_orders(uuid,uuid[]) to authenticated;

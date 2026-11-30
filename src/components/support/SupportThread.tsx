@@ -233,7 +233,8 @@ export function SupportThread({ customerId, viewerId, sender, ar, product, custo
   const additions=useSupportOrderAdditions(viewerId,customerId);
   const byMessage=useSupportAdditionsForMessages(viewerId,customerId,visibleMessages.map(message=>message.id));
   const pendingAdditions=(additions.data??[]).filter(row=>row.status==="pending");
-  const linkedAdditions=new Map((byMessage.data??[]).filter(row=>row.request_message_id).map(row=>[row.request_message_id,row]));
+  const linkedAdditions=new Map([...(additions.data??[]),...(byMessage.data??[])].filter(row=>row.request_message_id).map(row=>[row.request_message_id,row]));
+  const linkedDecisions=new Map((byMessage.data??[]).filter(row=>row.decision_message_id).map(row=>[row.decision_message_id,row]));
   // Only notify for new incoming messages, never initial history or our own sends.
   useEffect(() => {
     if (page !== 0 || isPending || isError) return;
@@ -272,7 +273,7 @@ export function SupportThread({ customerId, viewerId, sender, ar, product, custo
     if (page === 0 && stickToEnd.current && scroller.current && scroller.current.clientHeight > 0) {
       scroller.current.scrollTop = scroller.current.scrollHeight;
     }
-  }, [lastMessage, page, toolsOpen, pending?.requestId]);
+  }, [lastMessage, page, toolsOpen, pending?.requestId, byMessage.data]);
   // Keep the latest message anchored when the mobile keyboard resizes the log.
   // When reading older messages, preserve the user's scroll position instead.
   useEffect(() => {
@@ -464,6 +465,7 @@ export function SupportThread({ customerId, viewerId, sender, ar, product, custo
         {historySearchOpen && historyTerm.trim() && !visibleMessages.length && !isPending && !isError && <p className="p-3 text-center text-sm text-muted-foreground">{ar ? "لا توجد نتائج في هذه الصفحة." : "No matches on this page."}</p>}
         {visibleMessages.map((message, index) => {
           const linkedAddition = linkedAdditions.get(message.id);
+          const linkedDecision = linkedDecisions.get(message.id);
           const mine = message.sender === sender;
           const display = displayMessage(message);
           const previous = visibleMessages[index - 1];
@@ -525,7 +527,7 @@ export function SupportThread({ customerId, viewerId, sender, ar, product, custo
                 {(message.reply_to_message_id || quote) && <div data-testid="support-reply-message" className="mb-1.5 min-w-0 rounded-md border-s-[3px] border-primary bg-background/60 text-xs text-muted-foreground">
                   {quoteTarget && quoteSender ? <button type="button" onClick={() => jumpToMessage(quoteTarget)} className="block min-h-9 w-full min-w-0 px-2 py-1.5 text-start focus-visible:outline-2 focus-visible:outline-primary"><span className="block font-semibold text-primary">{replyAuthor(quoteSender)}</span><span dir="auto" className="line-clamp-2 break-words [overflow-wrap:anywhere]">{excerpt}</span></button> : <div className="px-2 py-1.5"><span className="block font-semibold text-primary">{ar ? "رد على رسالة" : "Reply to message"}</span><span dir="auto" className="line-clamp-2 break-words [overflow-wrap:anywhere]">{excerpt || (ar ? "الرسالة غير متاحة" : "Message unavailable")}</span></div>}
                 </div>}
-                {linkedAddition ? <SupportOrderAdditionCards key={linkedAddition.id} customerId={customerId} viewerId={viewerId} staff={sender==="support"} ar={ar} canSend={canSend} rows={[linkedAddition]} inline/> : <p dir="auto" className="whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{quote?.[2] ?? display.body}</p>}
+                {linkedAddition ? <SupportOrderAdditionCards key={linkedAddition.id} customerId={customerId} viewerId={viewerId} staff={sender==="support"} ar={ar} canSend={canSend} rows={[linkedAddition]} inline/> : <p dir="auto" className="whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{linkedDecision && ar ? (linkedDecision.status==="approved" ? "تمت إضافة المنتج إلى الطلبية #" + linkedDecision.public_order_number + " · الحساب الجديد: " + linkedDecision.currency + " " + linkedDecision.new_total : "تم رفض طلب إضافة المنتج: " + linkedDecision.title) : quote?.[2] ?? display.body}</p>}
                 {display.folded && <details className="mt-1 text-[11px] opacity-90" onToggle={event => { const open = event.currentTarget.open; setExpandedMessages(current => { if (current.has(message.id) === open) return current; const next = new Set(current); if (open) next.add(message.id); else next.delete(message.id); return next; }); }}><summary className="cursor-pointer">{ar ? "النص الكامل" : "Full message"}</summary>{expandedMessages.has(message.id) && <p dir="auto" className="mt-1 whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{message.body}</p>}</details>}
                 {mediaMetadata.filter(meta=>meta.message_id===message.id).map(meta=><SupportMediaMessage key={meta.message_id} meta={meta} customerId={customerId} sender={sender} ar={ar}/>)}
                 <div className="mt-0.5 flex items-center justify-end gap-1 text-[10px] leading-tight tabular-nums text-muted-foreground">

@@ -11,7 +11,7 @@ import { useCustomerAuth } from "@/components/customer-auth/CustomerAuthProvider
 import { SupportProductCard } from "@/components/support/SupportProductCard";
 import { supportProductPath, loadSupportThread, EMPTY_SUPPORT_MESSAGES } from "@/lib/supportChat";
 import { SupportThread } from "@/components/support/SupportThread";
-import { useSupportOrderAdditions, type SupportOrderAddition } from "@/components/support/SupportOrderAddition";
+import { useSupportAdditionsForOrders, type SupportOrderAddition } from "@/components/support/SupportOrderAddition";
 import { loadSupportInbox, loadSupportCustomerProfiles, supportInboxAction, type SupportInboxFilter, type SupportInboxCategory, SUPPORT_INBOX_REFRESH_MS, SUPPORT_ERROR_REFRESH_MS } from "@/lib/supportChat";
 
 const advanceLabels: Partial<Record<DashboardOrderStatus, [string, string]>> = {
@@ -123,13 +123,13 @@ function SupportInboxWorkspace({ viewerId }: { viewerId: string }) {
   const [ordersPage, setOrdersPage] = useState(0);
   const [expandedOrderId, setExpandedOrderId] = useState("");
   const [ordersFilter, setOrdersFilter] = useState<SupportAccountOrderFilter>("all");
-  const additions = useSupportOrderAdditions(viewerId, selected, profileOpen);
   const accountOrders = useQuery({
     queryKey: ["support-account-orders", viewerId, selected, ordersPage, ordersFilter],
     queryFn: () => listSupportAccountOrders(selected, ordersPage, ordersFilter),
     enabled: Boolean(viewerId && selected && profileOpen),
     staleTime: 10000, refetchInterval: 15000, refetchOnWindowFocus: true, gcTime: 0, retry: false,
   });
+  const additions = useSupportAdditionsForOrders(viewerId, selected, (accountOrders.data?.orders??[]).map(order=>order.id),profileOpen);
   const { data, isPending, isError, fetchStatus, refetch } = useQuery({
     queryKey: ["support-inbox", viewerId, page, inboxFilter, submittedSearch], queryFn: ({ signal }) => loadSupportInbox(page, inboxFilter, submittedSearch, signal),
     enabled: Boolean(viewerId) && !searchPending && !shortSearch,

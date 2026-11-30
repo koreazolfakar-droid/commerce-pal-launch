@@ -1048,6 +1048,9 @@ try {
     const saved = pendingRows.find(x=>x.order_id===amendId && x.status==="pending");
     assert.ok(saved,"Browser request must persist to the real database");
     assert.equal(saved.variant_id,variantId);
+    assert.ok(saved.request_message_id,"Request must link to a real message");
+    assert.equal(await card.evaluate(node=>node.closest("[data-support-message-id]")?.getAttribute("data-support-message-id")),saved.request_message_id);
+    assert.ok((await secondCustomer.rpc("support_order_additions_for_messages",{p_customer_id:buyer.id,p_message_ids:[saved.request_message_id]})).error,"Cross-customer message lookup must fail");
     addId=saved.id;
     request.p_id=addId;
     await customerPage.reload();
@@ -1068,6 +1071,11 @@ try {
   await additionCard.getByTestId("support-add-item-approve").click();
   await additionCard.getByTestId("support-add-item-confirm").click();
   await additionCard.getByText("Approved ✓",{exact:true}).waitFor({timeout:20000});
+  const linked = data(await add(staff,"list"),"linked approval").find(row=>row.id===addId);
+  assert.ok(linked.request_message_id && linked.decision_message_id);
+  assert.equal(await additionCard.evaluate(node=>node.closest("[data-support-message-id]")?.getAttribute("data-support-message-id")),linked.request_message_id);
+  await page.locator(`[data-support-message-id="${linked.decision_message_id}"]`).waitFor({timeout:20000});
+  assert.equal(await page.locator(`[data-support-message-id="${linked.request_message_id}"]`).evaluate((node,id)=>Boolean(node.compareDocumentPosition(document.querySelector(`[data-support-message-id="${id}"]`)) & Node.DOCUMENT_POSITION_FOLLOWING),linked.decision_message_id),true,"Request stays in chronological order before approval");
   const decisions = await Promise.all([add(staff,"approve",{p_id:addId}),add(staff,"approve",{p_id:addId})]);
   for (const result of decisions) assert.equal(data(result,"idempotent approval").status,"approved");
   const amended = await row("store_orders",amendId);
@@ -1418,18 +1426,15 @@ try {
       `;
       await page.goto("http://localhost:5173/dashboard/messages");
       await page.getByRole("button",{name:new RegExp(buyer.id.slice(0,8))}).click({timeout:60000});
+      await page.getByRole("button",{name:"Pending additions",exact:true}).click();
       const tray = page.getByTestId("support-order-additions");
       await tray.waitFor({timeout:20000});
       assert.equal(await tray.getByTestId("support-order-addition-card").filter({hasText:"Pending approval"}).count(),5);
-      assert.equal(await tray.getByTestId("support-order-addition-card").filter({hasText:"Approved ✓"}).count(),1);
-      assert.equal(await tray.evaluate(node => Boolean(node.closest('[role="log"]'))),true,"Addition cards must scroll inside message history");
-      await page.getByRole("button",{name:"Search messages",exact:true}).click();
-      await tray.waitFor({state:"hidden"});
-      await page.getByRole("button",{name:"Close search",exact:true}).click();
-      await tray.waitFor({state:"visible"});
+      assert.equal(await tray.getByTestId("support-order-addition-card").filter({hasText:"Approved ✓"}).count(),0);
+      assert.equal(await tray.evaluate(node => Boolean(node.closest('[role="log"]'))),false,"Explicit pending actions are separate from chronological messages");
       await tray.getByTestId("support-additions-show-more").click();
       assert.equal(await tray.getByTestId("support-order-addition-card").filter({hasText:"Pending approval"}).count(),6);
-      assert.equal(await tray.getByTestId("support-order-addition-card").filter({hasText:"Approved ✓"}).count(),1);
+      assert.equal(await tray.getByTestId("support-order-addition-card").filter({hasText:"Approved ✓"}).count(),0);
       assert.equal(await tray.getByTestId("support-additions-show-more").count(),0);
       checked("order addition tray browser pagination uses real authorized database rows and preserves the server quota");
     } finally {

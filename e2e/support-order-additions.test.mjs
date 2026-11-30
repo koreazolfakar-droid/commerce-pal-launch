@@ -43,6 +43,7 @@ test("resolved additions remain visible separately from pending actions and refr
   assert.match(ui,/Approved ✓/);
   assert.match(ui,/if \(!pending\.length && !resolved\.length\) return null/);
   assert.match(ui,/setConfirm\(null\);void refresh\(\)\.catch/);
+  assert.match(ui,/support_order_additions_for_orders/);
   assert.match(ui,/known\.test\(reason\)/);
   assert.match(ui,/client\.setQueryData<SupportOrderAddition\[\]>/);
   assert.match(ui,/\["support-account-order-detail", viewerId, customerId\]/);
