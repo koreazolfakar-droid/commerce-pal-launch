@@ -1322,17 +1322,31 @@ try {
       const record = threadPage.getByRole("button", {name:"Voice note", exact:true});
       await record.click({timeout:20000});
       const recorder = threadPage.getByTestId("support-voice-recording");
-      await recorder.waitFor();
-      await recorder.getByRole("status").getByText(/^0:0[1-9]$/).waitFor({timeout:10000});
+      try { await recorder.waitFor({timeout:15000}); }
+      catch (error) {
+        const mic = await threadPage.evaluate(() => ({
+          secure: isSecureContext,
+          mediaDevices: Boolean(navigator.mediaDevices?.getUserMedia),
+          mime: typeof MediaRecorder !== "undefined" && MediaRecorder.isTypeSupported("audio/webm;codecs=opus"),
+          policy: document.featurePolicy?.allowsFeature("microphone") ?? null,
+        }));
+        const notices = await threadPage.getByRole("status").allTextContents();
+        throw new Error("Voice recorder did not start: " + JSON.stringify({mic,notices}), {cause:error});
+      }
+      await eventually(() => recorder.getByRole("status").innerText(), value => /^0:0[1-9]$/.test(value), "voice recording elapsed time");
       await recorder.getByRole("button", {name:"Pause",exact:true}).click();
       const pausedTime = await recorder.getByRole("status").innerText();
       await recorder.getByRole("button", {name:"Resume",exact:true}).waitFor();
+      await threadPage.waitForTimeout(1100);
+      assert.equal(await recorder.getByRole("status").innerText(), pausedTime, "Paused voice timer must not advance");
       await recorder.getByRole("button", {name:"Resume",exact:true}).click();
       await eventually(() => recorder.getByRole("status").innerText(), value => value !== pausedTime, "voice recording resumes its timer");
       await threadPage.getByRole("button", {name:"Stop",exact:true}).click();
       const voice = threadPage.getByTestId("support-voice-player");
       await voice.waitFor();
       const audio = voice.locator("audio");
+      await audio.evaluate(element => element.play());
+      assert.equal(await audio.evaluate(element => element.paused),false,"Recorded audio must really play under CSP");
       for (const rate of [1.5,2,1]) {
         await voice.getByTestId("support-voice-speed").click();
         assert.equal(await audio.evaluate(element => element.playbackRate),rate);
