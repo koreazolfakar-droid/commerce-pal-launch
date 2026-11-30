@@ -11,7 +11,7 @@ Once the migration and matching frontend are deployed and verified, set `enabled
 ## Delivery and privacy
 
 - Sent means the database accepted the request. Delivered means the recipient application fetched the individual message and acknowledged its ID. Read means the recipient application acknowledged the message while visible in a focused thread.
-- The retry queue keeps payloads in tab memory, scoped to the current account and conversation. Pending content is lost when the tab closes or the account changes. Only the mounted conversation retries. The server uses the same request ID on every retry.
+- The bounded FIFO retry queue keeps payloads in tab memory, scoped to the current account and conversation, and supports multiple queued messages. A browser unload warning is requested when unsent content exists; browsers may ignore it. Pending content is still lost when the tab closes or the account changes. An account-scoped app-root worker retries pending messages even when the conversation is closed or another route is active. Server authorization and lifecycle guards still apply; failed queue heads require retry or discard. The server uses the same request ID on every retry.
 - The production thread uses versioned encryption at rest. The Matrix E2EE work has a separate deployment gate in [the threat model](./support-e2ee-threat-model.md).
 - Image, voice and other attachment publishing depend on a compatible encrypted media schema and scanner. The thread can quote existing authorized messages without adding attachment bytes or a new URL.
 

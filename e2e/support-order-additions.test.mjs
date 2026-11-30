@@ -30,17 +30,20 @@ test("add item is explicit, order-specific and does not use the ordinary send bu
   assert.match(ui,/result\.id !== requestId\.current/);
   assert.match(ui,/client\.setQueryData<SupportOrderAddition\[\]>\(key/);
   assert.match(ui,/max-w-\[min\(85%,24rem\)\]/);
-  assert.match(thread,/page === 0 && !historySearchOpen && <SupportOrderAdditionCards/);
+  assert.doesNotMatch(thread,/page === 0 && !historySearchOpen && <SupportOrderAdditionCards/);
+  assert.match(thread,/linkedAdditions.get\(message.id\)/);
+  assert.match(thread,/rows=\{\[linkedAddition\]\} inline/);
 });
 
 test("resolved additions remain visible separately from pending actions and refresh profile data",async()=>{
   const [ui,profile] = await Promise.all([read("src/components/support/SupportOrderAddition.tsx"),read("src/dashboard/pages/SupportMessagesPage.tsx")]);
   assert.match(ui,/filter\(row => row.status === "pending"\)/);
   assert.match(ui,/pending\.slice\(0,visibleCount\)/);
-  assert.match(ui,/resolved\.slice\(0,1\)/);
+  assert.match(ui,/inline \? resolved : \[\]/);
   assert.match(ui,/Approved ✓/);
   assert.match(ui,/if \(!pending\.length && !resolved\.length\) return null/);
-  assert.match(ui,/setConfirm\(null\);setShowResolved\(true\);void refresh\(\)\.catch/);
+  assert.match(ui,/setConfirm\(null\);void refresh\(\)\.catch/);
+  assert.match(ui,/support_order_additions_for_orders/);
   assert.match(ui,/known\.test\(reason\)/);
   assert.match(ui,/client\.setQueryData<SupportOrderAddition\[\]>/);
   assert.match(ui,/\["support-account-order-detail", viewerId, customerId\]/);
@@ -58,5 +61,16 @@ test("pending addition cards are expandable and confirmation is scoped to the ac
   assert.match(ui,/setVisibleCount\(count => count \+ 5\)/);
   assert.match(ui,/confirm\?\.viewerId === viewerId && confirm\?\.customerId === customerId/);
   assert.match(ui,/pending\.some\(row => row\.id === activeConfirm\.id\)/);
-  assert.match(ui,/query\.isError && !query\.data/);
+  assert.match(ui,/support_order_additions_for_messages/);
+});
+
+test("message links are server-generated, scoped to the customer and bounded by message IDs",async()=>{
+  const sql=await read("supabase/migrations/20261130160000_support_order_message_links.sql");
+  assert.match(sql,/request_message_id uuid unique references public.store_support_messages/);
+  assert.match(sql,/update private.support_order_additions set request_message_id=linked_message where id=p_id/);
+  assert.match(sql,/update private.support_order_additions set decision_message_id=linked_message where id=req.id/);
+  assert.match(sql,/a.customer_id=p_customer_id and \(a.request_message_id=any\(p_message_ids\) or a.decision_message_id=any\(p_message_ids\)\)/);
+  assert.match(sql,/cardinality\(p_message_ids\)>500/);
+  assert.match(sql,/auth.uid\(\)=p_customer_id/);
+  assert.match(sql,/ord.version<>req.order_version/);
 });

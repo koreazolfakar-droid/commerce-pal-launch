@@ -14,8 +14,10 @@ self.addEventListener("notificationclick",event=>{
   event.notification.close();
   event.waitUntil((async()=>{
     const windows=await self.clients.matchAll({type:"window",includeUncontrolled:true});
-    const existing=windows.find(client=>new URL(client.url).origin===self.location.origin);
-    if(existing){await existing.focus();return;}
-    await self.clients.openWindow(new URL("/",self.location.origin).href);
+    const path=event.notification.data?.path==="/dashboard/messages"?"/dashboard/messages":"/";
+    const target=new URL(path,self.location.origin);
+    const existing=windows.find(client=>new URL(client.url).origin===self.location.origin && (path==="/" || new URL(client.url).pathname.startsWith("/dashboard")));
+    if(existing){if(path!=="/" && new URL(existing.url).pathname!==path) await existing.navigate(target.href);await existing.focus();return;}
+    await self.clients.openWindow(target.href);
   })());
 });

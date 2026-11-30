@@ -11,6 +11,8 @@ import type { Session, User } from "@supabase/supabase-js";
 
 import { supabase } from "@/integrations/supabase/client";
 import { setSupportDraftAccount } from "@/lib/supportDrafts";
+import { supportOutbox } from "@/lib/supportOutbox";
+import { useSupportOutboxWorker } from "@/components/support/useSupportOutboxWorker";
 
 type CustomerOAuthError = "cancelled" | "failed" | null;
 
@@ -63,7 +65,13 @@ export function CustomerAuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [authOpen, setAuthOpen] = useState(false);
   const [oauthError, setOAuthError] = useState<CustomerOAuthError>(null);
+  useSupportOutboxWorker(session?.user.id??null);
 
+  useEffect(()=>{
+    const warn=(event:BeforeUnloadEvent)=>{if(supportOutbox.hasUnsent()){event.preventDefault();event.returnValue="";}};
+    window.addEventListener("beforeunload",warn);
+    return ()=>window.removeEventListener("beforeunload",warn);
+  },[]);
   useEffect(() => {
     let mounted = true;
     let subscription: { unsubscribe: () => void } | null = null;

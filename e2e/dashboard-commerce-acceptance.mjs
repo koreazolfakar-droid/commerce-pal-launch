@@ -691,6 +691,24 @@ try {
   assert.equal(await page.getByTestId("support-tools-toggle").getAttribute("aria-expanded"), "false");
   await page.getByTestId("support-tools-toggle").click();
   await page.getByTestId("support-quick-replies").click();
+  const quickArgs={p_action:"list",p_locale:"en"};
+  assert.ok((await customer.rpc("support_quick_replies",quickArgs)).error);
+  assert.ok((await unverified.rpc("support_quick_replies",quickArgs)).error);
+  await page.getByRole("button",{name:"New saved reply",exact:true}).click({timeout:15000});
+  await page.getByRole("textbox",{name:"Saved reply text"}).fill(prefix+" custom reply");
+  await page.getByRole("button",{name:"Save reply",exact:true}).click();
+  await page.getByRole("button",{name:prefix+" custom reply",exact:true}).click({timeout:15000});
+  assert.equal(await page.getByTestId("support-message-input").inputValue(),prefix+" custom reply");
+  const customReplies=data(await staff.rpc("support_quick_replies",quickArgs),"staff replies");
+  assert.ok(customReplies.some(reply=>reply.body===prefix+" custom reply"));
+  const custom=customReplies.find(reply=>reply.body===prefix+" custom reply");
+  assert.ok((await secondCustomer.rpc("support_quick_replies",{p_action:"delete",p_id:custom.id,p_locale:"en"})).error);
+  data(await staff.rpc("support_quick_replies",{p_action:"delete",p_id:custom.id,p_locale:"en"}),"delete own reply");
+  await page.getByTestId("support-message-input").fill("");
+  // Selecting a quick reply inserts a draft and closes the picker by design.
+  // Reopen it before selecting a second reply, as a real user would.
+  await page.getByRole("button", { name: "Welcome to Space Call! How can we help?", exact: true }).waitFor({state:"hidden"});
+  await page.getByTestId("support-quick-replies").click();
   await page.getByRole("button", { name: "Welcome to Space Call! How can we help?", exact: true }).click();
   assert.equal(await page.getByTestId("support-message-input").inputValue(), "Welcome to Space Call! How can we help?");
   await page.getByTestId("support-message-input").fill(prefix + " browser reply");
@@ -1048,6 +1066,9 @@ try {
     const saved = pendingRows.find(x=>x.order_id===amendId && x.status==="pending");
     assert.ok(saved,"Browser request must persist to the real database");
     assert.equal(saved.variant_id,variantId);
+    assert.ok(saved.request_message_id,"Request must link to a real message");
+    assert.equal(await card.evaluate(node=>node.closest("[data-support-message-id]")?.getAttribute("data-support-message-id")),saved.request_message_id);
+    assert.ok((await secondCustomer.rpc("support_order_additions_for_messages",{p_customer_id:buyer.id,p_message_ids:[saved.request_message_id]})).error,"Cross-customer message lookup must fail");
     addId=saved.id;
     request.p_id=addId;
     await customerPage.reload();
@@ -1068,6 +1089,11 @@ try {
   await additionCard.getByTestId("support-add-item-approve").click();
   await additionCard.getByTestId("support-add-item-confirm").click();
   await additionCard.getByText("Approved ✓",{exact:true}).waitFor({timeout:20000});
+  const linked = data(await add(staff,"list"),"linked approval").find(row=>row.id===addId);
+  assert.ok(linked.request_message_id && linked.decision_message_id);
+  assert.equal(await additionCard.evaluate(node=>node.closest("[data-support-message-id]")?.getAttribute("data-support-message-id")),linked.request_message_id);
+  await page.locator(`[data-support-message-id="${linked.decision_message_id}"]`).waitFor({timeout:20000});
+  assert.equal(await page.locator(`[data-support-message-id="${linked.request_message_id}"]`).evaluate((node,id)=>Boolean(node.compareDocumentPosition(document.querySelector(`[data-support-message-id="${id}"]`)) & Node.DOCUMENT_POSITION_FOLLOWING),linked.decision_message_id),true,"Request stays in chronological order before approval");
   const decisions = await Promise.all([add(staff,"approve",{p_id:addId}),add(staff,"approve",{p_id:addId})]);
   for (const result of decisions) assert.equal(data(result,"idempotent approval").status,"approved");
   const amended = await row("store_orders",amendId);
@@ -1418,18 +1444,15 @@ try {
       `;
       await page.goto("http://localhost:5173/dashboard/messages");
       await page.getByRole("button",{name:new RegExp(buyer.id.slice(0,8))}).click({timeout:60000});
+      await page.getByRole("button",{name:"Pending additions",exact:true}).click();
       const tray = page.getByTestId("support-order-additions");
       await tray.waitFor({timeout:20000});
       assert.equal(await tray.getByTestId("support-order-addition-card").filter({hasText:"Pending approval"}).count(),5);
-      assert.equal(await tray.getByTestId("support-order-addition-card").filter({hasText:"Approved ✓"}).count(),1);
-      assert.equal(await tray.evaluate(node => Boolean(node.closest('[role="log"]'))),true,"Addition cards must scroll inside message history");
-      await page.getByRole("button",{name:"Search messages",exact:true}).click();
-      await tray.waitFor({state:"hidden"});
-      await page.getByRole("button",{name:"Close search",exact:true}).click();
-      await tray.waitFor({state:"visible"});
+      assert.equal(await tray.getByTestId("support-order-addition-card").filter({hasText:"Approved ✓"}).count(),0);
+      assert.equal(await tray.evaluate(node => Boolean(node.closest('[role="log"]'))),false,"Explicit pending actions are separate from chronological messages");
       await tray.getByTestId("support-additions-show-more").click();
       assert.equal(await tray.getByTestId("support-order-addition-card").filter({hasText:"Pending approval"}).count(),6);
-      assert.equal(await tray.getByTestId("support-order-addition-card").filter({hasText:"Approved ✓"}).count(),1);
+      assert.equal(await tray.getByTestId("support-order-addition-card").filter({hasText:"Approved ✓"}).count(),0);
       assert.equal(await tray.getByTestId("support-additions-show-more").count(),0);
       checked("order addition tray browser pagination uses real authorized database rows and preserves the server quota");
     } finally {
@@ -1526,6 +1549,9 @@ try {
       assert.ok((await mediaCall(secondCustomer,"queue_support_media",payloadMedia)).error);
       assert.ok((await mediaCall(mediaCustomer,"queue_support_media",{...payloadMedia,p_base64:Buffer.from("not a PNG image").toString("base64")})).error);
       const queuedMedia = data(await mediaCall(mediaCustomer,"queue_support_media",payloadMedia),"queue image");
+      assert.equal(data(await mediaCall(mediaCustomer,"resume_support_media"),"restore own queue"),queuedMedia);
+      assert.ok((await mediaCall(secondCustomer,"resume_support_media")).error,"cannot restore another customer queue");
+      assert.equal(data(await mediaCall(staff,"resume_support_media",{p_sender:"support"}),"staff separate queue"),null);
       const [rawMedia] = await sql`select key_version, encrypted_bytes, size_bytes from private.store_support_media where id=${queuedMedia}`;
       assert.equal(rawMedia.key_version,3);
       assert.equal(rawMedia.size_bytes,cleanPng.length);
@@ -1541,6 +1567,7 @@ try {
       const published = await Promise.all([1,2].map(()=>mediaCall(mediaCustomer,"publish_support_media",{p_id:queuedMedia})));
       const mediaId = data(published[0],"publish approved image");
       assert.equal(data(published[1],"idempotent publication"),mediaId);
+      assert.equal(data(await mediaCall(mediaCustomer,"resume_support_media"),"published queue cleared"),null);
       const downloaded = data(await mediaCall(mediaCustomer,"read_support_media",{p_message_id:mediaId}),"read approved image");
       assert.deepEqual(Buffer.from(downloaded.base64,"base64"),cleanPng);
       assert.ok((await mediaCall(secondCustomer,"read_support_media",{p_message_id:mediaId})).error);

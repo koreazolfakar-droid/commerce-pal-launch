@@ -151,7 +151,7 @@ test("media remains quarantined until scanner approval and account-bound publica
   assert.doesNotMatch(sql,/grant execute on function public\.finish_support_media_scan\(uuid,boolean\) to authenticated/);
   assert.match(sql,/m\.actor_id=auth\.uid\(\) and m\.sender=p_sender for update/);
   assert.match(sql,/m\.message_id=p_message_id and m\.state='approved'/);
-  assert.match(composer,/if\(!ready\.data\)return actionsOpen \? <div[\s\S]*?<\/div> : null;/);
+  assert.match(composer,/if\(!ready\.data && !queuedId\)return actionsOpen \? <div[\s\S]*?<\/div> : null;/);
   assert.match(composer,/if\(!file \|\| busy\.current \|\| recording \|\| disabled \|\| !ready\.data \|\| validateSupportAttachment\(file\)\)return;/);
   assert.match(composer,/if\(!queuedId \|\| queued\.data!=="approved" \|\| busy\.current \|\| disabled \|\| !ready\.data\)return;/);
   assert.match(composer,/Photo sharing is currently unavailable/);
@@ -244,4 +244,27 @@ test("smart inbox exposes all supported filters without misrepresenting page tot
   assert.match(inbox, /action:"category", value:e\.target\.value/);
   assert.match(inbox, /profile\?\.order_count/);
   assert.match(inbox, /data\?\.enhanced && actionMenu === row\.customer_id/);
+});
+
+test("history search has bounded cursor batches and media recovery is actor scoped",async()=>{
+  const thread=await read("src/components/support/SupportThread.tsx");
+  const composer=await read("src/components/support/SupportMediaComposer.tsx");
+  const candidate=await read("docs/support-media-migration-candidate.sql");
+  assert.match(thread,/archiveStart.offset\+index/);
+  assert.match(thread,/Search 500 older messages/);
+  assert.match(composer,/resume_support_media/);
+  assert.match(candidate,/m.actor_id=auth.uid\(\) and m.sender=p_sender/);
+  assert.match(candidate,/m.message_id is null and m.state in \('pending','approved'\)/);
+});
+
+test("custom replies are staff scoped and the inbox uses RLS metadata signals with a polling fallback",async()=>{
+ const sql=await read("supabase/migrations/20261130160200_support_quick_replies.sql");
+ const inbox=await read("src/dashboard/pages/SupportMessagesPage.tsx");
+ const signal=await read("src/components/support/useSupportInboxSignals.ts");
+ assert.match(sql,/private.is_dashboard_staff\(\)/);
+ assert.match(sql,/r.staff_id=actor/);
+ assert.match(sql,/body_ciphertext bytea not null/);
+ assert.match(sql,/revoke all on private.support_quick_replies from public,anon,authenticated,service_role/);
+ assert.match(signal,/table:"store_support_signals"/);
+ assert.match(inbox,/inboxConnected \|\| submittedSearch/);
 });

@@ -37,6 +37,13 @@ function toBase64(file: Blob): Promise<string> {
 export function SupportMediaComposer({customerId, viewerId, sender, ar, disabled, actionsOpen = true}: {customerId:string; viewerId:string; sender:SupportMessage["sender"]; ar:boolean; disabled:boolean; actionsOpen?:boolean}) {
   const queryClient = useQueryClient();
   const [queuedId,setQueuedId] = useState("");
+  const resumeKey=["support-media-resume",viewerId,customerId,sender] as const;
+  const resume=useQuery<string|null>({queryKey:resumeKey,enabled:Boolean(viewerId&&customerId),gcTime:0,retry:false,queryFn:async({signal})=>{
+    const {data,error}=await looseSupabase.rpc("resume_support_media",{p_customer_id:customerId,p_sender:sender}).abortSignal(signal);
+    if(error?.code==="PGRST202")return null;
+    if(error)throw new Error(error.message);
+    return typeof data==="string"?data:null;
+  }});
   const queued = useQuery({
     queryKey:["support-media-queue",viewerId,customerId,sender,queuedId],enabled:Boolean(queuedId),gcTime:0,retry:false,
     queryFn:async()=>{const {data,error}=await looseSupabase.rpc("support_media_queue_status",{p_customer_id:customerId,p_sender:sender,p_id:queuedId});if(error)throw new Error(error.message);return data as string|null;},
@@ -64,6 +71,11 @@ export function SupportMediaComposer({customerId, viewerId, sender, ar, disabled
   const timer = useRef<number|undefined>(undefined);
   const alive = useRef(true);
   const busy = useRef(false);
+  useEffect(()=>{if(!queuedId && !file && !recording && !working && !preparing && resume.data) setQueuedId(resume.data);},[resume.data,queuedId,file,recording,working,preparing]);
+  function clearQueued(){
+    queryClient.setQueryData(resumeKey,null);setQueuedId("");
+    void queryClient.invalidateQueries({queryKey:resumeKey,exact:true});
+  }
   function stopRecording(cancel = false) {
     window.clearTimeout(timer.current);
     const current = recorder.current;
@@ -164,6 +176,7 @@ export function SupportMediaComposer({customerId, viewerId, sender, ar, disabled
     try{
       const {data,error}=await looseSupabase.rpc("queue_support_media",{p_customer_id:customerId,p_sender:sender,p_mime:file.type.split(";")[0].toLowerCase(),p_base64:await toBase64(file)});
       if(error)throw new Error(error.message);
+      queryClient.setQueryData(resumeKey,String(data));
       if(alive.current){setFile(null);setQueuedId(String(data));setNotice(ar?"تم استلام المرفق للفحص الأمني. لم يُرسل بعد.":"Attachment received for security scanning. Not sent yet.");}
     }catch{if(alive.current)setNotice(ar?"تعذر رفع المرفق.":"Could not queue attachment.");}
     finally{busy.current=false;if(alive.current)setWorking(false);}
@@ -174,11 +187,11 @@ export function SupportMediaComposer({customerId, viewerId, sender, ar, disabled
     try{
       const {error}=await looseSupabase.rpc("publish_support_media",{p_customer_id:customerId,p_sender:sender,p_id:queuedId});
       if(error)throw new Error(error.message);
-      if(alive.current){setQueuedId("");setNotice(ar?"تم إرسال المرفق.":"Attachment sent.");void queryClient.invalidateQueries({queryKey:["support-chat",viewerId,sender,customerId,0]});}
+      if(alive.current){clearQueued();setNotice(ar?"تم إرسال المرفق.":"Attachment sent.");void queryClient.invalidateQueries({queryKey:["support-chat",viewerId,sender,customerId,0]});}
     }catch{if(alive.current)setNotice(ar?"تعذر إرسال المرفق.":"Could not send attachment.");}
     finally{busy.current=false;if(alive.current)setWorking(false);}
   }
-  if(!ready.data)return actionsOpen ? <div className="flex items-center gap-2">
+  if(!ready.data && !queuedId)return actionsOpen ? <div className="flex items-center gap-2">
     <button type="button" aria-expanded={unavailableOpen} onClick={()=>setUnavailableOpen(value=>!value)} className="flex min-h-9 items-center gap-1.5 rounded-full border border-border px-2.5 text-xs text-muted-foreground"><ImagePlus className="size-4" aria-hidden="true"/>{ar?"إرسال صورة":"Send photo"}</button>
     {unavailableOpen&&<p role="status" className="text-xs text-muted-foreground">{ready.isPending?(ar?"جارٍ التحقق من توفر المرفقات…":"Checking attachment availability…"):(ar?"إرسال الصور غير متاح حالياً.":"Photo sharing is currently unavailable.")}</p>}
   </div> : null;
@@ -187,14 +200,16 @@ export function SupportMediaComposer({customerId, viewerId, sender, ar, disabled
   return <div className="space-y-2">
     <div className={(actionsOpen || recording || working || preparing) ? "flex flex-wrap items-center gap-1.5" : "hidden"}>
       <input ref={photoInput} type="file" hidden accept="image/jpeg,image/png,image/webp" onChange={event=>{void selectPhoto(event.target.files?.[0]??null);event.target.value="";}}/>
-      <button type="button" data-testid="support-photo-picker" disabled={disabled||working||preparing||recording||Boolean(queuedId)} onClick={()=>photoInput.current?.click()} className="flex min-h-10 items-center gap-1.5 rounded-full bg-primary/10 px-3 text-xs font-semibold text-primary disabled:opacity-50"><ImagePlus className="size-4" aria-hidden="true"/>{preparing?(ar?"تحضير الصورة…":"Preparing…"):(ar?"صورة":"Photo")}</button>
+      <button type="button" data-testid="support-photo-picker" disabled={disabled||!ready.data||resume.isPending||working||preparing||recording||Boolean(queuedId)} onClick={()=>photoInput.current?.click()} className="flex min-h-10 items-center gap-1.5 rounded-full bg-primary/10 px-3 text-xs font-semibold text-primary disabled:opacity-50"><ImagePlus className="size-4" aria-hidden="true"/>{preparing?(ar?"تحضير الصورة…":"Preparing…"):(ar?"صورة":"Photo")}</button>
       <input ref={input} type="file" hidden accept={SUPPORT_ATTACHMENT_ACCEPT} onChange={event=>{selectFile(event.target.files?.[0]??null);event.target.value="";}}/>
-      <button type="button" disabled={disabled||working||preparing||recording||Boolean(queuedId)} onClick={()=>input.current?.click()} className="flex min-h-10 items-center gap-1.5 rounded-lg border border-border px-2 text-xs"><Paperclip className="size-4"/>{ar?"مرفق":"Attachment"}</button>
-      <button type="button" disabled={disabled||working||preparing||Boolean(queuedId)} onClick={()=>recording?stopRecording():void startRecording()} className="flex min-h-10 items-center gap-1.5 rounded-lg border border-border px-2 text-xs">{recording?<Square className="size-4"/>:<Mic className="size-4"/>}{recording?(ar?"إيقاف":"Stop"):(ar?"تسجيل صوت":"Voice note")}</button>
+      <button type="button" disabled={disabled||!ready.data||resume.isPending||working||preparing||recording||Boolean(queuedId)} onClick={()=>input.current?.click()} className="flex min-h-10 items-center gap-1.5 rounded-lg border border-border px-2 text-xs"><Paperclip className="size-4"/>{ar?"مرفق":"Attachment"}</button>
+      <button type="button" disabled={disabled||!ready.data||resume.isPending||working||preparing||Boolean(queuedId)} onClick={()=>recording?stopRecording():void startRecording()} className="flex min-h-10 items-center gap-1.5 rounded-lg border border-border px-2 text-xs">{recording?<Square className="size-4"/>:<Mic className="size-4"/>}{recording?(ar?"إيقاف":"Stop"):(ar?"تسجيل صوت":"Voice note")}</button>
     </div>
     {recording && <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border p-2" data-testid="support-voice-recording"><span role="status" className="min-w-12 text-sm font-semibold tabular-nums">{Math.floor(elapsed/60)}:{String(elapsed%60).padStart(2,"0")}</span><button type="button" disabled={disabled||working} onClick={togglePause} className="flex min-h-10 items-center gap-1 rounded-lg border border-border px-2 text-xs">{paused?<Play className="size-4"/>:<Pause className="size-4"/>}{paused?(ar?"استكمال":"Resume"):(ar?"إيقاف مؤقت":"Pause")}</button><button type="button" onClick={()=>stopRecording(true)} className="min-h-10 px-2 text-xs text-destructive">{ar?"إلغاء التسجيل":"Cancel recording"}</button></div>}
     {file&&<div className="space-y-2 rounded-xl border border-border p-2"><div className="flex items-center justify-between gap-2"><p className="text-xs text-muted-foreground">{(file.size/1024).toFixed(0)} KB · {file.type}</p><button type="button" disabled={working} aria-label={ar?"إزالة المرفق":"Remove attachment"} onClick={()=>setFile(null)} className="grid size-9 place-items-center rounded-lg"><X className="size-4"/></button></div>{preview&&kind==="image"&&<img src={preview} alt={ar?"معاينة المرفق":"Attachment preview"} className="max-h-28 rounded-lg object-contain"/>}{preview&&kind==="voice"&&<SupportVoicePlayer url={preview} ar={ar}/>}<button type="button" disabled={disabled||working||preparing||recording} onClick={()=>void upload()} className="min-h-10 rounded-lg bg-primary px-3 text-xs text-primary-foreground disabled:opacity-50">{ar?"رفع للفحص":"Upload for scanning"}</button></div>}
-    {queuedId&&<div className="space-y-1 rounded-lg border border-border p-2 text-xs">{queued.isError?(ar?"تعذر معرفة حالة الفحص.":"Could not check scan status."):queued.data==="approved"?(ar?"اكتمل الفحص، يمكنك الإرسال.":"Scan complete. Ready to send."):queued.data==="rejected"?(ar?"تم رفض الملف أثناء الفحص.":"File rejected by scanning."):queued.data==="sent"?(ar?"تم الإرسال.":"Sent."):queued.data===null?(ar?"المرفق غير متاح.":"Attachment unavailable."):(ar?"بانتظار الفحص الأمني…":"Waiting for security scan…")}{queued.data==="approved"&&<button type="button" disabled={working||disabled} onClick={()=>void publish()} className="block min-h-10 rounded-lg bg-primary px-3 text-primary-foreground">{ar?"إرسال المرفق":"Send attachment"}</button>}{queued.isError&&<button type="button" onClick={()=>void queued.refetch()} className="block min-h-9 underline">{ar?"إعادة التحقق":"Retry"}</button>}{(queued.data==="rejected"||queued.data==="sent"||queued.data===null)&&<button type="button" onClick={()=>{setQueuedId("");setNotice("");}} className="block min-h-9 underline">{ar?"إغلاق":"Dismiss"}</button>}</div>}
+    {queuedId&&<div className="space-y-1 rounded-lg border border-border p-2 text-xs">{queued.isError?(ar?"تعذر معرفة حالة الفحص.":"Could not check scan status."):queued.data==="approved"?(ar?"اكتمل الفحص، يمكنك الإرسال.":"Scan complete. Ready to send."):queued.data==="rejected"?(ar?"تم رفض الملف أثناء الفحص.":"File rejected by scanning."):queued.data==="sent"?(ar?"تم الإرسال.":"Sent."):queued.data===null?(ar?"المرفق غير متاح.":"Attachment unavailable."):(ar?"بانتظار الفحص الأمني…":"Waiting for security scan…")}{queued.data==="approved"&&<button type="button" disabled={working||disabled||!ready.data} onClick={()=>void publish()} className="block min-h-10 rounded-lg bg-primary px-3 text-primary-foreground">{ar?"إرسال المرفق":"Send attachment"}</button>}{queued.isError&&<button type="button" onClick={()=>void queued.refetch()} className="block min-h-9 underline">{ar?"إعادة التحقق":"Retry"}</button>}{(queued.data==="rejected"||queued.data==="sent"||queued.data===null)&&<button type="button" onClick={()=>{clearQueued();setNotice("");}} className="block min-h-9 underline">{ar?"إغلاق":"Dismiss"}</button>}</div>}
+    {queuedId && !ready.data && <p role="status" className="text-xs text-muted-foreground">{ar?"خدمة الفحص غير جاهزة حالياً. سيبقى المرفق معلّقاً.":"Scanning service unavailable. Your attachment remains queued."}</p>}
+    {resume.isError && actionsOpen && <button type="button" onClick={()=>void resume.refetch()} className="min-h-9 text-xs text-destructive underline">{ar?"تعذر استعادة المرفقات المعلّقة. إعادة المحاولة":"Could not restore queued attachments. Retry"}</button>}
     {notice&&<p role="status" className="text-xs text-muted-foreground">{notice}</p>}
   </div>;
 }

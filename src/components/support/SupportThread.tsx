@@ -4,9 +4,10 @@ import { useSupportSignals } from "./useSupportSignals";
 import { useSupportOutbox } from "./useSupportOutbox";
 import { useSupportMessageReceipts } from "./useSupportMessageReceipts";
 import { SupportMediaComposer } from "./SupportMediaComposer";
+import { SupportQuickReplies } from "./SupportQuickReplies";
 import { SupportMediaMessage, type SupportMediaMeta } from "./SupportMediaMessage";
 import { looseSupabase } from "@/integrations/supabase/looseClient";
-import { SupportAddItemComposer, SupportOrderAdditionCards } from "./SupportOrderAddition";
+import { SupportAddItemComposer, SupportOrderAdditionCards, useSupportOrderAdditions, useSupportAdditionsForMessages, type SupportOrderAddition } from "./SupportOrderAddition";
 import { SupportProductCard, SupportSearchResult } from "./SupportProductCard";
 import { PurchasedItemPreview, SupportPurchasedPicker, type PurchasedSelection } from "./SupportPurchasedPicker";
 import { fetchProductRecommendations, searchStorefront } from "@/lib/storefrontData";
@@ -14,6 +15,10 @@ import { productPrimaryVariant } from "@/lib/productPricing";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowDown, Ban, Bell, Check, CheckCheck, ChevronUp, LogOut, Headphones, Loader2, LockKeyhole, MessageSquareText, Plus, Reply, Search, Send, ShoppingBag, Star, X } from "lucide-react";
 import { supportInboxAction, loadSupportThread, supportLifecycle, type SupportLifecycleAction, sendSupportMessage, SUPPORT_MAX_LENGTH, SUPPORT_THREAD_REFRESH_MS, SUPPORT_ERROR_REFRESH_MS, supportProductPreview, purchasedInquiryPrefix, sendSupportPurchasedInquiry, sendSupportOrderStatus, EMPTY_SUPPORT_MESSAGES, type SupportHistoryCursor, type SupportProductContext, type SupportMessage } from "@/lib/supportChat";
+
+type ArchiveStart = {offset:number;cursor:SupportHistoryCursor|null};
+type ArchiveResult = {messages:SupportMessage[];next:ArchiveStart|null};
+const firstArchiveStart:ArchiveStart={offset:0,cursor:null};
 
 function dayKey(value: string) {
   const date = new Date(value);
@@ -29,9 +34,9 @@ function dayLabel(value: string, ar: boolean) {
 }
 
 export function SupportThread({ customerId, viewerId, sender, ar, product, customerName, onClearProduct, onNavigate }: { customerId: string; viewerId: string; sender: SupportMessage["sender"]; ar: boolean; product?: SupportProductContext | null; customerName?: string; onClearProduct?: () => void; onNavigate?: () => void }) {
-  const [draft, setDraft] = useState(() => sender === "support" ? readSupportDraft(viewerId, customerId) : "");
+  const [draft, setDraft] = useState(() => readSupportDraft(viewerId, customerId));
   useEffect(() => {
-    if (sender === "support") writeSupportDraft(viewerId, customerId, draft);
+    writeSupportDraft(viewerId, customerId, draft);
   }, [sender, viewerId, customerId, draft]);
   const [replyTo, setReplyTo] = useState<{ id: string; sender: SupportMessage["sender"]; excerpt: string; truncated: boolean } | null>(null);
   const replyGesture = useRef<{ id: string; x: number; y: number; active: boolean } | null>(null);
@@ -73,11 +78,15 @@ export function SupportThread({ customerId, viewerId, sender, ar, product, custo
   const [nearBottom, setNearBottom] = useState(true);
   const [quickRepliesOpen, setQuickRepliesOpen] = useState(false);
   const [historySearchOpen, setHistorySearchOpen] = useState(false);
+  const [additionDrawerOpen,setAdditionDrawerOpen]=useState(false);
   const [historyTerm, setHistoryTerm] = useState("");
   const [archiveSearchTerm, setArchiveSearchTerm] = useState("");
+  const [archiveStarts,setArchiveStarts]=useState<ArchiveStart[]>([firstArchiveStart]);
+  const archiveStart=archiveStarts[archiveStarts.length-1];
   const [newIncoming, setNewIncoming] = useState(0);
   const [unreadDivider, setUnreadDivider] = useState<string | null>(null);
   const [notifications, setNotifications] = useState(false);
+  const notificationWorker=useRef<ServiceWorkerRegistration|null>(null);
   const [notificationStatus, setNotificationStatus] = useState("");
   const [rating, setRating] = useState(0);
   const [lifecycleBusy, setLifecycleBusy] = useState(false);
@@ -107,7 +116,7 @@ export function SupportThread({ customerId, viewerId, sender, ar, product, custo
     finally { setLifecycleBusy(false); }
   }
   const threadKey = ["support-chat", viewerId, sender, customerId] as const;
-  const signals = useSupportSignals(customerId, viewerId, sender, () => { void queryClient.invalidateQueries({ queryKey: threadKey }); });
+  const signals = useSupportSignals(customerId, viewerId, sender, () => { void queryClient.invalidateQueries({ queryKey: threadKey }); void queryClient.invalidateQueries({queryKey:["support-additions-by-message",viewerId,customerId]}); void queryClient.invalidateQueries({queryKey:["support-order-additions",viewerId,customerId]}); });
   const queryKey = cursor ? [...threadKey, page, cursor] : [...threadKey, page];
   const { data: thread, isPending, isError, fetchStatus, refetch } = useQuery({
     queryKey, queryFn: ({ signal }) => loadSupportThread(customerId, page, cursor, signal),
@@ -120,12 +129,8 @@ export function SupportThread({ customerId, viewerId, sender, ar, product, custo
   // Unmigrated installations still use the encrypted legacy quote format.
   const replyPrefix = replyTo && !structured ? (ar ? "رداً على: " : "In reply to: ") + replyTo.excerpt + (replyTo.truncated ? "…" : "") + "\n\n" : "";
   const messageLimit = Math.max(0, SUPPORT_MAX_LENGTH - purchasePrefix.length - replyPrefix.length);
-  const outbox = useSupportOutbox({ viewerId, customerId, sender, enabled: structured && canSend, messages, onSent: () => {
-    void queryClient.invalidateQueries({ queryKey: threadKey });
-    if (sender === "support") void queryClient.invalidateQueries({ queryKey: ["support-inbox", viewerId] });
-  } });
-  const pending = outbox.pending;
-  const pendingSend = Boolean(pending && pending.status !== "sent");
+  const outbox = useSupportOutbox({viewerId,customerId,sender,enabled:structured&&canSend,messages});
+  const pending = outbox.entries.at(-1);
   const lastMessage = messages.at(-1)?.id;
   const mediaMessageIds = messages.map(message=>message.id);
   const { data: mediaMetadata = [] } = useQuery({
@@ -203,32 +208,39 @@ export function SupportThread({ customerId, viewerId, sender, ar, product, custo
     const readAt = Date.parse(signals.readAt), messageAt = Date.parse(message.created_at);
     return messageAt < readAt || (messageAt === readAt && message.id === signals.readId);
   }
-  const {data: archiveResults, isFetching: archiveLoading, isError: archiveError} = useQuery({
-    queryKey: ["support-archive-search", viewerId, sender, customerId, archiveSearchTerm],
+  const {data: archiveResults, isFetching: archiveLoading, isError: archiveError} = useQuery<ArchiveResult>({
+    queryKey: ["support-archive-search", viewerId, sender, customerId, archiveSearchTerm, archiveStart.offset,archiveStart.cursor],
     enabled: historySearchOpen && archiveSearchTerm.length >= 2 && archiveSearchTerm === historyTerm.trim(),
     gcTime: 0, retry: false,
     queryFn: async ({signal}) => {
       const found: SupportMessage[] = [];
-      let truncated = false;
-      let before: SupportHistoryCursor | null = null;
-      // Explicit bounded historical search using the existing authorized encrypted RPC.
+      let next:ArchiveStart|null=null;
+      let before=archiveStart.cursor;
+      // Each explicit batch reads at most ten pages, then offers the next cursor.
       for (let index = 0; index < 10; index++) {
         if (signal.aborted) throw new Error("Search canceled");
-        const result = await loadSupportThread(customerId, index, before, signal);
+        const result = await loadSupportThread(customerId, archiveStart.offset+index, before, signal);
         const batch = result.messages;
         const needle = archiveSearchTerm.toLocaleLowerCase();
         found.unshift(...batch.filter(message => [message.body, message.product_context?.title, message.product_context?.title_ar].join(" ").toLocaleLowerCase().includes(needle)));
         if (!result.has_older || !batch.length) break;
-        if (result.structured) before = { direction: "older", id: batch[0].id };
-        if (index === 9) truncated = true;
+        before=result.structured?{direction:"older",id:batch[0].id}:null;
+        if(index===9) next={offset:archiveStart.offset+index+1,cursor:before};
       }
-      return {messages: [...new Map(found.map(message => [message.id,message])).values()], truncated};
+      return {messages: [...new Map(found.map(message => [message.id,message])).values()], next};
     },
   });
   const archiveActive = historySearchOpen && archiveSearchTerm.length >= 2 && archiveSearchTerm === historyTerm.trim();
   const visibleMessages = archiveActive && archiveResults ? archiveResults.messages : historySearchOpen && historyTerm.trim()
     ? messages.filter(message => [message.body, message.product_context?.title, message.product_context?.title_ar].join(" ").toLocaleLowerCase().includes(historyTerm.trim().toLocaleLowerCase()))
     : messages;
+  const additions=useSupportOrderAdditions(viewerId,customerId);
+  const byMessage=useSupportAdditionsForMessages(viewerId,customerId,visibleMessages.map(message=>message.id),signals.connected);
+  const pendingAdditions=(additions.data??[]).filter(row=>row.status==="pending");
+  const linkedAdditions=new Map<string,SupportOrderAddition>();
+  for(const row of [...(additions.data??[]),...(byMessage.data??[])]) if(row.request_message_id) linkedAdditions.set(row.request_message_id,row);
+  const linkedDecisions=new Map<string,SupportOrderAddition>();
+  for(const row of byMessage.data??[]) if(row.decision_message_id) linkedDecisions.set(row.decision_message_id,row);
   // Only notify for new incoming messages, never initial history or our own sends.
   useEffect(() => {
     if (page !== 0 || isPending || isError) return;
@@ -244,13 +256,19 @@ export function SupportThread({ customerId, viewerId, sender, ar, product, custo
       setUnreadDivider(current => current ?? incoming[0].id);
     }
     if (notifications && document.hidden && typeof Notification !== "undefined" && Notification.permission === "granted") {
-      try { new Notification("Space Call", { body: ar ? "وصلت رسالة جديدة في محادثة الدعم." : "You have a new support message.", tag: "space-call-support" }); } catch { /* The in-app indicator remains available on unsupported platforms. */ }
+      const worker=notificationWorker.current;
+      const path=sender==="support"?"/dashboard/messages":"/";
+      if(worker?.active) void worker.showNotification("Space Call",{body:ar?"وصلت رسالة جديدة في محادثة الدعم.":"You have a new support message.",tag:"space-call-support",data:{path}}).catch(()=>{});
+      else { try { new Notification("Space Call", { body: ar ? "وصلت رسالة جديدة في محادثة الدعم." : "You have a new support message.", tag: "space-call-support" }); } catch { /* The in-app indicator remains available on unsupported platforms. */ } }
     }
   }, [page, isPending, isError, lastMessage, messages, sender, notifications, ar]);
   async function enableNotifications() {
     if (typeof Notification === "undefined") { setNotificationStatus(ar ? "الإشعارات غير مدعومة على هذا الجهاز." : "Notifications are not supported on this device."); return; }
     try {
       const permission = await Notification.requestPermission();
+      if(permission==="granted" && "serviceWorker" in navigator) {
+        try { notificationWorker.current=await navigator.serviceWorker.register("/support-notifications/sw.js",{scope:"/support-notifications/"}); } catch { /* Retain the foreground notification fallback. */ }
+      }
       setNotifications(permission === "granted");
       setNotificationStatus(permission === "granted" ? (ar ? "الإشعارات مفعّلة أثناء فتح المحادثة." : "Notifications enabled while the conversation is open.") : (ar ? "لم يتم منح إذن الإشعارات." : "Notification permission was not granted."));
     } catch { setNotificationStatus(ar ? "تعذر تفعيل الإشعارات." : "Could not enable notifications."); }
@@ -267,12 +285,12 @@ export function SupportThread({ customerId, viewerId, sender, ar, product, custo
     if (page === 0 && stickToEnd.current && scroller.current && scroller.current.clientHeight > 0) {
       scroller.current.scrollTop = scroller.current.scrollHeight;
     }
-  }, [lastMessage, page, toolsOpen, pending?.requestId]);
+  }, [lastMessage, page, toolsOpen, pending?.requestId, byMessage.data]);
   // Keep the latest message anchored when the mobile keyboard resizes the log.
   // When reading older messages, preserve the user's scroll position instead.
   useEffect(() => {
     const log = scroller.current;
-    if (sender !== "support" || page !== 0 || !log || typeof ResizeObserver === "undefined") return;
+    if (page !== 0 || !log || typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(() => {
       if (stickToEnd.current && log.clientHeight > 0) {
         log.scrollTop = log.scrollHeight;
@@ -300,7 +318,7 @@ export function SupportThread({ customerId, viewerId, sender, ar, product, custo
     else if (scroller.current) scroller.current.scrollTop = scroller.current.scrollHeight;
   }
   async function send() {
-    if (!thread || !canSend || !draft.trim() || draft.length > messageLimit || lock.current || pendingSend) return;
+    if (!thread || !canSend || !draft.trim() || draft.length > messageLimit || lock.current || outbox.full) return;
     if (structured) {
       const item = sender === "customer" ? purchased?.item : undefined;
       if (!outbox.enqueue({
@@ -378,7 +396,7 @@ export function SupportThread({ customerId, viewerId, sender, ar, product, custo
     return exact ? {body: match[2] + "\n" + match[3], folded: true} : {body: message.body, folded: false};
   }
   function quoteMessage(message: SupportMessage) {
-    if (!canSend || sending || pendingSend) return;
+    if (!canSend || sending || outbox.full) return;
     const display = displayMessage(message);
     const productName = structured && message.product_context
       ? (ar && message.product_context.title_ar) || message.product_context.title
@@ -426,15 +444,17 @@ export function SupportThread({ customerId, viewerId, sender, ar, product, custo
       <span className="flex min-w-0 flex-1 items-center gap-1.5"><LockKeyhole className="size-3.5 shrink-0" aria-hidden="true"/><span className={sender === "support" ? "sr-only sm:not-sr-only sm:truncate" : "truncate"}>{ar ? "تشفير عند التخزين" : "Encrypted at rest"}</span></span>
       <span data-testid="support-thread-sync" role="status" className="flex shrink-0 items-center gap-1.5"><span aria-hidden="true" className={"size-1.5 rounded-full " + (isError || isPending || offline ? "bg-amber-500" : "bg-emerald-500")} />{status}</span>
       {isError && <button type="button" onClick={() => void refetch()} className="min-h-8 underline">{ar ? "إعادة المحاولة" : "Retry"}</button>}
+      <button type="button" aria-expanded={additionDrawerOpen} aria-label={ar ? "طلبات الإضافة المعلقة" : "Pending additions"} onClick={()=>setAdditionDrawerOpen(value=>!value)} className="flex min-h-9 shrink-0 items-center gap-1 rounded-lg px-1.5 hover:bg-muted"><ShoppingBag className="size-4" aria-hidden="true"/>{pendingAdditions.length || null}</button>
       <button type="button" aria-expanded={historySearchOpen} aria-label={ar ? "البحث في الرسائل" : "Search messages"} onClick={() => { setHistorySearchOpen(value => !value); setHistoryTerm(""); stickToEnd.current = false; }} className="grid size-9 shrink-0 place-items-center rounded-lg hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"><Search className="size-4" aria-hidden="true"/></button>
       <button type="button" aria-pressed={notifications} aria-label={ar ? "إشعارات المحادثة" : "Conversation notifications"} onClick={() => { if (notifications) { setNotifications(false); setNotificationStatus(ar ? "الإشعارات متوقفة." : "Notifications off."); } else void enableNotifications(); }} className={"grid size-9 shrink-0 place-items-center rounded-lg hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring " + (notifications ? "text-primary" : "")}><Bell className="size-4" aria-hidden="true"/></button>
       {lifecycle && !lifecycleFailed && !closed && !blocked && messages.some(message => message.sender === "customer") && <button type="button" data-testid="support-end-chat" disabled={sending || lifecycleBusy} aria-label={ar ? "إنهاء المحادثة" : "End conversation"} onClick={() => setConfirmAction("close")} className="grid size-9 shrink-0 place-items-center rounded-lg hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"><LogOut className="size-4" aria-hidden="true"/></button>}
       {sender === "support" && lifecycle && !lifecycleFailed && messages.some(message => message.sender === "customer") && <button type="button" data-testid="support-block-toggle" disabled={sending || lifecycleBusy} aria-label={blocked ? (ar ? "إلغاء حظر الدردشة" : "Unblock chat") : (ar ? "حظر الدردشة" : "Block chat")} onClick={() => setConfirmAction(blocked ? "unblock" : "block")} className="grid size-9 shrink-0 place-items-center rounded-lg text-destructive hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"><Ban className="size-4" aria-hidden="true"/></button>}
     </div>
+    {additionDrawerOpen && <section aria-label={ar?"طلبات الإضافة المعلقة":"Pending additions"} className="max-h-[35%] shrink-0 overflow-y-auto border-b border-border bg-card p-2">{additions.isError ? <button type="button" onClick={()=>void additions.refetch()} className="min-h-10 text-xs text-destructive underline">{ar?"تعذر التحميل. إعادة المحاولة":"Could not load. Retry"}</button> : additions.isPending ? <p role="status" className="text-xs">{ar?"جارٍ التحميل…":"Loading…"}</p> : !pendingAdditions.length ? <p className="text-xs">{ar?"لا توجد طلبات معلقة":"No pending requests"}</p> : <SupportOrderAdditionCards customerId={customerId} viewerId={viewerId} staff={sender==="support"} ar={ar} canSend={canSend} rows={pendingAdditions}/>}</section>}
     {confirmAction && <div role="group" aria-label={ar ? "تأكيد الإجراء" : "Confirm action"} className="shrink-0 space-y-2 border-b border-border bg-card p-3 text-xs"><p>{confirmAction === "close" ? (ar ? "إنهاء المحادثة الحالية؟ يمكنك فتحها مجدداً لاحقاً." : "End this conversation? You can reopen it later.") : confirmAction === "block" ? (ar ? "حظر المراسلة فقط لهذا الحساب؟" : "Block support messages for this account only?") : (ar ? "السماح بالمراسلة مجدداً؟" : "Allow support messaging again?")}</p><div className="flex gap-2"><button type="button" data-testid="support-confirm-action" onClick={() => void changeLifecycle(confirmAction)} className="min-h-9 rounded-lg bg-primary px-3 text-primary-foreground">{ar ? "تأكيد" : "Confirm"}</button><button type="button" onClick={() => setConfirmAction(null)} className="min-h-9 rounded-lg border border-border px-3">{ar ? "إلغاء" : "Cancel"}</button></div></div>}
     {lifecycleError && <p role="alert" className="shrink-0 px-3 py-1 text-xs text-destructive">{lifecycleError}</p>}
     {notificationStatus && <p role="status" className="bg-muted/40 px-3 py-1 text-xs text-muted-foreground">{notificationStatus}</p>}
-    {historySearchOpen && <div className="shrink-0 space-y-1 border-b border-border bg-card p-2"><div className="flex gap-2"><input autoFocus value={historyTerm} onChange={event => { setHistoryTerm(event.target.value); setArchiveSearchTerm(""); }} maxLength={100} placeholder={ar ? "ابحث في هذه الصفحة…" : "Search this page…"} aria-label={ar ? "البحث في صفحة الرسائل" : "Search this message page"} className="min-h-10 min-w-0 flex-1 rounded-lg border border-input bg-background px-3 text-sm"/><button type="button" aria-label={ar ? "إغلاق البحث" : "Close search"} onClick={() => { setHistorySearchOpen(false); setHistoryTerm(""); setArchiveSearchTerm(""); }} className="grid size-10 place-items-center rounded-lg hover:bg-muted"><X className="size-4"/></button></div><button type="button" disabled={historyTerm.trim().length < 2 || archiveLoading} onClick={() => setArchiveSearchTerm(historyTerm.trim())} className="min-h-10 rounded-lg border border-border px-3 text-xs font-medium text-primary disabled:opacity-50">{ar ? "ابحث في آخر 500 رسالة" : "Search last 500 messages"}</button>{archiveLoading && <p role="status" className="text-xs text-muted-foreground">{ar ? "جارٍ البحث في السجل…" : "Searching history…"}</p>}{archiveError && archiveActive && <p role="alert" className="text-xs text-destructive">{ar ? "تعذر البحث في السجل." : "History search failed."}</p>}<p role="status" className="text-xs text-muted-foreground">{archiveActive && archiveResults ? (ar ? "نتائج البحث في السجل:" : "History matches:") : (ar ? "النتائج في الصفحة الحالية:" : "Results on this page:")} {visibleMessages.length} · {ar ? "استخدم الرسائل الأقدم للبحث في صفحات أخرى." : "Use older messages to search other pages."}</p></div>}
+    {historySearchOpen && <div className="shrink-0 space-y-1 border-b border-border bg-card p-2"><div className="flex gap-2"><input autoFocus value={historyTerm} onChange={event => { setHistoryTerm(event.target.value); setArchiveSearchTerm(""); }} maxLength={100} placeholder={ar ? "ابحث في هذه الصفحة…" : "Search this page…"} aria-label={ar ? "البحث في صفحة الرسائل" : "Search this message page"} className="min-h-10 min-w-0 flex-1 rounded-lg border border-input bg-background px-3 text-sm"/><button type="button" aria-label={ar ? "إغلاق البحث" : "Close search"} onClick={() => { setHistorySearchOpen(false); setHistoryTerm(""); setArchiveSearchTerm(""); }} className="grid size-10 place-items-center rounded-lg hover:bg-muted"><X className="size-4"/></button></div><button type="button" disabled={historyTerm.trim().length < 2 || archiveLoading} onClick={() => {setArchiveStarts([firstArchiveStart]);setArchiveSearchTerm(historyTerm.trim());}} className="min-h-10 rounded-lg border border-border px-3 text-xs font-medium text-primary disabled:opacity-50">{ar ? "ابحث في آخر 500 رسالة" : "Search last 500 messages"}</button>{archiveLoading && <p role="status" className="text-xs text-muted-foreground">{ar ? "جارٍ البحث في السجل…" : "Searching history…"}</p>}{archiveError && archiveActive && <p role="alert" className="text-xs text-destructive">{ar ? "تعذر البحث في السجل." : "History search failed."}</p>}<p role="status" className="text-xs text-muted-foreground">{archiveActive && archiveResults ? (ar ? "نتائج البحث في السجل:" : "History matches:") : (ar ? "النتائج في الصفحة الحالية:" : "Results on this page:")} {visibleMessages.length} · {ar ? "الدفعة" : "Batch"} {archiveActive?archiveStarts.length:1}</p>{archiveActive && <div className="flex items-center gap-2">{archiveStarts.length>1 && <button type="button" disabled={archiveLoading} onClick={()=>setArchiveStarts(starts=>starts.slice(0,-1))} className="min-h-9 text-xs text-primary underline">{ar?"نتائج أحدث":"Newer results"}</button>}{archiveResults?.next && <button type="button" disabled={archiveLoading} onClick={()=>{const next=archiveResults.next;if(next)setArchiveStarts(starts=>[...starts,next]);}} className="min-h-9 text-xs text-primary underline">{ar?"البحث في 500 رسالة أقدم":"Search 500 older messages"}</button>}</div>}</div>}
     <div className="relative flex min-h-0 flex-1 flex-col">
       <div ref={scroller} role="log" aria-label={ar ? "المحادثة" : "Conversation"} onScroll={event => {
         const node = event.currentTarget;
@@ -456,6 +476,8 @@ export function SupportThread({ customerId, viewerId, sender, ar, product, custo
         </div>}
         {historySearchOpen && historyTerm.trim() && !visibleMessages.length && !isPending && !isError && <p className="p-3 text-center text-sm text-muted-foreground">{ar ? "لا توجد نتائج في هذه الصفحة." : "No matches on this page."}</p>}
         {visibleMessages.map((message, index) => {
+          const linkedAddition = linkedAdditions.get(message.id);
+          const linkedDecision = linkedDecisions.get(message.id);
           const mine = message.sender === sender;
           const display = displayMessage(message);
           const previous = visibleMessages[index - 1];
@@ -483,7 +505,7 @@ export function SupportThread({ customerId, viewerId, sender, ar, product, custo
             <div className={"group flex min-w-0 touch-pan-y items-center gap-1 motion-safe:translate-x-[var(--support-swipe-x,0px)] motion-safe:transition-transform " + (mine ? "justify-end" : "justify-start")}
               onTouchStart={event => {
                 const target = event.target;
-                if (!canSend || pendingSend || event.touches.length !== 1 || (target instanceof Element && target.closest("button, a, input, textarea, summary, video, audio"))) { replyGesture.current = null; return; }
+                if (!canSend || outbox.full || event.touches.length !== 1 || (target instanceof Element && target.closest("button, a, input, textarea, summary, video, audio"))) { replyGesture.current = null; return; }
                 const touch = event.touches[0];
                 replyGesture.current = { id: message.id, x: touch.clientX, y: touch.clientY, active: false };
               }}
@@ -510,14 +532,14 @@ export function SupportThread({ customerId, viewerId, sender, ar, product, custo
                 const dy = Math.abs(touch.clientY - start.y);
                 if (dx > 52 && dy < 30 && dx > dy * 2) quoteMessage(message);
               }}>
-              {mine && <button type="button" disabled={sending || pendingSend || !canSend} data-testid="support-reply-quote" aria-label={ar ? "اقتباس الرسالة والرد عليها" : "Quote and reply to message"} onClick={() => quoteMessage(message)} className="grid size-9 shrink-0 place-items-center rounded-full text-muted-foreground/70 hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 [@media(hover:hover)_and_(pointer:fine)]:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100"><Reply className="size-3.5" aria-hidden="true"/></button>}
+              {mine && <button type="button" disabled={sending || outbox.full || !canSend} data-testid="support-reply-quote" aria-label={ar ? "اقتباس الرسالة والرد عليها" : "Quote and reply to message"} onClick={() => quoteMessage(message)} className="grid size-9 shrink-0 place-items-center rounded-full text-muted-foreground/70 hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 [@media(hover:hover)_and_(pointer:fine)]:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100"><Reply className="size-3.5" aria-hidden="true"/></button>}
               {!mine && sender === "customer" && <span aria-hidden="true" className={"grid size-7 shrink-0 place-items-center rounded-full bg-primary/10 text-primary " + (grouped ? "invisible" : "")}>{sender === "customer" ? <Headphones className="size-3.5"/> : <MessageSquareText className="size-3.5"/>}</span>}
               <div className={"min-w-0 rounded-xl text-[14px] " + (sender === "support" ? "max-w-[min(78%,34rem)] px-2.5 py-1.5 leading-snug "  : "max-w-[min(80%,22rem)] px-3 py-2 leading-relaxed ") + (mine ? (sender === "support" ? "rounded-ee-sm bg-primary/15 text-foreground" : "rounded-ee-md bg-primary/10 text-foreground") : "rounded-es-sm border border-border/60 bg-card text-card-foreground") + (highlighted === message.id ? " ring-2 ring-primary" : "")}>
                 {message.product_context && <div className="mb-1.5"><SupportProductCard product={message.product_context} ar={ar} onNavigate={onNavigate}/></div>}
                 {(message.reply_to_message_id || quote) && <div data-testid="support-reply-message" className="mb-1.5 min-w-0 rounded-md border-s-[3px] border-primary bg-background/60 text-xs text-muted-foreground">
                   {quoteTarget && quoteSender ? <button type="button" onClick={() => jumpToMessage(quoteTarget)} className="block min-h-9 w-full min-w-0 px-2 py-1.5 text-start focus-visible:outline-2 focus-visible:outline-primary"><span className="block font-semibold text-primary">{replyAuthor(quoteSender)}</span><span dir="auto" className="line-clamp-2 break-words [overflow-wrap:anywhere]">{excerpt}</span></button> : <div className="px-2 py-1.5"><span className="block font-semibold text-primary">{ar ? "رد على رسالة" : "Reply to message"}</span><span dir="auto" className="line-clamp-2 break-words [overflow-wrap:anywhere]">{excerpt || (ar ? "الرسالة غير متاحة" : "Message unavailable")}</span></div>}
                 </div>}
-                <p dir="auto" className="whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{quote?.[2] ?? display.body}</p>
+                {linkedAddition ? <SupportOrderAdditionCards key={linkedAddition.id} customerId={customerId} viewerId={viewerId} staff={sender==="support"} ar={ar} canSend={canSend} rows={[linkedAddition]} inline/> : <p dir="auto" className="whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{linkedDecision && ar ? (linkedDecision.status==="approved" ? "تمت إضافة المنتج إلى الطلبية #" + linkedDecision.public_order_number + " · الحساب الجديد: " + linkedDecision.currency + " " + linkedDecision.new_total : "تم رفض طلب إضافة المنتج: " + linkedDecision.title) : quote?.[2] ?? display.body}</p>}
                 {display.folded && <details className="mt-1 text-[11px] opacity-90" onToggle={event => { const open = event.currentTarget.open; setExpandedMessages(current => { if (current.has(message.id) === open) return current; const next = new Set(current); if (open) next.add(message.id); else next.delete(message.id); return next; }); }}><summary className="cursor-pointer">{ar ? "النص الكامل" : "Full message"}</summary>{expandedMessages.has(message.id) && <p dir="auto" className="mt-1 whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{message.body}</p>}</details>}
                 {mediaMetadata.filter(meta=>meta.message_id===message.id).map(meta=><SupportMediaMessage key={meta.message_id} meta={meta} customerId={customerId} sender={sender} ar={ar}/>)}
                 <div className="mt-0.5 flex items-center justify-end gap-1 text-[10px] leading-tight tabular-nums text-muted-foreground">
@@ -525,21 +547,20 @@ export function SupportThread({ customerId, viewerId, sender, ar, product, custo
                   {mine && <span title={receipt} className={"flex items-center gap-0.5 " + (read ? "text-primary" : "")}>{delivered || read ? <CheckCheck className="size-3.5" aria-hidden="true"/> : <Check className="size-3.5" aria-hidden="true"/>}<span className={read ? "" : "sr-only"}>{receipt}</span></span>}
                 </div>
               </div>
-              {!mine && <button type="button" disabled={sending || pendingSend || !canSend} data-testid="support-reply-quote" aria-label={ar ? "اقتباس الرسالة والرد عليها" : "Quote and reply to message"} onClick={() => quoteMessage(message)} className="grid size-9 shrink-0 place-items-center rounded-full text-muted-foreground/70 hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 [@media(hover:hover)_and_(pointer:fine)]:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100"><Reply className="size-3.5" aria-hidden="true"/></button>}
+              {!mine && <button type="button" disabled={sending || outbox.full || !canSend} data-testid="support-reply-quote" aria-label={ar ? "اقتباس الرسالة والرد عليها" : "Quote and reply to message"} onClick={() => quoteMessage(message)} className="grid size-9 shrink-0 place-items-center rounded-full text-muted-foreground/70 hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 [@media(hover:hover)_and_(pointer:fine)]:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100"><Reply className="size-3.5" aria-hidden="true"/></button>}
             </div>
           </div>;
         })}
-        {page === 0 && !historySearchOpen && <SupportOrderAdditionCards key={viewerId + ":" + customerId} customerId={customerId} viewerId={viewerId} staff={sender === "support"} ar={ar} canSend={canSend}/>}
-        {pending && page === 0 && !historySearchOpen && <div data-testid="support-outbox-message" className="flex justify-end pt-2">
+        {page === 0 && !historySearchOpen && outbox.entries.map(pending=><div key={pending.requestId} data-testid="support-outbox-message" className="flex justify-end pt-2">
           <div className="min-w-0 max-w-[min(78%,34rem)] rounded-xl rounded-ee-sm bg-primary/10 px-3 py-2 text-sm">
             <p dir="auto" className="whitespace-pre-wrap [overflow-wrap:anywhere]">{pending.body}</p>
             <p role="status" className="mt-1 text-end text-[11px] text-muted-foreground">{pending.status === "sent" ? (ar ? "حُفظت الرسالة" : "Sent") : pending.status === "failed" ? (ar ? "تعذّر الإرسال" : "Send failed") : offline ? (ar ? "بانتظار الاتصال" : "Waiting for connection") : (ar ? "جارٍ الإرسال…" : "Sending…")}</p>
             {(pending.status === "failed" || pending.status === "queued") && <div className="flex justify-end gap-2">
-              {pending.status === "failed" && <button type="button" disabled={!canSend} onClick={outbox.retry} className="min-h-9 px-1 text-xs font-medium text-primary disabled:opacity-50">{ar ? "إعادة المحاولة" : "Retry"}</button>}
-              <button type="button" onClick={() => { outbox.discard(); }} className="min-h-9 px-1 text-xs text-muted-foreground">{ar ? "إزالة من قائمة الإرسال" : "Remove from outbox"}</button>
+              {pending.status === "failed" && <button type="button" disabled={!canSend} onClick={()=>outbox.retry(pending.requestId)} className="min-h-9 px-1 text-xs font-medium text-primary disabled:opacity-50">{ar ? "إعادة المحاولة" : "Retry"}</button>}
+              <button type="button" onClick={() => { outbox.discard(pending.requestId); }} className="min-h-9 px-1 text-xs text-muted-foreground">{ar ? "إزالة من قائمة الإرسال" : "Remove from outbox"}</button>
             </div>}
           </div>
-        </div>}
+        </div>)}
       </div>
       {(page > 0 || !nearBottom || newIncoming > 0) && <button type="button" data-testid="support-jump-latest" onClick={latest} className="absolute bottom-3 end-3 flex min-h-10 items-center gap-2 rounded-full border border-border bg-card px-3 text-xs font-semibold text-foreground shadow-md"><ArrowDown className="size-4"/>{newIncoming > 0 ? (ar ? "رسائل جديدة: " : "New messages: ") + newIncoming : (ar ? "أحدث الرسائل" : "Latest messages")}</button>}
     </div>
@@ -577,7 +598,7 @@ export function SupportThread({ customerId, viewerId, sender, ar, product, custo
           <button type="button" aria-expanded={orderOpen} onClick={() => { setQuickRepliesOpen(false); setPicker(false); setRelatedOpen(false); setOrderOpen(value => !value); }} className={"flex min-h-10 shrink-0 items-center gap-1.5 rounded-lg border px-3 text-xs font-medium focus-visible:ring-2 focus-visible:ring-ring " + (orderOpen ? "border-primary/30 bg-primary/10 text-primary" : "border-border text-foreground hover:bg-muted")}><Check className="size-4" aria-hidden="true"/>{ar ? "حالة الطلب" : "Order status"}</button>
           {inquiryProduct && <button type="button" aria-expanded={relatedOpen} onClick={() => { setQuickRepliesOpen(false); setOrderOpen(false); setPicker(false); setRelatedOpen(value => !value); }} className={"flex min-h-10 shrink-0 items-center gap-1.5 rounded-lg border px-3 text-xs font-medium focus-visible:ring-2 focus-visible:ring-ring " + (relatedOpen ? "border-primary/30 bg-primary/10 text-primary" : "border-border text-foreground hover:bg-muted")}><ShoppingBag className="size-4" aria-hidden="true"/>{ar ? "منتجات مشابهة" : "Related products"}</button>}
         </div>
-        {quickRepliesOpen && <div className="grid max-h-36 gap-1 overflow-y-auto rounded-xl border border-border bg-background p-2">{replies.map(reply => <button key={reply} type="button" disabled={sending} onClick={() => insertText(reply)} className="min-h-9 rounded-lg px-2 py-2 text-start text-xs hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50">{reply}</button>)}</div>}
+        {quickRepliesOpen && <SupportQuickReplies key={viewerId+":"+ar} viewerId={viewerId} ar={ar} defaults={replies} disabled={sending} onPick={insertText}/>}
         {orderOpen && <div className="mb-2 flex items-center gap-2 rounded-xl border border-border p-2"><input dir="ltr" value={orderNumber} maxLength={11} onChange={e => setOrderNumber(e.target.value)} aria-label={ar ? "رقم الطلب" : "Order number"} placeholder="12345-67890" className="min-w-0 flex-1 rounded-lg border border-input bg-background px-2 py-2 text-sm"/><button type="button" onClick={() => void shareOrder()} disabled={sending || !/^\d{5}-\d{5}$/.test(orderNumber.trim())} className="min-h-9 rounded-lg bg-primary px-2 text-xs text-primary-foreground disabled:opacity-50">{ar ? "إرسال الحالة" : "Send status"}</button></div>}
         {relatedOpen && <div className="max-h-32 overflow-auto rounded-xl border border-border p-2">{relatedLoading ? <p className="text-xs">{ar ? "جارٍ التحميل…" : "Loading…"}</p> : relatedError ? <p role="alert" className="text-xs text-destructive">{ar ? "تعذر التحميل" : "Could not load products"}</p> : related.length === 0 ? <p className="text-xs text-muted-foreground">{ar ? "لا توجد منتجات مشابهة" : "No related products"}</p> : related.map(item => { const candidate = supportProductPreview(item, productPrimaryVariant(item)); return <button key={candidate.product_id} type="button" disabled={sending} onClick={() => { setPickedProduct(candidate); setRelatedOpen(false); if (!draft.trim()) setDraft(ar ? "قد يناسبك هذا المنتج أيضاً." : "You may also like this product."); }} className="flex w-full items-center gap-2 rounded-xl p-2 text-start hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"><SupportSearchResult product={candidate} ar={ar}/></button>; })}</div>}
         {picker && <div className="mb-2 space-y-2 rounded-xl border border-border p-2"><div className="flex gap-2"><input value={term} onChange={e => setTerm(e.target.value)} onKeyDown={e => { if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); setSubmittedTerm(term.trim()); } }} placeholder={ar ? "اسم المنتج…" : "Product name…"} maxLength={100} aria-label={ar ? "بحث في الكتالوج" : "Search catalog"} className="min-w-0 flex-1 rounded-lg border border-input bg-background px-2 text-sm" /><button type="button" disabled={term.trim().length < 2} onClick={() => setSubmittedTerm(term.trim())} className="min-h-9 rounded-lg bg-primary px-2 text-xs text-primary-foreground">{ar ? "بحث" : "Search"}</button></div>{term.trim().length >= 2 && (submittedTerm !== term.trim() || catalogLoading) && <p role="status" className="text-xs text-muted-foreground">{ar ? "جارٍ البحث…" : "Searching…"}</p>}{submittedTerm === term.trim() && catalogError && <p role="alert" className="text-xs text-destructive">{ar ? "تعذر البحث" : "Search failed"}</p>}{submittedTerm.length >= 2 && submittedTerm === term.trim() && !catalogLoading && !catalogError && catalog?.products.length === 0 && <p className="py-2 text-xs text-muted-foreground">{ar ? "لم نجد منتجات مطابقة." : "No matching products."}</p>}<div className="max-h-[min(32dvh,16rem)] divide-y divide-border/50 overflow-y-auto overscroll-contain">{submittedTerm === term.trim() && term.trim().length >= 2 && !catalogLoading && catalog?.products.slice(0, 12).flatMap(item => { const variants = item.node.variants.edges.map(edge => edge.node); return (variants.length ? variants : [productPrimaryVariant(item) ?? undefined]).map(variant => { const candidate = supportProductPreview(item, variant); return <button key={candidate.product_id + ":" + candidate.variant_id} type="button" disabled={sending} onClick={() => { setPickedProduct(candidate); setPicker(false); if (!draft.trim()) setDraft(ar ? "نقترح عليك هذا المنتج." : "We recommend this product."); }} className="flex min-h-14 w-full items-center gap-2.5 rounded-xl p-2 text-start hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"><SupportSearchResult product={candidate} ar={ar}/></button>; }); })}</div></div>}
@@ -595,7 +616,7 @@ export function SupportThread({ customerId, viewerId, sender, ar, product, custo
       <div className="flex shrink-0 items-end gap-2">
         <button type="button" data-testid="support-tools-toggle" aria-expanded={toolsOpen} aria-label={ar ? "أدوات المحادثة والمرفقات" : "Chat tools and attachments"} onClick={() => { if (toolsOpen) { setPicker(false); setPurchasedOpen(false); setQuickRepliesOpen(false); setRelatedOpen(false); setOrderOpen(false); } setToolsOpen(value => !value); }} className={"grid size-11 shrink-0 place-items-center rounded-full border border-border/70 transition-colors focus-visible:ring-2 focus-visible:ring-ring " + (toolsOpen ? "bg-primary/10 text-primary" : "bg-muted/40 text-foreground")}><Plus className={"size-5 transition-transform motion-reduce:transition-none " + (toolsOpen ? "rotate-45" : "")} aria-hidden="true"/></button>
         <textarea ref={composer} data-testid="support-message-input" aria-label={ar ? "اكتب رسالتك" : "Write your message"} rows={1} maxLength={messageLimit} value={draft} disabled={sending} onChange={(e) => { setDraft(e.target.value); notifyTyping(e.target.value); }} onKeyDown={e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && !e.nativeEvent.isComposing) { e.preventDefault(); void send(); } }} placeholder={ar ? "اكتب رسالة…" : "Message…"} className={"min-h-11 max-h-[120px] min-w-0 flex-1 resize-none border border-border/70 bg-muted/35 px-3 py-2.5 text-base leading-6 text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-primary " + (sender === "support" ? "rounded-full sm:text-sm" : "rounded-2xl")} />
-        <button data-testid="support-message-send" type="submit" aria-label={ar ? "إرسال" : "Send"} disabled={!thread || !canSend || sending || pendingSend || !draft.trim() || draft.length > messageLimit} className={"grid size-11 shrink-0 place-items-center bg-primary text-primary-foreground disabled:opacity-40 " + (sender === "support" ? "rounded-full" : "rounded-2xl")}>{sending ? <Loader2 className="size-4 animate-spin" aria-hidden="true"/> : <Send className="size-4 rtl:rotate-180" aria-hidden="true"/>}</button>
+        <button data-testid="support-message-send" type="submit" aria-label={ar ? "إرسال" : "Send"} disabled={!thread || !canSend || sending || outbox.full || !draft.trim() || draft.length > messageLimit} className={"grid size-11 shrink-0 place-items-center bg-primary text-primary-foreground disabled:opacity-40 " + (sender === "support" ? "rounded-full" : "rounded-2xl")}>{sending ? <Loader2 className="size-4 animate-spin" aria-hidden="true"/> : <Send className="size-4 rtl:rotate-180" aria-hidden="true"/>}</button>
       </div>
       <p className={"shrink-0 text-center text-[10px] leading-tight text-muted-foreground " + (sender === "support" && !toolsOpen ? "sr-only sm:not-sr-only" : "")}>{ar ? "لا ترسل كلمات المرور أو بيانات البطاقات." : "Never send passwords or card details."}</p>
     </form>
