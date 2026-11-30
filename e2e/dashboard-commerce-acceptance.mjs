@@ -1420,13 +1420,15 @@ try {
       await page.getByRole("button",{name:new RegExp(buyer.id.slice(0,8))}).click({timeout:60000});
       const tray = page.getByTestId("support-order-additions");
       await tray.waitFor({timeout:20000});
-      assert.equal(await tray.getByTestId("support-order-addition-card").count(),5);
+      assert.equal(await tray.getByTestId("support-order-addition-card").filter({hasText:"Pending approval"}).count(),5);
+      assert.equal(await tray.getByTestId("support-order-addition-card").filter({hasText:"Approved ✓"}).count(),1);
       assert.equal(await tray.evaluate(node => !node.closest('[role="log"]')),true,"Pending requests must remain visible outside message history");
       await page.getByRole("button",{name:"Search messages",exact:true}).click();
       await tray.waitFor({state:"visible"});
       await page.getByRole("button",{name:"Close search",exact:true}).click();
       await tray.getByTestId("support-additions-show-more").click();
-      assert.equal(await tray.getByTestId("support-order-addition-card").count(),6);
+      assert.equal(await tray.getByTestId("support-order-addition-card").filter({hasText:"Pending approval"}).count(),6);
+      assert.equal(await tray.getByTestId("support-order-addition-card").filter({hasText:"Approved ✓"}).count(),1);
       assert.equal(await tray.getByTestId("support-additions-show-more").count(),0);
       checked("order addition tray browser pagination uses real authorized database rows and preserves the server quota");
     } finally {
