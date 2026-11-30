@@ -1422,10 +1422,14 @@ try {
       const chooserPromise=threadPage.waitForEvent("filechooser");
       await camera.click();
       const chooser=await chooserPromise;
-      await chooser.setFiles({name:"camera-test.png",mimeType:"image/png",buffer:Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jX1sAAAAASUVORK5CYII=","base64")});
+      await chooser.setFiles({name:"camera-test.png",mimeType:"image/png",buffer:Buffer.from("iVBORw0KGgoAAAANSUhEUgAAACAAAAAYCAIAAAAUMWhjAAAAJklEQVR4nGPUSFnFQEvARFPTRy0YtWDUglELRi0YtWDUglELqAYA5B8BZpNAabUAAAAASUVORK5CYII=","base64")});
       const captured=threadPage.getByTestId("support-photo-preview");
-      await captured.waitFor({timeout:15000});
-      assert.equal(await captured.evaluate(img=>img.complete&&img.naturalWidth>0),true);
+      try {
+        await captured.waitFor({timeout:15000});
+        await eventually(() => captured.evaluate(img=>img.complete&&img.naturalWidth===32&&img.naturalHeight===24),value=>value===true,"camera photo decoded at expected dimensions");
+      } catch(error) {
+        throw new Error("Camera preview failed: "+JSON.stringify(await threadPage.getByRole("status").allTextContents()),{cause:error});
+      }
       assert.equal(attemptedUpload,false,"Capturing a photo must not upload it without explicit confirmation");
       await threadPage.getByRole("button",{name:"Remove attachment",exact:true}).click();
       await captured.waitFor({state:"detached"});
