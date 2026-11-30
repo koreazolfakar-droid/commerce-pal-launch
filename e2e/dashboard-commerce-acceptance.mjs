@@ -1422,10 +1422,11 @@ try {
       await tray.waitFor({timeout:20000});
       assert.equal(await tray.getByTestId("support-order-addition-card").filter({hasText:"Pending approval"}).count(),5);
       assert.equal(await tray.getByTestId("support-order-addition-card").filter({hasText:"Approved ✓"}).count(),1);
-      assert.equal(await tray.evaluate(node => !node.closest('[role="log"]')),true,"Pending requests must remain visible outside message history");
+      assert.equal(await tray.evaluate(node => Boolean(node.closest('[role="log"]'))),true,"Addition cards must scroll inside message history");
       await page.getByRole("button",{name:"Search messages",exact:true}).click();
-      await tray.waitFor({state:"visible"});
+      await tray.waitFor({state:"hidden"});
       await page.getByRole("button",{name:"Close search",exact:true}).click();
+      await tray.waitFor({state:"visible"});
       await tray.getByTestId("support-additions-show-more").click();
       assert.equal(await tray.getByTestId("support-order-addition-card").filter({hasText:"Pending approval"}).count(),6);
       assert.equal(await tray.getByTestId("support-order-addition-card").filter({hasText:"Approved ✓"}).count(),1);
