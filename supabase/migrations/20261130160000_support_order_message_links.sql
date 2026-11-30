@@ -110,7 +110,7 @@ $$;
 
 -- Preserve older pending requests when an exact, unique transaction-time match exists.
 -- Unmatched rows remain accessible through the explicit pending actions drawer.
-do $
+do $backfill$
 declare a record; candidate uuid; matches integer;
 begin
  for a in select x.*,o.public_order_number from private.support_order_additions x
@@ -135,7 +135,7 @@ begin
    end;
  end loop;
 end;
-$;
+$backfill$;
 
 -- Bounded message lookup also works for older pages and archive search.
 create function private.support_order_additions_for_messages_impl(p_customer_id uuid,p_message_ids uuid[])

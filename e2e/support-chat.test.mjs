@@ -151,7 +151,7 @@ test("media remains quarantined until scanner approval and account-bound publica
   assert.doesNotMatch(sql,/grant execute on function public\.finish_support_media_scan\(uuid,boolean\) to authenticated/);
   assert.match(sql,/m\.actor_id=auth\.uid\(\) and m\.sender=p_sender for update/);
   assert.match(sql,/m\.message_id=p_message_id and m\.state='approved'/);
-  assert.match(composer,/if\(!ready\.data\)return actionsOpen \? <div[\s\S]*?<\/div> : null;/);
+  assert.match(composer,/if\(!ready\.data && !queuedId\)return actionsOpen \? <div[\s\S]*?<\/div> : null;/);
   assert.match(composer,/if\(!file \|\| busy\.current \|\| recording \|\| disabled \|\| !ready\.data \|\| validateSupportAttachment\(file\)\)return;/);
   assert.match(composer,/if\(!queuedId \|\| queued\.data!=="approved" \|\| busy\.current \|\| disabled \|\| !ready\.data\)return;/);
   assert.match(composer,/Photo sharing is currently unavailable/);
