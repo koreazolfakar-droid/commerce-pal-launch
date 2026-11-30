@@ -1286,8 +1286,11 @@ try {
       const replayed = await Promise.all(Array.from({ length: 2 }, () => rpc(v2Customer, "send_store_support_thread_message", replay)));
       assert.deepEqual(replayed.map((result) => result.id), [storedReply.id, storedReply.id]);
       assert.equal((await readV2()).messages.filter((row) => row.body === replyText).length, 1);
-      assert.equal((await secondCustomer.rpc("read_store_support_thread", { p_customer_id: v2Buyer.id })).error?.code, "42501");
-      assert.deepEqual(data(await secondCustomer.from("store_support_signals").select("revision").eq("customer_id", v2Buyer.id), "isolated signal visibility"), []);
+      assert.equal(data(await customer.auth.getUser(), "active unrelated customer").user.id, buyer.id);
+      assert.equal((await customer.rpc("read_store_support_thread", { p_customer_id: v2Buyer.id })).error?.code, "42501");
+      assert.deepEqual(data(await customer.from("store_support_signals").select("revision").eq("customer_id", v2Buyer.id), "isolated signal visibility"), []);
+      const authorizedSignal = data(await v2Customer.from("store_support_signals").select("revision").eq("customer_id", v2Buyer.id).single(), "owner signal visibility");
+      assert.ok(Number(authorizedSignal.revision) > 0);
       await threadPage.getByText("Live", { exact: true }).waitFor({ timeout: 20000 });
 
       // Move the original out of the loaded window without changing its ID.
