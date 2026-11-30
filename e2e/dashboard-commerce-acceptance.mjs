@@ -1235,6 +1235,85 @@ try {
   assert.ok(["localhost", "127.0.0.1", "[::1]"].includes(dbUrl.hostname), "Never rotate a remote database in acceptance");
   const sql = postgres(dbUrl.href, { max: 1 });
   try {
+    // The rollout flag defaults off. Test the supported V2 flow against the
+    // same isolated Auth, PostgREST and PostgreSQL used by the legacy suite.
+    const v2Customer = createClient(api.href, status.ANON_KEY, options);
+    const v2Buyer = await user(v2Customer, "support-v2");
+    const originalText = prefix + " V2 product question";
+    data(await sendProduct(v2Customer, {
+      ...message(v2Buyer.id, "customer", originalText), p_product_id: productId, p_variant_id: variantId,
+    }), "original encrypted product inquiry");
+    const [original] = data(await readProduct(v2Customer, v2Buyer.id), "original message");
+    const v2Session = data(await v2Customer.auth.getSession(), "V2 browser session").session;
+    const v2Browser = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: "reduce" });
+    await v2Browser.addInitScript((session) => {
+      sessionStorage.setItem("sb-localhost-auth-token", JSON.stringify(session));
+      localStorage.setItem("space-cell-language", "en");
+    }, v2Session);
+    await sql`update private.support_thread_settings set enabled = true`;
+    try {
+      const threadPage = await v2Browser.newPage();
+      threadPage.on("pageerror", (error) => pageErrors.push(error.message));
+      await threadPage.goto("http://localhost:5173/contact");
+      await threadPage.getByTestId("support-chat-launcher").click();
+      const source = threadPage.locator(`[data-support-message-id="${original.id}"]`);
+      const draft = threadPage.getByTestId("support-message-input");
+      const replyText = prefix + " V2 offline reply";
+      await draft.fill(replyText);
+      await threadPage.getByText("Live", { exact: true }).waitFor({ timeout: 20000 });
+      await source.getByTestId("support-reply-quote").click();
+      await threadPage.getByTestId("support-reply-preview").getByText(new RegExp(originalText)).waitFor();
+      await threadPage.getByTestId("support-reply-cancel").click();
+      assert.equal(await draft.inputValue(), replyText, "Cancel reply preserves the draft");
+      await source.getByTestId("support-reply-quote").click();
+      await v2Browser.setOffline(true);
+      await threadPage.getByText("Offline", { exact: true }).waitFor();
+      await threadPage.getByTestId("support-message-send").click();
+      await threadPage.getByTestId("support-outbox-message").getByText("Waiting for connection").waitFor();
+      await v2Browser.setOffline(false);
+      const readV2 = () => rpc(v2Customer, "read_store_support_thread", { p_customer_id: v2Buyer.id });
+      const delivered = await eventually(readV2, (thread) => thread.messages.some((row) => row.body === replyText), "queued reply committed after reconnect");
+      const storedReply = delivered.messages.find((row) => row.body === replyText);
+      assert.equal(storedReply.reply_to_message_id, original.id);
+      assert.equal(storedReply.reply_preview.body, originalText);
+      assert.ok(storedReply.reply_preview.product_title);
+      assert.equal(storedReply.read_at, null);
+      assert.equal(storedReply.delivered_at, null);
+      const replay = {
+        ...message(v2Buyer.id, "customer", replyText), p_viewer_id: v2Buyer.id,
+        p_request_id: storedReply.client_request_id, p_reply_to_id: original.id,
+      };
+      const replayed = await Promise.all(Array.from({ length: 2 }, () => rpc(v2Customer, "send_store_support_thread_message", replay)));
+      assert.deepEqual(replayed.map((result) => result.id), [storedReply.id, storedReply.id]);
+      assert.equal((await readV2()).messages.filter((row) => row.body === replyText).length, 1);
+      assert.equal(data(await customer.auth.getUser(), "active unrelated customer").user.id, buyer.id);
+      assert.equal((await customer.rpc("read_store_support_thread", { p_customer_id: v2Buyer.id })).error?.code, "42501");
+      assert.deepEqual(data(await customer.from("store_support_signals").select("revision").eq("customer_id", v2Buyer.id), "isolated signal visibility"), []);
+      const authorizedSignal = data(await v2Customer.from("store_support_signals").select("revision").eq("customer_id", v2Buyer.id).single(), "owner signal visibility");
+      assert.ok(Number(authorizedSignal.revision) > 0);
+      await threadPage.getByText("Live", { exact: true }).waitFor({ timeout: 20000 });
+
+      // Move the original out of the loaded window without changing its ID.
+      await sql`
+        insert into public.store_support_messages(customer_id,sender,body_ciphertext,created_at)
+        select a.customer_id,'customer',extensions.pgp_sym_encrypt('Synthetic history ' || n,private.store_support_key()),
+          a.created_at + (b.created_at - a.created_at) * (n / 60.0)
+        from public.store_support_messages a cross join public.store_support_messages b
+        cross join generate_series(1,55) n
+        where a.id = ${original.id} and b.id = ${storedReply.id}
+      `;
+      await threadPage.getByText("Synthetic history 55", { exact: true }).waitFor({ timeout: 8000, state: "attached" });
+      assert.equal(await source.count(), 0, "The original must be outside the current keyset window");
+      await threadPage.locator(`[data-support-message-id="${storedReply.id}"]`).getByTestId("support-reply-message").getByRole("button").click();
+      await threadPage.locator(`[data-support-message-id="${original.id}"][data-support-highlight="true"]`).waitFor();
+      assert.equal(await threadPage.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+      checked("V2 real mobile browser: product reply, draft preservation, offline retry, idempotency and older-message jump");
+    } finally {
+      await sql`update private.support_thread_settings set enabled = false`;
+      await v2Browser.close();
+      await v2Customer.auth.signOut();
+    }
+
     const candidate = readFileSync(join(root, "docs/support-chat-key-rotation-candidate.sql"), "utf8");
     await sql.unsafe(candidate).simple();
     assert.deepEqual(await readRotation(), oldHistory, "Legacy text and product context survive activation");

@@ -1,0 +1,42 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { supportRetryDelay, createSupportOutboxStore } from "../src/lib/supportOutbox.ts";
+
+const newEntry = (requestId) => ({
+  requestId, body: "Local draft", createdAt: "2026-11-30T09:00:00Z",
+  replyId: null, productId: null, variantId: null, allowTextFallback: false,
+  status: "queued", attempts: 0, retryAt: 0,
+});
+
+test("unconfirmed messages remain scoped to the signed-in account and conversation", () => {
+  const box = createSupportOutboxStore();
+  box.setAccount("first");
+  assert.equal(box.enqueue("first", "support:customer-a", newEntry("id-1")), true);
+  assert.equal(box.enqueue("first", "support:customer-a", newEntry("id-2")), false);
+  assert.equal(box.read("first", "support:customer-a").requestId, "id-1");
+  assert.equal(box.read("first", "support:customer-b"), null);
+  assert.equal(box.read("second", "support:customer-a"), null);
+  box.setAccount("second");
+  assert.equal(box.update("first", "support:customer-a", "id-1", () => null), false);
+  box.setAccount("first");
+  assert.equal(box.read("first", "support:customer-a"), null);
+});
+
+test("only one worker can start the queued message and replacements ignore stale completions", () => {
+  const box = createSupportOutboxStore();
+  box.setAccount("staff");
+  box.enqueue("staff", "support:customer", newEntry("id-1"));
+  const begin = (entry) => entry.status === "queued"
+    ? { ...entry, status: "sending", attempts: entry.attempts + 1 }
+    : entry;
+  assert.equal(box.update("staff", "support:customer", "id-1", begin), true);
+  assert.equal(box.update("staff", "support:customer", "id-1", begin), false);
+  box.update("staff", "support:customer", "id-1", (entry) => ({ ...entry, status: "sent" }));
+  assert.equal(box.enqueue("staff", "support:customer", newEntry("id-2")), true);
+  assert.equal(box.update("staff", "support:customer", "id-1", () => null), false);
+  assert.equal(box.read("staff", "support:customer").requestId, "id-2");
+});
+
+test("send backoff increases and stops after four attempts", () => {
+  assert.deepEqual([1, 2, 3, 4, 5].map(supportRetryDelay), [1000, 2000, 4000, null, null]);
+});

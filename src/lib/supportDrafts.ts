@@ -1,3 +1,5 @@
+import { supportOutbox } from "./supportOutbox.ts";
+
 // Unsaved staff messages are kept only in this tab's memory, never in browser
 // storage or the database. Auth changes synchronously discard the old account.
 export function createSupportDraftStore() {
@@ -26,7 +28,10 @@ export function createSupportDraftStore() {
 
 const drafts = createSupportDraftStore();
 export function setSupportDraftAccount(account: string | null) {
-  if (typeof window !== "undefined") drafts.setAccount(account);
+  if (typeof window !== "undefined") {
+    drafts.setAccount(account);
+    supportOutbox.setAccount(account);
+  }
 }
 export function readSupportDraft(viewerId: string, customerId: string) {
   return typeof window === "undefined" ? "" : drafts.read(viewerId, customerId);
