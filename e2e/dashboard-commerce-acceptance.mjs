@@ -705,6 +705,10 @@ try {
   assert.ok((await secondCustomer.rpc("support_quick_replies",{p_action:"delete",p_id:custom.id,p_locale:"en"})).error);
   data(await staff.rpc("support_quick_replies",{p_action:"delete",p_id:custom.id,p_locale:"en"}),"delete own reply");
   await page.getByTestId("support-message-input").fill("");
+  // Selecting a quick reply inserts a draft and closes the picker by design.
+  // Reopen it before selecting a second reply, as a real user would.
+  await page.getByRole("button", { name: "Welcome to Space Call! How can we help?", exact: true }).waitFor({state:"hidden"});
+  await page.getByTestId("support-quick-replies").click();
   await page.getByRole("button", { name: "Welcome to Space Call! How can we help?", exact: true }).click();
   assert.equal(await page.getByTestId("support-message-input").inputValue(), "Welcome to Space Call! How can we help?");
   await page.getByTestId("support-message-input").fill(prefix + " browser reply");
