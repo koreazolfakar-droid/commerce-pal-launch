@@ -6,10 +6,13 @@ import { createClient } from "matrix-js-sdk";
 import { OnlySignedDevicesIsolationMode, EventShieldColour, CryptoEvent, VerificationPhase } from "matrix-js-sdk/lib/crypto-api/index.js";
 import { assertSupportE2eeReady, getMasterKeyForUser } from "../../src/lib/supportE2eePreflight.mjs";
 
+import { createSupportKeyRotation, SUPPORT_ROTATION_MS, SUPPORT_ROTATION_MESSAGES } from "../../src/lib/supportE2eeRotation.mjs";
+
 const origin = "http://127.0.0.1:18008";
 const password = "local-ci-only-not-a-production-secret";
 const clients = [];
 const captured = [];
+const strictSendPolicies = new Map();
 async function request(path, token, body) {
   assert.ok(path.startsWith("/_matrix/client/"));
   const response = await fetch(origin + path, {
@@ -45,7 +48,13 @@ async function start(session) {
       const req = new Request(input,init);
       assert.equal(new URL(req.url).origin, origin);
       if (new URL(req.url).pathname.includes("/send/")) {
-        captured.push({path:new URL(req.url).pathname, body:await req.clone().json()});
+        const body = await req.clone().json();
+        const strict = strictSendPolicies.get(session.user_id);
+        if (strict) {
+          assert.ok(decodeURIComponent(new URL(req.url).pathname).includes("/send/m.room.encrypted/"));
+          strict.authorizeWire(body.session_id);
+        }
+        captured.push({path:new URL(req.url).pathname, body});
       }
       return fetch(new Request(req,{redirect:"error"}));
     },
@@ -61,7 +70,7 @@ try {
   const [a,b,c] = await Promise.all(["customer","staff","outsider"].map(login));
   const {room_id:roomId} = await request("/_matrix/client/v3/createRoom",a.access_token,{
     preset:"private_chat",invite:[b.user_id],is_direct:true,
-    initial_state:[{type:"m.room.encryption",state_key:"",content:{algorithm:"m.megolm.v1.aes-sha2"}}],
+    initial_state:[{type:"m.room.encryption",state_key:"",content:{algorithm:"m.megolm.v1.aes-sha2",rotation_period_ms:SUPPORT_ROTATION_MS,rotation_period_msgs:SUPPORT_ROTATION_MESSAGES}}],
   });
   await request("/_matrix/client/v3/join/" + encodeURIComponent(roomId),b.access_token,{});
   const [alice,bob] = await Promise.all([start(a),start(b)]);
@@ -98,6 +107,7 @@ try {
     assert.equal(serverEvent.content.algorithm,"m.megolm.v1.aes-sha2");
     assert.ok(serverEvent.content.ciphertext);
     assert.ok(!JSON.stringify(serverEvent).includes(text),"homeserver event must not contain message plaintext");
+    return serverEvent.content.session_id;
   }
   await sendAndReceive(alice,bob,textA);
   await sendAndReceive(bob,alice,textB);
@@ -184,6 +194,24 @@ try {
   await sendAndReceive(bob,alice,"verified-staff-"+randomUUID());
   await assert.rejects(assertSupportE2eeReady(alice,{...enrollment,masterKeys:{...ownKeys,[b.user_id]:"C".repeat(43)}}));
   console.log("PASS: actual mutual SAS verification, pinned master keys, strict signed-device policy and verified bidirectional messages");
+  // Exercise the exact local rotation policy with real Rust-generated keys.
+  // Inject a clock to test the minute boundary without an actual minute wait.
+  let clock=100000;
+  const rotation=createSupportKeyRotation({crypto:alice.getCrypto(),roomId,wallNow:()=>clock,monotonicNow:()=>clock});
+  strictSendPolicies.set(a.user_id,rotation);
+  let roster;
+  await assertSupportE2eeReady(alice,enrollment,value=>{roster=value;});
+  const sendStrict=()=>rotation.send(roster,()=>sendAndReceive(alice,bob,"rotation-"+randomUUID()));
+  const first=await sendStrict();
+  for(let i=1;i<SUPPORT_ROTATION_MESSAGES;i++) assert.equal(await sendStrict(),first);
+  const second=await sendStrict();
+  assert.notEqual(second,first,"eleventh message must have a fresh actual Megolm session");
+  clock+=SUPPORT_ROTATION_MS;
+  const third=await sendStrict();
+  assert.notEqual(third,second,"expired session must never be reused");
+  assert.notEqual(third,first);
+  strictSendPolicies.delete(a.user_id);
+  console.log("PASS: strict rotation at message and injected-clock boundaries with distinct real Megolm session IDs and recipient decryption");
 
 } finally {
   for (const client of clients) client.stopClient();
