@@ -132,3 +132,57 @@ test("only decrypted and authenticated text from enrolled peers is returned", as
     assert.deepEqual(await session.readVerifiedText(),[{id:"$good",sender:staff,body:"test text",timestamp:123}]);
   } finally { await session.close(); }
 });
+
+test("room metadata writes are scoped and cannot carry arbitrary payloads", async () => {
+  const calls = [];
+  const guard = makeGuard(calls);
+  const room = id => origin + "/_matrix/client/v3/rooms/" + encodeURIComponent(id);
+  const post = body => ({ ...put(body), method:"POST" });
+  const receipt = "/receipt/m.read/" + encodeURIComponent("$event");
+  await guard(room(roomId) + receipt, post({}));
+  await guard(room(roomId) + "/read_markers", post({"m.fully_read":"$event"}));
+  assert.equal(calls.length, 2);
+  for (const [url, init] of [
+    [room("!other:example.test") + receipt, post({})],
+    [room(roomId) + receipt, post({body:"secret"})],
+    [room(roomId) + receipt, put({})],
+    [room(roomId) + receipt + "?body=secret", post({})],
+    [room(roomId) + "/read_markers", post({"m.fully_read":"secret"})],
+    [room(roomId) + "/read_markers/extra", post({"m.fully_read":"$event"})],
+    [endpoint("m.room.encrypted") + "?body=secret", put(encrypted)],
+    [endpoint("m.room.encrypted").replace("/v3/","/unstable/"), put(encrypted)],
+    [origin + "/_matrix/client/v3/createRoom", post({name:"secret"})],
+    [origin + "/_matrix/client/v3/join/" + encodeURIComponent(roomId), post({})],
+  ]) await assert.rejects(guard(url, init));
+  assert.equal(calls.length, 2);
+});
+
+test("closed transport cannot make new requests and aborts in-flight fetch", async () => {
+  const controller = new AbortController();
+  let calls = 0;
+  let started;
+  const entered = new Promise(resolve => { started = resolve; });
+  const guard = createEncryptedRoomFetch({origin,roomId,sessionSignal:controller.signal,
+    fetchImpl:request => new Promise((resolve,reject) => {
+      calls++;
+      started();
+      request.signal.addEventListener("abort", () => reject(request.signal.reason), {once:true});
+    }),
+  });
+  const pending = guard(endpoint("m.room.encrypted"),put(encrypted));
+  const rejected = assert.rejects(pending);
+  await entered;
+  controller.abort();
+  await rejected;
+  await assert.rejects(guard(origin + "/_matrix/client/v3/sync"));
+  assert.equal(calls,1);
+});
+
+test("session refuses non-HTTPS and non-origin-only homeserver URLs", async () => {
+  for (const url of ["http://matrix.example.test","https://matrix.example.test/path",
+    "https://user:password@matrix.example.test","https://matrix.example.test/?secret=x"]) {
+    const {options} = fixture();
+    options.session.baseUrl = url;
+    await assert.rejects(openExperimentalSupportSession(options));
+  }
+});
