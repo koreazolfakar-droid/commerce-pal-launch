@@ -11,6 +11,7 @@ import { useCustomerAuth } from "@/components/customer-auth/CustomerAuthProvider
 import { SupportProductCard } from "@/components/support/SupportProductCard";
 import { supportProductPath, loadSupportThread, EMPTY_SUPPORT_MESSAGES } from "@/lib/supportChat";
 import { SupportThread } from "@/components/support/SupportThread";
+import { useSupportInboxSignals } from "@/components/support/useSupportInboxSignals";
 import { useSupportAdditionsForOrders, type SupportOrderAddition } from "@/components/support/SupportOrderAddition";
 import { loadSupportInbox, loadSupportCustomerProfiles, supportInboxAction, type SupportInboxFilter, type SupportInboxCategory, SUPPORT_INBOX_REFRESH_MS, SUPPORT_ERROR_REFRESH_MS } from "@/lib/supportChat";
 
@@ -99,6 +100,7 @@ function SupportInboxWorkspace({ viewerId }: { viewerId: string }) {
   const [actionMenu, setActionMenu] = useState("");
   const [noteDraft, setNoteDraft] = useState<string | null>(null);
   const queryClient = useQueryClient();
+  const inboxConnected=useSupportInboxSignals(viewerId);
   const searchPending = search.trim() !== submittedSearch;
   const shortSearch = search.trim().length === 1;
   useEffect(() => {
@@ -133,7 +135,7 @@ function SupportInboxWorkspace({ viewerId }: { viewerId: string }) {
   const { data, isPending, isError, fetchStatus, refetch } = useQuery({
     queryKey: ["support-inbox", viewerId, page, inboxFilter, submittedSearch], queryFn: ({ signal }) => loadSupportInbox(page, inboxFilter, submittedSearch, signal),
     enabled: Boolean(viewerId) && !searchPending && !shortSearch,
-    refetchInterval: (query) => query.state.status === "error" ? SUPPORT_ERROR_REFRESH_MS : submittedSearch.length >= 2 || (typeof document !== "undefined" && document.hidden) ? 15000 : SUPPORT_INBOX_REFRESH_MS,
+    refetchInterval: (query) => query.state.status === "error" ? SUPPORT_ERROR_REFRESH_MS : inboxConnected || submittedSearch.length >= 2 || (typeof document !== "undefined" && document.hidden) ? 15000 : SUPPORT_INBOX_REFRESH_MS,
     refetchIntervalInBackground: true, refetchOnWindowFocus: "always", refetchOnReconnect: "always", gcTime: 0, retry: false,
   });
   const [enhancedAvailable, setEnhancedAvailable] = useState(false);
@@ -210,7 +212,7 @@ function SupportInboxWorkspace({ viewerId }: { viewerId: string }) {
   return <div data-support-chat-open={selected ? "true" : "false"} className="flex h-full min-h-0 min-w-0 flex-col bg-card lg:block lg:h-auto lg:space-y-3 lg:bg-transparent">
     <header className={"shrink-0 items-center justify-between gap-2 border-b border-border px-3 py-2 lg:border-0 lg:px-1 " + (selected ? "hidden lg:flex" : "flex")}>
       <h1 className="text-xl font-bold tracking-tight">{ar ? "المحادثات" : "Chats"}</h1>
-      <div className="flex items-center gap-1.5"><span role="status" data-testid="support-inbox-sync" className="flex items-center gap-2 text-xs text-muted-foreground"><span aria-hidden="true" className={"size-2 rounded-full " + (isError || fetchStatus === "paused" ? "bg-amber-500" : "bg-emerald-500")} />{fetchStatus === "paused" ? (ar ? "غير متصل" : "Offline") : isError ? (ar ? "إعادة الاتصال…" : "Reconnecting…") : isPending ? (ar ? "جارٍ الاتصال…" : "Connecting…") : (ar ? "متزامن" : "Synced")}</span><button type="button" onClick={() => void refetch()} aria-label={ar ? "تحديث" : "Refresh"} className="grid size-10 place-items-center rounded-lg hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"><RefreshCw className="size-4" aria-hidden="true" /></button></div>
+      <div className="flex items-center gap-1.5"><span role="status" data-testid="support-inbox-sync" className="flex items-center gap-2 text-xs text-muted-foreground"><span aria-hidden="true" className={"size-2 rounded-full " + (isError || fetchStatus === "paused" ? "bg-amber-500" : "bg-emerald-500")} />{fetchStatus === "paused" ? (ar ? "غير متصل" : "Offline") : isError ? (ar ? "إعادة الاتصال…" : "Reconnecting…") : isPending ? (ar ? "جارٍ الاتصال…" : "Connecting…") : inboxConnected ? (ar ? "مباشر" : "Live") : (ar ? "متزامن" : "Synced")}</span><button type="button" onClick={() => void refetch()} aria-label={ar ? "تحديث" : "Refresh"} className="grid size-10 place-items-center rounded-lg hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"><RefreshCw className="size-4" aria-hidden="true" /></button></div>
     </header>
     <div className={"grid min-h-0 min-w-0 flex-1 grid-rows-[minmax(0,1fr)] overflow-hidden bg-card lg:rounded-2xl lg:border lg:border-border lg:shadow-sm lg:h-[clamp(420px,calc(100dvh-13rem),900px)] lg:grid-cols-[minmax(220px,290px)_minmax(0,1fr)] " + (selected && profileOpen ? "xl:grid-cols-[minmax(240px,300px)_minmax(0,1fr)_minmax(230px,270px)]" : "")}>
       <aside aria-label={ar ? "قائمة المحادثات" : "Conversation list"} className={"min-h-0 min-w-0 flex-col overflow-hidden bg-card lg:border-e lg:border-border " + (selected ? "hidden lg:flex" : "flex")}>
@@ -274,6 +276,7 @@ function SupportInboxWorkspace({ viewerId }: { viewerId: string }) {
         <div role="group" aria-label={ar ? "تصفية الطلبات" : "Filter orders"} className="flex flex-wrap gap-1.5">{([["all", "All", "الكل"], ["active", "Active", "جارية"], ["delivered", "Delivered", "مسلّمة"], ["cancelled", "Cancelled", "ملغاة"]] as const).map(([filter, en, arabic]) => <button key={filter} type="button" aria-pressed={ordersFilter === filter} onClick={() => { setOrdersPage(0); setExpandedOrderId(""); setOrdersFilter(filter); }} className={"min-h-9 rounded-full px-3 text-xs font-medium " + (ordersFilter === filter ? "bg-primary/10 text-primary" : "bg-muted/60 text-muted-foreground hover:bg-muted")}>{ar ? arabic : en}</button>)}</div>
         {accountOrders.isPending && <p role="status" className="text-xs text-muted-foreground">{ar ? "جارٍ تحميل الطلبات…" : "Loading orders…"}</p>}
         {accountOrders.isError && <p role="alert" className="text-xs text-destructive">{ar ? "تعذّر تحميل الطلبات. حاول مجدداً." : "Could not load orders. Try again."}</p>}
+        {additions.isError && <button type="button" onClick={()=>void additions.refetch()} className="min-h-9 text-xs text-destructive underline">{ar?"تعذر تحميل سجل الإضافات. إعادة المحاولة":"Could not load addition history. Retry"}</button>}
         {accountOrders.data?.total === 0 && <p className="py-3 text-center text-sm text-muted-foreground">{ordersFilter === "all" ? (ar ? "لا توجد طلبات مرتبطة بهذا الحساب." : "No orders linked to this account.") : (ar ? "لا توجد طلبات بهذه الحالة." : "No orders with this status.")}</p>}
         {accountOrders.data?.orders.map(order => {
           const approvedAdditions = (additions.data ?? []).filter(row => row.order_id === order.id && row.status === "approved");

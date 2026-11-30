@@ -256,3 +256,15 @@ test("history search has bounded cursor batches and media recovery is actor scop
   assert.match(candidate,/m.actor_id=auth.uid\(\) and m.sender=p_sender/);
   assert.match(candidate,/m.message_id is null and m.state in \('pending','approved'\)/);
 });
+
+test("custom replies are staff scoped and the inbox uses RLS metadata signals with a polling fallback",async()=>{
+ const sql=await read("supabase/migrations/20261130160200_support_quick_replies.sql");
+ const inbox=await read("src/dashboard/pages/SupportMessagesPage.tsx");
+ const signal=await read("src/components/support/useSupportInboxSignals.ts");
+ assert.match(sql,/private.is_dashboard_staff\(\)/);
+ assert.match(sql,/r.staff_id=actor/);
+ assert.match(sql,/body_ciphertext bytea not null/);
+ assert.match(sql,/revoke all on private.support_quick_replies from public,anon,authenticated,service_role/);
+ assert.match(signal,/table:"store_support_signals"/);
+ assert.match(inbox,/inboxConnected \|\| submittedSearch/);
+});
