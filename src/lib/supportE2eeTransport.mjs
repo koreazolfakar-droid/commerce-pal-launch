@@ -3,6 +3,8 @@
 // policy and independent enrollment, not a new cryptographic protocol.
 import { assertSupportE2eeReady, validateSupportEnrollment } from "./supportE2eePreflight.mjs";
 
+import { unlockDeviceKeyEnvelope } from "./supportE2eeDeviceKey.mjs";
+
 const deny = () => new Error("Secure chat unavailable. No plaintext message was sent.");
 
 export function createEncryptedRoomFetch({ origin, roomId, fetchImpl, sessionSignal }) {
@@ -154,4 +156,26 @@ export async function openExperimentalSupportSession({
     }
   }).catch(() => rejectReady(deny()));
   return ready;
+}
+
+// Explicitly unlock an existing device; a missing or damaged envelope must
+// never create a replacement crypto database key automatically.
+export async function openProtectedSupportSession({ envelope, passphrase, ...options }) {
+  const session = Object.freeze({ ...options.session });
+  const enrollment = validateSupportEnrollment(options.enrollment);
+  const storageKey = await unlockDeviceKeyEnvelope({ session, passphrase, envelope });
+  try {
+    const transport = await openExperimentalSupportSession({ ...options, session, enrollment, storageKey });
+    return Object.freeze({
+      sendText: transport.sendText,
+      readVerifiedText: transport.readVerifiedText,
+      async close() {
+        try { await transport.close(); }
+        finally { storageKey.fill(0); }
+      },
+    });
+  } catch (error) {
+    storageKey.fill(0);
+    throw error;
+  }
 }
