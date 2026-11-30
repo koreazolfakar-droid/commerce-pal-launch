@@ -41,6 +41,10 @@ export function createSupportOutboxStore() {
     read(viewer: string, key: string) {
       return account && viewer === account ? entries.get(key)?.[0] ?? null : null;
     },
+    work(viewer:string): {key:string;entry:SupportOutboxEntry}[] {
+      if(!account||viewer!==account)return [];
+      return [...entries].flatMap(([key,queue])=>{const entry=queue.find(item=>item.status!=="sent");return entry?.status==="queued"?[{key,entry}]:[];});
+    },
     hasUnsent() {
       return [...entries.values()].some(queue=>queue.some(entry=>entry.status!=="sent"));
     },

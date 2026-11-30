@@ -128,10 +128,7 @@ export function SupportThread({ customerId, viewerId, sender, ar, product, custo
   // Unmigrated installations still use the encrypted legacy quote format.
   const replyPrefix = replyTo && !structured ? (ar ? "رداً على: " : "In reply to: ") + replyTo.excerpt + (replyTo.truncated ? "…" : "") + "\n\n" : "";
   const messageLimit = Math.max(0, SUPPORT_MAX_LENGTH - purchasePrefix.length - replyPrefix.length);
-  const outbox = useSupportOutbox({ viewerId, customerId, sender, enabled: structured && canSend, messages, onSent: () => {
-    void queryClient.invalidateQueries({ queryKey: threadKey });
-    if (sender === "support") void queryClient.invalidateQueries({ queryKey: ["support-inbox", viewerId] });
-  } });
+  const outbox = useSupportOutbox({viewerId,customerId,sender,enabled:structured&&canSend,messages});
   const pending = outbox.entries.at(-1);
   const lastMessage = messages.at(-1)?.id;
   const mediaMessageIds = messages.map(message=>message.id);

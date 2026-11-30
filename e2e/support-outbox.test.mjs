@@ -53,3 +53,13 @@ test("outbox preserves FIFO order, rejects duplicate IDs and bounds unsent conte
  assert.equal(box.readAll("staff","support:customer").at(-1).requestId,"id-19");
  box.setAccount(null);assert.equal(box.hasUnsent(),false);
 });
+
+test("global work selection is account-scoped, preserves each conversation head, skips failed and sending heads",()=>{
+ const box=createSupportOutboxStore();box.setAccount("staff");
+ box.enqueue("staff","support:a",newEntry("a1"));box.enqueue("staff","support:a",newEntry("a2"));box.enqueue("staff","support:b",newEntry("b1"));
+ assert.deepEqual(box.work("staff").map(item=>item.entry.requestId),["a1","b1"]);assert.deepEqual(box.work("other"),[]);
+ box.update("staff","support:a","a1",entry=>({...entry,status:"sending"}));assert.deepEqual(box.work("staff").map(item=>item.entry.requestId),["b1"]);
+ box.update("staff","support:a","a1",entry=>({...entry,status:"failed"}));assert.deepEqual(box.work("staff").map(item=>item.entry.requestId),["b1"]);
+ box.update("staff","support:a","a1",()=>null);assert.deepEqual(box.work("staff").map(item=>item.entry.requestId),["a2","b1"]);
+ box.setAccount(null);assert.deepEqual(box.work("staff"),[]);
+});
