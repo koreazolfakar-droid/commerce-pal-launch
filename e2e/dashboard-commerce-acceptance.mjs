@@ -1414,6 +1414,21 @@ try {
       await threadPage.reload();
       await threadPage.getByTestId("support-chat-launcher").click();
       await threadPage.getByTestId("support-tools-toggle").click();
+      // Exercise the native capture input and preview using a synthetic photo.
+      // Desktop Chromium cannot open a physical Android camera in CI.
+      const camera=threadPage.getByTestId("support-camera-capture");
+      await camera.waitFor({timeout:20000});
+      assert.equal(await threadPage.getByTestId("support-camera-input").getAttribute("capture"),"environment");
+      const chooserPromise=threadPage.waitForEvent("filechooser");
+      await camera.click();
+      const chooser=await chooserPromise;
+      await chooser.setFiles({name:"camera-test.png",mimeType:"image/png",buffer:Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jX1sAAAAASUVORK5CYII=","base64")});
+      const captured=threadPage.getByTestId("support-photo-preview");
+      await captured.waitFor({timeout:15000});
+      assert.equal(await captured.evaluate(img=>img.complete&&img.naturalWidth>0),true);
+      assert.equal(attemptedUpload,false,"Capturing a photo must not upload it without explicit confirmation");
+      await threadPage.getByRole("button",{name:"Remove attachment",exact:true}).click();
+      await captured.waitFor({state:"detached"});
       const record = threadPage.getByRole("button", {name:"Voice note", exact:true});
       await record.click({timeout:20000});
       const recorder = threadPage.getByTestId("support-voice-recording");
