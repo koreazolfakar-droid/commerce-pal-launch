@@ -221,3 +221,17 @@ test("enhanced inbox keeps advanced filtering on the staff-only server and cance
   assert.match(sql, /p_action = 'mark_all_read'/);
   assert.match(sql, /revoke all on private.support_inbox_preferences from public, anon, authenticated/);
 });
+
+
+test("smart inbox exposes all supported filters without misrepresenting page totals", async () => {
+  const inbox = await read("src/dashboard/pages/SupportMessagesPage.tsx");
+  assert.match(inbox, /data-testid="support-inbox-page-summary"/);
+  assert.match(inbox, /Conversations on this page/);
+  assert.match(inbox, /data-testid="support-inbox-more-filters"/);
+  assert.match(inbox, /quickFilters\.includes\(value\)/);
+  assert.match(inbox, /data-testid="support-inbox-limited"/);
+  assert.match(inbox, /!data\.enhanced && inboxFilter !== "all" && inboxFilter !== "needs_reply"/);
+  assert.match(inbox, /action:"category", value:e\.target\.value/);
+  assert.match(inbox, /profile\?\.order_count/);
+  assert.match(inbox, /data\?\.enhanced && actionMenu === row\.customer_id/);
+});
