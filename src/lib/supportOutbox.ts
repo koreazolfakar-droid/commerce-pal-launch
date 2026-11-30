@@ -16,11 +16,12 @@ export function supportRetryDelay(attempts: number) {
   return attempts >= 4 ? null : 1000 * 2 ** (attempts - 1);
 }
 
-// Message drafts in the outbox are kept in this tab's memory. Auth changes
-// erase the queue synchronously, including entries with a request in flight.
+// Pending content remains in tab memory, not unencrypted browser storage.
+export const SUPPORT_OUTBOX_LIMIT = 20;
+const EMPTY: readonly SupportOutboxEntry[] = [];
 export function createSupportOutboxStore() {
   let account: string | null = null;
-  const entries = new Map<string, SupportOutboxEntry>();
+  const entries = new Map<string, readonly SupportOutboxEntry[]>();
   const listeners = new Set<() => void>();
   const notify = () => listeners.forEach(listener => listener());
   return {
@@ -34,29 +35,36 @@ export function createSupportOutboxStore() {
       listeners.add(listener);
       return () => { listeners.delete(listener); };
     },
+    readAll(viewer: string, key: string): readonly SupportOutboxEntry[] {
+      return account && viewer === account ? entries.get(key) ?? EMPTY : EMPTY;
+    },
     read(viewer: string, key: string) {
-      return account && viewer === account ? entries.get(key) ?? null : null;
+      return account && viewer === account ? entries.get(key)?.[0] ?? null : null;
+    },
+    hasUnsent() {
+      return [...entries.values()].some(queue=>queue.some(entry=>entry.status!=="sent"));
     },
     enqueue(viewer: string, key: string, entry: SupportOutboxEntry) {
       if (!account || viewer !== account) return false;
-      const existing = entries.get(key);
-      if (existing ? existing.status !== "sent" : entries.size >= 40) return false;
-      entries.set(key, entry);
+      const queue=entries.get(key)??EMPTY;
+      const total=[...entries.values()].reduce((sum,items)=>sum+items.length,0);
+      if(queue.length>=SUPPORT_OUTBOX_LIMIT || total>=100 || queue.some(item=>item.requestId===entry.requestId)) return false;
+      entries.set(key,[...queue,entry]);
       notify();
       return true;
     },
     update(viewer: string, key: string, requestId: string, change: (entry: SupportOutboxEntry) => SupportOutboxEntry | null) {
       if (!account || viewer !== account) return false;
-      const existing = entries.get(key);
-      if (!existing || existing.requestId !== requestId) return false;
-      const next = change(existing);
-      if (next === existing) return false;
-      if (next) entries.set(key, next);
-      else entries.delete(key);
+      const queue=entries.get(key);
+      const existing=queue?.find(item=>item.requestId===requestId);
+      if (!queue || !existing) return false;
+      const next=change(existing);
+      if(next===existing)return false;
+      const updated=next?queue.map(item=>item===existing?next:item):queue.filter(item=>item!==existing);
+      if(updated.length)entries.set(key,updated);else entries.delete(key);
       notify();
       return true;
     },
   };
 }
-
 export const supportOutbox = createSupportOutboxStore();

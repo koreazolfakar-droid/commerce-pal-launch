@@ -12,7 +12,8 @@ test("unconfirmed messages remain scoped to the signed-in account and conversati
   const box = createSupportOutboxStore();
   box.setAccount("first");
   assert.equal(box.enqueue("first", "support:customer-a", newEntry("id-1")), true);
-  assert.equal(box.enqueue("first", "support:customer-a", newEntry("id-2")), false);
+  assert.equal(box.enqueue("first", "support:customer-a", newEntry("id-2")), true);
+  assert.deepEqual(box.readAll("first","support:customer-a").map(entry=>entry.requestId),["id-1","id-2"]);
   assert.equal(box.read("first", "support:customer-a").requestId, "id-1");
   assert.equal(box.read("first", "support:customer-b"), null);
   assert.equal(box.read("second", "support:customer-a"), null);
@@ -33,10 +34,22 @@ test("only one worker can start the queued message and replacements ignore stale
   assert.equal(box.update("staff", "support:customer", "id-1", begin), false);
   box.update("staff", "support:customer", "id-1", (entry) => ({ ...entry, status: "sent" }));
   assert.equal(box.enqueue("staff", "support:customer", newEntry("id-2")), true);
+  assert.equal(box.update("staff", "support:customer", "id-1", () => null), true);
   assert.equal(box.update("staff", "support:customer", "id-1", () => null), false);
   assert.equal(box.read("staff", "support:customer").requestId, "id-2");
 });
 
 test("send backoff increases and stops after four attempts", () => {
   assert.deepEqual([1, 2, 3, 4, 5].map(supportRetryDelay), [1000, 2000, 4000, null, null]);
+});
+
+test("outbox preserves FIFO order, rejects duplicate IDs and bounds unsent content",()=>{
+ const box=createSupportOutboxStore();box.setAccount("staff");
+ for(let i=0;i<20;i++)assert.equal(box.enqueue("staff","support:customer",newEntry("id-"+i)),true);
+ assert.equal(box.enqueue("staff","support:customer",newEntry("extra")),false);
+ assert.equal(box.hasUnsent(),true);
+ assert.equal(box.update("staff","support:customer","id-5",()=>null),true);
+ assert.equal(box.enqueue("staff","support:customer",newEntry("id-0")),false);
+ assert.equal(box.readAll("staff","support:customer").at(-1).requestId,"id-19");
+ box.setAccount(null);assert.equal(box.hasUnsent(),false);
 });

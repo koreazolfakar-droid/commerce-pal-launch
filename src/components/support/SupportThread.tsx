@@ -108,7 +108,7 @@ export function SupportThread({ customerId, viewerId, sender, ar, product, custo
     finally { setLifecycleBusy(false); }
   }
   const threadKey = ["support-chat", viewerId, sender, customerId] as const;
-  const signals = useSupportSignals(customerId, viewerId, sender, () => { void queryClient.invalidateQueries({ queryKey: threadKey }); });
+  const signals = useSupportSignals(customerId, viewerId, sender, () => { void queryClient.invalidateQueries({ queryKey: threadKey }); void queryClient.invalidateQueries({queryKey:["support-additions-by-message",viewerId,customerId]}); void queryClient.invalidateQueries({queryKey:["support-order-additions",viewerId,customerId]}); });
   const queryKey = cursor ? [...threadKey, page, cursor] : [...threadKey, page];
   const { data: thread, isPending, isError, fetchStatus, refetch } = useQuery({
     queryKey, queryFn: ({ signal }) => loadSupportThread(customerId, page, cursor, signal),
@@ -125,8 +125,7 @@ export function SupportThread({ customerId, viewerId, sender, ar, product, custo
     void queryClient.invalidateQueries({ queryKey: threadKey });
     if (sender === "support") void queryClient.invalidateQueries({ queryKey: ["support-inbox", viewerId] });
   } });
-  const pending = outbox.pending;
-  const pendingSend = Boolean(pending && pending.status !== "sent");
+  const pending = outbox.entries.at(-1);
   const lastMessage = messages.at(-1)?.id;
   const mediaMessageIds = messages.map(message=>message.id);
   const { data: mediaMetadata = [] } = useQuery({
@@ -231,7 +230,7 @@ export function SupportThread({ customerId, viewerId, sender, ar, product, custo
     ? messages.filter(message => [message.body, message.product_context?.title, message.product_context?.title_ar].join(" ").toLocaleLowerCase().includes(historyTerm.trim().toLocaleLowerCase()))
     : messages;
   const additions=useSupportOrderAdditions(viewerId,customerId);
-  const byMessage=useSupportAdditionsForMessages(viewerId,customerId,visibleMessages.map(message=>message.id));
+  const byMessage=useSupportAdditionsForMessages(viewerId,customerId,visibleMessages.map(message=>message.id),signals.connected);
   const pendingAdditions=(additions.data??[]).filter(row=>row.status==="pending");
   const linkedAdditions=new Map([...(additions.data??[]),...(byMessage.data??[])].filter(row=>row.request_message_id).map(row=>[row.request_message_id,row]));
   const linkedDecisions=new Map((byMessage.data??[]).filter(row=>row.decision_message_id).map(row=>[row.decision_message_id,row]));
@@ -306,7 +305,7 @@ export function SupportThread({ customerId, viewerId, sender, ar, product, custo
     else if (scroller.current) scroller.current.scrollTop = scroller.current.scrollHeight;
   }
   async function send() {
-    if (!thread || !canSend || !draft.trim() || draft.length > messageLimit || lock.current || pendingSend) return;
+    if (!thread || !canSend || !draft.trim() || draft.length > messageLimit || lock.current || outbox.full) return;
     if (structured) {
       const item = sender === "customer" ? purchased?.item : undefined;
       if (!outbox.enqueue({
@@ -384,7 +383,7 @@ export function SupportThread({ customerId, viewerId, sender, ar, product, custo
     return exact ? {body: match[2] + "\n" + match[3], folded: true} : {body: message.body, folded: false};
   }
   function quoteMessage(message: SupportMessage) {
-    if (!canSend || sending || pendingSend) return;
+    if (!canSend || sending || outbox.full) return;
     const display = displayMessage(message);
     const productName = structured && message.product_context
       ? (ar && message.product_context.title_ar) || message.product_context.title
@@ -493,7 +492,7 @@ export function SupportThread({ customerId, viewerId, sender, ar, product, custo
             <div className={"group flex min-w-0 touch-pan-y items-center gap-1 motion-safe:translate-x-[var(--support-swipe-x,0px)] motion-safe:transition-transform " + (mine ? "justify-end" : "justify-start")}
               onTouchStart={event => {
                 const target = event.target;
-                if (!canSend || pendingSend || event.touches.length !== 1 || (target instanceof Element && target.closest("button, a, input, textarea, summary, video, audio"))) { replyGesture.current = null; return; }
+                if (!canSend || outbox.full || event.touches.length !== 1 || (target instanceof Element && target.closest("button, a, input, textarea, summary, video, audio"))) { replyGesture.current = null; return; }
                 const touch = event.touches[0];
                 replyGesture.current = { id: message.id, x: touch.clientX, y: touch.clientY, active: false };
               }}
@@ -520,7 +519,7 @@ export function SupportThread({ customerId, viewerId, sender, ar, product, custo
                 const dy = Math.abs(touch.clientY - start.y);
                 if (dx > 52 && dy < 30 && dx > dy * 2) quoteMessage(message);
               }}>
-              {mine && <button type="button" disabled={sending || pendingSend || !canSend} data-testid="support-reply-quote" aria-label={ar ? "اقتباس الرسالة والرد عليها" : "Quote and reply to message"} onClick={() => quoteMessage(message)} className="grid size-9 shrink-0 place-items-center rounded-full text-muted-foreground/70 hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 [@media(hover:hover)_and_(pointer:fine)]:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100"><Reply className="size-3.5" aria-hidden="true"/></button>}
+              {mine && <button type="button" disabled={sending || outbox.full || !canSend} data-testid="support-reply-quote" aria-label={ar ? "اقتباس الرسالة والرد عليها" : "Quote and reply to message"} onClick={() => quoteMessage(message)} className="grid size-9 shrink-0 place-items-center rounded-full text-muted-foreground/70 hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 [@media(hover:hover)_and_(pointer:fine)]:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100"><Reply className="size-3.5" aria-hidden="true"/></button>}
               {!mine && sender === "customer" && <span aria-hidden="true" className={"grid size-7 shrink-0 place-items-center rounded-full bg-primary/10 text-primary " + (grouped ? "invisible" : "")}>{sender === "customer" ? <Headphones className="size-3.5"/> : <MessageSquareText className="size-3.5"/>}</span>}
               <div className={"min-w-0 rounded-xl text-[14px] " + (sender === "support" ? "max-w-[min(78%,34rem)] px-2.5 py-1.5 leading-snug "  : "max-w-[min(80%,22rem)] px-3 py-2 leading-relaxed ") + (mine ? (sender === "support" ? "rounded-ee-sm bg-primary/15 text-foreground" : "rounded-ee-md bg-primary/10 text-foreground") : "rounded-es-sm border border-border/60 bg-card text-card-foreground") + (highlighted === message.id ? " ring-2 ring-primary" : "")}>
                 {message.product_context && <div className="mb-1.5"><SupportProductCard product={message.product_context} ar={ar} onNavigate={onNavigate}/></div>}
@@ -535,20 +534,20 @@ export function SupportThread({ customerId, viewerId, sender, ar, product, custo
                   {mine && <span title={receipt} className={"flex items-center gap-0.5 " + (read ? "text-primary" : "")}>{delivered || read ? <CheckCheck className="size-3.5" aria-hidden="true"/> : <Check className="size-3.5" aria-hidden="true"/>}<span className={read ? "" : "sr-only"}>{receipt}</span></span>}
                 </div>
               </div>
-              {!mine && <button type="button" disabled={sending || pendingSend || !canSend} data-testid="support-reply-quote" aria-label={ar ? "اقتباس الرسالة والرد عليها" : "Quote and reply to message"} onClick={() => quoteMessage(message)} className="grid size-9 shrink-0 place-items-center rounded-full text-muted-foreground/70 hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 [@media(hover:hover)_and_(pointer:fine)]:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100"><Reply className="size-3.5" aria-hidden="true"/></button>}
+              {!mine && <button type="button" disabled={sending || outbox.full || !canSend} data-testid="support-reply-quote" aria-label={ar ? "اقتباس الرسالة والرد عليها" : "Quote and reply to message"} onClick={() => quoteMessage(message)} className="grid size-9 shrink-0 place-items-center rounded-full text-muted-foreground/70 hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 [@media(hover:hover)_and_(pointer:fine)]:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100"><Reply className="size-3.5" aria-hidden="true"/></button>}
             </div>
           </div>;
         })}
-        {pending && page === 0 && !historySearchOpen && <div data-testid="support-outbox-message" className="flex justify-end pt-2">
+        {page === 0 && !historySearchOpen && outbox.entries.map(pending=><div key={pending.requestId} data-testid="support-outbox-message" className="flex justify-end pt-2">
           <div className="min-w-0 max-w-[min(78%,34rem)] rounded-xl rounded-ee-sm bg-primary/10 px-3 py-2 text-sm">
             <p dir="auto" className="whitespace-pre-wrap [overflow-wrap:anywhere]">{pending.body}</p>
             <p role="status" className="mt-1 text-end text-[11px] text-muted-foreground">{pending.status === "sent" ? (ar ? "حُفظت الرسالة" : "Sent") : pending.status === "failed" ? (ar ? "تعذّر الإرسال" : "Send failed") : offline ? (ar ? "بانتظار الاتصال" : "Waiting for connection") : (ar ? "جارٍ الإرسال…" : "Sending…")}</p>
             {(pending.status === "failed" || pending.status === "queued") && <div className="flex justify-end gap-2">
-              {pending.status === "failed" && <button type="button" disabled={!canSend} onClick={outbox.retry} className="min-h-9 px-1 text-xs font-medium text-primary disabled:opacity-50">{ar ? "إعادة المحاولة" : "Retry"}</button>}
-              <button type="button" onClick={() => { outbox.discard(); }} className="min-h-9 px-1 text-xs text-muted-foreground">{ar ? "إزالة من قائمة الإرسال" : "Remove from outbox"}</button>
+              {pending.status === "failed" && <button type="button" disabled={!canSend} onClick={()=>outbox.retry(pending.requestId)} className="min-h-9 px-1 text-xs font-medium text-primary disabled:opacity-50">{ar ? "إعادة المحاولة" : "Retry"}</button>}
+              <button type="button" onClick={() => { outbox.discard(pending.requestId); }} className="min-h-9 px-1 text-xs text-muted-foreground">{ar ? "إزالة من قائمة الإرسال" : "Remove from outbox"}</button>
             </div>}
           </div>
-        </div>}
+        </div>)}
       </div>
       {(page > 0 || !nearBottom || newIncoming > 0) && <button type="button" data-testid="support-jump-latest" onClick={latest} className="absolute bottom-3 end-3 flex min-h-10 items-center gap-2 rounded-full border border-border bg-card px-3 text-xs font-semibold text-foreground shadow-md"><ArrowDown className="size-4"/>{newIncoming > 0 ? (ar ? "رسائل جديدة: " : "New messages: ") + newIncoming : (ar ? "أحدث الرسائل" : "Latest messages")}</button>}
     </div>
@@ -604,7 +603,7 @@ export function SupportThread({ customerId, viewerId, sender, ar, product, custo
       <div className="flex shrink-0 items-end gap-2">
         <button type="button" data-testid="support-tools-toggle" aria-expanded={toolsOpen} aria-label={ar ? "أدوات المحادثة والمرفقات" : "Chat tools and attachments"} onClick={() => { if (toolsOpen) { setPicker(false); setPurchasedOpen(false); setQuickRepliesOpen(false); setRelatedOpen(false); setOrderOpen(false); } setToolsOpen(value => !value); }} className={"grid size-11 shrink-0 place-items-center rounded-full border border-border/70 transition-colors focus-visible:ring-2 focus-visible:ring-ring " + (toolsOpen ? "bg-primary/10 text-primary" : "bg-muted/40 text-foreground")}><Plus className={"size-5 transition-transform motion-reduce:transition-none " + (toolsOpen ? "rotate-45" : "")} aria-hidden="true"/></button>
         <textarea ref={composer} data-testid="support-message-input" aria-label={ar ? "اكتب رسالتك" : "Write your message"} rows={1} maxLength={messageLimit} value={draft} disabled={sending} onChange={(e) => { setDraft(e.target.value); notifyTyping(e.target.value); }} onKeyDown={e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && !e.nativeEvent.isComposing) { e.preventDefault(); void send(); } }} placeholder={ar ? "اكتب رسالة…" : "Message…"} className={"min-h-11 max-h-[120px] min-w-0 flex-1 resize-none border border-border/70 bg-muted/35 px-3 py-2.5 text-base leading-6 text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-primary " + (sender === "support" ? "rounded-full sm:text-sm" : "rounded-2xl")} />
-        <button data-testid="support-message-send" type="submit" aria-label={ar ? "إرسال" : "Send"} disabled={!thread || !canSend || sending || pendingSend || !draft.trim() || draft.length > messageLimit} className={"grid size-11 shrink-0 place-items-center bg-primary text-primary-foreground disabled:opacity-40 " + (sender === "support" ? "rounded-full" : "rounded-2xl")}>{sending ? <Loader2 className="size-4 animate-spin" aria-hidden="true"/> : <Send className="size-4 rtl:rotate-180" aria-hidden="true"/>}</button>
+        <button data-testid="support-message-send" type="submit" aria-label={ar ? "إرسال" : "Send"} disabled={!thread || !canSend || sending || outbox.full || !draft.trim() || draft.length > messageLimit} className={"grid size-11 shrink-0 place-items-center bg-primary text-primary-foreground disabled:opacity-40 " + (sender === "support" ? "rounded-full" : "rounded-2xl")}>{sending ? <Loader2 className="size-4 animate-spin" aria-hidden="true"/> : <Send className="size-4 rtl:rotate-180" aria-hidden="true"/>}</button>
       </div>
       <p className={"shrink-0 text-center text-[10px] leading-tight text-muted-foreground " + (sender === "support" && !toolsOpen ? "sr-only sm:not-sr-only" : "")}>{ar ? "لا ترسل كلمات المرور أو بيانات البطاقات." : "Never send passwords or card details."}</p>
     </form>

@@ -22,8 +22,8 @@ async function additionRpc(customerId: string, action: "list" | "orders" | "requ
 export function useSupportOrderAdditions(viewerId: string, customerId: string, enabled = true) {
   return useQuery({queryKey:additionKey(viewerId,customerId),queryFn:async () => (await additionRpc(customerId,"list")) as SupportOrderAddition[],enabled:enabled && Boolean(viewerId && customerId),refetchInterval:q=>q.state.status==="error"?15_000:5_000,gcTime:0,retry:false});
 }
-export function useSupportAdditionsForMessages(viewerId: string, customerId: string, ids: string[]) {
-  return useQuery({queryKey:["support-additions-by-message",viewerId,customerId,ids],enabled:Boolean(viewerId && customerId && ids.length),gcTime:0,retry:false,refetchInterval:5000,queryFn:async ({signal})=>{
+export function useSupportAdditionsForMessages(viewerId: string, customerId: string, ids: string[], connected:boolean) {
+  return useQuery({queryKey:["support-additions-by-message",viewerId,customerId,ids],enabled:Boolean(viewerId && customerId && ids.length),gcTime:0,retry:false,refetchInterval:q=>q.state.status==="error"?15000:connected?15000:5000,queryFn:async ({signal})=>{
     const {data,error}=await looseSupabase.rpc("support_order_additions_for_messages",{p_customer_id:customerId,p_message_ids:ids}).abortSignal(signal);
     if(error?.code==="PGRST202") return [] as SupportOrderAddition[];
     if(error) throw new Error(error.message);
