@@ -54,6 +54,7 @@ function fixture({ wireType = "m.room.encrypted", trusted = true, available = tr
   const lifecycle = [];
   class Isolation {}
   const crypto = {
+    forceDiscardSession: async () => {},
     getEncryptionInfoForEvent: async event => event.info,
     setDeviceIsolationMode(mode) { assert.ok(mode instanceof Isolation); lifecycle.push("isolation"); },
     isEncryptionEnabledInRoom: async () => true,
