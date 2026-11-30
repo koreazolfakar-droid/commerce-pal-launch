@@ -23,7 +23,7 @@ export function useSupportSignals(customerId: string, viewerId: string, sender: 
       if (error) throw new Error(error.message);
       return data as Signals | null;
     },
-    enabled: Boolean(customerId && viewerId), retry: false, gcTime: 0, refetchInterval: q => q.state.status === "error" ? false : connected ? 15_000 : 3000,
+    enabled: Boolean(customerId && viewerId), retry: false, gcTime: 0, refetchInterval: q => q.state.status === "error" ? 10_000 : connected ? 15_000 : 3000,
   });
   const available = query.isSuccess;
   const revision = available ? query.data?.revision ?? 0 : undefined;
