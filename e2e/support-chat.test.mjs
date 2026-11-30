@@ -101,8 +101,16 @@ test("support search and quote keep content inside the authenticated thread", as
   assert.match(thread, /messages\.filter\(message => \[message\.body/);
   assert.match(thread, /visibleMessages\.map/);
   assert.match(thread, /support-reply-quote/);
-  assert.match(thread, /quote\.length \+ current\.length <= messageLimit/);
-  assert.match(thread, /setDraft\(current => quote\.length/);
+  assert.match(thread, /support-reply-preview/);
+  assert.match(thread, /support-reply-cancel/);
+  assert.match(thread, /support-reply-message/);
+  assert.match(thread, /SUPPORT_MAX_LENGTH - purchasePrefix\.length - replyPrefix\.length/);
+  assert.match(thread, /sendSupportMessage\(customerId, sender, replyPrefix \+ draft, selectedProduct\)/);
+  assert.match(thread, /setReplyTo\(null\); composer\.current\?\.focus\(\)/);
+  assert.match(thread, /onTouchEnd=/);
+  assert.match(thread, /dx > 52 && dy < 30 && dx > dy \* 2/);
+  assert.match(thread, /matchingQuotes\.length === 1/);
+  assert.doesNotMatch(thread, /setDraft\(current => quote\.length/);
   assert.doesNotMatch(thread, /dangerouslySetInnerHTML/);
 });
 test("notification and feedback actions are explicit and private", async () => {

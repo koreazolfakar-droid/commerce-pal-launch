@@ -2433,3 +2433,25 @@
   padding: 0;
   text-align: end;
 }
+
+/* Keep the staff conversation visually consistent without changing the storefront. */
+.dashboard-theme-scope[data-messages-route="true"] [data-support-staff-thread="true"] [role="log"] {
+  background-color: color-mix(in oklab, var(--color-muted) 22%, var(--color-background));
+  background-image: none;
+}
+.dashboard-theme-scope[data-messages-route="true"] [data-support-staff-thread="true"] [data-testid="support-message-input"] {
+  border-radius: 1.375rem;
+  box-shadow: none;
+}
+.dashboard-theme-scope[data-messages-route="true"] [data-support-staff-thread="true"] [data-testid="support-reply-preview"] {
+  border: 1px solid color-mix(in oklab, var(--color-border) 75%, transparent);
+}
+.dashboard-theme-scope[data-messages-route="true"] [data-support-staff-thread="true"] [data-support-message-id] {
+  scroll-margin-block: 1rem;
+}
+@media (max-width: 639px) {
+  .dashboard-theme-scope[data-messages-route="true"] [data-testid="support-chat-header"] {
+    min-height: 54px;
+    padding-block: 3px;
+  }
+}

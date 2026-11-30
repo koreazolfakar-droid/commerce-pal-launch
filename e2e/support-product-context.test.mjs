@@ -21,7 +21,7 @@ test("product selection stays inside chat, draft chips do not send, and both thr
   for (const source of [route, card, compact]) assert.doesNotMatch(source, /AskProductButton/);
   assert.match(thread, /support-purchased-toggle/);
   assert.match(thread, /support-catalog-toggle/);
-  assert.match(thread, /sendSupportPurchasedInquiry\(customerId, purchasePrefix \+ draft, purchased\.item\.productId, purchased\.item\.variantId\)/);
+  assert.match(thread, /sendSupportPurchasedInquiry\(customerId, purchasePrefix \+ replyPrefix \+ draft, purchased\.item\.productId, purchased\.item\.variantId\)/);
   const picker = await read("src/components/support/SupportPurchasedPicker.tsx");
   assert.match(picker, /loadMyOrders\(100, true\)/);
   assert.match(picker, /loadMyOrderItems\(order!\.orderId\)/);
