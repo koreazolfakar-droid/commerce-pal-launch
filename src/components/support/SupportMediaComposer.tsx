@@ -134,7 +134,8 @@ export function SupportMediaComposer({customerId, viewerId, sender, ar, disabled
   }
   async function startRecording() {
     const mime=supportVoiceMimeType();
-    if(!mime || busy.current || recording || disabled || !ready.data) return;
+    if(busy.current || recording || disabled || !ready.data) return;
+    if(!mime){setNotice(ar?"التسجيل الصوتي غير مدعوم في هذا المتصفح.":"Voice recording is not supported in this browser.");return;}
     busy.current=true;setWorking(true);setNotice("");
     try {
       const media=await navigator.mediaDevices.getUserMedia({audio:true});
@@ -149,7 +150,12 @@ export function SupportMediaComposer({customerId, viewerId, sender, ar, disabled
       recordedMs.current=0;resumedAt.current=performance.now();setElapsed(0);setPaused(false);
       next.start();setRecording(true);
       timer.current=window.setTimeout(()=>stopRecording(),SUPPORT_VOICE_MAX_MS);
-    }catch{stream.current?.getTracks().forEach(track=>track.stop());stream.current=null;if(alive.current)setNotice(ar?"تعذر الوصول إلى الميكروفون.":"Microphone unavailable.");}
+    }catch(error){stream.current?.getTracks().forEach(track=>track.stop());stream.current=null;recorder.current=null;resumedAt.current=null;
+      if(alive.current){
+        const denied = error instanceof DOMException && (error.name === "NotAllowedError" || error.name === "SecurityError");
+        setNotice(denied ? (ar?"إذن الميكروفون مرفوض. تحقق من إعدادات المتصفح.":"Microphone permission denied. Check your browser settings.") : (ar?"تعذر الوصول إلى الميكروفون.":"Microphone unavailable."));
+      }
+    }
     finally{busy.current=false;if(alive.current)setWorking(false);}
   }
   async function upload() {
