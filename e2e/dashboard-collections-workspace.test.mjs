@@ -38,7 +38,7 @@ test("membership reads page deterministically and never silently drop unavailabl
 });
 
 test("product selection uses existing save transaction and keeps selection when a mutation fails", () => {
-  assert.match(detail, /void saveProducts\(\[\.\.\.collection\.products, \.\.\.\.selectedAvailable\]\)/);
+  assert.match(detail, /void saveProducts\(\[\.\.\.collection\.products,\s*\.\.\.selectedAvailable\]\)/);
   assert.match(detail, /setSelectedProducts\(\(current\) => current\.filter\(\(id\) => !memberIds\.has\(id\)\)\)/);
   assert.match(detail, /matchingAvailable\.slice\(0, availableLimit\)/);
   assert.match(detail, /setAvailableLimit\(\(current\) => current \+ 40\)/);
