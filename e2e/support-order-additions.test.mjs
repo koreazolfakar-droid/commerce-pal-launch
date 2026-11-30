@@ -32,7 +32,7 @@ test("add item is explicit, order-specific and does not use the ordinary send bu
 test("resolved additions leave the active tray and refresh order-specific profile data",async()=>{
   const [ui,profile] = await Promise.all([read("src/components/support/SupportOrderAddition.tsx"),read("src/dashboard/pages/SupportMessagesPage.tsx")]);
   assert.match(ui,/filter\(row => row.status === "pending"\)/);
-  assert.match(ui,/pending\.slice\(0,10\)/);
+  assert.match(ui,/pending\.slice\(0,visibleCount\)/);
   assert.match(ui,/client\.setQueryData<SupportOrderAddition\[\]>/);
   assert.match(ui,/\["support-account-order-detail", viewerId, customerId\]/);
   assert.match(ui,/\["support-account-orders", viewerId, customerId\]/);
@@ -40,4 +40,14 @@ test("resolved additions leave the active tray and refresh order-specific profil
   assert.match(profile,/row.variant_id === item.variantId/);
   assert.match(profile,/support-order-item-added/);
   assert.match(profile,/support-order-added-history/);
+});
+
+
+test("pending addition cards are expandable and confirmation is scoped to the active conversation",async()=>{
+  const ui = await read("src/components/support/SupportOrderAddition.tsx");
+  assert.match(ui,/pending\.length > visibleCount/);
+  assert.match(ui,/setVisibleCount\(count => count \+ 10\)/);
+  assert.match(ui,/confirm\?\.viewerId === viewerId && confirm\?\.customerId === customerId/);
+  assert.match(ui,/pending\.some\(row => row\.id === activeConfirm\.id\)/);
+  assert.match(ui,/query\.isError && !query\.data/);
 });
