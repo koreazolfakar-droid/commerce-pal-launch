@@ -144,7 +144,7 @@ export function SupportMediaComposer({customerId, viewerId, sender, ar, disabled
       recorder.current=next;
       const parts:Blob[]=[];
       next.ondataavailable=event=>{if(event.data.size)parts.push(event.data);};
-      next.onstop=()=>{if(alive.current){selectFile(new File(parts,"voice-note",{type:next.mimeType.split(";")[0]}));setRecording(false);setPaused(false);setWorking(false);}busy.current=false;recorder.current=null;stream.current?.getTracks().forEach(track=>track.stop());stream.current=null;};
+      next.onstop=()=>{window.clearTimeout(timer.current);resumedAt.current=null;if(alive.current){selectFile(new File(parts,"voice-note",{type:next.mimeType.split(";")[0]}));setRecording(false);setPaused(false);setWorking(false);}busy.current=false;recorder.current=null;stream.current?.getTracks().forEach(track=>track.stop());stream.current=null;};
       next.onerror=()=>{stopRecording(true);setNotice(ar?"تعذر تسجيل الصوت.":"Could not record audio.");};
       recordedMs.current=0;resumedAt.current=performance.now();setElapsed(0);setPaused(false);
       next.start();setRecording(true);
