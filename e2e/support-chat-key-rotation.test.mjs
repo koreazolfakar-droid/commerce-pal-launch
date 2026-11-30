@@ -43,3 +43,29 @@ test("key helpers and maintenance are private; legacy rekey is bounded and atomi
   assert.match(sql, /key_version = target_version/);
   assert.match(sql, /get diagnostics changed = row_count/);
 });
+
+
+test("enhanced inbox previews and search use per-row keys regardless of migration order", async () => {
+  const migration = await readFile(new URL("../supabase/migrations/20261130052130_support_inbox_key_version_compatibility.sql", import.meta.url), "utf8");
+  for (const source of [migration, sql.slice(sql.indexOf("do $inbox_patch$"), sql.indexOf("$inbox_patch$;", sql.indexOf("do $inbox_patch$")) + "$inbox_patch$;".length)]) {
+    assert.match(source, /to_regprocedure\('private\.store_support_key\(integer\)'\) is not null/);
+    assert.match(source, /to_regprocedure\('private\.support_inbox_v2_impl\(integer,text,text\)'\) is not null/);
+    assert.match(source, /m\.context_ciphertext,m\.key_version/);
+    assert.match(source, /pgp_sym_decrypt\(m\.body_ciphertext,private\.store_support_key\(m\.key_version\)\)/);
+    assert.match(source, /pgp_sym_decrypt\(m\.context_ciphertext,private\.store_support_key\(m\.key_version\)\)/);
+    assert.match(source, /pgp_sym_decrypt\(c\.body_ciphertext,private\.store_support_key\(c\.key_version\)\)/);
+    assert.match(source, /auth\.uid\(\) is null or not private\.is_dashboard_staff\(\)/);
+    assert.doesNotMatch(source, /private\.store_support_key\(\)/);
+  }
+});
+
+
+test("rotation rollout embeds the exact migration SQL, preserving dollar quotes", async () => {
+  const migration = await readFile(new URL("../supabase/migrations/20261130052130_support_inbox_key_version_compatibility.sql", import.meta.url), "utf8");
+  const block = source => source.match(/do \$inbox_patch\$[\s\S]*?\$inbox_patch\$;/)?.[0];
+  const expected = block(migration);
+  assert.ok(expected);
+  assert.equal(block(sql), expected);
+  assert.match(expected, /as \$\$\n/);
+  assert.match(expected, /\n\$\$;\n\$definition\$;/);
+});
