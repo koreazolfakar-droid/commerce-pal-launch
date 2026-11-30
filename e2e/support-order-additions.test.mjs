@@ -33,10 +33,15 @@ test("add item is explicit, order-specific and does not use the ordinary send bu
   assert.doesNotMatch(thread,/page === 0 && !historySearchOpen && <SupportOrderAdditionCards/);
 });
 
-test("resolved additions leave the active tray and refresh order-specific profile data",async()=>{
+test("resolved additions remain visible separately from pending actions and refresh profile data",async()=>{
   const [ui,profile] = await Promise.all([read("src/components/support/SupportOrderAddition.tsx"),read("src/dashboard/pages/SupportMessagesPage.tsx")]);
   assert.match(ui,/filter\(row => row.status === "pending"\)/);
   assert.match(ui,/pending\.slice\(0,visibleCount\)/);
+  assert.match(ui,/resolved\.slice\(0,1\)/);
+  assert.match(ui,/Approved ✓/);
+  assert.match(ui,/if \(!pending\.length && !resolved\.length\) return null/);
+  assert.match(ui,/setConfirm\(null\);setShowResolved\(true\);void refresh\(\)\.catch/);
+  assert.match(ui,/known\.test\(reason\)/);
   assert.match(ui,/client\.setQueryData<SupportOrderAddition\[\]>/);
   assert.match(ui,/\["support-account-order-detail", viewerId, customerId\]/);
   assert.match(ui,/\["support-account-orders", viewerId, customerId\]/);

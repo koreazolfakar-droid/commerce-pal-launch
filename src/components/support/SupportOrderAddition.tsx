@@ -96,6 +96,8 @@ export function SupportOrderAdditionCards({customerId,viewerId,staff,ar,canSend}
   const client = useQueryClient();
   const query = useSupportOrderAdditions(viewerId, customerId);
   const pending = (query.data ?? []).filter(row => row.status === "pending");
+  const resolved = (query.data ?? []).filter(row => row.status !== "pending");
+  const [showResolved, setShowResolved] = useState(false);
   const activeConfirm = confirm?.viewerId === viewerId && confirm?.customerId === customerId ? confirm : null;
   async function decide() {
     if (!activeConfirm || !pending.some(row => row.id === activeConfirm.id) || lock.current || !staff || !canSend) return;
@@ -105,23 +107,28 @@ export function SupportOrderAdditionCards({customerId,viewerId,staff,ar,canSend}
       if (result.id !== activeConfirm.id || !["approved","rejected"].includes(result.status)) throw new Error("Addition not resolved");
       await client.cancelQueries({queryKey:additionKey(viewerId,customerId),exact:true});
       client.setQueryData<SupportOrderAddition[]>(additionKey(viewerId,customerId), rows => rows?.map(row => row.id===result.id ? {...row,status:result.status,new_total:result.new_total ?? row.new_total} : row));
-      setConfirm(null);await refresh();
+      setConfirm(null);setShowResolved(true);void refresh().catch(() => {});
     }
-    catch {setError(ar ? "تعذر تنفيذ الإجراء. قد يكون الطلب أو السعر أو المخزون تغيّر. اطلب طلب إضافة جديداً أو ارفض الطلب الحالي." : "Could not complete action. The order, price or stock may have changed. Request a new addition or reject this one.");}
+    catch (cause) {
+      const reason = cause instanceof Error ? cause.message : "";
+      const known = /^(Only new unpaid orders can be amended|Order changed; request a new quote|Product unavailable or price changed; request a new quote|Insufficient stock|Support conversation unavailable|Support action denied|Support access denied|Existing variant requires manual order review|Order already has inventory reservations|Order totals require manual review)$/;
+      setError((ar ? "تعذر تنفيذ الإجراء." : "Could not complete action.") + (known.test(reason) ? " " + reason : (ar ? " تحقق من حالة الطلب والصلاحيات ثم حاول مجدداً." : " Check order status and permissions, then retry.")));
+    }
     finally {lock.current=false;setBusy(false);}
   }
   // Completed decisions already have durable messages in the thread; only active requests belong in the action tray.
   if (query.isError && !query.data) return <div className="flex items-center justify-between gap-2 px-2 py-2 text-xs" role="status"><span>{ar ? "تعذر تحميل طلبات الإضافة." : "Could not load addition requests."}</span><button type="button" className="min-h-10 text-primary underline" onClick={() => void query.refetch()}>{ar ? "إعادة المحاولة" : "Retry"}</button></div>;
-  if (!pending.length) return null;
+  if (!pending.length && !resolved.length) return null;
   return <section data-testid="support-order-additions" className="max-h-[min(30dvh,15rem)] space-y-2 overflow-y-auto overscroll-contain border-t border-border bg-card px-3 py-2" aria-label={ar ? "طلبات إضافة المنتجات" : "Order addition requests"}>
-    {pending.slice(0,visibleCount).map(row => <div key={row.id} data-testid="support-order-addition-card" className="mx-auto max-w-sm space-y-2 rounded-xl border border-border bg-card p-3 text-sm">
-      <div className="flex items-center justify-between gap-2"><span className="flex items-center gap-1.5 text-xs font-semibold"><ShoppingBag className="size-4 text-primary" aria-hidden="true"/>{ar ? "إضافة إلى الطلب" : "Add item"} · <bdi>#{row.public_order_number}</bdi></span><span className={"text-xs font-medium " + (row.status==="approved"?"text-success":row.status==="rejected"?"text-destructive":"text-muted-foreground")}>{row.status==="approved"?(ar?"تمت الإضافة":"Added"):row.status==="rejected"?(ar?"مرفوض":"Declined"):(ar?"بانتظار الموافقة":"Pending approval")}</span></div>
+    {[...pending.slice(0,visibleCount), ...(showResolved ? resolved : resolved.slice(0,1))].map(row => <div key={row.id} data-testid="support-order-addition-card" className="mx-auto max-w-sm space-y-2 rounded-xl border border-border bg-card p-3 text-sm">
+      <div className="flex items-center justify-between gap-2"><span className="flex items-center gap-1.5 text-xs font-semibold"><ShoppingBag className="size-4 text-primary" aria-hidden="true"/>{ar ? "إضافة إلى الطلب" : "Add item"} · <bdi>#{row.public_order_number}</bdi></span><span className={"text-xs font-medium " + (row.status==="approved"?"text-success":row.status==="rejected"?"text-destructive":"text-muted-foreground")}>{row.status==="approved"?(ar?"تمت الموافقة والإضافة":"Approved ✓"):row.status==="rejected"?(ar?"مرفوض":"Declined"):(ar?"بانتظار الموافقة":"Pending approval")}</span></div>
       <p className="break-words font-medium" dir="auto">{row.title}</p>{row.variant_title && !/^default( title)?$/i.test(row.variant_title) && <p className="text-xs text-muted-foreground" dir="auto">{row.variant_title}</p>}
       <p className="text-xs text-muted-foreground"><bdi>{price(row.unit_price,row.currency)}</bdi> × {row.quantity}</p>
       <div className="flex justify-between gap-2 border-t border-border pt-2 text-xs"><span>{ar?"الحساب السابق":"Previous total"} <bdi>{price(row.previous_total,row.currency)}</bdi></span><span className="font-semibold">{ar?"الحساب الجديد":"New total"} <bdi>{price(row.new_total ?? row.previous_total + row.unit_price*row.quantity,row.currency)}</bdi>{row.status!=="approved" && <span className="block font-normal text-muted-foreground">{ar?"تقديري":"Proposed"}</span>}</span></div>
       {staff && canSend && row.status==="pending" && <div className="flex gap-2"><button type="button" disabled={busy} data-testid="support-add-item-approve" onClick={()=>{setError("");setConfirm({id:row.id,action:"approve",viewerId,customerId});}} className="min-h-10 flex-1 rounded-lg bg-primary px-2 text-xs font-semibold text-primary-foreground">{ar?"موافقة وإضافة":"Approve & add"}</button><button type="button" disabled={busy} onClick={()=>{setError("");setConfirm({id:row.id,action:"reject",viewerId,customerId});}} className="min-h-10 rounded-lg border border-border px-3 text-xs">{ar?"رفض":"Decline"}</button></div>}
       {activeConfirm?.id===row.id && <div className="space-y-2 border-t border-border pt-2"><p className="text-xs">{activeConfirm.action==="approve"?(ar?"تأكيد إضافة المنتج وتعديل إجمالي الطلب؟":"Confirm adding the item and updating the order total?"):(ar?"رفض طلب الإضافة؟":"Decline this addition?")}</p>{error && <p role="alert" className="text-xs text-destructive">{error}</p>}<div className="flex gap-2"><button type="button" disabled={busy||!canSend} data-testid="support-add-item-confirm" onClick={()=>void decide()} className="min-h-10 rounded-lg bg-primary px-3 text-xs text-primary-foreground">{busy?(ar?"جارٍ التنفيذ…":"Working…"):(ar?"تأكيد":"Confirm")}</button><button type="button" disabled={busy} onClick={()=>setConfirm(null)} className="min-h-10 rounded-lg border border-border px-3 text-xs">{ar?"إلغاء":"Cancel"}</button></div></div>}
     </div>)}
+    {resolved.length > 1 && <button type="button" aria-expanded={showResolved} onClick={() => setShowResolved(value => !value)} className="mx-auto block min-h-10 text-xs text-primary underline">{showResolved ? (ar ? "عرض آخر قرار فقط" : "Show latest decision only") : (ar ? "عرض سجل القرارات" : "Show decision history")}</button>}
     {pending.length > visibleCount && <button type="button" data-testid="support-additions-show-more" onClick={() => setVisibleCount(count => count + 5)} className="mx-auto flex min-h-11 w-full max-w-sm items-center justify-center rounded-lg border border-border px-3 text-xs font-semibold text-primary">{ar ? "عرض المزيد من الطلبات" : "Show more requests"} ({pending.length - visibleCount})</button>}
   </section>;
 }
