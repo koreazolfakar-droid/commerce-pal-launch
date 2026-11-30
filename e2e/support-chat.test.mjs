@@ -268,3 +268,13 @@ test("custom replies are staff scoped and the inbox uses RLS metadata signals wi
  assert.match(signal,/table:"store_support_signals"/);
  assert.match(inbox,/inboxConnected \|\| submittedSearch/);
 });
+
+test("customer camera uses native rear-camera capture, shared preview and secure upload",async()=>{
+ const composer=await read("src/components/support/SupportMediaComposer.tsx");
+ assert.match(composer,/sender==="customer" && <>/);
+ assert.match(composer,/data-testid="support-camera-input" type="file" hidden accept="image\/jpeg,image\/png,image\/webp" capture="environment"/);
+ assert.match(composer,/onClick=\{\(\)=>cameraInput.current\?\.click\(\)\}/);
+ assert.match(composer,/support-photo-preview/);
+ assert.match(composer,/support-camera-unavailable/);
+ assert.match(composer,/queued.data!=="approved"/);
+});
