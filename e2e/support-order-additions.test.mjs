@@ -84,3 +84,17 @@ test("message links are server-generated, scoped to the customer and bounded by 
  assert.match(ui,/edge.node.id===product.variant_id/);
  assert.match(ui,/additionRpc\(viewerId, "request"/);
  });
+
+test("confirmed unpaid amendments reserve only added units after consent and approval",async()=>{
+ const sql=await read("supabase/migrations/20261130180000_support_confirmed_order_additions.sql");
+ assert.match(sql,/ord.status not in \('new','confirmed'\) or ord.payment_status<>'unpaid'/);
+ assert.match(sql,/o.status in \('new','confirmed'\) and o.payment_status='unpaid'/);
+ assert.match(sql,/customer_user_id=p_customer_id for update/);
+ assert.match(sql,/ord.version<>req.order_version/);
+ assert.match(sql,/req.status<>'pending'/);
+ assert.match(sql,/if ord.status='confirmed' and catalog.track_inventory then/);
+ assert.match(sql,/stock_quantity=stock_quantity-p_quantity/);
+ assert.match(sql,/'sale',-p_quantity,'order',ord.id::text/);
+ assert.match(sql,/update private.support_order_additions set status='approved'/);
+ assert.ok(sql.indexOf("return jsonb_build_object('id',p_id,'status','pending')")<sql.indexOf("stock_quantity=stock_quantity-p_quantity"));
+});

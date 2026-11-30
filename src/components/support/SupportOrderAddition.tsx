@@ -12,7 +12,7 @@ export type SupportOrderAddition = {
   request_message_id?: string | null; decision_message_id?: string | null;
   previous_total: number; status: "pending" | "approved" | "rejected"; new_total: number | null;
 };
-type EligibleOrder = {order_id:string;public_order_number:string;currency:string;total:number;created_at:string};
+type EligibleOrder = {order_id:string;public_order_number:string;currency:string;total:number;created_at:string;status?:"new"|"confirmed"};
 const price = (value: number, currency: string) => formatPrice(String(value), currency);
 const additionKey = (viewerId: string, customerId: string) => ["support-order-additions", viewerId, customerId];
 async function additionRpc(customerId: string, action: "list" | "orders" | "request" | "approve" | "reject", params: Record<string, unknown> = {}) {
@@ -90,15 +90,28 @@ export function SupportAddItemComposer({ product, viewerId, ar, disabled, onDone
       }
       onDone();
       void refresh().catch(() => {});
-    } catch { setError(ar ? "تعذر إرسال الطلب. تحقق من السعر وتوفر المنتج وحالة الطلب ثم حاول مجدداً." : "Could not request addition. Check price, stock and order status, then try again."); }
+    } catch (cause) {
+      const reason=cause instanceof Error?cause.message:"";
+      const messages:Record<string,[string,string]>={
+        "Only new unpaid orders can be amended":["يمكن تعديل الطلبية الجديدة غير المدفوعة فقط.","Only new unpaid orders can be amended."],
+        "Only new or confirmed unpaid orders can be amended":["الطلبية ليست جديدة أو مؤكدة وغير مدفوعة.","Only new or confirmed unpaid orders can be amended."],
+        "Order total changed; refresh the quote":["تغيّر إجمالي الطلبية. اخترها مجدداً.","Order total changed. Select the order again."],
+        "Product unavailable or price changed; request a new quote":["تغيّر السعر أو توفر المنتج. اختر المنتج مجدداً.","Price or availability changed. Select the product again."],
+        "Insufficient stock":["الكمية المطلوبة غير متوفرة في المخزون.","Insufficient stock for the requested quantity."],
+        "Support conversation unavailable":["أعد فتح المحادثة قبل طلب الإضافة.","Reopen the conversation before requesting an addition."],
+        "Too many pending additions":["لديك طلبات إضافة معلّقة كثيرة. انتظر قرار الدعم.","Too many pending additions. Wait for staff decisions."]
+      };
+      setError(messages[reason]?.[ar?0:1]??(ar?"تعذر إرسال الطلب. تحقق من الاتصال وحالة الطلب ثم حاول مجدداً.":"Could not request addition. Check your connection and order status, then retry."));
+      if(reason==="Order total changed; refresh the quote"){requestId.current=null;setOrderId("");void orders.refetch();}
+    }
     finally {lock.current = false; setBusy(false);}
   }
   if (!product.variant_id || !product.available) return null;
   return <div className="space-y-2">
     {!initiallyOpen && <button type="button" data-testid="support-add-item-toggle" disabled={disabled || busy} aria-expanded={opened} onClick={() => setOpened(value => !value)} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-primary/30 bg-primary/10 px-3 text-sm font-semibold text-primary"><Plus className="size-4" aria-hidden="true"/>{ar ? "إضافة إلى طلبية" : "Add item to order"}</button>}
     {opened && <div className="space-y-2 rounded-xl border border-border bg-card p-2">
-      <p className="text-xs text-muted-foreground">{ar ? "اختر طلبية جديدة غير مدفوعة. لن يتغير الحساب إلا بعد موافقة الدعم." : "Choose a new unpaid order. Your total changes only after staff approval."}</p>
-      {orders.isPending ? <p role="status" className="text-xs">{ar ? "جارٍ تحميل الطلبات…" : "Loading orders…"}</p> : orders.isError ? <button type="button" onClick={() => void orders.refetch()} className="text-xs text-destructive underline">{ar ? "تعذر التحميل. إعادة المحاولة" : "Could not load orders. Retry"}</button> : !eligible.length ? <p className="text-xs">{ar ? "لا توجد طلبيات جديدة غير مدفوعة بهذه العملة." : "No eligible new unpaid orders in this currency."}</p> : <div className="max-h-36 space-y-1 overflow-y-auto overscroll-contain">{eligible.map(order => <button key={order.order_id} type="button" disabled={busy || disabled} aria-pressed={orderId === order.order_id} data-testid="support-add-item-order" onClick={() => {setOrderId(order.order_id); requestId.current = null; setError("");}} className={"flex min-h-10 w-full items-center justify-between gap-2 rounded-lg border px-2 text-xs " + (orderId === order.order_id ? "border-primary bg-primary/10" : "border-border")}><bdi>#{order.public_order_number}</bdi><bdi>{price(order.total,order.currency)}</bdi></button>)}</div>}
+      <p className="text-xs text-muted-foreground">{ar ? "اختر طلبية جديدة أو مؤكدة غير مدفوعة. لن يتغير الحساب إلا بعد موافقة الدعم." : "Choose a new or confirmed unpaid order. Your total changes only after staff approval."}</p>
+      {orders.isPending ? <p role="status" className="text-xs">{ar ? "جارٍ تحميل الطلبات…" : "Loading orders…"}</p> : orders.isError ? <button type="button" onClick={() => void orders.refetch()} className="text-xs text-destructive underline">{ar ? "تعذر التحميل. إعادة المحاولة" : "Could not load orders. Retry"}</button> : !eligible.length ? <p className="text-xs">{ar ? "لا توجد طلبيات مؤهلة غير مدفوعة بهذه العملة. لا يمكن تعديل الطلبات قيد التجهيز أو الشحن أو المسلّمة أو المدفوعة من هنا." : "No eligible unpaid orders in this currency. Processing, shipped, delivered or paid orders cannot be changed here."}</p> : <div className="max-h-36 space-y-1 overflow-y-auto overscroll-contain">{eligible.map(order => <button key={order.order_id} type="button" disabled={busy || disabled} aria-pressed={orderId === order.order_id} data-testid="support-add-item-order" onClick={() => {setOrderId(order.order_id); requestId.current = null; setError("");}} className={"flex min-h-10 w-full items-center justify-between gap-2 rounded-lg border px-2 text-xs " + (orderId === order.order_id ? "border-primary bg-primary/10" : "border-border")}><span className="flex flex-col items-start gap-0.5"><bdi>#{order.public_order_number}</bdi><span className="text-[10px] text-muted-foreground">{order.status==="confirmed"?(ar?"مؤكدة":"Confirmed"):(ar?"جديدة":"New")}</span></span><bdi>{price(order.total,order.currency)}</bdi></button>)}</div>}
       <label className="flex items-center justify-between text-xs">{ar ? "الكمية" : "Quantity"}<input type="number" min={1} max={20} value={qty} disabled={busy || disabled} onKeyDown={e => {if(e.key==="Enter") e.preventDefault();}} onChange={e => {setQty(Number(e.target.value)); requestId.current = null; setError("");}} className="min-h-10 w-20 rounded-lg border border-border bg-background px-2 text-base"/></label>
       {selected && <p className="text-xs">{ar ? "المبلغ المتوقع بعد الإضافة:" : "Estimated updated total:"} <bdi className="font-semibold">{price(selected.total + qty * product.price,product.currency)}</bdi></p>}
       {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
@@ -143,9 +156,10 @@ export function SupportOrderAdditionCards({customerId,viewerId,staff,ar,canSend,
     }
     catch (cause) {
       const reason = cause instanceof Error ? cause.message : "";
-      const known = /^(Only new unpaid orders can be amended|Order changed; request a new quote|Product unavailable or price changed; request a new quote|Insufficient stock|Support conversation unavailable|Support action denied|Support access denied|Existing variant requires manual order review|Order already has inventory reservations|Order totals require manual review)$/;
+      const known = /^(Only new unpaid orders can be amended|Only new or confirmed unpaid orders can be amended|Order changed; request a new quote|Product unavailable or price changed; request a new quote|Insufficient stock|Support conversation unavailable|Support action denied|Support access denied|Existing variant requires manual order review|Order already has inventory reservations|Order totals require manual review)$/;
       const arabic: Record<string,string> = {
         "Only new unpaid orders can be amended":"لا يمكن تعديل طلبية ليست جديدة وغير مدفوعة.",
+         "Only new or confirmed unpaid orders can be amended":"يمكن تعديل الطلبية الجديدة أو المؤكدة غير المدفوعة فقط.",
         "Order changed; request a new quote":"تغيّرت الطلبية. ارفض هذا الطلب واطلب عرضاً جديداً من الزبون.",
         "Product unavailable or price changed; request a new quote":"تغيّر السعر أو التوفر. يلزم طلب جديد.",
         "Insufficient stock":"المخزون غير كافٍ.",
