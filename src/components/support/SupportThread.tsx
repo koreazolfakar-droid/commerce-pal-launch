@@ -31,6 +31,9 @@ export function SupportThread({ customerId, viewerId, sender, ar, product, onCle
   useEffect(() => {
     if (sender === "support") writeSupportDraft(viewerId, customerId, draft);
   }, [sender, viewerId, customerId, draft]);
+  const [replyTo, setReplyTo] = useState<{ id: string; sender: SupportMessage["sender"]; excerpt: string; truncated: boolean } | null>(null);
+  const replyGesture = useRef<{ id: string; x: number; y: number } | null>(null);
+  useEffect(() => { setReplyTo(null); replyGesture.current = null; }, [customerId, viewerId, sender]);
   const [expandedMessages, setExpandedMessages] = useState<Set<string>>(() => new Set());
   const [pickedProduct, setPickedProduct] = useState<SupportProductContext | null>(null);
   const [picker, setPicker] = useState(false);
@@ -52,7 +55,9 @@ export function SupportThread({ customerId, viewerId, sender, ar, product, onCle
   }, [picker, term]);
   const selectedProduct = pickedProduct ?? (sender === "customer" ? product : null);
   const purchasePrefix = purchased ? purchasedInquiryPrefix(purchased.item.title, purchased.item.variantTitle, purchased.orderNumber, ar) : "";
-  const messageLimit = SUPPORT_MAX_LENGTH - purchasePrefix.length;
+  // Preserve the existing wire format for older clients while keeping the quote outside the editable text.
+  const replyPrefix = replyTo ? (ar ? "رداً على: " : "In reply to: ") + replyTo.excerpt + (replyTo.truncated ? "…" : "") + "\n\n" : "";
+  const messageLimit = Math.max(0, SUPPORT_MAX_LENGTH - purchasePrefix.length - replyPrefix.length);
   const { data: catalog, isLoading: catalogLoading, isError: catalogError } = useQuery({
     queryKey: ["support-product-picker", viewerId, submittedTerm],
     queryFn: () => searchStorefront(submittedTerm),
@@ -93,7 +98,7 @@ export function SupportThread({ customerId, viewerId, sender, ar, product, onCle
       const updated = await supportLifecycle(customerId, action, lifecycle.closure_id, value);
       queryClient.setQueryData(lifecycleKey, updated);
       setToolsOpen(false); setPicker(false); setPurchasedOpen(false); setRating(0);
-      if (action === "close") { setDraft(""); clearProduct(); notifyTyping(""); }
+      if (action === "close") { setDraft(""); setReplyTo(null); clearProduct(); notifyTyping(""); }
       await queryClient.invalidateQueries({queryKey: lifecycleKey});
     } catch { setLifecycleError(ar ? "تعذر تحديث المحادثة. حاول مجدداً." : "Could not update conversation. Try again."); void refreshLifecycle(); }
     finally { setLifecycleBusy(false); }
@@ -273,11 +278,11 @@ export function SupportThread({ customerId, viewerId, sender, ar, product, onCle
     setSending(true); setSendError("");
     try {
       if (purchased && sender === "customer") {
-        await sendSupportPurchasedInquiry(customerId, purchasePrefix + draft, purchased.item.productId, purchased.item.variantId);
+        await sendSupportPurchasedInquiry(customerId, purchasePrefix + replyPrefix + draft, purchased.item.productId, purchased.item.variantId);
       } else {
-        await sendSupportMessage(customerId, sender, draft, selectedProduct);
+        await sendSupportMessage(customerId, sender, replyPrefix + draft, selectedProduct);
       }
-      setDraft(""); notifyTyping(""); clearProduct(); setToolsOpen(false); latest();
+      setDraft(""); setReplyTo(null); notifyTyping(""); clearProduct(); setToolsOpen(false); latest();
       await queryClient.invalidateQueries({ queryKey: ["support-chat", viewerId, sender, customerId] });
       if (sender === "support") await queryClient.invalidateQueries({ queryKey: ["support-inbox", viewerId] });
     } catch {
@@ -319,16 +324,19 @@ export function SupportThread({ customerId, viewerId, sender, ar, product, onCle
     return exact ? {body: match[2] + "\n" + match[3], folded: true} : {body: message.body, folded: false};
   }
   function quoteMessage(message: SupportMessage) {
-    const excerpt = message.body.replace(/\s+/g, " ").slice(0, 160);
-    const quote = (ar ? "رداً على: " : "In reply to: ") + excerpt + (message.body.length > 160 ? "…" : "") + "\n\n";
-    setDraft(current => quote.length + current.length <= messageLimit ? quote + current : current);
-    if (quote.length + draft.length > messageLimit) setSendError(ar ? "اختصر المسودة لإضافة الاقتباس." : "Shorten your draft to include the quote.");
-    else setSendError("");
+    if (!canSend || sending) return;
+    const normalized = displayMessage(message).body.replace(/\s+/g, " ").trim();
+    const excerpt = normalized.slice(0, 160);
+    setReplyTo({ id: message.id, sender: message.sender, excerpt, truncated: normalized.length > 160 });
+    setSendError("");
     composer.current?.focus();
+  }
+  function replyAuthor(value: SupportMessage["sender"]) {
+    return value === sender ? (ar ? "أنت" : "You") : value === "customer" ? (ar ? "الزبون" : "Customer") : (ar ? "الدعم" : "Support");
   }
   const status = fetchStatus === "paused" ? (ar ? "غير متصل" : "Offline") : isError ? (ar ? "إعادة الاتصال…" : "Reconnecting…") : isPending ? (ar ? "جارٍ الاتصال…" : "Connecting…") : page === 0 ? (signals.connected ? (ar ? "مباشر" : "Live") : (ar ? "متزامن" : "Synced")) : (ar ? "الأرشيف" : "History");
   return <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-background" data-support-staff-thread={sender === "support" ? "true" : undefined}>
-    <div className={"flex shrink-0 items-center border-b border-border/50 bg-card px-3 text-[11px] text-muted-foreground " + (sender === "support" ? "min-h-9 gap-1 sm:px-4" : "min-h-9 gap-2")}>
+    <div className={"flex shrink-0 items-center border-b border-border/50 bg-card px-3 text-[11px] text-muted-foreground " + (sender === "support" ? "min-h-9 gap-0.5 px-2 sm:gap-1 sm:px-4" : "min-h-9 gap-2")}>
       <span className="flex min-w-0 flex-1 items-center gap-1.5"><LockKeyhole className="size-3.5 shrink-0" aria-hidden="true"/><span className={sender === "support" ? "sr-only sm:not-sr-only sm:truncate" : "truncate"}>{ar ? "تشفير عند التخزين" : "Encrypted at rest"}</span></span>
       <span data-testid="support-thread-sync" role="status" className="flex shrink-0 items-center gap-1.5"><span aria-hidden="true" className={"size-1.5 rounded-full " + (isError || isPending || fetchStatus === "paused" ? "bg-amber-500" : "bg-emerald-500")} />{status}</span>
       {isError && <button type="button" onClick={() => void refetch()} className="min-h-8 underline">{ar ? "إعادة المحاولة" : "Retry"}</button>}
@@ -348,7 +356,7 @@ export function SupportThread({ customerId, viewerId, sender, ar, product, onCle
         const bottom = node.scrollHeight - node.scrollTop - node.clientHeight < 64;
         stickToEnd.current = bottom;
         setNearBottom(bottom);
-      }} className={"min-h-0 flex-1 space-y-0.5 overflow-y-auto overscroll-contain " + (sender === "support" ? "bg-muted/20 px-2 py-2 sm:px-6 sm:py-5" : "bg-muted/20 px-3 py-3 sm:px-4")}>
+      }} className={"min-h-0 flex-1 space-y-0.5 overflow-y-auto overscroll-contain " + (sender === "support" ? "bg-muted/20 px-3 py-3 sm:px-6 sm:py-5" : "bg-muted/20 px-3 py-3 sm:px-4")}>
         {(page > 0 || messages.length >= SUPPORT_PAGE_SIZE) && <div className="flex justify-center gap-2">
           {messages.length >= SUPPORT_PAGE_SIZE && <button type="button" disabled={isPending} onClick={() => { stickToEnd.current = false; setPage(p => p + 1); }} className="flex min-h-9 items-center gap-1 rounded-full border border-border bg-card px-3 text-xs text-muted-foreground"><ChevronUp className="size-3.5"/>{ar ? "رسائل أقدم" : "Older messages"}</button>}
           {page > 0 && <button type="button" onClick={() => { stickToEnd.current = true; setPage(p => Math.max(0,p-1)); }} className="min-h-9 rounded-full border border-border bg-card px-3 text-xs">{ar ? "رسائل أحدث" : "Newer messages"}</button>}
@@ -367,15 +375,37 @@ export function SupportThread({ customerId, viewerId, sender, ar, product, onCle
           const previous = visibleMessages[index - 1];
           const newDay = !previous || dayKey(previous.created_at) !== dayKey(message.created_at);
           const grouped = previous?.sender === message.sender && !newDay;
-          const quote = sender === "support" ? /^(?:In reply to: |رداً على: )([^\n]+)\n\n([\s\S]+)$/.exec(display.body) : null;
-          return <div key={message.id} data-support-message-id={message.id} className={grouped ? "space-y-0.5" : "space-y-1 pt-1.5"}>
+          const quote = /^(?:In reply to: |رداً على: )([^\n]+)\n\n([\s\S]+)$/.exec(display.body);
+          const matchingQuotes = quote ? visibleMessages.slice(0, index).filter(candidate => {
+            const normalized = displayMessage(candidate).body.replace(/\s+/g, " ").trim();
+            return normalized.slice(0, 160) + (normalized.length > 160 ? "…" : "") === quote[1];
+          }) : [];
+          const original = matchingQuotes.length === 1 ? matchingQuotes[0] : undefined;
+          return <div key={message.id} data-support-message-id={message.id} className={grouped ? "space-y-0.5" : "space-y-1 pt-2"}>
             {newDay && <div data-testid="support-date-divider" className="flex justify-center py-2"><span className="rounded-full border border-border/50 bg-card/90 px-3 py-1 text-[11px] font-medium text-muted-foreground">{dayLabel(message.created_at, ar)}</span></div>}
-            <div className={"group flex items-end gap-1.5 " + (mine ? "justify-end" : "justify-start")}>
-              {mine && <button type="button" disabled={sending} data-testid="support-reply-quote" aria-label={ar ? "اقتباس الرسالة والرد عليها" : "Quote and reply to message"} onClick={() => quoteMessage(message)} className="grid size-9 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 [@media(hover:hover)_and_(pointer:fine)]:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100"><Reply className="size-3.5" aria-hidden="true"/></button>}
-              {!mine && <span aria-hidden="true" className={"grid size-7 shrink-0 place-items-center rounded-full bg-primary/10 text-primary " + (grouped ? "invisible" : "")}>{sender === "customer" ? <Headphones className="size-3.5"/> : <MessageSquareText className="size-3.5"/>}</span>}
-              <div className={"min-w-0 rounded-2xl text-[14px] " + (sender === "support" ? "max-w-[min(82%,34rem)] px-3 py-1.5 leading-snug shadow-sm " : "max-w-[min(80%,22rem)] px-3 py-2 leading-relaxed ") + (mine ? (sender === "support" ? "rounded-ee-md bg-primary/12 text-foreground" : "rounded-ee-md bg-primary/10 text-foreground") : "rounded-es-md border border-border/60 bg-card text-card-foreground")}>
+            <div className={"group flex min-w-0 items-center gap-1 " + (mine ? "justify-end" : "justify-start")}
+              onTouchStart={event => {
+                const target = event.target;
+                if (event.touches.length !== 1 || (target instanceof Element && target.closest("button, a, input, textarea, summary, video, audio"))) { replyGesture.current = null; return; }
+                const touch = event.touches[0];
+                replyGesture.current = { id: message.id, x: touch.clientX, y: touch.clientY };
+              }}
+              onTouchCancel={() => { replyGesture.current = null; }}
+              onTouchEnd={event => {
+                const start = replyGesture.current; replyGesture.current = null;
+                const touch = event.changedTouches[0];
+                if (!start || start.id !== message.id || !touch) return;
+                const dx = (touch.clientX - start.x) * (ar ? -1 : 1);
+                const dy = Math.abs(touch.clientY - start.y);
+                if (dx > 52 && dy < 30 && dx > dy * 2) quoteMessage(message);
+              }}>
+              {mine && <button type="button" disabled={sending || !canSend} data-testid="support-reply-quote" aria-label={ar ? "اقتباس الرسالة والرد عليها" : "Quote and reply to message"} onClick={() => quoteMessage(message)} className="grid size-9 shrink-0 place-items-center rounded-full text-muted-foreground/70 hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 [@media(hover:hover)_and_(pointer:fine)]:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100"><Reply className="size-3.5" aria-hidden="true"/></button>}
+              {!mine && sender === "customer" && <span aria-hidden="true" className={"grid size-7 shrink-0 place-items-center rounded-full bg-primary/10 text-primary " + (grouped ? "invisible" : "")}>{sender === "customer" ? <Headphones className="size-3.5"/> : <MessageSquareText className="size-3.5"/>}</span>}
+              <div className={"min-w-0 rounded-xl text-[14px] " + (sender === "support" ? "max-w-[min(78%,34rem)] px-2.5 py-1.5 leading-snug "  : "max-w-[min(80%,22rem)] px-3 py-2 leading-relaxed ") + (mine ? (sender === "support" ? "rounded-ee-sm bg-primary/15 text-foreground" : "rounded-ee-md bg-primary/10 text-foreground") : "rounded-es-sm border border-border/60 bg-card text-card-foreground")}>
                 {message.product_context && <div className="mb-1.5"><SupportProductCard product={message.product_context} ar={ar} onNavigate={onNavigate}/></div>}
-                {quote ? <><div dir="auto" className="mb-1.5 rounded-lg border-s-2 border-primary/70 bg-background/60 px-2 py-1.5 text-xs text-muted-foreground"><span className="block text-[10px] font-semibold text-primary">{ar ? "رد على رسالة" : "Reply to message"}</span><span className="block break-words [overflow-wrap:anywhere]">{quote[1]}</span></div><p dir="auto" className="whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{quote[2]}</p></> : <p dir="auto" className="whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{display.body}</p>}
+                {quote ? <><div data-testid="support-reply-message" className="mb-1.5 min-w-0 rounded-md border-s-[3px] border-primary bg-background/60 px-2 py-1.5 text-xs text-muted-foreground">
+                  {original ? <button type="button" onClick={() => { const target = Array.from(scroller.current?.querySelectorAll<HTMLElement>("[data-support-message-id]") ?? []).find(node => node.dataset.supportMessageId === original.id); target?.scrollIntoView({ block: "center" }); }} className="block w-full min-w-0 text-start focus-visible:outline-2 focus-visible:outline-primary"><span className="block font-semibold text-primary">{replyAuthor(original.sender)}</span><span dir="auto" className="line-clamp-2 break-words [overflow-wrap:anywhere]">{quote[1]}</span></button> : <><span className="block font-semibold text-primary">{ar ? "رد على رسالة" : "Reply to message"}</span><span dir="auto" className="line-clamp-2 break-words [overflow-wrap:anywhere]">{quote[1]}</span></>}
+                </div><p dir="auto" className="whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{quote[2]}</p></> : <p dir="auto" className="whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{display.body}</p>}
                 {display.folded && <details className="mt-1 text-[11px] opacity-90" onToggle={event => { const open = event.currentTarget.open; setExpandedMessages(current => { if (current.has(message.id) === open) return current; const next = new Set(current); if (open) next.add(message.id); else next.delete(message.id); return next; }); }}><summary className="cursor-pointer">{ar ? "النص الكامل" : "Full message"}</summary>{expandedMessages.has(message.id) && <p dir="auto" className="mt-1 whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{message.body}</p>}</details>}
                 {mediaMetadata.filter(meta=>meta.message_id===message.id).map(meta=><SupportMediaMessage key={meta.message_id} meta={meta} customerId={customerId} sender={sender} ar={ar}/>)}
                 <div className="mt-0.5 flex items-center justify-end gap-1 text-[10px] leading-tight tabular-nums text-muted-foreground">
@@ -383,7 +413,7 @@ export function SupportThread({ customerId, viewerId, sender, ar, product, onCle
                   {mine && <span title={wasRead(message) ? (ar ? "تمت القراءة" : "Read") : (ar ? "حُفظت الرسالة" : "Sent")} aria-label={wasRead(message) ? (ar ? "تمت القراءة" : "Read") : (ar ? "حُفظت الرسالة" : "Sent")} className="flex items-center gap-0.5"><Check className="size-3.5" aria-hidden="true"/>{wasRead(message) && <span>{ar ? "قُرئت" : "Read"}</span>}</span>}
                 </div>
               </div>
-              {!mine && <button type="button" disabled={sending} data-testid="support-reply-quote" aria-label={ar ? "اقتباس الرسالة والرد عليها" : "Quote and reply to message"} onClick={() => quoteMessage(message)} className="grid size-9 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 [@media(hover:hover)_and_(pointer:fine)]:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100"><Reply className="size-3.5" aria-hidden="true"/></button>}
+              {!mine && <button type="button" disabled={sending || !canSend} data-testid="support-reply-quote" aria-label={ar ? "اقتباس الرسالة والرد عليها" : "Quote and reply to message"} onClick={() => quoteMessage(message)} className="grid size-9 shrink-0 place-items-center rounded-full text-muted-foreground/70 hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 [@media(hover:hover)_and_(pointer:fine)]:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100"><Reply className="size-3.5" aria-hidden="true"/></button>}
             </div>
           </div>;
         })}
@@ -431,11 +461,18 @@ export function SupportThread({ customerId, viewerId, sender, ar, product, onCle
       </div>}
       <SupportMediaComposer customerId={customerId} viewerId={viewerId} sender={sender} ar={ar} disabled={sending || !canSend} actionsOpen={toolsOpen && canSend}/>
       </div>
-      {draft.length > messageLimit && <p role="alert" className="text-xs text-destructive">{ar ? "اختصر الرسالة لإرفاق بيانات الطلب." : "Shorten the message to include the order reference."}</p>}
+      {replyTo && <div data-testid="support-reply-preview" className="flex shrink-0 items-center gap-1.5 rounded-xl bg-muted/45 p-1.5">
+        <div className="min-w-0 flex-1 rounded-md border-s-[3px] border-primary px-2 py-1">
+          <p className="text-xs font-semibold text-primary">{replyAuthor(replyTo.sender)}</p>
+          <p dir="auto" className="truncate text-xs text-muted-foreground">{replyTo.excerpt}{replyTo.truncated ? "…" : ""}</p>
+        </div>
+        <button type="button" data-testid="support-reply-cancel" aria-label={ar ? "إلغاء الرد" : "Cancel reply"} disabled={sending} onClick={() => { setReplyTo(null); composer.current?.focus(); }} className="grid size-10 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-background focus-visible:ring-2 focus-visible:ring-ring"><X className="size-4" aria-hidden="true"/></button>
+      </div>}
+      {draft.length > messageLimit && <p role="alert" className="text-xs text-destructive">{ar ? "اختصر الرسالة لإرفاق الاقتباس أو بيانات الطلب." : "Shorten the message to include the quote or order reference."}</p>}
       <div className="flex shrink-0 items-end gap-2">
         <button type="button" data-testid="support-tools-toggle" aria-expanded={toolsOpen} aria-label={ar ? "أدوات المحادثة والمرفقات" : "Chat tools and attachments"} onClick={() => { if (toolsOpen) { setPicker(false); setPurchasedOpen(false); setQuickRepliesOpen(false); setRelatedOpen(false); setOrderOpen(false); } setToolsOpen(value => !value); }} className={"grid size-11 shrink-0 place-items-center rounded-full border border-border/70 transition-colors focus-visible:ring-2 focus-visible:ring-ring " + (toolsOpen ? "bg-primary/10 text-primary" : "bg-muted/40 text-foreground")}><Plus className={"size-5 transition-transform motion-reduce:transition-none " + (toolsOpen ? "rotate-45" : "")} aria-hidden="true"/></button>
-        <textarea ref={composer} data-testid="support-message-input" aria-label={ar ? "اكتب رسالتك" : "Write your message"} rows={1} maxLength={messageLimit} value={draft} disabled={sending} onChange={(e) => { setDraft(e.target.value); notifyTyping(e.target.value); }} onKeyDown={e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && !e.nativeEvent.isComposing) { e.preventDefault(); void send(); } }} placeholder={ar ? "اكتب رسالة…" : "Message…"} className={"min-h-11 max-h-[120px] min-w-0 flex-1 resize-none border border-border/70 bg-muted/35 px-3 py-2.5 text-base leading-6 text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-primary " + (sender === "support" ? "rounded-[22px] sm:text-sm" : "rounded-2xl")} />
-        <button data-testid="support-message-send" type="submit" aria-label={ar ? "إرسال" : "Send"} disabled={!canSend || sending || !draft.trim() || draft.length > messageLimit} className={"grid size-11 shrink-0 place-items-center bg-primary text-primary-foreground disabled:opacity-40 " + (sender === "support" ? "rounded-full shadow-sm" : "rounded-2xl")}>{sending ? <Loader2 className="size-4 animate-spin" aria-hidden="true"/> : <Send className="size-4 rtl:rotate-180" aria-hidden="true"/>}</button>
+        <textarea ref={composer} data-testid="support-message-input" aria-label={ar ? "اكتب رسالتك" : "Write your message"} rows={1} maxLength={messageLimit} value={draft} disabled={sending} onChange={(e) => { setDraft(e.target.value); notifyTyping(e.target.value); }} onKeyDown={e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && !e.nativeEvent.isComposing) { e.preventDefault(); void send(); } }} placeholder={ar ? "اكتب رسالة…" : "Message…"} className={"min-h-11 max-h-[120px] min-w-0 flex-1 resize-none border border-border/70 bg-muted/35 px-3 py-2.5 text-base leading-6 text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-primary " + (sender === "support" ? "rounded-full sm:text-sm" : "rounded-2xl")} />
+        <button data-testid="support-message-send" type="submit" aria-label={ar ? "إرسال" : "Send"} disabled={!canSend || sending || !draft.trim() || draft.length > messageLimit} className={"grid size-11 shrink-0 place-items-center bg-primary text-primary-foreground disabled:opacity-40 " + (sender === "support" ? "rounded-full" : "rounded-2xl")}>{sending ? <Loader2 className="size-4 animate-spin" aria-hidden="true"/> : <Send className="size-4 rtl:rotate-180" aria-hidden="true"/>}</button>
       </div>
       <p className={"shrink-0 text-center text-[10px] leading-tight text-muted-foreground " + (sender === "support" && !toolsOpen ? "sr-only sm:not-sr-only" : "")}>{ar ? "لا ترسل كلمات المرور أو بيانات البطاقات." : "Never send passwords or card details."}</p>
     </form>
