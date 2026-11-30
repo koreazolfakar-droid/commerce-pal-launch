@@ -46,7 +46,7 @@ test("resolved additions leave the active tray and refresh order-specific profil
 test("pending addition cards are expandable and confirmation is scoped to the active conversation",async()=>{
   const ui = await read("src/components/support/SupportOrderAddition.tsx");
   assert.match(ui,/pending\.length > visibleCount/);
-  assert.match(ui,/setVisibleCount\(count => count \+ 10\)/);
+  assert.match(ui,/setVisibleCount\(count => count \+ 5\)/);
   assert.match(ui,/confirm\?\.viewerId === viewerId && confirm\?\.customerId === customerId/);
   assert.match(ui,/pending\.some\(row => row\.id === activeConfirm\.id\)/);
   assert.match(ui,/query\.isError && !query\.data/);
