@@ -29,8 +29,8 @@ test("add item is explicit, order-specific and does not use the ordinary send bu
   assert.match(thread,/<SupportOrderAdditionCards/);
   assert.match(ui,/result\.id !== requestId\.current/);
   assert.match(ui,/client\.setQueryData<SupportOrderAddition\[\]>\(key/);
-  assert.match(ui,/max-h-\[min\(30dvh,15rem\)\]/);
-  assert.doesNotMatch(thread,/page === 0 && !historySearchOpen && <SupportOrderAdditionCards/);
+  assert.match(ui,/max-w-\[min\(85%,24rem\)\]/);
+  assert.match(thread,/page === 0 && !historySearchOpen && <SupportOrderAdditionCards/);
 });
 
 test("resolved additions remain visible separately from pending actions and refresh profile data",async()=>{
