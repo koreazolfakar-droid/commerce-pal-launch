@@ -244,7 +244,7 @@ begin
 create or replace function private.support_inbox_v2_impl(p_offset integer,p_filter text,p_search text)
 returns table(customer_id uuid,sender text,body text,created_at timestamptz,pinned boolean,archived boolean,category text,closed boolean,blocked boolean,unread_count bigint,product_inquiry boolean)
 language plpgsql stable security definer set search_path = pg_catalog, pg_temp
-as $
+as $$
 declare term text := lower(btrim(coalesce(p_search,'')));
 begin
   if auth.uid() is null or not private.is_dashboard_staff() then raise exception 'dashboard staff required' using errcode = '42501'; end if;
@@ -282,7 +282,7 @@ begin
     c.context_ciphertext is not null
   from candidates c order by c.pin_flag desc,c.created_at desc,c.id desc;
 end;
-$;
+$$;
 $definition$;
   end if;
 end;
