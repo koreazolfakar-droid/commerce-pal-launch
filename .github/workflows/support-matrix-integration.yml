@@ -24,7 +24,7 @@ jobs:
       - name: Check supported Node runtime
         run: node -e "if (+process.versions.node.split('.')[0] < 22) process.exit(1)"
       - name: Run E2EE preflight and transport regression tests
-        run: node --test e2e/support-e2ee-preflight.test.mjs e2e/support-e2ee-transport.test.mjs
+        run: node --test e2e/support-e2ee*.test.mjs
       - name: Install isolated pinned SDK and audit dependencies
         run: |
           npm install --prefix e2e/matrix-integration --ignore-scripts --no-fund --no-audit
