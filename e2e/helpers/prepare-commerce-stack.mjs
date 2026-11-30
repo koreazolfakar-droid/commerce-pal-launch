@@ -69,7 +69,7 @@ if (process.argv.includes("--stop")) {
       ? ["--ignore-health-check"]
       : []),
     "--exclude",
-    "realtime,storage-api,imgproxy,mailpit,postgres-meta,studio,edge-runtime,logflare,vector,supavisor",
+    "storage-api,imgproxy,mailpit,postgres-meta,studio,edge-runtime,logflare,vector,supavisor",
   ]);
   const status = JSON.parse(cli(["status", "--output", "json"]));
   let authReady = false;

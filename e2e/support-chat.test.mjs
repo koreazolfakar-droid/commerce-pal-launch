@@ -72,7 +72,9 @@ test("messenger uses a keyboard-aware modal, compact timestamps and safe draft-o
   assert.match(thread, /support-jump-latest/);
   assert.match(thread, /support-quick-replies/);
   assert.match(thread, /setDraft\(current =>/);
-  assert.doesNotMatch(thread, /CheckCheck/);
+  assert.match(thread, /const delivered = Boolean\(message\.delivered_at\)/);
+  assert.match(thread, /if \(structured\) return Boolean\(message\.read_at\)/);
+  assert.match(thread, /delivered \|\| read \? <CheckCheck/);
   assert.match(inbox, /needsReplyOnly/);
 });
 
