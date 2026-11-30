@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ImagePlus, Mic, Paperclip, Square, X } from "lucide-react";
+import { ImagePlus, Mic, Paperclip, Pause, Play, Square, X } from "lucide-react";
 import { looseSupabase } from "@/integrations/supabase/looseClient";
 import { SUPPORT_ATTACHMENT_ACCEPT, SUPPORT_VOICE_MAX_MS, supportAttachmentKind, supportVoiceMimeType, validateSupportAttachment } from "@/lib/supportAttachments";
 import type { SupportMessage } from "@/lib/supportChat";
+import { SupportVoicePlayer } from "./SupportVoicePlayer";
 
 // Bandwidth optimization only; the server must still validate and scan the upload.
 async function optimizePhoto(file: File): Promise<File> {
@@ -48,6 +49,10 @@ export function SupportMediaComposer({customerId, viewerId, sender, ar, disabled
   const [file,setFile] = useState<File|null>(null);
   const [preview,setPreview] = useState("");
   const [recording,setRecording] = useState(false);
+  const [paused,setPaused] = useState(false);
+  const [elapsed,setElapsed] = useState(0);
+  const recordedMs = useRef(0);
+  const resumedAt = useRef<number | null>(null);
   const [working,setWorking] = useState(false);
   const [notice,setNotice] = useState("");
   const input = useRef<HTMLInputElement>(null);
@@ -59,16 +64,51 @@ export function SupportMediaComposer({customerId, viewerId, sender, ar, disabled
   const timer = useRef<number|undefined>(undefined);
   const alive = useRef(true);
   const busy = useRef(false);
-  function stopRecording() {
+  function stopRecording(cancel = false) {
     window.clearTimeout(timer.current);
-    if(recorder.current?.state === "recording") recorder.current.stop();
+    const current = recorder.current;
+    if (current && current.state !== "inactive") {
+      busy.current = true;
+      setWorking(true);
+      if (cancel) current.onstop = () => {
+        if (alive.current) { setWorking(false); setRecording(false); setPaused(false); }
+        busy.current = false;
+        recorder.current = null;
+      };
+      current.stop();
+    }
     stream.current?.getTracks().forEach(track=>track.stop());
     stream.current = null;
+    resumedAt.current = null;
     setRecording(false);
+    setPaused(false);
+  }
+  function togglePause() {
+    const current = recorder.current;
+    if (!current || busy.current || disabled) return;
+    try {
+      if (current.state === "recording") {
+        current.pause();
+        recordedMs.current += performance.now() - (resumedAt.current ?? performance.now());
+        resumedAt.current = null;
+        setPaused(true);
+      } else if (current.state === "paused") {
+        current.resume();
+        resumedAt.current = performance.now();
+        setPaused(false);
+      }
+    } catch { stopRecording(true); setNotice(ar ? "تعذر استكمال التسجيل." : "Could not resume recording."); }
   }
   useEffect(() => {
+    if (!recording) return;
+    const tick = () => setElapsed(Math.floor((recordedMs.current + (resumedAt.current === null ? 0 : performance.now() - resumedAt.current)) / 1000));
+    tick();
+    const id = window.setInterval(tick, 250);
+    return () => window.clearInterval(id);
+  }, [recording]);
+  useEffect(() => {
     alive.current = true;
-    return () => { alive.current=false; window.clearTimeout(timer.current); if(recorder.current?.state === "recording"){ recorder.current.onstop=null; recorder.current.stop(); } stream.current?.getTracks().forEach(track=>track.stop()); };
+    return () => { alive.current=false; window.clearTimeout(timer.current); if(recorder.current && recorder.current.state !== "inactive"){ recorder.current.onstop=null; recorder.current.stop(); } stream.current?.getTracks().forEach(track=>track.stop()); };
   },[]);
   useEffect(() => {
     if(!file){setPreview("");return;}
@@ -104,10 +144,11 @@ export function SupportMediaComposer({customerId, viewerId, sender, ar, disabled
       recorder.current=next;
       const parts:Blob[]=[];
       next.ondataavailable=event=>{if(event.data.size)parts.push(event.data);};
-      next.onstop=()=>{if(alive.current){selectFile(new File(parts,"voice-note",{type:next.mimeType.split(";")[0]}));setRecording(false);}stream.current?.getTracks().forEach(track=>track.stop());stream.current=null;};
-      next.onerror=()=>{stopRecording();setNotice(ar?"تعذر تسجيل الصوت.":"Could not record audio.");};
+      next.onstop=()=>{if(alive.current){selectFile(new File(parts,"voice-note",{type:next.mimeType.split(";")[0]}));setRecording(false);setPaused(false);setWorking(false);}busy.current=false;recorder.current=null;stream.current?.getTracks().forEach(track=>track.stop());stream.current=null;};
+      next.onerror=()=>{stopRecording(true);setNotice(ar?"تعذر تسجيل الصوت.":"Could not record audio.");};
+      recordedMs.current=0;resumedAt.current=performance.now();setElapsed(0);setPaused(false);
       next.start();setRecording(true);
-      timer.current=window.setTimeout(stopRecording,SUPPORT_VOICE_MAX_MS);
+      timer.current=window.setTimeout(()=>stopRecording(),SUPPORT_VOICE_MAX_MS);
     }catch{stream.current?.getTracks().forEach(track=>track.stop());stream.current=null;if(alive.current)setNotice(ar?"تعذر الوصول إلى الميكروفون.":"Microphone unavailable.");}
     finally{busy.current=false;if(alive.current)setWorking(false);}
   }
@@ -145,7 +186,8 @@ export function SupportMediaComposer({customerId, viewerId, sender, ar, disabled
       <button type="button" disabled={disabled||working||preparing||recording||Boolean(queuedId)} onClick={()=>input.current?.click()} className="flex min-h-10 items-center gap-1.5 rounded-lg border border-border px-2 text-xs"><Paperclip className="size-4"/>{ar?"مرفق":"Attachment"}</button>
       <button type="button" disabled={disabled||working||preparing||Boolean(queuedId)} onClick={()=>recording?stopRecording():void startRecording()} className="flex min-h-10 items-center gap-1.5 rounded-lg border border-border px-2 text-xs">{recording?<Square className="size-4"/>:<Mic className="size-4"/>}{recording?(ar?"إيقاف":"Stop"):(ar?"تسجيل صوت":"Voice note")}</button>
     </div>
-    {file&&<div className="space-y-2 rounded-xl border border-border p-2"><div className="flex items-center justify-between gap-2"><p className="text-xs text-muted-foreground">{(file.size/1024).toFixed(0)} KB · {file.type}</p><button type="button" disabled={working} aria-label={ar?"إزالة المرفق":"Remove attachment"} onClick={()=>setFile(null)} className="grid size-9 place-items-center rounded-lg"><X className="size-4"/></button></div>{preview&&kind==="image"&&<img src={preview} alt={ar?"معاينة المرفق":"Attachment preview"} className="max-h-28 rounded-lg object-contain"/>}{preview&&kind==="voice"&&<audio controls src={preview} className="max-w-full"/>}<button type="button" disabled={disabled||working||preparing||recording} onClick={()=>void upload()} className="min-h-10 rounded-lg bg-primary px-3 text-xs text-primary-foreground disabled:opacity-50">{ar?"رفع للفحص":"Upload for scanning"}</button></div>}
+    {recording && <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border p-2" data-testid="support-voice-recording"><span role="status" className="min-w-12 text-sm font-semibold tabular-nums">{Math.floor(elapsed/60)}:{String(elapsed%60).padStart(2,"0")}</span><button type="button" disabled={disabled||working} onClick={togglePause} className="flex min-h-10 items-center gap-1 rounded-lg border border-border px-2 text-xs">{paused?<Play className="size-4"/>:<Pause className="size-4"/>}{paused?(ar?"استكمال":"Resume"):(ar?"إيقاف مؤقت":"Pause")}</button><button type="button" onClick={()=>stopRecording(true)} className="min-h-10 px-2 text-xs text-destructive">{ar?"إلغاء التسجيل":"Cancel recording"}</button></div>}
+    {file&&<div className="space-y-2 rounded-xl border border-border p-2"><div className="flex items-center justify-between gap-2"><p className="text-xs text-muted-foreground">{(file.size/1024).toFixed(0)} KB · {file.type}</p><button type="button" disabled={working} aria-label={ar?"إزالة المرفق":"Remove attachment"} onClick={()=>setFile(null)} className="grid size-9 place-items-center rounded-lg"><X className="size-4"/></button></div>{preview&&kind==="image"&&<img src={preview} alt={ar?"معاينة المرفق":"Attachment preview"} className="max-h-28 rounded-lg object-contain"/>}{preview&&kind==="voice"&&<SupportVoicePlayer url={preview} ar={ar}/>}<button type="button" disabled={disabled||working||preparing||recording} onClick={()=>void upload()} className="min-h-10 rounded-lg bg-primary px-3 text-xs text-primary-foreground disabled:opacity-50">{ar?"رفع للفحص":"Upload for scanning"}</button></div>}
     {queuedId&&<div className="space-y-1 rounded-lg border border-border p-2 text-xs">{queued.isError?(ar?"تعذر معرفة حالة الفحص.":"Could not check scan status."):queued.data==="approved"?(ar?"اكتمل الفحص، يمكنك الإرسال.":"Scan complete. Ready to send."):queued.data==="rejected"?(ar?"تم رفض الملف أثناء الفحص.":"File rejected by scanning."):queued.data==="sent"?(ar?"تم الإرسال.":"Sent."):queued.data===null?(ar?"المرفق غير متاح.":"Attachment unavailable."):(ar?"بانتظار الفحص الأمني…":"Waiting for security scan…")}{queued.data==="approved"&&<button type="button" disabled={working||disabled} onClick={()=>void publish()} className="block min-h-10 rounded-lg bg-primary px-3 text-primary-foreground">{ar?"إرسال المرفق":"Send attachment"}</button>}{queued.isError&&<button type="button" onClick={()=>void queued.refetch()} className="block min-h-9 underline">{ar?"إعادة التحقق":"Retry"}</button>}{(queued.data==="rejected"||queued.data==="sent"||queued.data===null)&&<button type="button" onClick={()=>{setQueuedId("");setNotice("");}} className="block min-h-9 underline">{ar?"إغلاق":"Dismiss"}</button>}</div>}
     {notice&&<p role="status" className="text-xs text-muted-foreground">{notice}</p>}
   </div>;
