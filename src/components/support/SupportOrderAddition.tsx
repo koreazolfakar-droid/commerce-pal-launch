@@ -75,7 +75,7 @@ export function SupportAddItemComposer({ product, viewerId, ar, disabled, onDone
 }
 export function SupportOrderAdditionCards({customerId,viewerId,staff,ar,canSend}: {customerId:string;viewerId:string;staff:boolean;ar:boolean;canSend:boolean}) {
   const [confirm, setConfirm] = useState<{id:string;action:"approve"|"reject";viewerId:string;customerId:string}|null>(null);
-  const [visibleCount, setVisibleCount] = useState(10);
+  const [visibleCount, setVisibleCount] = useState(5);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const lock = useRef(false);
@@ -109,6 +109,6 @@ export function SupportOrderAdditionCards({customerId,viewerId,staff,ar,canSend}
       {staff && canSend && row.status==="pending" && <div className="flex gap-2"><button type="button" disabled={busy} data-testid="support-add-item-approve" onClick={()=>{setError("");setConfirm({id:row.id,action:"approve",viewerId,customerId});}} className="min-h-10 flex-1 rounded-lg bg-primary px-2 text-xs font-semibold text-primary-foreground">{ar?"موافقة وإضافة":"Approve & add"}</button><button type="button" disabled={busy} onClick={()=>{setError("");setConfirm({id:row.id,action:"reject",viewerId,customerId});}} className="min-h-10 rounded-lg border border-border px-3 text-xs">{ar?"رفض":"Decline"}</button></div>}
       {activeConfirm?.id===row.id && <div className="space-y-2 border-t border-border pt-2"><p className="text-xs">{activeConfirm.action==="approve"?(ar?"تأكيد إضافة المنتج وتعديل إجمالي الطلب؟":"Confirm adding the item and updating the order total?"):(ar?"رفض طلب الإضافة؟":"Decline this addition?")}</p>{error && <p role="alert" className="text-xs text-destructive">{error}</p>}<div className="flex gap-2"><button type="button" disabled={busy||!canSend} data-testid="support-add-item-confirm" onClick={()=>void decide()} className="min-h-10 rounded-lg bg-primary px-3 text-xs text-primary-foreground">{busy?(ar?"جارٍ التنفيذ…":"Working…"):(ar?"تأكيد":"Confirm")}</button><button type="button" disabled={busy} onClick={()=>setConfirm(null)} className="min-h-10 rounded-lg border border-border px-3 text-xs">{ar?"إلغاء":"Cancel"}</button></div></div>}
     </div>)}
-    {pending.length > visibleCount && <button type="button" data-testid="support-additions-show-more" onClick={() => setVisibleCount(count => count + 10)} className="mx-auto flex min-h-11 w-full max-w-sm items-center justify-center rounded-lg border border-border px-3 text-xs font-semibold text-primary">{ar ? "عرض المزيد من الطلبات" : "Show more requests"} ({pending.length - visibleCount})</button>}
+    {pending.length > visibleCount && <button type="button" data-testid="support-additions-show-more" onClick={() => setVisibleCount(count => count + 5)} className="mx-auto flex min-h-11 w-full max-w-sm items-center justify-center rounded-lg border border-border px-3 text-xs font-semibold text-primary">{ar ? "عرض المزيد من الطلبات" : "Show more requests"} ({pending.length - visibleCount})</button>}
   </section>;
 }
