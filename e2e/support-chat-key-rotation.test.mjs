@@ -58,3 +58,14 @@ test("enhanced inbox previews and search use per-row keys regardless of migratio
     assert.doesNotMatch(source, /private\.store_support_key\(\)/);
   }
 });
+
+
+test("rotation rollout embeds the exact migration SQL, preserving dollar quotes", async () => {
+  const migration = await readFile(new URL("../supabase/migrations/20261130052130_support_inbox_key_version_compatibility.sql", import.meta.url), "utf8");
+  const block = source => source.match(/do \$inbox_patch\$[\s\S]*?\$inbox_patch\$;/)?.[0];
+  const expected = block(migration);
+  assert.ok(expected);
+  assert.equal(block(sql), expected);
+  assert.match(expected, /as \$\$\n/);
+  assert.match(expected, /\n\$\$;\n\$definition\$;/);
+});
