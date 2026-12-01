@@ -1,3 +1,4 @@
+import { money } from "@/dashboard/lib/receivingWorkspace";
 import { dashboardListHref } from "@/dashboard/lib/listContext";
 import { useLanguage } from "@/dashboard/i18n";
 import {
@@ -30,10 +31,6 @@ import {
   type PurchaseOrderSummary,
   type ReceivingSupplier,
 } from "@/dashboard/data/receiving";
-
-function money(value: number, currency = "USD") {
-  return new Intl.NumberFormat("en-US", { style: "currency", currency }).format(value);
-}
 
 function StatusBadge({ status }: { status: string }) {
   const tone =

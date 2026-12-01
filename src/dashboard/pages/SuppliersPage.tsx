@@ -1,3 +1,4 @@
+import { buildSupplierStats, filterSuppliers, money } from "@/dashboard/lib/receivingWorkspace";
 import { useDashboardFormGuard } from "@/dashboard/hooks/useDashboardFormGuard";
 import DashboardLoadError from "@/dashboard/components/DashboardLoadError";
 import { useDashboardQueryState } from "@/dashboard/hooks/useDashboardQueryState";
@@ -48,10 +49,6 @@ const blankLocation: LocationDraft = {
   address: "",
   isActive: true,
 };
-
-function money(value: number) {
-  return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(value);
-}
 
 export default function SuppliersPage() {
   const { t, lang } = useLanguage();
@@ -114,31 +111,15 @@ export default function SuppliersPage() {
     };
   }, [load]);
 
-  const supplierStats = useMemo(() => {
-    const result = new Map<string, { poCount: number; spend: number; lastPoAt: string | null }>();
-    for (const po of workspace?.purchaseOrders ?? []) {
-      const current = result.get(po.supplierId) ?? { poCount: 0, spend: 0, lastPoAt: null };
-      current.poCount += 1;
-      if (!["cancelled", "rejected"].includes(po.status))
-        current.spend += po.grandTotal * po.exchangeRate;
-      if (!current.lastPoAt || new Date(po.createdAt) > new Date(current.lastPoAt))
-        current.lastPoAt = po.createdAt;
-      result.set(po.supplierId, current);
-    }
-    return result;
-  }, [workspace]);
+  const supplierStats = useMemo(
+    () => buildSupplierStats(workspace?.purchaseOrders ?? []),
+    [workspace],
+  );
 
-  const filteredSuppliers = useMemo(() => {
-    const needle = query.trim().toLowerCase();
-    if (!needle) return workspace?.suppliers ?? [];
-    return (workspace?.suppliers ?? []).filter((supplier) =>
-      [supplier.name, supplier.code, supplier.phone, supplier.email]
-        .filter(Boolean)
-        .join(" ")
-        .toLowerCase()
-        .includes(needle),
-    );
-  }, [query, workspace]);
+  const filteredSuppliers = useMemo(
+    () => filterSuppliers(workspace?.suppliers ?? [], query),
+    [query, workspace],
+  );
 
   const editSupplier = (supplier: ReceivingSupplier) => {
     openSupplier({

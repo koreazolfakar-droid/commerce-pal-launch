@@ -31,7 +31,7 @@ import {
   type ReceivingWorkspace,
 } from "@/dashboard/data/receiving";
 import { previewReceivingLine } from "@/dashboard/data/receivingRules";
-import { integerOrZero, money, purchaseOrderProgress } from "@/dashboard/lib/receivingWorkspace";
+import { filterPurchaseOrders, filterReceivings, integerOrZero, money, purchaseOrderProgress } from "@/dashboard/lib/receivingWorkspace";
 
 type Panel = "supplier" | "po" | "receive" | null;
 
@@ -270,47 +270,15 @@ export default function ReceivingPage({
   const selectedReceivingPo = purchaseOrders.find((po) => po.id === receivingPoId) ?? null;
   const selectedReceipt = receivings.find((receipt) => receipt.id === selectedReceiptId) ?? null;
 
-  const filteredPurchaseOrders = useMemo(() => {
-    const needle = query.trim().toLowerCase();
-    return purchaseOrders.filter((po) => {
-      const matchesSearch =
-        !needle || `${po.poNumber} ${po.supplierName} ${po.status}`.toLowerCase().includes(needle);
-      const matchesStatus = poStatusFilter === "all" || po.status === poStatusFilter;
-      const matchesSupplier = poSupplierFilter === "all" || po.supplierId === poSupplierFilter;
-      const now = new Date();
-      const expected = po.expectedAt ? new Date(po.expectedAt) : null;
-      const endOfToday = new Date(now);
-      endOfToday.setHours(23, 59, 59, 999);
-      const nextSevenDays = new Date(now);
-      nextSevenDays.setDate(nextSevenDays.getDate() + 7);
-      const matchesDelivery =
-        poDeliveryFilter === "all" ||
-        (poDeliveryFilter === "overdue" &&
-          expected != null &&
-          expected < now &&
-          !["received", "closed", "cancelled"].includes(po.status)) ||
-        (poDeliveryFilter === "today" &&
-          expected != null &&
-          expected >= new Date(now.getFullYear(), now.getMonth(), now.getDate()) &&
-          expected <= endOfToday) ||
-        (poDeliveryFilter === "next7" &&
-          expected != null &&
-          expected >= now &&
-          expected <= nextSevenDays) ||
-        (poDeliveryFilter === "unscheduled" && expected == null);
-      return matchesSearch && matchesStatus && matchesSupplier && matchesDelivery;
-    });
-  }, [poDeliveryFilter, poStatusFilter, poSupplierFilter, purchaseOrders, query]);
+  const filteredPurchaseOrders = useMemo(
+    () => filterPurchaseOrders(purchaseOrders, query, poStatusFilter, poSupplierFilter, poDeliveryFilter),
+    [poDeliveryFilter, poStatusFilter, poSupplierFilter, purchaseOrders, query],
+  );
 
-  const filteredReceivings = useMemo(() => {
-    const needle = query.trim().toLowerCase();
-    if (!needle) return receivings;
-    return receivings.filter((receipt) =>
-      `${receipt.receiptNumber} ${receipt.poNumber} ${receipt.supplierName} ${receipt.invoiceNumber} ${receipt.employee}`
-        .toLowerCase()
-        .includes(needle),
-    );
-  }, [receivings, query]);
+  const filteredReceivings = useMemo(
+    () => filterReceivings(receivings, query),
+    [receivings, query],
+  );
 
   const resetPo = () => {
     setPoSupplierId(suppliers[0]?.id ?? "");

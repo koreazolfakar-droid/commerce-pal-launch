@@ -1,3 +1,4 @@
+import { money, optionKeyForLine, previewPurchaseOrderTotal } from "@/dashboard/lib/receivingWorkspace";
 import { dashboardListHref } from "@/dashboard/lib/listContext";
 import { useLanguage } from "@/dashboard/i18n";
 import { ArrowLeft, Loader2, Plus, Save, X } from "lucide-react";
@@ -8,7 +9,6 @@ import {
   deletePurchaseOrderDraft,
   loadPurchaseOrderEditData,
   updatePurchaseOrderDraft,
-  type ProcurementProductOption,
   type PurchaseOrderSummary,
   type PurchaseOrderEditData,
 } from "@/dashboard/data/receiving";
@@ -25,23 +25,6 @@ function FieldLabel({ children }: { children: ReactNode }) {
     <div className="mb-1.5 text-[10px] font-bold uppercase tracking-[.08em] text-slate-400">
       {children}
     </div>
-  );
-}
-
-function money(value: number, currency = "USD") {
-  return new Intl.NumberFormat("en-US", { style: "currency", currency }).format(value);
-}
-
-function optionKeyForLine(
-  line: PurchaseOrderSummary["items"][number],
-  options: ProcurementProductOption[],
-) {
-  const preferred = line.variantId ?? line.productId;
-  if (options.some((option) => option.key === preferred)) return preferred;
-  return (
-    options.find(
-      (option) => option.productId === line.productId && option.variantId === line.variantId,
-    )?.key ?? ""
   );
 }
 
@@ -122,14 +105,10 @@ export default function PurchaseOrderEditPage({ id }: { id: string }) {
     };
   }, [id, load]);
 
-  const total = useMemo(() => {
-    const subtotal = lines.reduce((sum, line) => {
-      const qty = Number(line.expectedQuantity || 0);
-      const cost = Number(line.unitCost || 0);
-      return sum + (Number.isFinite(qty) ? qty : 0) * (Number.isFinite(cost) ? cost : 0);
-    }, 0);
-    return Math.max(0, subtotal - Number(discount || 0) + Number(tax || 0) + Number(shipping || 0));
-  }, [discount, lines, shipping, tax]);
+  const total = useMemo(
+    () => previewPurchaseOrderTotal(lines, discount, tax, shipping),
+    [discount, lines, shipping, tax],
+  );
 
   const save = async () => {
     if (!editData || !po || po.id !== id || loading || mutationLock.current) return;
