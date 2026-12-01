@@ -31,6 +31,7 @@ import {
   type ReceivingWorkspace,
 } from "@/dashboard/data/receiving";
 import { previewReceivingLine } from "@/dashboard/data/receivingRules";
+import { integerOrZero, money, purchaseOrderProgress } from "@/dashboard/lib/receivingWorkspace";
 
 type Panel = "supplier" | "po" | "receive" | null;
 
@@ -109,20 +110,6 @@ function FieldLabel({ children }: { children: React.ReactNode }) {
       {children}
     </div>
   );
-}
-
-function integerOrZero(value: string) {
-  const parsed = Number(value || 0);
-  return Number.isSafeInteger(parsed) && parsed >= 0 ? parsed : NaN;
-}
-
-function money(value: number, currency = "USD") {
-  return new Intl.NumberFormat("en-US", { style: "currency", currency }).format(value);
-}
-
-function purchaseOrderProgress(po: PurchaseOrderSummary) {
-  if (po.expectedUnits <= 0) return 0;
-  return Math.min(100, Math.round((po.receivedUnits / po.expectedUnits) * 100));
 }
 
 export type ProcurementPageMode = "purchase-orders" | "purchase-order-create" | "receiving";

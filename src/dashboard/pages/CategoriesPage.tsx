@@ -44,6 +44,7 @@ import {
   type CatalogCategory,
 } from "@/dashboard/data/categories";
 import type { DashboardProduct } from "@/dashboard/data/catalog";
+import { buildCategoryProductCounts, filterAndSortCategories } from "@/dashboard/lib/categoryWorkspace";
 
 type EditState = {
   mode: "create" | "edit";
@@ -230,36 +231,11 @@ export default function CategoriesPage() {
     [products, categories],
   );
 
-  const filteredCategories = useMemo(() => {
-    const needle = query.trim().toLowerCase();
-    const next = categories.filter((category) => {
-      const matchesSearch =
-        !needle ||
-        (category.name + " " + category.slug + " " + category.description)
-          .toLowerCase()
-          .includes(needle);
-      const matchesStatus =
-        statusFilter === "all" || (statusFilter === "active" ? category.active : !category.active);
-      const matchesHomepage =
-        homepageFilter === "all" ||
-        (homepageFilter === "featured" ? category.featured : !category.featured);
-      return matchesSearch && matchesStatus && matchesHomepage;
-    });
-
-    return [...next].sort((a, b) => {
-      if (sortMode === "name") return a.name.localeCompare(b.name);
-      if (sortMode === "products") {
-        return getCategoryProductCount(products, b) - getCategoryProductCount(products, a);
-      }
-      if (sortMode === "updated") {
-        return (
-          new Date(b.updatedAt || b.createdAt || 0).getTime() -
-          new Date(a.updatedAt || a.createdAt || 0).getTime()
-        );
-      }
-      return a.order - b.order;
-    });
-  }, [categories, products, query, statusFilter, homepageFilter, sortMode]);
+  const productCounts = useMemo(() => buildCategoryProductCounts(products), [products]);
+  const filteredCategories = useMemo(
+    () => filterAndSortCategories(categories, productCounts, query, statusFilter, homepageFilter, sortMode),
+    [categories, productCounts, query, statusFilter, homepageFilter, sortMode],
+  );
 
   const listCategories = reorderMode ? reorderDraft : filteredCategories;
 
