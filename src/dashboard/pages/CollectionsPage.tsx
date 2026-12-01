@@ -1,3 +1,4 @@
+import { filterCollections, moveCollection, slugify, type CollectionFilter } from "@/dashboard/lib/collectionWorkspace";
 import DashboardLoadError from "@/dashboard/components/DashboardLoadError";
 import { useDashboardFormGuard } from "@/dashboard/hooks/useDashboardFormGuard";
 import { useDashboardModal } from "@/dashboard/hooks/useDashboardModal";
@@ -41,20 +42,12 @@ const emptyDraft = {
   seoDescription: "",
 };
 
-function slugify(value: string) {
-  return value
-    .toLowerCase()
-    .trim()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
-}
-
 export default function CollectionsPage() {
   const { t, lang } = useLanguage();
   const [, navigate] = useLocation();
   const [collections, setCollections] = useState<DashboardCollectionListItem[]>([]);
   const [search, setSearch] = useDashboardQueryState<string>("search", "");
-  const [filter, setFilter] = useDashboardQueryState<"all" | "active" | "draft" | "featured">(
+  const [filter, setFilter] = useDashboardQueryState<CollectionFilter>(
     "filter",
     "all",
     ["all", "active", "draft", "featured"],
@@ -95,31 +88,16 @@ export default function CollectionsPage() {
     return () => { loadRequest.current += 1; };
   }, [load]);
 
-  const visible = useMemo(() => {
-    const term = search.trim().toLowerCase();
-    return collections.filter((item) => {
-      if (filter === "active" && !item.isActive) return false;
-      if (filter === "draft" && item.isActive) return false;
-      if (filter === "featured" && !item.isFeatured) return false;
-      if (!term) return true;
-      return `${item.title} ${item.handle} ${item.titleAr}`.toLowerCase().includes(term);
-    });
-  }, [collections, filter, search]);
+  const visible = useMemo(() => filterCollections(collections, search, filter), [collections, filter, search]);
 
   const hasFilters = Boolean(search.trim()) || filter !== "all";
   const busy = saving || deleting || reordering;
 
   const move = async (id: string, direction: -1 | 1) => {
     if (mutationLock.current || loading || hasFilters) return;
-    const ordered = [...collections].sort(
-      (a, b) => a.sortOrder - b.sortOrder || a.title.localeCompare(b.title),
-    );
-    const index = ordered.findIndex((item) => item.id === id);
-    const target = index + direction;
-    if (index < 0 || target < 0 || target >= ordered.length) return;
-    [ordered[index], ordered[target]] = [ordered[target], ordered[index]];
+    const next = moveCollection(collections, id, direction);
+    if (!next) return;
     const previous = collections;
-    const next = ordered.map((item, sortOrder) => ({ ...item, sortOrder }));
     mutationLock.current = true;
     setReordering(true);
     setCollections(next);
