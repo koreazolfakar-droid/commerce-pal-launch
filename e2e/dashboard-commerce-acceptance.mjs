@@ -683,6 +683,7 @@ try {
   assert.equal(await page.getByTestId("support-message-input").inputValue(), prefix + " profile draft");
   await page.getByTestId("support-back-to-inbox").click();
   await page.getByTestId("support-message-input").waitFor({ state: "hidden" });
+  await page.waitForFunction(id => document.activeElement?.textContent?.includes(id), buyer.id.slice(0, 8));
   await page.getByRole("button", { name: new RegExp(buyer.id.slice(0, 8)) }).click({ timeout: 15000 });
   await page.getByTestId("support-message-input").waitFor({ state: "visible" });
   assert.equal(await page.getByTestId("support-message-input").inputValue(), prefix + " profile draft", "Returning to a staff conversation restores its unsent draft");
@@ -798,6 +799,19 @@ try {
   assert.ok((await lifecycle(secondCustomer)).error, "cross-account state read rejected");
   assert.ok((await lifecycle(customer, "block")).error, "customer cannot block");
   assert.ok((await lifecycle(unverified, "block")).error, "unverified staff cannot block");
+  const chatOptions = dialog.getByTestId("support-conversation-options");
+  const chatSearch = dialog.getByRole("button", { name: "Search messages", exact: true });
+  await chatSearch.click();
+  await dialog.getByRole("textbox", { name: "Search this message page" }).press("Escape");
+  await dialog.getByRole("textbox", { name: "Search this message page" }).waitFor({ state: "hidden" });
+  assert.equal(await chatSearch.evaluate(button => button === document.activeElement), true);
+  await chatOptions.focus();
+  await chatOptions.press("Enter");
+  await dialog.getByRole("menu").waitFor();
+  await dialog.getByRole("menu").press("Escape");
+  await dialog.getByRole("menu").waitFor({ state: "hidden" });
+  await chatPage.waitForFunction(() => document.activeElement?.getAttribute("data-testid") === "support-conversation-options");
+  await chatOptions.click();
   await dialog.getByTestId("support-end-chat").click({ timeout: 15000 });
   await dialog.getByTestId("support-confirm-action").click();
   await dialog.getByTestId("support-post-chat-rating").waitFor({ timeout: 15000 });
@@ -812,6 +826,7 @@ try {
   assert.ok((await lifecycle(customer, "rate", closed.closure_id, 1)).error, "rating cannot be overwritten");
   await dialog.getByTestId("support-reopen-chat").click();
   await dialog.getByTestId("support-message-input").waitFor({ timeout: 15000 });
+  await page.getByTestId("support-conversation-options").click();
   await page.getByTestId("support-block-toggle").click({ timeout: 15000 });
   await page.getByTestId("support-confirm-action").click();
   await dialog.getByTestId("support-conversation-blocked").waitFor({ timeout: 15000 });
@@ -819,6 +834,7 @@ try {
   assert.match((await sendProduct(customer)).error?.message ?? "", /Support conversation blocked/);
   assert.ok((await lifecycle(customer, "unblock")).error, "customer cannot remove block");
   assert.ok(data(await readChat(customer, buyer.id), "blocked customer retains history").length > 0);
+  await page.getByTestId("support-conversation-options").click();
   await page.getByTestId("support-block-toggle").click({ timeout: 15000 });
   await page.getByTestId("support-confirm-action").click();
   await dialog.getByTestId("support-message-input").waitFor({ timeout: 15000 });

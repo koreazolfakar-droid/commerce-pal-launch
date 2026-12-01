@@ -1,0 +1,124 @@
+.support-pane-header {
+  background: var(--color-card);
+  border-block-end-color: var(--color-border);
+}
+
+.support-thread-toolbar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.25rem;
+  min-height: 2.875rem;
+  padding-inline: 0.625rem;
+  border-block-end: 1px solid var(--color-border);
+  background: var(--color-card);
+  color: var(--color-muted-foreground);
+}
+
+.support-thread-action {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  min-width: 2.5rem;
+  min-height: 2.5rem;
+  border-radius: 0.625rem;
+}
+
+.support-thread-action:hover,
+.support-thread-action[aria-expanded="true"] {
+  background: var(--color-muted);
+  color: var(--color-foreground);
+}
+
+.support-transcript {
+  background-color: color-mix(in oklab, var(--color-muted) 48%, var(--color-background));
+  background-image: radial-gradient(
+    color-mix(in oklab, var(--color-muted-foreground) 12%, transparent) 0.7px,
+    transparent 0.7px
+  );
+  background-size: 20px 20px;
+  scrollbar-width: thin;
+  scrollbar-gutter: stable;
+}
+
+.support-message-bubble {
+  width: fit-content;
+  min-width: 0;
+  max-width: min(83%, 36rem);
+  padding: 0.5rem 0.75rem;
+  border: 1px solid color-mix(in oklab, var(--color-border) 80%, transparent);
+  border-radius: 1rem 1rem 1rem 1rem;
+  background: var(--color-card);
+  color: var(--color-card-foreground);
+  line-height: 1.45;
+  box-shadow: 0 1px 1px color-mix(in oklab, var(--color-foreground) 5%, transparent);
+}
+
+.support-message-bubble[data-side="incoming"] {
+  border-end-start-radius: 0.25rem;
+}
+
+.support-message-bubble[data-side="outgoing"] {
+  border-end-end-radius: 0.25rem;
+  background: color-mix(in oklab, var(--color-primary) 12%, var(--color-card));
+  border-color: color-mix(in oklab, var(--color-primary) 17%, var(--color-border));
+}
+
+.support-message-bubble[data-grouped="true"] {
+  border-end-start-radius: 1rem;
+  border-end-end-radius: 1rem;
+}
+
+.support-composer-row {
+  display: flex;
+  flex: none;
+  align-items: end;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  border: 1px solid var(--color-border);
+  border-radius: 1rem;
+  background: color-mix(in oklab, var(--color-muted) 45%, var(--color-card));
+}
+
+.support-composer-row:focus-within {
+  border-color: color-mix(in oklab, var(--color-primary) 60%, var(--color-border));
+}
+
+.support-composer-row textarea[data-testid="support-message-input"] {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.support-composer-row textarea[data-testid="support-message-input"]:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+.support-inbox-row[aria-pressed="true"] {
+  box-shadow: inset 3px 0 var(--color-primary);
+}
+
+[dir="rtl"] .support-inbox-row[aria-pressed="true"],
+.support-inbox-row[dir="rtl"][aria-pressed="true"] {
+  box-shadow: inset -3px 0 var(--color-primary);
+}
+
+@media (min-width: 640px) {
+  .support-thread-toolbar {
+    padding-inline: 1rem;
+  }
+}
+
+.support-transcript[data-compact-history="true"] {
+  display: flex;
+  flex-direction: column;
+}
+
+.support-transcript[data-compact-history="true"] > * {
+  flex: none;
+}
+
+.support-transcript[data-compact-history="true"] > :first-child {
+  margin-block-start: auto;
+}

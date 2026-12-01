@@ -79,6 +79,17 @@ test("messenger uses a keyboard-aware modal, compact timestamps and safe draft-o
 });
 
 
+test("the shared conversation toolbar keeps operations together and is styled in both entry points", async () => {
+  const thread = await read("src/components/support/SupportThread.tsx");
+  const launcher = await read("src/components/support/SupportChatLauncher.tsx");
+  const inbox = await read("src/dashboard/pages/SupportMessagesPage.tsx");
+  assert.match(thread, /support-conversation-options/);
+  assert.match(thread, /support-transcript/);
+  assert.match(thread, /support-composer-row/);
+  assert.match(launcher, /support-pane-header/);
+  assert.match(inbox, /support-pane-header/);
+});
+
 test("support chat warms on intent and keeps the composer reachable", async () => {
   const [launcher, thread] = await Promise.all([read("src/components/support/SupportChatLauncher.tsx"), read("src/components/support/SupportThread.tsx")]);
   assert.match(launcher, /onPointerEnter=\{\(\) => \{ if \(user\) warmThread\(\)/);
