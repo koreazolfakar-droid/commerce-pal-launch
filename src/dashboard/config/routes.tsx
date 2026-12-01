@@ -219,6 +219,8 @@ const securityPage = lazyPage(() => import("@/dashboard/pages/SecurityPage"));
 const settingsPage = lazyPage(() => import("@/dashboard/pages/SettingsPage"));
 const productFeedbackPage = lazyPage(() => import("@/dashboard/pages/ProductFeedbackPage"));
 const workspacePage = lazyPage(() => import("@/dashboard/pages/WorkspacePage"));
+const businessConnectPage = lazyPage(() => import("@/dashboard/pages/BusinessConnectPage"));
+const businessChatPage = lazyPage(() => import("@/dashboard/pages/BusinessChatPage"));
 const supportMessagesPage = lazyPage(() => import("@/dashboard/pages/SupportMessagesPage"));
 const loginPage = lazyPage(() => import("@/dashboard/pages/LoginPage"));
 
@@ -658,6 +660,8 @@ const routes: DashboardRouteDefinition[] = [
       order: 2,
     },
   }),
+  staticRoute({ id: "business-chat", path: "/dashboard/business-chat", page: businessChatPage }),
+  staticRoute({ id: "business-connect", path: "/dashboard/business-connect", page: businessConnectPage }),
   staticRoute({
     id: "messages",
     path: "/dashboard/messages",

@@ -1,3 +1,4 @@
+import { BUSINESS_CHAT_PATH, BUSINESS_CONNECT_PATH, rememberBusinessDestination } from "@/dashboard/lib/businessNavigation";
 import DashboardConnectivity from "@/dashboard/components/layout/DashboardConnectivity";
 import DashboardErrorBoundary from "@/dashboard/components/ErrorBoundary";
 import DashboardSectionLinks from "@/dashboard/components/layout/DashboardSectionLinks";
@@ -46,6 +47,7 @@ function DashboardGate() {
     expiringSession.current = true;
     await signOutDashboard().catch(() => undefined);
     toast.info("Dashboard session expired after 30 minutes of inactivity.");
+    rememberBusinessDestination();
     navigate("/dashboard/login");
   }, [navigate]);
 
@@ -62,11 +64,13 @@ function DashboardGate() {
         }
 
         setState("denied");
+        rememberBusinessDestination();
         navigate(status ? "/dashboard/login?mode=mfa" : "/dashboard/login");
       })
       .catch(() => {
         if (!cancelled) {
           setState("denied");
+          rememberBusinessDestination();
           navigate("/dashboard/login");
         }
       });
@@ -81,6 +85,7 @@ function DashboardGate() {
 
     const redirectForStatus = (status: Awaited<ReturnType<typeof getDashboardMfaStatus>>) => {
       setState("denied");
+      rememberBusinessDestination();
       navigate(status ? "/dashboard/login?mode=mfa" : "/dashboard/login");
     };
 
@@ -176,7 +181,7 @@ function DashboardLayout() {
   const content = resolveDashboardRoute(route);
   const workspaceRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (route !== "/dashboard/messages") return;
+    if (route !== "/dashboard/messages" && route !== BUSINESS_CHAT_PATH) return;
     const workspace = workspaceRef.current;
     if (!workspace) return;
     const viewport = window.visualViewport;
@@ -213,6 +218,18 @@ function DashboardLayout() {
       workspace.style.removeProperty("--support-viewport-top");
     };
   }, [route]);
+  if (route === BUSINESS_CHAT_PATH || route === BUSINESS_CONNECT_PATH) return (
+    <div ref={workspaceRef} data-messages-route={route === BUSINESS_CHAT_PATH ? "true" : undefined}
+      data-business-standalone="true" className="dashboard-theme-scope min-h-[100dvh] bg-background text-foreground">
+      <div className="dashboard-desktop-content !ms-0 min-w-0">
+        <main id="dashboard-main" className="dashboard-main !max-w-none !p-0">
+          <DashboardErrorBoundary key={route}>
+            <Suspense fallback={<DashboardRouteFallback />}>{content}</Suspense>
+          </DashboardErrorBoundary>
+        </main>
+      </div>
+    </div>
+  );
   return (
     <div
       ref={workspaceRef}
