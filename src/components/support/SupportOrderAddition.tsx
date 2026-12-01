@@ -142,7 +142,7 @@ export function SupportOrderAdditionCards({customerId,viewerId,staff,ar,canSend,
   const client = useQueryClient();
   const pending = rows.filter(row => row.status === "pending");
   const resolved = rows.filter(row => row.status !== "pending");
-  const activeConfirm = confirm?.viewerId === viewerId && confirm?.customerId === customerId ? confirm : null;
+  const activeConfirm = confirm?.viewerId === viewerId && confirm?.customerId === customerId && pending.some(row => row.id === confirm.id) ? confirm : null;
   async function decide() {
     if (!activeConfirm || !pending.some(row => row.id === activeConfirm.id) || lock.current || !staff || !canSend) return;
     lock.current=true;setBusy(true);setError("");
@@ -152,6 +152,7 @@ export function SupportOrderAdditionCards({customerId,viewerId,staff,ar,canSend,
       await client.cancelQueries({queryKey:additionKey(viewerId,customerId),exact:true});
       client.setQueryData<SupportOrderAddition[]>(additionKey(viewerId,customerId), rows => rows?.map(row => row.id===result.id ? {...row,status:result.status,new_total:result.new_total ?? row.new_total} : row));
       client.setQueriesData<SupportOrderAddition[]>({queryKey:["support-additions-by-message",viewerId,customerId]},rows=>rows?.map(row=>row.id===result.id?{...row,status:result.status,new_total:result.new_total??row.new_total}:row));
+      client.setQueriesData<SupportOrderAddition[]>({queryKey:["support-additions-by-order",viewerId,customerId]},rows=>rows?.map(row=>row.id===result.id?{...row,status:result.status,new_total:result.new_total??row.new_total}:row));
       setConfirm(null);void refresh().catch(() => {});
     }
     catch (cause) {
