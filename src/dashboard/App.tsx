@@ -181,23 +181,34 @@ function DashboardLayout() {
     if (!workspace) return;
     const viewport = window.visualViewport;
     let frame = 0;
+    const measure = () => {
+      // Pin the shell to the actual visible rectangle; do not round its
+      // height up into the IME, or resize the layout for pinch zoom.
+      const unzoomed = !viewport || Math.abs(viewport.scale - 1) < 0.01;
+      const height = unzoomed && viewport ? viewport.height : window.innerHeight;
+      const top = unzoomed ? Math.max(0, viewport?.offsetTop ?? 0) : 0;
+      workspace.style.setProperty("--support-viewport-height", Math.max(0, Math.floor(height)) + "px");
+      workspace.style.setProperty("--support-viewport-top", top + "px");
+    };
     const sync = () => {
       cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => {
-        const unzoomed = !viewport || Math.abs(viewport.scale - 1) < 0.01;
-        workspace.style.setProperty("--support-viewport-height", (unzoomed && viewport ? viewport.height : window.innerHeight) + "px");
-        workspace.style.setProperty("--support-viewport-top", (unzoomed ? viewport?.offsetTop ?? 0 : 0) + "px");
-      });
+      frame = requestAnimationFrame(measure);
     };
-    sync();
+    measure();
     viewport?.addEventListener("resize", sync);
     viewport?.addEventListener("scroll", sync);
     window.addEventListener("resize", sync);
+    window.addEventListener("scroll", sync, { passive: true });
+    workspace.addEventListener("focusin", sync);
+    workspace.addEventListener("focusout", sync);
     return () => {
       cancelAnimationFrame(frame);
       viewport?.removeEventListener("resize", sync);
       viewport?.removeEventListener("scroll", sync);
       window.removeEventListener("resize", sync);
+      window.removeEventListener("scroll", sync);
+      workspace.removeEventListener("focusin", sync);
+      workspace.removeEventListener("focusout", sync);
       workspace.style.removeProperty("--support-viewport-height");
       workspace.style.removeProperty("--support-viewport-top");
     };
@@ -207,6 +218,7 @@ function DashboardLayout() {
       ref={workspaceRef}
       className="dashboard-theme-scope min-h-screen min-h-[100dvh] overflow-x-clip bg-background text-foreground"
       data-sidebar-collapsed={sidebarCollapsed ? "true" : undefined}
+      data-mobile-menu-open={mobileOpen ? "true" : undefined}
       data-messages-route={route === "/dashboard/messages" ? "true" : undefined}
     >
       <a href="#dashboard-main" className="dashboard-skip-link">
