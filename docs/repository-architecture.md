@@ -42,3 +42,5 @@ Use this map when locating code or deciding where a new feature belongs. Existin
 ## Incremental cleanup
 
 Start with pure logic in large pages before extracting UI or effects. Brand search, indexing and sorting now belong to `src/dashboard/lib/brandWorkspace.ts`. Large product editor, receiving and support-chat components should be refactored independently with feature-specific regression checks; their current size alone is not evidence of a bug.
+
+Phase 2: category search, filtering and sorting live in `src/dashboard/lib/categoryWorkspace.ts`. Category product counts are computed once per product-list change using exact category IDs. Receiving quantity parsing, currency formatting and purchase-order progress live in `src/dashboard/lib/receivingWorkspace.ts`. Regression coverage is in `e2e/dashboard-workspace-refactor.test.mjs`.
