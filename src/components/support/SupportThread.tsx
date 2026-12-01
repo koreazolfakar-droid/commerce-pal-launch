@@ -18,22 +18,9 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowDown, Ban, Bell, Check, CheckCheck, ChevronUp, LogOut, Headphones, Loader2, LockKeyhole, MessageSquareText, MoreHorizontal, Plus, Reply, Search, Send, ShoppingBag, Star, X } from "lucide-react";
 import { supportInboxAction, loadSupportThread, supportLifecycle, type SupportLifecycleAction, sendSupportMessage, SUPPORT_MAX_LENGTH, SUPPORT_THREAD_REFRESH_MS, SUPPORT_ERROR_REFRESH_MS, supportProductPreview, purchasedInquiryPrefix, sendSupportPurchasedInquiry, sendSupportOrderStatus, EMPTY_SUPPORT_MESSAGES, type SupportHistoryCursor, type SupportProductContext, type SupportMessage } from "@/lib/supportChat";
 
-type ArchiveStart = {offset:number;cursor:SupportHistoryCursor|null};
-type ArchiveResult = {messages:SupportMessage[];next:ArchiveStart|null};
-const firstArchiveStart:ArchiveStart={offset:0,cursor:null};
-
-function dayKey(value: string) {
-  const date = new Date(value);
-  return [date.getFullYear(), date.getMonth(), date.getDate()].join("-");
-}
-function dayLabel(value: string, ar: boolean) {
-  const today = new Date();
-  const yesterday = new Date(today);
-  yesterday.setDate(today.getDate() - 1);
-  if (dayKey(value) === dayKey(today.toISOString())) return ar ? "اليوم" : "Today";
-  if (dayKey(value) === dayKey(yesterday.toISOString())) return ar ? "أمس" : "Yesterday";
-  return new Date(value).toLocaleDateString(ar ? "ar-LB" : "en-GB", { dateStyle: "medium" });
-}
+import { dayKey, dayLabel, displayMessage } from "./supportThreadPresentation";
+import { firstArchiveStart, searchSupportArchive, type ArchiveStart, type ArchiveResult } from "./supportArchiveSearch";
+import { SupportOutboxMessages } from "./SupportOutboxMessages";
 
 export function SupportThread({ customerId, viewerId, sender, ar, product, customerName, onClearProduct, onNavigate }: { customerId: string; viewerId: string; sender: SupportMessage["sender"]; ar: boolean; product?: SupportProductContext | null; customerName?: string; onClearProduct?: () => void; onNavigate?: () => void }) {
   const [draft, setDraft] = useState(() => readSupportDraft(viewerId, customerId));
@@ -216,23 +203,7 @@ export function SupportThread({ customerId, viewerId, sender, ar, product, custo
     queryKey: ["support-archive-search", viewerId, sender, customerId, archiveSearchTerm, archiveStart.offset,archiveStart.cursor],
     enabled: historySearchOpen && archiveSearchTerm.length >= 2 && archiveSearchTerm === historyTerm.trim(),
     gcTime: 0, retry: false,
-    queryFn: async ({signal}) => {
-      const found: SupportMessage[] = [];
-      let next:ArchiveStart|null=null;
-      let before=archiveStart.cursor;
-      // Each explicit batch reads at most ten pages, then offers the next cursor.
-      for (let index = 0; index < 10; index++) {
-        if (signal.aborted) throw new Error("Search canceled");
-        const result = await loadSupportThread(customerId, archiveStart.offset+index, before, signal);
-        const batch = result.messages;
-        const needle = archiveSearchTerm.toLocaleLowerCase();
-        found.unshift(...batch.filter(message => [message.body, message.product_context?.title, message.product_context?.title_ar].join(" ").toLocaleLowerCase().includes(needle)));
-        if (!result.has_older || !batch.length) break;
-        before=result.structured?{direction:"older",id:batch[0].id}:null;
-        if(index===9) next={offset:archiveStart.offset+index+1,cursor:before};
-      }
-      return {messages: [...new Map(found.map(message => [message.id,message])).values()], next};
-    },
+    queryFn: ({signal}) => searchSupportArchive(customerId, archiveStart, archiveSearchTerm, signal, loadSupportThread),
   });
   const archiveActive = historySearchOpen && archiveSearchTerm.length >= 2 && archiveSearchTerm === historyTerm.trim();
   const visibleMessages = archiveActive && archiveResults ? archiveResults.messages : historySearchOpen && historyTerm.trim()
@@ -403,18 +374,6 @@ export function SupportThread({ customerId, viewerId, sender, ar, product, custo
     }
     setPickedProduct(message.product_context);setPurchased(null);setPicker(false);setToolsOpen(false);
     setDraft(prompt);quoteMessage(message);latest();
-  }
-  function displayMessage(message: SupportMessage) {
-    // Older purchase inquiries contain a duplicate product title. Only fold it
-    // if it exactly matches the server snapshot; preserve the original body.
-    const context = message.product_context;
-    if (!context) return { body: message.body, folded: false };
-    const match = /^(?:Inquiry about: |استفسار عن: )([^\n]+)\n((?:Order reference: |رقم الطلب: )[^\n]+)\n\n([\s\S]*)$/.exec(message.body);
-    if (!match) return { body: message.body, folded: false };
-    const variant = context.variant && !/^default( title)?$/i.test(context.variant) ? context.variant : "";
-    const titles = [context.title, context.title_ar].filter(Boolean);
-    const exact = titles.some(title => match[1] === title || (variant && match[1] === title + " · " + variant));
-    return exact ? {body: match[2] + "\n" + match[3], folded: true} : {body: message.body, folded: false};
   }
   function quoteMessage(message: SupportMessage) {
     if (!canSend || sending || outbox.full) return;
@@ -594,16 +553,7 @@ export function SupportThread({ customerId, viewerId, sender, ar, product, custo
             </div>
           </div>;
         })}
-        {page === 0 && !historySearchOpen && outbox.entries.map(pending=><div key={pending.requestId} data-testid="support-outbox-message" className="flex justify-end pt-2">
-          <div className="min-w-0 max-w-[min(78%,34rem)] rounded-xl rounded-ee-sm bg-primary/10 px-3 py-2 text-sm">
-            <p dir="auto" className="whitespace-pre-wrap [overflow-wrap:anywhere]">{pending.body}</p>
-            <p role="status" className="mt-1 text-end text-[11px] text-muted-foreground">{pending.status === "sent" ? (ar ? "حُفظت الرسالة" : "Sent") : pending.status === "failed" ? (ar ? "تعذّر الإرسال" : "Send failed") : offline ? (ar ? "بانتظار الاتصال" : "Waiting for connection") : (ar ? "جارٍ الإرسال…" : "Sending…")}</p>
-            {(pending.status === "failed" || pending.status === "queued") && <div className="flex justify-end gap-2">
-              {pending.status === "failed" && <button type="button" disabled={!canSend} onClick={()=>outbox.retry(pending.requestId)} className="min-h-9 px-1 text-xs font-medium text-primary disabled:opacity-50">{ar ? "إعادة المحاولة" : "Retry"}</button>}
-              <button type="button" onClick={() => { outbox.discard(pending.requestId); }} className="min-h-9 px-1 text-xs text-muted-foreground">{ar ? "إزالة من قائمة الإرسال" : "Remove from outbox"}</button>
-            </div>}
-          </div>
-        </div>)}
+        {page === 0 && !historySearchOpen && <SupportOutboxMessages entries={outbox.entries} ar={ar} offline={offline} canSend={canSend} onRetry={outbox.retry} onDiscard={outbox.discard}/>}
       </div>
       {(page > 0 || !nearBottom || newIncoming > 0) && <button type="button" data-testid="support-jump-latest" onClick={latest} className="absolute bottom-3 end-3 flex min-h-10 items-center gap-2 rounded-full border border-border bg-card px-3 text-xs font-semibold text-foreground shadow-md"><ArrowDown className="size-4"/>{newIncoming > 0 ? (ar ? "رسائل جديدة: " : "New messages: ") + newIncoming : (ar ? "أحدث الرسائل" : "Latest messages")}</button>}
     </div>

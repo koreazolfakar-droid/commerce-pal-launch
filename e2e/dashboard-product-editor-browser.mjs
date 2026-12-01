@@ -68,6 +68,13 @@ async function jumpToProductSection(page, label) {
   const toggle = nav.locator('.dashboard-form-map-group-toggle[aria-controls="product-form-group-' + groupId + '"]');
   if (await toggle.getAttribute("aria-expanded") === "false") await toggle.click();
   await nav.getByRole("button", { name: label, exact: true }).click();
+  if (label === "SEO") {
+    const seo = page.locator('details#product-seo[data-product-section="product-seo"]');
+    assert.equal(await seo.count(), 1, "SEO navigation must have exactly one actual details target");
+    assert.equal(await seo.evaluate(element => element.open), true, "SEO navigation opens the extracted section");
+    assert.equal(await seo.evaluate(element => document.activeElement === element), true, "SEO navigation focuses its actual target");
+    await seo.getByLabel("SEO title", { exact: true }).waitFor({ state: "visible" });
+  }
 }
 const page=await context.newPage();
 await page.emulateMedia({ reducedMotion: "reduce" });

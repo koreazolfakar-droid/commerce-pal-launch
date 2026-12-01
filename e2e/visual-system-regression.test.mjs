@@ -238,7 +238,8 @@ test("dashboard design refresh stays scoped, theme-aware and responsive", async 
   assert.match(modal, /aria-modal="true"/);
   assert.match(modal, /bg-card/);
   assert.match(editor, /dashboard-editor-grid/);
-  assert.match(editor, /dashboard-editor-panel/);
+  assert.match(editor, /ProductEditorFields/);
+  assert.match(await source("src/dashboard/components/products/ProductEditorFields.tsx"), /dashboard-editor-panel/);
   assert.match(editor, /renderCreateActions\("header"\)/);
   assert.match(products, /dashboard-metric-card/);
   assert.match(products, /dashboard-catalog-panel/);

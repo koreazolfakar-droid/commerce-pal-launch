@@ -38,6 +38,18 @@ test("phase-one editor exposes nine real section destinations with preserved cat
   assert.match(form, /Publish Product/);
 });
 
+test("extracted SEO section retains the actual navigation target and edit-mode open state", async () => {
+  const [seo, fields] = await Promise.all([
+    readFile(new URL("../src/dashboard/components/products/ProductSeoPanel.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../src/dashboard/components/products/ProductEditorFields.tsx", import.meta.url), "utf8"),
+  ]);
+  assert.match(form, /<ProductSeoPanel\s+id="product-seo"\s+defaultOpen=\{Boolean\(id\)\}/);
+  assert.match(seo, /<OptionalPanel\s+id=\{id\}[\s\S]*?defaultOpen=\{defaultOpen\}/);
+  assert.match(fields, /<details\s+id=\{id\}\s+data-product-section=\{id\}[\s\S]*?open=\{defaultOpen\}/);
+  assert.match(sections, /document\.getElementById\(section\.id\)/);
+  assert.match(sections, /target instanceof HTMLDetailsElement\) target\.open = true/);
+});
+
 test("create, edit, save draft and publish retain guarded atomic RPC flow", () => {
   assert.match(form, /onClick=\{\(\) => submitProduct\("Draft"\)\}/);
   assert.match(form, /onClick=\{\(\) => submitProduct\("Active"\)\}/);

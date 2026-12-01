@@ -152,7 +152,8 @@ test("realtime metadata is isolated from encrypted message content", async () =>
   assert.match(thread,/document\.hidden \|\| !document\.hasFocus\(\)/);
   assert.match(thread,/b\.top < a\.top \|\| b\.bottom > a\.bottom/);
   assert.match(thread,/Date\.now\(\) - typingSentAt\.current >= 3000/);
-  assert.match(thread,/index < 10/);
+  assert.match(thread,/searchSupportArchive\(customerId, archiveStart, archiveSearchTerm, signal, loadSupportThread\)/);
+  assert.match(await read("src/components/support/supportArchiveSearch.ts"),/index < 10/);
 });
 test("media remains quarantined until scanner approval and account-bound publication", async () => {
   const [sql, composer, viewer, worker] = await Promise.all([read("docs/support-media-migration-candidate.sql"),read("src/components/support/SupportMediaComposer.tsx"),read("src/components/support/SupportMediaMessage.tsx"),read("public/support-notifications/sw.js")]);
@@ -181,7 +182,11 @@ test("catalog search uses the same visual product row for customer, staff and re
   assert.match(card,/product\.available/);
   assert.match(card,/line-clamp-2/);
   assert.match(thread,/staleTime: 45_000, gcTime: 120_000/);
-  assert.match(thread,/const exact = titles\.some/);
+  const presentation = await read("src/components/support/supportThreadPresentation.ts");
+  assert.match(thread, /import \{ dayKey, dayLabel, displayMessage \} from "\.\/supportThreadPresentation"/);
+  assert.match(thread, /const display = displayMessage\(message\)/);
+  assert.match(presentation, /export function displayMessage\(/);
+  assert.match(presentation,/const exact = titles\.some/);
   assert.match(thread,/display\.folded && <details/);
   assert.match(thread,/expandedMessages\.has\(message\.id\) && <p/);
   assert.match(thread,/onToggle=\{event => \{ const open = event\.currentTarget\.open/);
@@ -261,7 +266,11 @@ test("history search has bounded cursor batches and media recovery is actor scop
   const thread=await read("src/components/support/SupportThread.tsx");
   const composer=await read("src/components/support/SupportMediaComposer.tsx");
   const candidate=await read("docs/support-media-migration-candidate.sql");
-  assert.match(thread,/archiveStart.offset\+index/);
+  const archive = await read("src/components/support/supportArchiveSearch.ts");
+  assert.match(thread, /queryFn: \(\{signal\}\) => searchSupportArchive\(customerId, archiveStart, archiveSearchTerm, signal, loadSupportThread\)/);
+  assert.match(archive, /loadSupportThread\(customerId, archiveStart\.offset\+index, before, signal\)/);
+  assert.match(archive,/archiveStart.offset\+index/);
+  assert.match(archive, /index < 10/);
   assert.match(thread,/Search 500 older messages/);
   assert.match(composer,/resume_support_media/);
   assert.match(candidate,/m.actor_id=auth.uid\(\) and m.sender=p_sender/);
