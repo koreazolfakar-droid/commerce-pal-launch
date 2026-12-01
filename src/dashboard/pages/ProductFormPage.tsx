@@ -49,6 +49,9 @@ import { validateProductDraft } from "@/dashboard/lib/validation";
 import { reconcileSavedFields } from "@/dashboard/lib/productSave";
 import { SITE_URL } from "@/lib/storeConfig";
 import { productFormExample } from "@/lib/productFormExamples";
+import { Field, OptionalPanel, Panel, SelectField } from "@/dashboard/components/products/ProductEditorFields";
+import { ProductSeoPanel } from "@/dashboard/components/products/ProductSeoPanel";
+import { ProductCustomSpecifications } from "@/dashboard/components/products/ProductCustomSpecifications";
 import { createDashboardBrand, normalizeBrandSlug } from "@/dashboard/data/brands";
 import { createDashboardCollection } from "@/dashboard/data/collections";
 import { getProductImageResolution } from "@/dashboard/lib/imageProcessing";
@@ -1968,106 +1971,23 @@ export default function ProductFormPage({ id }: { id?: string }) {
                 onAiApply={applyAiPatch}
               />
             </div>
-            <div className="space-y-3 border-t border-border p-5">
-              <h3 className="text-sm font-semibold">{ar ? "مواصفات مخصصة" : "Custom specifications"}</h3>
-              {catalogDetails.customSpecs.map((spec, index) => (
-                <div key={index} className="grid items-end gap-2 sm:grid-cols-[1fr_1fr_auto]">
-                  <EditorInput label={ar ? "الاسم" : "Name"} value={spec.name} maxLength={100} onChange={(name) => setCatalogDetails((current) => ({
-                    ...current, customSpecs: current.customSpecs.map((row, rowIndex) => rowIndex === index ? { ...row, name } : row),
-                  }))} />
-                  <EditorInput label={ar ? "القيمة" : "Value"} value={spec.value} maxLength={500} onChange={(value) => setCatalogDetails((current) => ({
-                    ...current, customSpecs: current.customSpecs.map((row, rowIndex) => rowIndex === index ? { ...row, value } : row),
-                  }))} />
-                  <button type="button" className="min-h-10 rounded-lg border border-border px-3 text-xs" onClick={() => setCatalogDetails((current) => ({
-                    ...current, customSpecs: current.customSpecs.filter((_, rowIndex) => rowIndex !== index),
-                  }))}>{ar ? "حذف" : "Remove"}</button>
-                </div>
-              ))}
-              <button type="button" className="min-h-10 rounded-lg border border-border px-3 text-xs font-semibold" disabled={catalogDetails.customSpecs.length >= 24} onClick={() => setCatalogDetails((current) => ({
-                ...current, customSpecs: [...current.customSpecs, { name: "", value: "" }],
-              }))}>{ar ? "إضافة مواصفة" : "Add specification"}</button>
-            </div>
+            <ProductCustomSpecifications ar={ar} catalogDetails={catalogDetails} setCatalogDetails={setCatalogDetails} />
           </OptionalPanel>
 
-          <OptionalPanel
-            id="product-seo"
-            title={ar ? "SEO وظهور المنتج" : "SEO & Visibility"}
-            subtitle={t("Product search metadata")}
-            defaultOpen={Boolean(id)}
-          >
-            <div className="space-y-4 p-5">
-              <Field
-                label={t("SEO title")}
-                exampleKey="seoTitle"
-                value={form.seoTitle}
-                onChange={(value) => update("seoTitle", value)}
-              />
-              <label className="block">
-                <span className="mb-1.5 block text-sm font-semibold text-foreground">
-                  {t("SEO description")}
-                </span>
-                <textarea
-                  aria-label={t("SEO description")}
-                  value={form.seoDescription}
-                  onChange={(event) => update("seoDescription", event.target.value)}
-                  rows={4}
-                  placeholder={productFormExample("seoDescription", ar ? "ar" : "en")}
-                  className="w-full resize-y rounded-xl border border-border bg-card p-3 text-sm leading-6 text-foreground outline-none focus:border-primary placeholder:text-muted-foreground"
-                />
-                <span className="mt-1 block text-xs leading-5 text-muted-foreground">
-                  {ar ? "مثال: " : "Example: "}{productFormExample("seoDescription", ar ? "ar" : "en")}
-                </span>
-              </label>
-              <EditorInput label={ar ? "رابط المنتج (Slug)" : "Product slug"} value={productSlug} maxLength={180} onChange={setProductSlug} />
-              <EditorInput label={ar ? "الرابط الأساسي (اختياري)" : "Canonical URL (optional)"} value={canonicalUrl} maxLength={260} onChange={setCanonicalUrl} />
-              <label className="flex items-center gap-2 text-sm">
-                <input type="checkbox" checked={catalogDetails.noindex} onChange={(event) => {
-                  const noindex = event.target.checked;
-                  setCatalogDetails((current) => ({ ...current, noindex }));
-                }} />
-                {ar ? "إخفاء المنتج من فهرس محركات البحث" : "Exclude from search engine indexing"}
-              </label>
-              <div
-                aria-label={t("Search engine preview")}
-                className="min-w-0 rounded-lg border border-border bg-muted/30 p-4"
-              >
-                <p
-                  className="break-words text-xs text-muted-foreground [overflow-wrap:anywhere]"
-                  dir="ltr"
-                >
-                  {SITE_URL}/product/
-                  {productSlug || existing?.handle ||
-                    (form.title
-                      .toLowerCase()
-                      .trim()
-                      .replace(/[^a-z0-9]+/g, "-")
-                      .replace(/^-|-$/g, "") ||
-                      "product")}
-                </p>
-                <p className="mt-1 break-words text-base font-semibold text-primary">
-                  {form.seoTitle.trim() || form.title.trim() || t("Product name")}
-                </p>
-                <p className="mt-1 break-words text-sm leading-6 text-muted-foreground">
-                  {form.seoDescription.trim() ||
-                    form.description.trim() ||
-                    t("Add a description to preview the search listing.")}
-                </p>
-                <p className="mt-3 text-xs text-muted-foreground">
-                  {t("SEO title")}: {form.seoTitle.length}/70 · {t("SEO description")}:{" "}
-                  {form.seoDescription.length}/180
-                </p>
-              </div>
-              <div aria-label={ar ? "معاينة المشاركة" : "Open Graph preview"} className="overflow-hidden rounded-lg border border-border bg-muted/30">
-                {pendingImages[0]?.preview || form.imageUrl ? <img src={pendingImages[0]?.preview || form.imageUrl}
-                  alt="" className="h-32 w-full bg-card object-contain" loading="lazy" /> : null}
-                <div className="min-w-0 p-3">
-                  <p className="text-xs text-muted-foreground" dir="ltr">{new URL(SITE_URL).host}</p>
-                  <p className="break-words text-sm font-semibold">{form.seoTitle || form.title || t("Product name")}</p>
-                  <p className="line-clamp-2 break-words text-xs text-muted-foreground">{form.seoDescription || form.description}</p>
-                </div>
-              </div>
-            </div>
-          </OptionalPanel>
+          <ProductSeoPanel
+            id={id}
+            ar={ar}
+            form={form}
+            update={update}
+            productSlug={productSlug}
+            setProductSlug={setProductSlug}
+            canonicalUrl={canonicalUrl}
+            setCanonicalUrl={setCanonicalUrl}
+            catalogDetails={catalogDetails}
+            setCatalogDetails={setCatalogDetails}
+            existing={existing}
+            pendingImages={pendingImages}
+          />
         </div>
         <aside className="dashboard-product-aside space-y-4">
           <Panel
@@ -2326,169 +2246,5 @@ export default function ProductFormPage({ id }: { id?: string }) {
         onConfirm={() => void remove()}
       />
     </div>
-  );
-}
-
-function Panel({
-  id,
-  title,
-  subtitle,
-  children,
-}: {
-  id?: string;
-  title: string;
-  subtitle?: string;
-  children: React.ReactNode;
-}) {
-  const { t } = useLanguage();
-  return (
-    <details open
-      id={id}
-      data-product-section={id}
-      tabIndex={-1}
-      className="dashboard-editor-panel min-w-0 overflow-hidden rounded-2xl border border-border bg-card shadow-sm"
-    >
-      <summary className="dashboard-editor-panel-heading cursor-pointer border-b border-border px-5 py-4">
-        <div className="text-sm font-semibold text-foreground">{t(title)}</div>
-        {subtitle ? <div className="mt-1 text-xs text-muted-foreground">{t(subtitle)}</div> : null}
-      </summary>
-      {children}
-    </details>
-  );
-}
-
-function OptionalPanel({
-  id,
-  title,
-  subtitle,
-  children,
-  defaultOpen,
-}: {
-  id: string;
-  title: string;
-  subtitle?: string;
-  children: React.ReactNode;
-  defaultOpen: boolean;
-}) {
-  const { t } = useLanguage();
-  return (
-    <details
-      id={id}
-      data-product-section={id}
-      tabIndex={-1}
-      className="dashboard-editor-panel group min-w-0 overflow-hidden rounded-2xl border border-border bg-card shadow-sm"
-      open={defaultOpen}
-    >
-      <summary className="dashboard-editor-panel-heading cursor-pointer border-b border-border px-5 py-4 text-sm font-semibold text-foreground focus-visible:outline-2 focus-visible:outline-primary">
-        {t(title)}
-        {subtitle ? (
-          <span className="ms-2 text-xs font-normal text-slate-500">{t(subtitle)}</span>
-        ) : null}
-      </summary>
-      {children}
-    </details>
-  );
-}
-
-function Field({
-  label,
-  value,
-  onChange,
-  type = "text",
-  disabled = false,
-  fieldKey,
-  exampleKey,
-  error,
-}: {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  type?: string;
-  disabled?: boolean;
-  fieldKey?: string;
-  exampleKey?: string;
-  error?: string;
-}) {
-  const { t, lang } = useLanguage();
-  const key = exampleKey ?? fieldKey ?? "";
-  const example = productFormExample(key, lang === "ar" ? "ar" : "en");
-  const hintId = key ? `product-example-${key}` : undefined;
-  const describedBy = [
-    error && fieldKey ? `product-${fieldKey}-error` : "",
-    example ? hintId : "",
-  ].filter(Boolean).join(" ") || undefined;
-  return (
-    <label className="block">
-      <span className="mb-1.5 flex items-center gap-2 text-sm font-semibold text-foreground">
-        {t(label)}
-        {(["title", "price", "stock"].includes(fieldKey ?? "") && !disabled)
-          ? <span className="text-[11px] font-medium text-rose-700 dark:text-rose-300">{lang === "ar" ? "مطلوب" : "Required"}</span>
-          : <span className="text-[11px] font-normal text-muted-foreground">{lang === "ar" ? "اختياري" : "Optional"}</span>}
-      </span>
-      <input
-        value={value}
-        type={type}
-        aria-label={t(label)}
-        disabled={disabled}
-        data-product-field={fieldKey}
-        aria-invalid={Boolean(error)}
-        aria-describedby={describedBy}
-        placeholder={example ? (lang === "ar" ? "مثال: " : "e.g. ") + example : undefined}
-        inputMode={type === "number" ? (fieldKey === "stock" ? "numeric" : "decimal") : undefined}
-        min={type === "number" ? 0 : undefined}
-        step={type === "number" ? (fieldKey === "stock" ? 1 : "any") : undefined}
-        onChange={(event) => onChange(event.target.value)}
-        className={`h-11 w-full rounded-lg border bg-card px-3 text-base text-foreground outline-none focus:border-primary disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground ${error ? "border-rose-500" : "border-border"}`}
-      />
-      {example ? (
-        <span id={hintId} className="mt-1 block text-xs leading-5 text-muted-foreground">
-          {lang === "ar" ? "مثال: " : "Example: "}{example}
-        </span>
-      ) : null}
-      {error && fieldKey ? (
-        <span
-          id={`product-${fieldKey}-error`}
-          className="mt-1 block text-xs font-semibold text-rose-700"
-        >
-          {t(error)}
-        </span>
-      ) : null}
-    </label>
-  );
-}
-
-function SelectField({
-  label,
-  value,
-  onChange,
-  children,
-  exampleKey,
-}: {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  children: React.ReactNode;
-  exampleKey?: string;
-}) {
-  const { t, lang } = useLanguage();
-  const example = productFormExample(exampleKey ?? "", lang === "ar" ? "ar" : "en");
-  return (
-    <label className="block">
-      <span className="mb-1.5 block text-sm font-semibold text-foreground">{t(label)}</span>
-      <select
-        aria-label={t(label)}
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        aria-describedby={exampleKey && example ? `product-example-${exampleKey}` : undefined}
-        className="h-11 w-full rounded-lg border border-border bg-card px-3 text-base text-foreground outline-none focus:border-primary"
-      >
-        {children}
-      </select>
-      {example ? (
-        <span id={`product-example-${exampleKey}`} className="mt-1 block text-xs leading-5 text-muted-foreground">
-          {lang === "ar" ? "مثال: " : "Example: "}{example}
-        </span>
-      ) : null}
-    </label>
   );
 }

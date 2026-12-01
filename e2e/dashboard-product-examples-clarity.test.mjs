@@ -63,11 +63,15 @@ test("technical examples adapt to units and do not infer product facts", () => {
 });
 
 test("add/edit product displays examples as non-persisted placeholder and accessible hint", async () => {
-  const form = await read("../src/dashboard/pages/ProductFormPage.tsx");
+  const [form, fields, seo] = await Promise.all([
+    read("../src/dashboard/pages/ProductFormPage.tsx"),
+    read("../src/dashboard/components/products/ProductEditorFields.tsx"),
+    read("../src/dashboard/components/products/ProductSeoPanel.tsx"),
+  ]);
   assert.match(form, /productFormExample\("description", ar \? "ar" : "en"\)/);
   assert.match(form, /productFormExample\("descriptionAr", "ar"\)/);
-  assert.match(form, /productFormExample\("seoDescription", ar \? "ar" : "en"\)/);
-  assert.match(form, /exampleKey="seoTitle"/);
+  assert.match(seo, /productFormExample\("seoDescription", ar \? "ar" : "en"\)/);
+  assert.match(seo, /exampleKey="seoTitle"/);
   assert.match(form, /exampleKey="compareAt"/);
   assert.match(form, /exampleKey="sku"/);
   assert.match(form, /exampleKey="barcode"/);
@@ -75,11 +79,11 @@ test("add/edit product displays examples as non-persisted placeholder and access
   assert.match(form, /exampleKey="brandId"/);
   assert.match(form, /exampleKey="categoryId"/);
   assert.match(form, /exampleKey="status"/);
-  assert.match(form, /aria-describedby=\{describedBy\}/);
-  assert.match(form, /placeholder=\{example \?/);
-  assert.match(form, /id=\{hintId\}/);
+  assert.match(fields, /aria-describedby=\{describedBy\}/);
+  assert.match(fields, /placeholder=\{example \?/);
+  assert.match(fields, /id=\{hintId\}/);
   assert.match(form, /never save automatically/);
-  assert.doesNotMatch(form, /update\([^)]*productFormExample\(/);
+  for (const source of [form, fields, seo]) assert.doesNotMatch(source, /update\([^)]*productFormExample\(/);
 });
 
 test("specification field examples have accessible descriptions and retain merchant save boundaries", async () => {

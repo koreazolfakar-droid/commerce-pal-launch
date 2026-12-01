@@ -152,7 +152,8 @@ test("realtime metadata is isolated from encrypted message content", async () =>
   assert.match(thread,/document\.hidden \|\| !document\.hasFocus\(\)/);
   assert.match(thread,/b\.top < a\.top \|\| b\.bottom > a\.bottom/);
   assert.match(thread,/Date\.now\(\) - typingSentAt\.current >= 3000/);
-  assert.match(thread,/index < 10/);
+  assert.match(thread,/searchSupportArchive\(customerId, archiveStart, archiveSearchTerm, signal, loadSupportThread\)/);
+  assert.match(await read("src/components/support/supportArchiveSearch.ts"),/index < 10/);
 });
 test("media remains quarantined until scanner approval and account-bound publication", async () => {
   const [sql, composer, viewer, worker] = await Promise.all([read("docs/support-media-migration-candidate.sql"),read("src/components/support/SupportMediaComposer.tsx"),read("src/components/support/SupportMediaMessage.tsx"),read("public/support-notifications/sw.js")]);
