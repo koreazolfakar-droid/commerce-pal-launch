@@ -87,3 +87,63 @@ export function summarizeBrandInventoryCosts(rows: { stock_quantity: number; ave
     value: costed.reduce((sum, row) => sum + row.stock_quantity * row.average_cost, 0),
   };
 }
+
+type BrandProductSearchFields = {
+  brandId?: string | null;
+  name: string;
+  sku: string;
+  category: string;
+};
+
+type BrandProductIndex = Map<string, { count: number; terms: string[] }>;
+
+export function buildBrandProductIndex(products: readonly BrandProductSearchFields[]): BrandProductIndex {
+  const index: BrandProductIndex = new Map();
+  for (const product of products) {
+    if (!product.brandId) continue;
+    const entry = index.get(product.brandId) ?? { count: 0, terms: [] };
+    entry.count += 1;
+    entry.terms.push(
+      [product.name, product.sku, product.category].filter(Boolean).join(" ").toLowerCase(),
+    );
+    index.set(product.brandId, entry);
+  }
+  return index;
+}
+
+export function filterAndSortBrands(
+  brands: readonly CatalogBrand[],
+  productIndex: BrandProductIndex,
+  query: string,
+  statusFilter: string,
+  homepageFilter: string,
+  sortMode: string,
+): CatalogBrand[] {
+  const needle = query.trim().toLowerCase();
+  const next = brands.filter((brand) => {
+    const matchesSearch =
+      !needle ||
+      (brand.name + " " + brand.slug + " " + brand.description).toLowerCase().includes(needle) ||
+      (productIndex.get(brand.id)?.terms.some((term) => term.includes(needle)) ?? false);
+    const matchesStatus =
+      statusFilter === "all" || (statusFilter === "active" ? brand.active : !brand.active);
+    const matchesHomepage =
+      homepageFilter === "all" ||
+      (homepageFilter === "featured" ? brand.featured : !brand.featured);
+    return matchesSearch && matchesStatus && matchesHomepage;
+  });
+
+  return next.sort((a, b) => {
+    if (sortMode === "name") return a.name.localeCompare(b.name);
+    if (sortMode === "products") {
+      return (productIndex.get(b.id)?.count ?? 0) - (productIndex.get(a.id)?.count ?? 0);
+    }
+    if (sortMode === "updated") {
+      return (
+        new Date(b.updatedAt || b.createdAt || 0).getTime() -
+        new Date(a.updatedAt || a.createdAt || 0).getTime()
+      );
+    }
+    return a.order - b.order;
+  });
+}

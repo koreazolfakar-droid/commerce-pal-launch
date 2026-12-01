@@ -7,6 +7,10 @@ The storefront and Dashboard run on Cloudflare Workers. Source and deployment ar
 
 See [hosting and rollback](docs/cloudflare-workers-migration.md) and [remaining registrar handover](docs/lovable-independence.md).
 
+## Repository organization
+
+See the [repository map and refactoring conventions](docs/repository-architecture.md) for source boundaries, tests, and incremental cleanup guidelines.
+
 ## Development
 
 Prefer working locally? You need Node.js 22+ and Bun — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
