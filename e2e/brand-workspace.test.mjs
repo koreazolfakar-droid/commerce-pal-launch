@@ -5,7 +5,7 @@ import ts from "typescript";
 
 const source = await readFile(new URL("../src/dashboard/lib/brandWorkspace.ts", import.meta.url), "utf8");
 const js = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext } }).outputText;
-const { parseBrandCsv, prepareBrandImport, csvCell, moveBrand, getBrandHealth, summarizeBrandInventoryCosts } = await import("data:text/javascript;base64," + Buffer.from(js).toString("base64"));
+const { parseBrandCsv, prepareBrandImport, csvCell, moveBrand, getBrandHealth, summarizeBrandInventoryCosts, buildBrandProductIndex, filterAndSortBrands } = await import("data:text/javascript;base64," + Buffer.from(js).toString("base64"));
 
 const apple = { id: "a", name: "Apple", slug: "apple", active: true, featured: true, order: 2, description: "Phones" };
 
@@ -62,4 +62,33 @@ test("relationship tools preserve existing collection memberships and use confir
   assert.match(data, /store_suppliers/);
   assert.match(page, /BrandRelationshipPanel key=\{selected.id\}/);
   assert.match(page, /Brand quick actions/);
+});
+
+test("brand product indexing supports case-insensitive product search and counts assigned products", () => {
+  const products = [
+    { brandId: "a", name: "iPhone", sku: "ABC", category: "Phones" },
+    { brandId: "a", name: "iPad", sku: "DEF", category: "Tablets" },
+    { brandId: "b", name: "Galaxy", sku: "XYZ", category: "Phones" },
+    { brandId: null, name: "Unknown", sku: "", category: "" },
+  ];
+  const index = buildBrandProductIndex(products);
+  assert.equal(index.size, 2);
+  assert.deepEqual(index.get("a"), { count: 2, terms: ["iphone abc phones", "ipad def tablets"] });
+  const samsung = { ...apple, id: "b", name: "Samsung", slug: "samsung", description: "", active: false, featured: false, order: 1 };
+  const brands = [apple, samsung];
+  const filter = (query, status = "all", homepage = "all", sort = "order") =>
+    filterAndSortBrands(brands, index, query, status, homepage, sort).map((brand) => brand.id);
+  assert.deepEqual(filter("  dEf "), ["a"]);
+  assert.deepEqual(filter("GALAXY"), ["b"]);
+  assert.deepEqual(filter("samsung"), ["b"]);
+  assert.deepEqual(filter("phones", "active", "featured"), ["a"]);
+  assert.deepEqual(filter("", "inactive", "not-featured"), ["b"]);
+  assert.deepEqual(filter("missing"), []);
+  assert.deepEqual(filter(""), ["b", "a"]);
+  assert.deepEqual(filter("", "all", "all", "products"), ["a", "b"]);
+  assert.deepEqual(filter("", "all", "all", "name"), ["a", "b"]);
+  assert.deepEqual(brands.map((brand) => brand.id), ["a", "b"]);
+  const dated = [{ ...apple, createdAt: "2026-01-01" }, { ...samsung, updatedAt: "2026-02-01" }];
+  assert.deepEqual(filterAndSortBrands(dated, index, "", "all", "all", "updated").map((brand) => brand.id), ["b", "a"]);
+  assert.deepEqual(filterAndSortBrands([], index, "", "all", "all", "order"), []);
 });

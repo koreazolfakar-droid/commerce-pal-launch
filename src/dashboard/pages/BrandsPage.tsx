@@ -48,7 +48,7 @@ import {
   type CatalogBrand,
 } from "@/dashboard/data/brands";
 import type { DashboardProduct } from "@/dashboard/data/catalog";
-import { moveBrand } from "@/dashboard/lib/brandWorkspace";
+import { buildBrandProductIndex, filterAndSortBrands, moveBrand } from "@/dashboard/lib/brandWorkspace";
 
 type EditState = {
   mode: "create" | "edit";
@@ -207,47 +207,12 @@ export default function BrandsPage() {
     [products, brands],
   );
 
-  const productIndex = useMemo(() => {
-    const index = new Map<string, { count: number; terms: string[] }>();
-    for (const product of products) {
-      if (!product.brandId) continue;
-      const entry = index.get(product.brandId) ?? { count: 0, terms: [] };
-      entry.count += 1;
-      entry.terms.push([product.name, product.sku, product.category].filter(Boolean).join(" ").toLowerCase());
-      index.set(product.brandId, entry);
-    }
-    return index;
-  }, [products]);
+  const productIndex = useMemo(() => buildBrandProductIndex(products), [products]);
 
-  const filteredBrands = useMemo(() => {
-    const needle = query.trim().toLowerCase();
-    const next = brands.filter((brand) => {
-      const matchesSearch =
-        !needle ||
-        (brand.name + " " + brand.slug + " " + brand.description).toLowerCase().includes(needle) ||
-        (productIndex.get(brand.id)?.terms.some((term) => term.includes(needle)) ?? false);
-      const matchesStatus =
-        statusFilter === "all" || (statusFilter === "active" ? brand.active : !brand.active);
-      const matchesHomepage =
-        homepageFilter === "all" ||
-        (homepageFilter === "featured" ? brand.featured : !brand.featured);
-      return matchesSearch && matchesStatus && matchesHomepage;
-    });
-
-    return [...next].sort((a, b) => {
-      if (sortMode === "name") return a.name.localeCompare(b.name);
-      if (sortMode === "products") {
-        return (productIndex.get(b.id)?.count ?? 0) - (productIndex.get(a.id)?.count ?? 0);
-      }
-      if (sortMode === "updated") {
-        return (
-          new Date(b.updatedAt || b.createdAt || 0).getTime() -
-          new Date(a.updatedAt || a.createdAt || 0).getTime()
-        );
-      }
-      return a.order - b.order;
-    });
-  }, [brands, productIndex, query, statusFilter, homepageFilter, sortMode]);
+  const filteredBrands = useMemo(
+    () => filterAndSortBrands(brands, productIndex, query, statusFilter, homepageFilter, sortMode),
+    [brands, productIndex, query, statusFilter, homepageFilter, sortMode],
+  );
 
   const listBrands = reorderMode ? reorderDraft : filteredBrands;
   const selected = listBrands.find((brand) => brand.id === selectedId) ?? listBrands[0];
