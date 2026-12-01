@@ -1975,7 +1975,8 @@ export default function ProductFormPage({ id }: { id?: string }) {
           </OptionalPanel>
 
           <ProductSeoPanel
-            id={id}
+            id="product-seo"
+            defaultOpen={Boolean(id)}
             ar={ar}
             form={form}
             update={update}

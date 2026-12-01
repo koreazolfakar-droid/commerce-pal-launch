@@ -7,10 +7,11 @@ import { SITE_URL } from "@/lib/storeConfig";
 import { productFormExample } from "@/lib/productFormExamples";
 
 export function ProductSeoPanel({
-  id, ar, form, update, productSlug, setProductSlug, canonicalUrl, setCanonicalUrl,
+  id, defaultOpen, ar, form, update, productSlug, setProductSlug, canonicalUrl, setCanonicalUrl,
   catalogDetails, setCatalogDetails, existing, pendingImages,
 }: {
-  id?: string;
+  id: string;
+  defaultOpen: boolean;
   ar: boolean;
   form: { title: string; description: string; seoTitle: string; seoDescription: string; imageUrl: string };
   update: (key: "seoTitle" | "seoDescription", value: string) => void;
@@ -26,10 +27,10 @@ export function ProductSeoPanel({
   const { t } = useLanguage();
   return (
     <OptionalPanel
-      id="product-seo"
+      id={id}
       title={ar ? "SEO وظهور المنتج" : "SEO & Visibility"}
       subtitle={t("Product search metadata")}
-      defaultOpen={Boolean(id)}
+      defaultOpen={defaultOpen}
     >
       <div className="space-y-4 p-5">
         <Field
