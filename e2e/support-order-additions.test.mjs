@@ -98,3 +98,9 @@ test("confirmed unpaid amendments reserve only added units after consent and app
  assert.match(sql,/update private.support_order_additions set status='approved'/);
  assert.ok(sql.indexOf("return jsonb_build_object('id',p_id,'status','pending')")<sql.indexOf("stock_quantity=stock_quantity-p_quantity"));
 });
+
+test("decision updates order profile cache and hides confirmations resolved by another agent",async()=>{
+  const ui=await read("src/components/support/SupportOrderAddition.tsx");
+  assert.match(ui,/pending\.some\(row => row\.id === confirm\.id\) \? confirm : null/);
+  assert.match(ui,/setQueriesData<SupportOrderAddition\[\]>\(\{queryKey:\["support-additions-by-order",viewerId,customerId\]\},rows=>rows\?\.map\(row=>row\.id===result\.id/);
+});
