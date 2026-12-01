@@ -2394,21 +2394,43 @@
     top: var(--support-viewport-top, 0px);
     height: var(--support-viewport-height, 100dvh);
     min-height: 0;
-    overflow: hidden;
+    max-height: var(--support-viewport-height, 100dvh);
+    /* Unlike hidden, clip does not let the browser scroll this shell
+       behind the keyboard when focusing a descendant. */
+    overflow: clip;
   }
   .dashboard-theme-scope[data-messages-route="true"] .dashboard-desktop-content {
     height: 100%;
     min-height: 0;
-    overflow: hidden;
+    overflow: clip;
   }
   .dashboard-theme-scope[data-messages-route="true"] .dashboard-main {
     min-height: 0;
     height: 0;
     flex: 1 1 0%;
+    overflow: clip;
   }
   .dashboard-theme-scope[data-messages-route="true"] [data-support-chat-open] {
     min-height: 0;
-    height: 100%;
+    height: 0;
+    flex: 1 1 0%;
+    overflow: clip;
+  }
+  .dashboard-theme-scope[data-messages-route="true"] [data-support-chat-open] > .grid,
+  .dashboard-theme-scope[data-messages-route="true"] [data-support-chat-open] > .grid > section {
+    overflow: clip;
+  }
+  .dashboard-theme-scope[data-messages-route="true"] [data-support-staff-thread="true"] {
+    overflow: clip;
+  }
+  .dashboard-theme-scope[data-messages-route="true"] [data-support-staff-thread="true"] > form {
+    /* Keep the send row and reply preview reachable even in a short viewport. */
+    max-height: max(55%, 10rem);
+    padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+  }
+  .dashboard-theme-scope[data-messages-route="true"] [data-support-staff-thread="true"] .support-transcript {
+    min-height: 0;
+    overflow-y: auto;
   }
   .dashboard-theme-scope[data-messages-route="true"] [data-testid="support-chat-header"] {
     position: relative;
@@ -2416,9 +2438,21 @@
     z-index: 2;
     background: var(--color-card);
   }
-  .dashboard-theme-scope[data-messages-route="true"] [data-testid="support-message-input"]:focus-visible {
+  .dashboard-theme-scope[data-messages-route="true"] .support-composer-row:has([data-testid="support-message-input"]:focus-visible) {
     outline: 2px solid var(--color-primary);
-    outline-offset: 0;
+    outline-offset: -2px;
+  }
+  .dashboard-theme-scope[data-messages-route="true"] [data-testid="support-message-input"]:focus-visible {
+    outline: none;
+    box-shadow: none;
+  }
+}
+@media (max-width: 767px) {
+  /* A translated off-screen drawer still paints its shadow into the chat. */
+  .dashboard-theme-scope[data-messages-route="true"]:not([data-mobile-menu-open="true"]) .dashboard-sidebar.sidebar-polished {
+    visibility: hidden;
+    pointer-events: none;
+    box-shadow: none;
   }
 }
 
