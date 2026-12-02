@@ -113,6 +113,7 @@ class ComposeStoreHomeActivity : ComponentActivity() {
                     val state by model.state.collectAsStateWithLifecycle()
                     StorefrontHome(state, model.repository, arabic, dark, cartCount,
                         openCart = { startActivity(Intent(this, AndroidCartActivity::class.java)) },
+                        openAccount = { startActivity(Intent(this, AndroidAccountActivity::class.java)) },
                         onTheme = {
                             darkOverride = if (dark) "light" else "dark"
                             preference.edit { putString("theme", darkOverride) }
@@ -137,7 +138,7 @@ class ComposeStoreHomeActivity : ComponentActivity() {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun StorefrontHome(state: HomeUiState, repository: HomeRepository, arabic: Boolean, dark: Boolean,
-    cartCount: Int, openCart: () -> Unit, onTheme: () -> Unit, onLocale: () -> Unit, onRefresh: () -> Unit, onBrowse: (String, String, String) -> Unit,
+    cartCount: Int, openCart: () -> Unit, openAccount: () -> Unit, onTheme: () -> Unit, onLocale: () -> Unit, onRefresh: () -> Unit, onBrowse: (String, String, String) -> Unit,
     onWeb: (String) -> Unit) {
     fun l(en: String, ar: String) = if (arabic) ar else en
     var menu by rememberSaveable { mutableStateOf(false) }
@@ -174,7 +175,7 @@ internal fun StorefrontHome(state: HomeUiState, repository: HomeRepository, arab
         contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
         topBar = {
             StoreHeader(brand = chrome.storeName, arabic = arabic, dark = dark, onTheme = onTheme,
-                onAccount = { onWeb("/my-orders") }, onSearch = { onBrowse("search", "", "") },
+                onAccount = openAccount, onSearch = { onBrowse("search", "", "") },
                 onLocale = onLocale, onBrowse = { onBrowse("shop", "", "") },
                 onWishlist = { onWeb("/wishlist") }, onCompare = { onWeb("/compare") },
                 onSupport = { onWeb("/help") }, menuOpen = menu, onMenu = { menu = it })

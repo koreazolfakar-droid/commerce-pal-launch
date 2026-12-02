@@ -37,7 +37,9 @@ const forbidText = (source, needle, message) => {
 };
 
 const permissions = [
-  ...manifest.matchAll(/<uses-permission\s+android:name="([^"]+)"/g),
+  ...manifest
+    .replace(/<uses-permission android:name="android\.permission\.(?:USE_BIOMETRIC|USE_FINGERPRINT)" tools:node="remove" \/>/g, "")
+    .matchAll(/<uses-permission\s+android:name="([^"]+)"/g),
 ].map((match) => match[1]);
 
 const allowedPermissions = new Set([
@@ -198,6 +200,7 @@ requireText(manifest, 'android:name=".NativeStoreActivity"\n            android:
 requireText(manifest, 'android:name=".ComposeStoreHomeActivity"\n            android:exported="false"', "Compose Home must remain non-exported.");
 requireText(manifest, 'android:name=".AndroidProductActivity"\n            android:exported="false"', "Native product details must remain non-exported.");
 requireText(manifest, 'android:name=".AndroidCartActivity"\n            android:exported="false"', "Native cart must remain non-exported.");
+requireText(manifest, 'android:name=".AndroidAccountActivity"\n            android:exported="false"', "Native account must remain non-exported.");
 forbidText(manifest, "WebViewFallbackActivity", "Embedded WebView fallback is forbidden.");
 for (const [variantName, variantManifest] of [
   ["debug", debugManifest],
@@ -280,7 +283,7 @@ forbidText(gradle, "manifestPlaceholders", "App Link verification must not rely 
 requireText(gradle, "compileSdk 36", "compileSdk must remain 36.");
 requireText(gradle, "targetSdk 36", "targetSdk must remain 36.");
 requireText(gradle, "minSdk 24", "minSdk must remain 24.");
-requireText(gradle, 'versionName "1.1.4"', "Expected Android versionName 1.1.4.");
+requireText(gradle, 'versionName "1.1.5"', "Expected Android versionName 1.1.5.");
 requireText(
   gradle,
   'com.google.androidbrowserhelper:androidbrowserhelper:2.7.3',
