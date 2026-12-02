@@ -70,6 +70,8 @@ must be persistent and must never reuse a disposable debug signing key.
 
 ## Validation
 
+Run `bash scripts/android-local-debug-build.sh` with Java 17+, Gradle 9.6.0+ and Android SDK Platform 36/Build Tools 36.0.0. For an Android emulator you have already booted, run `bash .github/scripts/android-emulator-smoke-test.sh`. The Android CI job is distinct from Storefront CI, and its artifacts do not imply that real account or checkout flows were exercised.
+
 A green Android pipeline must include all of the following:
 
 1. source security gate

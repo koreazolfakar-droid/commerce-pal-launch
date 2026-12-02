@@ -121,7 +121,7 @@ requireText(
 );
 requireText(
   strings,
-  '<string name="fallback_strategy">customtabs</string>',
+  '<string name="fallback_strategy" translatable="false">customtabs</string>',
   "Fallback must remain Custom Tabs, never an embedded WebView.",
 );
 requireText(
@@ -209,7 +209,7 @@ requireText(releaseManifest, 'android:autoVerify="true"', "Release builds must v
 
 requireText(
   strings,
-  '<string name="launch_url">https://www.spacecallapp.store/?source=android-app</string>',
+  '<string name="launch_url" translatable="false">https://www.spacecallapp.store/?source=android-app</string>',
   "Launch URL must stay on the canonical HTTPS origin.",
 );
 requireText(
@@ -223,9 +223,10 @@ requireText(launcher, "protected Uri getUrlForIntent(Intent intent)", "Raw VIEW 
 requireText(urlPolicy, 'CANONICAL_HOST = "www.spacecallapp.store"', "URL policy canonical host guard is missing.");
 requireText(urlPolicy, 'ALTERNATE_HOST = "spacecallapp.store"', "URL policy alternate host normalization is missing.");
 requireText(urlPolicy, '"https".equals(normalizedScheme) && !"http".equals(normalizedScheme)', "URL policy must reject non-web schemes.");
-requireText(urlPolicy, '"https",', "URL policy must force accepted links to HTTPS.");
+requireText(urlPolicy, 'new StringBuilder("https://")', "URL policy must force accepted links to HTTPS.");
 forbidText(urlPolicy, ".isBlank()", "URL policy must not use APIs unavailable on minSdk 24.");
-requireText(urlPolicy, "null,\n                    CANONICAL_HOST,\n                    -1,", "URL policy must strip user-info and explicit ports.");
+requireText(urlPolicy, ".append(CANONICAL_HOST)", "URL policy must rebuild the trusted authority without user-info or ports.");
+requireText(urlPolicy, "new URI(canonical.toString()).toASCIIString()", "URL policy must preserve raw percent-encoded components.");
 requireText(launcher, "openSafeBrowserFallback()", "Crash-safe browser fallback is missing.");
 requireText(
   launcher,
@@ -262,6 +263,9 @@ for (const requiredTestCase of [
   "nonWebSchemeIsRejected",
   "explicitPortIsRemoved",
   "malformedUrlIsRejected",
+  "encodedPathQueryAndFragmentArePreserved",
+  "encodedSeparatorsStayEncoded",
+  "credentialsAndPortAreRemoved",
 ]) {
   requireText(urlPolicyTest, requiredTestCase, `Missing Android URL policy regression test: ${requiredTestCase}`);
 }
@@ -272,7 +276,7 @@ forbidText(gradle, "manifestPlaceholders", "App Link verification must not rely 
 requireText(gradle, "compileSdk 36", "compileSdk must remain 36.");
 requireText(gradle, "targetSdk 36", "targetSdk must remain 36.");
 requireText(gradle, "minSdk 24", "minSdk must remain 24.");
-requireText(gradle, 'versionName "1.0.2"', "Expected Android versionName 1.0.2.");
+requireText(gradle, 'versionName "1.0.3"', "Expected Android versionName 1.0.3.");
 requireText(
   gradle,
   'com.google.androidbrowserhelper:androidbrowserhelper:2.7.3',
