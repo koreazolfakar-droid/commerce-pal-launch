@@ -3,6 +3,7 @@ package store.spacecallapp.app
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -53,6 +54,8 @@ class AndroidCartActivity : ComponentActivity() {
             }
             var lines by remember { mutableStateOf(store.read()) }
             var refresh by rememberSaveable { mutableIntStateOf(0) }
+            var checkout by rememberSaveable { mutableStateOf(false) }
+            BackHandler(checkout) { checkout = false }
             LifecycleResumeEffect(Unit) {
                 lines = store.read()
                 refresh++
@@ -75,7 +78,13 @@ class AndroidCartActivity : ComponentActivity() {
             }
             CompositionLocalProvider(LocalLayoutDirection provides if (arabic) LayoutDirection.Rtl else LayoutDirection.Ltr) {
                 SpaceCallTheme(arabic, dark) {
-                    CartContent(lines, lookups, images, arabic, { finish() }, { refresh++ },
+                    val subtotal = checkedCartSubtotal(lines, lookups)
+                    val retry = { refresh++; Unit }
+                    if (checkout && lines.isNotEmpty()) {
+                        CheckoutPreviewScreen(subtotal, lines.sumOf { it.quantity }, catalog, arabic,
+                            { checkout = false }, retry)
+                    } else CartContent(lines, lookups, subtotal, images, arabic, { finish() }, retry,
+                        { checkout = true },
                         { id, quantity, max -> lines = store.change(id, quantity, max) },
                         { handle -> startActivity(Intent(this, AndroidProductActivity::class.java)
                             .putExtra("productHandle", handle)) })
@@ -85,18 +94,21 @@ class AndroidCartActivity : ComponentActivity() {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun CartContent(lines: List<CartLine>, lookups: Map<String, CartLookup>?,
-    images: HomeRepository, ar: Boolean, back: () -> Unit, retry: () -> Unit,
-    change: (String, Int, Int) -> Unit, open: (String) -> Unit) {
-    fun l(en: String, arabic: String) = if (ar) arabic else en
+private fun checkedCartSubtotal(lines: List<CartLine>, lookups: Map<String, CartLookup>?): CartSubtotal? {
     val totals = lines.mapNotNull { line ->
         val detail = (lookups?.get(line.handle) as? CartLookup.Ready)?.detail ?: return@mapNotNull null
-        val variant = detail.variants.firstOrNull { it.id == line.variantId } ?: return@mapNotNull null
+        val variant = detail.variants.firstOrNull { it.id == line.variantId && it.available } ?: return@mapNotNull null
         CartAmount(variant.price, detail.product.currency, line.quantity, variant.maxQuantity)
     }
-    val subtotal = if (totals.size == lines.size) CartRules.subtotal(totals) else null
+    return if (totals.size == lines.size) CartRules.subtotal(totals) else null
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CartContent(lines: List<CartLine>, lookups: Map<String, CartLookup>?, subtotal: CartSubtotal?,
+    images: HomeRepository, ar: Boolean, back: () -> Unit, retry: () -> Unit, checkout: () -> Unit,
+    change: (String, Int, Int) -> Unit, open: (String) -> Unit) {
+    fun l(en: String, arabic: String) = if (ar) arabic else en
     Scaffold(containerColor = MaterialTheme.colorScheme.background, topBar = {
         TopAppBar(title = { Text(l("Shopping bag", "سلة التسوق"), fontWeight = FontWeight.Bold) },
             navigationIcon = { TextButton(onClick = back) { Text(l("Back", "رجوع")) } })
@@ -166,7 +178,9 @@ private fun CartContent(lines: List<CartLine>, lookups: Map<String, CartLookup>?
                             Text(l("Items subtotal", "مجموع المنتجات"))
                             Text(productMoney(subtotal.amount, subtotal.currency, ar), fontWeight = FontWeight.Bold)
                         }
-                        Text(l("Checkout is not enabled in this preview.", "الدفع غير متاح بهالنسخة التجريبية."))
+                        Button(onClick = checkout, enabled = subtotal != null, modifier = Modifier.fillMaxWidth()) {
+                            Text(l("Continue to checkout", "المتابعة لإتمام الطلب"))
+                        }
                     }
                 }
             }
