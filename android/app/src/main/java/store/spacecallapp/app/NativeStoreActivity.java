@@ -62,7 +62,7 @@ public final class NativeStoreActivity extends ComponentActivity {
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
-        arabic = getPreferences(MODE_PRIVATE).getBoolean("arabic",
+        arabic = getSharedPreferences("space-call-language", MODE_PRIVATE).getBoolean("arabic",
                 "ar".equals(getResources().getConfiguration().getLocales().get(0).getLanguage()));
         if (state != null) {
             screen = state.getString("screen", HOME);
@@ -70,8 +70,19 @@ public final class NativeStoreActivity extends ComponentActivity {
             query = state.getString("query", "");
             category = state.getString("category", "");
             detailHandle = state.getString("detailHandle", "");
-        } else if (getIntent().getBooleanExtra("showShop", false)) {
-            screen = SHOP;
+        } else {
+            String mode = getIntent().getStringExtra("nativeMode");
+            String value = getIntent().getStringExtra("nativeQuery");
+            if ("shop".equals(mode) || "category".equals(mode)) {
+                screen = SHOP;
+                category = value == null ? "" : value;
+            } else if ("search".equals(mode)) {
+                screen = SEARCH;
+                query = value == null ? "" : value;
+            } else if ("product".equals(mode) && NativeProduct.safeHandle(value)) {
+                screen = DETAIL;
+                detailHandle = value;
+            }
         }
         boolean dark = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
                 == Configuration.UI_MODE_NIGHT_YES;
@@ -108,9 +119,13 @@ public final class NativeStoreActivity extends ComponentActivity {
 
     private void back() {
         if (DETAIL.equals(screen)) {
+            if (HOME.equals(previous) && getIntent().hasExtra("nativeMode")) {
+                finish();
+                return;
+            }
             screen = previous;
             render();
-        } else if (!HOME.equals(screen)) {
+        } else if (!HOME.equals(screen) && !getIntent().hasExtra("nativeMode")) {
             navigate(HOME);
         } else {
             finish();
@@ -121,6 +136,10 @@ public final class NativeStoreActivity extends ComponentActivity {
     private int dp(float value) { return Math.round(value * getResources().getDisplayMetrics().density); }
 
     private void navigate(String to) {
+        if (HOME.equals(to) && getIntent().hasExtra("nativeMode")) {
+            finish();
+            return;
+        }
         if (search != null) getSystemService(InputMethodManager.class)
                 .hideSoftInputFromWindow(search.getWindowToken(), 0);
         if (!screen.equals(to)) {
@@ -165,7 +184,7 @@ public final class NativeStoreActivity extends ComponentActivity {
         header.addView(name, new LinearLayout.LayoutParams(0, dp(46), 1));
         header.addView(button(l("العربية", "English"), false, () -> {
             arabic = !arabic;
-            getPreferences(MODE_PRIVATE).edit().putBoolean("arabic", arabic).apply();
+            getSharedPreferences("space-call-language", MODE_PRIVATE).edit().putBoolean("arabic", arabic).apply();
             render();
         }));
         Button menu = button("☰", false, () -> {});
@@ -466,6 +485,10 @@ public final class NativeStoreActivity extends ComponentActivity {
             body.addView(results);
             if (loading || failed || hasMore) addLoadState();
             if (hasMore && !loading && !failed && nextOffset > 0) fetchPage();
+            if (!hasMore && !loading && !failed) {
+                results.addView(label(l("This product is no longer available.",
+                        "هيدا المنتج ما بقى متوفّر."), 16, muted, false));
+            }
             return;
         }
         if (photoIndex >= item.photos.size()) photoIndex = 0;
@@ -489,6 +512,11 @@ public final class NativeStoreActivity extends ComponentActivity {
                 14, muted, false));
         body.addView(button(l("Open product on Space Call", "افتح المنتج على Space Call"), true,
                 () -> web("/product/" + item.handle)));
+        body.addView(button(l("Share product", "شارك المنتج"), false, () -> {
+            Intent send = new Intent(Intent.ACTION_SEND)
+                    .setType("text/plain").putExtra(Intent.EXTRA_TEXT, ORIGIN + "/product/" + item.handle);
+            startActivity(Intent.createChooser(send, l("Share product", "شارك المنتج")));
+        }));
         String description = item.displayDescription(arabic);
         if (!description.isEmpty()) {
             title(body, l("Product details", "تفاصيل المنتج"));

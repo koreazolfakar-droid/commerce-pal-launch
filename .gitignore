@@ -50,3 +50,4 @@ test-results/
 /android/.gradle/
 /android/build/
 /android/app/build/
+/android/.kotlin/

@@ -34,7 +34,7 @@ public final class SpaceCallLauncherActivity extends LauncherActivity {
         Intent incoming = getIntent();
         if (incoming != null && incoming.getData() == null
                 && Intent.ACTION_MAIN.equals(incoming.getAction())) {
-            startActivity(new Intent(this, NativeStoreActivity.class));
+            startActivity(new Intent(this, ComposeStoreHomeActivity.class));
             finish();
             return;
         }
