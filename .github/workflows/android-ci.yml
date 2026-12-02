@@ -67,6 +67,13 @@ jobs:
       - name: Build and validate debug APK
         run: bash scripts/android-local-debug-build.sh
 
+      - name: Enable KVM for the runner user
+        shell: bash
+        run: |
+          test -c /dev/kvm
+          sudo chown "$(id -un)" /dev/kvm
+          test -r /dev/kvm && test -w /dev/kvm
+
       - name: Emulator cold-launch smoke test
         uses: reactivecircus/android-emulator-runner@v2
         with:
