@@ -1,0 +1,158 @@
+package store.spacecallapp.app;
+
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.net.Uri;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.math.BigDecimal;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+
+import javax.net.ssl.HttpsURLConnection;
+
+/** Only requests storefront-safe fields with the existing public catalogue role. */
+final class NativeCatalog {
+    static final String HOST = "rtwyankpxtffqqrasyzw.supabase.co";
+    private static final String ORIGIN = "https://" + HOST;
+    // Same public, RLS-limited key shipped in the web storefront. No user or service credential.
+    private static final String PUBLISHABLE_KEY = "sb_publishable_iJlqEj16CQ7YKOqAjYWaGQ_LiszVYE0";
+    static final String HERO = ORIGIN + "/storage/v1/object/public/cms-media/hero/current-mobile";
+    static final int PAGE_SIZE = 72;
+
+    private static final String FIELDS =
+            "id,handle,title,title_ar,description,description_ar,product_type,currency,base_price,"
+            + "compare_at_price,stock_quantity,track_inventory,allow_backorder,best_seller,created_at,"
+            + "brand:cms_brands!store_products_brand_id_fkey(name),"
+            + "images:store_product_images(url,thumbnail_url,is_primary,sort_order),"
+            + "variants:store_product_variants(price,is_active,stock_quantity,track_inventory,allow_backorder)";
+
+    static final class Page {
+        final List<NativeProduct> items;
+        final boolean hasMore;
+        Page(List<NativeProduct> items, boolean hasMore) { this.items = items; this.hasMore = hasMore; }
+    }
+
+    Page list(int offset) throws Exception {
+        Uri url = Uri.parse(ORIGIN + "/rest/v1/store_products").buildUpon()
+                .appendQueryParameter("select", FIELDS)
+                .appendQueryParameter("status", "eq.active")
+                .appendQueryParameter("variants.is_active", "eq.true")
+                .appendQueryParameter("images.order", "is_primary.desc,sort_order.asc")
+                .appendQueryParameter("order", "sort_order.asc,created_at.desc,id.asc")
+                .appendQueryParameter("limit", Integer.toString(PAGE_SIZE))
+                .appendQueryParameter("offset", Integer.toString(offset)).build();
+        byte[] data = fetch(url.toString(), "application/json", PUBLISHABLE_KEY, 3_000_000);
+        JSONArray rows = new JSONArray(new String(data, StandardCharsets.UTF_8));
+        List<NativeProduct> products = new ArrayList<>();
+        for (int i = 0; i < rows.length(); i++) {
+            NativeProduct product = parse(rows.getJSONObject(i));
+            if (product != null) products.add(product);
+        }
+        return new Page(products, rows.length() == PAGE_SIZE);
+    }
+
+    private static String text(JSONObject row, String key) {
+        return row == null || row.isNull(key) ? "" : row.optString(key, "").trim();
+    }
+
+    private static BigDecimal money(JSONObject row, String key) {
+        try {
+            BigDecimal answer = new BigDecimal(text(row, key));
+            return answer.signum() < 0 || answer.precision() > 16 || Math.abs((long) answer.scale()) > 6
+                    ? null : answer;
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    private static boolean salable(JSONObject row) {
+        return !row.optBoolean("track_inventory", true)
+                || row.optBoolean("allow_backorder", false) || row.optInt("stock_quantity") > 0;
+    }
+
+    private static NativeProduct parse(JSONObject row) {
+        String handle = text(row, "handle");
+        String title = text(row, "title");
+        if (!NativeProduct.safeHandle(handle) || title.isEmpty()) return null;
+        List<BigDecimal> prices = new ArrayList<>();
+        boolean anyVariantAvailable = false;
+        boolean hasVariant = false;
+        JSONArray variants = row.optJSONArray("variants");
+        for (int i = 0; variants != null && i < variants.length(); i++) {
+            JSONObject item = variants.optJSONObject(i);
+            if (item == null || !item.optBoolean("is_active")) continue;
+            hasVariant = true;
+            anyVariantAvailable |= salable(item);
+            prices.add(money(item, "price"));
+        }
+        List<String> photos = new ArrayList<>();
+        JSONArray images = row.optJSONArray("images");
+        for (int i = 0; images != null && i < images.length() && photos.size() < 8; i++) {
+            JSONObject image = images.optJSONObject(i);
+            String url = text(image, "thumbnail_url");
+            if (!allowedPhoto(url)) url = text(image, "url");
+            if (allowedPhoto(url) && !photos.contains(url)) photos.add(url);
+        }
+        return new NativeProduct(handle, title, text(row, "title_ar"), text(row, "description"),
+                text(row, "description_ar"), text(row, "product_type"), text(row.optJSONObject("brand"), "name"),
+                text(row, "currency"), NativeProduct.minimumPrice(money(row, "base_price"), prices),
+                money(row, "compare_at_price"), text(row, "created_at"),
+                hasVariant ? anyVariantAvailable : salable(row), row.optBoolean("best_seller"), photos);
+    }
+
+    private static boolean allowedPhoto(String raw) {
+        Uri uri = Uri.parse(raw);
+        String host = uri.getHost();
+        String path = uri.getPath();
+        if (!"https".equals(uri.getScheme()) || uri.getUserInfo() != null || uri.getPort() != -1 || path == null) return false;
+        if (HOST.equals(host)) return path.startsWith("/storage/v1/object/public/")
+                || path.startsWith("/storage/v1/render/image/public/");
+        return "cdn.shopify.com".equals(host) || "www.spacecallapp.store".equals(host);
+    }
+
+    Bitmap image(String url) throws IOException {
+        if (!allowedPhoto(url)) return null;
+        byte[] bytes = fetch(url, "image/*", null, 6_000_000);
+        BitmapFactory.Options options = new BitmapFactory.Options();
+        options.inJustDecodeBounds = true;
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.length, options);
+        if (options.outWidth <= 0 || options.outHeight <= 0
+                || options.outWidth > 12000 || options.outHeight > 12000) return null;
+        options.inSampleSize = 1;
+        while (Math.max(options.outWidth, options.outHeight) / options.inSampleSize > 1100) options.inSampleSize *= 2;
+        options.inJustDecodeBounds = false;
+        return BitmapFactory.decodeByteArray(bytes, 0, bytes.length, options);
+    }
+
+    private static byte[] fetch(String url, String accept, String key, int limit) throws IOException {
+        HttpsURLConnection connection = (HttpsURLConnection) new URL(url).openConnection();
+        connection.setConnectTimeout(8000);
+        connection.setReadTimeout(10000);
+        connection.setInstanceFollowRedirects(false);
+        connection.setRequestProperty("Accept", accept);
+        if (key != null) connection.setRequestProperty("apikey", key);
+        try {
+            if (connection.getResponseCode() != 200) throw new IOException("Catalogue resource unavailable");
+            try (InputStream input = connection.getInputStream();
+                 ByteArrayOutputStream output = new ByteArrayOutputStream()) {
+                byte[] buffer = new byte[8192];
+                int len;
+                while ((len = input.read(buffer)) != -1) {
+                    if (output.size() + len > limit) throw new IOException("Resource exceeded its size limit");
+                    output.write(buffer, 0, len);
+                }
+                return output.toByteArray();
+            }
+        } finally {
+            connection.disconnect();
+        }
+    }
+}

@@ -121,7 +121,7 @@ requireText(
 );
 requireText(
   strings,
-  '<string name="fallback_strategy">customtabs</string>',
+  '<string name="fallback_strategy" translatable="false">customtabs</string>',
   "Fallback must remain Custom Tabs, never an embedded WebView.",
 );
 requireText(
@@ -194,6 +194,7 @@ requireText(
   'android:exported="false"\n            android:grantUriPermissions="true"',
   "FileProvider must remain non-exported.",
 );
+requireText(manifest, 'android:name=".NativeStoreActivity"\n            android:exported="false"', "The native storefront must remain non-exported.");
 forbidText(manifest, "WebViewFallbackActivity", "Embedded WebView fallback is forbidden.");
 for (const [variantName, variantManifest] of [
   ["debug", debugManifest],
@@ -209,7 +210,7 @@ requireText(releaseManifest, 'android:autoVerify="true"', "Release builds must v
 
 requireText(
   strings,
-  '<string name="launch_url">https://www.spacecallapp.store/?source=android-app</string>',
+  '<string name="launch_url" translatable="false">https://www.spacecallapp.store/?source=android-app</string>',
   "Launch URL must stay on the canonical HTTPS origin.",
 );
 requireText(
@@ -276,7 +277,7 @@ forbidText(gradle, "manifestPlaceholders", "App Link verification must not rely 
 requireText(gradle, "compileSdk 36", "compileSdk must remain 36.");
 requireText(gradle, "targetSdk 36", "targetSdk must remain 36.");
 requireText(gradle, "minSdk 24", "minSdk must remain 24.");
-requireText(gradle, 'versionName "1.0.3"', "Expected Android versionName 1.0.3.");
+requireText(gradle, 'versionName "1.1.0"', "Expected Android versionName 1.1.0.");
 requireText(
   gradle,
   'com.google.androidbrowserhelper:androidbrowserhelper:2.7.3',

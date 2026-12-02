@@ -12,4 +12,10 @@
         <item name="android:navigationBarColor">@color/navigation_bar_color</item>
         <item name="android:colorAccent">@color/brand_blue</item>
     </style>
+    <style name="Theme.SpaceCall.Native" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowBackground">#F9FBFC</item>
+        <item name="android:colorAccent">@color/brand_blue</item>
+    </style>
 </resources>

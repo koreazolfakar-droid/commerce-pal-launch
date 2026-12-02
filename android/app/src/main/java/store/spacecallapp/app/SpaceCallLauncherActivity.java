@@ -31,6 +31,13 @@ public final class SpaceCallLauncherActivity extends LauncherActivity {
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         SpaceCallShortcuts.schedule(this);
+        Intent incoming = getIntent();
+        if (incoming != null && incoming.getData() == null
+                && Intent.ACTION_MAIN.equals(incoming.getAction())) {
+            startActivity(new Intent(this, NativeStoreActivity.class));
+            finish();
+            return;
+        }
 
         try {
             launchTwa();

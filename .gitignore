@@ -45,3 +45,8 @@ dist-ssr
 # Browser test output
 playwright-report/
 test-results/
+
+# Android / Gradle local outputs
+/android/.gradle/
+/android/build/
+/android/app/build/
