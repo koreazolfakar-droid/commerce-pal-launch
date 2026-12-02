@@ -1,4 +1,4 @@
-import { buildSupplierStats, filterSuppliers, money } from "@/dashboard/lib/receivingWorkspace";
+import { buildSupplierStats, filterSuppliers } from "@/dashboard/lib/supplierWorkspace";
 import { useDashboardFormGuard } from "@/dashboard/hooks/useDashboardFormGuard";
 import DashboardLoadError from "@/dashboard/components/DashboardLoadError";
 import { useDashboardQueryState } from "@/dashboard/hooks/useDashboardQueryState";
@@ -49,6 +49,10 @@ const blankLocation: LocationDraft = {
   address: "",
   isActive: true,
 };
+
+function money(value: number) {
+  return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(value);
+}
 
 export default function SuppliersPage() {
   const { t, lang } = useLanguage();

@@ -1,4 +1,3 @@
-import { money } from "@/dashboard/lib/receivingWorkspace";
 import { dashboardListHref } from "@/dashboard/lib/listContext";
 import { useLanguage } from "@/dashboard/i18n";
 import {
@@ -39,6 +38,10 @@ type ReceivingLineDraft = {
   overageConfirmed: boolean;
   overageReason: string;
 };
+
+function money(value: number, currency = "USD") {
+  return new Intl.NumberFormat("en-US", { style: "currency", currency }).format(value);
+}
 
 function statusClass(status: string) {
   if (status === "approved") return "bg-emerald-50 text-emerald-700";

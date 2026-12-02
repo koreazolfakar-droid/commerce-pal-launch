@@ -3,12 +3,17 @@ import test from "node:test";
 import { readFile } from "node:fs/promises";
 import ts from "typescript";
 
-const source = await readFile(new URL("../src/dashboard/lib/receivingWorkspace.ts", import.meta.url), "utf8");
-const js = ts.transpileModule(source, {
-  compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext },
-}).outputText;
-const {filterPurchaseOrders, filterReceivings, buildSupplierStats, filterSuppliers, optionKeyForLine, previewPurchaseOrderTotal} =
-  await import("data:text/javascript;base64," + Buffer.from(js).toString("base64"));
+async function loadHelper(name) {
+  const source = await readFile(new URL(`../src/dashboard/lib/${name}.ts`, import.meta.url), "utf8");
+  const js = ts.transpileModule(source, {
+    compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext },
+  }).outputText;
+  return import("data:text/javascript;base64," + Buffer.from(js).toString("base64"));
+}
+
+const { filterPurchaseOrders, filterReceivings } = await loadHelper("receivingWorkspace");
+const { buildSupplierStats, filterSuppliers } = await loadHelper("supplierWorkspace");
+const { optionKeyForLine, previewPurchaseOrderTotal } = await loadHelper("purchaseOrderDraft");
 
 const at = (day, hour=12) => new Date(2026, 11, day, hour).toISOString();
 const now = () => new Date(2026, 11, 2, 12);

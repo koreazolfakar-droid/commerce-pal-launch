@@ -1,4 +1,4 @@
-import { money, optionKeyForLine, previewPurchaseOrderTotal } from "@/dashboard/lib/receivingWorkspace";
+import { optionKeyForLine, previewPurchaseOrderTotal } from "@/dashboard/lib/purchaseOrderDraft";
 import { dashboardListHref } from "@/dashboard/lib/listContext";
 import { useLanguage } from "@/dashboard/i18n";
 import { ArrowLeft, Loader2, Plus, Save, X } from "lucide-react";
@@ -26,6 +26,10 @@ function FieldLabel({ children }: { children: ReactNode }) {
       {children}
     </div>
   );
+}
+
+function money(value: number, currency = "USD") {
+  return new Intl.NumberFormat("en-US", { style: "currency", currency }).format(value);
 }
 
 export default function PurchaseOrderEditPage({ id }: { id: string }) {
