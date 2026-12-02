@@ -1,0 +1,296 @@
+package store.spacecallapp.app
+
+import android.content.Intent
+import android.content.SharedPreferences
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import androidx.core.content.edit
+import androidx.core.net.toUri
+import androidx.core.view.WindowCompat
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+import java.text.NumberFormat
+import java.util.Currency
+import java.util.Locale
+
+class ComposeStoreHomeActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        val model = ViewModelProvider(this, viewModelFactory {
+            initializer { StorefrontHomeModel(PublicHomeRepository()) }
+        })[StorefrontHomeModel::class.java]
+        val preference = getSharedPreferences("space-call-language", MODE_PRIVATE)
+        val initial = preference.getBoolean("arabic",
+            resources.configuration.locales[0].language == "ar")
+        setContent {
+            val deviceDark = isSystemInDarkTheme()
+            var darkOverride by rememberSaveable { mutableStateOf(preference.getString("theme", null)) }
+            val dark = darkOverride?.let { it == "dark" } ?: deviceDark
+            var arabic by rememberSaveable { mutableStateOf(initial) }
+            SideEffect {
+                WindowCompat.getInsetsController(window, window.decorView).apply {
+                    isAppearanceLightStatusBars = !dark
+                    isAppearanceLightNavigationBars = !dark
+                }
+            }
+            DisposableEffect(preference) {
+                val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+                    if (key == "arabic") arabic = preference.getBoolean("arabic", initial)
+                }
+                preference.registerOnSharedPreferenceChangeListener(listener)
+                onDispose { preference.unregisterOnSharedPreferenceChangeListener(listener) }
+            }
+            CompositionLocalProvider(LocalLayoutDirection provides if (arabic) LayoutDirection.Rtl else LayoutDirection.Ltr) {
+                SpaceCallTheme(arabic = arabic, dark = dark) {
+                    val state by model.state.collectAsStateWithLifecycle()
+                    StorefrontHome(state, model.repository, arabic, dark,
+                        onTheme = {
+                            darkOverride = if (dark) "light" else "dark"
+                            preference.edit { putString("theme", darkOverride) }
+                        }, onLocale = {
+                        arabic = !arabic
+                        preference.edit { putBoolean("arabic", arabic) }
+                    }, onRefresh = model::refresh, onBrowse = { mode, query, caption ->
+                        startActivity(Intent(this, NativeStoreActivity::class.java)
+                            .putExtra("nativeMode", mode).putExtra("nativeQuery", query).putExtra("nativeCaption", caption))
+                    }, onWeb = { path ->
+                        startActivity(Intent(this, SpaceCallLauncherActivity::class.java)
+                            .setAction(Intent.ACTION_VIEW).setData(("https://www.spacecallapp.store" + path).toUri()))
+                    })
+                }
+            }
+        }
+    }
+
+}
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun StorefrontHome(state: HomeUiState, repository: HomeRepository, arabic: Boolean, dark: Boolean,
+    onTheme: () -> Unit, onLocale: () -> Unit, onRefresh: () -> Unit, onBrowse: (String, String, String) -> Unit,
+    onWeb: (String) -> Unit) {
+    fun l(en: String, ar: String) = if (arabic) ar else en
+    var menu by rememberSaveable { mutableStateOf(false) }
+    var directories by rememberSaveable { mutableStateOf(false) }
+    val scroll = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    val chrome = state.chrome
+    fun title(key: String, fallback: String) = chrome.sections[key]?.title(arabic, fallback) ?: fallback
+    fun category(item: HomeCategory) = onBrowse("cmsCategory", item.id, item.title(arabic))
+    fun action(value: HomeAction) {
+        if (value.mode == "categorySlug") chrome.categories?.firstOrNull { it.slug == value.value }?.let(::category)
+        else onBrowse(value.mode, value.value, "")
+    }
+    if (directories) {
+        ModalBottomSheet(onDismissRequest = { directories = false }) {
+            val directory by produceState<List<HomeCategory>?>(null, repository) {
+                value = repository.categories() ?: chrome.categories.orEmpty()
+            }
+            Text(l("Categories", "الفئات"), Modifier.padding(horizontal = 20.dp),
+                style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            if (directory == null) {
+                Text(l("Loading categories…", "عم نحمّل الفئات…"), Modifier.padding(20.dp))
+            } else LazyColumn(Modifier.height(360.dp), contentPadding = PaddingValues(horizontal = 12.dp)) {
+                items(directory.orEmpty(), key = { it.id }) { item ->
+                    TextButton(onClick = { directories = false; category(item) }, Modifier.fillMaxWidth()) {
+                        Text(item.title(arabic), Modifier.fillMaxWidth())
+                    }
+                }
+            }
+        }
+    }
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
+        topBar = {
+            StoreHeader(brand = chrome.storeName, arabic = arabic, dark = dark, onTheme = onTheme,
+                onAccount = { onWeb("/my-orders") }, onSearch = { onBrowse("search", "", "") },
+                onLocale = onLocale, onBrowse = { onBrowse("shop", "", "") },
+                onWishlist = { onWeb("/wishlist") }, onCompare = { onWeb("/compare") },
+                onSupport = { onWeb("/help") }, menuOpen = menu, onMenu = { menu = it })
+        },
+        bottomBar = {
+            StoreBottomNav(arabic, { scope.launch { scroll.scrollToItem(0) } },
+                { onBrowse("search", "", "") }, { onWeb("/cart") }, { onWeb("/my-orders") })
+        }
+    ) { padding ->
+        PullToRefreshBox(isRefreshing = state.refreshing, onRefresh = onRefresh,
+            modifier = Modifier.padding(padding).fillMaxSize()) {
+            LazyColumn(state = scroll, contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(28.dp)) {
+                for (key in chrome.orderedSections()) {
+                    when (key) {
+                        "hero" -> item(key = "hero") { CampaignRail(chrome.campaigns, repository, arabic, ::action) }
+                        "categories" -> {
+                            val managed = chrome.categories
+                            val headline = title(key, l("Shop by Category", "تسوّق حسب الفئة"))
+                            if (!managed.isNullOrEmpty()) item(key = "categories") {
+                                ManagedCategoryRail(headline, managed, repository, arabic, ::category, { directories = true })
+                            } else if (managed == null && state.sections.categories.isNotEmpty()) item(key = "categories") {
+                                ChipRail(headline, state.sections.categories) { onBrowse("category", it, "") }
+                            }
+                        }
+                        "brands" -> if (state.sections.brands.isNotEmpty()) item(key = "brands") {
+                            ChipRail(title(key, l("Top Brands", "أبرز الماركات")), state.sections.brands) { onBrowse("search", it, "") }
+                        }
+                        "featured_products" -> {
+                            if (state.refreshing && state.sections.newArrivals.isEmpty()) item(key = "skeleton") {
+                                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Text(l("Loading catalogue…", "عم نحمّل الكتالوغ…"))
+                                    repeat(2) {
+                                        Spacer(Modifier.fillMaxWidth().height(60.dp).clip(RoundedCornerShape(16.dp))
+                                            .background(MaterialTheme.colorScheme.surfaceVariant))
+                                    }
+                                }
+                            }
+                            if (state.failed) item(key = "retry") {
+                                Column {
+                                    Text(l("Could not load products right now.", "تعذّر تحميل المنتجات حاليًا."))
+                                    OutlinedButton(onClick = onRefresh) { Text(l("Try again", "جرّب من جديد")) }
+                                }
+                            }
+                            if (state.sections.bestSellers.isNotEmpty()) item(key = "best") {
+                                ProductRail(title(key, l("Best sellers", "الأكثر مبيعًا")), state.sections.bestSellers,
+                                    repository, arabic) { onBrowse("product", it, "") }
+                            }
+                            if (state.sections.newArrivals.isNotEmpty()) item(key = "recent") {
+                                ProductRail(l("New arrivals", "وصل حديثًا"), state.sections.newArrivals,
+                                    repository, arabic) { onBrowse("product", it, "") }
+                            }
+                        }
+                        "trust" -> item(key = "trust") {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(title(key, l("Why shop with Space Call", "لماذا تتسوق من Space Call")),
+                                    style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                                for (name in listOf(l("Fast delivery", "توصيل سريع"), l("Official warranty", "كفالة رسمية"),
+                                    l("Easy returns", "إرجاع سهل"), l("Secure payment", "دفع آمن"))) {
+                                    Text(name, style = MaterialTheme.typography.bodyMedium)
+                                }
+                                TextButton(onClick = { onWeb("/help") }) { Text(l("Help & support", "المساعدة والدعم")) }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ChipRail(title: String, labels: List<String>, onClick: (String) -> Unit) {
+    Column {
+        Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(labels, key = { it }) { label ->
+                AssistChip(onClick = { onClick(label) }, label = { Text(label) })
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProductRail(title: String, products: List<NativeProduct>, repository: HomeRepository,
+    arabic: Boolean, onSelect: (String) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+            items(products, key = { it.handle }) { product ->
+                Card(Modifier.width(158.dp).clickable { onSelect(product.handle) },
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                    Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        ShopPhoto(product.photos.firstOrNull(), repository, Modifier.fillMaxWidth().height(106.dp))
+                        Text(product.displayTitle(arabic), Modifier.height(42.dp), maxLines = 2,
+                            overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
+                        Text(product.price?.let { amount ->
+                            runCatching { NumberFormat.getCurrencyInstance(if (arabic) Locale.forLanguageTag("ar-LB") else Locale.US)
+                                .apply { currency = Currency.getInstance(product.currency) }.format(amount) }
+                                .getOrElse { amount.toPlainString() + " " + product.currency }
+                        } ?: if (arabic) "السعر عالموقع" else "See price on site",
+                            color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                        Text(if (product.available) { if (arabic) "متوفر" else "In stock" }
+                            else { if (arabic) "نفد المخزون" else "Out of stock" },
+                            style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun ShopPhoto(url: String?, repository: HomeRepository, modifier: Modifier,
+    crop: Boolean = false, shape: Shape = RoundedCornerShape(12.dp),
+    alignment: Alignment = Alignment.Center, artwork: Modifier = Modifier) {
+    val bitmap by produceState<ImageBitmap?>(null, url, repository) {
+        value = null
+        if (!url.isNullOrEmpty()) {
+            try { value = repository.image(url)?.asImageBitmap() }
+            catch (cancelled: CancellationException) { throw cancelled }
+            catch (_: Exception) { /* Keep placeholder. */ }
+        }
+    }
+    val image = bitmap
+    Box(modifier.clip(shape).background(MaterialTheme.colorScheme.surfaceVariant)) {
+        if (image != null) Image(image, null, Modifier.matchParentSize().then(artwork),
+            alignment = alignment, contentScale = if (crop) ContentScale.Crop else ContentScale.Fit)
+    }
+}

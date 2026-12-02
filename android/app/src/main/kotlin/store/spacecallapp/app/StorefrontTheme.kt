@@ -1,0 +1,57 @@
+package store.spacecallapp.app
+
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Typography
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.ExperimentalTextApi
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+
+@OptIn(ExperimentalTextApi::class)
+@Composable
+internal fun SpaceCallTheme(arabic: Boolean, dark: Boolean, content: @Composable () -> Unit) {
+    val typography = remember(arabic) {
+        val id = if (arabic) R.font.cairo_storefront else R.font.plus_jakarta_storefront
+        val family = FontFamily(listOf(FontWeight.Normal, FontWeight.Medium, FontWeight.SemiBold,
+            FontWeight.Bold, FontWeight.ExtraBold).map { weight ->
+            Font(id, weight = weight, variationSettings = FontVariation.Settings(FontVariation.weight(weight.weight)))
+        })
+        val base = Typography()
+        base.copy(
+            headlineSmall = base.headlineSmall.copy(fontFamily = family, fontWeight = FontWeight.Bold),
+            titleLarge = base.titleLarge.copy(fontFamily = family, fontSize = 20.sp, lineHeight = 24.sp),
+            bodyLarge = base.bodyLarge.copy(fontFamily = family),
+            bodyMedium = base.bodyMedium.copy(fontFamily = family, fontSize = 13.sp, lineHeight = 19.5.sp),
+            bodySmall = base.bodySmall.copy(fontFamily = family, fontSize = 11.5.sp),
+            labelLarge = base.labelLarge.copy(fontFamily = family),
+            labelMedium = base.labelMedium.copy(fontFamily = family),
+            labelSmall = base.labelSmall.copy(fontFamily = family, fontSize = 10.sp, lineHeight = 12.sp),
+        )
+    }
+    val t = StorefrontColors
+    val colors = if (dark) darkColorScheme(
+        primary = Color(t.darkPrimary), onPrimary = Color(t.darkOnPrimary),
+        background = Color(t.darkBackground), onBackground = Color(t.darkText),
+        surface = Color(t.darkSurface), onSurface = Color(t.darkText),
+        surfaceVariant = Color(t.darkSurfaceVariant), onSurfaceVariant = Color(t.darkMuted),
+        outline = Color(t.darkBorder), outlineVariant = Color(t.darkBorder),
+        primaryContainer = Color(t.darkAccent), onPrimaryContainer = Color(t.darkPrimary),
+        error = Color(t.darkError), onError = Color(t.darkOnError),
+    ) else lightColorScheme(
+        primary = Color(t.lightPrimary), onPrimary = Color(t.lightOnPrimary),
+        background = Color(t.lightBackground), onBackground = Color(t.lightText),
+        surface = Color(t.lightSurface), onSurface = Color(t.lightText),
+        surfaceVariant = Color(t.lightSurfaceVariant), onSurfaceVariant = Color(t.lightMuted),
+        outline = Color(t.lightBorder), outlineVariant = Color(t.lightBorder),
+        primaryContainer = Color(t.lightAccent), onPrimaryContainer = Color(t.lightPrimary),
+        error = Color(t.lightError), onError = Color(t.lightOnError),
+    )
+    MaterialTheme(colorScheme = colors, typography = typography, content = content)
+}

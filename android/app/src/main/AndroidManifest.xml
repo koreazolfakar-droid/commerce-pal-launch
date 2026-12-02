@@ -40,6 +40,11 @@
             android:value="space-call-engineered-wrapper" />
 
         <activity
+            android:name=".ComposeStoreHomeActivity"
+            android:exported="false"
+            android:theme="@style/Theme.SpaceCall.Native" />
+
+        <activity
             android:name=".NativeStoreActivity"
             android:exported="false"
             android:theme="@style/Theme.SpaceCall.Native" />
