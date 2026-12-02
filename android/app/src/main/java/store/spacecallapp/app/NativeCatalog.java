@@ -23,7 +23,7 @@ final class NativeCatalog {
     static final String HOST = "rtwyankpxtffqqrasyzw.supabase.co";
     private static final String ORIGIN = "https://" + HOST;
     // Same public, RLS-limited key shipped in the web storefront. No user or service credential.
-    private static final String PUBLISHABLE_KEY = "sb_publishable_iJlqEj16CQ7YKOqAjYWaGQ_LiszVYE0";
+    private static final String PUBLISHABLE_KEY = BuildConfig.STOREFRONT_PUBLIC_KEY;
     static final String HERO = ORIGIN + "/storage/v1/object/public/cms-media/hero/current-mobile";
     static final int PAGE_SIZE = 72;
 
@@ -85,11 +85,28 @@ final class NativeCatalog {
         return new Page(products, rows.length() == PAGE_SIZE);
     }
 
+    JSONObject productDetail(String handle) throws Exception {
+        if (!NativeProduct.safeHandle(handle)) throw new IOException("Invalid product handle");
+        String detailFields = FIELDS.substring(0, FIELDS.lastIndexOf("variants:"))
+                + "variants:store_product_variants(id,title,price,compare_at_price,is_active,"
+                + "stock_quantity,track_inventory,allow_backorder,options,image_url,sort_order)";
+        Uri url = Uri.parse(ORIGIN + "/rest/v1/store_products").buildUpon()
+                .appendQueryParameter("select", detailFields)
+                .appendQueryParameter("handle", "eq." + handle)
+                .appendQueryParameter("status", "eq.active")
+                .appendQueryParameter("variants.is_active", "eq.true")
+                .appendQueryParameter("variants.order", "sort_order.asc,id.asc")
+                .appendQueryParameter("images.order", "is_primary.desc,sort_order.asc")
+                .appendQueryParameter("limit", "1").build();
+        byte[] data = fetch(url.toString(), "application/json", PUBLISHABLE_KEY, 1_500_000);
+        return new JSONArray(new String(data, StandardCharsets.UTF_8)).optJSONObject(0);
+    }
+
     private static String text(JSONObject row, String key) {
         return row == null || row.isNull(key) ? "" : row.optString(key, "").trim();
     }
 
-    private static BigDecimal money(JSONObject row, String key) {
+    static BigDecimal money(JSONObject row, String key) {
         try {
             BigDecimal answer = new BigDecimal(text(row, key));
             return answer.signum() < 0 || answer.precision() > 16 || Math.abs((long) answer.scale()) > 6
@@ -104,7 +121,7 @@ final class NativeCatalog {
                 || row.optBoolean("allow_backorder", false) || row.optInt("stock_quantity") > 0;
     }
 
-    private static NativeProduct parse(JSONObject row) {
+    static NativeProduct parse(JSONObject row) {
         String handle = text(row, "handle");
         String title = text(row, "title");
         if (!NativeProduct.safeHandle(handle) || title.isEmpty()) return null;
