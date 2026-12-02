@@ -40,6 +40,11 @@
             android:value="space-call-engineered-wrapper" />
 
         <activity
+            android:name=".AndroidCartActivity"
+            android:exported="false"
+            android:theme="@style/Theme.SpaceCall.Native" />
+
+        <activity
             android:name=".AndroidProductActivity"
             android:exported="false"
             android:theme="@style/Theme.SpaceCall.Native" />

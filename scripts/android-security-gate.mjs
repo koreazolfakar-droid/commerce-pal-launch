@@ -197,6 +197,7 @@ requireText(
 requireText(manifest, 'android:name=".NativeStoreActivity"\n            android:exported="false"', "The native storefront must remain non-exported.");
 requireText(manifest, 'android:name=".ComposeStoreHomeActivity"\n            android:exported="false"', "Compose Home must remain non-exported.");
 requireText(manifest, 'android:name=".AndroidProductActivity"\n            android:exported="false"', "Native product details must remain non-exported.");
+requireText(manifest, 'android:name=".AndroidCartActivity"\n            android:exported="false"', "Native cart must remain non-exported.");
 forbidText(manifest, "WebViewFallbackActivity", "Embedded WebView fallback is forbidden.");
 for (const [variantName, variantManifest] of [
   ["debug", debugManifest],
@@ -279,7 +280,7 @@ forbidText(gradle, "manifestPlaceholders", "App Link verification must not rely 
 requireText(gradle, "compileSdk 36", "compileSdk must remain 36.");
 requireText(gradle, "targetSdk 36", "targetSdk must remain 36.");
 requireText(gradle, "minSdk 24", "minSdk must remain 24.");
-requireText(gradle, 'versionName "1.1.3"', "Expected Android versionName 1.1.3.");
+requireText(gradle, 'versionName "1.1.4"', "Expected Android versionName 1.1.4.");
 requireText(
   gradle,
   'com.google.androidbrowserhelper:androidbrowserhelper:2.7.3',

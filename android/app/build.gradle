@@ -27,8 +27,8 @@ android {
         minSdk 24
         targetSdk 36
         buildConfigField "String", "STOREFRONT_PUBLIC_KEY", '"' + storefrontPublicKey + '"'
-        versionCode 8
-        versionName "1.1.3"
+        versionCode 9
+        versionName "1.1.4"
     }
 
     buildFeatures {

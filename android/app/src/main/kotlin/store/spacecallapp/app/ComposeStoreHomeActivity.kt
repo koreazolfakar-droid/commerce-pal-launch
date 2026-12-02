@@ -43,6 +43,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -64,6 +65,7 @@ import androidx.core.net.toUri
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import kotlinx.coroutines.CancellationException
@@ -82,7 +84,13 @@ class ComposeStoreHomeActivity : ComponentActivity() {
         val preference = getSharedPreferences("space-call-language", MODE_PRIVATE)
         val initial = preference.getBoolean("arabic",
             resources.configuration.locales[0].language == "ar")
+        val cart = NativeCartStore(this)
         setContent {
+            var cartCount by rememberSaveable { mutableIntStateOf(cart.read().sumOf { it.quantity }) }
+            LifecycleResumeEffect(Unit) {
+                cartCount = cart.read().sumOf { it.quantity }
+                onPauseOrDispose { }
+            }
             val deviceDark = isSystemInDarkTheme()
             var darkOverride by rememberSaveable { mutableStateOf(preference.getString("theme", null)) }
             val dark = darkOverride?.let { it == "dark" } ?: deviceDark
@@ -103,7 +111,8 @@ class ComposeStoreHomeActivity : ComponentActivity() {
             CompositionLocalProvider(LocalLayoutDirection provides if (arabic) LayoutDirection.Rtl else LayoutDirection.Ltr) {
                 SpaceCallTheme(arabic = arabic, dark = dark) {
                     val state by model.state.collectAsStateWithLifecycle()
-                    StorefrontHome(state, model.repository, arabic, dark,
+                    StorefrontHome(state, model.repository, arabic, dark, cartCount,
+                        openCart = { startActivity(Intent(this, AndroidCartActivity::class.java)) },
                         onTheme = {
                             darkOverride = if (dark) "light" else "dark"
                             preference.edit { putString("theme", darkOverride) }
@@ -128,7 +137,7 @@ class ComposeStoreHomeActivity : ComponentActivity() {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun StorefrontHome(state: HomeUiState, repository: HomeRepository, arabic: Boolean, dark: Boolean,
-    onTheme: () -> Unit, onLocale: () -> Unit, onRefresh: () -> Unit, onBrowse: (String, String, String) -> Unit,
+    cartCount: Int, openCart: () -> Unit, onTheme: () -> Unit, onLocale: () -> Unit, onRefresh: () -> Unit, onBrowse: (String, String, String) -> Unit,
     onWeb: (String) -> Unit) {
     fun l(en: String, ar: String) = if (arabic) ar else en
     var menu by rememberSaveable { mutableStateOf(false) }
@@ -171,8 +180,8 @@ internal fun StorefrontHome(state: HomeUiState, repository: HomeRepository, arab
                 onSupport = { onWeb("/help") }, menuOpen = menu, onMenu = { menu = it })
         },
         bottomBar = {
-            StoreBottomNav(arabic, { scope.launch { scroll.scrollToItem(0) } },
-                { onBrowse("search", "", "") }, { onWeb("/cart") }, { onWeb("/my-orders") })
+            StoreBottomNav(arabic, cartCount, { scope.launch { scroll.scrollToItem(0) } },
+                { onBrowse("search", "", "") }, openCart, { onWeb("/my-orders") })
         }
     ) { padding ->
         PullToRefreshBox(isRefreshing = state.refreshing, onRefresh = onRefresh,

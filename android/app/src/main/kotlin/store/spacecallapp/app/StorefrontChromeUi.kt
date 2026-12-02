@@ -90,7 +90,7 @@ internal fun StoreHeader(brand: String, arabic: Boolean, dark: Boolean, onTheme:
 }
 
 @Composable
-internal fun StoreBottomNav(ar: Boolean, onHome: () -> Unit, onSearch: () -> Unit,
+internal fun StoreBottomNav(ar: Boolean, cartCount: Int, onHome: () -> Unit, onSearch: () -> Unit,
     onCart: () -> Unit, onOrders: () -> Unit) {
     fun name(en: String, arabic: String) = if (ar) arabic else en
     val scheme = MaterialTheme.colorScheme
@@ -111,6 +111,12 @@ internal fun StoreBottomNav(ar: Boolean, onHome: () -> Unit, onSearch: () -> Uni
                         .background(if (active) scheme.primary.copy(alpha = .12f) else Color.Transparent),
                         contentAlignment = Alignment.Center) {
                         Icon(painterResource(icon), null, Modifier.size(22.dp), tint = ink)
+                        if (icon == R.drawable.ic_store_bag && cartCount > 0) {
+                            Text(if (cartCount > 99) "99+" else cartCount.toString(),
+                                Modifier.align(Alignment.TopEnd).clip(CircleShape).background(scheme.primary)
+                                    .padding(horizontal = 3.dp), color = scheme.onPrimary,
+                                fontSize = 8.sp, lineHeight = 11.sp)
+                        }
                     }
                     Text(title, style = MaterialTheme.typography.labelSmall, color = ink,
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
