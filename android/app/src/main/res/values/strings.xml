@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Space Call</string>
-    <string name="launch_url">https://www.spacecallapp.store/?source=android-app</string>
-    <string name="web_manifest_url">https://www.spacecallapp.store/manifest.webmanifest</string>
-    <string name="fallback_strategy">customtabs</string>
-    <string name="screen_orientation">portrait-primary</string>
-    <string name="asset_statements">[{"relation":["delegate_permission/common.handle_all_urls"],"target":{"namespace":"web","site":"https://www.spacecallapp.store"}}]</string>
+    <string name="app_name" translatable="false">Space Call</string>
+    <string name="launch_url" translatable="false">https://www.spacecallapp.store/?source=android-app</string>
+    <string name="web_manifest_url" translatable="false">https://www.spacecallapp.store/manifest.webmanifest</string>
+    <string name="fallback_strategy" translatable="false">customtabs</string>
+    <string name="screen_orientation" translatable="false">portrait-primary</string>
+    <string name="asset_statements" translatable="false">[{"relation":["delegate_permission/common.handle_all_urls"],"target":{"namespace":"web","site":"https://www.spacecallapp.store"}}]</string>
     <string name="shortcut_shop">Shop</string>
     <string name="shortcut_cart">Cart</string>
     <string name="shortcut_orders">My orders</string>

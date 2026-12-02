@@ -121,7 +121,7 @@ requireText(
 );
 requireText(
   strings,
-  '<string name="fallback_strategy">customtabs</string>',
+  '<string name="fallback_strategy" translatable="false">customtabs</string>',
   "Fallback must remain Custom Tabs, never an embedded WebView.",
 );
 requireText(
@@ -209,7 +209,7 @@ requireText(releaseManifest, 'android:autoVerify="true"', "Release builds must v
 
 requireText(
   strings,
-  '<string name="launch_url">https://www.spacecallapp.store/?source=android-app</string>',
+  '<string name="launch_url" translatable="false">https://www.spacecallapp.store/?source=android-app</string>',
   "Launch URL must stay on the canonical HTTPS origin.",
 );
 requireText(
