@@ -82,6 +82,7 @@ class AndroidProductActivity : ComponentActivity() {
         val arabic = prefs.getBoolean("arabic", resources.configuration.locales[0].language == "ar")
         val catalog = NativeCatalog()
         val images = PublicHomeRepository(catalog)
+        val cart = NativeCartStore(this)
         setContent {
             val dark = prefs.getString("theme", null)?.let { it == "dark" } ?: isSystemInDarkTheme()
             var attempt by rememberSaveable { mutableIntStateOf(0) }
@@ -95,7 +96,12 @@ class AndroidProductActivity : ComponentActivity() {
             }
             CompositionLocalProvider(LocalLayoutDirection provides if (arabic) LayoutDirection.Rtl else LayoutDirection.Ltr) {
                 SpaceCallTheme(arabic, dark) {
-                    ProductDetailScreen(state, images, arabic, { finish() }, { attempt++ }) {
+                    ProductDetailScreen(state, images, arabic, { finish() }, { attempt++ },
+                        add = { product, variant, quantity -> cart.add(product, variant, quantity) },
+                        openCart = {
+                            startActivity(Intent(this, AndroidCartActivity::class.java)
+                                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+                        }) {
                         val action = Intent(Intent.ACTION_SEND).setType("text/plain")
                             .putExtra(Intent.EXTRA_TEXT, "https://www.spacecallapp.store/product/$handle")
                         startActivity(Intent.createChooser(action, if (arabic) "شارك المنتج" else "Share product"))
@@ -109,7 +115,8 @@ class AndroidProductActivity : ComponentActivity() {
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 private fun ProductDetailScreen(state: DetailState, images: HomeRepository, ar: Boolean,
-    back: () -> Unit, retry: () -> Unit, share: () -> Unit) {
+    back: () -> Unit, retry: () -> Unit, add: (String, ProductVariant, Int) -> Boolean,
+    openCart: () -> Unit, share: () -> Unit) {
     fun l(en: String, arabic: String) = if (ar) arabic else en
     Scaffold(containerColor = MaterialTheme.colorScheme.background, topBar = {
         TopAppBar(title = { Text("Space Call") }, navigationIcon = {
@@ -142,9 +149,9 @@ private fun ProductDetailScreen(state: DetailState, images: HomeRepository, ar: 
                     Text(product.displayTitle(ar), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                     val price = selected?.price ?: product.price
                     val was = if (selected != null) selected.compare else product.compare
-                    if (price != null) Text(money(price, product.currency, ar), color = MaterialTheme.colorScheme.primary,
+                    if (price != null) Text(productMoney(price, product.currency, ar), color = MaterialTheme.colorScheme.primary,
                         style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                    if (price != null && was != null && was > price) Text(money(was, product.currency, ar),
+                    if (price != null && was != null && was > price) Text(productMoney(was, product.currency, ar),
                         textDecoration = androidx.compose.ui.text.style.TextDecoration.LineThrough)
                     Text(if (selected?.available == true) l("In stock", "متوفّر") else l("Out of stock", "نفد المخزون"))
                     val options = linkedMapOf<String, MutableSet<String>>()
@@ -160,6 +167,22 @@ private fun ProductDetailScreen(state: DetailState, images: HomeRepository, ar: 
                             }
                         }
                     }
+                    var quantity by rememberSaveable(product.handle, selected?.id) { mutableIntStateOf(1) }
+                    var added by rememberSaveable(product.handle, selected?.id) { mutableStateOf<Boolean?>(null) }
+                    val max = selected?.maxQuantity ?: 0
+                    if (selected != null && max > 0) {
+                        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                            Text(l("Quantity", "الكمية"))
+                            TextButton(onClick = { quantity-- }, enabled = quantity > 1) { Text("−") }
+                            Text(quantity.coerceIn(1, max).toString())
+                            TextButton(onClick = { quantity++ }, enabled = quantity < max) { Text("+") }
+                        }
+                        Button(onClick = { added = add(product.handle, selected, quantity.coerceIn(1, max)) },
+                            modifier = Modifier.fillMaxWidth()) { Text(l("Add to cart", "أضف إلى السلة")) }
+                        if (added != null) Text(if (added == true) l("Added to your bag", "انضاف إلى سلّتك")
+                            else l("Could not add more of this option.", "ما أمكن إضافة كمية أكبر لهيدا الخيار."))
+                    }
+                    TextButton(onClick = openCart) { Text(l("View bag", "عرض السلة")) }
                     val description = product.displayDescription(ar)
                     if (description.isNotBlank()) {
                         Text(l("Product details", "تفاصيل المنتج"), style = MaterialTheme.typography.titleLarge)
@@ -171,7 +194,7 @@ private fun ProductDetailScreen(state: DetailState, images: HomeRepository, ar: 
     }
 }
 
-private fun money(amount: BigDecimal, currency: String, ar: Boolean): String =
+internal fun productMoney(amount: BigDecimal, currency: String, ar: Boolean): String =
     runCatching { NumberFormat.getCurrencyInstance(if (ar) Locale.forLanguageTag("ar-LB") else Locale.US)
         .apply { this.currency = Currency.getInstance(currency) }.format(amount) }
         .getOrElse { amount.toPlainString() + " " + currency }

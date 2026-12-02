@@ -273,7 +273,7 @@ public final class NativeStoreActivity extends ComponentActivity {
         tabs.setBackgroundColor(surface);
         tab(tabs, R.drawable.ic_store_home, l("Home", "الرئيسية"), HOME.equals(screen), () -> navigate(HOME));
         tab(tabs, R.drawable.ic_store_search, l("Search", "بحث"), SEARCH.equals(screen), () -> navigate(SEARCH));
-        tab(tabs, R.drawable.ic_store_bag, l("Cart", "السلّة"), false, () -> web("/cart"));
+        tab(tabs, R.drawable.ic_store_bag, l("Cart", "السلّة"), false, () -> startActivity(new Intent(this, AndroidCartActivity.class)));
         tab(tabs, R.drawable.ic_store_orders, l("My orders", "طلباتي"), false, () -> web("/my-orders"));
         root.addView(tabs);
     }
