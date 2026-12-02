@@ -6,6 +6,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -35,12 +37,32 @@ internal data class HomeSections(
 
 internal interface HomeRepository {
     suspend fun firstPage(): List<NativeProduct>
+    suspend fun chrome(): HomeChrome
+    suspend fun categories(): List<HomeCategory>?
     suspend fun image(url: String): Bitmap?
 }
 
 internal class PublicHomeRepository(private val catalog: NativeCatalog = NativeCatalog()) : HomeRepository {
     private val images = object : LruCache<String, Bitmap>(12 * 1024 * 1024) {
         override fun sizeOf(key: String, value: Bitmap) = value.byteCount
+    }
+
+    override suspend fun chrome(): HomeChrome = supervisorScope {
+        val cms = async(Dispatchers.IO) { optional { catalog.publicCms() } }
+        val categories = async(Dispatchers.IO) { optional { catalog.homeCategories(true) } }
+        HomeChrome.parse(cms.await(), categories.await())
+    }
+
+    override suspend fun categories(): List<HomeCategory>? = withContext(Dispatchers.IO) {
+        HomeChrome.parse(null, optional { catalog.homeCategories(false) }).categories
+    }
+
+    private fun <T> optional(block: () -> T): T? = try {
+        block()
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        null
     }
 
     override suspend fun firstPage() = withContext(Dispatchers.IO) { catalog.list(0).items.toList() }
@@ -51,6 +73,7 @@ internal class PublicHomeRepository(private val catalog: NativeCatalog = NativeC
 
 internal data class HomeUiState(
     val sections: HomeSections = HomeSections(),
+    val chrome: HomeChrome = HomeChrome(),
     val refreshing: Boolean = true,
     val failed: Boolean = false,
 )
@@ -68,7 +91,19 @@ internal class StorefrontHomeModel(val repository: HomeRepository) : ViewModel()
         mutable.value = mutable.value.copy(refreshing = true, failed = false)
         viewModelScope.launch {
             try {
-                mutable.value = HomeUiState(HomeSections.from(repository.firstPage()), refreshing = false)
+                supervisorScope {
+                    val metadata = async {
+                        val chrome = repository.chrome()
+                        mutable.value = mutable.value.copy(chrome = chrome)
+                    }
+                    val results = async { repository.firstPage() }
+                    try {
+                        mutable.value = mutable.value.copy(sections = HomeSections.from(results.await()))
+                    } finally {
+                        metadata.await()
+                    }
+                }
+                mutable.value = mutable.value.copy(refreshing = false)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {

@@ -40,16 +40,42 @@ final class NativeCatalog {
         Page(List<NativeProduct> items, boolean hasMore) { this.items = items; this.hasMore = hasMore; }
     }
 
-    Page list(int offset) throws Exception {
-        Uri url = Uri.parse(ORIGIN + "/rest/v1/store_products").buildUpon()
+    static boolean validCategoryId(String input) {
+        return input != null && input.matches("(?i)[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}");
+    }
+
+    JSONObject publicCms() throws Exception {
+        byte[] data = fetch(ORIGIN + "/functions/v1/public-cms", "application/json", PUBLISHABLE_KEY, 1_500_000);
+        return new JSONObject(new String(data, StandardCharsets.UTF_8));
+    }
+
+    JSONArray homeCategories(boolean featuredOnly) throws Exception {
+        Uri.Builder url = Uri.parse(ORIGIN + "/rest/v1/store_categories").buildUpon()
+                .appendQueryParameter("select", "id,name,name_ar,slug,image_url,sort_order")
+                .appendQueryParameter("is_active", "eq.true")
+                .appendQueryParameter("order", "sort_order.asc,name.asc")
+                .appendQueryParameter("limit", "100");
+        if (featuredOnly) url.appendQueryParameter("is_featured", "eq.true");
+        byte[] data = fetch(url.build().toString(), "application/json", PUBLISHABLE_KEY, 300_000);
+        return new JSONArray(new String(data, StandardCharsets.UTF_8));
+    }
+
+    Page list(int offset) throws Exception { return list(offset, ""); }
+
+    Page list(int offset, String categoryId) throws Exception {
+        Uri.Builder url = Uri.parse(ORIGIN + "/rest/v1/store_products").buildUpon()
                 .appendQueryParameter("select", FIELDS)
                 .appendQueryParameter("status", "eq.active")
                 .appendQueryParameter("variants.is_active", "eq.true")
                 .appendQueryParameter("images.order", "is_primary.desc,sort_order.asc")
                 .appendQueryParameter("order", "sort_order.asc,created_at.desc,id.asc")
                 .appendQueryParameter("limit", Integer.toString(PAGE_SIZE))
-                .appendQueryParameter("offset", Integer.toString(offset)).build();
-        byte[] data = fetch(url.toString(), "application/json", PUBLISHABLE_KEY, 3_000_000);
+                .appendQueryParameter("offset", Integer.toString(offset));
+        if (categoryId != null && !categoryId.isEmpty()) {
+            if (!validCategoryId(categoryId)) throw new IOException("Invalid category");
+            url.appendQueryParameter("category_id", "eq." + categoryId);
+        }
+        byte[] data = fetch(url.build().toString(), "application/json", PUBLISHABLE_KEY, 3_000_000);
         JSONArray rows = new JSONArray(new String(data, StandardCharsets.UTF_8));
         List<NativeProduct> products = new ArrayList<>();
         for (int i = 0; i < rows.length(); i++) {
@@ -108,7 +134,7 @@ final class NativeCatalog {
                 hasVariant ? anyVariantAvailable : salable(row), row.optBoolean("best_seller"), photos);
     }
 
-    private static boolean allowedPhoto(String raw) {
+    static boolean allowedPhoto(String raw) {
         Uri uri = Uri.parse(raw);
         String host = uri.getHost();
         String path = uri.getPath();

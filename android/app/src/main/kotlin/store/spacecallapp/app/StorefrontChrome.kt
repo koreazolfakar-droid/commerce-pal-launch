@@ -1,0 +1,120 @@
+package store.spacecallapp.app
+
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.URI
+import java.util.Locale
+
+internal data class HomeCopy(val legacy: String, val en: String, val ar: String) {
+    fun locale(arabic: Boolean): String {
+        val chosen = if (arabic) ar else en
+        return chosen.ifBlank {
+            if (legacy.any { it in '\u0600'..'\u06ff' || it in '\u0750'..'\u077f' || it in '\u08a0'..'\u08ff' } == arabic) legacy else ""
+        }
+    }
+}
+
+internal data class HomeAction(val mode: String, val value: String) {
+    companion object {
+        fun from(type: String, value: String): HomeAction? {
+            if (type == "product") return if (NativeProduct.safeHandle(value)) HomeAction("product", value) else null
+            if (type != "url" || value.isBlank() || value.startsWith("//")) return null
+            val uri = runCatching { URI(value) }.getOrNull() ?: return null
+            if (uri.isAbsolute && (uri.scheme != "https" || uri.host != "www.spacecallapp.store"
+                    || uri.port != -1 || uri.userInfo != null)) return null
+            if (uri.rawQuery != null || uri.rawFragment != null) return null
+            val path = uri.rawPath ?: return null
+            return when {
+                path == "/shop" -> HomeAction("shop", "")
+                path == "/search" -> HomeAction("search", "")
+                path.startsWith("/category/") -> safe("categorySlug", path.removePrefix("/category/"))
+                path.startsWith("/product/") -> safe("product", path.removePrefix("/product/"))
+                else -> null
+            }
+        }
+
+        private fun safe(mode: String, value: String) =
+            if (NativeProduct.safeHandle(value)) HomeAction(mode, value) else null
+    }
+}
+
+internal data class HomeCategory(val id: String, val slug: String, val name: String,
+    val arabic: String, val image: String) {
+    fun title(ar: Boolean) = if (ar) arabic.ifBlank { name } else name
+}
+
+internal data class HomeCampaign(val id: String, val artwork: String, val title: HomeCopy,
+    val summary: HomeCopy, val eyebrow: HomeCopy, val primary: Pair<HomeCopy, HomeAction?>,
+    val secondary: Pair<HomeCopy, HomeAction?>, val alignment: String, val vertical: String,
+    val shade: Float, val darkText: Boolean, val focusX: Float, val focusY: Float)
+
+internal data class HomeSection(val visible: Boolean, val order: Int, val en: String, val ar: String) {
+    fun title(arabic: Boolean, fallback: String) = (if (arabic) ar else en).ifBlank { fallback }
+}
+
+internal data class HomeChrome(val campaigns: List<HomeCampaign> = emptyList(),
+    val categories: List<HomeCategory>? = null,
+    val sections: Map<String, HomeSection> = emptyMap(),
+    val storeName: String = "Space Call") {
+    fun orderedSections(): List<String> = defaults.entries.filter { sections[it.key]?.visible != false }
+        .sortedWith(compareBy<Map.Entry<String, Int>> { sections[it.key]?.order ?: it.value })
+        .map { it.key }
+
+    companion object {
+        private val defaults = linkedMapOf("hero" to 10, "categories" to 15, "brands" to 20,
+            "featured_products" to 30, "trust" to 40)
+
+        fun parse(snapshot: JSONObject?, categories: JSONArray?): HomeChrome {
+            val sections = snapshot?.optJSONArray("sections").objects()
+                .filter { it.text("page_slug") == "home" && it.text("section_key") in defaults }
+                .associate { row ->
+                    val key = row.text("section_key")
+                    val builder = row.optJSONObject("content")?.optJSONObject("builder")
+                    val today = java.text.SimpleDateFormat("yyyy-MM-dd", Locale.ROOT)
+                        .apply { timeZone = java.util.TimeZone.getTimeZone("UTC") }.format(java.util.Date())
+                    val starts = builder.text("startDate")
+                    val ends = builder.text("endDate")
+                    val scheduled = (starts.isEmpty() || today >= starts) && (ends.isEmpty() || today <= ends)
+                    val title = row.copy("title")
+                    key to HomeSection(row.optBoolean("is_visible", true) && scheduled,
+                        row.optInt("sort_order", defaults.getValue(key)), title.locale(false), title.locale(true))
+                }
+
+            val banners = snapshot?.optJSONArray("heroSlides").objects()
+                .sortedBy { it.optInt("sort_order", 0) }.mapNotNull { row ->
+                    val artwork = row.text("mobile_image_url").takeIf(NativeCatalog::allowedPhoto)
+                        ?: row.text("image_url").takeIf(NativeCatalog::allowedPhoto) ?: return@mapNotNull null
+                    val visual = row.optJSONObject("visual_config")
+                    val focus = visual?.optJSONObject("mobileFocalPoint") ?: visual?.optJSONObject("focalPoint")
+                    HomeCampaign(row.text("id"), artwork, row.copy("title"), row.copy("subtitle"),
+                        row.copy("eyebrow"),
+                        row.copy("button_label") to HomeAction.from(row.text("target_type"), row.text("target_value")),
+                        row.copy("secondary_button_label") to HomeAction.from(row.text("secondary_target_type"), row.text("secondary_target_value")),
+                        row.text("content_alignment"), visual.text("vertical"),
+                        (row.optInt("overlay_opacity", 0).coerceIn(0, 90)) / 100f,
+                        row.text("content_theme") == "dark",
+                        focus.percent("x"), focus.percent("y"))
+                }.take(20)
+            val managed = categories?.objects()?.mapNotNull { row ->
+                val id = row.text("id")
+                val slug = row.text("slug")
+                val name = row.text("name")
+                if (!NativeCatalog.validCategoryId(id) || !NativeProduct.safeHandle(slug) || name.isBlank()) return@mapNotNull null
+                HomeCategory(id, slug, name, row.text("name_ar"), row.text("image_url").takeIf(NativeCatalog::allowedPhoto).orEmpty())
+            }?.distinctBy { it.id }
+
+            val title = snapshot?.optJSONObject("settings").text("site_name")
+            return HomeChrome(banners, managed, sections, title.take(56).ifBlank { "Space Call" })
+        }
+
+        private fun JSONArray?.objects(): List<JSONObject> =
+            if (this == null) emptyList() else (0 until length()).mapNotNull { optJSONObject(it) }
+
+        private fun JSONObject?.text(key: String): String =
+            if (this == null || isNull(key)) "" else optString(key, "").trim()
+
+        private fun JSONObject.copy(key: String) = HomeCopy(text(key), text(key + "_en"), text(key + "_ar"))
+        private fun JSONObject?.percent(key: String) =
+            this?.optDouble(key, 50.0)?.takeIf { it.isFinite() }?.coerceIn(0.0, 100.0)?.toFloat()?.div(100f) ?: .5f
+    }
+}

@@ -56,7 +56,8 @@ public final class NativeStoreActivity extends ComponentActivity {
     private int nextOffset, visible = VISIBLE_PAGE;
     private int background, surface, text, muted, blue, border;
     private String screen = HOME, previous = HOME, query = "", category = "", detailHandle = "";
-    private int photoIndex;
+    private int photoIndex, catalogGeneration;
+    private String cmsCategory = "", cmsCategoryName = "";
     private LinearLayout root, body, results;
     private EditText search;
 
@@ -69,6 +70,8 @@ public final class NativeStoreActivity extends ComponentActivity {
             previous = state.getString("previous", HOME);
             query = state.getString("query", "");
             category = state.getString("category", "");
+            cmsCategory = state.getString("cmsCategory", "");
+            cmsCategoryName = state.getString("cmsCategoryName", "");
             detailHandle = state.getString("detailHandle", "");
         } else {
             String mode = getIntent().getStringExtra("nativeMode");
@@ -76,6 +79,11 @@ public final class NativeStoreActivity extends ComponentActivity {
             if ("shop".equals(mode) || "category".equals(mode)) {
                 screen = SHOP;
                 category = value == null ? "" : value;
+            } else if ("cmsCategory".equals(mode) && NativeCatalog.validCategoryId(value)) {
+                screen = SHOP;
+                cmsCategory = value;
+                String caption = getIntent().getStringExtra("nativeCaption");
+                cmsCategoryName = caption == null ? "" : caption;
             } else if ("search".equals(mode)) {
                 screen = SEARCH;
                 query = value == null ? "" : value;
@@ -84,8 +92,9 @@ public final class NativeStoreActivity extends ComponentActivity {
                 detailHandle = value;
             }
         }
-        boolean dark = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
-                == Configuration.UI_MODE_NIGHT_YES;
+        String preference = getSharedPreferences("space-call-language", MODE_PRIVATE).getString("theme", null);
+        boolean dark = preference == null ? (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
+                == Configuration.UI_MODE_NIGHT_YES : "dark".equals(preference);
         background = dark ? 0xff0c1018 : 0xfff9fbfc;
         surface = dark ? 0xff141b27 : Color.WHITE;
         text = dark ? 0xfff0f4fa : 0xff101820;
@@ -107,6 +116,8 @@ public final class NativeStoreActivity extends ComponentActivity {
         output.putString("previous", previous);
         output.putString("query", query);
         output.putString("category", category);
+        output.putString("cmsCategory", cmsCategory);
+        output.putString("cmsCategoryName", cmsCategoryName);
         output.putString("detailHandle", detailHandle);
         super.onSaveInstanceState(output);
     }
@@ -142,6 +153,7 @@ public final class NativeStoreActivity extends ComponentActivity {
         }
         if (search != null) getSystemService(InputMethodManager.class)
                 .hideSoftInputFromWindow(search.getWindowToken(), 0);
+        boolean reload = !screen.equals(to) && clearCmsCategory();
         if (!screen.equals(to)) {
             query = "";
             category = "";
@@ -149,6 +161,20 @@ public final class NativeStoreActivity extends ComponentActivity {
         screen = to;
         visible = VISIBLE_PAGE;
         render();
+        if (reload) fetchPage();
+    }
+
+    private boolean clearCmsCategory() {
+        if (cmsCategory.isEmpty()) return false;
+        cmsCategory = "";
+        cmsCategoryName = "";
+        catalogGeneration++;
+        products.clear();
+        nextOffset = 0;
+        loading = false;
+        failed = false;
+        hasMore = true;
+        return true;
     }
 
     private void render() {
@@ -225,7 +251,13 @@ public final class NativeStoreActivity extends ComponentActivity {
         else if (DETAIL.equals(screen)) detail();
         else {
             if (SHOP.equals(screen)) {
-                body.addView(label(l("Shop", "المتجر"), 28, text, true));
+                body.addView(label(cmsCategoryName.isEmpty() ? l("Shop", "المتجر") : cmsCategoryName, 28, text, true));
+                if (!cmsCategory.isEmpty()) body.addView(button(l("All products", "كل المنتجات"), false, () -> {
+                    clearCmsCategory();
+                    visible = VISIBLE_PAGE;
+                    render();
+                    fetchPage();
+                }));
                 if (!category.isEmpty()) body.addView(button(category + "  ×", false, () -> {
                     category = "";
                     visible = VISIBLE_PAGE;
@@ -408,11 +440,14 @@ public final class NativeStoreActivity extends ComponentActivity {
         loading = true;
         failed = false;
         updateContent(false);
+        int offset = nextOffset;
+        int generation = catalogGeneration;
+        String requestedCategory = cmsCategory;
         requestWorker.execute(() -> {
             try {
-                NativeCatalog.Page page = catalog.list(nextOffset);
+                NativeCatalog.Page page = catalog.list(offset, requestedCategory);
                 runOnUiThread(() -> {
-                    if (isDestroyed()) return;
+                    if (isDestroyed() || generation != catalogGeneration) return;
                     for (NativeProduct item : page.items) products.put(item.handle, item);
                     nextOffset += NativeCatalog.PAGE_SIZE;
                     hasMore = page.hasMore;
@@ -422,7 +457,7 @@ public final class NativeStoreActivity extends ComponentActivity {
                 });
             } catch (Exception ignored) {
                 runOnUiThread(() -> {
-                    if (isDestroyed()) return;
+                    if (isDestroyed() || generation != catalogGeneration) return;
                     loading = false;
                     failed = true;
                     updateContent(true);

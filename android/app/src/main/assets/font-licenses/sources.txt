@@ -1,0 +1,2 @@
+Google Fonts revision: 659809eda7ec80537c26fcc286990c183a71dab0
+Assets subset for Arabic and Latin storefront text. Original sources: ofl/cairo and ofl/plusjakartasans.

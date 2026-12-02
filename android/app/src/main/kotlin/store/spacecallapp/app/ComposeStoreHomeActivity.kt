@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -26,51 +27,47 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AssistChip
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
 import androidx.core.net.toUri
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 import java.text.NumberFormat
 import java.util.Currency
 import java.util.Locale
@@ -86,7 +83,16 @@ class ComposeStoreHomeActivity : ComponentActivity() {
         val initial = preference.getBoolean("arabic",
             resources.configuration.locales[0].language == "ar")
         setContent {
+            val deviceDark = isSystemInDarkTheme()
+            var darkOverride by rememberSaveable { mutableStateOf(preference.getString("theme", null)) }
+            val dark = darkOverride?.let { it == "dark" } ?: deviceDark
             var arabic by rememberSaveable { mutableStateOf(initial) }
+            SideEffect {
+                WindowCompat.getInsetsController(window, window.decorView).apply {
+                    isAppearanceLightStatusBars = !dark
+                    isAppearanceLightNavigationBars = !dark
+                }
+            }
             DisposableEffect(preference) {
                 val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
                     if (key == "arabic") arabic = preference.getBoolean("arabic", initial)
@@ -95,14 +101,18 @@ class ComposeStoreHomeActivity : ComponentActivity() {
                 onDispose { preference.unregisterOnSharedPreferenceChangeListener(listener) }
             }
             CompositionLocalProvider(LocalLayoutDirection provides if (arabic) LayoutDirection.Rtl else LayoutDirection.Ltr) {
-                MaterialTheme(colorScheme = if (isSystemInDarkTheme()) Dark else Light) {
+                SpaceCallTheme(arabic = arabic, dark = dark) {
                     val state by model.state.collectAsStateWithLifecycle()
-                    StorefrontHome(state, model.repository, arabic, onLocale = {
+                    StorefrontHome(state, model.repository, arabic, dark,
+                        onTheme = {
+                            darkOverride = if (dark) "light" else "dark"
+                            preference.edit { putString("theme", darkOverride) }
+                        }, onLocale = {
                         arabic = !arabic
                         preference.edit { putBoolean("arabic", arabic) }
-                    }, onRefresh = model::refresh, onBrowse = { mode, query ->
+                    }, onRefresh = model::refresh, onBrowse = { mode, query, caption ->
                         startActivity(Intent(this, NativeStoreActivity::class.java)
-                            .putExtra("nativeMode", mode).putExtra("nativeQuery", query))
+                            .putExtra("nativeMode", mode).putExtra("nativeQuery", query).putExtra("nativeCaption", caption))
                     }, onWeb = { path ->
                         startActivity(Intent(this, SpaceCallLauncherActivity::class.java)
                             .setAction(Intent.ACTION_VIEW).setData(("https://www.spacecallapp.store" + path).toUri()))
@@ -112,107 +122,114 @@ class ComposeStoreHomeActivity : ComponentActivity() {
         }
     }
 
-    companion object {
-        private val Light = lightColorScheme(primary = Color(0xff275adc),
-            background = Color(0xfff9fbfc), surface = Color.White, onSurface = Color(0xff101820))
-        private val Dark = darkColorScheme(primary = Color(0xff7ca6ff),
-            background = Color(0xff0c1018), surface = Color(0xff141b27), onSurface = Color(0xfff0f4fa))
-    }
 }
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun StorefrontHome(state: HomeUiState, repository: HomeRepository, arabic: Boolean,
-    onLocale: () -> Unit, onRefresh: () -> Unit, onBrowse: (String, String) -> Unit,
+internal fun StorefrontHome(state: HomeUiState, repository: HomeRepository, arabic: Boolean, dark: Boolean,
+    onTheme: () -> Unit, onLocale: () -> Unit, onRefresh: () -> Unit, onBrowse: (String, String, String) -> Unit,
     onWeb: (String) -> Unit) {
     fun l(en: String, ar: String) = if (arabic) ar else en
     var menu by rememberSaveable { mutableStateOf(false) }
-    Scaffold(
-        topBar = {
-            TopAppBar(title = { Text("Space Call", fontWeight = FontWeight.Bold) }, navigationIcon = {
-                Image(painterResource(R.drawable.storefront_wordmark), null, Modifier.padding(8.dp).size(35.dp).clip(RoundedCornerShape(9.dp)))
-            }, actions = {
-                TextButton(onClick = onLocale) { Text(l("العربية", "English")) }
-                Box {
-                    TextButton(onClick = { menu = true }) { Text(l("Menu", "القائمة")) }
-                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                        listOf(Triple(l("Shop", "المتجر"), "shop", ""),
-                            Triple(l("Wishlist", "المفضّلة"), "", "/wishlist"),
-                            Triple(l("Compare", "قارن المنتجات"), "", "/compare"),
-                            Triple(l("Help & support", "المساعدة والدعم"), "", "/help")).forEach { (label, mode, path) ->
-                            DropdownMenuItem(text = { Text(label) }, onClick = {
-                                menu = false
-                                if (mode.isNotEmpty()) onBrowse(mode, "") else onWeb(path)
-                            })
-                        }
+    var directories by rememberSaveable { mutableStateOf(false) }
+    val scroll = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    val chrome = state.chrome
+    fun title(key: String, fallback: String) = chrome.sections[key]?.title(arabic, fallback) ?: fallback
+    fun category(item: HomeCategory) = onBrowse("cmsCategory", item.id, item.title(arabic))
+    fun action(value: HomeAction) {
+        if (value.mode == "categorySlug") chrome.categories?.firstOrNull { it.slug == value.value }?.let(::category)
+        else onBrowse(value.mode, value.value, "")
+    }
+    if (directories) {
+        ModalBottomSheet(onDismissRequest = { directories = false }) {
+            val directory by produceState<List<HomeCategory>?>(null, repository) {
+                value = repository.categories() ?: chrome.categories.orEmpty()
+            }
+            Text(l("Categories", "الفئات"), Modifier.padding(horizontal = 20.dp),
+                style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            if (directory == null) {
+                Text(l("Loading categories…", "عم نحمّل الفئات…"), Modifier.padding(20.dp))
+            } else LazyColumn(Modifier.height(360.dp), contentPadding = PaddingValues(horizontal = 12.dp)) {
+                items(directory.orEmpty(), key = { it.id }) { item ->
+                    TextButton(onClick = { directories = false; category(item) }, Modifier.fillMaxWidth()) {
+                        Text(item.title(arabic), Modifier.fillMaxWidth())
                     }
                 }
-            })
+            }
+        }
+    }
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
+        topBar = {
+            StoreHeader(brand = chrome.storeName, arabic = arabic, dark = dark, onTheme = onTheme,
+                onAccount = { onWeb("/my-orders") }, onSearch = { onBrowse("search", "", "") },
+                onLocale = onLocale, onBrowse = { onBrowse("shop", "", "") },
+                onWishlist = { onWeb("/wishlist") }, onCompare = { onWeb("/compare") },
+                onSupport = { onWeb("/help") }, menuOpen = menu, onMenu = { menu = it })
         },
         bottomBar = {
-            NavigationBar {
-                NavigationBarItem(true, {}, { Icon(painterResource(R.drawable.ic_store_home), null) },
-                    label = { Text(l("Home", "الرئيسية")) })
-                NavigationBarItem(false, { onBrowse("search", "") },
-                    { Icon(painterResource(R.drawable.ic_store_search), null) },
-                    label = { Text(l("Search", "بحث")) })
-                NavigationBarItem(false, { onWeb("/cart") },
-                    { Icon(painterResource(R.drawable.ic_store_bag), null) },
-                    label = { Text(l("Cart", "السلّة")) })
-                NavigationBarItem(false, { onWeb("/my-orders") },
-                    { Icon(painterResource(R.drawable.ic_store_orders), null) },
-                    label = { Text(l("My orders", "طلباتي")) })
-            }
+            StoreBottomNav(arabic, { scope.launch { scroll.scrollToItem(0) } },
+                { onBrowse("search", "", "") }, { onWeb("/cart") }, { onWeb("/my-orders") })
         }
     ) { padding ->
         PullToRefreshBox(isRefreshing = state.refreshing, onRefresh = onRefresh,
             modifier = Modifier.padding(padding).fillMaxSize()) {
-            LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                item(key = "hero") {
-                    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            ShopPhoto(NativeCatalog.HERO, repository, Modifier.fillMaxWidth().height(184.dp))
-                            Text(l("Shop the latest tech", "تسوّق أحدث التكنولوجيا"), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                            Button(onClick = { onBrowse("shop", "") }) { Text(l("Shop now", "تسوّق الآن")) }
+            LazyColumn(state = scroll, contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(28.dp)) {
+                for (key in chrome.orderedSections()) {
+                    when (key) {
+                        "hero" -> item(key = "hero") { CampaignRail(chrome.campaigns, repository, arabic, ::action) }
+                        "categories" -> {
+                            val managed = chrome.categories
+                            val headline = title(key, l("Shop by Category", "تسوّق حسب الفئة"))
+                            if (!managed.isNullOrEmpty()) item(key = "categories") {
+                                ManagedCategoryRail(headline, managed, repository, arabic, ::category, { directories = true })
+                            } else if (managed == null && state.sections.categories.isNotEmpty()) item(key = "categories") {
+                                ChipRail(headline, state.sections.categories) { onBrowse("category", it, "") }
+                            }
                         }
-                    }
-                }
-                if (state.refreshing && state.sections.newArrivals.isEmpty()) {
-                    item(key = "skeleton") {
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Text(l("Loading catalogue…", "عم نحمّل الكتالوغ…"))
-                            repeat(2) {
-                                Spacer(Modifier.fillMaxWidth().height(60.dp).clip(RoundedCornerShape(16.dp))
-                                    .background(MaterialTheme.colorScheme.surfaceVariant))
+                        "brands" -> if (state.sections.brands.isNotEmpty()) item(key = "brands") {
+                            ChipRail(title(key, l("Top Brands", "أبرز الماركات")), state.sections.brands) { onBrowse("search", it, "") }
+                        }
+                        "featured_products" -> {
+                            if (state.refreshing && state.sections.newArrivals.isEmpty()) item(key = "skeleton") {
+                                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Text(l("Loading catalogue…", "عم نحمّل الكتالوغ…"))
+                                    repeat(2) {
+                                        Spacer(Modifier.fillMaxWidth().height(60.dp).clip(RoundedCornerShape(16.dp))
+                                            .background(MaterialTheme.colorScheme.surfaceVariant))
+                                    }
+                                }
+                            }
+                            if (state.failed) item(key = "retry") {
+                                Column {
+                                    Text(l("Could not load products right now.", "تعذّر تحميل المنتجات حاليًا."))
+                                    OutlinedButton(onClick = onRefresh) { Text(l("Try again", "جرّب من جديد")) }
+                                }
+                            }
+                            if (state.sections.bestSellers.isNotEmpty()) item(key = "best") {
+                                ProductRail(title(key, l("Best sellers", "الأكثر مبيعًا")), state.sections.bestSellers,
+                                    repository, arabic) { onBrowse("product", it, "") }
+                            }
+                            if (state.sections.newArrivals.isNotEmpty()) item(key = "recent") {
+                                ProductRail(l("New arrivals", "وصل حديثًا"), state.sections.newArrivals,
+                                    repository, arabic) { onBrowse("product", it, "") }
+                            }
+                        }
+                        "trust" -> item(key = "trust") {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(title(key, l("Why shop with Space Call", "لماذا تتسوق من Space Call")),
+                                    style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                                for (name in listOf(l("Fast delivery", "توصيل سريع"), l("Official warranty", "كفالة رسمية"),
+                                    l("Easy returns", "إرجاع سهل"), l("Secure payment", "دفع آمن"))) {
+                                    Text(name, style = MaterialTheme.typography.bodyMedium)
+                                }
+                                TextButton(onClick = { onWeb("/help") }) { Text(l("Help & support", "المساعدة والدعم")) }
                             }
                         }
                     }
                 }
-                if (state.failed) {
-                    item(key = "retry") {
-                        Column {
-                            Text(l("Couldn't load the catalogue. Check your connection.", "ما قدرنا نحمّل المنتجات. تأكّد من الإنترنت."))
-                            OutlinedButton(onClick = onRefresh) { Text(l("Try again", "جرّب من جديد")) }
-                            TextButton(onClick = { onWeb("/shop") }) { Text(l("Open the web store", "افتح المتجر على الموقع")) }
-                        }
-                    }
-                }
-                if (!state.refreshing && !state.failed && state.sections.newArrivals.isEmpty()) {
-                    item(key = "empty") { Text(l("No products are available now.", "ما في منتجات متوفّرة هلّق.")) }
-                }
-                if (state.sections.categories.isNotEmpty()) item(key = "categories") {
-                    ChipRail(l("Shop by category", "تسوّق حسب الفئة"), state.sections.categories) { onBrowse("category", it) }
-                }
-                if (state.sections.brands.isNotEmpty()) item(key = "brands") {
-                    ChipRail(l("Top brands", "أبرز الماركات"), state.sections.brands) { onBrowse("search", it) }
-                }
-                if (state.sections.bestSellers.isNotEmpty()) item(key = "best") {
-                    ProductRail(l("Best sellers", "الأكثر مبيعًا"), state.sections.bestSellers, repository, arabic) { onBrowse("product", it) }
-                }
-                if (state.sections.newArrivals.isNotEmpty()) item(key = "recent") {
-                    ProductRail(l("New arrivals", "وصل حديثًا"), state.sections.newArrivals, repository, arabic) { onBrowse("product", it) }
-                }
-                item(key = "support") { TextButton(onClick = { onWeb("/help") }) { Text(l("Help & support", "المساعدة والدعم")) } }
             }
         }
     }
@@ -260,7 +277,9 @@ private fun ProductRail(title: String, products: List<NativeProduct>, repository
 }
 
 @Composable
-private fun ShopPhoto(url: String?, repository: HomeRepository, modifier: Modifier) {
+internal fun ShopPhoto(url: String?, repository: HomeRepository, modifier: Modifier,
+    crop: Boolean = false, shape: Shape = RoundedCornerShape(12.dp),
+    alignment: Alignment = Alignment.Center, artwork: Modifier = Modifier) {
     val bitmap by produceState<ImageBitmap?>(null, url, repository) {
         value = null
         if (!url.isNullOrEmpty()) {
@@ -270,6 +289,8 @@ private fun ShopPhoto(url: String?, repository: HomeRepository, modifier: Modifi
         }
     }
     val image = bitmap
-    if (image == null) Box(modifier.clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceVariant))
-    else Image(image, null, modifier.clip(RoundedCornerShape(12.dp)), contentScale = ContentScale.Fit)
+    Box(modifier.clip(shape).background(MaterialTheme.colorScheme.surfaceVariant)) {
+        if (image != null) Image(image, null, Modifier.matchParentSize().then(artwork),
+            alignment = alignment, contentScale = if (crop) ContentScale.Crop else ContentScale.Fit)
+    }
 }
