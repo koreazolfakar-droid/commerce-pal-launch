@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="shortcut_shop">تسوّق</string>
+    <string name="shortcut_cart">السلة</string>
+    <string name="shortcut_orders">طلباتي</string>
+    <string name="browser_required">يتطلب فتح Space Call متصفح ويب.</string>
+</resources>
