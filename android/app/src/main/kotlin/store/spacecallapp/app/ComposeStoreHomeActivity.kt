@@ -111,7 +111,9 @@ class ComposeStoreHomeActivity : ComponentActivity() {
                         arabic = !arabic
                         preference.edit { putBoolean("arabic", arabic) }
                     }, onRefresh = model::refresh, onBrowse = { mode, query, caption ->
-                        startActivity(Intent(this, NativeStoreActivity::class.java)
+                        if (mode == "product") startActivity(Intent(this, AndroidProductActivity::class.java)
+                            .putExtra("productHandle", query))
+                        else startActivity(Intent(this, NativeStoreActivity::class.java)
                             .putExtra("nativeMode", mode).putExtra("nativeQuery", query).putExtra("nativeCaption", caption))
                     }, onWeb = { path ->
                         startActivity(Intent(this, SpaceCallLauncherActivity::class.java)

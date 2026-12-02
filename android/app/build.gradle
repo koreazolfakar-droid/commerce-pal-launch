@@ -12,6 +12,12 @@ def releaseSigningConfigured = releaseKeystorePath &&
         releaseKeyAlias &&
         releaseKeyPassword
 
+// Public client value only, shared with the checked-in web storefront configuration.
+def webPublicClient = rootProject.file("../src/integrations/supabase/publicClient.ts").getText("UTF-8")
+def publicKeyMatch = (webPublicClient =~ /(?m)^const DEFAULT_SUPABASE_PUBLISHABLE_KEY = "(sb_publishable_[A-Za-z0-9_-]+)";$/)
+if (!publicKeyMatch.find()) throw new GradleException("Expected the web storefront's public Supabase configuration.")
+def storefrontPublicKey = publicKeyMatch.group(1)
+
 android {
     namespace "store.spacecallapp.app"
     compileSdk 36
@@ -20,12 +26,14 @@ android {
         applicationId "store.spacecallapp.app"
         minSdk 24
         targetSdk 36
-        versionCode 7
-        versionName "1.1.2"
+        buildConfigField "String", "STOREFRONT_PUBLIC_KEY", '"' + storefrontPublicKey + '"'
+        versionCode 8
+        versionName "1.1.3"
     }
 
     buildFeatures {
         compose true
+        buildConfig true
     }
 
     signingConfigs {

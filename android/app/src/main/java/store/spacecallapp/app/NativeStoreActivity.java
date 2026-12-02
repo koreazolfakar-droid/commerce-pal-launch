@@ -501,11 +501,7 @@ public final class NativeStoreActivity extends ComponentActivity {
         tile.setFocusable(true);
         tile.setContentDescription(product.displayTitle(arabic) + ", " + price(product));
         tile.setOnClickListener(v -> {
-            previous = screen;
-            detailHandle = product.handle;
-            photoIndex = 0;
-            screen = DETAIL;
-            render();
+            startActivity(new Intent(this, AndroidProductActivity.class).putExtra("productHandle", product.handle));
         });
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, -2, 1);
         params.setMargins(dp(3), dp(4), dp(3), dp(4));
