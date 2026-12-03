@@ -20,6 +20,7 @@ capture() {
   local route=$1
   local activity=$2
   local name=$3
+  local content_pattern=${4:-}
   if [[ "$route" == "/" ]]; then
     adb shell am start -W -n "$launcher"
   else
@@ -36,14 +37,36 @@ capture() {
   done
   [[ $ready == 1 ]] || { echo "Native route did not open: $route"; return 1; }
   adb shell dumpsys window displays > "$output/$name-insets.txt"
-  adb shell uiautomator dump /sdcard/space-call-smoke.xml
-  adb pull /sdcard/space-call-smoke.xml "$output/$name-ui.xml"
-  adb exec-out screencap -p > "$output/$name.png"
+  # Android can report a resumed activity before its accessibility tree exists.
+  # uiautomator can return zero with "null root node", so validate the artifact.
+  local remote="/data/local/tmp/space-call-smoke-$name.xml"
+  local xml="$output/$name-ui.xml"
+  local dump_log="$output/$name-uiautomator.txt"
+  local attempt
+  for attempt in {1..8}; do
+    printf 'Attempt %s for %s\n' "$attempt" "$route" >> "$dump_log"
+    rm -f "$xml.tmp"
+    if timeout 8s adb shell rm -f "$remote" >> "$dump_log" 2>&1 &&
+      timeout 8s adb shell uiautomator dump "$remote" >> "$dump_log" 2>&1 &&
+      timeout 8s adb pull "$remote" "$xml.tmp" >> "$dump_log" 2>&1 &&
+      grep -q '<hierarchy' "$xml.tmp" &&
+      grep -Fq "package=\"$package\"" "$xml.tmp" &&
+      { [[ -z "$content_pattern" ]] || grep -Eq "$content_pattern" "$xml.tmp"; }; then
+      mv "$xml.tmp" "$xml"
+      adb exec-out screencap -p > "$output/$name.png"
+      return 0
+    fi
+    sleep 1
+  done
+  if [[ -s "$xml.tmp" ]]; then mv "$xml.tmp" "$output/$name-last-ui.xml"; fi
+  timeout 8s adb exec-out screencap -p > "$output/$name-diagnostic.png" || true
+  echo "Native UI not ready: $route (see $dump_log)" >&2
+  return 1
 }
 
 capture / ComposeStoreHomeActivity home
-capture /cart AndroidCartActivity cart
-capture /checkout AndroidCartActivity checkout
+capture /cart AndroidCartActivity cart 'Your bag is empty|سلتك فارغة'
+capture /checkout AndroidCartActivity checkout 'There is nothing to check out|لا توجد منتجات لإتمام الطلب'
 capture /my-orders AndroidOrdersActivity orders
 capture /wishlist AndroidWishlistActivity wishlist
 capture /categories StoreDirectoryActivity categories
