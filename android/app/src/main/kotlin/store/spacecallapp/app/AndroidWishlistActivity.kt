@@ -6,6 +6,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -18,6 +19,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -82,7 +86,7 @@ class AndroidWishlistActivity : ComponentActivity() {
             }
             CompositionLocalProvider(LocalLayoutDirection provides if (ar) LayoutDirection.Rtl else LayoutDirection.Ltr) {
                 SpaceCallTheme(ar, dark) {
-                    StorefrontScreenChrome(ar, dark, links, null, bag) { insets ->
+                    StorefrontScreenChrome(ar, dark, links, null, bag, showChat = true) { insets ->
                         WishlistScreen(ar, catalog, repository, handles, Modifier.padding(insets), links::shop,
                             remove = { handles = wishlist.set(it, false) },
                             view = { startActivity(Intent(this, AndroidProductActivity::class.java).putExtra("productHandle", it)) })
@@ -122,22 +126,41 @@ private fun WishlistScreen(ar: Boolean, catalog: NativeCatalog, repository: Home
         }
     }
     val colors = MaterialTheme.colorScheme
-    LazyVerticalGrid(GridCells.Adaptive(155.dp), modifier.fillMaxSize(), contentPadding = PaddingValues(14.dp),
+    LazyVerticalGrid(GridCells.Adaptive(155.dp), modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, top = 32.dp, end = 16.dp, bottom = 80.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item(span = { GridItemSpan(maxLineSpan) }) {
             Column {
-                Text(l("Your wishlist", "قائمتك المفضّلة"), fontSize = 28.sp, fontWeight = FontWeight.Black)
-                Text(l("${handles.size} Saved products", "${handles.size} منتجات محفوظة"), color = colors.onSurfaceVariant)
+                Text(l("Your wishlist", "قائمتك المفضلة"), Modifier.semantics { heading() },
+                    fontSize = 24.sp, lineHeight = 32.sp, letterSpacing = (-0.6).sp, fontWeight = FontWeight.SemiBold)
+                Text(l("${handles.size} Saved products", "${handles.size} منتجات محفوظة"), Modifier.padding(top = 4.dp),
+                    color = colors.onSurfaceVariant, fontSize = 14.sp, lineHeight = 20.sp, letterSpacing = 0.sp)
             }
         }
         if (handles.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
-            OutlinedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp)) {
-                Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 52.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(l("Your wishlist is empty", "المفضّلة فارغة"), fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            Surface(
+                Modifier.fillMaxWidth().padding(top = 20.dp),
+                shape = RoundedCornerShape(16.dp), color = colors.surfaceVariant,
+                border = BorderStroke(1.dp, colors.outline),
+            ) {
+                Column(
+                    Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 56.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Icon(painterResource(R.drawable.ic_store_heart), contentDescription = null,
+                        modifier = Modifier.size(48.dp), tint = colors.onSurfaceVariant.copy(alpha = .30f))
+                    Text(l("Your wishlist is empty", "قائمتك المفضلة فارغة"),
+                        Modifier.padding(top = 16.dp).semantics { heading() },
+                        fontSize = 18.sp, lineHeight = 28.sp, letterSpacing = 0.sp,
+                        fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
                     Text(l("Save items you love and find them here.", "احفظ المنتجات التي تعجبك لتجدها هنا."),
-                        color = colors.onSurfaceVariant, textAlign = TextAlign.Center)
-                    Button(onClick = shop, shape = RoundedCornerShape(12.dp)) { Text(l("Browse products", "تصفّح المنتجات")) }
+                        color = colors.onSurfaceVariant, fontSize = 14.sp, lineHeight = 20.sp,
+                        letterSpacing = 0.sp, textAlign = TextAlign.Center)
+                    Button(onClick = shop, modifier = Modifier.padding(top = 4.dp),
+                        shape = RoundedCornerShape(12.dp), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) {
+                        Text(l("Browse products", "تصفّح المنتجات"), fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold, letterSpacing = 0.sp, textAlign = TextAlign.Center)
+                    }
                 }
             }
         } else if (products == null) item(span = { GridItemSpan(maxLineSpan) }) {

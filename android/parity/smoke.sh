@@ -450,7 +450,12 @@ if grep -Eq 'content-desc="(Customer support chat|محادثة دعم العمل
   echo "Floating support must not cover the cart or checkout." >&2; exit 1
 fi
 capture /my-orders AndroidOrdersActivity orders
-capture /wishlist AndroidWishlistActivity wishlist
+capture /wishlist AndroidWishlistActivity wishlist 'Your wishlist is empty|قائمتك المفضلة فارغة'
+grep -Eq 'content-desc="(Customer support chat|محادثة دعم العملاء)"' "$output/wishlist-ui.xml" || {
+  echo "Native wishlist is missing the Support shortcut." >&2; exit 1;
+}
+tap_owned_node "$output/wishlist-ui.xml" 'Browse products' 'تصفّح المنتجات'
+capture_native_destination NativeStoreActivity wishlist-shop 'catalog-product:[a-z0-9][a-z0-9-]*'
 capture /categories StoreDirectoryActivity categories
 capture /brands StoreDirectoryActivity brands
 capture /collections StoreDirectoryActivity collections

@@ -23,7 +23,7 @@ case "$*" in
       */cart*) echo AndroidCartActivity > "$STATE/activity"; echo "Your bag is empty" > "$STATE/label" ;;
       */checkout*) echo AndroidCartActivity > "$STATE/activity"; echo "There is nothing to check out" > "$STATE/label" ;;
       */my-orders*) echo AndroidOrdersActivity > "$STATE/activity" ;;
-      */wishlist*) echo AndroidWishlistActivity > "$STATE/activity" ;;
+      */wishlist*) echo AndroidWishlistActivity > "$STATE/activity"; echo "Your wishlist is empty" > "$STATE/label" ;;
       */brands*) echo StoreDirectoryActivity > "$STATE/activity"; touch "$STATE/brands-launched" ;;
       */categories*|*/collections*) echo StoreDirectoryActivity > "$STATE/activity" ;;
       *)
@@ -119,6 +119,11 @@ case "$*" in
       if [[ "$SCENARIO" == broken-sign-in-close ]]; then echo BrowserActivity > "$STATE/activity"; else echo AndroidSupportChatActivity > "$STATE/activity"; fi
       echo 'How can we help?' > "$STATE/label"
     fi ;;
+  "shell input tap 540 1400")
+    [[ "$(cat "$STATE/activity")" == AndroidWishlistActivity ]] || exit 1
+    if [[ "$SCENARIO" == wishlist-opens-browser ]]; then echo BrowserActivity > "$STATE/activity"
+    else echo NativeStoreActivity > "$STATE/activity"; fi
+    echo 'catalog-product:sample-product' > "$STATE/label" ;;
   "shell input tap 540 1250") echo 'Unexpected external Google sign-in' >&2; exit 1 ;;
 
   "shell input swipe "*)
@@ -260,6 +265,8 @@ case "$*" in
         if [[ "$SCENARIO" != foreign && "$SCENARIO" != missing-floating && ! -f "$STATE/drawer" ]]; then
           shared+='<node package="store.spacecallapp.app.debug" content-desc="Customer support chat" clickable="true" bounds="[950,1750][1050,1850]"/>'
         fi ;;
+      AndroidWishlistActivity)
+        shared+='<node package="store.spacecallapp.app.debug" text="Browse products" clickable="true" bounds="[450,1370][630,1430]"/><node package="store.spacecallapp.app.debug" content-desc="Customer support chat" clickable="true" bounds="[950,1750][1050,1850]"/>' ;;
       AndroidCartActivity)
         if [[ "$SCENARIO" == floating-checkout ]]; then
           shared+='<node package="store.spacecallapp.app.debug" content-desc="Customer support chat"/>'
@@ -530,4 +537,11 @@ test("route evidence retries a transient ADB read and still fails when the devic
   assert.notEqual(missing.status, 0);
   assert.match(missing.stderr, /Could not read Android emulator state after 3 attempts/);
   assert.equal(existsSync(join(missing.out, "collections.png")), false);
+});
+
+
+test("the wishlist browse action loads products natively instead of launching a browser", (t) => {
+  const result = run(t,"wishlist-opens-browser");
+  assert.notEqual(result.status,0);
+  assert.match(result.stderr,/Guest navigation did not open native NativeStoreActivity/);
 });
