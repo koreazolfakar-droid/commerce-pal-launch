@@ -10,6 +10,6 @@ test("shop sort is allowlisted, server-side across pages, and preserved without 
   assert.match(shop, /putString\("shopSort", sortMode.key\)/);
   assert.match(shop, /ShopSortMode\.fromKey\(state.getString\("shopSort"\)\)/);
   assert.match(shop, /sortMode = chosen;\s*resetFeed\(\)/);
-  assert.match(shop, /catalog.list\(offset, requestedCategories, requestedBrand, requestedCollection, requestedSort\)/);
+  assert.match(shop, /catalog.list\(offset, requestedCategories, requestedBrands, requestedCollection, requestedSort\)/);
   assert.match(shop, /generation != catalogGeneration/);
 });

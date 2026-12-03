@@ -30,7 +30,8 @@ const facets = () => readFileSync(new URL("../android/app/src/main/java/store/sp
 
 test("quick categories are real active catalogue facets and use the site's priority order", () => {
   assert.match(listing, /catalog\.shopCategories\(\)/);
-  assert.match(catalog, /appendQueryParameter\("select", "category_id"\)/);
+  assert.match(catalog, /activeFacetCounts\("category_id", facets\.keySet\(\)\)/);
+  assert.match(catalog, /appendQueryParameter\("select", column\)/);
   assert.match(catalog, /appendQueryParameter\("offset", Integer\.toString\(offset\)\)/);
   const taxonomy = readFileSync(new URL("../src/lib/taxonomy.ts", import.meta.url), "utf8");
   const slugs = [...taxonomy.split("export const CATEGORY_DEFINITIONS")[1].split("const BRAND_KEYWORDS")[0].matchAll(/slug: "([^"]+)"/g)].map(m => m[1]);

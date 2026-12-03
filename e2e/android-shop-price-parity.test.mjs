@@ -14,8 +14,8 @@ test("catalog prices and compare-at amounts come from the same selected active v
 test("price order requires a bounded complete scoped feed before changing the visible order", () => {
   const c = java("NativeCatalog"), a = java("NativeStoreActivity"), reader = java("ShopPriceOrder");
   assert.match(c, /Page priceOrdered\(List<String> categories/);
-  assert.match(c, /list\(offset, categories, brandId, collectionId, ShopSortMode.Featured\)/);
-  assert.match(a, /requestedSort.isPrice\(\)[\s\S]*catalog.priceOrdered\(requestedCategories, requestedBrand, requestedCollection, requestedSort\)/);
+  assert.match(c, /list\(offset, categories, brands, collectionId, ShopSortMode.Featured\)/);
+  assert.match(a, /requestedSort.isPrice\(\)[\s\S]*catalog.priceOrdered\(requestedCategories, requestedBrands, requestedCollection, requestedSort\)/);
   assert.match(reader, /if \(!page.hasMore\)/);
   assert.match(reader, /throw new IOException\("Catalog exceeds its page limit"\)/);
 });

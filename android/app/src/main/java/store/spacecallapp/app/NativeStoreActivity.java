@@ -74,6 +74,9 @@ public final class NativeStoreActivity extends ComponentActivity {
     private LinearLayout root, body, results;
     private EditText search;
     private final Set<String> shopCategoryIds = new LinkedHashSet<>();
+    private final Set<String> shopBrandIds = new LinkedHashSet<>();
+    private List<ShopBrandFacets.Brand> shopBrands;
+    private boolean loadingShopBrands, shopBrandError;
     private List<ShopCategoryFacets.Facet> shopCategories;
     private boolean loadingShopCategories, shopCategoryError;
     private LinearLayout shopCategoryRail;
@@ -100,6 +103,11 @@ public final class NativeStoreActivity extends ComponentActivity {
             cmsBrand = state.getString("cmsBrand", "");
             cmsCollection = state.getString("cmsCollection", "");
             detailHandle = state.getString("detailHandle", "");
+            List<String> savedBrands = state.getStringArrayList("shopBrandIds");
+            if (savedBrands != null) for (String id : savedBrands) {
+                if (NativeCatalog.validCategoryId(id) && shopBrandIds.size() < ShopCategoryFacets.MAX_SELECTED)
+                    shopBrandIds.add(id);
+            }
             List<String> savedCategories = state.getStringArrayList("shopCategoryIds");
             if (savedCategories != null) for (String id : savedCategories) {
                 if (NativeCatalog.validCategoryId(id) && shopCategoryIds.size() < ShopCategoryFacets.MAX_SELECTED) {
@@ -145,6 +153,7 @@ public final class NativeStoreActivity extends ComponentActivity {
         render();
         fetchPage();
         loadShopCategories();
+        loadShopBrands();
     }
 
     @Override protected void onSaveInstanceState(Bundle output) {
@@ -157,6 +166,7 @@ public final class NativeStoreActivity extends ComponentActivity {
         output.putString("previous", previous);
         output.putString("query", query);
         output.putString("category", category);
+        output.putStringArrayList("shopBrandIds", new ArrayList<>(shopBrandIds));
         output.putStringArrayList("shopCategoryIds", new ArrayList<>(shopCategoryIds));
         output.putString("cmsCategory", cmsCategory);
         output.putString("cmsCategoryName", cmsCategoryName);
@@ -229,8 +239,9 @@ public final class NativeStoreActivity extends ComponentActivity {
 
     private boolean clearCatalogFilters() {
         boolean reload = clearCmsCategory();
-        if (shopCategoryIds.isEmpty() && !shopFacets.active()) return reload;
+        if (shopCategoryIds.isEmpty() && shopBrandIds.isEmpty() && !shopFacets.active()) return reload;
         shopCategoryIds.clear();
+        shopBrandIds.clear();
         shopFacets = ShopFacets.NONE;
         resetFeed();
         return true;
@@ -338,20 +349,31 @@ public final class NativeStoreActivity extends ComponentActivity {
         controls.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
         controls.setPadding(0, 0, 0, dp(10));
         String filterLabel = l("Filters", "الفلاتر");
-        int filterCount = shopFacets.count() + shopCategoryIds.size();
+        int filterCount = shopFacets.count() + shopCategoryIds.size() + shopBrandIds.size();
         Button filter = button(filterLabel + (filterCount > 0 ? " (" + filterCount + ")" : ""),
-                false, () -> ShopFacetControl.show(this, arabic, dark, catalogueFont, shopFacets,
-                    cmsCategory.isEmpty() && shopCategories != null ? shopCategories : Collections.emptyList(),
-                    shopCategoryIds, (chosen, chosenCategories) -> {
-                    if (shopFacets.equals(chosen) && shopCategoryIds.equals(chosenCategories)) return;
-                    shopCategoryIds.clear();
-                    shopCategoryIds.addAll(chosenCategories);
-                    shopFacets = chosen;
-                    resetFeed();
-                    render();
-                    fetchPage();
-                    loadShopCategories();
-                }));
+                false, () -> {
+                    boolean showBrands = cmsBrand.isEmpty();
+                    String brandStatus = !showBrands || shopBrands != null ? ""
+                            : l(shopBrandError ? "Brands unavailable. Reopen filters to retry." : "Loading brands. Reopen filters to view.",
+                                shopBrandError ? "تعذّر تحميل الماركات. أعد فتح الفلاتر للمحاولة." : "جارٍ تحميل الماركات. أعد فتح الفلاتر لعرضها.");
+                    loadShopBrands();
+                    ShopFacetControl.show(this, arabic, dark, catalogueFont, shopFacets,
+                        cmsCategory.isEmpty() && shopCategories != null ? shopCategories : Collections.emptyList(),
+                        shopCategoryIds, showBrands && shopBrands != null ? shopBrands : Collections.emptyList(),
+                        shopBrandIds, brandStatus, (chosen, chosenCategories, chosenBrands) -> {
+                        if (shopFacets.equals(chosen) && shopCategoryIds.equals(chosenCategories) &&
+                                shopBrandIds.equals(chosenBrands)) return;
+                        shopBrandIds.clear();
+                        shopBrandIds.addAll(chosenBrands);
+                        shopCategoryIds.clear();
+                        shopCategoryIds.addAll(chosenCategories);
+                        shopFacets = chosen;
+                        resetFeed();
+                        render();
+                        fetchPage();
+                        loadShopCategories();
+                    });
+                });
         filter.setMinHeight(dp(44));
         filter.setTextSize(12);
         LinearLayout.LayoutParams filterSize = new LinearLayout.LayoutParams(-2, -2);
@@ -415,6 +437,24 @@ public final class NativeStoreActivity extends ComponentActivity {
         button.setColorFilter(active ? blue : muted);
         int activeSurface = (int) (dark ? StorefrontColors.darkAccent : StorefrontColors.lightAccent);
         button.setBackground(shape(active ? activeSurface : surface, active ? blue : surface, 24));
+    }
+
+    private void loadShopBrands() {
+        if (!SHOP.equals(screen) || !cmsBrand.isEmpty() || shopBrands != null ||
+                loadingShopBrands || requestWorker.isShutdown()) return;
+        loadingShopBrands = true;
+        requestWorker.execute(() -> {
+            List<ShopBrandFacets.Brand> loaded;
+            try { loaded = catalog.shopBrands(); }
+            catch (Exception ignored) { loaded = null; }
+            final List<ShopBrandFacets.Brand> result = loaded;
+            runOnUiThread(() -> {
+                if (isDestroyed()) return;
+                shopBrands = result;
+                loadingShopBrands = false;
+                shopBrandError = result == null;
+            });
+        });
     }
 
     private void loadShopCategories() {
@@ -662,7 +702,9 @@ public final class NativeStoreActivity extends ComponentActivity {
         int generation = catalogGeneration;
         List<String> requestedCategories = cmsCategory.isEmpty()
                 ? new ArrayList<>(shopCategoryIds) : Collections.singletonList(cmsCategory);
-        String requestedBrand = cmsBrand;
+        List<String> requestedBrands = cmsBrand.isEmpty()
+                ? (SHOP.equals(screen) ? new ArrayList<>(shopBrandIds) : Collections.emptyList())
+                : Collections.singletonList(cmsBrand);
         String requestedCollection = cmsCollection;
         ShopSortMode requestedSort = SHOP.equals(screen) ? sortMode : ShopSortMode.Featured;
         ShopFacets requestedFacets = SHOP.equals(screen) ? shopFacets : ShopFacets.NONE;
@@ -670,10 +712,10 @@ public final class NativeStoreActivity extends ComponentActivity {
             try {
                 NativeCatalog.Page page;
                 if (requestedFacets.active() || requestedSort == ShopSortMode.Discount) {
-                    page = catalog.filteredCatalog(requestedCategories, requestedBrand, requestedCollection, requestedSort, requestedFacets);
+                    page = catalog.filteredCatalog(requestedCategories, requestedBrands, requestedCollection, requestedSort, requestedFacets);
                 } else page = requestedSort.isPrice()
-                        ? catalog.priceOrdered(requestedCategories, requestedBrand, requestedCollection, requestedSort)
-                        : catalog.list(offset, requestedCategories, requestedBrand, requestedCollection, requestedSort);
+                        ? catalog.priceOrdered(requestedCategories, requestedBrands, requestedCollection, requestedSort)
+                        : catalog.list(offset, requestedCategories, requestedBrands, requestedCollection, requestedSort);
                 runOnUiThread(() -> {
                     if (isDestroyed() || generation != catalogGeneration) return;
                     for (NativeProduct item : page.items) products.put(item.handle, item);

@@ -5,7 +5,7 @@ const java = name => readFileSync(new URL(`../android/app/src/main/java/store/sp
 
 test("stock and price facets use the same catalog card data and complete scoped pages", () => {
   const state = java("NativeStoreActivity"), data = java("NativeCatalog");
-  assert.match(state, /requestedFacets\.active\(\)[\s\S]*catalog.filteredCatalog\(requestedCategories, requestedBrand, requestedCollection, requestedSort, requestedFacets\)/);
+  assert.match(state, /requestedFacets\.active\(\)[\s\S]*catalog.filteredCatalog\(requestedCategories, requestedBrands, requestedCollection, requestedSort, requestedFacets\)/);
   assert.match(state, /output.putString\("minShopPrice"/);
   assert.match(state, /shopFacets = chosen;\s*resetFeed\(\)/);
   assert.match(data, /ShopPriceOrder.readComplete\(/);

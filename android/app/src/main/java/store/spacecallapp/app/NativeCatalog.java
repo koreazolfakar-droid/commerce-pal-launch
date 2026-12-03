@@ -19,6 +19,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
 
 import javax.net.ssl.HttpsURLConnection;
 
@@ -76,12 +77,31 @@ final class NativeCatalog {
                 facets.put(id, new ShopCategoryFacets.Facet(id, slug, name, text(row, "name_ar")));
             }
         }
+        Map<String, Integer> counts = activeFacetCounts("category_id", facets.keySet());
+        return ShopCategoryFacets.fullList(facets, counts);
+    }
+
+    List<ShopBrandFacets.Brand> shopBrands() throws Exception {
+        JSONArray rows = publicCms().optJSONArray("brands");
+        if (rows == null) throw new IOException("Missing storefront brands");
+        Map<String, String> facets = new LinkedHashMap<>();
+        for (int i = 0; i < rows.length(); i++) {
+            JSONObject row = rows.getJSONObject(i);
+            String id = text(row, "id");
+            String name = text(row, "name");
+            if (validCategoryId(id) && !name.isEmpty()) facets.putIfAbsent(id, name);
+        }
+        return ShopBrandFacets.populated(facets, activeFacetCounts("brand_id", facets.keySet()));
+    }
+
+    private Map<String, Integer> activeFacetCounts(String column, Set<String> publishedIds) throws Exception {
         Map<String, Integer> counts = new LinkedHashMap<>();
-        // Fetch compact category assignments, not card images or full product rows.
+        if (publishedIds.isEmpty()) return counts;
+        // Compact active assignments only: don't infer facet options from the cards already on screen.
         final int pageSize = 500;
         for (int offset = 0; offset < 10_000; offset += pageSize) {
             Uri url = Uri.parse(ORIGIN + "/rest/v1/store_products").buildUpon()
-                    .appendQueryParameter("select", "category_id")
+                    .appendQueryParameter("select", column)
                     .appendQueryParameter("status", "eq.active")
                     .appendQueryParameter("order", "sort_order.asc,created_at.desc,id.asc")
                     .appendQueryParameter("limit", Integer.toString(pageSize))
@@ -89,12 +109,12 @@ final class NativeCatalog {
             JSONArray page = new JSONArray(new String(fetch(url.toString(), "application/json",
                     PUBLISHABLE_KEY, 150_000), StandardCharsets.UTF_8));
             for (int i = 0; i < page.length(); i++) {
-                String id = text(page.getJSONObject(i), "category_id");
-                if (facets.containsKey(id)) counts.merge(id, 1, Integer::sum);
+                String id = text(page.getJSONObject(i), column);
+                if (publishedIds.contains(id)) counts.merge(id, 1, Integer::sum);
             }
-            if (page.length() < pageSize) return ShopCategoryFacets.fullList(facets, counts);
+            if (page.length() < pageSize) return counts;
         }
-        throw new IOException("Store category index exceeded its page limit");
+        throw new IOException("Store facet index exceeded its page limit");
     }
 
     JSONArray collections() throws Exception {
@@ -117,10 +137,10 @@ final class NativeCatalog {
     }
 
     Page list(int offset, List<String> categories, String brandId, String collectionId) throws Exception {
-        return list(offset, categories, brandId, collectionId, ShopSortMode.Featured);
+        return list(offset, categories, brandId.isEmpty() ? Collections.emptyList() : Collections.singletonList(brandId), collectionId, ShopSortMode.Featured);
     }
 
-    Page list(int offset, List<String> categories, String brandId, String collectionId, ShopSortMode mode) throws Exception {
+    Page list(int offset, List<String> categories, List<String> brands, String collectionId, ShopSortMode mode) throws Exception {
         if (mode.isPrice() || mode == ShopSortMode.Discount)
             throw new IllegalArgumentException("This sort needs all scoped pages");
         String categoryFilter = ShopCategoryFacets.filter(categories);
@@ -136,10 +156,8 @@ final class NativeCatalog {
                 .appendQueryParameter("limit", Integer.toString(PAGE_SIZE))
                 .appendQueryParameter("offset", Integer.toString(offset));
         if (!categoryFilter.isEmpty()) url.appendQueryParameter("category_id", categoryFilter);
-        if (!brandId.isEmpty()) {
-            if (!validCategoryId(brandId)) throw new IOException("Invalid brand");
-            url.appendQueryParameter("brand_id", "eq." + brandId);
-        }
+        String brandFilter = ShopBrandFacets.filter(brands);
+        if (!brandFilter.isEmpty()) url.appendQueryParameter("brand_id", brandFilter);
         if (!collectionId.isEmpty()) {
             if (!validCategoryId(collectionId)) throw new IOException("Invalid collection");
             url.appendQueryParameter("membership.collection_id", "eq." + collectionId);
@@ -154,19 +172,19 @@ final class NativeCatalog {
         return new Page(products, rows.length() == PAGE_SIZE);
     }
 
-    Page priceOrdered(List<String> categories, String brandId, String collectionId, ShopSortMode mode) throws Exception {
+    Page priceOrdered(List<String> categories, List<String> brands, String collectionId, ShopSortMode mode) throws Exception {
         if (!mode.isPrice()) throw new IllegalArgumentException("Expected price order");
         List<NativeProduct> items = ShopPriceOrder.collect(
-                offset -> list(offset, categories, brandId, collectionId, ShopSortMode.Featured),
+                offset -> list(offset, categories, brands, collectionId, ShopSortMode.Featured),
                 PAGE_SIZE, mode == ShopSortMode.PriceHigh);
         return new Page(items, false);
     }
 
-    Page filteredCatalog(List<String> categories, String brandId, String collectionId,
+    Page filteredCatalog(List<String> categories, List<String> brands, String collectionId,
                          ShopSortMode mode, ShopFacets facets) throws Exception {
         ShopSortMode feedOrder = mode.isPrice() || mode == ShopSortMode.Discount ? ShopSortMode.Featured : mode;
         List<NativeProduct> items = ShopPriceOrder.readComplete(
-                offset -> list(offset, categories, brandId, collectionId, feedOrder), PAGE_SIZE);
+                offset -> list(offset, categories, brands, collectionId, feedOrder), PAGE_SIZE);
         items.removeIf(product -> !facets.matches(product));
         if (mode.isPrice()) ShopPriceOrder.order(items, mode == ShopSortMode.PriceHigh);
         else if (mode == ShopSortMode.Discount) ShopPriceOrder.orderByDiscount(items);

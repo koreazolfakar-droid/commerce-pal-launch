@@ -25,7 +25,6 @@ import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
-import java.util.function.BiConsumer;
 
 import static android.view.ViewGroup.LayoutParams.MATCH_PARENT;
 import static android.view.ViewGroup.LayoutParams.WRAP_CONTENT;
@@ -33,9 +32,14 @@ import static android.view.ViewGroup.LayoutParams.WRAP_CONTENT;
 final class ShopFacetControl {
     private ShopFacetControl() {}
 
+    interface Apply {
+        void accept(ShopFacets filters, Set<String> categoryIds, Set<String> brandIds);
+    }
+
     static void show(Context context, boolean ar, boolean dark, Typeface font, ShopFacets current,
                      List<ShopCategoryFacets.Facet> categories, Set<String> currentCategories,
-                     BiConsumer<ShopFacets, Set<String>> apply) {
+                     List<ShopBrandFacets.Brand> brands, Set<String> currentBrands,
+                     String brandStatus, Apply apply) {
         Dialog dialog = new Dialog(context, dark ? android.R.style.Theme_Material_Dialog_NoActionBar
                 : android.R.style.Theme_Material_Light_Dialog_NoActionBar);
         Context themed = dialog.getContext();
@@ -117,6 +121,35 @@ final class ShopFacetControl {
             line(themed, fields, border);
         }
 
+        Set<String> chosenBrands = new LinkedHashSet<>(currentBrands);
+        if (!brands.isEmpty()) {
+            Button brandToggle = action(themed, font, ar ? "الماركات" : "Brands", foreground, Color.TRANSPARENT);
+            brandToggle.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+            LinearLayout brandItems = column(themed);
+            brandItems.setVisibility(View.GONE);
+            brandToggle.setOnClickListener(v -> {
+                boolean expand = brandItems.getVisibility() != View.VISIBLE;
+                brandItems.setVisibility(expand ? View.VISIBLE : View.GONE);
+                if (android.os.Build.VERSION.SDK_INT >= 30)
+                    brandToggle.setStateDescription(expand ? (ar ? "موسّعة" : "Expanded") : (ar ? "مطويّة" : "Collapsed"));
+            });
+            fields.addView(brandToggle);
+            fields.addView(brandItems);
+            for (ShopBrandFacets.Brand brand : brands) {
+                CheckBox choice = option(themed, font, brand.name + " (" + brand.count + ")", foreground, primary);
+                choice.setChecked(chosenBrands.contains(brand.id));
+                choice.setOnCheckedChangeListener((v, checked) -> {
+                    if (!checked) chosenBrands.remove(brand.id);
+                    else if (chosenBrands.size() < ShopCategoryFacets.MAX_SELECTED) chosenBrands.add(brand.id);
+                    else choice.setChecked(false);
+                });
+                brandItems.addView(choice);
+            }
+            line(themed, fields, border);
+        } else if (!brandStatus.isEmpty()) {
+            fields.addView(label(themed, font, brandStatus, 12, muted));
+        }
+
         fields.addView(label(themed, font, ar ? "التوفّر" : "Availability", 12, muted));
         CheckBox inStock = option(themed, font, ar ? "متوفر فقط" : "In stock only", foreground, primary);
         CheckBox onSale = option(themed, font, ar ? "عليه عرض" : "On sale", foreground, primary);
@@ -156,14 +189,14 @@ final class ShopFacetControl {
         panel.addView(footer);
         clear.setOnClickListener(v -> {
             dialog.dismiss();
-            apply.accept(ShopFacets.NONE, Collections.emptySet());
+            apply.accept(ShopFacets.NONE, Collections.emptySet(), Collections.emptySet());
         });
         confirm.setOnClickListener(v -> {
             try {
                 ShopFacets chosen = ShopFacets.parse(inStock.isChecked(), onSale.isChecked(),
                         low.getText().toString(), high.getText().toString());
                 dialog.dismiss();
-                apply.accept(chosen, new LinkedHashSet<>(chosenCategories));
+                apply.accept(chosen, new LinkedHashSet<>(chosenCategories), new LinkedHashSet<>(chosenBrands));
             } catch (IllegalArgumentException invalid) {
                 priceError.setVisibility(View.VISIBLE);
                 priceError.post(() -> scroller.smoothScrollTo(0, scroller.getChildAt(0).getHeight()));
