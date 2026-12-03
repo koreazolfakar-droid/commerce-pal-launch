@@ -21,6 +21,8 @@ import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
+import androidx.credentials.exceptions.GetCredentialProviderConfigurationException
+import androidx.credentials.exceptions.GetCredentialUnsupportedException
 import androidx.credentials.exceptions.NoCredentialException
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
@@ -43,6 +45,27 @@ class AndroidAccountActivity : ComponentActivity() {
         val credentials = CredentialManager.create(this)
         val api = AndroidCustomerAuth()
         fun l(en: String, arabic: String) = if (ar) arabic else en
+        fun signInMessage(issue: AndroidAuthPolicy.SignInIssue): String {
+            val copy = when (issue) {
+                AndroidAuthPolicy.SignInIssue.CONFIGURATION -> l(
+                    "Google sign-in is not enabled in this build.", "دخول Google مش مفعّل بهالنسخة.")
+                AndroidAuthPolicy.SignInIssue.DEVICE -> l(
+                    "Google sign-in needs an available Google account and up-to-date Google Play services.",
+                    "دخول Google بحاجة لحساب Google متاح وخدمات Google Play محدّثة.")
+                AndroidAuthPolicy.SignInIssue.GOOGLE_PROVIDER -> l(
+                    "Google did not confirm sign-in for this app. Check the app's Google registration.",
+                    "Google ما أكّدت الدخول لهالتطبيق. تأكّد من تسجيل نسخة التطبيق عند Google.")
+                AndroidAuthPolicy.SignInIssue.STORE_VERIFICATION -> l(
+                    "The store could not verify your Google sign-in. Try again or share this support code.",
+                    "المتجر ما قدر يتحقّق من دخول Google. جرّب من جديد أو شارك رمز الدعم.")
+                AndroidAuthPolicy.SignInIssue.NETWORK -> l(
+                    "Could not connect to sign in. Check your connection and try again.",
+                    "ما قدرنا نتّصل لتسجيل الدخول. تأكّد من الإنترنت وجرّب من جديد.")
+                AndroidAuthPolicy.SignInIssue.RATE_LIMIT -> l(
+                    "Too many sign-in attempts. Wait and try again.", "صار في محاولات دخول كتيرة. انطر وجرّب من جديد.")
+            }
+            return "$copy (${issue.code})"
+        }
         setContent {
             val dark = preference.getString("theme", null)?.let { it == "dark" } ?: isSystemInDarkTheme()
             val scope = rememberCoroutineScope()
@@ -76,6 +99,7 @@ class AndroidAccountActivity : ComponentActivity() {
                                     busy = true
                                     message = ""
                                     scope.launch {
+                                        var storeVerificationStarted = false
                                         try {
                                             val nonce = AndroidAuthPolicy.newNonce()
                                             val option = GetSignInWithGoogleOption.Builder(localId)
@@ -83,26 +107,33 @@ class AndroidAccountActivity : ComponentActivity() {
                                             val request = GetCredentialRequest.Builder().addCredentialOption(option).build()
                                             val returned = credentials.getCredential(context = this@AndroidAccountActivity, request = request).credential
                                             if (returned !is CustomCredential || returned.type != GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
-                                                message = l("Google sign-in was not confirmed.", "ما تأكّد تسجيل الدخول عبر Google.")
+                                                message = signInMessage(AndroidAuthPolicy.SignInIssue.GOOGLE_PROVIDER)
                                             } else {
-                                                val verified = withContext(Dispatchers.IO) {
-                                                    val idToken = GoogleIdTokenCredential.createFrom(returned.data).idToken
-                                                    api.signIn(idToken, nonce)
+                                                val idToken = GoogleIdTokenCredential.createFrom(returned.data).idToken
+                                                storeVerificationStarted = true
+                                                val verified = withContext(Dispatchers.IO) { api.signIn(idToken, nonce) }
+                                                if (verified.accessToken() == null) {
+                                                    message = signInMessage(AndroidAuthPolicy.SignInIssue.STORE_VERIFICATION)
+                                                } else {
+                                                    AppCustomerSession.accept(verified)
+                                                    if (intent.getBooleanExtra("returnToSupportChat", false)) finish()
                                                 }
-                                                AppCustomerSession.accept(verified)
                                             }
                                         } catch (e: CancellationException) { throw e }
                                         catch (_: GetCredentialCancellationException) {
                                             message = l("Sign-in cancelled.", "تم إلغاء تسجيل الدخول.")
                                         } catch (_: NoCredentialException) {
-                                            message = l("No Google account is available on this device.", "لا يوجد حساب Google متاح على هذا الجهاز.")
-                                        } catch (_: Exception) {
-                                            message = l("Sign-in could not be completed. Try again.", "ما قدرنا نسجّل الدخول. جرّب من جديد.")
+                                            message = signInMessage(AndroidAuthPolicy.SignInIssue.DEVICE)
+                                        } catch (_: GetCredentialProviderConfigurationException) {
+                                            message = signInMessage(AndroidAuthPolicy.SignInIssue.DEVICE)
+                                        } catch (_: GetCredentialUnsupportedException) {
+                                            message = signInMessage(AndroidAuthPolicy.SignInIssue.DEVICE)
+                                        } catch (failure: Exception) {
+                                            message = signInMessage(AndroidAuthPolicy.signInIssue(storeVerificationStarted, failure))
                                         } finally { busy = false }
                                     }
                                 }) { Text(l("Continue with Google", "المتابعة عبر Google")) }
-                                if (!enabled) Text(l("Google sign-in has not been configured for this build.",
-                                    "تسجيل الدخول عبر Google مش مهيّأ لهالنسخة."))
+                                if (!enabled) Text(signInMessage(AndroidAuthPolicy.SignInIssue.CONFIGURATION))
                             } else if (showAddresses) {
                                 key(account.customerId) { SavedAddresses(account, ar) }
                             } else {

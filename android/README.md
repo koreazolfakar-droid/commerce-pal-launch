@@ -84,3 +84,12 @@ A green Android pipeline must include all of the following:
 ## Camera, photos and location
 
 The app does not request camera, broad media-library, storage, or background-location permissions. The checkout location action can request coarse or fine foreground location. The customer can enter delivery details manually and remove an attached location before submitting.
+
+
+For Android Storefront CI, set the optional GitHub repository variable
+`SPACE_CALL_GOOGLE_WEB_CLIENT_ID` to the existing public Web OAuth client ID.
+A blank value makes a guest-only build and reports `SC-G01`; do not store any
+OAuth client secret or signing material in this variable. Register the package
+and the exact certificate SHA-1 of each APK you distribute in the same Google
+Cloud project. Debug, local QA, and Play signing certificates can differ.
+An enabled button or a successful build does not verify live Google sign-in.

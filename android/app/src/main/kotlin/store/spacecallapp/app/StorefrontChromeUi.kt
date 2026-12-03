@@ -41,7 +41,8 @@ internal fun StoreHeader(brand: String, arabic: Boolean, dark: Boolean, onTheme:
     onAccount: () -> Unit, onSearch: () -> Unit, onLocale: () -> Unit, onBrowse: () -> Unit,
     onWishlist: () -> Unit, onCompare: () -> Unit, onSupport: () -> Unit,
     menuOpen: Boolean, onMenu: (Boolean) -> Unit, onLocation: () -> Unit,
-    onHome: () -> Unit, onDirectory: (Directory) -> Unit, showSearch: Boolean = true) {
+    onHome: () -> Unit, onDirectory: (Directory) -> Unit, showSearch: Boolean = true,
+    onChat: (() -> Unit)? = null) {
     fun l(en: String, ar: String) = if (arabic) ar else en
     val colors = MaterialTheme.colorScheme
     Column(Modifier.fillMaxWidth().background(colors.background).statusBarsPadding()) {
@@ -65,12 +66,13 @@ internal fun StoreHeader(brand: String, arabic: Boolean, dark: Boolean, onTheme:
                         tint = colors.onBackground, modifier = Modifier.size(18.dp))
                 }
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { onMenu(false) }) {
-                    listOf(l("Shop", "المتجر") to onBrowse,
+                    listOfNotNull(l("Shop", "المتجر") to onBrowse,
                         l("Categories", "التصنيفات") to { onDirectory(Directory.Categories) },
                         l("Brands", "العلامات التجارية") to { onDirectory(Directory.Brands) },
                         l("Collections", "المجموعات") to { onDirectory(Directory.Collections) },
                         l("Wishlist", "المفضّلة") to onWishlist,
                         l("Compare", "قارن المنتجات") to onCompare, l("Help & support", "المساعدة والدعم") to onSupport,
+                        onChat?.let { l("Customer support chat", "محادثة دعم العملاء") to it },
                         l("العربية", "English") to onLocale).forEach { (label, action) ->
                         DropdownMenuItem(text = { Text(label) }, onClick = { onMenu(false); action() })
                     }

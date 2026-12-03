@@ -60,6 +60,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -169,13 +170,16 @@ internal fun StorefrontHome(state: HomeUiState, repository: HomeRepository, arab
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
         topBar = {
+            val context = LocalContext.current
             StoreHeader(brand = chrome.storeName, arabic = arabic, dark = dark, onTheme = onTheme,
                 onAccount = openAccount, onSearch = { onBrowse("search", "", "") },
                 onLocale = onLocale, onBrowse = { onBrowse("shop", "", "") },
                 onWishlist = { onWeb("/wishlist") }, onCompare = { onWeb("/compare") },
                 onSupport = { onWeb("/help") }, menuOpen = menu, onMenu = { menu = it },
                 onLocation = openLocation, onHome = { scope.launch { scroll.scrollToItem(0) } },
-                onDirectory = openDirectory)
+                onDirectory = openDirectory, onChat = {
+                    context.startActivity(Intent(context, AndroidSupportChatActivity::class.java))
+                })
         },
         bottomBar = {
             StoreBottomNav(arabic, cartCount, { scope.launch { scroll.scrollToItem(0) } },

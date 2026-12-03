@@ -45,6 +45,11 @@
             android:value="space-call-engineered-wrapper" />
 
         <activity
+            android:name=".AndroidSupportChatActivity"
+            android:exported="false"
+            android:theme="@style/Theme.SpaceCall.Native" />
+
+        <activity
             android:name=".AndroidAccountActivity"
             android:exported="false"
             android:theme="@style/Theme.SpaceCall.Native" />

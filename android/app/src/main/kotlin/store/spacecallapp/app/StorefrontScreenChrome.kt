@@ -40,6 +40,7 @@ internal class StorefrontScreenLinks(private val activity: ComponentActivity, pr
     fun wishlist() = start(AndroidWishlistActivity::class.java, existing = true)
     fun comparison() = web("/compare")
     fun support() = web("/help")
+    fun chat() = start(AndroidSupportChatActivity::class.java)
     fun theme(dark: Boolean) {
         prefs.edit { putString("theme", if (dark) "light" else "dark") }
         activity.recreate()
@@ -79,7 +80,7 @@ internal fun StorefrontScreenChrome(
                 onBrowse = onBrowse, onWishlist = links::wishlist, onCompare = links::comparison,
                 onSupport = links::support, menuOpen = menu, onMenu = { menu = it }, onLocation = links::location,
                 showSearch = showSearch, onHome = links::home,
-                onDirectory = links::directory)
+                onDirectory = links::directory, onChat = links::chat)
         },
         bottomBar = {
             StoreBottomNav(ar, cartCount, links::home, onSearch, onCart, links::orders, selectedTab = tab)

@@ -11,6 +11,18 @@ class AndroidAuthPolicyTest {
         assertFalse(AndroidAuthPolicy.configured("123-a.apps.googleusercontent.com\n"))
     }
 
+    @Test fun reportsTheFailedStepWithoutExposingProviderErrorDetails() {
+        assertEquals("SC-G01", AndroidAuthPolicy.SignInIssue.CONFIGURATION.code)
+        assertEquals(AndroidAuthPolicy.SignInIssue.GOOGLE_PROVIDER,
+            AndroidAuthPolicy.signInIssue(false, IllegalArgumentException("provider diagnostic")))
+        assertEquals(AndroidAuthPolicy.SignInIssue.STORE_VERIFICATION,
+            AndroidAuthPolicy.signInIssue(true, StoreApiError("invalid_session")))
+        assertEquals(AndroidAuthPolicy.SignInIssue.RATE_LIMIT,
+            AndroidAuthPolicy.signInIssue(true, StoreApiError("rate_limited")))
+        assertEquals(AndroidAuthPolicy.SignInIssue.NETWORK,
+            AndroidAuthPolicy.signInIssue(true, java.net.UnknownHostException("unknown host")))
+    }
+
     @Test fun nonceIsRandomAndHashUsesLowercaseHex() {
         val raw = AndroidAuthPolicy.newNonce()
         assertTrue(raw.matches(Regex("[a-f0-9]{64}")))
