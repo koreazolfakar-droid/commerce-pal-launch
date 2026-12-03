@@ -222,17 +222,19 @@ smoke_support_launcher() {
 }
 
 capture / ComposeStoreHomeActivity home 'Shop by Category|تسوّق حسب الفئة'
-tap_owned_node "$output/home-ui.xml" 'Account' 'الحساب'
+# The launcher resumes its task; exercise the banner before opening any child screen.
+capture_visible /home-campaign home-campaign 'content-desc="(Shop products|تصفّح المنتجات)"'
+tap_owned_node "$output/home-campaign-ui.xml" 'Shop products' 'تصفّح المنتجات'
+capture_native_destination NativeStoreActivity shop-from-campaign 'catalog-product:[a-z0-9][a-z0-9-]*'
+adb shell input keyevent KEYCODE_BACK
+capture_native_destination ComposeStoreHomeActivity home-after-campaign 'Shop by Category|تسوّق حسب الفئة'
+tap_owned_node "$output/home-after-campaign-ui.xml" 'Account' 'الحساب'
 capture_native_destination AndroidAccountActivity home-account-guest 'Welcome to Space Call|مرحبًا بك في Space Call'
 tap_owned_node "$output/home-account-guest-ui.xml" 'Close sign-in' 'إغلاق تسجيل الدخول'
 capture_native_destination ComposeStoreHomeActivity home-after-sign-in 'Shop by Category|تسوّق حسب الفئة'
 smoke_support_launcher home-after-sign-in home ComposeStoreHomeActivity 'Shop by Category|تسوّق حسب الفئة'
 capture_visible /home-brand-shelf home-brand-shelf 'home-brand-product:[a-z0-9-]+:[a-z0-9-]+' true
 smoke_guest_chat
-# Exercise the published artwork-only banner from Home, not a direct Shop deep link.
-capture / ComposeStoreHomeActivity home-campaign 'content-desc="(Shop products|تصفّح المنتجات)"'
-tap_owned_node "$output/home-campaign-ui.xml" 'Shop products' 'تصفّح المنتجات'
-capture_native_destination NativeStoreActivity shop-from-campaign 'catalog-product:[a-z0-9][a-z0-9-]*'
 capture /shop NativeStoreActivity shop 'catalog-product:[a-z0-9][a-z0-9-]*'
 if ! grep -Eq 'Choose delivery location|اختر موقع التوصيل' "$output/shop-ui.xml"; then
   echo "Native shop is missing the shared storefront header." >&2

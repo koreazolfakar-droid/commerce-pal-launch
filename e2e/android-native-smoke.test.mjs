@@ -25,13 +25,19 @@ case "$*" in
       */my-orders*) echo AndroidOrdersActivity > "$STATE/activity" ;;
       */wishlist*) echo AndroidWishlistActivity > "$STATE/activity" ;;
       */categories*|*/brands*|*/collections*) echo StoreDirectoryActivity > "$STATE/activity" ;;
-      *) echo ComposeStoreHomeActivity > "$STATE/activity"; echo "Shop by Category" > "$STATE/label" ;;
+      *)
+        # The real launcher restores the task's foreground activity; it does not reset it.
+        if [[ ! -f "$STATE/activity" ]]; then
+          echo ComposeStoreHomeActivity > "$STATE/activity"
+          echo "Shop by Category" > "$STATE/label"
+        fi ;;
     esac
     ;;
   "shell input tap 100 100") touch "$STATE/recovered" ;;
   "shell input tap 45 45") touch "$STATE/drawer" ;;
   "shell input tap 530 600")
     [[ "$(cat "$STATE/activity")" == ComposeStoreHomeActivity ]] || exit 1
+    touch "$STATE/from-campaign"
     if [[ "$SCENARIO" == campaign-opens-browser ]]; then echo BrowserActivity > "$STATE/activity"
     else echo NativeStoreActivity > "$STATE/activity"; fi
     echo "catalog-product:sample-product" > "$STATE/label" ;;
@@ -45,6 +51,12 @@ case "$*" in
     if [[ "$SCENARIO" == floating-opens-browser ]]; then echo BrowserActivity > "$STATE/activity"; else echo AndroidSupportChatActivity > "$STATE/activity"; fi
     echo 'How can we help?' > "$STATE/label" ;;
   "shell input keyevent KEYCODE_BACK")
+    if [[ -f "$STATE/from-campaign" && "$(cat "$STATE/activity")" == NativeStoreActivity ]]; then
+      rm -f "$STATE/from-campaign"
+      echo ComposeStoreHomeActivity > "$STATE/activity"
+      echo "Shop by Category" > "$STATE/label"
+      exit 0
+    fi
     [[ "$(cat "$STATE/activity")" == AndroidSupportChatActivity && -f "$STATE/support-caller" ]] || exit 1
     mv "$STATE/support-caller" "$STATE/activity"
     mv "$STATE/support-label" "$STATE/label" ;;
@@ -330,4 +342,12 @@ test("the live banner must offer a native route to populated Shop", (t) => {
     assert.notEqual(result.status, 0);
     assert.match(result.stderr, message);
   }
+});
+
+test("campaign is tapped from the initial Home and Back returns there before other journeys", (t) => {
+  const result = run(t, "recover");
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(readFileSync(join(result.out, "home-campaign-ui.xml"), "utf8"), /Shop products/);
+  assert.match(readFileSync(join(result.out, "shop-from-campaign-activity.txt"), "utf8"), /NativeStoreActivity/);
+  assert.match(readFileSync(join(result.out, "home-after-campaign-activity.txt"), "utf8"), /ComposeStoreHomeActivity/);
 });
