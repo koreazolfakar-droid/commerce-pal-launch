@@ -50,8 +50,7 @@ internal fun StorefrontDrawer(brand: String, ar: Boolean, dark: Boolean, onDismi
             Surface(Modifier.align(Alignment.CenterStart).fillMaxHeight()
                 .width(minOf(maxWidth * 0.88f, 368.dp)).semantics { paneTitle = l("Menu", "القائمة") },
                 color = colors.background, shadowElevation = 2.dp) {
-                Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()
-                    .verticalScroll(rememberScrollState())) {
+                Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
                     Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(start = 14.dp, end = 4.dp),
                         verticalAlignment = Alignment.CenterVertically) {
                         Row(Modifier.weight(1f).clickable(role = Role.Button, onClick = { go(onHome) }),
@@ -72,50 +71,52 @@ internal fun StorefrontDrawer(brand: String, ar: Boolean, dark: Boolean, onDismi
                         }
                     }
                     HorizontalDivider(color = colors.outlineVariant)
-                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Surface(onClick = { go(onAccount) }, shape = RoundedCornerShape(16.dp),
-                            color = colors.surfaceVariant, modifier = Modifier.fillMaxWidth()) {
-                            Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(11.dp),
-                                verticalAlignment = Alignment.CenterVertically) {
-                                Surface(shape = CircleShape, color = colors.primary.copy(alpha = .10f)) {
-                                    Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
-                                        Icon(painterResource(R.drawable.ic_store_user), null, tint = colors.primary,
-                                            modifier = Modifier.size(22.dp))
+                    Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
+                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Surface(onClick = { go(onAccount) }, shape = RoundedCornerShape(16.dp),
+                                color = colors.surfaceVariant, modifier = Modifier.fillMaxWidth()) {
+                                Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(11.dp),
+                                    verticalAlignment = Alignment.CenterVertically) {
+                                    Surface(shape = CircleShape, color = colors.primary.copy(alpha = .10f)) {
+                                        Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
+                                            Icon(painterResource(R.drawable.ic_store_user), null, tint = colors.primary,
+                                                modifier = Modifier.size(22.dp))
+                                        }
                                     }
+                                    Column(Modifier.weight(1f)) {
+                                        Text(if (signedIn) l("Your account", "حسابك") else l("Sign in", "تسجيل الدخول"),
+                                            fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                        Text(if (signedIn) l("View profile", "عرض الحساب")
+                                            else l("Save addresses and follow your orders", "احفظ عناوينك وتابع طلباتك بسهولة"),
+                                            fontSize = 10.sp, color = colors.onSurfaceVariant)
+                                    }
+                                    Icon(painterResource(R.drawable.ic_store_chevron), null, Modifier.size(16.dp))
                                 }
-                                Column(Modifier.weight(1f)) {
-                                    Text(if (signedIn) l("Your account", "حسابك") else l("Sign in", "تسجيل الدخول"),
-                                        fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                                    Text(if (signedIn) l("View profile", "عرض الحساب")
-                                        else l("Save addresses and follow your orders", "احفظ عناوينك وتابع طلباتك بسهولة"),
-                                        fontSize = 10.sp, color = colors.onSurfaceVariant)
-                                }
-                                Icon(painterResource(R.drawable.ic_store_chevron), null, Modifier.size(16.dp))
                             }
+                            DrawerGroup(l("Account", "الحساب"), listOf(
+                                DrawerLink(l("Profile", "الملف الشخصي"), R.drawable.ic_store_user, onAccount),
+                                DrawerLink(l("My orders", "طلباتي"), R.drawable.ic_store_orders, onOrders),
+                                DrawerLink(l("Wishlist", "المفضّلة"), R.drawable.ic_store_warranty, onWishlist),
+                                DrawerLink(l("Saved addresses", "العناوين المحفوظة"), R.drawable.ic_store_pin, onLocation),
+                            ), ::go)
+                            DrawerGroup(l("Shop", "المتجر"), listOf(
+                                DrawerLink(l("All products", "كل المنتجات"), R.drawable.ic_store_bag, onBrowse),
+                                DrawerLink(l("Collections", "المجموعات"), R.drawable.ic_store_bag) { onDirectory(Directory.Collections) },
+                                DrawerLink(l("Compare on website", "المقارنة على الموقع"), R.drawable.ic_store_search, onCompare),
+                            ), ::go)
+                            DrawerGroup(l("Categories", "التصنيفات"), categories.take(5) + DrawerLink(
+                                l("Browse all categories", "عرض كل التصنيفات"), R.drawable.ic_store_bag) { onDirectory(Directory.Categories) },
+                                ::go)
+                            DrawerGroup(l("Brands", "العلامات التجارية"), brands.take(5) + DrawerLink(
+                                l("Browse all brands", "عرض كل العلامات التجارية"), R.drawable.ic_store_warranty) { onDirectory(Directory.Brands) },
+                                ::go)
+                            DrawerGroup(l("Support", "الدعم"), listOfNotNull(
+                                onChat?.let { DrawerLink(l("Customer support chat", "محادثة دعم العملاء"), R.drawable.ic_store_user, it) },
+                                DrawerLink(l("Help on website", "المساعدة على الموقع"), R.drawable.ic_store_receipt, onSupport),
+                            ), ::go)
                         }
-                        DrawerGroup(l("Account", "الحساب"), listOf(
-                            DrawerLink(l("Profile", "الملف الشخصي"), R.drawable.ic_store_user, onAccount),
-                            DrawerLink(l("My orders", "طلباتي"), R.drawable.ic_store_orders, onOrders),
-                            DrawerLink(l("Wishlist", "المفضّلة"), R.drawable.ic_store_warranty, onWishlist),
-                            DrawerLink(l("Saved addresses", "العناوين المحفوظة"), R.drawable.ic_store_pin, onLocation),
-                        ), ::go)
-                        DrawerGroup(l("Shop", "المتجر"), listOf(
-                            DrawerLink(l("All products", "كل المنتجات"), R.drawable.ic_store_bag, onBrowse),
-                            DrawerLink(l("Collections", "المجموعات"), R.drawable.ic_store_bag) { onDirectory(Directory.Collections) },
-                            DrawerLink(l("Compare on website", "المقارنة على الموقع"), R.drawable.ic_store_search, onCompare),
-                        ), ::go)
-                        DrawerGroup(l("Categories", "التصنيفات"), categories.take(5) + DrawerLink(
-                            l("Browse all categories", "عرض كل التصنيفات"), R.drawable.ic_store_bag) { onDirectory(Directory.Categories) },
-                            ::go)
-                        DrawerGroup(l("Brands", "العلامات التجارية"), brands.take(5) + DrawerLink(
-                            l("Browse all brands", "عرض كل العلامات التجارية"), R.drawable.ic_store_warranty) { onDirectory(Directory.Brands) },
-                            ::go)
-                        DrawerGroup(l("Support", "الدعم"), listOfNotNull(
-                            onChat?.let { DrawerLink(l("Customer support chat", "محادثة دعم العملاء"), R.drawable.ic_store_user, it) },
-                            DrawerLink(l("Help on website", "المساعدة على الموقع"), R.drawable.ic_store_receipt, onSupport),
-                        ), ::go)
-                        DrawerPreferences(ar, dark, onTheme = { go(onTheme) }, onLocale = { go(onLocale) })
                     }
+                    DrawerPreferences(ar, dark, onTheme = { go(onTheme) }, onLocale = { go(onLocale) })
                 }
             }
         }

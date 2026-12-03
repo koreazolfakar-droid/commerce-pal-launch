@@ -197,7 +197,13 @@ smoke_guest_chat() {
   capture_visible /home-open-menu home-open-menu '(text|content-desc)="(Open menu|افتح القائمة)"'
   tap_owned_node "$output/home-open-menu-ui.xml" 'Open menu' 'افتح القائمة'
   capture_visible /home-menu-top home-menu-top '(text|content-desc)="(Profile|الملف الشخصي)"'
+  grep -Eq 'text="(Preferences|التفضيلات)"' "$output/home-menu-top-ui.xml" || {
+    echo "Drawer preferences are not visible before scrolling" >&2; return 1;
+  }
   capture_visible /home-support-drawer home-support-drawer '(text|content-desc)="(Customer support chat|محادثة دعم العملاء)"' true
+  grep -Eq 'text="(Preferences|التفضيلات)"' "$output/home-support-drawer-ui.xml" || {
+    echo "Drawer preferences disappeared after scrolling" >&2; return 1;
+  }
   tap_owned_node "$output/home-support-drawer-ui.xml" 'Customer support chat' 'محادثة دعم العملاء'
   capture_native_destination AndroidSupportChatActivity chat-guest 'How can we help\?|كيف يمكننا مساعدتك؟'
   tap_owned_node "$output/chat-guest-ui.xml" 'Sign in' 'تسجيل الدخول'

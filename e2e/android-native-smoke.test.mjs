@@ -90,6 +90,9 @@ case "$*" in
     case "$(cat "$STATE/activity")" in
       ComposeStoreHomeActivity)
         if [[ -f "$STATE/drawer" ]]; then
+          if [[ "$SCENARIO" != missing-preferences ]]; then
+            shared+='<node text="Preferences"/>'
+          fi
           shared+='<node text="Profile"/><node package="store.spacecallapp.app.debug" text="Customer support chat" clickable="true" bounds="[20,420][260,480]"/>'
         else
           shared+='<node package="store.spacecallapp.app.debug" content-desc="Open menu" clickable="true" bounds="[20,20][70,70]"/>'
@@ -237,4 +240,11 @@ test("guest chat navigation rejects a browser fallback", (t) => {
   assert.notEqual(result.status,0);
   assert.match(result.stderr,/Guest navigation did not open native AndroidSupportChatActivity/);
   assert.equal(existsSync(join(result.out,"chat-account-guest-activity.txt")),false);
+});
+
+
+test("drawer guest chat refuses to pass when preferences start below the fold", (t) => {
+  const result = run(t, "missing-preferences");
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /Drawer preferences are not visible before scrolling/);
 });

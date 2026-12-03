@@ -21,3 +21,9 @@ test("the drawer observes the verified session and reuses real native account, c
   assert.match(links, /onChat = links::chat/);
   assert.match(links, /onOrders = links::orders/);
 });
+
+test("the preferences footer stays outside the scrolling menu and exposes both actions", () => {
+  const drawer = text("StorefrontDrawer.kt");
+  assert.match(drawer, /Column\(Modifier\.weight\(1f\)\.fillMaxWidth\(\)\.verticalScroll\(rememberScrollState\(\)\)\)/);
+  assert.match(drawer, /\n                    }\n                    DrawerPreferences\(ar, dark, onTheme = \{ go\(onTheme\) \}, onLocale = \{ go\(onLocale\) \}\)/);
+});

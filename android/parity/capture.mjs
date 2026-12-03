@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { createRequire } from "node:module";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
@@ -18,6 +18,7 @@ const { values } = parseArgs({
     language: { type: "string", default: "en" },
     theme: { type: "string", default: "light" },
     case: { type: "string", multiple: true },
+    "native-artifacts": { type: "string" },
     "web-only": { type: "boolean", default: false },
   },
 });
@@ -33,11 +34,56 @@ const height = Number(values.height);
 const [top, bottom] = values["native-insets"]?.split(",").map(Number) ?? [];
 if (!["en", "ar"].includes(locale) || !["light", "dark"].includes(theme) ||
     !Number.isInteger(width) || width < 240 || !Number.isInteger(height) || height < 400 ||
-    (!values["web-only"] && (!values.serial || ![top, bottom].every(n => Number.isInteger(n) && n >= 0)))) {
-  throw new Error("Provide --width and --height in CSS pixels, and for Android --serial and --native-insets TOP,BOTTOM in raw pixels.");
+    (values["native-artifacts"] && (values["web-only"] || values.serial || locale !== "en" || theme !== "light")) ||
+    (!values["web-only"] && ((!values.serial && !values["native-artifacts"]) || ![top, bottom].every(n => Number.isInteger(n) && n >= 0)))) {
+  throw new Error("Provide --width and --height in CSS pixels, and for Android --native-insets TOP,BOTTOM in raw pixels plus --serial or an English/light --native-artifacts directory.");
 }
 
+const webMenu = page => page.getByRole("button", { name: ar ? "فتح القائمة" : "Open menu", exact: true });
+const webChat = page => page.locator("#store-support-chat[open]");
+const nativeChat = ar ? "محادثة دعم العملاء" : "Customer support chat";
+const nativeSignIn = ar ? "تسجيل الدخول" : "Sign in";
+const nativeCloseMenu = ar ? "سكّر القائمة" : "Close menu";
+const preferences = ar ? "التفضيلات" : "Preferences";
+const openChat = async page => {
+  await page.getByTestId("support-chat-launcher").click();
+  await webChat(page).getByRole("heading", {name: ar ? "كيف يمكننا مساعدتك؟" : "How can we help?"}).waitFor();
+};
 const cases = [
+  {
+    id: "drawer", path: "/",
+    webSetup: page => webMenu(page).click(),
+    webReady: page => page.getByRole("navigation", { name: ar ? /تصفّح/ : /Browse Space Call/ }),
+    nativeDrawer: true, nativeReady: nativeCloseMenu, nativeReadyAttribute: "content-desc",
+    nativeArtifact: "home-menu-top",
+  },
+  {
+    id: "preferences", path: "/",
+    webSetup: async page => {
+      await webMenu(page).click();
+      await page.getByText(preferences, {exact: true}).scrollIntoViewIfNeeded();
+    },
+    webReady: page => page.getByText(preferences, {exact: true}),
+    nativeDrawer: true, nativeScroll: preferences, nativeReady: preferences,
+  },
+  {
+    id: "chat-guest", path: "/",
+    webSetup: openChat,
+    webReady: page => webChat(page).getByRole("heading", {name: ar ? "كيف يمكننا مساعدتك؟" : "How can we help?"}),
+    nativeDrawer: true, nativeScroll: nativeChat, nativeTaps: [nativeChat], nativeReady: nativeSignIn,
+    nativeActivity: "AndroidSupportChatActivity", nativeArtifact: "chat-guest", protectedCapture: true,
+  },
+  {
+    id: "chat-account-guest", path: "/",
+    webSetup: async page => {
+      await openChat(page);
+      await webChat(page).getByRole("button", { name: nativeSignIn, exact: true }).click();
+    },
+    webReady: page => page.getByTestId("customer-auth-dialog"),
+    nativeDrawer: true, nativeScroll: nativeChat, nativeTaps: [nativeChat, nativeSignIn],
+    nativeReady: ar ? "سجّل دخولك إلى Space Call" : "Sign in to Space Call",
+    nativeActivity: "AndroidAccountActivity", nativeArtifact: "chat-account-guest",
+  },
   {
     id: "home",
     path: "/",
@@ -147,6 +193,25 @@ async function tap(label, attribute = "text") {
   adb("shell", "input", "tap", String(x), String(y));
 }
 
+function assertActivity(entry, activity) {
+  const component = `${testPackage}/store.spacecallapp.app.${entry.nativeActivity}`;
+  if (!activity.split("\n").some(line => /\b(?:topResumedActivity|mResumedActivity)[=:]/.test(line) && line.includes(component + " "))) {
+    throw new Error(`Android did not resume ${entry.nativeActivity}`);
+  }
+}
+
+async function revealDrawerLabel(label, attribute = "text") {
+  const size = adb("shell", "wm", "size").toString().match(/(\d+)x(\d+)/g)?.at(-1)?.split("x").map(Number);
+  if (!size) throw new Error("Cannot determine Android screen dimensions");
+  const [w, h] = size;
+  const x = String(Math.round(w * (ar ? .55 : .45)));
+  for (let n = 0; n < 12; n++) {
+    try { if (matches(tree(), label, attribute)) return; } catch { /* retry after drawer animation */ }
+    adb("shell", "input", "swipe", x, String(Math.round(h * .83)), x, String(Math.round(h * .39)), "350");
+  }
+  throw new Error(`Android drawer did not reveal ${label}`);
+}
+
 async function captureNative(entry, filename, webLabel) {
   adb("shell", "am", "force-stop", testPackage);
   adb("shell", "am", "start", "-W", "-n", `${testPackage}/store.spacecallapp.app.SpaceCallLauncherActivity`);
@@ -154,7 +219,8 @@ async function captureNative(entry, filename, webLabel) {
   const menu = await untilAny(["Open menu", "افتح القائمة"], "content-desc");
   if (menu.label !== wantedMenu) {
     await tap(menu.label, "content-desc");
-    await tap(ar ? "العربية" : "English");
+    await revealDrawerLabel(ar ? "العربية" : "English", "content-desc");
+    await tap(ar ? "العربية" : "English", "content-desc");
     await until(wantedMenu, "content-desc");
   }
   const selectTheme = theme === "dark" ? (ar ? "الوضع الداكن" : "Dark mode") : (ar ? "الوضع الفاتح" : "Light mode");
@@ -164,11 +230,16 @@ async function captureNative(entry, filename, webLabel) {
     await tap(selectTheme, "content-desc");
     await until(otherTheme, "content-desc");
   }
+  if (entry.nativeDrawer || entry.nativeLink === (ar ? "طلباتي" : "My orders")) await tap(wantedMenu, "content-desc");
+  if (entry.nativeScroll) await revealDrawerLabel(entry.nativeScroll);
+  for (const label of entry.nativeTaps ?? []) await tap(label);
   if (entry.nativeRoute) {
     adb("shell", "am", "start", "-W", "-a", "android.intent.action.VIEW", "-d", store + entry.nativeRoute,
       "-n", `${testPackage}/store.spacecallapp.app.SpaceCallLauncherActivity`);
   } else if (entry.nativeLink) await tap(entry.nativeLink);
-  await until(entry.nativeReadyFromWeb ? webLabel : entry.nativeReady);
+  const { ui } = await until(entry.nativeReadyFromWeb ? webLabel : entry.nativeReady, entry.nativeReadyAttribute);
+  if (entry.nativeActivity) assertActivity(entry, adb("shell", "dumpsys", "activity", "activities").toString());
+  if (entry.protectedCapture) return ui;
   await new Promise(resolve => setTimeout(resolve, 900));
   writeFileSync(filename, adb("exec-out", "screencap", "-p"));
 }
@@ -194,6 +265,7 @@ try {
       if (!response?.ok() || new URL(page.url()).pathname !== entry.path) {
         throw new Error(`The canonical storefront did not render ${entry.path}`);
       }
+      if (entry.webSetup) await entry.webSetup(page);
       const ready = entry.webReady(page);
       await ready.waitFor({ state: "visible", timeout: 35_000 });
       const webLabel = entry.nativeReadyFromWeb
@@ -220,7 +292,26 @@ try {
       }
 
       const native = join(directory, "android-raw.png");
-      await captureNative(entry, native, webLabel);
+      let protectedUi;
+      if (values["native-artifacts"]) {
+        if (!entry.nativeArtifact) throw new Error(`No CI artifact mapping for ${entry.id}`);
+        const prefix = join(resolve(values["native-artifacts"]), entry.nativeArtifact);
+        if (entry.nativeActivity) assertActivity(entry, readFileSync(prefix + "-activity.txt", "utf8"));
+        const artifactUi = readFileSync(prefix + "-ui.xml", "utf8");
+        if (!matches(artifactUi, entry.nativeReady, entry.nativeReadyAttribute)) {
+          throw new Error("CI UI dump does not match the requested screen or language.");
+        }
+        if (entry.protectedCapture) protectedUi = artifactUi;
+        else writeFileSync(native, readFileSync(prefix + ".png"));
+      } else {
+        protectedUi = await captureNative(entry, native, webLabel);
+      }
+      if (entry.protectedCapture) {
+        const ready = Boolean(protectedUi && matches(protectedUi, entry.nativeReady));
+        if (!ready) throw new Error("Protected guest UI could not be verified.");
+        report.cases.push({ case: entry.id, path: entry.path, web: "captured", native: "guest UI verified", visualComparison: "not captured: Android FLAG_SECURE" });
+        continue;
+      }
       const script = join(dirname(fileURLToPath(import.meta.url)), "image-diff.py");
       try {
         const metrics = JSON.parse(execFileSync("python3", [script, web, native, directory, String(top), String(bottom)], { encoding: "utf8" }));
