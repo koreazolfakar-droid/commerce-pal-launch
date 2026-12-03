@@ -65,7 +65,7 @@ final class NativeCatalog {
 
     JSONArray collections() throws Exception {
         Uri url = Uri.parse(ORIGIN + "/rest/v1/store_collections").buildUpon()
-                .appendQueryParameter("select", "id,handle,title,title_ar,image_url,sort_order")
+                .appendQueryParameter("select", "id,handle,title,title_ar,description,image_url,sort_order")
                 .appendQueryParameter("is_active", "eq.true")
                 .appendQueryParameter("order", "sort_order.asc,title.asc").build();
         return new JSONArray(new String(fetch(url.toString(), "application/json", PUBLISHABLE_KEY, 300_000),
@@ -112,18 +112,18 @@ final class NativeCatalog {
     }
 
     List<NativeProduct> homeBestsellers(int count) throws Exception {
-        JSONArray rows = homeProducts(count, false, true, "");
+        JSONArray rows = homeProducts(count, false, true, "", "");
         return parseProducts(rows);
     }
 
     List<NativeProduct> homeNewest() throws Exception {
-        return parseProducts(homeProducts(12, true, false, ""));
+        return parseProducts(homeProducts(12, true, false, "", ""));
     }
 
     List<NativeProduct> homeMerchandise(List<String> ids) throws Exception {
         if (ids.isEmpty() || ids.size() > 10) return new ArrayList<>();
         for (String id : ids) if (!validCategoryId(id)) throw new IOException("Invalid product selection");
-        JSONArray rows = homeProducts(ids.size(), false, false, String.join(",", ids));
+        JSONArray rows = homeProducts(ids.size(), false, false, String.join(",", ids), "");
         Map<String, NativeProduct> byId = new LinkedHashMap<>();
         for (int i = 0; i < rows.length(); i++) {
             JSONObject row = rows.getJSONObject(i);
@@ -135,15 +135,21 @@ final class NativeCatalog {
         return result;
     }
 
-    private JSONArray homeProducts(int count, boolean newest, boolean best, String ids) throws Exception {
+    List<NativeProduct> homeBrandProducts(String brandId) throws Exception {
+        if (!validCategoryId(brandId)) throw new IOException("Invalid storefront brand");
+        return parseProducts(homeProducts(36, false, false, "", brandId));
+    }
+
+    private JSONArray homeProducts(int count, boolean newest, boolean best, String ids, String brandId) throws Exception {
         Uri.Builder builder = Uri.parse(ORIGIN + "/rest/v1/store_products").buildUpon()
                 .appendQueryParameter("select", FIELDS)
                 .appendQueryParameter("status", "eq.active")
                 .appendQueryParameter("variants.is_active", "eq.true")
                 .appendQueryParameter("images.order", "is_primary.desc,sort_order.asc")
                 .appendQueryParameter("order", newest ? "created_at.desc,sort_order.asc,id.asc" : "sort_order.asc,created_at.desc,id.asc")
-                .appendQueryParameter("limit", Integer.toString(Math.max(1, Math.min(12, count))));
+                .appendQueryParameter("limit", Integer.toString(Math.max(1, Math.min(36, count))));
         if (best) builder.appendQueryParameter("best_seller", "eq.true");
+        if (!brandId.isEmpty()) builder.appendQueryParameter("brand_id", "eq." + brandId);
         if (!ids.isEmpty()) builder.appendQueryParameter("id", "in.(" + ids + ")");
         return new JSONArray(new String(fetch(builder.build().toString(), "application/json", PUBLISHABLE_KEY, 800_000),
                 StandardCharsets.UTF_8));

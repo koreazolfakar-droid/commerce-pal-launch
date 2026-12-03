@@ -1,6 +1,7 @@
 package store.spacecallapp.app
 
 import android.graphics.Bitmap
+import android.os.SystemClock
 import android.util.LruCache
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -60,6 +61,7 @@ internal interface HomeRepository {
     suspend fun newest(): List<NativeProduct> = firstPage()
     suspend fun selected(ids: List<String>): List<NativeProduct> = emptyList()
     suspend fun chrome(): HomeChrome
+    suspend fun brandProducts(id: String): List<NativeProduct> = emptyList()
     suspend fun categories(): List<HomeCategory>?
     suspend fun image(url: String): Bitmap?
 }
@@ -69,10 +71,18 @@ internal class PublicHomeRepository(private val catalog: NativeCatalog = NativeC
         override fun sizeOf(key: String, value: Bitmap) = value.byteCount
     }
 
+    private val brandCache = LruCache<String, Pair<Long, List<NativeProduct>>>(32)
+
     override suspend fun chrome(): HomeChrome = supervisorScope {
         val cms = async(Dispatchers.IO) { optional { catalog.publicCms() } }
         val categories = async(Dispatchers.IO) { optional { catalog.homeCategories(true) } }
-        HomeChrome.parse(cms.await(), categories.await())
+        val collections = async(Dispatchers.IO) { optional { catalog.collections() } }
+        HomeChrome.parse(cms.await(), categories.await(), collections.await())
+    }
+
+    override suspend fun brandProducts(id: String): List<NativeProduct> = withContext(Dispatchers.IO) {
+        brandCache.get(id)?.takeIf { SystemClock.elapsedRealtime() - it.first < 60_000 }?.second
+            ?: catalog.homeBrandProducts(id).toList().also { brandCache.put(id, SystemClock.elapsedRealtime() to it) }
     }
 
     override suspend fun categories(): List<HomeCategory>? = withContext(Dispatchers.IO) {

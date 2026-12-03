@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -45,6 +46,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -151,6 +153,9 @@ internal fun StorefrontHome(state: HomeUiState, repository: HomeRepository, arab
     val scroll = rememberLazyListState()
     val scope = rememberCoroutineScope()
     val chrome = state.chrome
+    val reserved = remember(state.sections) {
+        (state.sections.bestSellers + state.sections.deals + state.sections.newArrivals).map { it.handle }.toSet()
+    }
     fun title(key: String, fallback: String) = chrome.sections[key]?.title(arabic, fallback) ?: fallback
     fun category(item: HomeCategory) = onBrowse("cmsCategory", item.id, item.title(arabic))
     fun action(value: HomeAction) {
@@ -232,6 +237,14 @@ internal fun StorefrontHome(state: HomeUiState, repository: HomeRepository, arab
                                 ProductRail(l("New arrivals", "وصل حديثًا"), state.sections.newArrivals,
                                     repository, arabic) { onBrowse("product", it, "") }
                             }
+                            if (!state.refreshing || state.sections.newArrivals.isNotEmpty()) {
+                                items(chrome.brandShowcases, key = { "brand-showcase-" + it.brand.id }) { showcase ->
+                                    BrandShowcaseRail(showcase, repository, arabic, reserved,
+                                        { onBrowse("cmsBrand", showcase.brand.id, showcase.brand.title(arabic)) }) {
+                                        onBrowse("product", it, "")
+                                    }
+                                }
+                            }
                         }
                         "trust" -> item(key = "trust") {
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -264,10 +277,50 @@ private fun ChipRail(title: String, labels: List<String>, onClick: (String) -> U
 }
 
 @Composable
-private fun ProductRail(title: String, products: List<NativeProduct>, repository: HomeRepository,
+private fun BrandShowcaseRail(showcase: HomeBrandShowcase, repository: HomeRepository, ar: Boolean,
+    reserved: Set<String>, browse: () -> Unit, openProduct: (String) -> Unit) {
+    var retry by rememberSaveable(showcase.brand.id) { mutableIntStateOf(0) }
+    val result by produceState<Result<List<NativeProduct>>?>(null, repository, showcase.brand.id, retry, reserved) {
+        value = null
+        value = try {
+            Result.success(repository.brandProducts(showcase.brand.id)
+                .filter { it.handle !in reserved && (it.price?.signum() ?: 0) > 0 }
+                .distinctBy { it.handle }.take(6))
+        } catch (e: CancellationException) { throw e }
+        catch (e: Exception) { Result.failure(e) }
+    }
+    val products = result?.getOrNull()
+    val shape = RoundedCornerShape(14.dp)
+    if (products != null && products.isEmpty()) return
+    val title = if (ar) showcase.brand.title(true) else showcase.title.ifBlank { showcase.brand.title(false) }
+    val subtitle = if (ar) "اكتشف المجموعة واختر جهازك القادم."
+        else showcase.description.ifBlank { "Discover the collection. Find your next favourite." }
+    if (result == null) {
+        Row(Modifier.fillMaxWidth().height(156.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            repeat(2) { Spacer(Modifier.weight(1f).height(144.dp).clip(shape)
+                .background(MaterialTheme.colorScheme.surfaceVariant)) }
+        }
+    } else {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(title, Modifier.weight(1f), fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
+                TextButton(onClick = browse) { Text(if (ar) "عرض الكل" else "View all") }
+            }
+            Text(subtitle, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (products != null) ProductRail(null, products, repository, ar, openProduct)
+            else OutlinedButton(onClick = { retry++ }) {
+                Text(if (ar) "أعد تحميل المنتجات" else "Retry products")
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProductRail(title: String?, products: List<NativeProduct>, repository: HomeRepository,
     arabic: Boolean, onSelect: (String) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        if (title != null) Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         LazyRow(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
             items(products, key = { it.handle }) { product ->
                 Card(Modifier.width(158.dp).clickable { onSelect(product.handle) },

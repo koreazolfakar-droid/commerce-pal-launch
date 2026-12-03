@@ -43,6 +43,8 @@ internal data class HomeCategory(val id: String, val slug: String, val name: Str
     fun title(ar: Boolean) = if (ar) arabic.ifBlank { name } else name
 }
 
+internal data class HomeBrandShowcase(val brand: HomeCategory, val title: String, val description: String)
+
 internal data class HomeCampaign(val id: String, val artwork: String, val title: HomeCopy,
     val summary: HomeCopy, val eyebrow: HomeCopy, val primary: Pair<HomeCopy, HomeAction?>,
     val secondary: Pair<HomeCopy, HomeAction?>, val alignment: String, val vertical: String,
@@ -80,7 +82,8 @@ internal data class HomeChrome(val campaigns: List<HomeCampaign> = emptyList(),
     val categories: List<HomeCategory>? = null,
     val sections: Map<String, HomeSection> = emptyMap(),
     val storeName: String = "Space Call", val brandColor: String = "",
-    val brands: List<HomeCategory> = emptyList(), val merchandising: HomeMerchandising = HomeMerchandising()) {
+    val brands: List<HomeCategory> = emptyList(), val merchandising: HomeMerchandising = HomeMerchandising(),
+    val brandShowcases: List<HomeBrandShowcase> = emptyList()) {
     fun orderedSections(): List<String> = defaults.entries.filter { sections[it.key]?.visible != false }
         .sortedWith(compareBy<Map.Entry<String, Int>> { sections[it.key]?.order ?: it.value })
         .map { it.key }
@@ -89,7 +92,7 @@ internal data class HomeChrome(val campaigns: List<HomeCampaign> = emptyList(),
         private val defaults = linkedMapOf("hero" to 10, "categories" to 15, "brands" to 20,
             "featured_products" to 30, "trust" to 40)
 
-        fun parse(snapshot: JSONObject?, categories: JSONArray?): HomeChrome {
+        fun parse(snapshot: JSONObject?, categories: JSONArray?, collections: JSONArray? = null): HomeChrome {
             val homeRows = snapshot?.optJSONArray("sections").objects().filter { it.text("page_slug") == "home" }
             val today = java.text.SimpleDateFormat("yyyy-MM-dd", Locale.ROOT)
                 .apply { timeZone = java.util.TimeZone.getTimeZone("UTC") }.format(java.util.Date())
@@ -138,6 +141,18 @@ internal data class HomeChrome(val campaigns: List<HomeCampaign> = emptyList(),
                     HomeCategory(id, row.text("slug"), name, row.text("name_ar"),
                         row.text("logo_url").takeIf(NativeCatalog::allowedPhoto).orEmpty())
                 }.distinctBy { it.id }
+            val brandFlags = snapshot?.optJSONArray("brands").objects().associateBy { it.text("id") }
+            val hasManagedFlags = brandFlags.values.any { it.opt("is_featured") is Boolean }
+            val collectionByHandle = collections.objects().associateBy { it.text("handle") }
+            val showcases = brands.mapNotNull { brand ->
+                if (!NativeProduct.safeHandle(brand.slug)) return@mapNotNull null
+                val collection = collectionByHandle["hero-brand-${brand.slug}"]
+                    ?: collectionByHandle["showcase-${brand.slug}"]
+                if (hasManagedFlags && brandFlags[brand.id]?.optBoolean("is_featured") != true && collection == null) {
+                    return@mapNotNull null
+                }
+                HomeBrandShowcase(brand, collection.text("title"), collection.text("description"))
+            }
             val featured = homeRows.firstOrNull { it.text("section_key") == "featured_products" }
                 ?.optJSONObject("content")?.optJSONObject("builder")?.optJSONObject("settings")
             val source = featured.text("source").ifEmpty { "best_sellers" }
@@ -152,7 +167,7 @@ internal data class HomeChrome(val campaigns: List<HomeCampaign> = emptyList(),
                 (featured?.optInt("dealsCount", 10) ?: 10).coerceIn(1, 10))
             val title = snapshot?.optJSONObject("settings").text("site_name")
             return HomeChrome(banners, managed, sections, title.take(56).ifBlank { "Space Call" },
-                snapshot?.optJSONObject("settings").text("brand_color"), brands, merch)
+                snapshot?.optJSONObject("settings").text("brand_color"), brands, merch, showcases)
         }
 
         private fun JSONArray?.objects(): List<JSONObject> =
