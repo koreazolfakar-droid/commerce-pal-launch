@@ -229,6 +229,10 @@ capture_native_destination ComposeStoreHomeActivity home-after-sign-in 'Shop by 
 smoke_support_launcher home-after-sign-in home ComposeStoreHomeActivity 'Shop by Category|تسوّق حسب الفئة'
 capture_visible /home-brand-shelf home-brand-shelf 'home-brand-product:[a-z0-9-]+:[a-z0-9-]+' true
 smoke_guest_chat
+# Exercise the published artwork-only banner from Home, not a direct Shop deep link.
+capture / ComposeStoreHomeActivity home-campaign 'content-desc="(Shop products|تصفّح المنتجات)"'
+tap_owned_node "$output/home-campaign-ui.xml" 'Shop products' 'تصفّح المنتجات'
+capture_native_destination NativeStoreActivity shop-from-campaign 'catalog-product:[a-z0-9][a-z0-9-]*'
 capture /shop NativeStoreActivity shop 'catalog-product:[a-z0-9][a-z0-9-]*'
 if ! grep -Eq 'Choose delivery location|اختر موقع التوصيل' "$output/shop-ui.xml"; then
   echo "Native shop is missing the shared storefront header." >&2

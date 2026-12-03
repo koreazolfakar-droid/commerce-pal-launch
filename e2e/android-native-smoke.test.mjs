@@ -30,6 +30,11 @@ case "$*" in
     ;;
   "shell input tap 100 100") touch "$STATE/recovered" ;;
   "shell input tap 45 45") touch "$STATE/drawer" ;;
+  "shell input tap 530 600")
+    [[ "$(cat "$STATE/activity")" == ComposeStoreHomeActivity ]] || exit 1
+    if [[ "$SCENARIO" == campaign-opens-browser ]]; then echo BrowserActivity > "$STATE/activity"
+    else echo NativeStoreActivity > "$STATE/activity"; fi
+    echo "catalog-product:sample-product" > "$STATE/label" ;;
   "shell input tap 1015 45")
     echo AndroidAccountActivity > "$STATE/activity"
     touch "$STATE/from-home"
@@ -98,6 +103,9 @@ case "$*" in
     if [[ "$SCENARIO" == no-products && "$label" == catalog-product:* ]]; then label='Loading products'; fi
     if [[ "$SCENARIO" == wrong-checkout && "$label" == "There is nothing to check out" ]]; then label='Your bag is empty'; fi
     shared=""
+    if [[ "$label" == "Shop by Category" && "$SCENARIO" != no-campaign-action && "$SCENARIO" != foreign ]]; then
+      shared+='<node package="store.spacecallapp.app.debug" content-desc="Shop products" clickable="true" bounds="[30,330][1030,870]"/>'
+    fi
     if [[ "$label" == catalog-product:* && "$SCENARIO" != legacy-shop ]]; then
       shared='<node text="Choose delivery location"/>'
       if [[ "$SCENARIO" != missing-quick-categories ]]; then shared+='<node text="All" class="android.widget.Button"/>'; fi
@@ -306,6 +314,17 @@ test("the smoke fails for missing floating support, browser fallback, or checkou
     ["missing-floating", /Could not locate native label/],
     ["floating-opens-browser", /Guest navigation did not open native AndroidSupportChatActivity/],
     ["floating-checkout", /Floating support must not cover the cart or checkout/],
+  ]) {
+    const result = run(t, scenario);
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, message);
+  }
+});
+
+test("the live banner must offer a native route to populated Shop", (t) => {
+  for (const [scenario, message] of [
+    ["no-campaign-action", /Native UI not ready: \/?/],
+    ["campaign-opens-browser", /Guest navigation did not open native NativeStoreActivity/],
   ]) {
     const result = run(t, scenario);
     assert.notEqual(result.status, 0);

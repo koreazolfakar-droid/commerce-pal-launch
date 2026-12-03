@@ -48,7 +48,26 @@ internal data class HomeBrandShowcase(val brand: HomeCategory, val title: String
 internal data class HomeCampaign(val id: String, val artwork: String, val title: HomeCopy,
     val summary: HomeCopy, val eyebrow: HomeCopy, val primary: Pair<HomeCopy, HomeAction?>,
     val secondary: Pair<HomeCopy, HomeAction?>, val alignment: String, val vertical: String,
-    val shade: Float, val darkText: Boolean, val focusX: Float, val focusY: Float)
+    val shade: Float, val darkText: Boolean, val focusX: Float, val focusY: Float,
+    val targetType: String, val targetValue: String) {
+    fun artworkAction(ar: Boolean): HomeAction? = HomeHeroPolicy.artworkAction(
+        hasCopy = listOf(title, summary, eyebrow).any { it.locale(ar).isNotBlank() },
+        hasButton = listOf(primary, secondary).any { (label, route) -> label.locale(ar).isNotBlank() && route != null },
+        type = targetType, value = targetValue, route = primary.second,
+    )
+}
+
+internal object HomeHeroPolicy {
+    // CSS mobile fallback: clamp(15rem, 62vw, 20rem). Published CMS artwork is a separate 16:9 frame.
+    fun fallbackHeight(viewportDp: Int): Float = (viewportDp * .62f).coerceIn(240f, 320f)
+
+    fun artworkAction(hasCopy: Boolean, hasButton: Boolean, type: String, value: String,
+        route: HomeAction?): HomeAction? {
+        if (hasCopy || hasButton) return null
+        if (route != null) return route
+        return if (value.isBlank() && (type.isEmpty() || type == "none")) HomeAction("shop", "") else null
+    }
+}
 
 internal data class HomeSection(val visible: Boolean, val order: Int, val en: String, val ar: String) {
     fun title(arabic: Boolean, fallback: String) = (if (arabic) ar else en).ifBlank { fallback }
@@ -121,7 +140,7 @@ internal data class HomeChrome(val campaigns: List<HomeCampaign> = emptyList(),
                         row.text("content_alignment"), visual.text("vertical"),
                         (row.optInt("overlay_opacity", 0).coerceIn(0, 90)) / 100f,
                         row.text("content_theme") == "dark",
-                        focus.percent("x"), focus.percent("y"))
+                        focus.percent("x"), focus.percent("y"), row.text("target_type"), row.text("target_value"))
                 }.take(20)
             val managed = categories?.objects()?.mapNotNull { row ->
                 val id = row.text("id")

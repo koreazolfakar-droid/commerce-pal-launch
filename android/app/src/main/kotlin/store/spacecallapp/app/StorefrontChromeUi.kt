@@ -25,6 +25,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -170,8 +173,10 @@ internal fun CampaignRail(banners: List<HomeCampaign>, repository: HomeRepositor
     onAction: (HomeAction) -> Unit) {
     val radius = RoundedCornerShape(18.dp)
     if (banners.isEmpty()) {
-        ShopPhoto(NativeCatalog.HERO, repository, Modifier.fillMaxWidth().aspectRatio(16f / 9f),
-            crop = true, shape = radius)
+        val height = HomeHeroPolicy.fallbackHeight(LocalConfiguration.current.screenWidthDp)
+        ShopPhoto(NativeCatalog.HERO, repository, Modifier.fillMaxWidth().height(height.dp)
+            .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = .45f), radius),
+            crop = true, shape = radius, stageColor = Color(0xff101b32))
         return
     }
     val pager = rememberPagerState { banners.size }
@@ -180,10 +185,16 @@ internal fun CampaignRail(banners: List<HomeCampaign>, repository: HomeRepositor
         HorizontalPager(state = pager, modifier = Modifier.fillMaxSize()) { index ->
             val campaign = banners[index]
             val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-            Box(Modifier.fillMaxSize().background(Color(0xff101b32))) {
+            val artworkAction = campaign.artworkAction(arabic)
+            val frame = if (artworkAction == null) Modifier else Modifier
+                .semantics { contentDescription = if (arabic) "تصفّح المنتجات" else "Shop products" }
+                .clickable(role = Role.Button,
+                    onClickLabel = if (arabic) "تصفّح المنتجات" else "Shop products") { onAction(artworkAction) }
+            Box(Modifier.fillMaxSize().then(frame).background(Color(0xff101b32))) {
                 val h = if (rtl) 1 - campaign.focusX else campaign.focusX
                 ShopPhoto(campaign.artwork, repository, Modifier.fillMaxSize(), crop = true,
                     alignment = BiasAlignment(2f * h - 1f, 2f * campaign.focusY - 1f),
+                    stageColor = Color(0xff101b32),
                     artwork = Modifier.graphicsLayer {
                         scaleX = 1.06f; scaleY = 1.06f
                         transformOrigin = TransformOrigin(campaign.focusX, campaign.focusY)
