@@ -52,10 +52,35 @@ internal data class HomeSection(val visible: Boolean, val order: Int, val en: St
     fun title(arabic: Boolean, fallback: String) = (if (arabic) ar else en).ifBlank { fallback }
 }
 
+internal data class HomeMerchandising(
+    val featuredSource: String = "best_sellers", val featuredIds: List<String> = emptyList(),
+    val count: Int = 5, val dealsEnabled: Boolean = true, val dealsManual: Boolean = false,
+    val dealsIds: List<String> = emptyList(), val dealsCount: Int = 10,
+) {
+    companion object {
+        fun validDate(value: String): String {
+            if (!Regex("[0-9]{4}-[0-9]{2}-[0-9]{2}").matches(value)) return ""
+            val format = java.text.SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).apply {
+                isLenient = false
+                timeZone = java.util.TimeZone.getTimeZone("UTC")
+            }
+            return try { value.takeIf { format.parse(it) != null } ?: "" }
+            catch (_: java.text.ParseException) { "" }
+        }
+
+        fun activeOn(enabled: Boolean, start: String, end: String, today: String): Boolean {
+            val from = validDate(start)
+            val to = validDate(end)
+            return enabled && (from.isEmpty() || today >= from) && (to.isEmpty() || today <= to)
+        }
+    }
+}
+
 internal data class HomeChrome(val campaigns: List<HomeCampaign> = emptyList(),
     val categories: List<HomeCategory>? = null,
     val sections: Map<String, HomeSection> = emptyMap(),
-    val storeName: String = "Space Call", val brandColor: String = "") {
+    val storeName: String = "Space Call", val brandColor: String = "",
+    val brands: List<HomeCategory> = emptyList(), val merchandising: HomeMerchandising = HomeMerchandising()) {
     fun orderedSections(): List<String> = defaults.entries.filter { sections[it.key]?.visible != false }
         .sortedWith(compareBy<Map.Entry<String, Int>> { sections[it.key]?.order ?: it.value })
         .map { it.key }
@@ -65,13 +90,13 @@ internal data class HomeChrome(val campaigns: List<HomeCampaign> = emptyList(),
             "featured_products" to 30, "trust" to 40)
 
         fun parse(snapshot: JSONObject?, categories: JSONArray?): HomeChrome {
-            val sections = snapshot?.optJSONArray("sections").objects()
-                .filter { it.text("page_slug") == "home" && it.text("section_key") in defaults }
+            val homeRows = snapshot?.optJSONArray("sections").objects().filter { it.text("page_slug") == "home" }
+            val today = java.text.SimpleDateFormat("yyyy-MM-dd", Locale.ROOT)
+                .apply { timeZone = java.util.TimeZone.getTimeZone("UTC") }.format(java.util.Date())
+            val sections = homeRows.filter { it.text("section_key") in defaults }
                 .associate { row ->
                     val key = row.text("section_key")
                     val builder = row.optJSONObject("content")?.optJSONObject("builder")
-                    val today = java.text.SimpleDateFormat("yyyy-MM-dd", Locale.ROOT)
-                        .apply { timeZone = java.util.TimeZone.getTimeZone("UTC") }.format(java.util.Date())
                     val starts = builder.text("startDate")
                     val ends = builder.text("endDate")
                     val scheduled = (starts.isEmpty() || today >= starts) && (ends.isEmpty() || today <= ends)
@@ -103,9 +128,31 @@ internal data class HomeChrome(val campaigns: List<HomeCampaign> = emptyList(),
                 HomeCategory(id, slug, name, row.text("name_ar"), row.text("image_url").takeIf(NativeCatalog::allowedPhoto).orEmpty())
             }?.distinctBy { it.id }
 
+            val brands = snapshot?.optJSONArray("brands").objects()
+                .sortedWith(compareByDescending<JSONObject> { it.optBoolean("is_featured", false) }
+                    .thenBy { it.optInt("sort_order", 0) })
+                .mapNotNull { row ->
+                    val id = row.text("id")
+                    val name = row.text("name")
+                    if (!NativeCatalog.validCategoryId(id) || name.isEmpty()) return@mapNotNull null
+                    HomeCategory(id, row.text("slug"), name, row.text("name_ar"),
+                        row.text("logo_url").takeIf(NativeCatalog::allowedPhoto).orEmpty())
+                }.distinctBy { it.id }
+            val featured = homeRows.firstOrNull { it.text("section_key") == "featured_products" }
+                ?.optJSONObject("content")?.optJSONObject("builder")?.optJSONObject("settings")
+            val source = featured.text("source").ifEmpty { "best_sellers" }
+            val ids = featured?.ids("manualProductIds").orEmpty().ifEmpty {
+                featured.text("sourceValue").split(',').map(String::trim)
+                    .filter(NativeCatalog::validCategoryId).distinct().take(10)
+            }
+            val merch = HomeMerchandising(source, ids, (featured?.optInt("count", ids.size.takeIf { it > 0 } ?: 5) ?: 5)
+                .coerceIn(1, 10), HomeMerchandising.activeOn(featured?.optBoolean("dealsEnabled", true) != false,
+                featured.text("dealsStartDate"), featured.text("dealsEndDate"), today),
+                featured.text("dealsSource") == "manual", featured?.ids("dealsProductIds").orEmpty(),
+                (featured?.optInt("dealsCount", 10) ?: 10).coerceIn(1, 10))
             val title = snapshot?.optJSONObject("settings").text("site_name")
             return HomeChrome(banners, managed, sections, title.take(56).ifBlank { "Space Call" },
-                snapshot?.optJSONObject("settings").text("brand_color"))
+                snapshot?.optJSONObject("settings").text("brand_color"), brands, merch)
         }
 
         private fun JSONArray?.objects(): List<JSONObject> =
@@ -113,6 +160,12 @@ internal data class HomeChrome(val campaigns: List<HomeCampaign> = emptyList(),
 
         private fun JSONObject?.text(key: String): String =
             if (this == null || isNull(key)) "" else optString(key, "").trim()
+
+        private fun JSONObject.ids(key: String): List<String> {
+            val rows = optJSONArray(key) ?: return emptyList()
+            return (0 until rows.length()).mapNotNull { rows.opt(it) as? String }
+                .filter(NativeCatalog::validCategoryId).distinct().take(10)
+        }
 
         private fun JSONObject.copy(key: String) = HomeCopy(text(key), text(key + "_en"), text(key + "_ar"))
         private fun JSONObject?.percent(key: String) =

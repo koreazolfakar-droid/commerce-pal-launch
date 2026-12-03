@@ -10,12 +10,13 @@ set -eu
 case "$*" in
   "shell am start "*)
     case "$*" in
+      */shop*) echo NativeStoreActivity > "$STATE/activity"; echo "catalog-product:sample-product" > "$STATE/label" ;;
       */cart*) echo AndroidCartActivity > "$STATE/activity"; echo "Your bag is empty" > "$STATE/label" ;;
       */checkout*) echo AndroidCartActivity > "$STATE/activity"; echo "There is nothing to check out" > "$STATE/label" ;;
       */my-orders*) echo AndroidOrdersActivity > "$STATE/activity" ;;
       */wishlist*) echo AndroidWishlistActivity > "$STATE/activity" ;;
       */categories*|*/brands*|*/collections*) echo StoreDirectoryActivity > "$STATE/activity" ;;
-      *) echo ComposeStoreHomeActivity > "$STATE/activity" ;;
+      *) echo ComposeStoreHomeActivity > "$STATE/activity"; echo "Shop by Category" > "$STATE/label" ;;
     esac
     ;;
   "shell dumpsys activity activities")
@@ -34,6 +35,7 @@ case "$*" in
     app=store.spacecallapp.app.debug
     if [[ "$SCENARIO" == foreign ]]; then app=com.android.launcher3; fi
     label="$(cat "$STATE/label" 2>/dev/null || true)"
+    if [[ "$SCENARIO" == no-products && "$label" == catalog-product:* ]]; then label='Loading products'; fi
     if [[ "$SCENARIO" == wrong-checkout && "$label" == "There is nothing to check out" ]]; then label='Your bag is empty'; fi
     printf '<?xml version="1.0"?><hierarchy><node package="%s" text="%s"/></hierarchy>\n' "$app" "$label" > "$3"
     ;;
@@ -76,4 +78,12 @@ test("cart and checkout must show different states within the shared activity", 
   assert.match(result.stderr,/Native UI not ready: \/checkout/);
   assert.ok(existsSync(join(result.out,"cart.png")));
   assert.equal(existsSync(join(result.out,"checkout.png")),false);
+});
+
+
+test("opening the native shop is not a pass until a product is visible", (t) => {
+  const result = run(t,"no-products");
+  assert.notEqual(result.status,0);
+  assert.match(result.stderr,/Native UI not ready: \/shop/);
+  assert.equal(existsSync(join(result.out,"shop.png")),false);
 });

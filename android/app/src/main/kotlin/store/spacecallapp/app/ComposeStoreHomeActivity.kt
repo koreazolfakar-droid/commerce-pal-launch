@@ -50,6 +50,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -59,6 +60,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.edit
 import androidx.core.net.toUri
 import androidx.core.view.WindowCompat
@@ -193,8 +195,14 @@ internal fun StorefrontHome(state: HomeUiState, repository: HomeRepository, arab
                                 ChipRail(headline, state.sections.categories) { onBrowse("category", it, "") }
                             }
                         }
-                        "brands" -> if (state.sections.brands.isNotEmpty()) item(key = "brands") {
-                            ChipRail(title(key, l("Top Brands", "أبرز الماركات")), state.sections.brands) { onBrowse("search", it, "") }
+                        "brands" -> {
+                            val headline = title(key, l("Top Brands", "أبرز الماركات"))
+                            if (chrome.brands.isNotEmpty()) item(key = "brands") {
+                                ManagedBrandRail(headline, chrome.brands, repository, arabic,
+                                    { onBrowse("cmsBrand", it.id, it.title(arabic)) }, { openDirectory(Directory.Brands) })
+                            } else if (state.sections.brands.isNotEmpty()) item(key = "brands") {
+                                ChipRail(headline, state.sections.brands) { onBrowse("search", it, "") }
+                            }
                         }
                         "featured_products" -> {
                             if (state.refreshing && state.sections.newArrivals.isEmpty()) item(key = "skeleton") {
@@ -214,6 +222,10 @@ internal fun StorefrontHome(state: HomeUiState, repository: HomeRepository, arab
                             }
                             if (state.sections.bestSellers.isNotEmpty()) item(key = "best") {
                                 ProductRail(title(key, l("Best sellers", "الأكثر مبيعًا")), state.sections.bestSellers,
+                                    repository, arabic) { onBrowse("product", it, "") }
+                            }
+                            if (state.sections.deals.isNotEmpty()) item(key = "deals") {
+                                ProductRail(l("Today's Deals", "عروض اليوم"), state.sections.deals,
                                     repository, arabic) { onBrowse("product", it, "") }
                             }
                             if (state.sections.newArrivals.isNotEmpty()) item(key = "recent") {
@@ -270,6 +282,13 @@ private fun ProductRail(title: String, products: List<NativeProduct>, repository
                                 .getOrElse { amount.toPlainString() + " " + product.currency }
                         } ?: if (arabic) "السعر عالموقع" else "See price on site",
                             color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                        val compare = product.compare
+                        val price = product.price
+                        if (compare != null && price != null && compare > price) {
+                            Text(productMoney(compare, product.currency, arabic),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp,
+                                textDecoration = TextDecoration.LineThrough)
+                        }
                         Text(if (product.available) { if (arabic) "متوفر" else "In stock" }
                             else { if (arabic) "نفد المخزون" else "Out of stock" },
                             style = MaterialTheme.typography.labelSmall)

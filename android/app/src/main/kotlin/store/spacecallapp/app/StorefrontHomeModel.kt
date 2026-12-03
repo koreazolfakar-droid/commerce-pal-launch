@@ -19,12 +19,31 @@ internal data class HomeSections(
     val brands: List<String> = emptyList(),
     val bestSellers: List<NativeProduct> = emptyList(),
     val newArrivals: List<NativeProduct> = emptyList(),
+    val deals: List<NativeProduct> = emptyList(),
 ) {
     companion object {
         private fun rank(names: List<String>) = names.filter(String::isNotBlank)
             .groupingBy { it }.eachCount().entries
             .sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key })
             .take(8).map { it.key }
+
+        fun merchandised(best: List<NativeProduct>, latest: List<NativeProduct>, offers: List<NativeProduct>,
+            count: Int, manual: Boolean): HomeSections {
+            val seen = mutableSetOf<String>()
+            fun unique(items: List<NativeProduct>, limit: Int) =
+                items.asSequence().filter { seen.add(it.handle) }.take(limit).toList()
+            val discounts = offers.filter { item ->
+                val price = item.price
+                val before = item.compare
+                item.available && price != null && before != null && before.signum() > 0 && before > price &&
+                    before.subtract(price).multiply(java.math.BigDecimal(200)) >= before
+            }
+            val manualDeals = if (manual) unique(discounts, 10) else emptyList()
+            val featured = unique(best, 10)
+            val deals = if (manual) manualDeals else unique(discounts, count.coerceIn(1, 10))
+            val newest = unique(latest, 12)
+            return from(latest).copy(bestSellers = featured, deals = deals, newArrivals = newest)
+        }
 
         fun from(products: List<NativeProduct>) = HomeSections(
             categories = rank(products.map { it.type }),
@@ -37,6 +56,9 @@ internal data class HomeSections(
 
 internal interface HomeRepository {
     suspend fun firstPage(): List<NativeProduct>
+    suspend fun bestsellers(count: Int): List<NativeProduct> = firstPage().filter { it.bestSeller }.take(count)
+    suspend fun newest(): List<NativeProduct> = firstPage()
+    suspend fun selected(ids: List<String>): List<NativeProduct> = emptyList()
     suspend fun chrome(): HomeChrome
     suspend fun categories(): List<HomeCategory>?
     suspend fun image(url: String): Bitmap?
@@ -66,6 +88,9 @@ internal class PublicHomeRepository(private val catalog: NativeCatalog = NativeC
     }
 
     override suspend fun firstPage() = withContext(Dispatchers.IO) { catalog.list(0).items.toList() }
+    override suspend fun bestsellers(count: Int) = withContext(Dispatchers.IO) { catalog.homeBestsellers(count).toList() }
+    override suspend fun newest() = withContext(Dispatchers.IO) { catalog.homeNewest().toList() }
+    override suspend fun selected(ids: List<String>) = withContext(Dispatchers.IO) { catalog.homeMerchandise(ids).toList() }
     override suspend fun image(url: String): Bitmap? = withContext(Dispatchers.IO) {
         images.get(url) ?: catalog.image(url)?.also { images.put(url, it) }
     }
@@ -83,6 +108,10 @@ internal class StorefrontHomeModel(val repository: HomeRepository) : ViewModel()
     val state: StateFlow<HomeUiState> = mutable.asStateFlow()
     private var loading = false
 
+    private suspend fun <T> load(block: suspend () -> T): T? = try { block() }
+    catch (e: CancellationException) { throw e }
+    catch (_: Exception) { null }
+
     init { refresh() }
 
     fun refresh() {
@@ -92,18 +121,42 @@ internal class StorefrontHomeModel(val repository: HomeRepository) : ViewModel()
         viewModelScope.launch {
             try {
                 supervisorScope {
-                    val metadata = async {
-                        val chrome = repository.chrome()
-                        mutable.value = mutable.value.copy(chrome = chrome)
+                    val metadata = async { repository.chrome() }
+                    val recent = async { load { repository.newest() } }
+                    val chrome = metadata.await()
+                    mutable.value = mutable.value.copy(chrome = chrome)
+                    val merchandising = chrome.merchandising
+                    val latest = recent.await()
+                    val featured = async {
+                        load {
+                            when (merchandising.featuredSource) {
+                                "best_sellers" -> repository.bestsellers(merchandising.count)
+                                "newest" -> latest.orEmpty().take(merchandising.count)
+                                "manual" -> repository.selected(merchandising.featuredIds).take(merchandising.count)
+                                else -> emptyList()
+                            }
+                        }
                     }
-                    val results = async { repository.firstPage() }
-                    try {
-                        mutable.value = mutable.value.copy(sections = HomeSections.from(results.await()))
-                    } finally {
-                        metadata.await()
+                    val deals = async {
+                        load {
+                            when {
+                                !merchandising.dealsEnabled -> emptyList()
+                                merchandising.dealsManual -> repository.selected(merchandising.dealsIds)
+                                else -> repository.firstPage()
+                            }
+                        }
                     }
+                    val best = featured.await()
+                    val offers = deals.await()
+                    val next = HomeSections.merchandised(best.orEmpty(), latest.orEmpty(), offers.orEmpty(),
+                        merchandising.dealsCount, merchandising.dealsManual)
+                    val previous = mutable.value.sections
+                    mutable.value = mutable.value.copy(sections = next.copy(
+                        bestSellers = if (best == null) previous.bestSellers else next.bestSellers,
+                        newArrivals = if (latest == null) previous.newArrivals else next.newArrivals,
+                        deals = if (offers == null) previous.deals else next.deals,
+                    ), refreshing = false, failed = latest == null || best == null || offers == null)
                 }
-                mutable.value = mutable.value.copy(refreshing = false)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {

@@ -3,6 +3,7 @@ package store.spacecallapp.app;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.net.Uri;
+import android.util.Log;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -15,6 +16,8 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 import javax.net.ssl.HttpsURLConnection;
 
@@ -106,6 +109,53 @@ final class NativeCatalog {
             if (product != null) products.add(product);
         }
         return new Page(products, rows.length() == PAGE_SIZE);
+    }
+
+    List<NativeProduct> homeBestsellers(int count) throws Exception {
+        JSONArray rows = homeProducts(count, false, true, "");
+        return parseProducts(rows);
+    }
+
+    List<NativeProduct> homeNewest() throws Exception {
+        return parseProducts(homeProducts(12, true, false, ""));
+    }
+
+    List<NativeProduct> homeMerchandise(List<String> ids) throws Exception {
+        if (ids.isEmpty() || ids.size() > 10) return new ArrayList<>();
+        for (String id : ids) if (!validCategoryId(id)) throw new IOException("Invalid product selection");
+        JSONArray rows = homeProducts(ids.size(), false, false, String.join(",", ids));
+        Map<String, NativeProduct> byId = new LinkedHashMap<>();
+        for (int i = 0; i < rows.length(); i++) {
+            JSONObject row = rows.getJSONObject(i);
+            NativeProduct item = parse(row);
+            if (item != null) byId.put(text(row, "id"), item);
+        }
+        List<NativeProduct> result = new ArrayList<>();
+        for (String id : ids) if (byId.containsKey(id)) result.add(byId.get(id));
+        return result;
+    }
+
+    private JSONArray homeProducts(int count, boolean newest, boolean best, String ids) throws Exception {
+        Uri.Builder builder = Uri.parse(ORIGIN + "/rest/v1/store_products").buildUpon()
+                .appendQueryParameter("select", FIELDS)
+                .appendQueryParameter("status", "eq.active")
+                .appendQueryParameter("variants.is_active", "eq.true")
+                .appendQueryParameter("images.order", "is_primary.desc,sort_order.asc")
+                .appendQueryParameter("order", newest ? "created_at.desc,sort_order.asc,id.asc" : "sort_order.asc,created_at.desc,id.asc")
+                .appendQueryParameter("limit", Integer.toString(Math.max(1, Math.min(12, count))));
+        if (best) builder.appendQueryParameter("best_seller", "eq.true");
+        if (!ids.isEmpty()) builder.appendQueryParameter("id", "in.(" + ids + ")");
+        return new JSONArray(new String(fetch(builder.build().toString(), "application/json", PUBLISHABLE_KEY, 800_000),
+                StandardCharsets.UTF_8));
+    }
+
+    private static List<NativeProduct> parseProducts(JSONArray rows) throws Exception {
+        List<NativeProduct> result = new ArrayList<>();
+        for (int i = 0; i < rows.length(); i++) {
+            NativeProduct item = parse(rows.getJSONObject(i));
+            if (item != null) result.add(item);
+        }
+        return result;
     }
 
     JSONObject productDetail(String handle) throws Exception {
@@ -206,7 +256,8 @@ final class NativeCatalog {
         connection.setRequestProperty("Accept", accept);
         if (key != null) connection.setRequestProperty("apikey", key);
         try {
-            if (connection.getResponseCode() != 200) throw new IOException("Catalogue resource unavailable");
+            int status = connection.getResponseCode();
+            if (status != 200) throw new CatalogHttpException(status);
             try (InputStream input = connection.getInputStream();
                  ByteArrayOutputStream output = new ByteArrayOutputStream()) {
                 byte[] buffer = new byte[8192];
@@ -217,8 +268,23 @@ final class NativeCatalog {
                 }
                 return output.toByteArray();
             }
+        } catch (IOException error) {
+            if (BuildConfig.DEBUG && key != null) {
+                String kind = error instanceof CatalogHttpException ? "HTTP " + ((CatalogHttpException) error).status
+                        : error.getClass().getSimpleName();
+                // Do not log full URLs, query strings, headers, response bodies or keys.
+                String path = connection.getURL().getPath();
+                if ("/rest/v1/store_products".equals(path)) Log.w("SpaceCallCatalog", "Product feed: " + kind);
+                else Log.w("SpaceCallCatalog", "Store metadata: " + kind);
+            }
+            throw error;
         } finally {
             connection.disconnect();
         }
+    }
+
+    private static final class CatalogHttpException extends IOException {
+        final int status;
+        CatalogHttpException(int status) { super("Catalogue resource unavailable"); this.status = status; }
     }
 }

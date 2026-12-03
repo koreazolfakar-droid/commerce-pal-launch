@@ -276,6 +276,41 @@ internal fun ManagedCategoryRail(title: String, categories: List<HomeCategory>, 
     }
 }
 
+@Composable
+internal fun ManagedBrandRail(title: String, brands: List<HomeCategory>, repository: HomeRepository,
+    ar: Boolean, onBrand: (HomeCategory) -> Unit, onAll: () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(title, Modifier.weight(1f), fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            TextButton(onClick = onAll) {
+                Text(if (ar) "عرض الكل" else "View all", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.width(6.dp))
+                Icon(painterResource(R.drawable.ic_store_arrow), null, Modifier.size(14.dp))
+            }
+        }
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            items(brands, key = { it.id }) { brand ->
+                val shape = RoundedCornerShape(14.dp)
+                Surface(Modifier.width(112.dp).height(72.dp).clip(shape)
+                    .clickable(role = Role.Button) { onBrand(brand) },
+                    shape = shape, color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+                    Column(Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center) {
+                        if (brand.image.isNotEmpty()) {
+                            ShopPhoto(brand.image, repository, Modifier.fillMaxWidth().height(32.dp))
+                            Spacer(Modifier.height(4.dp))
+                        }
+                        Text(brand.title(ar), fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+            }
+        }
+    }
+}
+
 private data class HomeBenefit(val icon: Int, val title: String, val detail: String, val light: Long, val dark: Long)
 
 @Composable

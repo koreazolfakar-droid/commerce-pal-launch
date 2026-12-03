@@ -7,7 +7,7 @@ package=store.spacecallapp.app.debug
 launcher=$package/store.spacecallapp.app.SpaceCallLauncherActivity
 origin=https://www.spacecallapp.store
 mkdir -p "$output"
-trap 'adb logcat -b crash -d > "$output/crash.log"' EXIT
+trap 'adb logcat -b crash -d > "$output/crash.log"; adb logcat -d -s SpaceCallCatalog:W > "$output/catalog.log"' EXIT
 
 adb install -r "$apk"
 adb shell wm size 1080x2340
@@ -64,7 +64,8 @@ capture() {
   return 1
 }
 
-capture / ComposeStoreHomeActivity home
+capture / ComposeStoreHomeActivity home 'Shop by Category|تسوّق حسب الفئة'
+capture /shop NativeStoreActivity shop 'catalog-product:[a-z0-9][a-z0-9-]*'
 capture /cart AndroidCartActivity cart 'Your bag is empty|سلتك فارغة'
 capture /checkout AndroidCartActivity checkout 'There is nothing to check out|لا توجد منتجات لإتمام الطلب'
 capture /my-orders AndroidOrdersActivity orders

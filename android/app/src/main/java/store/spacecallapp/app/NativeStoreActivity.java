@@ -4,6 +4,7 @@ import android.content.Intent;
 import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import android.graphics.Color;
+import android.graphics.Paint;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
@@ -276,7 +277,20 @@ public final class NativeStoreActivity extends ComponentActivity {
         else if (DETAIL.equals(screen)) detail();
         else {
             if (SHOP.equals(screen)) {
-                body.addView(label(cmsCategoryName.isEmpty() ? l("Shop", "المتجر") : cmsCategoryName, 28, text, true));
+                boolean allProducts = !scopedCatalog() && category.isEmpty();
+                TextView heading = label(cmsCategoryName.isEmpty()
+                        ? (allProducts ? l("Shop all products", "تصفّح كل المنتجات") : l("Shop", "المتجر"))
+                        : cmsCategoryName, 28, text, true);
+                if (android.os.Build.VERSION.SDK_INT >= 28) heading.setAccessibilityHeading(true);
+                body.addView(heading);
+                if (allProducts) {
+                    TextView subtitle = label(l(
+                            "Browse Space Call phones, tablets, audio, wearables and accessories available for shoppers in Lebanon.",
+                            "تصفّح الهواتف والأجهزة اللوحية والسماعات والساعات والإكسسوارات المتوفّرة في Space Call في لبنان."),
+                            14, muted, false);
+                    subtitle.setPadding(0, dp(4), 0, dp(12));
+                    body.addView(subtitle);
+                }
                 if (scopedCatalog()) body.addView(button(l("All products", "كل المنتجات"), false, () -> {
                     clearCmsCategory();
                     visible = VISIBLE_PAGE;
@@ -443,7 +457,6 @@ public final class NativeStoreActivity extends ComponentActivity {
         if (failed) {
             results.addView(label(l("Could not load the catalogue.", "ما قدرنا نحمّل المنتجات."), 16, muted, false));
             results.addView(button(l("Try again", "جرّب من جديد"), true, this::fetchPage));
-            results.addView(button(l("Open the web store", "افتح المتجر على الموقع"), false, () -> web("/shop")));
         } else if (loading || products.isEmpty() && hasMore) {
             ProgressBar progress = new ProgressBar(this);
             LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(dp(28), dp(28));
@@ -517,16 +530,38 @@ public final class NativeStoreActivity extends ComponentActivity {
         tile.setBackground(shape(surface, border, 16));
         tile.addView(image(product.photos.isEmpty() ? "" : product.photos.get(0), 130,
                 ImageView.ScaleType.FIT_CENTER));
+        if (!product.brand.isEmpty()) {
+            TextView brand = label(product.brand, 11, muted, true);
+            brand.setSingleLine();
+            brand.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            brand.setPadding(0, dp(6), 0, 0);
+            tile.addView(brand);
+        }
         TextView name = label(product.displayTitle(arabic), 15, text, true);
         name.setMaxLines(2);
         name.setEllipsize(android.text.TextUtils.TruncateAt.END);
         tile.addView(name, new LinearLayout.LayoutParams(-1, dp(45)));
-        tile.addView(label(price(product), 15, blue, true));
-        TextView stock = label(product.available ? l("In stock", "متوفر") : l("Out of stock", "نفد المخزون"),
-                12, muted, false);
-        tile.addView(stock);
+        tile.addView(label(price(product), 15, text, true));
+        boolean discounted = product.price != null && product.compare != null
+                && product.compare.compareTo(product.price) > 0;
+        if (discounted) {
+            TextView compare = label(formatPrice(product.compare, product.currency), 12, muted, false);
+            compare.setPaintFlags(compare.getPaintFlags() | Paint.STRIKE_THRU_TEXT_FLAG);
+            tile.addView(compare);
+        }
+        String stockText = product.available ? l("In stock", "متوفر") : l("Out of stock", "نفد المخزون");
+        TextView stock = label(stockText, 11, text, true);
+        stock.setPadding(dp(8), dp(3), dp(8), dp(3));
+        stock.setBackground(shape(background, border, 20));
+        LinearLayout.LayoutParams stockParams = new LinearLayout.LayoutParams(-2, -2);
+        stockParams.topMargin = dp(5);
+        tile.addView(stock, stockParams);
         tile.setFocusable(true);
-        tile.setContentDescription(product.displayTitle(arabic) + ", " + price(product));
+        String description = (product.brand.isEmpty() ? "" : product.brand + ", ")
+                + product.displayTitle(arabic) + ", " + price(product) + ", " + stockText;
+        if (discounted) description += ", " + l("Was ", "السعر السابق ") + formatPrice(product.compare, product.currency);
+        if (BuildConfig.DEBUG && product.available) description += ", catalog-product:" + product.handle;
+        tile.setContentDescription(description);
         tile.setOnClickListener(v -> {
             startActivity(new Intent(this, AndroidProductActivity.class).putExtra("productHandle", product.handle));
         });
