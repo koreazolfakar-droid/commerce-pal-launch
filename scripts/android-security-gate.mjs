@@ -283,7 +283,7 @@ forbidText(gradle, "manifestPlaceholders", "App Link verification must not rely 
 requireText(gradle, "compileSdk 36", "compileSdk must remain 36.");
 requireText(gradle, "targetSdk 36", "targetSdk must remain 36.");
 requireText(gradle, "minSdk 24", "minSdk must remain 24.");
-requireText(gradle, 'versionName "1.1.28"', "Expected Android versionName 1.1.28.");
+requireText(gradle, 'versionName "1.1.29"', "Expected Android versionName 1.1.29.");
 requireText(
   gradle,
   'com.google.androidbrowserhelper:androidbrowserhelper:2.7.3',

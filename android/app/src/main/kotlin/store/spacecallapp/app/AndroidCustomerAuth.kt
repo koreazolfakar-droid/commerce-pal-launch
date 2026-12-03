@@ -4,7 +4,6 @@ import android.os.SystemClock
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import org.json.JSONObject
-import java.io.IOException
 
 internal class CustomerAppSession(
     val customerId: String,
@@ -44,12 +43,19 @@ internal class AndroidCustomerAuth {
         val token = grant.optString("access_token")
         val expected = grant.optJSONObject("user")?.optString("id").orEmpty()
         val deadline = AndroidAuthPolicy.expiry(started, grant.optLong("expires_in")) ?: throw rejected()
-        if (!AndroidAuthPolicy.validBearer(token) || !NativeCatalog.validCategoryId(expected)) throw rejected()
+        if (!AndroidAuthPolicy.validBearer(token) || !NativeCatalog.validCategoryId(expected) ||
+            deadline <= SystemClock.elapsedRealtime()) throw rejected()
 
         // Do not trust account claims parsed from the Google credential or from a locally decoded JWT.
-        val customer = request("/user", "GET", bearer = token)
-        if (customer.optString("id") != expected || customer.optBoolean("is_anonymous", false)
-            || customer.optString("role") != "authenticated" || deadline <= SystemClock.elapsedRealtime()) throw rejected()
+        val customer = try {
+            request("/user", "GET", bearer = token)
+        } catch (failure: StoreApiError) {
+            if (failure.code == "invalid_session") throw rejected()
+            throw failure
+        }
+        if (!AndroidAuthPolicy.confirmedCustomer(expected, customer.optString("id"),
+                customer.optBoolean("is_anonymous", false), customer.optString("role"),
+                deadline, SystemClock.elapsedRealtime())) throw rejected()
         val email = if (customer.isNull("email")) "" else customer.optString("email").take(254)
         return CustomerAppSession(expected, email, token, deadline)
     }
@@ -67,5 +73,5 @@ internal class AndroidCustomerAuth {
         return if (path.startsWith("/logout")) JSONObject() else JSONObject(response)
     }
 
-    private fun rejected() = IOException("Customer authentication was not confirmed")
+    private fun rejected() = StoreApiError("customer_session_rejected")
 }

@@ -63,6 +63,12 @@ class AndroidAccountActivity : ComponentActivity() {
                     "ما قدرنا نتّصل لتسجيل الدخول. تأكّد من الإنترنت وجرّب من جديد.")
                 AndroidAuthPolicy.SignInIssue.RATE_LIMIT -> l(
                     "Too many sign-in attempts. Wait and try again.", "صار في محاولات دخول كتيرة. انطر وجرّب من جديد.")
+                AndroidAuthPolicy.SignInIssue.STORE_UNAVAILABLE -> l(
+                    "Google sign-in is unavailable at the store right now. Try again later.",
+                    "دخول Google مش متاح عند المتجر هلّق. جرّب بعد شوي.")
+                AndroidAuthPolicy.SignInIssue.SESSION_REJECTED -> l(
+                    "The store could not open a verified account session. Try signing in again.",
+                    "المتجر ما قدر يفتح جلسة مؤكّدة لحسابك. جرّب تسجيل الدخول من جديد.")
             }
             return "$copy (${issue.code})"
         }

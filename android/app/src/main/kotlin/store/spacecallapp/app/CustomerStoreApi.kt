@@ -55,6 +55,11 @@ internal object CustomerStoreApi {
                 return if (status == 204) "" else read(connection.inputStream, 2 * 1024 * 1024)
             }
             val payload = runCatching { JSONObject(read(connection.errorStream, 8 * 1024)) }.getOrNull()
+            if (path.startsWith("/auth/v1/")) {
+                val code = AndroidAuthPolicy.authResponseCode(status, payload?.optString("code"),
+                    connection.getHeaderField("x-sb-error-code"))
+                throw StoreApiError(code)
+            }
             val code = payload?.errorCode()?.takeUnless { it == "request_failed" }
             throw StoreApiError(code ?: when (status) {
                 401 -> "invalid_session"

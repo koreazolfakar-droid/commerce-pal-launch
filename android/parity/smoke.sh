@@ -8,7 +8,7 @@ launcher=$package/store.spacecallapp.app.SpaceCallLauncherActivity
 origin=https://www.spacecallapp.store
 quickstep_recovered=false
 mkdir -p "$output"
-trap 'adb logcat -b crash -d > "$output/crash.log"; adb logcat -d -s SpaceCallCatalog:W > "$output/catalog.log"' EXIT
+trap '[[ -s "$output/crash.log" ]] || timeout 8s adb logcat -b crash -d > "$output/crash.log" || true; timeout 8s adb logcat -d -s SpaceCallCatalog:W > "$output/catalog.log" || true' EXIT
 
 adb install -r "$apk"
 adb shell wm size 1080x2340
@@ -40,6 +40,18 @@ wait_for_catalog_dns() {
 }
 wait_for_catalog_dns
 
+# Retry only read-only diagnostics after a short ADB disconnection.
+# Never reissue a tap or suppress a failed UI/assertion/crash gate.
+read_device() {
+  local attempt
+  for attempt in {1..3}; do
+    if timeout 8s adb "$@"; then return 0; fi
+    if [[ "$attempt" -lt 3 ]]; then sleep 1; fi
+  done
+  echo "Could not read Android emulator state after 3 attempts: $*" >&2
+  return 1
+}
+
 capture() {
   local route=$1
   local activity=$2
@@ -53,7 +65,7 @@ capture() {
   fi
   local ready=0
   for _ in {1..20}; do
-    adb shell dumpsys activity activities > "$output/$name-activity.txt"
+    read_device shell dumpsys activity activities > "$output/$name-activity.txt"
     if grep -E 'mResumedActivity|topResumedActivity' "$output/$name-activity.txt" | grep -Fq "store.spacecallapp.app.$activity"; then
       ready=1
       break
@@ -103,7 +115,7 @@ capture_visible() {
   local name=$2
   local content_pattern=$3
   local scroll_for_content=${4:-false}
-  adb shell dumpsys window displays > "$output/$name-insets.txt"
+  read_device shell dumpsys window displays > "$output/$name-insets.txt"
   # Android can report a resumed activity before its accessibility tree exists.
   # uiautomator can return zero with "null root node", so validate the artifact.
   local remote="/data/local/tmp/space-call-smoke-$name.xml"
@@ -182,7 +194,7 @@ PYCODE
 capture_native_destination() {
   local activity=$1 name=$2 pattern=$3 attempt
   for attempt in {1..20}; do
-    adb shell dumpsys activity activities > "$output/$name-activity.txt"
+    read_device shell dumpsys activity activities > "$output/$name-activity.txt"
     if grep -E 'mResumedActivity|topResumedActivity' "$output/$name-activity.txt" | grep -Fq "$package/store.spacecallapp.app.$activity"; then
       capture_visible "/$name" "$name" "$pattern"
       return
@@ -442,7 +454,7 @@ capture /wishlist AndroidWishlistActivity wishlist
 capture /categories StoreDirectoryActivity categories
 capture /brands StoreDirectoryActivity brands
 capture /collections StoreDirectoryActivity collections
-adb logcat -b crash -d > "$output/crash.log"
+read_device logcat -b crash -d > "$output/crash.log"
 if grep -Fq "Process: $package" "$output/crash.log"; then
   echo "Space Call crashed during the emulator smoke test."
   exit 1

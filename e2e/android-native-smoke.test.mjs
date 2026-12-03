@@ -24,7 +24,8 @@ case "$*" in
       */checkout*) echo AndroidCartActivity > "$STATE/activity"; echo "There is nothing to check out" > "$STATE/label" ;;
       */my-orders*) echo AndroidOrdersActivity > "$STATE/activity" ;;
       */wishlist*) echo AndroidWishlistActivity > "$STATE/activity" ;;
-      */categories*|*/brands*|*/collections*) echo StoreDirectoryActivity > "$STATE/activity" ;;
+      */brands*) echo StoreDirectoryActivity > "$STATE/activity"; touch "$STATE/brands-launched" ;;
+      */categories*|*/collections*) echo StoreDirectoryActivity > "$STATE/activity" ;;
       *)
         # The real launcher restores the task's foreground activity; it does not reset it.
         if [[ ! -f "$STATE/activity" ]]; then
@@ -129,6 +130,14 @@ case "$*" in
     fi
     ;;
   "shell dumpsys activity activities")
+    if [[ -f "$STATE/brands-launched" ]]; then
+      if [[ "$SCENARIO" == adb-brands-offline ]] ||
+          [[ "$SCENARIO" == adb-brands-reconnect && ! -f "$STATE/adb-disconnect-seen" ]]; then
+        touch "$STATE/adb-disconnect-seen"
+        echo 'adb: device offline' >&2
+        exit 255
+      fi
+    fi
     printf 'topResumedActivity: store.spacecallapp.app.debug/store.spacecallapp.app.%s\n' "$(cat "$STATE/activity")" ;;
   "shell uiautomator dump "*)
     echo dump >> "$STATE/attempts"
@@ -511,4 +520,14 @@ test("Google smoke rejects a disabled CTA or missing Web client without requesti
   const missing = run(t, "google-client-missing");
   assert.notEqual(missing.status, 0);
   assert.match(missing.stderr, /reported SC-G01/);
+});
+
+test("route evidence retries a transient ADB read and still fails when the device stays offline", (t) => {
+  const recovered = run(t, "adb-brands-reconnect");
+  assert.equal(recovered.status, 0, recovered.stderr);
+  assert.ok(existsSync(join(recovered.out, "collections.png")));
+  const missing = run(t, "adb-brands-offline");
+  assert.notEqual(missing.status, 0);
+  assert.match(missing.stderr, /Could not read Android emulator state after 3 attempts/);
+  assert.equal(existsSync(join(missing.out, "collections.png")), false);
 });
