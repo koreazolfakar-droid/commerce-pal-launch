@@ -30,6 +30,10 @@ case "$*" in
     ;;
   "shell input tap 100 100") touch "$STATE/recovered" ;;
   "shell input tap 45 45") touch "$STATE/drawer" ;;
+  "shell input tap 1015 45")
+    echo AndroidAccountActivity > "$STATE/activity"
+    touch "$STATE/from-home"
+    echo 'Welcome to Space Call' > "$STATE/label" ;;
   "shell input tap 140 450")
     [[ -f "$STATE/drawer" ]] || exit 1
     rm -f "$STATE/drawer"
@@ -38,7 +42,17 @@ case "$*" in
   "shell input tap 540 1100")
     [[ "$(cat "$STATE/activity")" == AndroidSupportChatActivity ]] || exit 1
     echo AndroidAccountActivity > "$STATE/activity"
-    echo 'Sign in to Space Call' > "$STATE/label" ;;
+    echo 'Welcome to Space Call' > "$STATE/label" ;;
+  "shell input tap 950 1000")
+    [[ "$(cat "$STATE/activity")" == AndroidAccountActivity ]] || exit 1
+    if [[ -f "$STATE/from-home" ]]; then
+      rm -f "$STATE/from-home"
+      echo ComposeStoreHomeActivity > "$STATE/activity"
+      echo 'Shop by Category' > "$STATE/label"
+    else
+      if [[ "$SCENARIO" == broken-sign-in-close ]]; then echo BrowserActivity > "$STATE/activity"; else echo AndroidSupportChatActivity > "$STATE/activity"; fi
+      echo 'How can we help?' > "$STATE/label"
+    fi ;;
   "shell input tap 540 1250") echo 'Unexpected external Google sign-in' >&2; exit 1 ;;
 
   "shell input swipe "*)
@@ -95,12 +109,12 @@ case "$*" in
           fi
           shared+='<node text="Profile"/><node package="store.spacecallapp.app.debug" text="Customer support chat" clickable="true" bounds="[20,420][260,480]"/>'
         else
-          shared+='<node package="store.spacecallapp.app.debug" content-desc="Open menu" clickable="true" bounds="[20,20][70,70]"/>'
+          shared+='<node package="store.spacecallapp.app.debug" content-desc="Open menu" clickable="true" bounds="[20,20][70,70]"/><node package="store.spacecallapp.app.debug" content-desc="Account" clickable="true" bounds="[990,20][1040,70]"/>'
         fi ;;
       AndroidSupportChatActivity)
         shared+='<node package="store.spacecallapp.app.debug" text="Sign in" clickable="true" bounds="[450,1075][630,1125]"/>' ;;
       AndroidAccountActivity)
-        shared+='<node package="store.spacecallapp.app.debug" text="Continue with Google" clickable="true" bounds="[450,1225][630,1275]"/>' ;;
+        shared+='<node package="store.spacecallapp.app.debug" content-desc="Close sign-in" clickable="true" bounds="[910,970][990,1030]"/><node package="store.spacecallapp.app.debug" text="Continue with Google" clickable="true" bounds="[450,1225][630,1275]"/>' ;;
     esac
     fi
     printf '<?xml version="1.0"?><hierarchy><node package="%s" text="%s" scrollable="true"/>%s</hierarchy>\n' "$app" "$label" "$shared" > "$3"
@@ -227,12 +241,13 @@ test("a populated native Shop still fails without its actual quick-category stri
   assert.ok(existsSync(join(result.out,"shop.png")));
 });
 
-test("guest chat opens from the native drawer and stops at native account sign-in", (t) => {
+test("guest chat opens a native sign-in sheet and closing returns to guest chat", (t) => {
   const result = run(t,"recover");
   assert.equal(result.status,0,result.stderr);
   assert.match(readFileSync(join(result.out,"chat-guest-activity.txt"),"utf8"),/AndroidSupportChatActivity/);
   assert.match(readFileSync(join(result.out,"chat-account-guest-activity.txt"),"utf8"),/AndroidAccountActivity/);
-  assert.match(readFileSync(join(result.out,"chat-account-guest-ui.xml"),"utf8"),/Sign in to Space Call/);
+  assert.match(readFileSync(join(result.out,"chat-account-guest-ui.xml"),"utf8"),/Welcome to Space Call/);
+  assert.match(readFileSync(join(result.out,"chat-after-cancel-activity.txt"),"utf8"),/AndroidSupportChatActivity/);
 });
 
 test("guest chat navigation rejects a browser fallback", (t) => {
@@ -247,4 +262,13 @@ test("drawer guest chat refuses to pass when preferences start below the fold", 
   const result = run(t, "missing-preferences");
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /Drawer preferences are not visible before scrolling/);
+});
+
+
+test("closing the native sign-in sheet cannot substitute a browser for guest chat", (t) => {
+  const result = run(t, "broken-sign-in-close");
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /Guest navigation did not open native AndroidSupportChatActivity/);
+  assert.ok(existsSync(join(result.out, "chat-account-guest-ui.xml")));
+  assert.equal(existsSync(join(result.out, "chat-after-cancel-ui.xml")), false);
 });

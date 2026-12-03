@@ -74,6 +74,14 @@ const cases = [
     nativeActivity: "AndroidSupportChatActivity", nativeArtifact: "chat-guest", protectedCapture: true,
   },
   {
+    id: "home-account-guest", path: "/",
+    webSetup: page => page.getByTestId("mobile-customer-account").click(),
+    webReady: page => page.getByTestId("customer-auth-dialog"),
+    nativeHeaderTap: ar ? "الحساب" : "Account",
+    nativeReady: ar ? "مرحبًا بك في Space Call" : "Welcome to Space Call",
+    nativeActivity: "AndroidAccountActivity", nativeArtifact: "home-account-guest",
+  },
+  {
     id: "chat-account-guest", path: "/",
     webSetup: async page => {
       await openChat(page);
@@ -81,8 +89,8 @@ const cases = [
     },
     webReady: page => page.getByTestId("customer-auth-dialog"),
     nativeDrawer: true, nativeScroll: nativeChat, nativeTaps: [nativeChat, nativeSignIn],
-    nativeReady: ar ? "سجّل دخولك إلى Space Call" : "Sign in to Space Call",
-    nativeActivity: "AndroidAccountActivity", nativeArtifact: "chat-account-guest",
+    nativeReady: ar ? "مرحبًا بك في Space Call" : "Welcome to Space Call",
+    nativeActivity: "AndroidAccountActivity", nativeArtifact: "chat-account-guest", protectedCapture: true,
   },
   {
     id: "home",
@@ -230,6 +238,7 @@ async function captureNative(entry, filename, webLabel) {
     await tap(selectTheme, "content-desc");
     await until(otherTheme, "content-desc");
   }
+  if (entry.nativeHeaderTap) await tap(entry.nativeHeaderTap, "content-desc");
   if (entry.nativeDrawer || entry.nativeLink === (ar ? "طلباتي" : "My orders")) await tap(wantedMenu, "content-desc");
   if (entry.nativeScroll) await revealDrawerLabel(entry.nativeScroll);
   for (const label of entry.nativeTaps ?? []) await tap(label);

@@ -18,4 +18,9 @@
         <item name="android:windowBackground">#F9FBFC</item>
         <item name="android:colorAccent">@color/brand_blue</item>
     </style>
+    <style name="Theme.SpaceCall.Account" parent="Theme.SpaceCall.Native">
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowAnimationStyle">@null</item>
+    </style>
 </resources>

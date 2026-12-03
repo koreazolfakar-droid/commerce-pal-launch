@@ -52,7 +52,7 @@
         <activity
             android:name=".AndroidAccountActivity"
             android:exported="false"
-            android:theme="@style/Theme.SpaceCall.Native" />
+            android:theme="@style/Theme.SpaceCall.Account" />
 
         <activity
             android:name=".AndroidOrdersActivity"

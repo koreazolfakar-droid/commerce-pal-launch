@@ -81,8 +81,50 @@ class AndroidAccountActivity : ComponentActivity() {
             }
             CompositionLocalProvider(LocalLayoutDirection provides if (ar) LayoutDirection.Rtl else LayoutDirection.Ltr) {
                 SpaceCallTheme(ar, dark) {
-                    Scaffold(containerColor = MaterialTheme.colorScheme.background, topBar = {
-                        TopAppBar(title = { Text(if (showAddresses && account != null) l("Saved addresses", "العناوين المحفوظة")
+                    if (account == null) {
+                        GuestSignInSheet(ar, enabled, busy,
+                            notice = if (enabled) message else signInMessage(AndroidAuthPolicy.SignInIssue.CONFIGURATION),
+                            onClose = ::finish, onGoogle = {
+                                if (busy || !enabled) return@GuestSignInSheet
+                                busy = true
+                                message = ""
+                                scope.launch {
+                                    var storeVerificationStarted = false
+                                    try {
+                                        val nonce = AndroidAuthPolicy.newNonce()
+                                        val option = GetSignInWithGoogleOption.Builder(localId)
+                                            .setNonce(AndroidAuthPolicy.hashNonce(nonce)).build()
+                                        val request = GetCredentialRequest.Builder().addCredentialOption(option).build()
+                                        val returned = credentials.getCredential(context = this@AndroidAccountActivity, request = request).credential
+                                        if (returned !is CustomCredential || returned.type != GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
+                                            message = signInMessage(AndroidAuthPolicy.SignInIssue.GOOGLE_PROVIDER)
+                                        } else {
+                                            val idToken = GoogleIdTokenCredential.createFrom(returned.data).idToken
+                                            storeVerificationStarted = true
+                                            val verified = withContext(Dispatchers.IO) { api.signIn(idToken, nonce) }
+                                            if (verified.accessToken() == null) {
+                                                message = signInMessage(AndroidAuthPolicy.SignInIssue.STORE_VERIFICATION)
+                                            } else {
+                                                AppCustomerSession.accept(verified)
+                                                if (intent.getBooleanExtra("returnToSupportChat", false)) finish()
+                                            }
+                                        }
+                                    } catch (e: CancellationException) { throw e }
+                                    catch (_: GetCredentialCancellationException) {
+                                        message = l("Sign-in cancelled.", "تم إلغاء تسجيل الدخول.")
+                                    } catch (_: NoCredentialException) {
+                                        message = signInMessage(AndroidAuthPolicy.SignInIssue.DEVICE)
+                                    } catch (_: GetCredentialProviderConfigurationException) {
+                                        message = signInMessage(AndroidAuthPolicy.SignInIssue.DEVICE)
+                                    } catch (_: GetCredentialUnsupportedException) {
+                                        message = signInMessage(AndroidAuthPolicy.SignInIssue.DEVICE)
+                                    } catch (failure: Exception) {
+                                        message = signInMessage(AndroidAuthPolicy.signInIssue(storeVerificationStarted, failure))
+                                    } finally { busy = false }
+                                }
+                        })
+                    } else Scaffold(containerColor = MaterialTheme.colorScheme.background, topBar = {
+                        TopAppBar(title = { Text(if (showAddresses) l("Saved addresses", "العناوين المحفوظة")
                             else l("Your account", "حسابك")) }, navigationIcon = {
                             TextButton(onClick = {
                                 if (showAddresses && !intent.getBooleanExtra("showAddresses", false)) showAddresses = false else finish()
@@ -91,50 +133,7 @@ class AndroidAccountActivity : ComponentActivity() {
                     }) { insets ->
                         Column(Modifier.padding(insets).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
                             verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            if (account == null) {
-                                Text(l("Sign in to Space Call", "سجّل دخولك إلى Space Call"),
-                                    style = MaterialTheme.typography.headlineSmall)
-                                OutlinedButton(enabled = enabled && !busy, modifier = Modifier.fillMaxWidth(), onClick = {
-                                    if (busy || !enabled) return@OutlinedButton
-                                    busy = true
-                                    message = ""
-                                    scope.launch {
-                                        var storeVerificationStarted = false
-                                        try {
-                                            val nonce = AndroidAuthPolicy.newNonce()
-                                            val option = GetSignInWithGoogleOption.Builder(localId)
-                                                .setNonce(AndroidAuthPolicy.hashNonce(nonce)).build()
-                                            val request = GetCredentialRequest.Builder().addCredentialOption(option).build()
-                                            val returned = credentials.getCredential(context = this@AndroidAccountActivity, request = request).credential
-                                            if (returned !is CustomCredential || returned.type != GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
-                                                message = signInMessage(AndroidAuthPolicy.SignInIssue.GOOGLE_PROVIDER)
-                                            } else {
-                                                val idToken = GoogleIdTokenCredential.createFrom(returned.data).idToken
-                                                storeVerificationStarted = true
-                                                val verified = withContext(Dispatchers.IO) { api.signIn(idToken, nonce) }
-                                                if (verified.accessToken() == null) {
-                                                    message = signInMessage(AndroidAuthPolicy.SignInIssue.STORE_VERIFICATION)
-                                                } else {
-                                                    AppCustomerSession.accept(verified)
-                                                    if (intent.getBooleanExtra("returnToSupportChat", false)) finish()
-                                                }
-                                            }
-                                        } catch (e: CancellationException) { throw e }
-                                        catch (_: GetCredentialCancellationException) {
-                                            message = l("Sign-in cancelled.", "تم إلغاء تسجيل الدخول.")
-                                        } catch (_: NoCredentialException) {
-                                            message = signInMessage(AndroidAuthPolicy.SignInIssue.DEVICE)
-                                        } catch (_: GetCredentialProviderConfigurationException) {
-                                            message = signInMessage(AndroidAuthPolicy.SignInIssue.DEVICE)
-                                        } catch (_: GetCredentialUnsupportedException) {
-                                            message = signInMessage(AndroidAuthPolicy.SignInIssue.DEVICE)
-                                        } catch (failure: Exception) {
-                                            message = signInMessage(AndroidAuthPolicy.signInIssue(storeVerificationStarted, failure))
-                                        } finally { busy = false }
-                                    }
-                                }) { Text(l("Continue with Google", "المتابعة عبر Google")) }
-                                if (!enabled) Text(signInMessage(AndroidAuthPolicy.SignInIssue.CONFIGURATION))
-                            } else if (showAddresses) {
+                            if (showAddresses) {
                                 key(account.customerId) { SavedAddresses(account, ar) }
                             } else {
                                 Text(l("Signed in", "تم تسجيل الدخول"), style = MaterialTheme.typography.headlineSmall)

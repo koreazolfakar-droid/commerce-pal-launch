@@ -207,11 +207,17 @@ smoke_guest_chat() {
   tap_owned_node "$output/home-support-drawer-ui.xml" 'Customer support chat' 'محادثة دعم العملاء'
   capture_native_destination AndroidSupportChatActivity chat-guest 'How can we help\?|كيف يمكننا مساعدتك؟'
   tap_owned_node "$output/chat-guest-ui.xml" 'Sign in' 'تسجيل الدخول'
-  capture_native_destination AndroidAccountActivity chat-account-guest 'Sign in to Space Call|سجّل دخولك إلى Space Call'
-  # Stop before any external Google action or customer session is created.
+  capture_native_destination AndroidAccountActivity chat-account-guest 'Welcome to Space Call|مرحبًا بك في Space Call'
+  # Cancel using the app-owned close button; never call external Google sign-in.
+  tap_owned_node "$output/chat-account-guest-ui.xml" 'Close sign-in' 'إغلاق تسجيل الدخول'
+  capture_native_destination AndroidSupportChatActivity chat-after-cancel 'How can we help\?|كيف يمكننا مساعدتك؟'
 }
 
 capture / ComposeStoreHomeActivity home 'Shop by Category|تسوّق حسب الفئة'
+tap_owned_node "$output/home-ui.xml" 'Account' 'الحساب'
+capture_native_destination AndroidAccountActivity home-account-guest 'Welcome to Space Call|مرحبًا بك في Space Call'
+tap_owned_node "$output/home-account-guest-ui.xml" 'Close sign-in' 'إغلاق تسجيل الدخول'
+capture_native_destination ComposeStoreHomeActivity home-after-sign-in 'Shop by Category|تسوّق حسب الفئة'
 capture_visible /home-brand-shelf home-brand-shelf 'home-brand-product:[a-z0-9-]+:[a-z0-9-]+' true
 smoke_guest_chat
 capture /shop NativeStoreActivity shop 'catalog-product:[a-z0-9][a-z0-9-]*'
