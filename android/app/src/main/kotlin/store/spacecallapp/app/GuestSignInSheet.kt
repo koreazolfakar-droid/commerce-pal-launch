@@ -59,18 +59,17 @@ internal fun GuestSignInSheet(ar: Boolean, enabled: Boolean, busy: Boolean, noti
             }
             OutlinedButton(enabled = enabled && !busy, onClick = onGoogle,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                shape = RoundedCornerShape(20.dp), colors = ButtonDefaults.outlinedButtonColors(containerColor = colors.surface)) {
+                shape = RoundedCornerShape(16.dp), colors = ButtonDefaults.outlinedButtonColors(
+                    containerColor = colors.surface, contentColor = colors.onSurface)) {
                 Image(painterResource(R.drawable.ic_store_google), null, Modifier.size(16.dp))
                 Spacer(Modifier.width(12.dp))
                 Text(l("Continue with Google", "المتابعة عبر Google"), fontWeight = FontWeight.SemiBold)
             }
             if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-            if (notice.isNotBlank()) Text(notice, Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
-            // The website's phone flow needs its challenge integration; do not bypass it.
-            Text(l("Phone sign-in isn't available in this Android version.",
-                "دخول الهاتف غير متاح بعد بهالنسخة من التطبيق."), style = MaterialTheme.typography.bodySmall,
-                color = colors.onSurfaceVariant)
+            if (notice.isNotBlank()) Surface(shape = RoundedCornerShape(12.dp), color = colors.error.copy(alpha = .09f)) {
+                Text(notice, Modifier.fillMaxWidth().padding(12.dp).semantics { liveRegion = LiveRegionMode.Polite },
+                    style = MaterialTheme.typography.bodySmall, color = colors.error)
+            }
             Row(Modifier.align(Alignment.CenterHorizontally).padding(top = 4.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Icon(painterResource(R.drawable.ic_store_lock), null, Modifier.size(15.dp), tint = colors.primary)

@@ -40,6 +40,17 @@ internal class AndroidCustomerAuth {
         val started = SystemClock.elapsedRealtime()
         val loginBody = JSONObject().put("provider", "google").put("id_token", googleToken).put("nonce", rawNonce)
         val grant = request("/token?grant_type=id_token", "POST", loginBody)
+        return verifyGrant(grant, started)
+    }
+
+    fun exchangeBrowserCode(code: String, verifier: String): CustomerAppSession {
+        require(GoogleBrowserReply.validCode(code) && GoogleBrowserReply.validState(verifier))
+        val started = SystemClock.elapsedRealtime()
+        val body = JSONObject().put("auth_code", code).put("code_verifier", verifier)
+        return verifyGrant(request("/token?grant_type=pkce", "POST", body), started)
+    }
+
+    private fun verifyGrant(grant: JSONObject, started: Long): CustomerAppSession {
         val token = grant.optString("access_token")
         val expected = grant.optJSONObject("user")?.optString("id").orEmpty()
         val deadline = AndroidAuthPolicy.expiry(started, grant.optLong("expires_in")) ?: throw rejected()

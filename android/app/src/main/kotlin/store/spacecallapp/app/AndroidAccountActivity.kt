@@ -77,18 +77,31 @@ class AndroidAccountActivity : ComponentActivity() {
             val scope = rememberCoroutineScope()
             val session by AppCustomerSession.state.collectAsStateWithLifecycle()
             val account = session?.takeIf { it.accessToken() != null }
+            val browserStatus by GoogleBrowserAuth.status.collectAsStateWithLifecycle()
             var showAddresses by rememberSaveable { mutableStateOf(intent.getBooleanExtra("showAddresses", false)) }
             var busy by remember { mutableStateOf(false) }
             var message by remember { mutableStateOf("") }
+            LaunchedEffect(browserStatus) {
+                if (browserStatus == GoogleBrowserAuth.Status.Cancelled || browserStatus == GoogleBrowserAuth.Status.Failed) {
+                    message = if (browserStatus == GoogleBrowserAuth.Status.Cancelled) l(
+                        "Sign-in cancelled.", "تم إلغاء تسجيل الدخول.")
+                    else signInMessage(AndroidAuthPolicy.SignInIssue.STORE_VERIFICATION)
+                    GoogleBrowserAuth.resetNotice()
+                }
+            }
             LaunchedEffect(session) {
                 val current = session ?: return@LaunchedEffect
+                if (current.accessToken() != null && intent.getBooleanExtra("returnToSupportChat", false)) {
+                    finish()
+                    return@LaunchedEffect
+                }
                 delay(current.remaining())
                 AppCustomerSession.expire(current)
             }
             CompositionLocalProvider(LocalLayoutDirection provides if (ar) LayoutDirection.Rtl else LayoutDirection.Ltr) {
                 SpaceCallTheme(ar, dark) {
                     if (account == null) {
-                        GuestSignInSheet(ar, enabled, busy,
+                        GuestSignInSheet(ar, enabled, busy || browserStatus == GoogleBrowserAuth.Status.Verifying,
                             notice = if (enabled) message else signInMessage(AndroidAuthPolicy.SignInIssue.CONFIGURATION),
                             onClose = ::finish, onGoogle = {
                                 if (busy || !enabled) return@GuestSignInSheet
@@ -97,6 +110,10 @@ class AndroidAccountActivity : ComponentActivity() {
                                 scope.launch {
                                     var storeVerificationStarted = false
                                     try {
+                                        if (withContext(Dispatchers.IO) { GoogleBrowserAuth.relayAvailable() }) {
+                                            GoogleBrowserAuth.open(this@AndroidAccountActivity, ar)
+                                            return@launch
+                                        }
                                         val nonce = AndroidAuthPolicy.newNonce()
                                         val option = GetSignInWithGoogleOption.Builder(localId)
                                             .setNonce(AndroidAuthPolicy.hashNonce(nonce)).build()
@@ -112,7 +129,6 @@ class AndroidAccountActivity : ComponentActivity() {
                                                 message = signInMessage(AndroidAuthPolicy.SignInIssue.STORE_VERIFICATION)
                                             } else {
                                                 AppCustomerSession.accept(verified)
-                                                if (intent.getBooleanExtra("returnToSupportChat", false)) finish()
                                             }
                                         }
                                     } catch (e: CancellationException) { throw e }

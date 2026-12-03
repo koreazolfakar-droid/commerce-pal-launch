@@ -10,7 +10,7 @@ test("the native guest account uses a bottom sheet but retains existing Google a
   assert.match(account, /\.setNonce\(AndroidAuthPolicy.hashNonce\(nonce\)\)/);
   assert.match(account, /api.signIn\(idToken, nonce\)/);
   assert.match(account, /AppCustomerSession.accept\(verified\)/);
-  assert.match(account, /if \(intent.getBooleanExtra\("returnToSupportChat", false\)\) finish\(\)/);
+  assert.match(account, /LaunchedEffect\(session\)[\s\S]*current\.accessToken\(\) != null && intent\.getBooleanExtra\("returnToSupportChat", false\)[\s\S]*finish\(\)/);
   assert.doesNotMatch(account, /\/otp|sendPhoneCode|verifyPhoneCode/);
 });
 

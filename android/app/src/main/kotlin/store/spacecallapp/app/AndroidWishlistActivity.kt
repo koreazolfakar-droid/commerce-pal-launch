@@ -7,6 +7,9 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -16,14 +19,21 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -36,6 +46,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 
@@ -87,8 +99,10 @@ class AndroidWishlistActivity : ComponentActivity() {
             CompositionLocalProvider(LocalLayoutDirection provides if (ar) LayoutDirection.Rtl else LayoutDirection.Ltr) {
                 SpaceCallTheme(ar, dark) {
                     StorefrontScreenChrome(ar, dark, links, null, bag, showChat = true) { insets ->
-                        WishlistScreen(ar, catalog, repository, handles, Modifier.padding(insets), links::shop,
-                            remove = { handles = wishlist.set(it, false) },
+                        WishlistScreen(ar, dark, catalog, repository, handles, cart,
+                            Modifier.padding(insets), links::shop, onBagChange = {
+                                bag = cart.read().sumOf(CartLine::quantity)
+                            }, remove = { handles = wishlist.set(it, false) },
                             view = { startActivity(Intent(this, AndroidProductActivity::class.java).putExtra("productHandle", it)) })
                     }
                 }
@@ -100,23 +114,25 @@ class AndroidWishlistActivity : ComponentActivity() {
 private sealed interface WishlistProduct {
     data object Unavailable : WishlistProduct
     data object Failed : WishlistProduct
-    data class Ready(val product: NativeProduct) : WishlistProduct
+    data class Ready(val detail: AndroidProductDetail) : WishlistProduct
 }
 
 @Composable
-private fun WishlistScreen(ar: Boolean, catalog: NativeCatalog, repository: HomeRepository, handles: Set<String>,
-    modifier: Modifier, shop: () -> Unit, remove: (String) -> Unit, view: (String) -> Unit) {
+private fun WishlistScreen(ar: Boolean, dark: Boolean, catalog: NativeCatalog, repository: HomeRepository,
+    handles: Set<String>, cart: NativeCartStore, modifier: Modifier, shop: () -> Unit,
+    onBagChange: () -> Unit, remove: (String) -> Unit, view: (String) -> Unit) {
     fun l(en: String, arabic: String) = if (ar) arabic else en
     var attempt by remember { mutableIntStateOf(0) }
-    val products by produceState<Map<String, WishlistProduct>?>(null, handles, attempt) {
-        value = null
+    val products by produceState<Map<String, WishlistProduct>>(emptyMap(), handles, attempt) {
+        val retained = value.filter { (handle, status) -> handle in handles && status != WishlistProduct.Failed }
+        value = retained
         val limit = Semaphore(4)
-        value = coroutineScope {
-            handles.map { handle ->
+        value = retained + coroutineScope {
+            handles.filterNot(retained::containsKey).map { handle ->
                 async(Dispatchers.IO) {
                     handle to limit.withPermit {
                         try {
-                            catalog.productDetail(handle)?.let(NativeCatalog::parse)?.let(WishlistProduct::Ready)
+                            AndroidProductDetail.load(catalog, handle)?.let(WishlistProduct::Ready)
                                 ?: WishlistProduct.Unavailable
                         } catch (e: CancellationException) { throw e }
                         catch (_: Exception) { WishlistProduct.Failed }
@@ -126,8 +142,18 @@ private fun WishlistScreen(ar: Boolean, catalog: NativeCatalog, repository: Home
         }
     }
     val colors = MaterialTheme.colorScheme
-    LazyVerticalGrid(GridCells.Adaptive(155.dp), modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, top = 32.dp, end = 16.dp, bottom = 80.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    var dense by rememberSaveable { mutableStateOf(false) }
+    BoxWithConstraints(modifier.fillMaxSize()) {
+        val columns = when {
+            maxWidth >= 840.dp -> if (dense) 5 else 4
+            maxWidth >= 620.dp -> if (dense) 4 else 3
+            dense && maxWidth >= 375.dp -> 3
+            else -> 2
+        }
+        LazyVerticalGrid(GridCells.Fixed(columns), Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = 16.dp, top = 32.dp, end = 16.dp, bottom = 80.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (dense) 8.dp else 12.dp),
+            verticalArrangement = Arrangement.spacedBy(if (dense) 16.dp else 20.dp)) {
         item(span = { GridItemSpan(maxLineSpan) }) {
             Column {
                 Text(l("Your wishlist", "قائمتك المفضلة"), Modifier.semantics { heading() },
@@ -163,29 +189,150 @@ private fun WishlistScreen(ar: Boolean, catalog: NativeCatalog, repository: Home
                     }
                 }
             }
-        } else if (products == null) item(span = { GridItemSpan(maxLineSpan) }) {
-            CircularProgressIndicator(Modifier.size(24.dp))
+        } else item(span = { GridItemSpan(maxLineSpan) }) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically) {
+                FilterChip(selected = !dense, onClick = { dense = false },
+                    label = { Text(l("Grid view", "عرض مريح")) })
+                Spacer(Modifier.width(8.dp))
+                FilterChip(selected = dense, onClick = { dense = true },
+                    label = { Text(l("Compact view", "عرض مدمج")) })
+            }
         }
-        if (products?.values?.any { it == WishlistProduct.Failed } == true) item(span = { GridItemSpan(maxLineSpan) }) {
-            TextButton(onClick = { attempt++ }) { Text(l("Could not load some products. Try again.", "تعذّر تحميل بعض المنتجات. أعد المحاولة.")) }
+        if (products.values.any { it == WishlistProduct.Failed }) item(span = { GridItemSpan(maxLineSpan) }) {
+            TextButton(onClick = { attempt++ }) {
+                Text(l("Could not load some products. Try again.", "تعذّر تحميل بعض المنتجات. أعد المحاولة."))
+            }
         }
         items(handles.toList(), key = { it }) { handle ->
-            val product = (products?.get(handle) as? WishlistProduct.Ready)?.product
-            OutlinedCard(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    if (product != null) {
-                        ShopPhoto(product.photos.firstOrNull(), repository, Modifier.fillMaxWidth().aspectRatio(1f))
-                        TextButton(onClick = { view(handle) }, contentPadding = PaddingValues(0.dp)) {
-                            Text(product.displayTitle(ar), maxLines = 2, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Bold)
-                        }
-                        product.price?.let { Text(productMoney(it, product.currency, ar), color = colors.primary) }
-                    } else {
-                        Text(l("Saved product", "منتج محفوظ"))
-                        if (products?.get(handle) == WishlistProduct.Unavailable) Text(l("Unavailable", "غير متوفّر"))
+            when (val product = products[handle]) {
+                is WishlistProduct.Ready -> SavedProductCard(product.detail, ar, dark, dense, repository, catalog,
+                    cart, onBagChange, onRefresh = {
+                        // A fresh variant quote is checked by the normal product and bag screens.
+                        view(handle)
+                    }, remove = { remove(handle) }, open = { view(handle) })
+                null -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Box(Modifier.fillMaxWidth().aspectRatio(1f).background(colors.surfaceVariant, RoundedCornerShape(12.dp)))
+                    Box(Modifier.fillMaxWidth(.7f).height(14.dp).background(colors.surfaceVariant, RoundedCornerShape(6.dp)))
+                    Box(Modifier.fillMaxWidth(.9f).height(12.dp).background(colors.surfaceVariant, RoundedCornerShape(6.dp)))
+                }
+                else -> OutlinedCard(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(if (product == WishlistProduct.Unavailable) l("Product unavailable", "المنتج غير متوفّر")
+                            else l("Could not load product", "تعذّر تحميل المنتج"),
+                            style = MaterialTheme.typography.bodyMedium)
+                        TextButton(onClick = { remove(handle) }) { Text(l("Remove", "إزالة")) }
                     }
-                    TextButton(onClick = { remove(handle) }) { Text(l("Remove", "إزالة")) }
                 }
             }
+        }
+        }
+    }
+}
+
+@Composable
+private fun SavedProductCard(detail: AndroidProductDetail, ar: Boolean, dark: Boolean, dense: Boolean,
+    repository: HomeRepository, catalog: NativeCatalog, cart: NativeCartStore, onBagChange: () -> Unit,
+    onRefresh: () -> Unit, remove: () -> Unit, open: () -> Unit) {
+    fun l(en: String, arabic: String) = if (ar) arabic else en
+    val product = detail.product
+    val variant = VariantPicker.primary(detail.variants)
+    val available = variant?.available ?: product.available
+    val colors = MaterialTheme.colorScheme
+    val scope = rememberCoroutineScope()
+    val title = product.displayTitle(ar)
+    val variantId = variant?.id
+    fun quantity() = cart.read().firstOrNull { it.variantId == variantId }?.quantity ?: 0
+    var units by remember(variantId) { mutableIntStateOf(quantity()) }
+    var adding by remember { mutableStateOf(false) }
+    var feedback by remember { mutableStateOf("") }
+    LifecycleResumeEffect(variantId) {
+        units = quantity()
+        onPauseOrDispose { }
+    }
+
+    fun add() {
+        val selected = variant ?: return
+        if (adding || !selected.available) return
+        adding = true
+        feedback = ""
+        scope.launch {
+            try {
+                val updated = withContext(Dispatchers.IO) { AndroidProductDetail.load(catalog, product.handle) }
+                val verified = updated?.variants?.firstOrNull { it.id == variantId }
+                if (verified == null || verified.price.compareTo(selected.price) != 0 || !cart.add(product.handle, verified, 1)) {
+                    feedback = l("Check price and stock", "تحقّق من السعر والتوفّر")
+                }
+                units = quantity()
+                onBagChange()
+            } catch (cancelled: CancellationException) { throw cancelled }
+            catch (_: Exception) { feedback = l("Could not add. Try again.", "تعذّرت الإضافة. جرّب مجدداً.") }
+            finally { adding = false }
+        }
+    }
+
+    val stage = Color(if (dark) StorefrontColors.darkImageStage else StorefrontColors.lightImageStage)
+    val price = variant?.price ?: product.price
+    val compare = (if (variant == null) product.compare else variant.compare)?.takeIf { price != null && it > price }
+    val discount = product.discountPercent()
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        BoxWithConstraints(Modifier.fillMaxWidth().aspectRatio(1f)) {
+            ShopPhoto(variant?.image?.takeIf(String::isNotBlank) ?: product.photos.firstOrNull(),
+                repository, Modifier.matchParentSize().clickable(onClick = open), shape = RoundedCornerShape(12.dp),
+                artwork = Modifier.padding(maxWidth * .07f), stageColor = stage)
+            if (discount != null) Surface(Modifier.align(Alignment.TopStart).padding(6.dp),
+                shape = RoundedCornerShape(6.dp), color = colors.error, contentColor = colors.onError) {
+                Text("-$discount%", Modifier.padding(horizontal = 5.dp, vertical = 3.dp),
+                    fontSize = 9.sp, fontWeight = FontWeight.Bold)
+            }
+            FilledTonalIconButton(onClick = remove, modifier = Modifier.align(Alignment.TopEnd).padding(2.dp).size(44.dp),
+                colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = colors.surface,
+                    contentColor = colors.primary)) {
+                Icon(painterResource(R.drawable.ic_store_heart_filled), l("Remove $title from wishlist",
+                    "إزالة $title من المفضّلة"), Modifier.size(17.dp))
+            }
+        }
+        Text(product.brand.ifBlank { " " }, style = MaterialTheme.typography.labelSmall,
+            color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (price != null) Text(productMoney(price, product.currency, ar), style = MaterialTheme.typography.bodyMedium.copy(
+            textDirection = TextDirection.Ltr), fontWeight = FontWeight.Bold)
+        if (compare != null) Text(productMoney(compare, product.currency, ar),
+            color = colors.onSurfaceVariant, fontSize = 11.sp, textDecoration = TextDecoration.LineThrough)
+        Text(title, Modifier.fillMaxWidth().clickable(onClick = open), fontWeight = FontWeight.SemiBold,
+            fontSize = if (dense) 12.sp else 13.sp, lineHeight = 18.sp, minLines = 2, maxLines = 2,
+            overflow = TextOverflow.Ellipsis)
+        val summary = variant?.options?.values.orEmpty().filter(VariantPicker::visibleOption).joinToString(" • ")
+        Text(summary.ifBlank { " " }, style = MaterialTheme.typography.labelSmall,
+            color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        val stock = if (available) colors.tertiary else colors.error
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            Box(Modifier.size(6.dp).background(stock, CircleShape))
+            Text(if (available) l("In stock", "متوفر") else l("Out of stock", "نفد المخزون"),
+                color = stock, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+        }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.End) {
+            if (units > 0 && variant != null && variantId != null) {
+                IconButton(onClick = {
+                    cart.change(variantId, units - 1, variant.maxQuantity)
+                    units = quantity()
+                    onBagChange()
+                }, enabled = !adding) {
+                    Text("−", Modifier.semantics {
+                        contentDescription = l("Decrease $title quantity", "تقليل كمية $title")
+                    })
+                }
+                Text(units.toString(), style = MaterialTheme.typography.labelSmall)
+            }
+            IconButton(onClick = ::add, enabled = !adding && variant != null &&
+                variant.available && units < variant.maxQuantity, modifier = Modifier.size(44.dp)) {
+                if (adding) CircularProgressIndicator(Modifier.size(17.dp), strokeWidth = 2.dp)
+                else Text("+", Modifier.semantics { contentDescription = l("Add $title to bag", "إضافة $title للسلة") },
+                    fontSize = 22.sp, color = if (available && variant != null) colors.primary else colors.onSurfaceVariant)
+            }
+        }
+        if (feedback.isNotBlank()) TextButton(onClick = onRefresh, contentPadding = PaddingValues(0.dp)) {
+            Text(feedback, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, fontSize = 11.sp)
         }
     }
 }
