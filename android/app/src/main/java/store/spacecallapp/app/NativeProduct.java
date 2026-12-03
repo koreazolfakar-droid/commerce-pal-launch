@@ -70,13 +70,4 @@ final class NativeProduct {
         }
         return WORDS.matcher(digits).replaceAll(" ").trim();
     }
-
-    static BigDecimal minimumPrice(BigDecimal base, List<BigDecimal> activePrices) {
-        BigDecimal best = null;
-        for (BigDecimal candidate : activePrices) {
-            if (candidate != null && candidate.signum() >= 0
-                    && (best == null || candidate.compareTo(best) < 0)) best = candidate;
-        }
-        return best == null ? base : best;
-    }
 }

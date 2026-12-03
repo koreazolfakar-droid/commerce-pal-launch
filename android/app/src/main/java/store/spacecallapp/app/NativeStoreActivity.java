@@ -42,6 +42,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 
 public final class NativeStoreActivity extends ComponentActivity {
     private static final String HOME = "home", SHOP = "shop", SEARCH = "search", DETAIL = "detail";
@@ -56,6 +57,7 @@ public final class NativeStoreActivity extends ComponentActivity {
     };
 
     private boolean arabic, dark, loading, failed, hasMore = true;
+    private Future<?> catalogTask;
     private int nextOffset, visible = VISIBLE_PAGE;
     private ShopSortMode sortMode = ShopSortMode.Featured;
     private int background, surface, text, muted, blue, border, onPrimary;
@@ -219,6 +221,7 @@ public final class NativeStoreActivity extends ComponentActivity {
 
     private void resetFeed() {
         catalogGeneration++;
+        if (catalogTask != null) catalogTask.cancel(true);
         products.clear();
         nextOffset = 0;
         visible = VISIBLE_PAGE;
@@ -304,7 +307,12 @@ public final class NativeStoreActivity extends ComponentActivity {
     }
 
     private String sortTitle(ShopSortMode mode) {
-        return mode == ShopSortMode.Newest ? l("Newest", "الأحدث") : l("Featured", "مميزة");
+        switch (mode) {
+            case Newest: return l("Newest", "الأحدث");
+            case PriceLow: return l("Price: low to high", "السعر: من الأقل إلى الأعلى");
+            case PriceHigh: return l("Price: high to low", "السعر: من الأعلى إلى الأقل");
+            default: return l("Featured", "مميزة");
+        }
     }
 
     private void addShopSort() {
@@ -575,9 +583,11 @@ public final class NativeStoreActivity extends ComponentActivity {
         String requestedBrand = cmsBrand;
         String requestedCollection = cmsCollection;
         ShopSortMode requestedSort = SHOP.equals(screen) ? sortMode : ShopSortMode.Featured;
-        requestWorker.execute(() -> {
+        catalogTask = requestWorker.submit(() -> {
             try {
-                NativeCatalog.Page page = catalog.list(offset, requestedCategories, requestedBrand, requestedCollection, requestedSort);
+                NativeCatalog.Page page = requestedSort.isPrice()
+                        ? catalog.priceOrdered(requestedCategories, requestedBrand, requestedCollection, requestedSort)
+                        : catalog.list(offset, requestedCategories, requestedBrand, requestedCollection, requestedSort);
                 runOnUiThread(() -> {
                     if (isDestroyed() || generation != catalogGeneration) return;
                     for (NativeProduct item : page.items) products.put(item.handle, item);

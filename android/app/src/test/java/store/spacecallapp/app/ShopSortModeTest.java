@@ -8,7 +8,8 @@ public class ShopSortModeTest {
         assertEquals(ShopSortMode.Newest, ShopSortMode.fromKey("newest"));
         assertEquals(ShopSortMode.Featured, ShopSortMode.fromKey("featured"));
         assertEquals(ShopSortMode.Featured, ShopSortMode.fromKey(null));
-        assertEquals(ShopSortMode.Featured, ShopSortMode.fromKey("price-asc"));
+        assertEquals(ShopSortMode.PriceLow, ShopSortMode.fromKey("price-asc"));
+        assertEquals(ShopSortMode.PriceHigh, ShopSortMode.fromKey("price-desc"));
         assertEquals(ShopSortMode.Featured, ShopSortMode.fromKey("created_at.desc"));
     }
 

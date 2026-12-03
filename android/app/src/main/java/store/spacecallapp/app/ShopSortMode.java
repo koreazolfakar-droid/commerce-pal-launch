@@ -3,7 +3,9 @@ package store.spacecallapp.app;
 /** Closed set of server-side sort expressions for the paginated public catalog. */
 enum ShopSortMode {
     Featured("featured", "sort_order.asc,created_at.desc,id.asc"),
-    Newest("newest", "created_at.desc,sort_order.asc,id.asc");
+    Newest("newest", "created_at.desc,sort_order.asc,id.asc"),
+    PriceLow("price-asc", ""),
+    PriceHigh("price-desc", "");
 
     final String key;
     final String order;
@@ -13,7 +15,10 @@ enum ShopSortMode {
         this.order = order;
     }
 
+    boolean isPrice() { return this == PriceLow || this == PriceHigh; }
+
     static ShopSortMode fromKey(String key) {
-        return Newest.key.equals(key) ? Newest : Featured;
+        for (ShopSortMode mode : values()) if (mode.key.equals(key)) return mode;
+        return Featured;
     }
 }

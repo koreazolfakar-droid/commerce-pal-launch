@@ -36,7 +36,7 @@ final class NativeCatalog {
             + "compare_at_price,stock_quantity,track_inventory,allow_backorder,best_seller,created_at,"
             + "brand:cms_brands!store_products_brand_id_fkey(name),"
             + "images:store_product_images(url,thumbnail_url,is_primary,sort_order),"
-            + "variants:store_product_variants(price,is_active,stock_quantity,track_inventory,allow_backorder)";
+            + "variants:store_product_variants(price,compare_at_price,is_active,stock_quantity,track_inventory,allow_backorder,sort_order,id)";
 
     static final class Page {
         final List<NativeProduct> items;
@@ -121,6 +121,7 @@ final class NativeCatalog {
     }
 
     Page list(int offset, List<String> categories, String brandId, String collectionId, ShopSortMode mode) throws Exception {
+        if (mode.isPrice()) throw new IllegalArgumentException("Price sort needs all scoped pages");
         String categoryFilter = ShopCategoryFacets.filter(categories);
         String fields = FIELDS;
         if (!collectionId.isEmpty()) fields += ",membership:store_collection_products!inner(collection_id)";
@@ -128,6 +129,7 @@ final class NativeCatalog {
                 .appendQueryParameter("select", fields)
                 .appendQueryParameter("status", "eq.active")
                 .appendQueryParameter("variants.is_active", "eq.true")
+                .appendQueryParameter("variants.order", "sort_order.asc,id.asc")
                 .appendQueryParameter("images.order", "is_primary.desc,sort_order.asc")
                 .appendQueryParameter("order", mode.order)
                 .appendQueryParameter("limit", Integer.toString(PAGE_SIZE))
@@ -149,6 +151,14 @@ final class NativeCatalog {
             if (product != null) products.add(product);
         }
         return new Page(products, rows.length() == PAGE_SIZE);
+    }
+
+    Page priceOrdered(List<String> categories, String brandId, String collectionId, ShopSortMode mode) throws Exception {
+        if (!mode.isPrice()) throw new IllegalArgumentException("Expected price order");
+        List<NativeProduct> items = ShopPriceOrder.collect(
+                offset -> list(offset, categories, brandId, collectionId, ShopSortMode.Featured),
+                PAGE_SIZE, mode == ShopSortMode.PriceHigh);
+        return new Page(items, false);
     }
 
     List<NativeProduct> homeBestsellers(int count) throws Exception {
@@ -185,6 +195,7 @@ final class NativeCatalog {
                 .appendQueryParameter("select", FIELDS)
                 .appendQueryParameter("status", "eq.active")
                 .appendQueryParameter("variants.is_active", "eq.true")
+                .appendQueryParameter("variants.order", "sort_order.asc,id.asc")
                 .appendQueryParameter("images.order", "is_primary.desc,sort_order.asc")
                 .appendQueryParameter("order", newest ? "created_at.desc,sort_order.asc,id.asc" : "sort_order.asc,created_at.desc,id.asc")
                 .appendQueryParameter("limit", Integer.toString(Math.max(1, Math.min(36, count))));
@@ -245,16 +256,17 @@ final class NativeCatalog {
         String handle = text(row, "handle");
         String title = text(row, "title");
         if (!NativeProduct.safeHandle(handle) || title.isEmpty()) return null;
-        List<BigDecimal> prices = new ArrayList<>();
+        List<CatalogCardPrice.Variant> variants = new ArrayList<>();
         boolean anyVariantAvailable = false;
         boolean hasVariant = false;
-        JSONArray variants = row.optJSONArray("variants");
-        for (int i = 0; variants != null && i < variants.length(); i++) {
-            JSONObject item = variants.optJSONObject(i);
+        JSONArray variantRows = row.optJSONArray("variants");
+        for (int i = 0; variantRows != null && i < variantRows.length(); i++) {
+            JSONObject item = variantRows.optJSONObject(i);
             if (item == null || !item.optBoolean("is_active")) continue;
             hasVariant = true;
-            anyVariantAvailable |= salable(item);
-            prices.add(money(item, "price"));
+            boolean available = salable(item);
+            anyVariantAvailable |= available;
+            variants.add(new CatalogCardPrice.Variant(money(item, "price"), money(item, "compare_at_price"), available));
         }
         List<String> photos = new ArrayList<>();
         JSONArray images = row.optJSONArray("images");
@@ -264,10 +276,10 @@ final class NativeCatalog {
             if (!allowedPhoto(url)) url = text(image, "url");
             if (allowedPhoto(url) && !photos.contains(url)) photos.add(url);
         }
+        CatalogCardPrice.Quote quote = CatalogCardPrice.pick(money(row, "base_price"), money(row, "compare_at_price"), variants);
         return new NativeProduct(handle, title, text(row, "title_ar"), text(row, "description"),
                 text(row, "description_ar"), text(row, "product_type"), text(row.optJSONObject("brand"), "name"),
-                text(row, "currency"), NativeProduct.minimumPrice(money(row, "base_price"), prices),
-                money(row, "compare_at_price"), text(row, "created_at"),
+                text(row, "currency"), quote.price(), quote.compareAt(), text(row, "created_at"),
                 hasVariant ? anyVariantAvailable : salable(row), row.optBoolean("best_seller"), photos);
     }
 

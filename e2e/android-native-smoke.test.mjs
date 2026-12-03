@@ -51,11 +51,16 @@ case "$*" in
   "shell input tap 900 850")
     [[ -f "$STATE/shop-sort-popup" ]] || exit 1
     rm -f "$STATE/shop-sort-popup"
-    rm -f "$STATE/shop-newest" ;;
+    rm -f "$STATE/shop-newest" "$STATE/shop-price" ;;
   "shell input tap 900 910")
     [[ -f "$STATE/shop-sort-popup" ]] || exit 1
     rm -f "$STATE/shop-sort-popup"
     if [[ "$SCENARIO" != ignored-newest ]]; then touch "$STATE/shop-newest"; fi ;;
+  "shell input tap 900 960"|"shell input tap 900 1010")
+    [[ -f "$STATE/shop-sort-popup" ]] || exit 1
+    rm -f "$STATE/shop-sort-popup" "$STATE/shop-newest"
+    if [[ "$*" == "shell input tap 900 960" ]]; then echo low > "$STATE/shop-price"
+    else echo high > "$STATE/shop-price"; fi ;;
   "shell input tap 1000 1800")
     cp "$STATE/activity" "$STATE/support-caller"
     cp "$STATE/label" "$STATE/support-label"
@@ -159,10 +164,16 @@ case "$*" in
     fi
     if [[ "$app" == store.spacecallapp.app.debug && "$(cat "$STATE/activity")" == NativeStoreActivity ]]; then
       if [[ -f "$STATE/shop-sort-popup" ]]; then
-        shared+='<node package="store.spacecallapp.app.debug" text="Featured" clickable="true" bounds="[860,825][940,875]"/><node package="store.spacecallapp.app.debug" text="Newest" clickable="true" bounds="[860,890][940,930]"/>'
+        shared+='<node package="store.spacecallapp.app.debug" text="Featured" clickable="true" bounds="[860,825][940,875]"/><node package="store.spacecallapp.app.debug" text="Newest" clickable="true" bounds="[860,890][940,930]"/><node package="store.spacecallapp.app.debug" text="Price: low to high" clickable="true" bounds="[860,940][940,980]"/><node package="store.spacecallapp.app.debug" text="Price: high to low" clickable="true" bounds="[860,990][940,1030]"/>'
       else
         selected=Featured
         if [[ -f "$STATE/shop-newest" ]]; then selected=Newest; fi
+        if [[ -f "$STATE/shop-price" ]]; then
+          if [[ "$(cat "$STATE/shop-price")" == low ]]; then selected="Price: low to high"; one=4; two=20
+          else selected="Price: high to low"; one=20; two=4; fi
+          if [[ "$SCENARIO" == misordered-prices ]]; then swap=$one; one=$two; two=$swap; fi
+          shared+="<node package=\"store.spacecallapp.app.debug\" content-desc=\"Example, \$$one.00, In stock, catalog-product:one\"/><node package=\"store.spacecallapp.app.debug\" content-desc=\"Example, \$$two.00, In stock, catalog-product:two\"/>"
+        fi
         shared+="<node package=\"store.spacecallapp.app.debug\" content-desc=\"Sort: $selected\" clickable=\"true\" bounds=\"[860,755][940,805]\"/>"
       fi
     fi
@@ -380,4 +391,14 @@ test("shop's native sort can select Newest and restore Featured", (t) => {
   const ignored = run(t, "ignored-newest");
   assert.notEqual(ignored.status, 0);
   assert.match(ignored.stderr, /Native shop did not select Newest/);
+});
+
+test("the visible real-price evidence must be ordered in both directions", (t) => {
+  const result = run(t, "recover");
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(readFileSync(join(result.out, "shop-price-low-ui.xml"),"utf8"), /Sort: Price: low to high/);
+  assert.match(readFileSync(join(result.out, "shop-price-high-ui.xml"),"utf8"), /Sort: Price: high to low/);
+  const bad = run(t, "misordered-prices");
+  assert.notEqual(bad.status, 0);
+  assert.match(bad.stderr, /Expected at least two visible USD product prices in asc order/);
 });

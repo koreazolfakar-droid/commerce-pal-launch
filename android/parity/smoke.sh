@@ -248,7 +248,42 @@ capture_native_destination NativeStoreActivity shop-newest 'catalog-product:[a-z
 grep -Eq 'content-desc="(Sort: Newest|ترتيب: الأحدث)"' "$output/shop-newest-ui.xml" || {
   echo "Native shop did not select Newest." >&2; exit 1;
 }
+verify_price_order() {
+  local xml=$1 direction=$2
+  python3 - "$xml" "$direction" "$package" <<'PYCODE'
+import re, sys, xml.etree.ElementTree as ET
+from decimal import Decimal
+path, direction, package = sys.argv[1:]
+prices = []
+for node in ET.parse(path).iter("node"):
+    desc = node.get("content-desc", "")
+    if node.get("package") != package or "catalog-product:" not in desc:
+        continue
+    match = re.search(r", \$([0-9,]+(?:\.[0-9]+)?),", desc)
+    if match:
+        prices.append(Decimal(match[1].replace(",", "")))
+if len(prices) < 2 or prices != sorted(prices, reverse=direction == "desc"):
+    sys.exit(f"Expected at least two visible USD product prices in {direction} order; got {prices}")
+PYCODE
+}
+
 tap_owned_node "$output/shop-newest-ui.xml" 'Sort: Newest' 'ترتيب: الأحدث'
+capture_visible /shop-price-sort-menu shop-price-sort-menu 'text="(Price: low to high|السعر: من الأقل إلى الأعلى)"'
+tap_owned_node "$output/shop-price-sort-menu-ui.xml" 'Price: low to high' 'السعر: من الأقل إلى الأعلى'
+capture_native_destination NativeStoreActivity shop-price-low 'catalog-product:[a-z0-9][a-z0-9-]*'
+grep -Eq 'content-desc="(Sort: Price: low to high|ترتيب: السعر: من الأقل إلى الأعلى)"' "$output/shop-price-low-ui.xml" || {
+  echo "Native shop did not select ascending price." >&2; exit 1;
+}
+verify_price_order "$output/shop-price-low-ui.xml" asc
+tap_owned_node "$output/shop-price-low-ui.xml" 'Sort: Price: low to high' 'ترتيب: السعر: من الأقل إلى الأعلى'
+capture_visible /shop-price-high-menu shop-price-high-menu 'text="(Price: high to low|السعر: من الأعلى إلى الأقل)"'
+tap_owned_node "$output/shop-price-high-menu-ui.xml" 'Price: high to low' 'السعر: من الأعلى إلى الأقل'
+capture_native_destination NativeStoreActivity shop-price-high 'catalog-product:[a-z0-9][a-z0-9-]*'
+grep -Eq 'content-desc="(Sort: Price: high to low|ترتيب: السعر: من الأعلى إلى الأقل)"' "$output/shop-price-high-ui.xml" || {
+  echo "Native shop did not select descending price." >&2; exit 1;
+}
+verify_price_order "$output/shop-price-high-ui.xml" desc
+tap_owned_node "$output/shop-price-high-ui.xml" 'Sort: Price: high to low' 'ترتيب: السعر: من الأعلى إلى الأقل'
 capture_visible /shop-sort-reset-menu shop-sort-reset-menu 'text="(Featured|مميزة)"'
 tap_owned_node "$output/shop-sort-reset-menu-ui.xml" 'Featured' 'مميزة'
 capture_native_destination NativeStoreActivity shop-featured 'catalog-product:[a-z0-9][a-z0-9-]*'
