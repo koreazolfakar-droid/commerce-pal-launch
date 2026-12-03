@@ -35,6 +35,9 @@ capture() {
     sleep 1
   done
   [[ $ready == 1 ]] || { echo "Native route did not open: $route"; return 1; }
+  adb shell dumpsys window displays > "$output/$name-insets.txt"
+  adb shell uiautomator dump /sdcard/space-call-smoke.xml
+  adb pull /sdcard/space-call-smoke.xml "$output/$name-ui.xml"
   adb exec-out screencap -p > "$output/$name.png"
 }
 
