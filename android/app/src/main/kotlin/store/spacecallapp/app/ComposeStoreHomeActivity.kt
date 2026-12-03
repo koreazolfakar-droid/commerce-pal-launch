@@ -51,6 +51,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -360,7 +361,8 @@ private fun ProductRail(title: String?, products: List<NativeProduct>, repositor
 @Composable
 internal fun ShopPhoto(url: String?, repository: HomeRepository, modifier: Modifier,
     crop: Boolean = false, shape: Shape = RoundedCornerShape(12.dp),
-    alignment: Alignment = Alignment.Center, artwork: Modifier = Modifier) {
+    alignment: Alignment = Alignment.Center, artwork: Modifier = Modifier,
+    stageColor: Color = MaterialTheme.colorScheme.surfaceVariant) {
     val bitmap by produceState<ImageBitmap?>(null, url, repository) {
         value = null
         if (!url.isNullOrEmpty()) {
@@ -370,7 +372,7 @@ internal fun ShopPhoto(url: String?, repository: HomeRepository, modifier: Modif
         }
     }
     val image = bitmap
-    Box(modifier.clip(shape).background(MaterialTheme.colorScheme.surfaceVariant)) {
+    Box(modifier.clip(shape).background(stageColor)) {
         if (image != null) Image(image, null, Modifier.matchParentSize().then(artwork),
             alignment = alignment, contentScale = if (crop) ContentScale.Crop else ContentScale.Fit)
     }

@@ -66,6 +66,10 @@ case "$*" in
     if [[ "$label" == catalog-product:* && "$SCENARIO" != legacy-shop ]]; then
       shared='<node text="Choose delivery location"/>'
     fi
+    if [[ "$label" == "Add to cart" && ( "$SCENARIO" == gallery-counter || "$SCENARIO" == missing-counter ) ]]; then
+      shared='<node content-desc="Product image 2"/>'
+      if [[ "$SCENARIO" == gallery-counter ]]; then shared+='<node text="1 / 2"/>'; fi
+    fi
     if [[ "$label" == "Add to cart" && "$SCENARIO" == default-title ]]; then
       shared='<node text="Default Title"/>'
     fi
@@ -175,4 +179,13 @@ test("product smoke scrolls to the purchase action and preserves the top screens
   assert.equal(result.status,0,result.stderr);
   assert.ok(existsSync(join(result.out,"product-top.png")));
   assert.match(readFileSync(join(result.out,"product-ui.xml"),"utf8"),/Add to cart/);
+});
+
+test("a second real gallery thumbnail requires an on-screen image counter", (t) => {
+  const passing = run(t, "gallery-counter");
+  assert.equal(passing.status, 0, passing.stderr);
+  assert.match(readFileSync(join(passing.out,"product-top-ui.xml"),"utf8"), /1 \/ 2/);
+  const failure = run(t, "missing-counter");
+  assert.notEqual(failure.status, 0);
+  assert.match(failure.stderr, /Gallery counter is missing/);
 });

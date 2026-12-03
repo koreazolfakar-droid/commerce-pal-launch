@@ -20,12 +20,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
@@ -152,7 +154,7 @@ class AndroidProductActivity : ComponentActivity() {
             CompositionLocalProvider(LocalLayoutDirection provides if (arabic) LayoutDirection.Rtl else LayoutDirection.Ltr) {
                 SpaceCallTheme(arabic, dark) {
                     StorefrontScreenChrome(arabic, dark, links, 0, cartCount) { insets ->
-                        ProductDetailScreen(state, images, arabic, { attempt++ },
+                        ProductDetailScreen(state, images, arabic, dark, { attempt++ },
                             add = { product, variant, quantity ->
                                 cart.add(product, variant, quantity).also {
                                     cartCount = cart.read().sumOf(CartLine::quantity)
@@ -174,15 +176,15 @@ class AndroidProductActivity : ComponentActivity() {
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ProductDetailScreen(state: DetailState, images: HomeRepository, ar: Boolean,
+private fun ProductDetailScreen(state: DetailState, images: HomeRepository, ar: Boolean, dark: Boolean,
     retry: () -> Unit, add: (String, ProductVariant, Int) -> Boolean, inCart: (ProductVariant) -> Boolean,
     openCart: () -> Unit, openCheckout: () -> Unit, openHome: () -> Unit, openShop: () -> Unit,
     openCategory: (String, String) -> Unit, saved: Boolean, toggleSaved: () -> Unit,
     modifier: Modifier = Modifier, share: () -> Unit) {
     fun l(en: String, arabic: String) = if (ar) arabic else en
-    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp),
+    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)
+        .padding(top = if (state is DetailState.Ready) 0.dp else 12.dp, bottom = 12.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)) {
         when (state) {
             DetailState.Loading -> {
@@ -201,17 +203,10 @@ private fun ProductDetailScreen(state: DetailState, images: HomeRepository, ar: 
                 var photo by rememberSaveable(product.handle) { mutableStateOf<String?>(null) }
                 val selected = detail.variants.firstOrNull { it.id == id } ?: VariantPicker.primary(detail.variants)
                 val photos = (listOfNotNull(selected?.image?.takeIf(String::isNotBlank)) + product.photos).distinct()
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.Center) {
-                    Crumb(l("Home", "الرئيسية"), openHome)
-                    Crumb(l("Shop", "المتجر"), openShop)
-                    detail.category?.let { category ->
-                        Crumb(category.title(ar)) { openCategory(category.id, category.title(ar)) }
-                    }
-                    Text(product.displayTitle(ar), style = MaterialTheme.typography.labelMedium,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(vertical = 12.dp))
+                Column {
+                    ProductBreadcrumb(product.displayTitle(ar), detail.category, ar, openHome, openShop, openCategory)
+                    ProductGallery(photos, photo, { photo = it }, images, ar, dark)
                 }
-                ProductGallery(photos, photo, { photo = it }, images, ar)
                 ProductPurchaseCard(detail, selected, ar, saved, toggleSaved,
                     { id = it.id; photo = null }, add, inCart, openCart, openCheckout, share)
                 val description = product.displayDescription(ar).trim()
@@ -237,28 +232,68 @@ private fun ProductDetailScreen(state: DetailState, images: HomeRepository, ar: 
 }
 
 @Composable
-private fun Crumb(label: String, click: () -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        TextButton(onClick = click, contentPadding = PaddingValues(horizontal = 4.dp)) {
-            Text(label, style = MaterialTheme.typography.labelMedium, maxLines = 1)
+private fun ProductBreadcrumb(title: String, category: ProductCategory?, ar: Boolean,
+    openHome: () -> Unit, openShop: () -> Unit, openCategory: (String, String) -> Unit) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Crumb(if (ar) "الرئيسية" else "Home", openHome)
+        CrumbSeparator()
+        Crumb(if (ar) "المتجر" else "Shop", openShop)
+        category?.let {
+            CrumbSeparator()
+            val label = it.title(ar)
+            Crumb(label, { openCategory(it.id, label) }, Modifier.widthIn(max = 80.dp))
         }
-        Icon(painterResource(R.drawable.ic_store_chevron), null, Modifier.size(13.dp),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        CrumbSeparator()
+        Text(title, Modifier.weight(1f), style = MaterialTheme.typography.labelMedium,
+            maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
+private fun Crumb(label: String, click: () -> Unit, modifier: Modifier = Modifier) {
+    Box(modifier.heightIn(min = 48.dp).clickable(role = Role.Button, onClick = click),
+        contentAlignment = Alignment.CenterStart) {
+        Text(label, style = MaterialTheme.typography.labelMedium, maxLines = 1,
+            overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun CrumbSeparator() {
+    Icon(painterResource(R.drawable.ic_store_chevron), null, Modifier.size(14.dp),
+        tint = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+@Composable
+private fun GalleryCounter(index: Int, total: Int, modifier: Modifier = Modifier) {
+    val colors = MaterialTheme.colorScheme
+    Surface(modifier, shape = RoundedCornerShape(8.dp), tonalElevation = 0.dp, shadowElevation = 1.dp,
+        color = colors.background, border = BorderStroke(1.dp, colors.outlineVariant)) {
+        Text("$index / $total", Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+            style = MaterialTheme.typography.labelSmall.copy(textDirection = TextDirection.Ltr),
+            fontWeight = FontWeight.SemiBold)
     }
 }
 
 @Composable
 private fun ProductGallery(photos: List<String>, photo: String?, select: (String) -> Unit,
-    images: HomeRepository, ar: Boolean) {
+    images: HomeRepository, ar: Boolean, dark: Boolean) {
     val colors = MaterialTheme.colorScheme
+    val imageStage = Color(if (dark) StorefrontColors.darkImageStage else StorefrontColors.lightImageStage)
     val current = photo?.takeIf { it in photos } ?: photos.firstOrNull()
+    val selectedIndex = photos.indexOf(current)
     var enlarged by rememberSaveable(current) { mutableStateOf(false) }
-    val frame = RoundedCornerShape(18.dp)
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Surface(Modifier.fillMaxWidth().aspectRatio(4f / 3f), shape = frame, color = colors.surface,
+    val frame = RoundedCornerShape(16.dp)
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Surface(Modifier.fillMaxWidth().aspectRatio(4f / 3f), shape = frame, color = imageStage,
             border = BorderStroke(1.dp, colors.outlineVariant)) {
             Box {
-                ShopPhoto(current, images, Modifier.matchParentSize().padding(12.dp), shape = frame)
+                ShopPhoto(current, images, Modifier.matchParentSize(), shape = frame,
+                    artwork = Modifier.padding(8.dp), stageColor = imageStage)
+                if (selectedIndex >= 0 && photos.size > 1) {
+                    GalleryCounter(selectedIndex + 1, photos.size, Modifier.align(Alignment.TopEnd).padding(12.dp))
+                }
                 if (current != null) Surface(Modifier.align(Alignment.BottomEnd).padding(12.dp),
                     shape = RoundedCornerShape(14.dp), shadowElevation = 2.dp,
                     border = BorderStroke(1.dp, colors.outlineVariant)) {
@@ -272,12 +307,12 @@ private fun ProductGallery(photos: List<String>, photo: String?, select: (String
         if (photos.size > 1) LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             itemsIndexed(photos) { index, url ->
                 val isSelected = url == current
-                Surface(onClick = { select(url) }, modifier = Modifier.size(58.dp)
+                Surface(onClick = { select(url) }, modifier = Modifier.size(56.dp)
                     .semantics { contentDescription = if (ar) "صورة المنتج ${index + 1}" else "Product image ${index + 1}" },
                     shape = RoundedCornerShape(12.dp),
                     border = BorderStroke(if (isSelected) 2.dp else 1.dp,
                         if (isSelected) colors.primary else colors.outlineVariant)) {
-                    ShopPhoto(url, images, Modifier.fillMaxSize().padding(4.dp))
+                    ShopPhoto(url, images, Modifier.fillMaxSize(), artwork = Modifier.padding(4.dp), stageColor = imageStage)
                 }
             }
         }
@@ -286,7 +321,7 @@ private fun ProductGallery(photos: List<String>, photo: String?, select: (String
         Surface(shape = frame) {
             Column(Modifier.padding(12.dp), horizontalAlignment = Alignment.End) {
                 TextButton(onClick = { enlarged = false }) { Text(if (ar) "إغلاق" else "Close") }
-                ShopPhoto(current, images, Modifier.fillMaxWidth().aspectRatio(1f))
+                ShopPhoto(current, images, Modifier.fillMaxWidth().aspectRatio(1f), stageColor = imageStage)
             }
         }
     }

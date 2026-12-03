@@ -120,6 +120,7 @@ capture_visible() {
       grep -Fq "package=\"$package\"" "$xml.tmp"; then
       if [[ "$name" == product && ! -s "$output/product-top.png" ]] &&
         { grep -q 'scrollable="true"' "$xml.tmp" || grep -Eq "$content_pattern" "$xml.tmp"; }; then
+        cp "$xml.tmp" "$output/product-top-ui.xml"
         adb exec-out screencap -p > "$output/product-top.png"
       fi
       if [[ -z "$content_pattern" ]] || grep -Eq "$content_pattern" "$xml.tmp"; then
@@ -156,6 +157,11 @@ shop_product=$(grep -o -m1 'catalog-product:[a-z0-9][a-z0-9-]*' "$output/shop-ui
 [[ -n "$shop_product" ]] || { echo "No product handle in native Shop" >&2; exit 1; }
 printf '%s\n' "$shop_product" > "$output/product-handle.txt"
 capture "/product/$shop_product" AndroidProductActivity product 'Add to cart|أضف إلى السلة|Sold out|نفد المخزون' true
+if grep -Eq 'content-desc="(Product image|صورة المنتج) 2"' "$output/product-top-ui.xml" &&
+  ! grep -Eq 'text="1 / ([2-9]|[1-9][0-9]+)"' "$output/product-top-ui.xml"; then
+  echo "Gallery counter is missing for a product with multiple images." >&2
+  exit 1
+fi
 if grep -Eq 'text="Default Title"|text="عنوان افتراضي"' "$output/product-ui.xml"; then
   echo "The product detail exposed a placeholder variant option." >&2
   exit 1
