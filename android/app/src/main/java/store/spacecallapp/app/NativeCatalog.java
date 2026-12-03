@@ -167,6 +167,7 @@ final class NativeCatalog {
     JSONObject productDetail(String handle) throws Exception {
         if (!NativeProduct.safeHandle(handle)) throw new IOException("Invalid product handle");
         String detailFields = FIELDS.substring(0, FIELDS.lastIndexOf("variants:"))
+                + "specifications,category:store_categories(id,name,name_ar,slug),"
                 + "variants:store_product_variants(id,title,price,compare_at_price,is_active,"
                 + "stock_quantity,track_inventory,allow_backorder,options,image_url,sort_order)";
         Uri url = Uri.parse(ORIGIN + "/rest/v1/store_products").buildUpon()

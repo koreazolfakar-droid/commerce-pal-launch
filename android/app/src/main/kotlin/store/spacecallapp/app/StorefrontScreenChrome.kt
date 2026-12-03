@@ -19,6 +19,9 @@ internal class StorefrontScreenLinks(private val activity: ComponentActivity, pr
     fun home() = start(ComposeStoreHomeActivity::class.java, existing = true)
     fun account() = start(AndroidAccountActivity::class.java)
     fun cart() = start(AndroidCartActivity::class.java, existing = true)
+    fun checkout() = activity.startActivity(
+        Intent(activity, AndroidCartActivity::class.java).putExtra("openCheckout", true),
+    )
     fun orders() = start(AndroidOrdersActivity::class.java, existing = true)
     fun location() = activity.startActivity(
         Intent(activity, AndroidAccountActivity::class.java).putExtra("showAddresses", true),
@@ -26,6 +29,11 @@ internal class StorefrontScreenLinks(private val activity: ComponentActivity, pr
 
     fun shop() = browse("shop")
     fun search() = browse("search")
+    fun category(id: String, label: String) {
+        if (!NativeCatalog.validCategoryId(id)) return
+        activity.startActivity(Intent(activity, NativeStoreActivity::class.java)
+            .putExtra("nativeMode", "cmsCategory").putExtra("nativeQuery", id).putExtra("nativeCaption", label))
+    }
     fun directory(type: Directory) = activity.startActivity(
         Intent(activity, StoreDirectoryActivity::class.java).putExtra("directory", type.path),
     )

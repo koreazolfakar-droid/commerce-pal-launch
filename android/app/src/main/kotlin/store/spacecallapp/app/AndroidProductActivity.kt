@@ -5,18 +5,34 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import kotlinx.coroutines.CancellationException
@@ -28,7 +44,12 @@ import java.text.NumberFormat
 import java.util.Currency
 import java.util.Locale
 
-internal data class AndroidProductDetail(val id: String, val product: NativeProduct, val variants: List<ProductVariant>) {
+internal data class ProductCategory(val id: String, val name: String, val arabic: String) {
+    fun title(ar: Boolean) = if (ar) arabic.ifBlank { name } else name
+}
+
+internal data class AndroidProductDetail(val id: String, val product: NativeProduct, val variants: List<ProductVariant>,
+    val category: ProductCategory?, val specifications: Map<String, String>) {
     companion object {
         fun load(catalog: NativeCatalog, handle: String): AndroidProductDetail? {
             val row = catalog.productDetail(handle) ?: return null
@@ -59,7 +80,23 @@ internal data class AndroidProductDetail(val id: String, val product: NativeProd
                         item.string("image_url").takeIf(NativeCatalog::allowedPhoto).orEmpty()))
                 }
             }.distinctBy { it.id }
-            return AndroidProductDetail(productId, product, variants)
+            val category = row.optJSONObject("category")?.let {
+                val id = it.string("id")
+                val name = it.string("name").take(100)
+                if (NativeCatalog.validCategoryId(id) && name.isNotBlank()) ProductCategory(id, name,
+                    it.string("name_ar").take(100)) else null
+            }
+            val specs = row.optJSONObject("specifications")?.optJSONObject("values")
+            val specifications = buildMap {
+                specs?.keys()?.asSequence()?.take(48)?.forEach { raw ->
+                    val value = specs.opt(raw)
+                    val label = raw.trim().take(100)
+                    val display = if (value is String || value is Number || value is Boolean)
+                        value.toString().trim().take(240) else ""
+                    if (label.isNotBlank() && display.isNotBlank()) put(label, display)
+                }
+            }
+            return AndroidProductDetail(productId, product, variants, category, specifications)
         }
         private fun JSONObject.string(key: String) = if (isNull(key)) "" else optString(key, "").trim()
     }
@@ -122,7 +159,8 @@ class AndroidProductActivity : ComponentActivity() {
                                 }
                             },
                             inCart = { variant -> cart.read().any { it.variantId == variant.id && it.quantity >= variant.maxQuantity } },
-                            openCart = links::cart, saved = saved,
+                            openCart = links::cart, openCheckout = links::checkout, openHome = links::home,
+                            openShop = links::shop, openCategory = links::category, saved = saved,
                             toggleSaved = { saved = handle in wishlist.set(handle!!, !saved) },
                             modifier = Modifier.padding(insets)) {
                             val action = Intent(Intent.ACTION_SEND).setType("text/plain")
@@ -136,16 +174,21 @@ class AndroidProductActivity : ComponentActivity() {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ProductDetailScreen(state: DetailState, images: HomeRepository, ar: Boolean,
     retry: () -> Unit, add: (String, ProductVariant, Int) -> Boolean, inCart: (ProductVariant) -> Boolean,
-    openCart: () -> Unit, saved: Boolean, toggleSaved: () -> Unit, modifier: Modifier = Modifier, share: () -> Unit) {
+    openCart: () -> Unit, openCheckout: () -> Unit, openHome: () -> Unit, openShop: () -> Unit,
+    openCategory: (String, String) -> Unit, saved: Boolean, toggleSaved: () -> Unit,
+    modifier: Modifier = Modifier, share: () -> Unit) {
     fun l(en: String, arabic: String) = if (ar) arabic else en
-    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)) {
         when (state) {
-            DetailState.Loading -> { CircularProgressIndicator(); Text(l("Loading product…", "عم نحمّل المنتج…")) }
+            DetailState.Loading -> {
+                CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+                Text(l("Loading product…", "عم نحمّل المنتج…"))
+            }
             DetailState.Missing -> Text(l("This product is unavailable.", "المنتج غير متوفّر."))
             DetailState.Failure -> {
                 Text(l("Could not load the product.", "تعذّر تحميل المنتج."))
@@ -158,68 +201,230 @@ private fun ProductDetailScreen(state: DetailState, images: HomeRepository, ar: 
                 var photo by rememberSaveable(product.handle) { mutableStateOf<String?>(null) }
                 val selected = detail.variants.firstOrNull { it.id == id } ?: VariantPicker.primary(detail.variants)
                 val photos = (listOfNotNull(selected?.image?.takeIf(String::isNotBlank)) + product.photos).distinct()
-                ShopPhoto(photo ?: photos.firstOrNull(), images, Modifier.fillMaxWidth().aspectRatio(1f))
-                if (photos.size > 1) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    photos.take(6).forEachIndexed { i, url ->
-                        FilterChip(selected = (photo ?: photos.first()) == url,
-                            onClick = { photo = url }, label = { Text((i + 1).toString()) })
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.Center) {
+                    Crumb(l("Home", "الرئيسية"), openHome)
+                    Crumb(l("Shop", "المتجر"), openShop)
+                    detail.category?.let { category ->
+                        Crumb(category.title(ar)) { openCategory(category.id, category.title(ar)) }
+                    }
+                    Text(product.displayTitle(ar), style = MaterialTheme.typography.labelMedium,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(vertical = 12.dp))
+                }
+                ProductGallery(photos, photo, { photo = it }, images, ar)
+                ProductPurchaseCard(detail, selected, ar, saved, toggleSaved,
+                    { id = it.id; photo = null }, add, inCart, openCart, openCheckout, share)
+                val description = product.displayDescription(ar).trim()
+                val specs = linkedMapOf<String, String>().apply {
+                    putAll(detail.specifications)
+                    selected?.options?.forEach { (name, value) ->
+                        if (VariantPicker.visibleOption(value)) putIfAbsent(name, value)
+                    }
+                    if (product.type.isNotBlank()) putIfAbsent(l("Product type", "نوع المنتج"), product.type)
+                    if (product.brand.isNotBlank()) putIfAbsent(l("Brand", "العلامة التجارية"), product.brand)
+                }
+                ProductInformationCard(product.handle, description, specs, ar)
+            }
+        }
+    }
+}
+
+@Composable
+private fun Crumb(label: String, click: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        TextButton(onClick = click, contentPadding = PaddingValues(horizontal = 4.dp)) {
+            Text(label, style = MaterialTheme.typography.labelMedium, maxLines = 1)
+        }
+        Icon(painterResource(R.drawable.ic_store_chevron), null, Modifier.size(13.dp),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun ProductGallery(photos: List<String>, photo: String?, select: (String) -> Unit,
+    images: HomeRepository, ar: Boolean) {
+    val colors = MaterialTheme.colorScheme
+    val current = photo?.takeIf { it in photos } ?: photos.firstOrNull()
+    var enlarged by rememberSaveable(current) { mutableStateOf(false) }
+    val frame = RoundedCornerShape(18.dp)
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Surface(Modifier.fillMaxWidth().aspectRatio(4f / 3f), shape = frame, color = colors.surface,
+            border = BorderStroke(1.dp, colors.outlineVariant)) {
+            Box {
+                ShopPhoto(current, images, Modifier.matchParentSize().padding(12.dp), shape = frame)
+                if (current != null) Surface(Modifier.align(Alignment.BottomEnd).padding(12.dp),
+                    shape = RoundedCornerShape(14.dp), shadowElevation = 2.dp,
+                    border = BorderStroke(1.dp, colors.outlineVariant)) {
+                    IconButton(onClick = { enlarged = true }) {
+                        Icon(painterResource(R.drawable.ic_store_expand),
+                            if (ar) "تكبير صورة المنتج" else "Enlarge product image", Modifier.size(20.dp))
                     }
                 }
-                Text(product.displayTitle(ar), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                val price = selected?.price ?: product.price
-                val was = if (selected != null) selected.compare else product.compare
-                if (price != null) Text(productMoney(price, product.currency, ar), color = MaterialTheme.colorScheme.primary,
-                    style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                if (price != null && was != null && was > price) Text(productMoney(was, product.currency, ar),
-                    textDecoration = androidx.compose.ui.text.style.TextDecoration.LineThrough)
-                Text(if (selected?.available == true) l("In stock", "متوفّر") else l("Out of stock", "نفد المخزون"))
-                val options = linkedMapOf<String, MutableSet<String>>()
-                detail.variants.forEach { v -> v.options.forEach { (k, value) -> options.getOrPut(k) { linkedSetOf() }.add(value) } }
-                for ((name, values) in options) {
-                    Text(name, fontWeight = FontWeight.SemiBold)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        for (value in values) {
-                            val next = VariantPicker.select(detail.variants, selected, name, value)
-                            FilterChip(selected = selected?.options?.get(name) == value, enabled = next != null,
-                                onClick = { if (next != null) { id = next.id; photo = null } },
-                                label = { Text(value) })
-                        }
-                    }
-                }
-                var quantity by rememberSaveable(product.handle, selected?.id) { mutableIntStateOf(1) }
-                var added by rememberSaveable(product.handle, selected?.id) { mutableStateOf<Boolean?>(null) }
-                val max = selected?.maxQuantity ?: 0
-                if (selected != null && max > 0) {
-                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                        Text(l("Quantity", "الكمية"))
-                        TextButton(onClick = { quantity-- }, enabled = quantity > 1) { Text("−") }
-                        Text(quantity.coerceIn(1, max).toString())
-                        TextButton(onClick = { quantity++ }, enabled = quantity < max) { Text("+") }
-                    }
-                    Button(onClick = { added = add(product.handle, selected, quantity.coerceIn(1, max)) },
-                        modifier = Modifier.fillMaxWidth()) { Text(l("Add to cart", "أضف إلى السلة")) }
-                    OutlinedButton(onClick = {
-                        if (inCart(selected) || add(product.handle, selected, quantity.coerceIn(1, max))) openCart()
-                        else added = false
-                    }, modifier = Modifier.fillMaxWidth()) { Text(l("Buy now", "اشترِ الآن")) }
-                    if (added != null) Text(if (added == true) l("Added to your bag", "انضاف إلى سلّتك")
-                        else l("Could not add more of this option.", "ما أمكن إضافة كمية أكبر لهيدا الخيار."))
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton(onClick = toggleSaved) {
-                        Text(if (saved) l("Remove from wishlist", "إزالة من المفضّلة") else l("Wishlist", "المفضّلة"))
-                    }
-                    TextButton(onClick = share) { Text(l("Share", "مشاركة")) }
-                    TextButton(onClick = openCart) { Text(l("View bag", "عرض السلة")) }
-                }
-                val description = product.displayDescription(ar)
-                if (description.isNotBlank()) {
-                    Text(l("Product details", "تفاصيل المنتج"), style = MaterialTheme.typography.titleLarge)
-                    Text(description)
+            }
+        }
+        if (photos.size > 1) LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            itemsIndexed(photos) { index, url ->
+                val isSelected = url == current
+                Surface(onClick = { select(url) }, modifier = Modifier.size(58.dp)
+                    .semantics { contentDescription = if (ar) "صورة المنتج ${index + 1}" else "Product image ${index + 1}" },
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(if (isSelected) 2.dp else 1.dp,
+                        if (isSelected) colors.primary else colors.outlineVariant)) {
+                    ShopPhoto(url, images, Modifier.fillMaxSize().padding(4.dp))
                 }
             }
         }
     }
+    if (enlarged && current != null) Dialog(onDismissRequest = { enlarged = false }) {
+        Surface(shape = frame) {
+            Column(Modifier.padding(12.dp), horizontalAlignment = Alignment.End) {
+                TextButton(onClick = { enlarged = false }) { Text(if (ar) "إغلاق" else "Close") }
+                ShopPhoto(current, images, Modifier.fillMaxWidth().aspectRatio(1f))
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ProductPurchaseCard(detail: AndroidProductDetail, selected: ProductVariant?, ar: Boolean, saved: Boolean,
+    toggleSaved: () -> Unit, changeVariant: (ProductVariant) -> Unit,
+    add: (String, ProductVariant, Int) -> Boolean, inCart: (ProductVariant) -> Boolean,
+    openCart: () -> Unit, openCheckout: () -> Unit, share: () -> Unit) {
+    fun l(en: String, arabic: String) = if (ar) arabic else en
+    val colors = MaterialTheme.colorScheme
+    val product = detail.product
+    val price = selected?.price ?: product.price
+    val was = if (selected != null) selected.compare else product.compare
+    val max = selected?.maxQuantity ?: 0
+    val ready = selected != null && max > 0
+    var quantity by rememberSaveable(product.handle, selected?.id) { mutableIntStateOf(1) }
+    var added by rememberSaveable(product.handle, selected?.id) { mutableStateOf<Boolean?>(null) }
+    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), color = colors.surface,
+        border = BorderStroke(1.dp, colors.outlineVariant), shadowElevation = 1.dp) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (product.brand.isNotBlank()) Text(product.brand.uppercase(Locale.ROOT), color = colors.onSurfaceVariant,
+                fontSize = 12.sp, letterSpacing = 1.sp)
+            Text(product.displayTitle(ar), modifier = Modifier.semantics { heading() },
+                style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.weight(1f)) {
+                    if (price != null) Text(productMoney(price, product.currency, ar),
+                        style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold)
+                    if (price != null && was != null && was > price) Text(productMoney(was, product.currency, ar),
+                        color = colors.onSurfaceVariant, textDecoration = TextDecoration.LineThrough)
+                }
+                Surface(shape = RoundedCornerShape(50), color = colors.surfaceVariant) {
+                    Text(if (ready) l("In stock", "متوفّر") else l("Out of stock", "نفد المخزون"),
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                        color = colors.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
+                }
+            }
+            HorizontalDivider(color = colors.outlineVariant)
+            for ((name, values) in VariantPicker.visibleOptions(detail.variants)) {
+                Text(name, fontWeight = FontWeight.SemiBold)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for (value in values) {
+                        val next = VariantPicker.select(detail.variants, selected, name, value)
+                        FilterChip(selected = selected?.options?.get(name) == value, enabled = next != null,
+                            onClick = { next?.let(changeVariant) }, label = { Text(value) })
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically) {
+                Text(l("Quantity", "الكمية"), color = colors.onSurfaceVariant)
+                Surface(shape = RoundedCornerShape(14.dp), color = colors.surfaceVariant,
+                    border = BorderStroke(1.dp, colors.outlineVariant)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        TextButton(onClick = { quantity-- }, enabled = ready && quantity > 1) { Text("−") }
+                        Text(quantity.coerceIn(1, max.coerceAtLeast(1)).toString(), fontWeight = FontWeight.Bold)
+                        TextButton(onClick = { quantity++ }, enabled = ready && quantity < max) { Text("+") }
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = {
+                    selected?.takeIf { ready }?.let { added = add(product.handle, it, quantity.coerceIn(1, max)) }
+                }, enabled = ready, shape = RoundedCornerShape(13.dp),
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                    Icon(painterResource(R.drawable.ic_store_bag), null, Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(if (ready) l("Add to cart", "أضف إلى السلة") else l("Sold out", "نفد المخزون"),
+                        maxLines = 2)
+                }
+                OutlinedButton(onClick = {
+                    selected?.takeIf { ready }?.let {
+                        if (inCart(it) || add(product.handle, it, quantity.coerceIn(1, max))) openCheckout()
+                        else added = false
+                    }
+                }, enabled = ready, shape = RoundedCornerShape(13.dp),
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                    Icon(painterResource(R.drawable.ic_store_bolt), null, Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(l("Buy now", "اشترِ الآن"))
+                }
+            }
+            if (added != null) Text(if (added == true) l("Added to your bag", "انضاف إلى سلّتك")
+                else l("Could not add more of this option.", "ما أمكن إضافة كمية أكبر لهيدا الخيار."))
+            HorizontalDivider(color = colors.outlineVariant)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                TextButton(onClick = toggleSaved) {
+                    Text(if (saved) l("Saved", "في المفضّلة") else l("Wishlist", "المفضّلة"))
+                }
+                TextButton(onClick = share) { Text(l("Share", "مشاركة")) }
+                TextButton(onClick = openCart) { Text(l("View bag", "عرض السلة")) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProductInformationCard(handle: String, description: String, specs: Map<String, String>, ar: Boolean) {
+    if (description.isBlank() && specs.isEmpty()) return
+    val colors = MaterialTheme.colorScheme
+    Text(if (ar) "معلومات المنتج" else "Product information", Modifier.semantics { heading() },
+        style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), color = colors.surface,
+        border = BorderStroke(1.dp, colors.outlineVariant)) {
+        Column(Modifier.padding(horizontal = 16.dp)) {
+            if (description.isNotBlank()) {
+                ProductInfoSection("$handle-description", if (ar) "الوصف" else "Description", initiallyOpen = true) {
+                    Text(description, color = colors.onSurfaceVariant, lineHeight = 24.sp)
+                }
+            }
+            if (specs.isNotEmpty()) {
+                if (description.isNotBlank()) HorizontalDivider(color = colors.outlineVariant)
+                ProductInfoSection("$handle-specs", if (ar) "المواصفات التقنية" else "Specifications",
+                    initiallyOpen = description.isBlank()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        specs.forEach { (name, value) ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Text(name, Modifier.weight(1f), color = colors.onSurfaceVariant)
+                                Text(value, Modifier.weight(1.25f), fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProductInfoSection(key: String, label: String, initiallyOpen: Boolean, content: @Composable () -> Unit) {
+    var expanded by rememberSaveable(key) { mutableStateOf(initiallyOpen) }
+    Row(Modifier.fillMaxWidth().heightIn(min = 52.dp)
+        .clickable(role = Role.Button, onClickLabel = label) { expanded = !expanded },
+        verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+        Icon(painterResource(R.drawable.ic_store_chevron), null,
+            Modifier.size(16.dp).rotate(if (expanded) -90f else 90f))
+    }
+    if (expanded) Box(Modifier.fillMaxWidth().padding(bottom = 14.dp)) { content() }
 }
 
 internal fun productMoney(amount: BigDecimal, currency: String, ar: Boolean): String =

@@ -6,6 +6,7 @@ output=$2
 package=store.spacecallapp.app.debug
 launcher=$package/store.spacecallapp.app.SpaceCallLauncherActivity
 origin=https://www.spacecallapp.store
+quickstep_recovered=false
 mkdir -p "$output"
 trap 'adb logcat -b crash -d > "$output/crash.log"; adb logcat -d -s SpaceCallCatalog:W > "$output/catalog.log"' EXIT
 
@@ -39,6 +40,40 @@ capture() {
   capture_visible "$route" "$name" "$content_pattern"
 }
 
+dismiss_quickstep_dialog() {
+  local xml=$1
+  local coords
+  [[ "$quickstep_recovered" == false && -s "$xml" ]] || return 1
+  # Only the exact emulator launcher ANR is recoverable, and only once.
+  # Space Call ANRs and any other unexpected window remain failures.
+  coords=$(python3 - "$xml" <<'PYCODE'
+import re
+import sys
+import xml.etree.ElementTree as ET
+try:
+    root = ET.parse(sys.argv[1]).getroot()
+    title = root.find(".//node[@package='android'][@resource-id='android:id/alertTitle']")
+    close = root.find(".//node[@package='android'][@resource-id='android:id/aerr_close']")
+except (ET.ParseError, OSError):
+    raise SystemExit(1)
+if title is None or title.get("text") != "Quickstep isn't responding" or close is None:
+    raise SystemExit(1)
+m = re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", close.get("bounds", ""))
+if m is None:
+    raise SystemExit(1)
+x1, y1, x2, y2 = map(int, m.groups())
+print((x1 + x2)//2, (y1 + y2)//2)
+PYCODE
+  ) || return 1
+  local x y
+  read -r x y <<< "$coords"
+  quickstep_recovered=true
+  cp "$xml" "$output/quickstep-system-anr.xml"
+  echo "Restarting the emulator launcher after one Quickstep system ANR."
+  adb shell input tap "$x" "$y"
+  adb shell am start -W -n "$launcher"
+}
+
 capture_visible() {
   local route=$1
   local name=$2
@@ -64,6 +99,10 @@ capture_visible() {
       adb exec-out screencap -p > "$output/$name.png"
       return 0
     fi
+    if [[ "$route" == "/" ]] && dismiss_quickstep_dialog "$xml.tmp"; then
+      sleep 1
+      continue
+    fi
     if [[ "$scroll_for_content" == true && "$attempt" -lt 8 ]]; then
       # The workstation uses the fixed 1080 x 2340 A56 profile above.
       adb shell input swipe 540 1870 540 870 400
@@ -81,6 +120,14 @@ capture_visible /home-brand-shelf home-brand-shelf 'home-brand-product:[a-z0-9-]
 capture /shop NativeStoreActivity shop 'catalog-product:[a-z0-9][a-z0-9-]*'
 if ! grep -Eq 'Choose delivery location|اختر موقع التوصيل' "$output/shop-ui.xml"; then
   echo "Native shop is missing the shared storefront header." >&2
+  exit 1
+fi
+shop_product=$(grep -o -m1 'catalog-product:[a-z0-9][a-z0-9-]*' "$output/shop-ui.xml" | sed -n '1s/^catalog-product://p')
+[[ -n "$shop_product" ]] || { echo "No product handle in native Shop" >&2; exit 1; }
+printf '%s\n' "$shop_product" > "$output/product-handle.txt"
+capture "/product/$shop_product" AndroidProductActivity product 'Add to cart|أضف إلى السلة|Sold out|نفد المخزون'
+if grep -Eq 'text="Default Title"|text="عنوان افتراضي"' "$output/product-ui.xml"; then
+  echo "The product detail exposed a placeholder variant option." >&2
   exit 1
 fi
 capture /cart AndroidCartActivity cart 'Your bag is empty|سلتك فارغة'
