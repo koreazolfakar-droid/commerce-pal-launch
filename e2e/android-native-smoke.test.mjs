@@ -19,6 +19,9 @@ case "$*" in
       *) echo ComposeStoreHomeActivity > "$STATE/activity"; echo "Shop by Category" > "$STATE/label" ;;
     esac
     ;;
+  "shell input swipe "*)
+    if [[ "$SCENARIO" != no-brand ]]; then echo "home-brand-product:apple:sample-product" > "$STATE/label"; fi
+    ;;
   "shell dumpsys activity activities")
     printf 'topResumedActivity: store.spacecallapp.app.debug/store.spacecallapp.app.%s\n' "$(cat "$STATE/activity")" ;;
   "shell uiautomator dump "*)
@@ -37,7 +40,11 @@ case "$*" in
     label="$(cat "$STATE/label" 2>/dev/null || true)"
     if [[ "$SCENARIO" == no-products && "$label" == catalog-product:* ]]; then label='Loading products'; fi
     if [[ "$SCENARIO" == wrong-checkout && "$label" == "There is nothing to check out" ]]; then label='Your bag is empty'; fi
-    printf '<?xml version="1.0"?><hierarchy><node package="%s" text="%s"/></hierarchy>\n' "$app" "$label" > "$3"
+    shared=""
+    if [[ "$label" == catalog-product:* && "$SCENARIO" != legacy-shop ]]; then
+      shared='<node text="Choose delivery location"/>'
+    fi
+    printf '<?xml version="1.0"?><hierarchy><node package="%s" text="%s"/>%s</hierarchy>\n' "$app" "$label" "$shared" > "$3"
     ;;
   "exec-out screencap -p") printf '\211PNG\r\n\032\nmock' ;;
 esac
@@ -86,4 +93,20 @@ test("opening the native shop is not a pass until a product is visible", (t) => 
   assert.notEqual(result.status,0);
   assert.match(result.stderr,/Native UI not ready: \/shop/);
   assert.equal(existsSync(join(result.out,"shop.png")),false);
+});
+
+
+test("home only passes the brand shelf check when scrolling reveals a product", (t) => {
+  const result = run(t,"no-brand");
+  assert.notEqual(result.status,0);
+  assert.match(result.stderr,/Native UI not ready: \/home-brand-shelf/);
+  assert.ok(existsSync(join(result.out,"home.png")));
+  assert.equal(existsSync(join(result.out,"home-brand-shelf.png")),false);
+});
+
+
+test("a product card alone is not enough when shop renders the legacy header", (t) => {
+  const result = run(t,"legacy-shop");
+  assert.notEqual(result.status,0);
+  assert.match(result.stderr,/Native shop is missing the shared storefront header/);
 });

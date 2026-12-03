@@ -52,6 +52,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
@@ -308,7 +310,7 @@ private fun BrandShowcaseRail(showcase: HomeBrandShowcase, repository: HomeRepos
             }
             Text(subtitle, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 2, overflow = TextOverflow.Ellipsis)
-            if (products != null) ProductRail(null, products, repository, ar, openProduct)
+            if (products != null) ProductRail(null, products, repository, ar, showcase.brand.slug, openProduct)
             else OutlinedButton(onClick = { retry++ }) {
                 Text(if (ar) "أعد تحميل المنتجات" else "Retry products")
             }
@@ -318,12 +320,15 @@ private fun BrandShowcaseRail(showcase: HomeBrandShowcase, repository: HomeRepos
 
 @Composable
 private fun ProductRail(title: String?, products: List<NativeProduct>, repository: HomeRepository,
-    arabic: Boolean, onSelect: (String) -> Unit) {
+    arabic: Boolean, showcaseSlug: String? = null, onSelect: (String) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (title != null) Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         LazyRow(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
             items(products, key = { it.handle }) { product ->
-                Card(Modifier.width(158.dp).clickable { onSelect(product.handle) },
+                val marker = if (BuildConfig.DEBUG && showcaseSlug != null) Modifier.semantics {
+                    contentDescription = "home-brand-product:$showcaseSlug:${product.handle}"
+                } else Modifier
+                Card(Modifier.width(158.dp).clickable { onSelect(product.handle) }.then(marker),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                     Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         ShopPhoto(product.photos.firstOrNull(), repository, Modifier.fillMaxWidth().height(106.dp))

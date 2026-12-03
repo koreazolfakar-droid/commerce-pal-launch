@@ -36,6 +36,14 @@ capture() {
     sleep 1
   done
   [[ $ready == 1 ]] || { echo "Native route did not open: $route"; return 1; }
+  capture_visible "$route" "$name" "$content_pattern"
+}
+
+capture_visible() {
+  local route=$1
+  local name=$2
+  local content_pattern=$3
+  local scroll_for_content=${4:-false}
   adb shell dumpsys window displays > "$output/$name-insets.txt"
   # Android can report a resumed activity before its accessibility tree exists.
   # uiautomator can return zero with "null root node", so validate the artifact.
@@ -56,6 +64,10 @@ capture() {
       adb exec-out screencap -p > "$output/$name.png"
       return 0
     fi
+    if [[ "$scroll_for_content" == true && "$attempt" -lt 8 ]]; then
+      # The workstation uses the fixed 1080 x 2340 A56 profile above.
+      adb shell input swipe 540 1870 540 870 400
+    fi
     sleep 1
   done
   if [[ -s "$xml.tmp" ]]; then mv "$xml.tmp" "$output/$name-last-ui.xml"; fi
@@ -65,7 +77,12 @@ capture() {
 }
 
 capture / ComposeStoreHomeActivity home 'Shop by Category|تسوّق حسب الفئة'
+capture_visible /home-brand-shelf home-brand-shelf 'home-brand-product:[a-z0-9-]+:[a-z0-9-]+' true
 capture /shop NativeStoreActivity shop 'catalog-product:[a-z0-9][a-z0-9-]*'
+if ! grep -Eq 'Choose delivery location|اختر موقع التوصيل' "$output/shop-ui.xml"; then
+  echo "Native shop is missing the shared storefront header." >&2
+  exit 1
+fi
 capture /cart AndroidCartActivity cart 'Your bag is empty|سلتك فارغة'
 capture /checkout AndroidCartActivity checkout 'There is nothing to check out|لا توجد منتجات لإتمام الطلب'
 capture /my-orders AndroidOrdersActivity orders

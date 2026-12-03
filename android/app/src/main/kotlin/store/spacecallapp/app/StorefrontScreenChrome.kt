@@ -59,20 +59,22 @@ internal class StorefrontScreenLinks(private val activity: ComponentActivity, pr
 @Composable
 internal fun StorefrontScreenChrome(
     ar: Boolean, dark: Boolean, links: StorefrontScreenLinks, tab: Int?, cartCount: Int,
-    showSearch: Boolean = true, onCart: () -> Unit = links::cart, content: @Composable (PaddingValues) -> Unit,
+    showSearch: Boolean = true, onCart: () -> Unit = links::cart,
+    onSearch: () -> Unit = links::search, onBrowse: () -> Unit = links::shop,
+    content: @Composable (PaddingValues) -> Unit,
 ) {
     var menu by rememberSaveable { mutableStateOf(false) }
     Scaffold(containerColor = MaterialTheme.colorScheme.background, contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             StoreHeader(brand = "Space Call", arabic = ar, dark = dark, onTheme = { links.theme(dark) },
-                onAccount = links::account, onSearch = links::search, onLocale = { links.language(ar) },
-                onBrowse = links::shop, onWishlist = links::wishlist, onCompare = links::comparison,
+                onAccount = links::account, onSearch = onSearch, onLocale = { links.language(ar) },
+                onBrowse = onBrowse, onWishlist = links::wishlist, onCompare = links::comparison,
                 onSupport = links::support, menuOpen = menu, onMenu = { menu = it }, onLocation = links::location,
                 showSearch = showSearch, onHome = links::home,
                 onDirectory = links::directory)
         },
         bottomBar = {
-            StoreBottomNav(ar, cartCount, links::home, links::search, onCart, links::orders, selectedTab = tab)
+            StoreBottomNav(ar, cartCount, links::home, onSearch, onCart, links::orders, selectedTab = tab)
         },
         content = content)
 }

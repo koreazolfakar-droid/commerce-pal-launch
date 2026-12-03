@@ -3,7 +3,6 @@ package store.spacecallapp.app;
 import android.content.Intent;
 import android.content.res.Configuration;
 import android.graphics.Bitmap;
-import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -15,7 +14,6 @@ import android.text.TextWatcher;
 import android.util.LruCache;
 import android.view.Gravity;
 import android.view.View;
-import android.view.WindowInsets;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.Button;
@@ -23,12 +21,12 @@ import android.widget.EditText;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
-import android.widget.PopupMenu;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
 import androidx.activity.ComponentActivity;
 import androidx.activity.OnBackPressedCallback;
+import androidx.core.content.res.ResourcesCompat;
 
 import java.text.NumberFormat;
 import java.util.ArrayList;
@@ -53,9 +51,10 @@ public final class NativeStoreActivity extends ComponentActivity {
         @Override protected int sizeOf(String key, Bitmap value) { return value.getByteCount(); }
     };
 
-    private boolean arabic, loading, failed, hasMore = true;
+    private boolean arabic, dark, loading, failed, hasMore = true;
     private int nextOffset, visible = VISIBLE_PAGE;
-    private int background, surface, text, muted, blue, border;
+    private int background, surface, text, muted, blue, border, onPrimary;
+    private Typeface catalogueFont;
     private String screen = HOME, previous = HOME, query = "", category = "", detailHandle = "";
     private int photoIndex, catalogGeneration;
     private String cmsCategory = "", cmsCategoryName = "", cmsBrand = "", cmsCollection = "";
@@ -99,17 +98,16 @@ public final class NativeStoreActivity extends ComponentActivity {
             }
         }
         String preference = getSharedPreferences("space-call-language", MODE_PRIVATE).getString("theme", null);
-        boolean dark = preference == null ? (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
+        dark = preference == null ? (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
                 == Configuration.UI_MODE_NIGHT_YES : "dark".equals(preference);
-        background = dark ? 0xff0c1018 : 0xfff9fbfc;
-        surface = dark ? 0xff141b27 : Color.WHITE;
-        text = dark ? 0xfff0f4fa : 0xff101820;
-        muted = dark ? 0xffaab7c8 : 0xff495970;
-        border = dark ? 0xff2b3647 : 0xffe4eaf2;
-        blue = dark ? 0xff7ca6ff : 0xff275adc;
-        getWindow().setStatusBarColor(background);
-        getWindow().setNavigationBarColor(background);
-        getWindow().getDecorView().setSystemUiVisibility(dark ? 0 : View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
+        background = (int) (dark ? StorefrontColors.darkBackground : StorefrontColors.lightBackground);
+        surface = (int) (dark ? StorefrontColors.darkSurface : StorefrontColors.lightSurface);
+        text = (int) (dark ? StorefrontColors.darkText : StorefrontColors.lightText);
+        muted = (int) (dark ? StorefrontColors.darkMuted : StorefrontColors.lightMuted);
+        border = (int) (dark ? StorefrontColors.darkBorder : StorefrontColors.lightBorder);
+        blue = (int) (dark ? StorefrontColors.darkPrimary : StorefrontColors.lightPrimary);
+        onPrimary = (int) (dark ? StorefrontColors.darkOnPrimary : StorefrontColors.lightOnPrimary);
+        catalogueFont = ResourcesCompat.getFont(this, arabic ? R.font.cairo_storefront : R.font.plus_jakarta_storefront);
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override public void handleOnBackPressed() { back(); }
         });
@@ -197,74 +195,6 @@ public final class NativeStoreActivity extends ComponentActivity {
         root = column();
         root.setBackgroundColor(background);
         root.setLayoutDirection(arabic ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
-        root.setOnApplyWindowInsetsListener((view, insets) -> {
-            if (android.os.Build.VERSION.SDK_INT >= 35) {
-                android.graphics.Insets bars = insets.getInsets(WindowInsets.Type.systemBars()
-                        | WindowInsets.Type.displayCutout());
-                android.graphics.Insets keyboard = insets.getInsets(WindowInsets.Type.ime());
-                view.setPadding(Math.max(bars.left, keyboard.left), bars.top,
-                        Math.max(bars.right, keyboard.right), Math.max(bars.bottom, keyboard.bottom));
-            }
-            return insets;
-        });
-        setContentView(root);
-        root.requestApplyInsets();
-
-        LinearLayout header = row();
-        header.setGravity(Gravity.CENTER_VERTICAL);
-        header.setPadding(dp(16), dp(4), dp(16), dp(4));
-        ImageView mark = new ImageView(this);
-        mark.setImageResource(R.drawable.storefront_wordmark);
-        mark.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        mark.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        header.addView(mark, new LinearLayout.LayoutParams(dp(36), dp(36)));
-
-        TextView name = label("Space Call", 22, text, true);
-        name.setPaddingRelative(dp(8), 0, 0, 0);
-        header.addView(name, new LinearLayout.LayoutParams(0, dp(46), 1));
-        header.addView(button(l("العربية", "English"), false, () -> {
-            arabic = !arabic;
-            getSharedPreferences("space-call-language", MODE_PRIVATE).edit().putBoolean("arabic", arabic).apply();
-            render();
-        }));
-        Button menu = button("☰", false, () -> {});
-        menu.setContentDescription(l("Store menu", "قائمة المتجر"));
-        menu.setOnClickListener(view -> {
-            PopupMenu popup = new PopupMenu(this, view);
-            popup.getMenu().add(l("Shop", "المتجر")).setOnMenuItemClickListener(item -> {
-                navigate(SHOP);
-                return true;
-            });
-            popup.getMenu().add(l("Categories", "التصنيفات")).setOnMenuItemClickListener(item -> {
-                directory("categories");
-                return true;
-            });
-            popup.getMenu().add(l("Brands", "العلامات التجارية")).setOnMenuItemClickListener(item -> {
-                directory("brands");
-                return true;
-            });
-            popup.getMenu().add(l("Collections", "المجموعات")).setOnMenuItemClickListener(item -> {
-                directory("collections");
-                return true;
-            });
-            popup.getMenu().add(l("Wishlist", "المفضّلة")).setOnMenuItemClickListener(item -> {
-                web("/wishlist");
-                return true;
-            });
-            popup.getMenu().add(l("Compare", "المقارنة")).setOnMenuItemClickListener(item -> {
-                web("/compare");
-                return true;
-            });
-            popup.getMenu().add(l("Help & support", "المساعدة والدعم")).setOnMenuItemClickListener(item -> {
-                web("/help");
-                return true;
-            });
-            popup.show();
-        });
-        header.addView(menu);
-        root.addView(header);
-        root.addView(line());
-
         if (SEARCH.equals(screen)) addSearchField();
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(false);
@@ -307,14 +237,19 @@ public final class NativeStoreActivity extends ComponentActivity {
             body.addView(results);
             showResults();
         }
-        root.addView(line());
-        LinearLayout tabs = row();
-        tabs.setBackgroundColor(surface);
-        tab(tabs, R.drawable.ic_store_home, l("Home", "الرئيسية"), HOME.equals(screen), () -> navigate(HOME));
-        tab(tabs, R.drawable.ic_store_search, l("Search", "بحث"), SEARCH.equals(screen), () -> navigate(SEARCH));
-        tab(tabs, R.drawable.ic_store_bag, l("Cart", "السلّة"), false, () -> startActivity(new Intent(this, AndroidCartActivity.class)));
-        tab(tabs, R.drawable.ic_store_orders, l("My orders", "طلباتي"), false, () -> startActivity(new Intent(this, AndroidOrdersActivity.class)));
-        root.addView(tabs);
+        ShopChrome.mount(this, root, arabic, dark, SEARCH.equals(screen),
+                () -> { if (!SEARCH.equals(screen)) navigate(SEARCH); },
+                this::browseAll);
+    }
+
+    private void browseAll() {
+        boolean reload = clearCmsCategory();
+        query = "";
+        category = "";
+        screen = SHOP;
+        visible = VISIBLE_PAGE;
+        render();
+        if (reload) fetchPage();
     }
 
     private void addSearchField() {
@@ -324,6 +259,7 @@ public final class NativeStoreActivity extends ComponentActivity {
         search.setTextColor(text);
         search.setHintTextColor(muted);
         search.setTextSize(16);
+        search.setTypeface(catalogueFont);
         search.setInputType(InputType.TYPE_CLASS_TEXT);
         search.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
         search.setHint(l("Search products and brands", "ابحث عن المنتجات والماركات"));
@@ -679,24 +615,6 @@ public final class NativeStoreActivity extends ComponentActivity {
         return view;
     }
 
-    private void tab(LinearLayout bar, int icon, String item, boolean active, Runnable action) {
-        LinearLayout hit = column();
-        hit.setGravity(Gravity.CENTER);
-        ImageView iconView = new ImageView(this);
-        iconView.setImageResource(icon);
-        iconView.setColorFilter(active ? blue : muted);
-        iconView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        TextView caption = label(item, 12, active ? blue : muted, active);
-        caption.setGravity(Gravity.CENTER);
-        hit.addView(iconView, new LinearLayout.LayoutParams(dp(23), dp(23)));
-        hit.addView(caption);
-        hit.setContentDescription(item);
-        hit.setFocusable(true);
-        hit.setSelected(active);
-        hit.setOnClickListener(v -> action.run());
-        bar.addView(hit, new LinearLayout.LayoutParams(0, dp(58), 1));
-    }
-
     private void title(LinearLayout into, String value) {
         TextView heading = label(value, 21, text, true);
         heading.setPadding(0, dp(15), 0, dp(7));
@@ -708,8 +626,8 @@ public final class NativeStoreActivity extends ComponentActivity {
         result.setText(value);
         result.setAllCaps(false);
         result.setMinHeight(dp(48));
-        result.setTextColor(primary ? Color.WHITE : blue);
-        result.setBackground(shape(primary ? 0xff275adc : surface, primary ? 0xff275adc : border, 13));
+        result.setTextColor(primary ? onPrimary : blue);
+        result.setBackground(shape(primary ? blue : surface, primary ? blue : border, 13));
         result.setPadding(dp(12), dp(6), dp(12), dp(6));
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-2, -2);
         params.setMargins(dp(2), dp(3), dp(2), dp(3));
@@ -723,15 +641,8 @@ public final class NativeStoreActivity extends ComponentActivity {
         view.setText(value);
         view.setTextSize(size);
         view.setTextColor(color);
-        if (bold) view.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        view.setTypeface(catalogueFont != null ? catalogueFont : Typeface.DEFAULT, bold ? Typeface.BOLD : Typeface.NORMAL);
         view.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
-        return view;
-    }
-
-    private View line() {
-        View view = new View(this);
-        view.setBackgroundColor(border);
-        view.setLayoutParams(new LinearLayout.LayoutParams(-1, dp(1)));
         return view;
     }
 
