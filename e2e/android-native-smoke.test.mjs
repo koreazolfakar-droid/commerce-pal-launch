@@ -30,7 +30,12 @@ case "$*" in
     ;;
   "shell input tap 100 100") touch "$STATE/recovered" ;;
   "shell input swipe "*)
-    if [[ "$SCENARIO" != no-brand ]]; then echo "home-brand-product:apple:sample-product" > "$STATE/label"; fi
+    if [[ "$(cat "$STATE/activity")" == AndroidProductActivity ]]; then
+      touch "$STATE/product-scrolled"
+      echo "Add to cart" > "$STATE/label"
+    elif [[ "$SCENARIO" != no-brand ]]; then
+      echo "home-brand-product:apple:sample-product" > "$STATE/label"
+    fi
     ;;
   "shell dumpsys activity activities")
     printf 'topResumedActivity: store.spacecallapp.app.debug/store.spacecallapp.app.%s\n' "$(cat "$STATE/activity")" ;;
@@ -54,6 +59,7 @@ case "$*" in
       exit 0
     fi
     label="$(cat "$STATE/label" 2>/dev/null || true)"
+    if [[ "$SCENARIO" == below-fold && "$label" == "Add to cart" && ! -f "$STATE/product-scrolled" ]]; then label="Product title"; fi
     if [[ "$SCENARIO" == no-products && "$label" == catalog-product:* ]]; then label='Loading products'; fi
     if [[ "$SCENARIO" == wrong-checkout && "$label" == "There is nothing to check out" ]]; then label='Your bag is empty'; fi
     shared=""
@@ -63,7 +69,7 @@ case "$*" in
     if [[ "$label" == "Add to cart" && "$SCENARIO" == default-title ]]; then
       shared='<node text="Default Title"/>'
     fi
-    printf '<?xml version="1.0"?><hierarchy><node package="%s" text="%s"/>%s</hierarchy>\n' "$app" "$label" "$shared" > "$3"
+    printf '<?xml version="1.0"?><hierarchy><node package="%s" text="%s" scrollable="true"/>%s</hierarchy>\n' "$app" "$label" "$shared" > "$3"
     ;;
   "exec-out screencap -p") printf '\211PNG\r\n\032\nmock' ;;
 esac
@@ -162,4 +168,11 @@ test("a persistent device DNS outage is a failed check, not a UI or catalog pass
   assert.match(result.stderr,/Emulator could not resolve the catalog host/);
   assert.match(readFileSync(join(result.out,"catalog-dns.log"),"utf8"),/unknown host/);
   assert.equal(existsSync(join(result.out,"home-activity.txt")),false);
+});
+
+test("product smoke scrolls to the purchase action and preserves the top screenshot", (t) => {
+  const result = run(t,"below-fold");
+  assert.equal(result.status,0,result.stderr);
+  assert.ok(existsSync(join(result.out,"product-top.png")));
+  assert.match(readFileSync(join(result.out,"product-ui.xml"),"utf8"),/Add to cart/);
 });

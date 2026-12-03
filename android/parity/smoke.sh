@@ -45,6 +45,7 @@ capture() {
   local activity=$2
   local name=$3
   local content_pattern=${4:-}
+  local scroll_for_content=${5:-false}
   if [[ "$route" == "/" ]]; then
     adb shell am start -W -n "$launcher"
   else
@@ -60,7 +61,7 @@ capture() {
     sleep 1
   done
   [[ $ready == 1 ]] || { echo "Native route did not open: $route"; return 1; }
-  capture_visible "$route" "$name" "$content_pattern"
+  capture_visible "$route" "$name" "$content_pattern" "$scroll_for_content"
 }
 
 dismiss_quickstep_dialog() {
@@ -116,17 +117,23 @@ capture_visible() {
       timeout 8s adb shell uiautomator dump "$remote" >> "$dump_log" 2>&1 &&
       timeout 8s adb pull "$remote" "$xml.tmp" >> "$dump_log" 2>&1 &&
       grep -q '<hierarchy' "$xml.tmp" &&
-      grep -Fq "package=\"$package\"" "$xml.tmp" &&
-      { [[ -z "$content_pattern" ]] || grep -Eq "$content_pattern" "$xml.tmp"; }; then
-      mv "$xml.tmp" "$xml"
-      adb exec-out screencap -p > "$output/$name.png"
-      return 0
+      grep -Fq "package=\"$package\"" "$xml.tmp"; then
+      if [[ "$name" == product && ! -s "$output/product-top.png" ]] &&
+        { grep -q 'scrollable="true"' "$xml.tmp" || grep -Eq "$content_pattern" "$xml.tmp"; }; then
+        adb exec-out screencap -p > "$output/product-top.png"
+      fi
+      if [[ -z "$content_pattern" ]] || grep -Eq "$content_pattern" "$xml.tmp"; then
+        mv "$xml.tmp" "$xml"
+        adb exec-out screencap -p > "$output/$name.png"
+        return 0
+      fi
     fi
     if [[ "$route" == "/" ]] && dismiss_quickstep_dialog "$xml.tmp"; then
       sleep 1
       continue
     fi
-    if [[ "$scroll_for_content" == true && "$attempt" -lt 8 ]]; then
+    if [[ "$scroll_for_content" == true && "$attempt" -lt 8 ]] &&
+      { [[ "$name" != product ]] || { [[ -s "$xml.tmp" ]] && grep -q 'scrollable="true"' "$xml.tmp"; }; }; then
       # The workstation uses the fixed 1080 x 2340 A56 profile above.
       adb shell input swipe 540 1870 540 870 400
     fi
@@ -148,7 +155,7 @@ fi
 shop_product=$(grep -o -m1 'catalog-product:[a-z0-9][a-z0-9-]*' "$output/shop-ui.xml" | sed -n '1s/^catalog-product://p')
 [[ -n "$shop_product" ]] || { echo "No product handle in native Shop" >&2; exit 1; }
 printf '%s\n' "$shop_product" > "$output/product-handle.txt"
-capture "/product/$shop_product" AndroidProductActivity product 'Add to cart|أضف إلى السلة|Sold out|نفد المخزون'
+capture "/product/$shop_product" AndroidProductActivity product 'Add to cart|أضف إلى السلة|Sold out|نفد المخزون' true
 if grep -Eq 'text="Default Title"|text="عنوان افتراضي"' "$output/product-ui.xml"; then
   echo "The product detail exposed a placeholder variant option." >&2
   exit 1
