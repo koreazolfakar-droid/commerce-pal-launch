@@ -1,12 +1,14 @@
 import { readFileSync, writeFileSync } from "node:fs";
 
 const css = readFileSync("src/styles.css", "utf8");
+const darkOverride = readFileSync("src/dark-black.css", "utf8");
 const destination = "android/app/src/main/kotlin/store/spacecallapp/app/StorefrontColors.kt";
 const mapping = {
   Background: "background", Surface: "card", SurfaceVariant: "surface", Text: "foreground",
   Muted: "muted-foreground", Primary: "primary", OnPrimary: "primary-foreground",
   Border: "border", ImageStage: "image-stage", Accent: "accent", Hero: "hero",
   Error: "destructive", OnError: "destructive-foreground",
+  Success: "success", OnSuccess: "success-foreground",
 };
 const toHex = (l, c, h) => {
   const a = c * Math.cos(h * Math.PI / 180);
@@ -22,13 +24,15 @@ const toHex = (l, c, h) => {
   }).join("");
 };
 
-let out = "// Generated from src/styles.css by scripts/generate-android-storefront-colors.mjs.\n";
+let out = "// Generated from the storefront CSS by scripts/generate-android-storefront-colors.mjs.\n";
 out += "package store.spacecallapp.app\n\ninternal object StorefrontColors {\n";
 for (const [prefix, selector] of [["light", ":root"], ["dark", ".dark"]]) {
   const block = css.split(`${selector} {`)[1]?.split("}")[0];
   if (!block) throw new Error(`Missing CSS selector ${selector}`);
   for (const [name, token] of Object.entries(mapping)) {
-    const m = block.match(new RegExp(`--${token}: oklch\\(([0-9.]+) ([0-9.]+) ([0-9.]+)\\)`));
+    const pattern = new RegExp(`--${token}: oklch\\(([0-9.]+) ([0-9.]+) ([0-9.]+)\\)`);
+    const override = selector === ".dark" ? darkOverride.split(".dark {")[1]?.split("}")[0] : null;
+    const m = override?.match(pattern) ?? block.match(pattern);
     if (!m) throw new Error(`Missing or unsupported ${selector} --${token}`);
     out += `    const val ${prefix}${name} = 0xff${toHex(...m.slice(1).map(Number))}L\n`;
   }

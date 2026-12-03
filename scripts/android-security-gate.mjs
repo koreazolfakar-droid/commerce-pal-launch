@@ -46,6 +46,8 @@ const allowedPermissions = new Set([
   "android.permission.INTERNET",
   "android.permission.POST_NOTIFICATIONS",
   "android.permission.REORDER_TASKS",
+  "android.permission.ACCESS_COARSE_LOCATION",
+  "android.permission.ACCESS_FINE_LOCATION",
 ]);
 
 for (const permission of permissions) {
@@ -73,8 +75,6 @@ for (const forbiddenPermission of [
   "android.permission.WRITE_EXTERNAL_STORAGE",
   "android.permission.ACCESS_MEDIA_LOCATION",
   "android.permission.CAMERA",
-  "android.permission.ACCESS_COARSE_LOCATION",
-  "android.permission.ACCESS_FINE_LOCATION",
   "android.permission.ACCESS_BACKGROUND_LOCATION",
   "android.permission.RECORD_AUDIO",
   "android.permission.READ_CONTACTS",

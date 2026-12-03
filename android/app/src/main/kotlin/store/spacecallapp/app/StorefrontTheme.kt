@@ -16,11 +16,11 @@ import androidx.compose.ui.unit.sp
 
 @OptIn(ExperimentalTextApi::class)
 @Composable
-internal fun SpaceCallTheme(arabic: Boolean, dark: Boolean, content: @Composable () -> Unit) {
+internal fun SpaceCallTheme(arabic: Boolean, dark: Boolean, brandColor: String = "", content: @Composable () -> Unit) {
     val typography = remember(arabic) {
         val id = if (arabic) R.font.cairo_storefront else R.font.plus_jakarta_storefront
         val family = FontFamily(listOf(FontWeight.Normal, FontWeight.Medium, FontWeight.SemiBold,
-            FontWeight.Bold, FontWeight.ExtraBold).map { weight ->
+            FontWeight.Bold, FontWeight.ExtraBold, FontWeight.Black).map { weight ->
             Font(id, weight = weight, variationSettings = FontVariation.Settings(FontVariation.weight(weight.weight)))
         })
         val base = Typography()
@@ -36,21 +36,24 @@ internal fun SpaceCallTheme(arabic: Boolean, dark: Boolean, content: @Composable
         )
     }
     val t = StorefrontColors
+    val brand = StorefrontBrand.colors(brandColor, dark)
     val colors = if (dark) darkColorScheme(
-        primary = Color(t.darkPrimary), onPrimary = Color(t.darkOnPrimary),
+        primary = brand?.first ?: Color(t.darkPrimary), onPrimary = brand?.second ?: Color(t.darkOnPrimary),
         background = Color(t.darkBackground), onBackground = Color(t.darkText),
         surface = Color(t.darkSurface), onSurface = Color(t.darkText),
         surfaceVariant = Color(t.darkSurfaceVariant), onSurfaceVariant = Color(t.darkMuted),
         outline = Color(t.darkBorder), outlineVariant = Color(t.darkBorder),
         primaryContainer = Color(t.darkAccent), onPrimaryContainer = Color(t.darkPrimary),
+        tertiary = Color(t.darkSuccess), onTertiary = Color(t.darkOnSuccess),
         error = Color(t.darkError), onError = Color(t.darkOnError),
     ) else lightColorScheme(
-        primary = Color(t.lightPrimary), onPrimary = Color(t.lightOnPrimary),
+        primary = brand?.first ?: Color(t.lightPrimary), onPrimary = brand?.second ?: Color(t.lightOnPrimary),
         background = Color(t.lightBackground), onBackground = Color(t.lightText),
         surface = Color(t.lightSurface), onSurface = Color(t.lightText),
         surfaceVariant = Color(t.lightSurfaceVariant), onSurfaceVariant = Color(t.lightMuted),
         outline = Color(t.lightBorder), outlineVariant = Color(t.lightBorder),
         primaryContainer = Color(t.lightAccent), onPrimaryContainer = Color(t.lightPrimary),
+        tertiary = Color(t.lightSuccess), onTertiary = Color(t.lightOnSuccess),
         error = Color(t.lightError), onError = Color(t.lightOnError),
     )
     MaterialTheme(colorScheme = colors, typography = typography, content = content)

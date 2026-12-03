@@ -39,12 +39,46 @@ public final class SpaceCallLauncherActivity extends LauncherActivity {
             return;
         }
 
+        Uri canonical = getUrlForIntent(incoming);
+        if (openNativeRoute(canonical)) {
+            finish();
+            return;
+        }
         try {
             launchTwa();
         } catch (RuntimeException launchFailure) {
             Log.e(TAG, "Trusted Web Activity launch failed; using safe browser fallback.", launchFailure);
             openSafeBrowserFallback();
         }
+    }
+
+    private boolean openNativeRoute(Uri canonical) {
+        String path = canonical.getEncodedPath();
+        if (path == null || path.isEmpty() || path.equals("/")) {
+            startActivity(new Intent(this, ComposeStoreHomeActivity.class));
+            return true;
+        }
+        Intent nativeIntent;
+        if (path.equals("/cart") || path.equals("/checkout")) {
+            nativeIntent = new Intent(this, AndroidCartActivity.class).putExtra("openCheckout", path.equals("/checkout"));
+        } else if (path.equals("/my-orders")) {
+            nativeIntent = new Intent(this, AndroidOrdersActivity.class);
+        } else if (path.equals("/wishlist")) {
+            nativeIntent = new Intent(this, AndroidWishlistActivity.class);
+        } else if (path.equals("/categories") || path.equals("/brands") || path.equals("/collections")) {
+            nativeIntent = new Intent(this, StoreDirectoryActivity.class).putExtra("directory", path.substring(1));
+        } else if (path.equals("/shop") || path.equals("/search")) {
+            nativeIntent = new Intent(this, NativeStoreActivity.class)
+                    .putExtra("nativeMode", path.substring(1));
+            String query = canonical.getQueryParameter("q");
+            if (query != null) nativeIntent.putExtra("nativeQuery", query.substring(0, Math.min(200, query.length())));
+        } else if (path.startsWith("/product/") && NativeProduct.safeHandle(path.substring(9))) {
+            nativeIntent = new Intent(this, AndroidProductActivity.class).putExtra("productHandle", path.substring(9));
+        } else {
+            return false;
+        }
+        startActivity(nativeIntent);
+        return true;
     }
 
     @Override

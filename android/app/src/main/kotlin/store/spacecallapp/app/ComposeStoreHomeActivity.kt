@@ -35,7 +35,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -85,6 +84,7 @@ class ComposeStoreHomeActivity : ComponentActivity() {
         val initial = preference.getBoolean("arabic",
             resources.configuration.locales[0].language == "ar")
         val cart = NativeCartStore(this)
+        val links = StorefrontScreenLinks(this, preference)
         setContent {
             var cartCount by rememberSaveable { mutableIntStateOf(cart.read().sumOf { it.quantity }) }
             LifecycleResumeEffect(Unit) {
@@ -109,10 +109,14 @@ class ComposeStoreHomeActivity : ComponentActivity() {
                 onDispose { preference.unregisterOnSharedPreferenceChangeListener(listener) }
             }
             CompositionLocalProvider(LocalLayoutDirection provides if (arabic) LayoutDirection.Rtl else LayoutDirection.Ltr) {
-                SpaceCallTheme(arabic = arabic, dark = dark) {
-                    val state by model.state.collectAsStateWithLifecycle()
+                val state by model.state.collectAsStateWithLifecycle()
+                SpaceCallTheme(arabic = arabic, dark = dark, brandColor = state.chrome.brandColor) {
                     StorefrontHome(state, model.repository, arabic, dark, cartCount,
                         openCart = { startActivity(Intent(this, AndroidCartActivity::class.java)) },
+                        openDirectory = links::directory,
+                        openOrders = { startActivity(Intent(this, AndroidOrdersActivity::class.java)) },
+                        openLocation = { startActivity(Intent(this, AndroidAccountActivity::class.java)
+                            .putExtra("showAddresses", true)) },
                         openAccount = { startActivity(Intent(this, AndroidAccountActivity::class.java)) },
                         onTheme = {
                             darkOverride = if (dark) "light" else "dark"
@@ -138,11 +142,10 @@ class ComposeStoreHomeActivity : ComponentActivity() {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun StorefrontHome(state: HomeUiState, repository: HomeRepository, arabic: Boolean, dark: Boolean,
-    cartCount: Int, openCart: () -> Unit, openAccount: () -> Unit, onTheme: () -> Unit, onLocale: () -> Unit, onRefresh: () -> Unit, onBrowse: (String, String, String) -> Unit,
-    onWeb: (String) -> Unit) {
+    cartCount: Int, openCart: () -> Unit, openAccount: () -> Unit, openOrders: () -> Unit, openLocation: () -> Unit, onTheme: () -> Unit, onLocale: () -> Unit, onRefresh: () -> Unit, onBrowse: (String, String, String) -> Unit,
+    onWeb: (String) -> Unit, openDirectory: (Directory) -> Unit) {
     fun l(en: String, ar: String) = if (arabic) ar else en
     var menu by rememberSaveable { mutableStateOf(false) }
-    var directories by rememberSaveable { mutableStateOf(false) }
     val scroll = rememberLazyListState()
     val scope = rememberCoroutineScope()
     val chrome = state.chrome
@@ -152,24 +155,6 @@ internal fun StorefrontHome(state: HomeUiState, repository: HomeRepository, arab
         if (value.mode == "categorySlug") chrome.categories?.firstOrNull { it.slug == value.value }?.let(::category)
         else onBrowse(value.mode, value.value, "")
     }
-    if (directories) {
-        ModalBottomSheet(onDismissRequest = { directories = false }) {
-            val directory by produceState<List<HomeCategory>?>(null, repository) {
-                value = repository.categories() ?: chrome.categories.orEmpty()
-            }
-            Text(l("Categories", "الفئات"), Modifier.padding(horizontal = 20.dp),
-                style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            if (directory == null) {
-                Text(l("Loading categories…", "عم نحمّل الفئات…"), Modifier.padding(20.dp))
-            } else LazyColumn(Modifier.height(360.dp), contentPadding = PaddingValues(horizontal = 12.dp)) {
-                items(directory.orEmpty(), key = { it.id }) { item ->
-                    TextButton(onClick = { directories = false; category(item) }, Modifier.fillMaxWidth()) {
-                        Text(item.title(arabic), Modifier.fillMaxWidth())
-                    }
-                }
-            }
-        }
-    }
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
@@ -178,25 +163,32 @@ internal fun StorefrontHome(state: HomeUiState, repository: HomeRepository, arab
                 onAccount = openAccount, onSearch = { onBrowse("search", "", "") },
                 onLocale = onLocale, onBrowse = { onBrowse("shop", "", "") },
                 onWishlist = { onWeb("/wishlist") }, onCompare = { onWeb("/compare") },
-                onSupport = { onWeb("/help") }, menuOpen = menu, onMenu = { menu = it })
+                onSupport = { onWeb("/help") }, menuOpen = menu, onMenu = { menu = it },
+                onLocation = openLocation, onHome = { scope.launch { scroll.scrollToItem(0) } },
+                onDirectory = openDirectory)
         },
         bottomBar = {
             StoreBottomNav(arabic, cartCount, { scope.launch { scroll.scrollToItem(0) } },
-                { onBrowse("search", "", "") }, openCart, { onWeb("/my-orders") })
+                { onBrowse("search", "", "") }, openCart, openOrders)
         }
     ) { padding ->
         PullToRefreshBox(isRefreshing = state.refreshing, onRefresh = onRefresh,
             modifier = Modifier.padding(padding).fillMaxSize()) {
-            LazyColumn(state = scroll, contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 24.dp),
+            LazyColumn(state = scroll, contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(28.dp)) {
                 for (key in chrome.orderedSections()) {
                     when (key) {
-                        "hero" -> item(key = "hero") { CampaignRail(chrome.campaigns, repository, arabic, ::action) }
+                        "hero" -> item(key = "hero") {
+                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                CampaignRail(chrome.campaigns, repository, arabic, ::action)
+                                HomeBenefits(arabic, dark)
+                            }
+                        }
                         "categories" -> {
                             val managed = chrome.categories
                             val headline = title(key, l("Shop by Category", "تسوّق حسب الفئة"))
                             if (!managed.isNullOrEmpty()) item(key = "categories") {
-                                ManagedCategoryRail(headline, managed, repository, arabic, ::category, { directories = true })
+                                ManagedCategoryRail(headline, managed, repository, arabic, ::category, { openDirectory(Directory.Categories) })
                             } else if (managed == null && state.sections.categories.isNotEmpty()) item(key = "categories") {
                                 ChipRail(headline, state.sections.categories) { onBrowse("category", it, "") }
                             }

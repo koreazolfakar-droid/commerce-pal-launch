@@ -5,6 +5,8 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.REORDER_TASKS" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <!-- Google-only sign-in does not grant the biometric library's separate passkey permissions. -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC" tools:node="remove" />
     <uses-permission android:name="android.permission.USE_FINGERPRINT" tools:node="remove" />
@@ -48,6 +50,11 @@
             android:theme="@style/Theme.SpaceCall.Native" />
 
         <activity
+            android:name=".AndroidOrdersActivity"
+            android:exported="false"
+            android:theme="@style/Theme.SpaceCall.Native" />
+
+        <activity
             android:name=".AndroidCartActivity"
             android:exported="false"
             android:theme="@style/Theme.SpaceCall.Native" />
@@ -59,6 +66,16 @@
 
         <activity
             android:name=".ComposeStoreHomeActivity"
+            android:exported="false"
+            android:theme="@style/Theme.SpaceCall.Native" />
+
+        <activity
+            android:name=".AndroidWishlistActivity"
+            android:exported="false"
+            android:theme="@style/Theme.SpaceCall.Native" />
+
+        <activity
+            android:name=".StoreDirectoryActivity"
             android:exported="false"
             android:theme="@style/Theme.SpaceCall.Native" />
 

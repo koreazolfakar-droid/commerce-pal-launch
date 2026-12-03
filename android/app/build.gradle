@@ -23,6 +23,15 @@ def googleWebClientId = System.getenv("SPACE_CALL_GOOGLE_WEB_CLIENT_ID") ?: ""
 if (!googleWebClientId.isEmpty() && !(googleWebClientId ==~ /[0-9]{6,24}-[A-Za-z0-9_-]{3,100}\.apps\.googleusercontent\.com/)) {
     throw new GradleException("SPACE_CALL_GOOGLE_WEB_CLIENT_ID must be a public Google Web OAuth client ID.")
 }
+// Match the website's optional manual-transfer configuration.
+def whishAccount = (System.getenv("VITE_WHISH_MONEY_ACCOUNT") ?: "").trim()
+def whishAccountName = (System.getenv("VITE_WHISH_MONEY_ACCOUNT_NAME") ?: "Space Call").trim()
+if (whishAccount.size() > 120 || whishAccountName.size() > 120 ||
+        [whishAccount, whishAccountName].any { value -> value.chars().anyMatch { it < 32 || it == 127 } }) {
+    throw new GradleException("Invalid Space Call Whish Money display configuration.")
+}
+def buildConfigString = { value -> groovy.json.JsonOutput.toJson(value) }
+
 android {
     namespace "store.spacecallapp.app"
     compileSdk 36
@@ -33,6 +42,8 @@ android {
         targetSdk 36
         buildConfigField "String", "STOREFRONT_PUBLIC_KEY", '"' + storefrontPublicKey + '"'
         buildConfigField "String", "GOOGLE_WEB_CLIENT_ID", '"' + googleWebClientId + '"'
+        buildConfigField "String", "WHISH_ACCOUNT", buildConfigString(whishAccount)
+        buildConfigField "String", "WHISH_ACCOUNT_NAME", buildConfigString(whishAccountName)
         versionCode 11
         versionName "1.1.6"
     }

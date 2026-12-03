@@ -57,7 +57,7 @@ public final class NativeStoreActivity extends ComponentActivity {
     private int background, surface, text, muted, blue, border;
     private String screen = HOME, previous = HOME, query = "", category = "", detailHandle = "";
     private int photoIndex, catalogGeneration;
-    private String cmsCategory = "", cmsCategoryName = "";
+    private String cmsCategory = "", cmsCategoryName = "", cmsBrand = "", cmsCollection = "";
     private LinearLayout root, body, results;
     private EditText search;
 
@@ -72,6 +72,8 @@ public final class NativeStoreActivity extends ComponentActivity {
             category = state.getString("category", "");
             cmsCategory = state.getString("cmsCategory", "");
             cmsCategoryName = state.getString("cmsCategoryName", "");
+            cmsBrand = state.getString("cmsBrand", "");
+            cmsCollection = state.getString("cmsCollection", "");
             detailHandle = state.getString("detailHandle", "");
         } else {
             String mode = getIntent().getStringExtra("nativeMode");
@@ -79,9 +81,12 @@ public final class NativeStoreActivity extends ComponentActivity {
             if ("shop".equals(mode) || "category".equals(mode)) {
                 screen = SHOP;
                 category = value == null ? "" : value;
-            } else if ("cmsCategory".equals(mode) && NativeCatalog.validCategoryId(value)) {
+            } else if (("cmsCategory".equals(mode) || "cmsBrand".equals(mode) || "cmsCollection".equals(mode))
+                    && NativeCatalog.validCategoryId(value)) {
                 screen = SHOP;
-                cmsCategory = value;
+                if ("cmsCategory".equals(mode)) cmsCategory = value;
+                if ("cmsBrand".equals(mode)) cmsBrand = value;
+                if ("cmsCollection".equals(mode)) cmsCollection = value;
                 String caption = getIntent().getStringExtra("nativeCaption");
                 cmsCategoryName = caption == null ? "" : caption;
             } else if ("search".equals(mode)) {
@@ -118,6 +123,8 @@ public final class NativeStoreActivity extends ComponentActivity {
         output.putString("category", category);
         output.putString("cmsCategory", cmsCategory);
         output.putString("cmsCategoryName", cmsCategoryName);
+        output.putString("cmsBrand", cmsBrand);
+        output.putString("cmsCollection", cmsCollection);
         output.putString("detailHandle", detailHandle);
         super.onSaveInstanceState(output);
     }
@@ -164,10 +171,16 @@ public final class NativeStoreActivity extends ComponentActivity {
         if (reload) fetchPage();
     }
 
+    private boolean scopedCatalog() {
+        return !cmsCategory.isEmpty() || !cmsBrand.isEmpty() || !cmsCollection.isEmpty();
+    }
+
     private boolean clearCmsCategory() {
-        if (cmsCategory.isEmpty()) return false;
+        if (!scopedCatalog()) return false;
         cmsCategory = "";
         cmsCategoryName = "";
+        cmsBrand = "";
+        cmsCollection = "";
         catalogGeneration++;
         products.clear();
         nextOffset = 0;
@@ -221,6 +234,18 @@ public final class NativeStoreActivity extends ComponentActivity {
                 navigate(SHOP);
                 return true;
             });
+            popup.getMenu().add(l("Categories", "التصنيفات")).setOnMenuItemClickListener(item -> {
+                directory("categories");
+                return true;
+            });
+            popup.getMenu().add(l("Brands", "العلامات التجارية")).setOnMenuItemClickListener(item -> {
+                directory("brands");
+                return true;
+            });
+            popup.getMenu().add(l("Collections", "المجموعات")).setOnMenuItemClickListener(item -> {
+                directory("collections");
+                return true;
+            });
             popup.getMenu().add(l("Wishlist", "المفضّلة")).setOnMenuItemClickListener(item -> {
                 web("/wishlist");
                 return true;
@@ -252,7 +277,7 @@ public final class NativeStoreActivity extends ComponentActivity {
         else {
             if (SHOP.equals(screen)) {
                 body.addView(label(cmsCategoryName.isEmpty() ? l("Shop", "المتجر") : cmsCategoryName, 28, text, true));
-                if (!cmsCategory.isEmpty()) body.addView(button(l("All products", "كل المنتجات"), false, () -> {
+                if (scopedCatalog()) body.addView(button(l("All products", "كل المنتجات"), false, () -> {
                     clearCmsCategory();
                     visible = VISIBLE_PAGE;
                     render();
@@ -274,7 +299,7 @@ public final class NativeStoreActivity extends ComponentActivity {
         tab(tabs, R.drawable.ic_store_home, l("Home", "الرئيسية"), HOME.equals(screen), () -> navigate(HOME));
         tab(tabs, R.drawable.ic_store_search, l("Search", "بحث"), SEARCH.equals(screen), () -> navigate(SEARCH));
         tab(tabs, R.drawable.ic_store_bag, l("Cart", "السلّة"), false, () -> startActivity(new Intent(this, AndroidCartActivity.class)));
-        tab(tabs, R.drawable.ic_store_orders, l("My orders", "طلباتي"), false, () -> web("/my-orders"));
+        tab(tabs, R.drawable.ic_store_orders, l("My orders", "طلباتي"), false, () -> startActivity(new Intent(this, AndroidOrdersActivity.class)));
         root.addView(tabs);
     }
 
@@ -443,9 +468,11 @@ public final class NativeStoreActivity extends ComponentActivity {
         int offset = nextOffset;
         int generation = catalogGeneration;
         String requestedCategory = cmsCategory;
+        String requestedBrand = cmsBrand;
+        String requestedCollection = cmsCollection;
         requestWorker.execute(() -> {
             try {
-                NativeCatalog.Page page = catalog.list(offset, requestedCategory);
+                NativeCatalog.Page page = catalog.list(offset, requestedCategory, requestedBrand, requestedCollection);
                 runOnUiThread(() -> {
                     if (isDestroyed() || generation != catalogGeneration) return;
                     for (NativeProduct item : page.items) products.put(item.handle, item);
@@ -568,6 +595,10 @@ public final class NativeStoreActivity extends ComponentActivity {
         } catch (IllegalArgumentException ignored) {
             return price.toPlainString() + " " + currency;
         }
+    }
+
+    private void directory(String name) {
+        startActivity(new Intent(this, StoreDirectoryActivity.class).putExtra("directory", name));
     }
 
     private void web(String path) {

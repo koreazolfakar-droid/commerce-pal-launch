@@ -1,5 +1,6 @@
 package store.spacecallapp.app
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -19,6 +20,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
@@ -38,60 +40,98 @@ import kotlinx.coroutines.launch
 internal fun StoreHeader(brand: String, arabic: Boolean, dark: Boolean, onTheme: () -> Unit,
     onAccount: () -> Unit, onSearch: () -> Unit, onLocale: () -> Unit, onBrowse: () -> Unit,
     onWishlist: () -> Unit, onCompare: () -> Unit, onSupport: () -> Unit,
-    menuOpen: Boolean, onMenu: (Boolean) -> Unit) {
+    menuOpen: Boolean, onMenu: (Boolean) -> Unit, onLocation: () -> Unit,
+    onHome: () -> Unit, onDirectory: (Directory) -> Unit, showSearch: Boolean = true) {
     fun l(en: String, ar: String) = if (arabic) ar else en
     val colors = MaterialTheme.colorScheme
     Column(Modifier.fillMaxWidth().background(colors.background).statusBarsPadding()) {
-        Box(Modifier.fillMaxWidth().height(68.dp).padding(horizontal = 16.dp)) {
+        BoxWithConstraints(Modifier.fillMaxWidth().height(68.dp).padding(horizontal = 14.dp)) {
+            val stackedBrand = maxWidth <= 402.dp
+            val brandModifier = Modifier.align(Alignment.Center).padding(horizontal = 96.dp)
+                .clickable(role = Role.Button, onClick = onHome)
+            val brandLogo: @Composable () -> Unit = {
+                Image(painterResource(R.drawable.storefront_web_logo), null,
+                    Modifier.height(if (stackedBrand) 24.dp else 36.dp).width(if (stackedBrand) 36.dp else 52.dp),
+                    contentScale = ContentScale.Fit)
+            }
+            val brandName: @Composable () -> Unit = {
+                val size = if (stackedBrand) 12.sp else 16.sp
+                Text(brand, fontSize = size, lineHeight = size * 1.5f, fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = size * -.03f, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
             Box(Modifier.align(Alignment.CenterStart)) {
-                IconButton(onClick = { onMenu(true) }) {
+                IconButton(onClick = { onMenu(true) }, modifier = Modifier.size(44.dp)) {
                     Icon(painterResource(R.drawable.ic_store_menu), l("Open menu", "افتح القائمة"),
-                        tint = colors.onBackground, modifier = Modifier.size(22.dp))
+                        tint = colors.onBackground, modifier = Modifier.size(18.dp))
                 }
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { onMenu(false) }) {
-                    listOf(l("Shop", "المتجر") to onBrowse, l("Wishlist", "المفضّلة") to onWishlist,
+                    listOf(l("Shop", "المتجر") to onBrowse,
+                        l("Categories", "التصنيفات") to { onDirectory(Directory.Categories) },
+                        l("Brands", "العلامات التجارية") to { onDirectory(Directory.Brands) },
+                        l("Collections", "المجموعات") to { onDirectory(Directory.Collections) },
+                        l("Wishlist", "المفضّلة") to onWishlist,
                         l("Compare", "قارن المنتجات") to onCompare, l("Help & support", "المساعدة والدعم") to onSupport,
                         l("العربية", "English") to onLocale).forEach { (label, action) ->
                         DropdownMenuItem(text = { Text(label) }, onClick = { onMenu(false); action() })
                     }
                 }
             }
-            Row(Modifier.align(Alignment.Center).padding(horizontal = 92.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Image(painterResource(R.drawable.storefront_web_logo), null, Modifier.height(36.dp).width(44.dp),
-                    contentScale = ContentScale.Fit)
-                Text(brand, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-.54).sp,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (stackedBrand) {
+                Column(brandModifier, verticalArrangement = Arrangement.spacedBy(2.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally) {
+                    brandLogo()
+                    brandName()
+                }
+            } else {
+                Row(brandModifier, horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    brandLogo()
+                    brandName()
+                }
             }
-            Row(Modifier.align(Alignment.CenterEnd)) {
+            Row(Modifier.align(Alignment.CenterEnd), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 IconButton(onClick = onTheme, modifier = Modifier.size(44.dp)) {
                     Icon(painterResource(if (dark) R.drawable.ic_store_sun else R.drawable.ic_store_moon),
                         if (dark) l("Light mode", "الوضع الفاتح") else l("Dark mode", "الوضع الداكن"),
-                        tint = colors.onBackground, modifier = Modifier.size(22.dp))
+                        tint = colors.onBackground, modifier = Modifier.size(18.dp))
                 }
                 IconButton(onClick = onAccount, modifier = Modifier.size(44.dp)) {
                     Icon(painterResource(R.drawable.ic_store_user), l("Account", "الحساب"),
-                        tint = colors.onBackground, modifier = Modifier.size(22.dp))
+                        tint = colors.onBackground, modifier = Modifier.size(18.dp))
                 }
             }
         }
         HorizontalDivider(color = colors.outline.copy(alpha = .6f))
-        Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 12.dp)
-            .height(44.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp))
-            .background(colors.surface).border(1.dp, colors.outline, RoundedCornerShape(12.dp))
-            .clickable(role = Role.Button, onClick = onSearch).padding(horizontal = 14.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Icon(painterResource(R.drawable.ic_store_search), null, Modifier.size(17.dp), tint = colors.onSurfaceVariant)
-            Text(l("Search products…", "ابحث عن المنتجات…"), color = colors.onSurfaceVariant,
-                fontSize = 12.5.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (showSearch) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp).padding(top = 6.dp, bottom = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(Modifier.fillMaxWidth().height(36.dp).clickable(role = Role.Button, onClick = onLocation)
+                    .padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Icon(painterResource(R.drawable.ic_store_pin), null, Modifier.size(16.dp), tint = colors.primary)
+                    Text(l("Choose delivery location", "اختر موقع التوصيل"), Modifier.weight(1f),
+                        fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Icon(painterResource(R.drawable.ic_store_chevron), null, Modifier.size(14.dp), tint = colors.onSurfaceVariant)
+                }
+                val searchShape = RoundedCornerShape(12.dp)
+                Row(Modifier.height(44.dp).fillMaxWidth().clip(searchShape)
+                    .background(colors.surfaceVariant).border(1.dp, colors.outline, searchShape)
+                    .clickable(role = Role.Button, onClick = onSearch).padding(horizontal = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Icon(painterResource(R.drawable.ic_store_search), null, Modifier.size(17.dp), tint = colors.onSurfaceVariant)
+                    Text(l("Search phones, tablets, audio, accessories…", "ابحث عن الهواتف والأجهزة اللوحية والصوتيات والإكسسوارات…"),
+                        color = colors.onSurfaceVariant, fontSize = 12.5.sp, fontWeight = FontWeight.Medium,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            HorizontalDivider(color = colors.outline.copy(alpha = .68f))
         }
-        HorizontalDivider(color = colors.outline.copy(alpha = .6f))
     }
 }
 
 @Composable
 internal fun StoreBottomNav(ar: Boolean, cartCount: Int, onHome: () -> Unit, onSearch: () -> Unit,
-    onCart: () -> Unit, onOrders: () -> Unit) {
+    onCart: () -> Unit, onOrders: () -> Unit, selectedTab: Int? = 0) {
     fun name(en: String, arabic: String) = if (ar) arabic else en
     val scheme = MaterialTheme.colorScheme
     val items = listOf(Triple(R.drawable.ic_store_home, name("Home", "الرئيسية"), onHome),
@@ -100,15 +140,17 @@ internal fun StoreBottomNav(ar: Boolean, cartCount: Int, onHome: () -> Unit, onS
         Triple(R.drawable.ic_store_orders, name("My orders", "طلباتي"), onOrders))
     Column(Modifier.fillMaxWidth().background(scheme.background).navigationBarsPadding()) {
         HorizontalDivider(color = scheme.outline.copy(alpha = .65f))
-        Row(Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 4.dp)) {
+        Row(Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 10.dp)) {
             items.forEachIndexed { i, (icon, title, action) ->
-                val active = i == 0
+                val active = i == selectedTab
                 val ink = if (active) scheme.primary else scheme.onSurfaceVariant
                 Column(Modifier.weight(1f).fillMaxHeight().selectable(active, role = Role.Tab, onClick = action),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)) {
-                    Box(Modifier.size(40.dp, 32.dp).clip(RoundedCornerShape(12.dp))
-                        .background(if (active) scheme.primary.copy(alpha = .12f) else Color.Transparent),
+                    val iconShape = RoundedCornerShape(12.dp)
+                    val activeStyle = if (active) Modifier.background(scheme.primary.copy(alpha = .10f))
+                        .border(1.dp, scheme.primary.copy(alpha = .25f), iconShape) else Modifier
+                    Box(Modifier.size(if (active) 50.dp else 40.dp, 32.dp).clip(iconShape).then(activeStyle),
                         contentAlignment = Alignment.Center) {
                         Icon(painterResource(icon), null, Modifier.size(22.dp), tint = ink)
                         if (icon == R.drawable.ic_store_bag && cartCount > 0) {
@@ -119,6 +161,7 @@ internal fun StoreBottomNav(ar: Boolean, cartCount: Int, onHome: () -> Unit, onS
                         }
                     }
                     Text(title, style = MaterialTheme.typography.labelSmall, color = ink,
+                        fontSize = 10.56.sp, lineHeight = 11.sp, fontWeight = FontWeight.SemiBold,
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
@@ -131,11 +174,8 @@ internal fun CampaignRail(banners: List<HomeCampaign>, repository: HomeRepositor
     onAction: (HomeAction) -> Unit) {
     val radius = RoundedCornerShape(18.dp)
     if (banners.isEmpty()) {
-        BoxWithConstraints(Modifier.fillMaxWidth()) {
-            ShopPhoto(NativeCatalog.HERO, repository, Modifier.fillMaxWidth()
-                .height((maxWidth * .62f).coerceIn(240.dp, 320.dp)).clip(radius),
-                crop = true, shape = radius)
-        }
+        ShopPhoto(NativeCatalog.HERO, repository, Modifier.fillMaxWidth().aspectRatio(16f / 9f),
+            crop = true, shape = radius)
         return
     }
     val pager = rememberPagerState { banners.size }
@@ -206,8 +246,13 @@ internal fun ManagedCategoryRail(title: String, categories: List<HomeCategory>, 
     ar: Boolean, onCategory: (HomeCategory) -> Unit, onAll: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            TextButton(onClick = onAll) { Text(if (ar) "عرض الكل" else "View all", fontSize = 12.sp) }
+            Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge,
+                fontSize = 18.sp, fontWeight = FontWeight.Bold, letterSpacing = (-.36).sp)
+            TextButton(onClick = onAll, contentPadding = PaddingValues(horizontal = 12.dp)) {
+                Text(if (ar) "عرض الكل" else "View all", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.width(6.dp))
+                Icon(painterResource(R.drawable.ic_store_arrow), null, Modifier.size(14.dp))
+            }
         }
         LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             items(categories, key = { it.id }) { category ->
@@ -215,7 +260,7 @@ internal fun ManagedCategoryRail(title: String, categories: List<HomeCategory>, 
                 val label = category.title(ar)
                 Column(Modifier.width(94.dp).clickable(role = Role.Button) { onCategory(category) },
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    val frame = Modifier.size(84.dp).clip(shape)
+                    val frame = Modifier.size(84.dp).shadow(1.dp, shape).clip(shape)
                         .background(MaterialTheme.colorScheme.surface)
                         .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = .65f), shape)
                     if (category.image.isNotBlank()) ShopPhoto(category.image, repository, frame.padding(4.dp), shape = shape)
@@ -225,6 +270,50 @@ internal fun ManagedCategoryRail(title: String, categories: List<HomeCategory>, 
                     Text(label, Modifier.heightIn(min = 34.dp), textAlign = TextAlign.Center,
                         style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold,
                         letterSpacing = (-.115).sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
+    }
+}
+
+private data class HomeBenefit(val icon: Int, val title: String, val detail: String, val light: Long, val dark: Long)
+
+@Composable
+internal fun HomeBenefits(ar: Boolean, dark: Boolean) {
+    fun l(en: String, arabic: String) = if (ar) arabic else en
+    val benefits = listOf(
+        HomeBenefit(R.drawable.ic_store_bike, l("Fast delivery", "توصيل سريع"),
+            l("Across Lebanon", "إلى مختلف المناطق اللبنانية"), 0xff2563eb, 0xff38bdf8),
+        HomeBenefit(R.drawable.ic_store_warranty, l("Official warranty", "ضمان رسمي"),
+            l("Authentic, sourced products", "منتجات أصلية معتمدة"), 0xff7c3aed, 0xffa78bfa),
+        HomeBenefit(R.drawable.ic_store_returns, l("Easy returns", "إرجاع سهل"),
+            l("Per our published policy", "وفق سياستنا المعلنة"), 0xff0e7490, 0xff22d3ee),
+        HomeBenefit(R.drawable.ic_store_payment, l("Secure payment", "دفع آمن"),
+            l("Protected direct checkout", "إتمام دفع مباشر ومحمي"), 0xff047857, 0xff34d399),
+    )
+    val colors = MaterialTheme.colorScheme
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val cardWidth = (maxWidth - 8.dp) / 2
+        LazyRow(contentPadding = PaddingValues(vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(benefits, key = { it.icon }) { benefit ->
+                val ink = Color(if (dark) benefit.dark else benefit.light)
+                val iconShape = RoundedCornerShape(11.dp)
+                Surface(Modifier.width(cardWidth).height(66.dp), shape = RoundedCornerShape(20.dp),
+                    color = colors.surface, shadowElevation = 1.dp,
+                    border = BorderStroke(1.dp, colors.outline.copy(alpha = .65f))) {
+                    Row(Modifier.padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(34.dp).clip(iconShape).background(ink.copy(alpha = .1f))
+                            .border(1.dp, ink.copy(alpha = .2f), iconShape), contentAlignment = Alignment.Center) {
+                            Icon(painterResource(benefit.icon), null, Modifier.size(17.dp), tint = ink)
+                        }
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(benefit.title, fontSize = 12.sp, lineHeight = 15.sp, fontWeight = FontWeight.ExtraBold,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(benefit.detail, fontSize = 10.sp, lineHeight = 12.5.sp, color = colors.onSurfaceVariant,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
                 }
             }
         }

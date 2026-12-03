@@ -60,11 +60,26 @@ final class NativeCatalog {
         return new JSONArray(new String(data, StandardCharsets.UTF_8));
     }
 
+    JSONArray collections() throws Exception {
+        Uri url = Uri.parse(ORIGIN + "/rest/v1/store_collections").buildUpon()
+                .appendQueryParameter("select", "id,handle,title,title_ar,image_url,sort_order")
+                .appendQueryParameter("is_active", "eq.true")
+                .appendQueryParameter("order", "sort_order.asc,title.asc").build();
+        return new JSONArray(new String(fetch(url.toString(), "application/json", PUBLISHABLE_KEY, 300_000),
+                StandardCharsets.UTF_8));
+    }
+
     Page list(int offset) throws Exception { return list(offset, ""); }
 
     Page list(int offset, String categoryId) throws Exception {
+        return list(offset, categoryId, "", "");
+    }
+
+    Page list(int offset, String categoryId, String brandId, String collectionId) throws Exception {
+        String fields = FIELDS;
+        if (!collectionId.isEmpty()) fields += ",membership:store_collection_products!inner(collection_id)";
         Uri.Builder url = Uri.parse(ORIGIN + "/rest/v1/store_products").buildUpon()
-                .appendQueryParameter("select", FIELDS)
+                .appendQueryParameter("select", fields)
                 .appendQueryParameter("status", "eq.active")
                 .appendQueryParameter("variants.is_active", "eq.true")
                 .appendQueryParameter("images.order", "is_primary.desc,sort_order.asc")
@@ -74,6 +89,14 @@ final class NativeCatalog {
         if (categoryId != null && !categoryId.isEmpty()) {
             if (!validCategoryId(categoryId)) throw new IOException("Invalid category");
             url.appendQueryParameter("category_id", "eq." + categoryId);
+        }
+        if (!brandId.isEmpty()) {
+            if (!validCategoryId(brandId)) throw new IOException("Invalid brand");
+            url.appendQueryParameter("brand_id", "eq." + brandId);
+        }
+        if (!collectionId.isEmpty()) {
+            if (!validCategoryId(collectionId)) throw new IOException("Invalid collection");
+            url.appendQueryParameter("membership.collection_id", "eq." + collectionId);
         }
         byte[] data = fetch(url.build().toString(), "application/json", PUBLISHABLE_KEY, 3_000_000);
         JSONArray rows = new JSONArray(new String(data, StandardCharsets.UTF_8));

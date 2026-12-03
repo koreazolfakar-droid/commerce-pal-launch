@@ -1,10 +1,14 @@
 package store.spacecallapp.app
 
 import android.os.Bundle
+import android.content.Intent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -17,6 +21,7 @@ import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
+import androidx.credentials.exceptions.NoCredentialException
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
@@ -43,6 +48,7 @@ class AndroidAccountActivity : ComponentActivity() {
             val scope = rememberCoroutineScope()
             val session by AppCustomerSession.state.collectAsStateWithLifecycle()
             val account = session?.takeIf { it.accessToken() != null }
+            var showAddresses by rememberSaveable { mutableStateOf(intent.getBooleanExtra("showAddresses", false)) }
             var busy by remember { mutableStateOf(false) }
             var message by remember { mutableStateOf("") }
             LaunchedEffect(session) {
@@ -53,11 +59,14 @@ class AndroidAccountActivity : ComponentActivity() {
             CompositionLocalProvider(LocalLayoutDirection provides if (ar) LayoutDirection.Rtl else LayoutDirection.Ltr) {
                 SpaceCallTheme(ar, dark) {
                     Scaffold(containerColor = MaterialTheme.colorScheme.background, topBar = {
-                        TopAppBar(title = { Text(l("Your account", "حسابك")) }, navigationIcon = {
-                            TextButton(onClick = { finish() }) { Text(l("Back", "رجوع")) }
+                        TopAppBar(title = { Text(if (showAddresses && account != null) l("Saved addresses", "العناوين المحفوظة")
+                            else l("Your account", "حسابك")) }, navigationIcon = {
+                            TextButton(onClick = {
+                                if (showAddresses && !intent.getBooleanExtra("showAddresses", false)) showAddresses = false else finish()
+                            }) { Text(l("Back", "رجوع")) }
                         })
                     }) { insets ->
-                        Column(Modifier.padding(insets).fillMaxWidth().padding(16.dp),
+                        Column(Modifier.padding(insets).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
                             verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             if (account == null) {
                                 Text(l("Sign in to Space Call", "سجّل دخولك إلى Space Call"),
@@ -85,6 +94,8 @@ class AndroidAccountActivity : ComponentActivity() {
                                         } catch (e: CancellationException) { throw e }
                                         catch (_: GetCredentialCancellationException) {
                                             message = l("Sign-in cancelled.", "تم إلغاء تسجيل الدخول.")
+                                        } catch (_: NoCredentialException) {
+                                            message = l("No Google account is available on this device.", "لا يوجد حساب Google متاح على هذا الجهاز.")
                                         } catch (_: Exception) {
                                             message = l("Sign-in could not be completed. Try again.", "ما قدرنا نسجّل الدخول. جرّب من جديد.")
                                         } finally { busy = false }
@@ -92,11 +103,17 @@ class AndroidAccountActivity : ComponentActivity() {
                                 }) { Text(l("Continue with Google", "المتابعة عبر Google")) }
                                 if (!enabled) Text(l("Google sign-in has not been configured for this build.",
                                     "تسجيل الدخول عبر Google مش مهيّأ لهالنسخة."))
+                            } else if (showAddresses) {
+                                key(account.customerId) { SavedAddresses(account, ar) }
                             } else {
                                 Text(l("Signed in", "تم تسجيل الدخول"), style = MaterialTheme.typography.headlineSmall)
                                 if (account.displayEmail.isNotBlank()) Text(account.displayEmail)
-                                Text(l("In this preview, signing in again is required after the app process closes.",
-                                    "بهالنسخة التجريبية، لازم تسجّل دخول من جديد بعد إغلاق التطبيق بالكامل."))
+                                OutlinedButton(onClick = { showAddresses = true }) {
+                                    Text(l("Saved addresses", "العناوين المحفوظة"))
+                                }
+                                OutlinedButton(onClick = {
+                                    startActivity(Intent(this@AndroidAccountActivity, AndroidOrdersActivity::class.java))
+                                }) { Text(l("My orders", "طلباتي")) }
                                 OutlinedButton(enabled = !busy, onClick = {
                                     if (busy) return@OutlinedButton
                                     busy = true
@@ -118,6 +135,38 @@ class AndroidAccountActivity : ComponentActivity() {
                             if (message.isNotBlank()) Text(message)
                         }
                     }
+                }
+            }
+        }
+    }
+}
+
+
+@Composable
+private fun SavedAddresses(account: CustomerAppSession, ar: Boolean) {
+    fun l(en: String, arabic: String) = if (ar) arabic else en
+    var refresh by remember { mutableIntStateOf(0) }
+    val addresses by produceState<Result<List<CheckoutAddress>>?>(null, account, refresh) {
+        value = null
+        value = try { Result.success(withContext(Dispatchers.IO) { CheckoutAddress.load(account) }) }
+        catch (e: CancellationException) { throw e }
+        catch (e: Exception) {
+            if ((e as? StoreApiError)?.code == "invalid_session") AppCustomerSession.invalidate(account)
+            Result.failure(e)
+        }
+    }
+    when {
+        addresses == null -> CircularProgressIndicator(Modifier.size(24.dp))
+        addresses?.isFailure == true -> {
+            Text(l("Could not load your saved addresses.", "تعذّر تحميل العناوين المحفوظة."))
+            TextButton(onClick = { refresh++ }) { Text(l("Try again", "أعد المحاولة")) }
+        }
+        addresses?.getOrNull().isNullOrEmpty() -> Text(l("You have no saved addresses.", "لا توجد عناوين محفوظة."))
+        else -> addresses?.getOrNull()?.forEach { address ->
+            OutlinedCard(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(address.title, style = MaterialTheme.typography.titleLarge)
+                    Text(address.detail, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }

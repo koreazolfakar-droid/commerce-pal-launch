@@ -4,10 +4,7 @@ import android.os.SystemClock
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import org.json.JSONObject
-import java.io.ByteArrayOutputStream
 import java.io.IOException
-import java.net.URL
-import javax.net.ssl.HttpsURLConnection
 
 internal class CustomerAppSession(
     val customerId: String,
@@ -25,6 +22,7 @@ internal object AppCustomerSession {
     val state = mutable.asStateFlow()
     fun accept(session: CustomerAppSession) { if (session.accessToken() != null) mutable.value = session }
     fun clear(): CustomerAppSession? = mutable.getAndSetNull()
+    fun invalidate(session: CustomerAppSession) { mutable.compareAndSet(session, null) }
     fun expire(session: CustomerAppSession) {
         if (session.remaining() == 0L) mutable.compareAndSet(session, null)
     }
@@ -65,46 +63,8 @@ internal class AndroidCustomerAuth {
     }
 
     private fun request(path: String, method: String, body: JSONObject? = null, bearer: String? = null): JSONObject {
-        val url = URL("https://" + NativeCatalog.HOST + "/auth/v1" + path)
-        val connection = url.openConnection() as HttpsURLConnection
-        connection.requestMethod = method
-        connection.instanceFollowRedirects = false
-        connection.useCaches = false
-        connection.connectTimeout = 8_000
-        connection.readTimeout = 10_000
-        connection.setRequestProperty("apikey", BuildConfig.STOREFRONT_PUBLIC_KEY)
-        connection.setRequestProperty("Accept", "application/json")
-        connection.setRequestProperty("Cache-Control", "no-store")
-        if (bearer != null) {
-            if (!AndroidAuthPolicy.validBearer(bearer)) throw rejected()
-            connection.setRequestProperty("Authorization", "Bearer " + bearer)
-        }
-        try {
-            if (body != null) {
-                val bytes = body.toString().toByteArray(Charsets.UTF_8)
-                if (bytes.size > 18_000) throw rejected()
-                connection.doOutput = true
-                connection.setFixedLengthStreamingMode(bytes.size)
-                connection.setRequestProperty("Content-Type", "application/json")
-                connection.outputStream.use { it.write(bytes) }
-            }
-            val status = connection.responseCode
-            if (status !in 200..299) throw rejected()
-            if (status == 204 || path.startsWith("/logout")) return JSONObject()
-            connection.inputStream.use { input ->
-                val output = ByteArrayOutputStream()
-                val buffer = ByteArray(4096)
-                while (true) {
-                    val count = input.read(buffer)
-                    if (count < 0) break
-                    if (output.size() + count > 128_000) throw rejected()
-                    output.write(buffer, 0, count)
-                }
-                return JSONObject(output.toString("UTF-8"))
-            }
-        } finally {
-            connection.disconnect()
-        }
+        val response = CustomerStoreApi.request("/auth/v1$path", method, body, bearer)
+        return if (path.startsWith("/logout")) JSONObject() else JSONObject(response)
     }
 
     private fun rejected() = IOException("Customer authentication was not confirmed")

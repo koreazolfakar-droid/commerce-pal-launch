@@ -55,7 +55,7 @@ internal data class HomeSection(val visible: Boolean, val order: Int, val en: St
 internal data class HomeChrome(val campaigns: List<HomeCampaign> = emptyList(),
     val categories: List<HomeCategory>? = null,
     val sections: Map<String, HomeSection> = emptyMap(),
-    val storeName: String = "Space Call") {
+    val storeName: String = "Space Call", val brandColor: String = "") {
     fun orderedSections(): List<String> = defaults.entries.filter { sections[it.key]?.visible != false }
         .sortedWith(compareBy<Map.Entry<String, Int>> { sections[it.key]?.order ?: it.value })
         .map { it.key }
@@ -104,7 +104,8 @@ internal data class HomeChrome(val campaigns: List<HomeCampaign> = emptyList(),
             }?.distinctBy { it.id }
 
             val title = snapshot?.optJSONObject("settings").text("site_name")
-            return HomeChrome(banners, managed, sections, title.take(56).ifBlank { "Space Call" })
+            return HomeChrome(banners, managed, sections, title.take(56).ifBlank { "Space Call" },
+                snapshot?.optJSONObject("settings").text("brand_color"))
         }
 
         private fun JSONArray?.objects(): List<JSONObject> =
