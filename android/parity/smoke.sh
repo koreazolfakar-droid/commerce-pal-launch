@@ -17,6 +17,29 @@ adb shell settings put system font_scale 1
 adb shell wm dismiss-keyguard
 adb logcat -c
 
+
+wait_for_catalog_dns() {
+  # Android needs a working device resolver, not merely a booted activity.
+  # Keep the probe tied to the same fixed HTTPS catalog host as the APK.
+  local project host probe attempt
+  project=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+  host=$(sed -nE 's/^[[:space:]]*static final String HOST = "([a-zA-Z0-9.-]+)";$/\1/p' \
+    "$project/app/src/main/java/store/spacecallapp/app/NativeCatalog.java")
+  [[ "$host" =~ ^[a-zA-Z0-9.-]+$ ]] || { echo "Could not read Android catalog host." >&2; return 1; }
+  for attempt in {1..8}; do
+    probe=$(timeout 6s adb shell ping -c 1 -W 1 "$host" 2>&1 || true)
+    printf 'Attempt %s (device DNS)\n%s\n' "$attempt" "$probe" >> "$output/catalog-dns.log"
+    # Toybox prints the resolved address before sending ICMP. A missing
+    # echo reply does not mean DNS failed and must not gate the test.
+    if [[ "$probe" == "PING $host ("* || "$probe" == *$'\n'"PING $host ("* ]]; then return 0; fi
+    if [[ "$attempt" -lt 8 ]]; then sleep 2; fi
+  done
+  adb shell dumpsys connectivity > "$output/catalog-connectivity.txt" || true
+  echo "Emulator could not resolve the catalog host (see catalog-dns.log)." >&2
+  return 1
+}
+wait_for_catalog_dns
+
 capture() {
   local route=$1
   local activity=$2

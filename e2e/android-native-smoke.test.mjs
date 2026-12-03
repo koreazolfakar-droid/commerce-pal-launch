@@ -8,6 +8,14 @@ import { test } from "node:test";
 const fakeAdb = String.raw`#!/usr/bin/env bash
 set -eu
 case "$*" in
+  "shell ping -c 1 -W 1 "*)
+    echo probe >> "$STATE/dns-probes"
+    if [[ "$SCENARIO" == no-dns ]] || { [[ "$SCENARIO" == slow-dns ]] && [[ "$(wc -l < "$STATE/dns-probes")" -lt 3 ]]; }; then
+      echo "ping: unknown host" >&2; exit 2
+    fi
+    echo "PING rtwyankpxtffqqrasyzw.supabase.co (192.0.2.1) 56(84) bytes of data."
+    exit 1 # DNS succeeded; ICMP was filtered.
+    ;;
   "shell am start "*)
     case "$*" in
       */shop*) echo NativeStoreActivity > "$STATE/activity"; echo "catalog-product:sample-product" > "$STATE/label" ;;
@@ -138,4 +146,20 @@ test("the emulator launcher ANR is recoverable but an app ANR still fails", (t) 
   const app = run(t,"app-anr");
   assert.notEqual(app.status,0);
   assert.equal(existsSync(join(app.out,"quickstep-system-anr.xml")),false);
+});
+
+test("the emulator waits for its own DNS before launching Storefront; ICMP is not required", (t) => {
+  const result = run(t,"slow-dns");
+  assert.equal(result.status,0,result.stderr);
+  const probe = readFileSync(join(result.out,"catalog-dns.log"),"utf8");
+  assert.match(probe, /unknown host[\s\S]*Attempt 3[\s\S]*PING/);
+  assert.ok(existsSync(join(result.out,"product.png")));
+});
+
+test("a persistent device DNS outage is a failed check, not a UI or catalog pass", (t) => {
+  const result = run(t,"no-dns");
+  assert.notEqual(result.status,0);
+  assert.match(result.stderr,/Emulator could not resolve the catalog host/);
+  assert.match(readFileSync(join(result.out,"catalog-dns.log"),"utf8"),/unknown host/);
+  assert.equal(existsSync(join(result.out,"home-activity.txt")),false);
 });
