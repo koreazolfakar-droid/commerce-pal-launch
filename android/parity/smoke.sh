@@ -273,7 +273,40 @@ capture_native_destination NativeStoreActivity shop-filters-cleared 'catalog-pro
 grep -Eq 'text="(Filters|الفلاتر)"' "$output/shop-filters-cleared-ui.xml" || {
   echo "Native shop did not clear the stock filter." >&2; exit 1;
 }
-tap_owned_node "$output/shop-filters-cleared-ui.xml" 'Sort: Featured' 'ترتيب: مميزة'
+verify_grid_columns() {
+  local xml=$1 expected=$2
+  python3 - "$xml" "$expected" "$package" <<'PYCODE'
+import re, sys, xml.etree.ElementTree as ET
+xml, expected, package = sys.argv[1:]
+expected = int(expected)
+labels = {2: ("2-column view", "عرض عمودين"), 3: ("3-column view", "عرض 3 أعمدة")}
+rows = {}
+selected = False
+for node in ET.parse(xml).iter("node"):
+    if node.get("package") != package:
+        continue
+    desc = node.get("content-desc", "")
+    if desc in labels[expected] and node.get("selected") == "true":
+        selected = True
+    if "catalog-product:" not in desc:
+        continue
+    box = re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", node.get("bounds", ""))
+    if box:
+        l, t, r, b = map(int, box.groups())
+        if r > l and b > t:
+            rows.setdefault(t, set()).add((l, r))
+if not selected or not rows or len(rows[min(rows)]) != expected:
+    sys.exit(f"Expected visible {expected}-column Shop row and selected control; got {rows}")
+PYCODE
+}
+verify_grid_columns "$output/shop-filters-cleared-ui.xml" 2
+tap_owned_node "$output/shop-filters-cleared-ui.xml" '3-column view' 'عرض 3 أعمدة'
+capture_native_destination NativeStoreActivity shop-three-columns 'content-desc="(3-column view|عرض 3 أعمدة)"[^>]*selected="true"'
+verify_grid_columns "$output/shop-three-columns-ui.xml" 3
+tap_owned_node "$output/shop-three-columns-ui.xml" '2-column view' 'عرض عمودين'
+capture_native_destination NativeStoreActivity shop-two-columns 'content-desc="(2-column view|عرض عمودين)"[^>]*selected="true"'
+verify_grid_columns "$output/shop-two-columns-ui.xml" 2
+tap_owned_node "$output/shop-two-columns-ui.xml" 'Sort: Featured' 'ترتيب: مميزة'
 capture_visible /shop-sort-menu shop-sort-menu 'text="(Newest|الأحدث)"'
 tap_owned_node "$output/shop-sort-menu-ui.xml" 'Newest' 'الأحدث'
 capture_native_destination NativeStoreActivity shop-newest 'catalog-product:[a-z0-9][a-z0-9-]*'

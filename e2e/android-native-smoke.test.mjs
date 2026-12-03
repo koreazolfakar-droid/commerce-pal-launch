@@ -41,6 +41,8 @@ case "$*" in
     if [[ "$SCENARIO" == campaign-opens-browser ]]; then echo BrowserActivity > "$STATE/activity"
     else echo NativeStoreActivity > "$STATE/activity"; fi
     echo "catalog-product:sample-product" > "$STATE/label" ;;
+  "shell input tap 720 780") touch "$STATE/shop-three-columns" ;;
+  "shell input tap 1000 780") rm -f "$STATE/shop-three-columns" ;;
   "shell input tap 1015 45")
     echo AndroidAccountActivity > "$STATE/activity"
     touch "$STATE/from-home"
@@ -210,6 +212,18 @@ case "$*" in
         shared+='<node package="store.spacecallapp.app.debug" text="Apply filters" clickable="true" bounds="[800,1410][900,1490]"/><node package="store.spacecallapp.app.debug" text="Clear all" clickable="true" bounds="[220,1410][330,1490]"/>'
       else
         shared+="<node package=\"store.spacecallapp.app.debug\" text=\"$filter\" clickable=\"true\" bounds=\"[190,755][270,805]\"/>"
+      fi
+      if [[ ! -f "$STATE/shop-filter-dialog" && ! -f "$STATE/shop-sort-popup" ]]; then
+        two=true; three=false; cols=2
+        if [[ -f "$STATE/shop-three-columns" ]]; then two=false; three=true; cols=3; fi
+        shared+="<node package=\"store.spacecallapp.app.debug\" content-desc=\"3-column view\" selected=\"$three\" clickable=\"true\" bounds=\"[680,755][760,805]\"/><node package=\"store.spacecallapp.app.debug\" content-desc=\"2-column view\" selected=\"$two\" clickable=\"true\" bounds=\"[960,755][1040,805]\"/>"
+        if [[ "$SCENARIO" != no-products && ! -f "$STATE/shop-price" && ! -f "$STATE/shop-stock-live" && ! -f "$STATE/shop-sale-live" && ! -f "$STATE/shop-discount" ]]; then
+          if [[ "$SCENARIO" == wrong-grid-geometry && "$cols" == 3 ]]; then cols=2; fi
+          for ((i=0;i<cols;i++)); do
+            x=$((30+i*1000/cols)); end=$((x+1000/cols-12))
+            shared+="<node package=\"store.spacecallapp.app.debug\" content-desc=\"Test, In stock, catalog-product:fixture-$i\" bounds=\"[$x,905][$end,1290]\"/>"
+          done
+        fi
       fi
       if [[ -f "$STATE/shop-sort-popup" ]]; then
         shared+='<node package="store.spacecallapp.app.debug" text="Featured" clickable="true" bounds="[860,825][940,875]"/><node package="store.spacecallapp.app.debug" text="Newest" clickable="true" bounds="[860,890][940,930]"/><node package="store.spacecallapp.app.debug" text="Price: low to high" clickable="true" bounds="[860,940][940,980]"/><node package="store.spacecallapp.app.debug" text="Price: high to low" clickable="true" bounds="[860,990][940,1030]"/><node package="store.spacecallapp.app.debug" text="Biggest discount" clickable="true" bounds="[860,1040][940,1080]"/>'
@@ -473,4 +487,13 @@ test("sale filter requires genuine previous prices and discounts in descending o
   const reversed = run(t, "misordered-discounts");
   assert.notEqual(reversed.status, 0);
   assert.match(reversed.stderr, /ordered by biggest discount/);
+});
+
+test("the Shop layout selector must change actual card columns, not just the selected button", (t) => {
+  const pass = run(t, "recover");
+  assert.equal(pass.status, 0, pass.stderr);
+  assert.match(readFileSync(join(pass.out, "shop-three-columns-ui.xml"), "utf8"), /fixture-2/);
+  const wrong = run(t, "wrong-grid-geometry");
+  assert.notEqual(wrong.status, 0);
+  assert.match(wrong.stderr, /Expected visible 3-column Shop row/);
 });

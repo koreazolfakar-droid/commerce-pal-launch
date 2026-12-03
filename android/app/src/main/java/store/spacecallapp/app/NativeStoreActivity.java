@@ -18,6 +18,7 @@ import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
@@ -27,6 +28,7 @@ import android.widget.TextView;
 
 import androidx.activity.ComponentActivity;
 import androidx.activity.OnBackPressedCallback;
+import androidx.appcompat.widget.AppCompatImageView;
 import androidx.core.content.res.ResourcesCompat;
 
 import java.text.NumberFormat;
@@ -47,6 +49,7 @@ import java.util.concurrent.Future;
 public final class NativeStoreActivity extends ComponentActivity {
     private static final String HOME = "home", SHOP = "shop", SEARCH = "search", DETAIL = "detail";
     private static final String ORIGIN = "https://www.spacecallapp.store";
+    private static final String SHOP_COLUMNS = "shop-catalog-columns";
     private static final int VISIBLE_PAGE = 24;
     private final NativeCatalog catalog = new NativeCatalog();
     private final Map<String, NativeProduct> products = new LinkedHashMap<>();
@@ -59,6 +62,8 @@ public final class NativeStoreActivity extends ComponentActivity {
     private boolean arabic, dark, loading, failed, hasMore = true;
     private Future<?> catalogTask;
     private int nextOffset, visible = VISIBLE_PAGE;
+    private ShopColumnMode shopColumns = ShopColumnMode.Grid;
+    private ImageButton twoColumnButton, threeColumnButton;
     private ShopSortMode sortMode = ShopSortMode.Featured;
     private ShopFacets shopFacets = ShopFacets.NONE;
     private int background, surface, text, muted, blue, border, onPrimary;
@@ -76,6 +81,8 @@ public final class NativeStoreActivity extends ComponentActivity {
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
+        shopColumns = ShopColumnMode.fromKey(getSharedPreferences("space-call-shop-view", MODE_PRIVATE)
+                .getString(SHOP_COLUMNS, ""));
         arabic = getSharedPreferences("space-call-language", MODE_PRIVATE).getBoolean("arabic",
                 "ar".equals(getResources().getConfiguration().getLocales().get(0).getLanguage()));
         if (state != null) {
@@ -352,6 +359,8 @@ public final class NativeStoreActivity extends ComponentActivity {
         controls.addView(filter, filterSize);
         Button sort = button(sortTitle(sortMode) + "  ▾", false, () -> {});
         sort.setContentDescription(l("Sort: ", "ترتيب: ") + sortTitle(sortMode));
+        sort.setSingleLine(true);
+        sort.setEllipsize(android.text.TextUtils.TruncateAt.END);
         sort.setMinHeight(dp(44));
         sort.setTextSize(12);
         sort.setOnClickListener(anchor -> ShopSortControl.show(anchor, sortMode, this::sortTitle, chosen -> {
@@ -363,7 +372,49 @@ public final class NativeStoreActivity extends ComponentActivity {
             fetchPage();
         }));
         controls.addView(sort, new LinearLayout.LayoutParams(0, -2, 1f));
+        LinearLayout chooser = row();
+        chooser.setGravity(Gravity.CENTER_VERTICAL);
+        chooser.setBackground(shape(surface, border, 26));
+        threeColumnButton = columnButton(ShopColumnMode.Dense, R.drawable.ic_shop_three_columns,
+                l("3-column view", "عرض 3 أعمدة"));
+        twoColumnButton = columnButton(ShopColumnMode.Grid, R.drawable.ic_shop_two_columns,
+                l("2-column view", "عرض عمودين"));
+        chooser.addView(threeColumnButton, new LinearLayout.LayoutParams(dp(46), dp(48)));
+        chooser.addView(twoColumnButton, new LinearLayout.LayoutParams(dp(46), dp(48)));
+        LinearLayout.LayoutParams chooserSize = new LinearLayout.LayoutParams(-2, -2);
+        chooserSize.setMarginStart(dp(7));
+        controls.addView(chooser, chooserSize);
+        updateShopColumnControls();
         body.addView(controls);
+    }
+
+    private ImageButton columnButton(ShopColumnMode mode, int icon, String description) {
+        ImageButton view = new ImageButton(this);
+        view.setImageResource(icon);
+        view.setScaleType(ImageView.ScaleType.CENTER);
+        view.setContentDescription(description);
+        view.setOnClickListener(v -> selectShopColumns(mode));
+        return view;
+    }
+
+    private void selectShopColumns(ShopColumnMode mode) {
+        if (shopColumns == mode) return;
+        shopColumns = mode;
+        getSharedPreferences("space-call-shop-view", MODE_PRIVATE).edit().putString(SHOP_COLUMNS, mode.key).apply();
+        updateShopColumnControls();
+        showResults();
+    }
+
+    private void updateShopColumnControls() {
+        updateShopColumnButton(twoColumnButton, shopColumns == ShopColumnMode.Grid);
+        updateShopColumnButton(threeColumnButton, shopColumns == ShopColumnMode.Dense);
+    }
+
+    private void updateShopColumnButton(ImageButton button, boolean active) {
+        button.setSelected(active);
+        button.setColorFilter(active ? blue : muted);
+        int activeSurface = (int) (dark ? StorefrontColors.darkAccent : StorefrontColors.lightAccent);
+        button.setBackground(shape(active ? activeSurface : surface, active ? blue : surface, 24));
     }
 
     private void loadShopCategories() {
@@ -651,42 +702,46 @@ public final class NativeStoreActivity extends ComponentActivity {
     }
 
     private void cards(LinearLayout into, List<NativeProduct> list) {
-        for (int i = 0; i < list.size(); i += 2) {
+        int columns = SHOP.equals(screen) ? shopColumns.columns : 2;
+        for (int i = 0; i < list.size(); i += columns) {
             LinearLayout pair = row();
             pair.setBaselineAligned(false);
-            card(pair, list.get(i));
-            if (i + 1 < list.size()) card(pair, list.get(i + 1));
-            else pair.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
+            for (int j = 0; j < columns; j++) {
+                if (i + j < list.size()) card(pair, list.get(i + j), columns == 3);
+                else pair.addView(new View(this), cardCell());
+            }
             into.addView(pair);
         }
     }
 
-    private void card(LinearLayout pair, NativeProduct product) {
+    private void card(LinearLayout pair, NativeProduct product, boolean dense) {
         LinearLayout tile = column();
-        tile.setPadding(dp(8), dp(8), dp(8), dp(8));
+        int inset = dp(dense ? 5 : 8);
+        tile.setPadding(inset, inset, inset, inset);
         tile.setBackground(shape(surface, border, 16));
-        tile.addView(image(product.photos.isEmpty() ? "" : product.photos.get(0), 130,
-                ImageView.ScaleType.FIT_CENTER));
+        tile.addView(image(product.photos.isEmpty() ? "" : product.photos.get(0),
+                SHOP.equals(screen) ? -1 : 130, ImageView.ScaleType.FIT_CENTER));
         if (!product.brand.isEmpty()) {
-            TextView brand = label(product.brand, 11, muted, true);
+            TextView brand = label(product.brand, dense ? 10 : 11, muted, true);
             brand.setSingleLine();
             brand.setEllipsize(android.text.TextUtils.TruncateAt.END);
             brand.setPadding(0, dp(6), 0, 0);
             tile.addView(brand);
         }
-        TextView name = label(product.displayTitle(arabic), 15, text, true);
+        TextView name = label(product.displayTitle(arabic), dense ? 12 : 15, text, true);
+        name.setMinLines(2);
         name.setMaxLines(2);
         name.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        tile.addView(name, new LinearLayout.LayoutParams(-1, dp(45)));
-        tile.addView(label(price(product), 15, text, true));
+        tile.addView(name, new LinearLayout.LayoutParams(-1, -2));
+        tile.addView(label(price(product), dense ? 13 : 15, text, true));
         boolean discounted = product.discountPercent() != null;
         if (discounted) {
-            TextView compare = label(formatPrice(product.compare, product.currency), 12, muted, false);
+            TextView compare = label(formatPrice(product.compare, product.currency), dense ? 10 : 12, muted, false);
             compare.setPaintFlags(compare.getPaintFlags() | Paint.STRIKE_THRU_TEXT_FLAG);
             tile.addView(compare);
         }
         String stockText = product.available ? l("In stock", "متوفر") : l("Out of stock", "نفد المخزون");
-        TextView stock = label(stockText, 11, text, true);
+        TextView stock = label(stockText, dense ? 10 : 11, text, true);
         stock.setPadding(dp(8), dp(3), dp(8), dp(3));
         stock.setBackground(shape(background, border, 20));
         LinearLayout.LayoutParams stockParams = new LinearLayout.LayoutParams(-2, -2);
@@ -701,9 +756,13 @@ public final class NativeStoreActivity extends ComponentActivity {
         tile.setOnClickListener(v -> {
             startActivity(new Intent(this, AndroidProductActivity.class).putExtra("productHandle", product.handle));
         });
+        pair.addView(tile, cardCell());
+    }
+
+    private LinearLayout.LayoutParams cardCell() {
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, -2, 1);
         params.setMargins(dp(3), dp(4), dp(3), dp(4));
-        pair.addView(tile, params);
+        return params;
     }
 
     private void detail() {
@@ -780,11 +839,23 @@ public final class NativeStoreActivity extends ComponentActivity {
     }
 
     private ImageView image(String url, int height, ImageView.ScaleType scale) {
-        ImageView view = new ImageView(this);
-        view.setLayoutParams(new LinearLayout.LayoutParams(-1, dp(height)));
+        boolean square = height < 0;
+        ImageView view = square ? new AppCompatImageView(this) {
+            @Override protected void onMeasure(int widthSpec, int heightSpec) {
+                int side = View.MeasureSpec.getSize(widthSpec);
+                super.onMeasure(widthSpec, View.MeasureSpec.makeMeasureSpec(side, View.MeasureSpec.EXACTLY));
+            }
+        } : new ImageView(this);
+        view.setLayoutParams(new LinearLayout.LayoutParams(-1, square ? -2 : dp(height)));
         view.setScaleType(scale);
         view.setContentDescription(null);
-        view.setBackground(shape(surface, border, 12));
+        if (square) {
+            int stage = (int) (dark ? StorefrontColors.darkImageStage : StorefrontColors.lightImageStage);
+            view.setBackground(shape(stage, stage, 9));
+            view.setClipToOutline(true);
+            int pad = dp(5);
+            view.setPadding(pad, pad, pad, pad);
+        } else view.setBackground(shape(surface, border, 12));
         if (url.isEmpty()) return view;
         Bitmap cached = imageCache.get(url);
         if (cached != null) view.setImageBitmap(cached);
