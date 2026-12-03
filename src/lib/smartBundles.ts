@@ -35,7 +35,10 @@ function protocols(value: string) {
     pd: "pd", "usb pd": "pd", "usb power delivery": "pd", "power delivery": "pd",
     pps: "pps", "programmable power supply": "pps",
   };
-  return value.split(/[,;/+]/).map((part) => aliases[part.trim()]).filter(Boolean);
+  return value.split(/[,;/+]/).flatMap((part) => {
+    const key = part.trim();
+    return Object.hasOwn(aliases, key) ? [aliases[key]] : [];
+  });
 }
 
 function watts(value: string) {
@@ -51,7 +54,9 @@ export function rankCompatibleAccessories(
   device: StoreProduct,
   catalog: StoreProduct[],
 ): AccessoryMatch[] {
-  if (!isSmartBundleDevice(device) || device.node.availableForSale === false) return [];
+  if (!isSmartBundleDevice(device) || device.node.availableForSale === false ||
+    !device.node.variants.edges.some(({ node }) => node.availableForSale &&
+      (!node.trackInventory || Number(node.stockQuantity) > 0))) return [];
   // Product-level specifications cannot establish compatibility for mixed-model variants.
   if (device.node.variants.edges.length > 1 && device.node.variants.edges.some(({ node }) =>
     !node.selectedOptions.length || node.selectedOptions.some(({ name }) =>
@@ -73,7 +78,7 @@ export function rankCompatibleAccessories(
     const variant = variants[0].node;
     if (!variant.availableForSale || variant.price.currencyCode !== currency ||
       !Number.isFinite(Number(variant.price.amount)) || Number(variant.price.amount) <= 0 ||
-      (variant.trackInventory && !variant.allowBackorder && !(Number(variant.stockQuantity) > 0))) continue;
+      (variant.trackInventory && !(Number(variant.stockQuantity) > 0))) continue;
     const category = normalized(product.node.categorySlug ?? "");
     if (chargerCategories.has(category)) {
       const output = spec(product, ["output port", "output connector", "ports", "منفذ الإخراج", "المنافذ"]);

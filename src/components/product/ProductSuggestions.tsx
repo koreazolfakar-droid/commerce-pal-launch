@@ -29,6 +29,7 @@ export default function ProductSuggestions({
   const vendorProducts = useQuery(vendorProductsQueryOptions(vendor));
 
 
+  const suggestionsPending = recommended.isPending || (vendor.trim() && vendorProducts.isPending);
   const { similar, sameVendor } = buildProductSuggestions({
     current: product,
     recommendations: recommended.data,
@@ -38,7 +39,7 @@ export default function ProductSuggestions({
   return (
     <>
       {isSmartBundleDevice(product) && <SmartBundleAccessories product={product} />}
-      {similar.length > 0 && (
+      {!suggestionsPending && similar.length > 0 && (
         <section className="product-suggestions-section" aria-labelledby="similar-products">
           <div className="product-suggestions-heading">
             <h2 id="similar-products" className="product-suggestions-title">
@@ -78,7 +79,7 @@ export default function ProductSuggestions({
         </section>
       )}
 
-      {sameVendor.length > 0 && (
+      {!suggestionsPending && sameVendor.length > 0 && (
         <section className="product-suggestions-section" aria-labelledby="more-from-brand">
           <div className="product-suggestions-heading">
             <h2 id="more-from-brand" className="product-suggestions-title">

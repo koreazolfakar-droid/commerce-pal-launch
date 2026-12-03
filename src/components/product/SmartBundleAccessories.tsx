@@ -14,7 +14,8 @@ export default function SmartBundleAccessories({ product }: { product: StoreProd
   const ar = language === "ar";
   const catalog = useSmartBundleCatalog();
   const matches = useMemo(() => {
-    const all = rankCompatibleAccessories(product, catalog.data ?? []);
+    const current = catalog.data?.find((entry) => entry.node.id === product.node.id);
+    const all = current ? rankCompatibleAccessories(current, catalog.data ?? []) : [];
     return (["charger", "cable"] as const).flatMap((kind) =>
       all.filter((match) => match.kind === kind).slice(0, 2),
     );
@@ -26,7 +27,7 @@ export default function SmartBundleAccessories({ product }: { product: StoreProd
     if (pending || useCartStore.getState().isLoading) return;
     setPending(true);
     try {
-      const refreshed = await catalog.refetch();
+      const refreshed = await catalog.refetch({ cancelRefetch: true });
       const freshDevice = refreshed.data?.find((entry) => entry.node.id === product.node.id);
       const fresh = !refreshed.isError && freshDevice &&
         rankCompatibleAccessories(freshDevice, refreshed.data ?? []).find(
