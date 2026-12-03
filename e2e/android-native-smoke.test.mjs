@@ -23,7 +23,9 @@ case "$*" in
       */cart*) echo AndroidCartActivity > "$STATE/activity"; echo "Your bag is empty" > "$STATE/label" ;;
       */checkout*) echo AndroidCartActivity > "$STATE/activity"; echo "There is nothing to check out" > "$STATE/label" ;;
       */my-orders*) echo AndroidOrdersActivity > "$STATE/activity" ;;
-      */wishlist*) echo AndroidWishlistActivity > "$STATE/activity"; echo "Your wishlist is empty" > "$STATE/label" ;;
+      */wishlist*) echo AndroidWishlistActivity > "$STATE/activity"
+        if [[ -f "$STATE/saved-item" ]]; then echo "Grid view" > "$STATE/label"
+        else echo "Your wishlist is empty" > "$STATE/label"; fi ;;
       */brands*) echo StoreDirectoryActivity > "$STATE/activity"; touch "$STATE/brands-launched" ;;
       */categories*|*/collections*) echo StoreDirectoryActivity > "$STATE/activity" ;;
       *)
@@ -124,6 +126,10 @@ case "$*" in
     if [[ "$SCENARIO" == wishlist-opens-browser ]]; then echo BrowserActivity > "$STATE/activity"
     else echo NativeStoreActivity > "$STATE/activity"; fi
     echo 'catalog-product:sample-product' > "$STATE/label" ;;
+  "shell input tap 765 1040") touch "$STATE/saved-item" ;;
+  "shell input tap 765 1050")
+    rm -f "$STATE/saved-item"
+    echo "Your wishlist is empty" > "$STATE/label" ;;
   "shell input tap 540 1250") echo 'Unexpected external Google sign-in' >&2; exit 1 ;;
 
   "shell input swipe "*)
@@ -204,6 +210,15 @@ case "$*" in
           shared+='<node package="store.spacecallapp.app.debug" text="Google sign-in is not enabled in this build. (SC-G01)"/>'
         fi ;;
     esac
+    fi
+    if [[ "$app" == store.spacecallapp.app.debug ]]; then
+      if [[ "$(cat "$STATE/activity")" == NativeStoreActivity ]]; then
+        saved_label="Save Sample product to wishlist"
+        if [[ -f "$STATE/saved-item" ]]; then saved_label="Remove Sample product from wishlist"; fi
+        shared+="<node package=\"$app\" content-desc=\"$saved_label\" clickable=\"true\" bounds=\"[740,1015][790,1065]\"/>"
+      elif [[ "$(cat "$STATE/activity")" == AndroidWishlistActivity && -f "$STATE/saved-item" ]]; then
+        shared+="<node package=\"$app\" content-desc=\"Remove Sample product from wishlist\" clickable=\"true\" bounds=\"[740,1025][790,1075]\"/>"
+      fi
     fi
     if [[ "$app" == store.spacecallapp.app.debug && "$(cat "$STATE/activity")" == NativeStoreActivity ]]; then
       filter=Filters

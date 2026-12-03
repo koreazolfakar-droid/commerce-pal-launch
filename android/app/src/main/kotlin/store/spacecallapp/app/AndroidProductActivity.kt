@@ -164,6 +164,7 @@ class AndroidProductActivity : ComponentActivity() {
                             openCart = links::cart, openCheckout = links::checkout, openHome = links::home,
                             openShop = links::shop, openCategory = links::category, saved = saved,
                             toggleSaved = { saved = handle in wishlist.set(handle!!, !saved) },
+                            askProduct = { variant -> links.askAbout(handle!!, variant?.id) },
                             modifier = Modifier.padding(insets)) {
                             val action = Intent(Intent.ACTION_SEND).setType("text/plain")
                                 .putExtra(Intent.EXTRA_TEXT, "https://www.spacecallapp.store/product/$handle")
@@ -181,7 +182,7 @@ private fun ProductDetailScreen(state: DetailState, images: HomeRepository, ar: 
     retry: () -> Unit, add: (String, ProductVariant, Int) -> Boolean, inCart: (ProductVariant) -> Boolean,
     openCart: () -> Unit, openCheckout: () -> Unit, openHome: () -> Unit, openShop: () -> Unit,
     openCategory: (String, String) -> Unit, saved: Boolean, toggleSaved: () -> Unit,
-    modifier: Modifier = Modifier, share: () -> Unit) {
+    askProduct: (ProductVariant?) -> Unit, modifier: Modifier = Modifier, share: () -> Unit) {
     fun l(en: String, arabic: String) = if (ar) arabic else en
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)
         .padding(top = if (state is DetailState.Ready) 0.dp else 12.dp, bottom = 12.dp),
@@ -209,6 +210,12 @@ private fun ProductDetailScreen(state: DetailState, images: HomeRepository, ar: 
                 }
                 ProductPurchaseCard(detail, selected, ar, saved, toggleSaved,
                     { id = it.id; photo = null }, add, inCart, openCart, openCheckout, share)
+                OutlinedButton(onClick = { askProduct(selected) }, modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
+                    shape = RoundedCornerShape(12.dp)) {
+                    Icon(painterResource(R.drawable.ic_store_headphones), null, Modifier.size(16.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(l("Ask about this product", "اسأل عن هذا المنتج"))
+                }
                 val description = product.displayDescription(ar).trim()
                 val specs = linkedMapOf<String, String>().apply {
                     putAll(detail.specifications)

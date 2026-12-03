@@ -12,7 +12,7 @@ test("customer chat reads only its verified session through the scoped read RPC"
   assert.match(api, /val customerId = session\.customerId/);
   assert.match(api, /session\.accessToken\(\).*throw/);
   assert.match(api, /optString\("customer_id"\) != customerId\) rejected\(\)/);
-  assert.doesNotMatch(api, /send_store_support|\/rest\/v1\/store_support_messages/);
+  assert.doesNotMatch(api, /\/rest\/v1\/store_support_messages/);
   assert.match(backend, /auth\.uid\(\) = p_customer_id and coalesce\(auth\.jwt\(\)->>'is_anonymous','false'\) <> 'true'/);
 });
 test("chat is internal, sign-in gated, and bounded to the current session", () => {
@@ -32,4 +32,13 @@ test("history refreshes only while the native conversation is foregrounded", () 
   assert.match(ui, /AppCustomerSession\.state\.value !== account/);
   assert.match(ui, /catch \(e: CancellationException\) \{ throw e \}/);
   assert.doesNotMatch(ui, /send_store_support|rememberSaveable/);
+});
+
+test("customer chat sends through the authenticated structured RPC with a stable request ID", () => {
+  assert.match(api, /\/rest\/v1\/rpc\/send_store_support_thread_message/);
+  assert.match(api, /\.put\("p_customer_id", customer\)\.put\("p_viewer_id", customer\)/);
+  assert.match(api, /\.put\("p_sender", "customer"\)\.put\("p_request_id", requestId\)/);
+  assert.match(ui, /requestId \?: UUID\.randomUUID\(\)\.toString\(\)/);
+  assert.match(ui, /SupportChatHistoryApi\.send\(account, id, text, product\)/);
+  assert.doesNotMatch(api, /\/rest\/v1\/rpc\/send_store_support_message"/);
 });

@@ -1,6 +1,7 @@
 package store.spacecallapp.app;
 
 import android.content.Intent;
+import android.content.res.ColorStateList;
 import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import android.graphics.Paint;
@@ -21,6 +22,7 @@ import android.widget.EditText;
 import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.HorizontalScrollView;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.ScrollView;
@@ -55,6 +57,8 @@ public final class NativeStoreActivity extends ComponentActivity {
     private final Map<String, NativeProduct> products = new LinkedHashMap<>();
     private final ExecutorService requestWorker = Executors.newSingleThreadExecutor();
     private final ExecutorService imageWorkers = Executors.newFixedThreadPool(3);
+    private final Map<String, ImageButton> wishlistButtons = new LinkedHashMap<>();
+    private NativeWishlist wishlist;
     private final LruCache<String, Bitmap> imageCache = new LruCache<String, Bitmap>(16 * 1024 * 1024) {
         @Override protected int sizeOf(String key, Bitmap value) { return value.getByteCount(); }
     };
@@ -81,6 +85,7 @@ public final class NativeStoreActivity extends ComponentActivity {
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
+        wishlist = new NativeWishlist(this);
         shopColumns = ShopColumnMode.fromKey(getSharedPreferences("space-call-shop-view", MODE_PRIVATE)
                 .getString(SHOP_COLUMNS, ""));
         arabic = getSharedPreferences("space-call-language", MODE_PRIVATE).getBoolean("arabic",
@@ -164,6 +169,13 @@ public final class NativeStoreActivity extends ComponentActivity {
         output.putString("cmsCollection", cmsCollection);
         output.putString("detailHandle", detailHandle);
         super.onSaveInstanceState(output);
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        if (wishlist == null) return;
+        Set<String> saved = wishlist.handles();
+        wishlistButtons.forEach((handle, button) -> paintWishlist(button, saved.contains(handle)));
     }
 
     @Override protected void onDestroy() {
@@ -702,6 +714,7 @@ public final class NativeStoreActivity extends ComponentActivity {
     }
 
     private void cards(LinearLayout into, List<NativeProduct> list) {
+        wishlistButtons.clear();
         int columns = SHOP.equals(screen) ? shopColumns.columns : 2;
         for (int i = 0; i < list.size(); i += columns) {
             LinearLayout pair = row();
@@ -716,35 +729,69 @@ public final class NativeStoreActivity extends ComponentActivity {
 
     private void card(LinearLayout pair, NativeProduct product, boolean dense) {
         LinearLayout tile = column();
-        int inset = dp(dense ? 5 : 8);
-        tile.setPadding(inset, inset, inset, inset);
-        tile.setBackground(shape(surface, border, 16));
-        tile.addView(image(product.photos.isEmpty() ? "" : product.photos.get(0),
-                SHOP.equals(screen) ? -1 : 130, ImageView.ScaleType.FIT_CENTER));
-        if (!product.brand.isEmpty()) {
-            TextView brand = label(product.brand, dense ? 10 : 11, muted, true);
-            brand.setSingleLine();
-            brand.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            brand.setPadding(0, dp(6), 0, 0);
-            tile.addView(brand);
-        }
-        TextView name = label(product.displayTitle(arabic), dense ? 12 : 15, text, true);
-        name.setMinLines(2);
-        name.setMaxLines(2);
-        name.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        tile.addView(name, new LinearLayout.LayoutParams(-1, -2));
-        tile.addView(label(price(product), dense ? 13 : 15, text, true));
         boolean discounted = product.discountPercent() != null;
+        FrameLayout stage = new FrameLayout(this);
+        boolean squareArtwork = SHOP.equals(screen) || SEARCH.equals(screen);
+        ImageView artwork = image(product.photos.isEmpty() ? "" : product.photos.get(0),
+                squareArtwork ? -1 : 130, ImageView.ScaleType.FIT_CENTER);
+        stage.addView(artwork, new FrameLayout.LayoutParams(-1, squareArtwork ? -2 : dp(130)));
+        if (discounted) {
+            int error = (int) (dark ? StorefrontColors.darkError : StorefrontColors.lightError);
+            int onError = (int) (dark ? StorefrontColors.darkOnError : StorefrontColors.lightOnError);
+            TextView badge = label("-" + product.discountPercent() + "%", 10, onError, true);
+            badge.setPadding(dp(6), dp(3), dp(6), dp(3));
+            badge.setBackground(shape(error, error, 6));
+            FrameLayout.LayoutParams placement = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.START);
+            placement.setMarginStart(dp(5));
+            placement.topMargin = dp(5);
+            stage.addView(badge, placement);
+        }
+
+        ImageButton favorite = new ImageButton(this);
+        favorite.setTag(product.displayTitle(arabic));
+        favorite.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+        favorite.setPadding(dp(12), dp(12), dp(12), dp(12));
+        favorite.setBackground(shape(background, border, 22));
+        FrameLayout.LayoutParams position = new FrameLayout.LayoutParams(dp(44), dp(44), Gravity.TOP | Gravity.END);
+        position.setMarginEnd(dp(3));
+        position.topMargin = dp(3);
+        stage.addView(favorite, position);
+        paintWishlist(favorite, wishlist.handles().contains(product.handle));
+        wishlistButtons.put(product.handle, favorite);
+        favorite.setOnClickListener(view -> {
+            Set<String> current = wishlist.set(product.handle, !favorite.isSelected());
+            paintWishlist(favorite, current.contains(product.handle));
+        });
+        tile.addView(stage, new LinearLayout.LayoutParams(-1, -2));
+
+        TextView brand = label(product.brand.isEmpty() ? " " : product.brand, dense ? 10 : 11, muted, false);
+        brand.setSingleLine();
+        brand.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        brand.setPadding(0, dp(7), 0, 0);
+        tile.addView(brand);
+        tile.addView(label(price(product), dense ? 13 : 15, text, true));
         if (discounted) {
             TextView compare = label(formatPrice(product.compare, product.currency), dense ? 10 : 12, muted, false);
             compare.setPaintFlags(compare.getPaintFlags() | Paint.STRIKE_THRU_TEXT_FLAG);
             tile.addView(compare);
         }
+        TextView name = label(product.displayTitle(arabic), dense ? 12 : 14, text, true);
+        name.setMinLines(2);
+        name.setMaxLines(2);
+        name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        tile.addView(name, new LinearLayout.LayoutParams(-1, -2));
         String stockText = product.available ? l("In stock", "متوفر") : l("Out of stock", "نفد المخزون");
-        TextView stock = label(stockText, dense ? 10 : 11, text, true);
-        stock.setPadding(dp(8), dp(3), dp(8), dp(3));
-        stock.setBackground(shape(background, border, 20));
-        LinearLayout.LayoutParams stockParams = new LinearLayout.LayoutParams(-2, -2);
+        int stockColor = product.available
+                ? (int) (dark ? StorefrontColors.darkSuccess : StorefrontColors.lightSuccess)
+                : (int) (dark ? StorefrontColors.darkError : StorefrontColors.lightError);
+        TextView stock = label(stockText, dense ? 10 : 11, stockColor, true);
+        stock.setMaxLines(1);
+        stock.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        GradientDrawable dot = shape(stockColor, stockColor, 8);
+        dot.setBounds(0, 0, dp(6), dp(6));
+        stock.setCompoundDrawablesRelative(dot, null, null, null);
+        stock.setCompoundDrawablePadding(dp(5));
+        LinearLayout.LayoutParams stockParams = new LinearLayout.LayoutParams(-1, -2);
         stockParams.topMargin = dp(5);
         tile.addView(stock, stockParams);
         tile.setFocusable(true);
@@ -757,6 +804,15 @@ public final class NativeStoreActivity extends ComponentActivity {
             startActivity(new Intent(this, AndroidProductActivity.class).putExtra("productHandle", product.handle));
         });
         pair.addView(tile, cardCell());
+    }
+
+    private void paintWishlist(ImageButton button, boolean saved) {
+        button.setSelected(saved);
+        button.setImageResource(saved ? R.drawable.ic_store_heart_filled : R.drawable.ic_store_heart);
+        button.setImageTintList(ColorStateList.valueOf(saved ? blue : muted));
+        String title = String.valueOf(button.getTag());
+        button.setContentDescription(saved ? l("Remove " + title + " from wishlist", "إزالة " + title + " من المفضّلة")
+                : l("Save " + title + " to wishlist", "حفظ " + title + " في المفضّلة"));
     }
 
     private LinearLayout.LayoutParams cardCell() {

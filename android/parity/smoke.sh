@@ -191,6 +191,21 @@ PYCODE
   adb shell input tap "$x" "$y"
 }
 
+owned_label_prefix() {
+  python3 - "$1" "$package" "$2" "$3" <<'PYCODE'
+import sys, xml.etree.ElementTree as ET
+
+file, owner, *prefixes = sys.argv[1:]
+for node in ET.parse(file).getroot().iter("node"):
+    label = node.get("content-desc", "")
+    if node.get("package") == owner and node.get("enabled") != "false" and label.startswith(tuple(prefixes)):
+        print(label)
+        break
+else:
+    sys.exit("No enabled product wishlist control found")
+PYCODE
+}
+
 capture_native_destination() {
   local activity=$1 name=$2 pattern=$3 attempt
   for attempt in {1..20}; do
@@ -456,6 +471,14 @@ grep -Eq 'content-desc="(Customer support chat|محادثة دعم العملا�
 }
 tap_owned_node "$output/wishlist-ui.xml" 'Browse products' 'تصفّح المنتجات'
 capture_native_destination NativeStoreActivity wishlist-shop 'catalog-product:[a-z0-9][a-z0-9-]*'
+save_label=$(owned_label_prefix "$output/wishlist-shop-ui.xml" 'Save ' 'حفظ ')
+tap_owned_node "$output/wishlist-shop-ui.xml" "$save_label"
+capture_visible /wishlist-shop-saved wishlist-shop-saved 'content-desc="(Remove .* from wishlist|إزالة .* من المفضّلة)"'
+capture /wishlist AndroidWishlistActivity wishlist-populated 'Grid view|عرض مريح'
+capture_visible /wishlist-populated-product wishlist-populated-product 'content-desc="(Remove .* from wishlist|إزالة .* من المفضّلة)"'
+remove_label=$(owned_label_prefix "$output/wishlist-populated-product-ui.xml" 'Remove ' 'إزالة ')
+tap_owned_node "$output/wishlist-populated-product-ui.xml" "$remove_label"
+capture_visible /wishlist-removed wishlist-removed 'Your wishlist is empty|قائمتك المفضلة فارغة'
 capture /categories StoreDirectoryActivity categories
 capture /brands StoreDirectoryActivity brands
 capture /collections StoreDirectoryActivity collections

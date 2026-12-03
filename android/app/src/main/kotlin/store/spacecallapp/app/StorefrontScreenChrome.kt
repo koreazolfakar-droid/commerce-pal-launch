@@ -45,6 +45,10 @@ internal class StorefrontScreenLinks(private val activity: ComponentActivity, pr
     fun comparison() = web("/compare")
     fun support() = web("/help")
     fun chat() = start(AndroidSupportChatActivity::class.java)
+    fun askAbout(handle: String, variant: String?) {
+        activity.startActivity(Intent(activity, AndroidSupportChatActivity::class.java)
+            .putExtra("supportProductHandle", handle).putExtra("supportVariantId", variant))
+    }
     fun theme(dark: Boolean) {
         prefs.edit { putString("theme", if (dark) "light" else "dark") }
         activity.recreate()
