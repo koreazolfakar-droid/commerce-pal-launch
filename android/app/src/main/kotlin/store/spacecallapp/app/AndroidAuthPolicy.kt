@@ -11,6 +11,25 @@ internal object AndroidAuthPolicy {
 
     fun configured(id: String) = id.length <= 160 && google.matches(id)
     fun validBearer(value: String) = value.length in 5..16_384 && jwt.matches(value)
+    fun phone(value: String): String? {
+        val input = value.trim()
+        val digits = asciiDigits(input)
+        val number = when {
+            input.startsWith("+") -> "+$digits"
+            digits.startsWith("961") -> "+$digits"
+            digits.isNotEmpty() -> "+961" + digits.removePrefix("0")
+            else -> ""
+        }
+        return number.takeIf { it.matches(Regex("\\+[0-9]{8,15}")) }
+    }
+
+    fun asciiDigits(value: String): String = buildString {
+        value.forEach { character ->
+            val digit = Character.digit(character, 10)
+            if (digit >= 0) append(digit)
+        }
+    }
+
     fun newNonce() = ByteArray(32).also(random::nextBytes).hex()
     fun hashNonce(raw: String) = MessageDigest.getInstance("SHA-256").digest(raw.toByteArray(Charsets.UTF_8)).hex()
 

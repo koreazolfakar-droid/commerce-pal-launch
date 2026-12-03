@@ -18,6 +18,16 @@ class AndroidAuthPolicyTest {
         assertEquals("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", AndroidAuthPolicy.hashNonce("abc"))
     }
 
+    @Test fun normalizesLocalInternationalAndArabicPhoneDigits() {
+        assertEquals("+96170123456", AndroidAuthPolicy.phone("70 123 456"))
+        assertEquals("+9611234567", AndroidAuthPolicy.phone("٠١ ٢٣٤ ٥٦٧"))
+        assertEquals("+96170123456", AndroidAuthPolicy.phone("961 70 123 456"))
+        assertEquals("+15551234567", AndroidAuthPolicy.phone("+1 (555) 123-4567"))
+        assertEquals("123456", AndroidAuthPolicy.asciiDigits("١٢٣ ٤٥٦"))
+        assertNull(AndroidAuthPolicy.phone("+961"))
+        assertNull(AndroidAuthPolicy.phone("+1234567890123456"))
+    }
+
     @Test fun validatesBearerAndBoundsExpiry() {
         assertTrue(AndroidAuthPolicy.validBearer("header.payload.signature"))
         assertFalse(AndroidAuthPolicy.validBearer("one.two.three\r\nInjection"))
