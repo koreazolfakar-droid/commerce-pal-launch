@@ -60,7 +60,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -121,7 +120,7 @@ class ComposeStoreHomeActivity : ComponentActivity() {
                 SpaceCallTheme(arabic = arabic, dark = dark, brandColor = state.chrome.brandColor) {
                     StorefrontHome(state, model.repository, arabic, dark, cartCount,
                         openCart = { startActivity(Intent(this, AndroidCartActivity::class.java)) },
-                        openDirectory = links::directory,
+                        openDirectory = links::directory, openChat = links::chat,
                         openOrders = { startActivity(Intent(this, AndroidOrdersActivity::class.java)) },
                         openLocation = { startActivity(Intent(this, AndroidAccountActivity::class.java)
                             .putExtra("showAddresses", true)) },
@@ -151,7 +150,7 @@ class ComposeStoreHomeActivity : ComponentActivity() {
 @Composable
 internal fun StorefrontHome(state: HomeUiState, repository: HomeRepository, arabic: Boolean, dark: Boolean,
     cartCount: Int, openCart: () -> Unit, openAccount: () -> Unit, openOrders: () -> Unit, openLocation: () -> Unit, onTheme: () -> Unit, onLocale: () -> Unit, onRefresh: () -> Unit, onBrowse: (String, String, String) -> Unit,
-    onWeb: (String) -> Unit, openDirectory: (Directory) -> Unit) {
+    onWeb: (String) -> Unit, openDirectory: (Directory) -> Unit, openChat: () -> Unit) {
     fun l(en: String, ar: String) = if (arabic) ar else en
     var menu by rememberSaveable { mutableStateOf(false) }
     val scroll = rememberLazyListState()
@@ -170,7 +169,6 @@ internal fun StorefrontHome(state: HomeUiState, repository: HomeRepository, arab
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
         topBar = {
-            val context = LocalContext.current
             StoreHeader(brand = chrome.storeName, arabic = arabic, dark = dark, onTheme = onTheme,
                 onAccount = openAccount, onSearch = { onBrowse("search", "", "") },
                 onLocale = onLocale, onBrowse = { onBrowse("shop", "", "") },
@@ -184,10 +182,9 @@ internal fun StorefrontHome(state: HomeUiState, repository: HomeRepository, arab
                     DrawerLink(item.title(arabic), R.drawable.ic_store_warranty) {
                         onBrowse("cmsBrand", item.id, item.title(arabic))
                     }
-                }, onChat = {
-                    context.startActivity(Intent(context, AndroidSupportChatActivity::class.java))
-                })
+                }, onChat = openChat)
         },
+        floatingActionButton = { SupportChatLauncher(ar = arabic, open = openChat) },
         bottomBar = {
             StoreBottomNav(arabic, cartCount, { scope.launch { scroll.scrollToItem(0) } },
                 { onBrowse("search", "", "") }, openCart, openOrders)

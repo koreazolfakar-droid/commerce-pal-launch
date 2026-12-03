@@ -46,7 +46,7 @@ internal object ShopChrome {
             CompositionLocalProvider(LocalLayoutDirection provides if (ar) LayoutDirection.Rtl else LayoutDirection.Ltr) {
                 SpaceCallTheme(ar, dark) {
                     StorefrontScreenChrome(ar, dark, links, if (searching) 1 else null, cartCount,
-                        showSearch = !searching, onSearch = { openSearch.run() },
+                        showSearch = !searching, showChat = !searching, onSearch = { openSearch.run() },
                         onBrowse = { browseAll.run() }) { insets ->
                         key(nativeContent) {
                             AndroidView(factory = { nativeContent }, modifier = Modifier.fillMaxSize()

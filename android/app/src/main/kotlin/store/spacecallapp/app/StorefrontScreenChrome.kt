@@ -5,6 +5,10 @@ import android.content.SharedPreferences
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
@@ -70,6 +74,7 @@ internal fun StorefrontScreenChrome(
     ar: Boolean, dark: Boolean, links: StorefrontScreenLinks, tab: Int?, cartCount: Int,
     showSearch: Boolean = true, onCart: () -> Unit = links::cart,
     onSearch: () -> Unit = links::search, onBrowse: () -> Unit = links::shop,
+    showChat: Boolean = false, chatLift: Dp = 0.dp,
     content: @Composable (PaddingValues) -> Unit,
 ) {
     var menu by rememberSaveable { mutableStateOf(false) }
@@ -81,6 +86,9 @@ internal fun StorefrontScreenChrome(
                 onSupport = links::support, menuOpen = menu, onMenu = { menu = it }, onLocation = links::location,
                 showSearch = showSearch, onHome = links::home,
                 onDirectory = links::directory, onChat = links::chat, onOrders = links::orders)
+        },
+        floatingActionButton = {
+            if (showChat) SupportChatLauncher(ar, links::chat, Modifier.padding(bottom = chatLift))
         },
         bottomBar = {
             StoreBottomNav(ar, cartCount, links::home, onSearch, onCart, links::orders, selectedTab = tab)

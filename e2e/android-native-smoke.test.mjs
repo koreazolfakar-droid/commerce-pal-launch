@@ -34,6 +34,15 @@ case "$*" in
     echo AndroidAccountActivity > "$STATE/activity"
     touch "$STATE/from-home"
     echo 'Welcome to Space Call' > "$STATE/label" ;;
+  "shell input tap 1000 1800")
+    cp "$STATE/activity" "$STATE/support-caller"
+    cp "$STATE/label" "$STATE/support-label"
+    if [[ "$SCENARIO" == floating-opens-browser ]]; then echo BrowserActivity > "$STATE/activity"; else echo AndroidSupportChatActivity > "$STATE/activity"; fi
+    echo 'How can we help?' > "$STATE/label" ;;
+  "shell input keyevent KEYCODE_BACK")
+    [[ "$(cat "$STATE/activity")" == AndroidSupportChatActivity && -f "$STATE/support-caller" ]] || exit 1
+    mv "$STATE/support-caller" "$STATE/activity"
+    mv "$STATE/support-label" "$STATE/label" ;;
   "shell input tap 140 450")
     [[ -f "$STATE/drawer" ]] || exit 1
     rm -f "$STATE/drawer"
@@ -117,6 +126,16 @@ case "$*" in
         shared+='<node package="store.spacecallapp.app.debug" content-desc="Close sign-in" clickable="true" bounds="[910,970][990,1030]"/><node package="store.spacecallapp.app.debug" text="Continue with Google" clickable="true" bounds="[450,1225][630,1275]"/>' ;;
     esac
     fi
+    case "$(cat "$STATE/activity")" in
+      ComposeStoreHomeActivity|NativeStoreActivity|AndroidProductActivity)
+        if [[ "$SCENARIO" != foreign && "$SCENARIO" != missing-floating && ! -f "$STATE/drawer" ]]; then
+          shared+='<node package="store.spacecallapp.app.debug" content-desc="Customer support chat" clickable="true" bounds="[950,1750][1050,1850]"/>'
+        fi ;;
+      AndroidCartActivity)
+        if [[ "$SCENARIO" == floating-checkout ]]; then
+          shared+='<node package="store.spacecallapp.app.debug" content-desc="Customer support chat"/>'
+        fi ;;
+    esac
     printf '<?xml version="1.0"?><hierarchy><node package="%s" text="%s" scrollable="true"/>%s</hierarchy>\n' "$app" "$label" "$shared" > "$3"
     ;;
   "exec-out screencap -p") printf '\211PNG\r\n\032\nmock' ;;
@@ -271,4 +290,25 @@ test("closing the native sign-in sheet cannot substitute a browser for guest cha
   assert.match(result.stderr, /Guest navigation did not open native AndroidSupportChatActivity/);
   assert.ok(existsSync(join(result.out, "chat-account-guest-ui.xml")));
   assert.equal(existsSync(join(result.out, "chat-after-cancel-ui.xml")), false);
+});
+
+test("the floating launcher must enter native support and return to its originating screen", (t) => {
+  const result = run(t, "recover");
+  assert.equal(result.status, 0, result.stderr);
+  for (const [surface, activity] of Object.entries({home:"ComposeStoreHomeActivity",shop:"NativeStoreActivity",product:"AndroidProductActivity"})) {
+    assert.match(readFileSync(join(result.out, surface+"-support-guest-activity.txt"),"utf8"),/AndroidSupportChatActivity/);
+    assert.match(readFileSync(join(result.out, surface+"-after-support-activity.txt"),"utf8"),new RegExp(activity));
+  }
+});
+
+test("the smoke fails for missing floating support, browser fallback, or checkout overlap", (t) => {
+  for (const [scenario, message] of [
+    ["missing-floating", /Could not locate native label/],
+    ["floating-opens-browser", /Guest navigation did not open native AndroidSupportChatActivity/],
+    ["floating-checkout", /Floating support must not cover the cart or checkout/],
+  ]) {
+    const result = run(t, scenario);
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, message);
+  }
 });

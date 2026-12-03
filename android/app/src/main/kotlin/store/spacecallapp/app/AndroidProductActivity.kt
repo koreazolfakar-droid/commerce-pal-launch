@@ -153,7 +153,7 @@ class AndroidProductActivity : ComponentActivity() {
             }
             CompositionLocalProvider(LocalLayoutDirection provides if (arabic) LayoutDirection.Rtl else LayoutDirection.Ltr) {
                 SpaceCallTheme(arabic, dark) {
-                    StorefrontScreenChrome(arabic, dark, links, 0, cartCount) { insets ->
+                    StorefrontScreenChrome(arabic, dark, links, 0, cartCount, showChat = true, chatLift = 64.dp) { insets ->
                         ProductDetailScreen(state, images, arabic, dark, { attempt++ },
                             add = { product, variant, quantity ->
                                 cart.add(product, variant, quantity).also {

@@ -213,11 +213,20 @@ smoke_guest_chat() {
   capture_native_destination AndroidSupportChatActivity chat-after-cancel 'How can we help\?|كيف يمكننا مساعدتك؟'
 }
 
+smoke_support_launcher() {
+  local source=$1 surface=$2 activity=$3 expected=$4
+  tap_owned_node "$output/$source-ui.xml" 'Customer support chat' 'محادثة دعم العملاء'
+  capture_native_destination AndroidSupportChatActivity "$surface-support-guest" 'How can we help\?|كيف يمكننا مساعدتك؟'
+  adb shell input keyevent KEYCODE_BACK
+  capture_native_destination "$activity" "$surface-after-support" "$expected"
+}
+
 capture / ComposeStoreHomeActivity home 'Shop by Category|تسوّق حسب الفئة'
 tap_owned_node "$output/home-ui.xml" 'Account' 'الحساب'
 capture_native_destination AndroidAccountActivity home-account-guest 'Welcome to Space Call|مرحبًا بك في Space Call'
 tap_owned_node "$output/home-account-guest-ui.xml" 'Close sign-in' 'إغلاق تسجيل الدخول'
 capture_native_destination ComposeStoreHomeActivity home-after-sign-in 'Shop by Category|تسوّق حسب الفئة'
+smoke_support_launcher home-after-sign-in home ComposeStoreHomeActivity 'Shop by Category|تسوّق حسب الفئة'
 capture_visible /home-brand-shelf home-brand-shelf 'home-brand-product:[a-z0-9-]+:[a-z0-9-]+' true
 smoke_guest_chat
 capture /shop NativeStoreActivity shop 'catalog-product:[a-z0-9][a-z0-9-]*'
@@ -226,6 +235,7 @@ if ! grep -Eq 'Choose delivery location|اختر موقع التوصيل' "$outp
   exit 1
 fi
 capture_visible /shop-quick-categories shop-quick-categories 'text="(All|الكل)"'
+smoke_support_launcher shop-quick-categories shop NativeStoreActivity 'catalog-product:[a-z0-9][a-z0-9-]*'
 shop_product=$(grep -o -m1 'catalog-product:[a-z0-9][a-z0-9-]*' "$output/shop-ui.xml" | sed -n '1s/^catalog-product://p')
 [[ -n "$shop_product" ]] || { echo "No product handle in native Shop" >&2; exit 1; }
 printf '%s\n' "$shop_product" > "$output/product-handle.txt"
@@ -239,8 +249,12 @@ if grep -Eq 'text="Default Title"|text="عنوان افتراضي"' "$output/pro
   echo "The product detail exposed a placeholder variant option." >&2
   exit 1
 fi
+smoke_support_launcher product product AndroidProductActivity 'Add to cart|أضف إلى السلة|Sold out|نفد المخزون'
 capture /cart AndroidCartActivity cart 'Your bag is empty|سلتك فارغة'
 capture /checkout AndroidCartActivity checkout 'There is nothing to check out|لا توجد منتجات لإتمام الطلب'
+if grep -Eq 'content-desc="(Customer support chat|محادثة دعم العملاء)"' "$output/cart-ui.xml" "$output/checkout-ui.xml"; then
+  echo "Floating support must not cover the cart or checkout." >&2; exit 1
+fi
 capture /my-orders AndroidOrdersActivity orders
 capture /wishlist AndroidWishlistActivity wishlist
 capture /categories StoreDirectoryActivity categories
