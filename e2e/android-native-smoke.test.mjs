@@ -48,6 +48,9 @@ case "$*" in
   "shell input tap 230 780")
     [[ "$(cat "$STATE/activity")" == NativeStoreActivity ]] || exit 1
     touch "$STATE/shop-filter-dialog" ;;
+  "shell input tap 905 125")
+    [[ -f "$STATE/shop-filter-dialog" ]] || exit 1
+    rm -f "$STATE/shop-filter-dialog" ;;
   "shell input tap 375 1050") touch "$STATE/shop-stock-tick" ;;
   "shell input tap 375 1140") touch "$STATE/shop-sale-tick" ;;
   "shell input tap 850 1450")
@@ -197,6 +200,7 @@ case "$*" in
         shared+="<node package=\"store.spacecallapp.app.debug\" content-desc=\"Example, \$$one.00, In stock, Was \$50.00, catalog-product:sale-one\"/><node package=\"store.spacecallapp.app.debug\" content-desc=\"Example, \$$two.00, In stock, $second catalog-product:sale-two\"/>"
       fi
       if [[ -f "$STATE/shop-filter-dialog" ]]; then
+        shared+='<node package="store.spacecallapp.app.debug" content-desc="Close filters" clickable="true" bounds="[880,95][930,155]"/><node package="store.spacecallapp.app.debug" text="All categories"/>'
         sale=false
         if [[ -f "$STATE/shop-sale-tick" || -f "$STATE/shop-sale-live" ]]; then sale=true; fi
         shared+="<node package=\"store.spacecallapp.app.debug\" text=\"On sale\" checked=\"$sale\" clickable=\"true\" bounds=\"[300,1100][450,1180]\"/>"

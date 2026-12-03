@@ -17,11 +17,17 @@ final class ShopCategoryFacets {
             "smartphones", "tablets", "laptops", "smartwatches", "headphones", "audio",
             "chargers", "cables", "power-banks", "cases", "wearables", "cameras",
             "tv-displays", "monitors", "gaming", "computer-accessories", "accessories");
-    static final int LIMIT = 6;
+    static final int QUICK_LIMIT = 6;
+    static final int MAX_SELECTED = 100;
 
     static final class Facet {
         final String id, slug, label, arabic;
+        final int count;
         Facet(String id, String slug, String label, String arabic) {
+            this(id, slug, label, arabic, 0);
+        }
+        private Facet(String id, String slug, String label, String arabic, int count) {
+            this.count = count;
             this.id = id;
             this.slug = slug;
             this.label = label;
@@ -33,15 +39,22 @@ final class ShopCategoryFacets {
     }
 
     static List<Facet> quickList(Map<String, Facet> categories, Map<String, Integer> counts) {
+        List<Facet> all = fullList(categories, counts);
+        return Collections.unmodifiableList(all.subList(0, Math.min(QUICK_LIMIT, all.size())));
+    }
+
+    static List<Facet> fullList(Map<String, Facet> categories, Map<String, Integer> counts) {
         List<Facet> result = new ArrayList<>();
         for (String id : counts.keySet()) {
-            if (counts.get(id) > 0 && categories.containsKey(id)) result.add(categories.get(id));
+            Facet facet = categories.get(id);
+            if (counts.get(id) > 0 && facet != null)
+                result.add(new Facet(facet.id, facet.slug, facet.label, facet.arabic, counts.get(id)));
         }
         result.sort((a, b) -> {
             int priority = Integer.compare(sitePriority(a.slug()), sitePriority(b.slug()));
             return priority != 0 ? priority : Integer.compare(counts.get(b.id()), counts.get(a.id()));
         });
-        return Collections.unmodifiableList(new ArrayList<>(result.subList(0, Math.min(LIMIT, result.size()))));
+        return Collections.unmodifiableList(result);
     }
 
     private static int sitePriority(String slug) {
@@ -54,7 +67,7 @@ final class ShopCategoryFacets {
         for (String id : ids) {
             if (!NativeCatalog.validCategoryId(id)) throw new IllegalArgumentException("Invalid category");
             unique.add(id.toLowerCase(Locale.ROOT));
-            if (unique.size() > LIMIT) throw new IllegalArgumentException("Too many categories");
+            if (unique.size() > MAX_SELECTED) throw new IllegalArgumentException("Too many categories");
         }
         if (unique.isEmpty()) return "";
         if (unique.size() == 1) return "eq." + unique.iterator().next();

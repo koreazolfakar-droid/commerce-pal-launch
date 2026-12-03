@@ -15,6 +15,17 @@ class ShopCategoryFacetsTest {
         assertThrows(IllegalArgumentException::class.java) { ShopCategoryFacets.filter(listOf("not-a-category")) }
     }
 
+    @Test fun drawerShowsAllPopulatedCategoriesAndPreservesCountsBeyondQuickRail() {
+        val ids = (1..9).map { "00000000-0000-4000-8000-${it.toString().padStart(12, '0')}" }
+        val categories = ids.associateWith { ShopCategoryFacets.Facet(it, "slug-$it", "Name", "") }
+        val counts = ids.associateWith { ids.indexOf(it) }
+        val full = ShopCategoryFacets.fullList(categories, counts)
+        assertEquals(8, full.size)
+        assertEquals((8 downTo 1).toList(), full.map { it.count })
+        assertEquals(full.take(6).map { it.id() }, ShopCategoryFacets.quickList(categories, counts).map { it.id() })
+        assertEquals("in.(${full.joinToString(",") { it.id() }})", ShopCategoryFacets.filter(full.map { it.id() }))
+    }
+
     @Test fun ranksSiteCategoriesFirstThenCountAndNeverShowsEmptyCategories() {
         val categories = linkedMapOf(
             "a" to ShopCategoryFacets.Facet("a", "backpack", "Backpack", "حقيبة"),

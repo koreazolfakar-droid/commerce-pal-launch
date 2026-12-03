@@ -92,7 +92,7 @@ final class NativeCatalog {
                 String id = text(page.getJSONObject(i), "category_id");
                 if (facets.containsKey(id)) counts.merge(id, 1, Integer::sum);
             }
-            if (page.length() < pageSize) return ShopCategoryFacets.quickList(facets, counts);
+            if (page.length() < pageSize) return ShopCategoryFacets.fullList(facets, counts);
         }
         throw new IOException("Store category index exceeded its page limit");
     }

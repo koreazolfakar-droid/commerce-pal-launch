@@ -95,7 +95,7 @@ public final class NativeStoreActivity extends ComponentActivity {
             detailHandle = state.getString("detailHandle", "");
             List<String> savedCategories = state.getStringArrayList("shopCategoryIds");
             if (savedCategories != null) for (String id : savedCategories) {
-                if (NativeCatalog.validCategoryId(id) && shopCategoryIds.size() < ShopCategoryFacets.LIMIT) {
+                if (NativeCatalog.validCategoryId(id) && shopCategoryIds.size() < ShopCategoryFacets.MAX_SELECTED) {
                     shopCategoryIds.add(id);
                 }
             }
@@ -331,9 +331,14 @@ public final class NativeStoreActivity extends ComponentActivity {
         controls.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
         controls.setPadding(0, 0, 0, dp(10));
         String filterLabel = l("Filters", "الفلاتر");
-        Button filter = button(filterLabel + (shopFacets.active() ? " (" + shopFacets.count() + ")" : ""),
-                false, () -> ShopFacetControl.show(this, arabic, dark, catalogueFont, shopFacets, chosen -> {
-                    if (shopFacets.equals(chosen)) return;
+        int filterCount = shopFacets.count() + shopCategoryIds.size();
+        Button filter = button(filterLabel + (filterCount > 0 ? " (" + filterCount + ")" : ""),
+                false, () -> ShopFacetControl.show(this, arabic, dark, catalogueFont, shopFacets,
+                    cmsCategory.isEmpty() && shopCategories != null ? shopCategories : Collections.emptyList(),
+                    shopCategoryIds, (chosen, chosenCategories) -> {
+                    if (shopFacets.equals(chosen) && shopCategoryIds.equals(chosenCategories)) return;
+                    shopCategoryIds.clear();
+                    shopCategoryIds.addAll(chosenCategories);
                     shopFacets = chosen;
                     resetFeed();
                     render();
@@ -405,7 +410,7 @@ public final class NativeStoreActivity extends ComponentActivity {
         scroll.addView(chips);
         shopCategoryRail.addView(scroll);
         chips.addView(categoryChip(l("All", "الكل"), shopCategoryIds.isEmpty(), true, () -> applyShopCategory("")));
-        for (ShopCategoryFacets.Facet facet : shopCategories) {
+        for (ShopCategoryFacets.Facet facet : shopCategories.subList(0, Math.min(ShopCategoryFacets.QUICK_LIMIT, shopCategories.size()))) {
             chips.addView(categoryChip(facet.title(arabic), shopCategoryIds.contains(facet.id()), false,
                     () -> applyShopCategory(facet.id())));
         }
@@ -432,7 +437,7 @@ public final class NativeStoreActivity extends ComponentActivity {
             if (shopCategoryIds.isEmpty()) return;
             shopCategoryIds.clear();
         } else if (!shopCategoryIds.remove(id)) {
-            if (shopCategoryIds.size() >= ShopCategoryFacets.LIMIT) return;
+            if (shopCategoryIds.size() >= ShopCategoryFacets.MAX_SELECTED) return;
             shopCategoryIds.add(id);
         }
         resetFeed();

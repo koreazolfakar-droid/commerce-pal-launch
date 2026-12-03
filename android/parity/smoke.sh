@@ -242,7 +242,14 @@ if ! grep -Eq 'Choose delivery location|اختر موقع التوصيل' "$outp
 fi
 capture_visible /shop-quick-categories shop-quick-categories 'text="(All|الكل)"'
 tap_owned_node "$output/shop-quick-categories-ui.xml" 'Filters' 'الفلاتر'
-capture_visible /shop-filters shop-filters 'text="(In stock only|متوفر فقط)"'
+capture_visible /shop-filter-drawer-top shop-filter-drawer-top 'content-desc="(Close filters|إغلاق الفلاتر)"'
+grep -Eq 'text="(All categories|كل التصنيفات)"' "$output/shop-filter-drawer-top-ui.xml" || {
+  echo "Filter drawer did not expose catalog categories"; exit 1;
+}
+tap_owned_node "$output/shop-filter-drawer-top-ui.xml" 'Close filters' 'إغلاق الفلاتر'
+capture_native_destination NativeStoreActivity shop-filter-drawer-closed 'catalog-product:[a-z0-9][a-z0-9-]*'
+tap_owned_node "$output/shop-filter-drawer-closed-ui.xml" 'Filters' 'الفلاتر'
+capture_visible /shop-filters shop-filters 'text="(In stock only|متوفر فقط)"' true
 tap_owned_node "$output/shop-filters-ui.xml" 'In stock only' 'متوفر فقط'
 capture_visible /shop-stock-checked shop-stock-checked 'checked="true"'
 tap_owned_node "$output/shop-stock-checked-ui.xml" 'APPLY FILTERS' 'Apply filters' 'تطبيق'
@@ -314,7 +321,7 @@ tap_owned_node "$output/shop-discount-menu-ui.xml" 'Biggest discount' 'أكبر 
 capture_native_destination NativeStoreActivity shop-discount 'catalog-product:[a-z0-9][a-z0-9-]*'
 grep -Eq 'content-desc="(Sort: Biggest discount|ترتيب: أكبر خصم)"' "$output/shop-discount-ui.xml"
 tap_owned_node "$output/shop-discount-ui.xml" 'Filters' 'الفلاتر'
-capture_visible /shop-sale-filter shop-sale-filter 'text="(On sale|عليه عرض)"'
+capture_visible /shop-sale-filter shop-sale-filter 'text="(On sale|عليه عرض)"' true
 tap_owned_node "$output/shop-sale-filter-ui.xml" 'On sale' 'عليه عرض'
 capture_visible /shop-sale-selected shop-sale-selected 'checked="true"'
 tap_owned_node "$output/shop-sale-selected-ui.xml" 'APPLY FILTERS' 'Apply filters' 'تطبيق'
