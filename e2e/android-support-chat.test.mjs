@@ -25,3 +25,11 @@ test("chat is internal, sign-in gated, and bounded to the current session", () =
   assert.doesNotMatch(ui, /End.to.End|E2EE|WebView/i);
   assert.match(read(native + "StorefrontScreenChrome.kt"), /fun chat\(\) = start\(AndroidSupportChatActivity::class.java\)/);
 });
+
+test("history refreshes only while the native conversation is foregrounded", () => {
+  assert.match(ui, /repeatOnLifecycle\(Lifecycle\.State\.RESUMED\)/);
+  assert.match(ui, /SupportChatHistoryApi\.latest\(account\)/);
+  assert.match(ui, /AppCustomerSession\.state\.value !== account/);
+  assert.match(ui, /catch \(e: CancellationException\) \{ throw e \}/);
+  assert.doesNotMatch(ui, /send_store_support|rememberSaveable/);
+});

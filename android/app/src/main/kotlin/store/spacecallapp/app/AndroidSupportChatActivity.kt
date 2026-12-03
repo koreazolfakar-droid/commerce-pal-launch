@@ -2,6 +2,7 @@ package store.spacecallapp.app
 
 import android.content.Intent
 import android.os.Bundle
+import android.os.SystemClock
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -19,11 +20,16 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 class AndroidSupportChatActivity : ComponentActivity() {
     @OptIn(ExperimentalMaterial3Api::class)
@@ -70,25 +76,58 @@ class AndroidSupportChatActivity : ComponentActivity() {
                                 }
                             }
                         } else key(account) {
-                            var refresh by remember { mutableIntStateOf(0) }
-                            val history by produceState<Result<SupportChatHistory>?>(null, refresh) {
-                                value = null
-                                value = try { Result.success(withContext(Dispatchers.IO) { SupportChatHistoryApi.latest(account) }) }
-                                catch (e: CancellationException) { throw e }
-                                catch (e: Exception) {
-                                    if (e is StoreApiError && e.code == "invalid_session") AppCustomerSession.invalidate(account)
-                                    Result.failure(e)
+                            var readState by remember { mutableStateOf(SupportChatReadState()) }
+                            var reading by remember { mutableStateOf(false) }
+                            var retryAfter by remember { mutableLongStateOf(0L) }
+                            val refresh = remember { Channel<Unit>(Channel.CONFLATED) }
+                            LaunchedEffect(account) {
+                                lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                                    delay((retryAfter - SystemClock.elapsedRealtime()).coerceAtLeast(0))
+                                    refresh.tryReceive()
+                                    while (isActive) {
+                                        if (AppCustomerSession.state.value !== account || account.accessToken() == null) {
+                                            readState = SupportChatReadState()
+                                            return@repeatOnLifecycle
+                                        }
+                                        reading = true
+                                        try {
+                                            val latest = withContext(Dispatchers.IO) { SupportChatHistoryApi.latest(account) }
+                                            if (AppCustomerSession.state.value !== account || account.accessToken() == null) {
+                                                readState = SupportChatReadState()
+                                                return@repeatOnLifecycle
+                                            }
+                                            readState = readState.loaded(latest)
+                                        } catch (e: CancellationException) { throw e }
+                                        catch (e: Exception) {
+                                            val code = (e as? StoreApiError)?.code
+                                            readState = readState.failed(code)
+                                            if (code == "invalid_session") AppCustomerSession.invalidate(account)
+                                        } finally { reading = false }
+                                        val waitMs = readState.nextDelayMs ?: return@repeatOnLifecycle
+                                        if (readState.rateLimited) {
+                                            retryAfter = SystemClock.elapsedRealtime() + waitMs
+                                            delay(waitMs)
+                                        } else {
+                                            withTimeoutOrNull(waitMs) { refresh.receive() }
+                                        }
+                                    }
                                 }
                             }
                             Column(content.padding(horizontal = 12.dp)) {
-                                val ready = history?.getOrNull()
+                                val ready = readState.history
                                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                     Text(l("Read-only preview", "معاينة للقراءة فقط"), Modifier.weight(1f))
-                                    TextButton(enabled = history != null, onClick = { refresh++ }) { Text(l("Refresh", "تحديث")) }
+                                    TextButton(enabled = !reading && !readState.rateLimited,
+                                        onClick = { refresh.trySend(Unit) }) { Text(l("Refresh", "تحديث")) }
+                                }
+                                if (ready != null && readState.failed) {
+                                    Text(l("Couldn't refresh. Showing the last loaded messages.", "تعذّر التحديث. نعرض آخر رسائل تمّ تحميلها."))
                                 }
                                 when {
-                                    history == null -> CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally).padding(16.dp))
-                                    ready == null -> Text(l("Could not load your conversation. Try refresh.", "تعذّر تحميل محادثتك. جرّب التحديث."))
+                                    ready == null && !readState.failed -> CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally).padding(16.dp))
+                                    ready == null -> Text(if (readState.rateLimited)
+                                        l("Please wait. We'll retry automatically.", "يرجى الانتظار. سنحاول مجدداً تلقائياً.")
+                                    else l("Could not load your conversation. Try refresh.", "تعذّر تحميل محادثتك. جرّب التحديث."))
                                     ready.messages.isEmpty() -> Text(l("No support messages yet.", "لا توجد رسائل دعم بعد."))
                                     else -> {
                                         if (ready.hasOlder) Text(l("Showing recent messages only.", "نعرض الرسائل الأخيرة فقط."))
