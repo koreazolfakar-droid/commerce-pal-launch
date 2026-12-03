@@ -223,6 +223,13 @@ private fun ProductDetailScreen(state: DetailState, images: HomeRepository, ar: 
                     if (product.type.isNotBlank()) putIfAbsent(l("Product type", "نوع المنتج"), product.type)
                     if (product.brand.isNotBlank()) putIfAbsent(l("Brand", "العلامة التجارية"), product.brand)
                 }
+                val optionNames = detail.variants.asSequence().flatMap { variant ->
+                    variant.options.asSequence().filter { VariantPicker.visibleOption(it.value) }.map { it.key }
+                }.toSet()
+                val highlights = remember(specs, product.title, optionNames) {
+                    ProductHighlights.from(specs, product.title, optionNames)
+                }
+                ProductKeyFeatures(highlights, ar)
                 ProductInformationCard(product.handle, description, specs, ar)
             }
         }
@@ -377,6 +384,33 @@ private fun ProductPurchaseCard(detail: AndroidProductDetail, selected: ProductV
                 }
                 TextButton(onClick = share) { Text(l("Share", "مشاركة")) }
                 TextButton(onClick = openCart) { Text(l("View bag", "عرض السلة")) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProductKeyFeatures(items: List<ProductHighlight>, ar: Boolean) {
+    if (items.isEmpty()) return
+    val colors = MaterialTheme.colorScheme
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        HorizontalDivider(color = colors.outlineVariant)
+        Text(if (ar) "أبرز المميزات" else "Key features", Modifier.semantics { heading() },
+            style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        items.chunked(2).forEach { pair ->
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                pair.forEach { item ->
+                    Surface(Modifier.weight(1f), shape = RoundedCornerShape(8.dp),
+                        color = colors.surface, border = BorderStroke(1.dp, colors.outlineVariant)) {
+                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(if (ar) item.labelAr else item.label, color = colors.onSurfaceVariant,
+                                style = MaterialTheme.typography.labelMedium)
+                            Text(item.value, style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
+                if (pair.size == 1) Spacer(Modifier.weight(1f))
             }
         }
     }
