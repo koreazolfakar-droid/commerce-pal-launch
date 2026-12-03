@@ -6,12 +6,14 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -26,11 +28,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -52,6 +56,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -76,9 +81,6 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
-import java.text.NumberFormat
-import java.util.Currency
-import java.util.Locale
 
 class ComposeStoreHomeActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -238,19 +240,19 @@ internal fun StorefrontHome(state: HomeUiState, repository: HomeRepository, arab
                             }
                             if (state.sections.bestSellers.isNotEmpty()) item(key = "best") {
                                 ProductRail(title(key, l("Best sellers", "الأكثر مبيعًا")), state.sections.bestSellers,
-                                    repository, arabic) { onBrowse("product", it, "") }
+                                    repository, arabic, dark) { onBrowse("product", it, "") }
                             }
                             if (state.sections.deals.isNotEmpty()) item(key = "deals") {
                                 ProductRail(l("Today's Deals", "عروض اليوم"), state.sections.deals,
-                                    repository, arabic) { onBrowse("product", it, "") }
+                                    repository, arabic, dark) { onBrowse("product", it, "") }
                             }
                             if (state.sections.newArrivals.isNotEmpty()) item(key = "recent") {
                                 ProductRail(l("New arrivals", "وصل حديثًا"), state.sections.newArrivals,
-                                    repository, arabic) { onBrowse("product", it, "") }
+                                    repository, arabic, dark) { onBrowse("product", it, "") }
                             }
                             if (!state.refreshing || state.sections.newArrivals.isNotEmpty()) {
                                 items(chrome.brandShowcases, key = { "brand-showcase-" + it.brand.id }) { showcase ->
-                                    BrandShowcaseRail(showcase, repository, arabic, reserved,
+                                    BrandShowcaseRail(showcase, repository, arabic, dark, reserved,
                                         { onBrowse("cmsBrand", showcase.brand.id, showcase.brand.title(arabic)) }) {
                                         onBrowse("product", it, "")
                                     }
@@ -288,7 +290,7 @@ private fun ChipRail(title: String, labels: List<String>, onClick: (String) -> U
 }
 
 @Composable
-private fun BrandShowcaseRail(showcase: HomeBrandShowcase, repository: HomeRepository, ar: Boolean,
+private fun BrandShowcaseRail(showcase: HomeBrandShowcase, repository: HomeRepository, ar: Boolean, dark: Boolean,
     reserved: Set<String>, browse: () -> Unit, openProduct: (String) -> Unit) {
     var retry by rememberSaveable(showcase.brand.id) { mutableIntStateOf(0) }
     val result by produceState<Result<List<NativeProduct>>?>(null, repository, showcase.brand.id, retry, reserved) {
@@ -319,7 +321,7 @@ private fun BrandShowcaseRail(showcase: HomeBrandShowcase, repository: HomeRepos
             }
             Text(subtitle, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 2, overflow = TextOverflow.Ellipsis)
-            if (products != null) ProductRail(null, products, repository, ar, showcase.brand.slug, openProduct)
+            if (products != null) ProductRail(null, products, repository, ar, dark, showcase.brand.slug, openProduct)
             else OutlinedButton(onClick = { retry++ }) {
                 Text(if (ar) "أعد تحميل المنتجات" else "Retry products")
             }
@@ -329,39 +331,66 @@ private fun BrandShowcaseRail(showcase: HomeBrandShowcase, repository: HomeRepos
 
 @Composable
 private fun ProductRail(title: String?, products: List<NativeProduct>, repository: HomeRepository,
-    arabic: Boolean, showcaseSlug: String? = null, onSelect: (String) -> Unit) {
+    arabic: Boolean, dark: Boolean, showcaseSlug: String? = null, onSelect: (String) -> Unit) {
+    val hasDiscounts = remember(products) { products.any { it.discountPercent() != null } }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (title != null) Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-            items(products, key = { it.handle }) { product ->
-                val marker = if (BuildConfig.DEBUG && showcaseSlug != null) Modifier.semantics {
-                    contentDescription = "home-brand-product:$showcaseSlug:${product.handle}"
-                } else Modifier
-                Card(Modifier.width(158.dp).clickable { onSelect(product.handle) }.then(marker),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-                    Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        ShopPhoto(product.photos.firstOrNull(), repository, Modifier.fillMaxWidth().height(106.dp))
-                        Text(product.displayTitle(arabic), Modifier.height(42.dp), maxLines = 2,
-                            overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
-                        Text(product.price?.let { amount ->
-                            runCatching { NumberFormat.getCurrencyInstance(if (arabic) Locale.forLanguageTag("ar-LB") else Locale.US)
-                                .apply { currency = Currency.getInstance(product.currency) }.format(amount) }
-                                .getOrElse { amount.toPlainString() + " " + product.currency }
-                        } ?: if (arabic) "السعر عالموقع" else "See price on site",
-                            color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
-                        val compare = product.compare
-                        val price = product.price
-                        if (compare != null && price != null && compare > price) {
-                            Text(productMoney(compare, product.currency, arabic),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp,
-                                textDecoration = TextDecoration.LineThrough)
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            // Match the mobile rail's clamp(156px, 44cqw, 208px), leaving a trailing peek.
+            val cardWidth = if (products.size == 1) maxWidth.coerceAtMost(384.dp)
+                else (maxWidth * 0.44f).coerceIn(156.dp, 208.dp).coerceAtMost(maxWidth)
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                items(products, key = { it.handle }) { product ->
+                    val marker = if (BuildConfig.DEBUG) Modifier.semantics {
+                        contentDescription = if (showcaseSlug == null) "home-product:${product.handle}"
+                        else "home-brand-product:$showcaseSlug:${product.handle}"
+                    } else Modifier
+                    Card(
+                        onClick = { onSelect(product.handle) },
+                        modifier = Modifier.width(cardWidth).then(marker),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                    ) {
+                        Column(Modifier.padding(1.dp)) {
+                            val stage = Color(if (dark) StorefrontColors.darkImageStage else StorefrontColors.lightImageStage)
+                            ShopPhoto(product.photos.firstOrNull(), repository,
+                                Modifier.fillMaxWidth().aspectRatio(1f), crop = false,
+                                shape = RectangleShape, artwork = Modifier.padding((cardWidth - 2.dp) * 0.03f),
+                                stageColor = stage)
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+                            HomeProductCopy(product, arabic, hasDiscounts)
                         }
-                        Text(if (product.available) { if (arabic) "متوفر" else "In stock" }
-                            else { if (arabic) "نفد المخزون" else "Out of stock" },
-                            style = MaterialTheme.typography.labelSmall)
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun HomeProductCopy(product: NativeProduct, ar: Boolean, hasDiscounts: Boolean) {
+    val colors = MaterialTheme.colorScheme
+    val type = MaterialTheme.typography
+    val stockColor = if (product.available) colors.tertiary else colors.error
+    val stock = if (product.available) { if (ar) "متوفر" else "In stock" }
+        else { if (ar) "نفد المخزون" else "Out of stock" }
+    val oldPrice = product.compare?.takeIf { product.discountPercent() != null }
+    Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(product.brand.ifBlank { "\u00A0" }, style = type.labelSmall,
+            color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(product.displayTitle(ar), style = type.bodyMedium, lineHeight = 18.sp,
+            minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
+        Text(product.price?.let { productMoney(it, product.currency, ar) }
+            ?: if (ar) "السعر غير متاح" else "Price unavailable",
+            color = colors.onSurface, style = type.bodyMedium, fontSize = 14.sp,
+            fontWeight = FontWeight.Medium)
+        // A genuine compare-at quote gets a slot on every card in this rail so stock labels line up.
+        if (hasDiscounts) Text(oldPrice?.let { productMoney(it, product.currency, ar) } ?: "\u00A0",
+            style = type.labelSmall, color = colors.onSurfaceVariant, textDecoration = TextDecoration.LineThrough)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            Box(Modifier.size(6.dp).background(stockColor, CircleShape))
+            Text(stock, style = type.labelSmall, color = stockColor)
         }
     }
 }
