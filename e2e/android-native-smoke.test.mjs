@@ -50,21 +50,26 @@ case "$*" in
     echo 'Welcome to Space Call' > "$STATE/label" ;;
   "shell input tap 230 780")
     [[ "$(cat "$STATE/activity")" == NativeStoreActivity ]] || exit 1
-    touch "$STATE/shop-filter-dialog" ;;
+    touch "$STATE/shop-filter-dialog"; rm -f "$STATE/shop-brand-expanded" "$STATE/shop-brand-tick" ;;
   "shell input tap 905 125")
     [[ -f "$STATE/shop-filter-dialog" ]] || exit 1
     rm -f "$STATE/shop-filter-dialog" ;;
+  "shell input tap 375 1010") touch "$STATE/shop-brand-expanded" ;;
+  "shell input tap 375 1220")
+    [[ -f "$STATE/shop-brand-expanded" ]] || exit 1
+    touch "$STATE/shop-brand-tick" ;;
   "shell input tap 375 1050") touch "$STATE/shop-stock-tick" ;;
   "shell input tap 375 1140") touch "$STATE/shop-sale-tick" ;;
   "shell input tap 850 1450")
     [[ -f "$STATE/shop-filter-dialog" ]] || exit 1
-    if [[ -f "$STATE/shop-sale-tick" ]]; then touch "$STATE/shop-sale-live"
+    if [[ -f "$STATE/shop-brand-tick" ]]; then touch "$STATE/shop-brand-live"
+    elif [[ -f "$STATE/shop-sale-tick" ]]; then touch "$STATE/shop-sale-live"
     elif [[ -f "$STATE/shop-stock-tick" ]]; then touch "$STATE/shop-stock-live"
     else exit 1; fi
     rm -f "$STATE/shop-filter-dialog" "$STATE/shop-stock-tick" "$STATE/shop-sale-tick" ;;
   "shell input tap 275 1450")
     [[ -f "$STATE/shop-filter-dialog" ]] || exit 1
-    rm -f "$STATE/shop-filter-dialog" "$STATE/shop-stock-live" "$STATE/shop-sale-live" ;;
+    rm -f "$STATE/shop-filter-dialog" "$STATE/shop-stock-live" "$STATE/shop-sale-live" "$STATE/shop-brand-live" ;;
   "shell input tap 900 780")
     [[ "$(cat "$STATE/activity")" == NativeStoreActivity ]] || exit 1
     touch "$STATE/shop-sort-popup" ;;
@@ -207,6 +212,12 @@ case "$*" in
     fi
     if [[ "$app" == store.spacecallapp.app.debug && "$(cat "$STATE/activity")" == NativeStoreActivity ]]; then
       filter=Filters
+      if [[ -f "$STATE/shop-brand-live" ]]; then
+        filter='Filters (1)'
+        brand=Apple
+        if [[ "$SCENARIO" == brand-filter-leak ]]; then brand=Samsung; fi
+        shared+="<node package=\"store.spacecallapp.app.debug\" content-desc=\"$brand, In stock, catalog-product:brand-fixture\"/>"
+      fi
       if [[ -f "$STATE/shop-stock-live" ]]; then
         filter='Filters (1)'
         status='In stock'
@@ -223,6 +234,12 @@ case "$*" in
       fi
       if [[ -f "$STATE/shop-filter-dialog" ]]; then
         shared+='<node package="store.spacecallapp.app.debug" content-desc="Close filters" clickable="true" bounds="[880,95][930,155]"/><node package="store.spacecallapp.app.debug" text="All categories"/>'
+        shared+='<node package="store.spacecallapp.app.debug" text="Brands" clickable="true" bounds="[300,985][450,1035]"/>'
+        if [[ -f "$STATE/shop-brand-expanded" ]]; then
+          apple=false
+          if [[ -f "$STATE/shop-brand-tick" ]]; then apple=true; fi
+          shared+="<node package=\"store.spacecallapp.app.debug\" text=\"Apple (13)\" checkable=\"true\" checked=\"$apple\" clickable=\"true\" bounds=\"[300,1180][450,1260]\"/>"
+        fi
         sale=false
         if [[ -f "$STATE/shop-sale-tick" || -f "$STATE/shop-sale-live" ]]; then sale=true; fi
         shared+="<node package=\"store.spacecallapp.app.debug\" text=\"On sale\" checked=\"$sale\" clickable=\"true\" bounds=\"[300,1100][450,1180]\"/>"
@@ -237,7 +254,7 @@ case "$*" in
         two=true; three=false; cols=2
         if [[ -f "$STATE/shop-three-columns" ]]; then two=false; three=true; cols=3; fi
         shared+="<node package=\"store.spacecallapp.app.debug\" content-desc=\"3-column view\" selected=\"$three\" clickable=\"true\" bounds=\"[680,755][760,805]\"/><node package=\"store.spacecallapp.app.debug\" content-desc=\"2-column view\" selected=\"$two\" clickable=\"true\" bounds=\"[960,755][1040,805]\"/>"
-        if [[ "$SCENARIO" != no-products && ! -f "$STATE/shop-price" && ! -f "$STATE/shop-stock-live" && ! -f "$STATE/shop-sale-live" && ! -f "$STATE/shop-discount" ]]; then
+        if [[ "$SCENARIO" != no-products && ! -f "$STATE/shop-price" && ! -f "$STATE/shop-stock-live" && ! -f "$STATE/shop-sale-live" && ! -f "$STATE/shop-discount" && ! -f "$STATE/shop-brand-live" ]]; then
           if [[ "$SCENARIO" == wrong-grid-geometry && "$cols" == 3 ]]; then cols=2; fi
           for ((i=0;i<cols;i++)); do
             x=$((30+i*1000/cols)); end=$((x+1000/cols-12))
@@ -544,4 +561,18 @@ test("the wishlist browse action loads products natively instead of launching a 
   const result = run(t,"wishlist-opens-browser");
   assert.notEqual(result.status,0);
   assert.match(result.stderr,/Guest navigation did not open native NativeStoreActivity/);
+});
+
+test("brand filtering checks the visible catalog, not only the drawer selection", (t) => {
+  const result = run(t,"brand-filter-leak");
+  assert.notEqual(result.status,0);
+  assert.match(result.stderr,/Brand filter returned a non-Apple product/);
+  assert.ok(existsSync(join(result.out,"shop-brand-apple.png")));
+});
+
+test("the brand smoke saves evidence of apply and clear", (t) => {
+  const result = run(t,"recover");
+  assert.equal(result.status,0,result.stderr);
+  assert.ok(existsSync(join(result.out,"shop-brand-apple.png")));
+  assert.ok(existsSync(join(result.out,"shop-brand-cleared.png")));
 });

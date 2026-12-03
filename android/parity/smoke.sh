@@ -429,6 +429,46 @@ capture_native_destination NativeStoreActivity shop-featured 'catalog-product:[a
 grep -Eq 'content-desc="(Sort: Featured|ترتيب: مميزة)"' "$output/shop-featured-ui.xml" || {
   echo "Native shop did not restore Featured." >&2; exit 1;
 }
+# Apply a real published brand by its exact checkbox label, independent of its current count.
+tap_owned_node "$output/shop-featured-ui.xml" 'Filters' 'الفلاتر'
+capture_visible /shop-brand-drawer shop-brand-drawer 'text="(Brands|الماركات)"' true
+tap_owned_node "$output/shop-brand-drawer-ui.xml" 'Brands' 'الماركات'
+capture_visible /shop-brand-open shop-brand-open 'text="Apple \([1-9][0-9]*\)"' true
+apple_label=$(python3 - "$output/shop-brand-open-ui.xml" "$package" <<'PYCODE'
+import re, sys, xml.etree.ElementTree as ET
+matches = [n.get("text") for n in ET.parse(sys.argv[1]).iter("node")
+           if n.get("package") == sys.argv[2] and n.get("checkable") == "true"
+           and n.get("checked") == "false" and re.fullmatch(r"Apple \([1-9][0-9]*\)", n.get("text", ""))]
+if len(matches) != 1:
+    sys.exit("Missing exactly one unselected Apple checkbox with a positive count")
+print(matches[0])
+PYCODE
+)
+tap_owned_node "$output/shop-brand-open-ui.xml" "$apple_label"
+capture_visible /shop-brand-selected shop-brand-selected 'checked="true"'
+python3 - "$output/shop-brand-selected-ui.xml" "$package" "$apple_label" <<'PYCODE'
+import sys, xml.etree.ElementTree as ET
+if not any(n.get("package") == sys.argv[2] and n.get("text") == sys.argv[3]
+           and n.get("checked") == "true" for n in ET.parse(sys.argv[1]).iter("node")):
+    sys.exit("Apple checkbox did not become selected")
+PYCODE
+tap_owned_node "$output/shop-brand-selected-ui.xml" 'APPLY FILTERS' 'Apply filters' 'تطبيق'
+capture_native_destination NativeStoreActivity shop-brand-apple 'catalog-product:[a-z0-9][a-z0-9-]*'
+grep -Eq 'text="(Filters|الفلاتر) \(1\)"' "$output/shop-brand-apple-ui.xml"
+python3 - "$output/shop-brand-apple-ui.xml" "$package" <<'PYCODE'
+import sys, xml.etree.ElementTree as ET
+cards = [n.get("content-desc", "") for n in ET.parse(sys.argv[1]).iter("node")
+         if n.get("package") == sys.argv[2] and "catalog-product:" in n.get("content-desc", "")]
+if not cards:
+    sys.exit("Brand filter did not render any available product")
+if any(not desc.startswith("Apple, ") for desc in cards):
+    sys.exit("Brand filter returned a non-Apple product")
+PYCODE
+tap_owned_node "$output/shop-brand-apple-ui.xml" 'Filters (1)' 'الفلاتر (1)'
+capture_visible /shop-brand-reset shop-brand-reset 'text="(CLEAR ALL|Clear all|مسح الكل)"'
+tap_owned_node "$output/shop-brand-reset-ui.xml" 'CLEAR ALL' 'Clear all' 'مسح الكل'
+capture_native_destination NativeStoreActivity shop-brand-cleared 'catalog-product:[a-z0-9][a-z0-9-]*'
+grep -Eq 'text="(Filters|الفلاتر)"' "$output/shop-brand-cleared-ui.xml"
 smoke_support_launcher shop-featured shop NativeStoreActivity 'catalog-product:[a-z0-9][a-z0-9-]*'
 shop_product=$(grep -o -m1 'catalog-product:[a-z0-9][a-z0-9-]*' "$output/shop-ui.xml" | sed -n '1s/^catalog-product://p')
 [[ -n "$shop_product" ]] || { echo "No product handle in native Shop" >&2; exit 1; }
