@@ -80,7 +80,7 @@ internal fun StorefrontScreenChrome(
                 onBrowse = onBrowse, onWishlist = links::wishlist, onCompare = links::comparison,
                 onSupport = links::support, menuOpen = menu, onMenu = { menu = it }, onLocation = links::location,
                 showSearch = showSearch, onHome = links::home,
-                onDirectory = links::directory, onChat = links::chat)
+                onDirectory = links::directory, onChat = links::chat, onOrders = links::orders)
         },
         bottomBar = {
             StoreBottomNav(ar, cartCount, links::home, onSearch, onCart, links::orders, selectedTab = tab)

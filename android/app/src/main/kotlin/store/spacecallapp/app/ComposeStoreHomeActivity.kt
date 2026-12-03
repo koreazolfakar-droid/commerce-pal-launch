@@ -177,7 +177,14 @@ internal fun StorefrontHome(state: HomeUiState, repository: HomeRepository, arab
                 onWishlist = { onWeb("/wishlist") }, onCompare = { onWeb("/compare") },
                 onSupport = { onWeb("/help") }, menuOpen = menu, onMenu = { menu = it },
                 onLocation = openLocation, onHome = { scope.launch { scroll.scrollToItem(0) } },
-                onDirectory = openDirectory, onChat = {
+                onDirectory = openDirectory, onOrders = openOrders, drawerRefresh = onRefresh,
+                drawerCategories = chrome.categories.orEmpty().take(5).map { item ->
+                    DrawerLink(item.title(arabic), R.drawable.ic_store_bag) { category(item) }
+                }, drawerBrands = chrome.brands.take(5).map { item ->
+                    DrawerLink(item.title(arabic), R.drawable.ic_store_warranty) {
+                        onBrowse("cmsBrand", item.id, item.title(arabic))
+                    }
+                }, onChat = {
                     context.startActivity(Intent(context, AndroidSupportChatActivity::class.java))
                 })
         },

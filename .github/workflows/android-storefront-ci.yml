@@ -9,6 +9,7 @@ on:
       - "e2e/android-shared-shop-chrome.test.mjs"
       - "e2e/android-product-detail-parity.test.mjs"
       - "e2e/android-support-chat.test.mjs"
+      - "e2e/android-native-drawer.test.mjs"
       - "e2e/android-home-merchandising.test.mjs"
       - "e2e/android-home-brand-showcases.test.mjs"
       - "scripts/android-security-gate.mjs"
@@ -51,7 +52,7 @@ jobs:
         run: |
           node scripts/android-security-gate.mjs
           node scripts/generate-android-storefront-colors.mjs --check
-          node --test e2e/android-native-smoke.test.mjs e2e/android-shared-shop-chrome.test.mjs e2e/android-listing-parity.test.mjs e2e/android-home-merchandising.test.mjs e2e/android-home-brand-showcases.test.mjs e2e/android-product-detail-parity.test.mjs e2e/android-support-chat.test.mjs
+          node --test e2e/android-native-smoke.test.mjs e2e/android-shared-shop-chrome.test.mjs e2e/android-listing-parity.test.mjs e2e/android-home-merchandising.test.mjs e2e/android-home-brand-showcases.test.mjs e2e/android-product-detail-parity.test.mjs e2e/android-support-chat.test.mjs e2e/android-native-drawer.test.mjs
       - name: Android unit tests, lint, and installable debug APK
         env:
           SPACE_CALL_GOOGLE_WEB_CLIENT_ID: ${{ vars.SPACE_CALL_GOOGLE_WEB_CLIENT_ID }}

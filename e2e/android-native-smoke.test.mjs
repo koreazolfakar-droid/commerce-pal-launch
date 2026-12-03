@@ -29,6 +29,18 @@ case "$*" in
     esac
     ;;
   "shell input tap 100 100") touch "$STATE/recovered" ;;
+  "shell input tap 45 45") touch "$STATE/drawer" ;;
+  "shell input tap 140 450")
+    [[ -f "$STATE/drawer" ]] || exit 1
+    rm -f "$STATE/drawer"
+    if [[ "$SCENARIO" == chat-opens-browser ]]; then echo BrowserActivity > "$STATE/activity"; else echo AndroidSupportChatActivity > "$STATE/activity"; fi
+    echo 'How can we help?' > "$STATE/label" ;;
+  "shell input tap 540 1100")
+    [[ "$(cat "$STATE/activity")" == AndroidSupportChatActivity ]] || exit 1
+    echo AndroidAccountActivity > "$STATE/activity"
+    echo 'Sign in to Space Call' > "$STATE/label" ;;
+  "shell input tap 540 1250") echo 'Unexpected external Google sign-in' >&2; exit 1 ;;
+
   "shell input swipe "*)
     if [[ "$(cat "$STATE/activity")" == AndroidProductActivity ]]; then
       touch "$STATE/product-scrolled"
@@ -73,6 +85,20 @@ case "$*" in
     fi
     if [[ "$label" == "Add to cart" && "$SCENARIO" == default-title ]]; then
       shared='<node text="Default Title"/>'
+    fi
+    if [[ "$SCENARIO" != foreign ]]; then
+    case "$(cat "$STATE/activity")" in
+      ComposeStoreHomeActivity)
+        if [[ -f "$STATE/drawer" ]]; then
+          shared+='<node text="Profile"/><node package="store.spacecallapp.app.debug" text="Customer support chat" clickable="true" bounds="[20,420][260,480]"/>'
+        else
+          shared+='<node package="store.spacecallapp.app.debug" content-desc="Open menu" clickable="true" bounds="[20,20][70,70]"/>'
+        fi ;;
+      AndroidSupportChatActivity)
+        shared+='<node package="store.spacecallapp.app.debug" text="Sign in" clickable="true" bounds="[450,1075][630,1125]"/>' ;;
+      AndroidAccountActivity)
+        shared+='<node package="store.spacecallapp.app.debug" text="Continue with Google" clickable="true" bounds="[450,1225][630,1275]"/>' ;;
+    esac
     fi
     printf '<?xml version="1.0"?><hierarchy><node package="%s" text="%s" scrollable="true"/>%s</hierarchy>\n' "$app" "$label" "$shared" > "$3"
     ;;
@@ -196,4 +222,19 @@ test("a populated native Shop still fails without its actual quick-category stri
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /Native UI not ready: \/shop-quick-categories/);
   assert.ok(existsSync(join(result.out,"shop.png")));
+});
+
+test("guest chat opens from the native drawer and stops at native account sign-in", (t) => {
+  const result = run(t,"recover");
+  assert.equal(result.status,0,result.stderr);
+  assert.match(readFileSync(join(result.out,"chat-guest-activity.txt"),"utf8"),/AndroidSupportChatActivity/);
+  assert.match(readFileSync(join(result.out,"chat-account-guest-activity.txt"),"utf8"),/AndroidAccountActivity/);
+  assert.match(readFileSync(join(result.out,"chat-account-guest-ui.xml"),"utf8"),/Sign in to Space Call/);
+});
+
+test("guest chat navigation rejects a browser fallback", (t) => {
+  const result = run(t,"chat-opens-browser");
+  assert.notEqual(result.status,0);
+  assert.match(result.stderr,/Guest navigation did not open native AndroidSupportChatActivity/);
+  assert.equal(existsSync(join(result.out,"chat-account-guest-activity.txt")),false);
 });

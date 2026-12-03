@@ -146,8 +146,68 @@ capture_visible() {
   return 1
 }
 
+tap_owned_node() {
+  local xml=$1
+  shift
+  local coords x y
+  coords=$(python3 - "$xml" "$package" "$@" <<'PYCODE'
+import re, sys, xml.etree.ElementTree as ET
+file, owner, *labels = sys.argv[1:]
+try:
+    nodes = ET.parse(file).getroot().iter('node')
+    candidates = []
+    for node in nodes:
+        if node.get('package') != owner or node.get('enabled') == 'false':
+            continue
+        if node.get('text') not in labels and node.get('content-desc') not in labels:
+            continue
+        m = re.fullmatch(r'\[(\d+),(\d+)\]\[(\d+),(\d+)\]', node.get('bounds', ''))
+        if m:
+            l, t, r, b = map(int, m.groups())
+            if r > l and b > t:
+                candidates.append((node.get('clickable') != 'true', (l+r)//2, (t+b)//2))
+    if not candidates:
+        raise ValueError('no enabled matching node')
+    _, x, y = min(candidates)
+    print(x, y)
+except (ET.ParseError, OSError, ValueError) as e:
+    print(f'Could not locate native label {labels}: {e}', file=sys.stderr)
+    raise SystemExit(1)
+PYCODE
+  ) || return 1
+  read -r x y <<< "$coords"
+  adb shell input tap "$x" "$y"
+}
+
+capture_native_destination() {
+  local activity=$1 name=$2 pattern=$3 attempt
+  for attempt in {1..20}; do
+    adb shell dumpsys activity activities > "$output/$name-activity.txt"
+    if grep -E 'mResumedActivity|topResumedActivity' "$output/$name-activity.txt" | grep -Fq "$package/store.spacecallapp.app.$activity"; then
+      capture_visible "/$name" "$name" "$pattern"
+      return
+    fi
+    sleep 1
+  done
+  echo "Guest navigation did not open native $activity" >&2
+  return 1
+}
+
+smoke_guest_chat() {
+  capture_visible /home-open-menu home-open-menu '(text|content-desc)="(Open menu|افتح القائمة)"'
+  tap_owned_node "$output/home-open-menu-ui.xml" 'Open menu' 'افتح القائمة'
+  capture_visible /home-menu-top home-menu-top '(text|content-desc)="(Profile|الملف الشخصي)"'
+  capture_visible /home-support-drawer home-support-drawer '(text|content-desc)="(Customer support chat|محادثة دعم العملاء)"' true
+  tap_owned_node "$output/home-support-drawer-ui.xml" 'Customer support chat' 'محادثة دعم العملاء'
+  capture_native_destination AndroidSupportChatActivity chat-guest 'How can we help\?|كيف يمكننا مساعدتك؟'
+  tap_owned_node "$output/chat-guest-ui.xml" 'Sign in' 'تسجيل الدخول'
+  capture_native_destination AndroidAccountActivity chat-account-guest 'Sign in to Space Call|سجّل دخولك إلى Space Call'
+  # Stop before any external Google action or customer session is created.
+}
+
 capture / ComposeStoreHomeActivity home 'Shop by Category|تسوّق حسب الفئة'
 capture_visible /home-brand-shelf home-brand-shelf 'home-brand-product:[a-z0-9-]+:[a-z0-9-]+' true
+smoke_guest_chat
 capture /shop NativeStoreActivity shop 'catalog-product:[a-z0-9][a-z0-9-]*'
 if ! grep -Eq 'Choose delivery location|اختر موقع التوصيل' "$output/shop-ui.xml"; then
   echo "Native shop is missing the shared storefront header." >&2

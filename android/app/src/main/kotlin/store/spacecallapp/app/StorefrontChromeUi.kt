@@ -42,9 +42,14 @@ internal fun StoreHeader(brand: String, arabic: Boolean, dark: Boolean, onTheme:
     onWishlist: () -> Unit, onCompare: () -> Unit, onSupport: () -> Unit,
     menuOpen: Boolean, onMenu: (Boolean) -> Unit, onLocation: () -> Unit,
     onHome: () -> Unit, onDirectory: (Directory) -> Unit, showSearch: Boolean = true,
-    onChat: (() -> Unit)? = null) {
+    onChat: (() -> Unit)? = null, onOrders: () -> Unit,
+    drawerCategories: List<DrawerLink> = emptyList(), drawerBrands: List<DrawerLink> = emptyList(),
+    drawerRefresh: (() -> Unit)? = null) {
     fun l(en: String, ar: String) = if (arabic) ar else en
     val colors = MaterialTheme.colorScheme
+    if (menuOpen) StorefrontDrawer(brand, arabic, dark, { onMenu(false) }, onHome, onAccount,
+        onOrders, onLocation, onWishlist, onBrowse, onCompare, onSupport, onTheme, onLocale,
+        onChat, onDirectory, drawerCategories, drawerBrands, drawerRefresh)
     Column(Modifier.fillMaxWidth().background(colors.background).statusBarsPadding()) {
         BoxWithConstraints(Modifier.fillMaxWidth().height(68.dp).padding(horizontal = 14.dp)) {
             val stackedBrand = maxWidth <= 402.dp
@@ -65,18 +70,7 @@ internal fun StoreHeader(brand: String, arabic: Boolean, dark: Boolean, onTheme:
                     Icon(painterResource(R.drawable.ic_store_menu), l("Open menu", "افتح القائمة"),
                         tint = colors.onBackground, modifier = Modifier.size(18.dp))
                 }
-                DropdownMenu(expanded = menuOpen, onDismissRequest = { onMenu(false) }) {
-                    listOfNotNull(l("Shop", "المتجر") to onBrowse,
-                        l("Categories", "التصنيفات") to { onDirectory(Directory.Categories) },
-                        l("Brands", "العلامات التجارية") to { onDirectory(Directory.Brands) },
-                        l("Collections", "المجموعات") to { onDirectory(Directory.Collections) },
-                        l("Wishlist", "المفضّلة") to onWishlist,
-                        l("Compare", "قارن المنتجات") to onCompare, l("Help & support", "المساعدة والدعم") to onSupport,
-                        onChat?.let { l("Customer support chat", "محادثة دعم العملاء") to it },
-                        l("العربية", "English") to onLocale).forEach { (label, action) ->
-                        DropdownMenuItem(text = { Text(label) }, onClick = { onMenu(false); action() })
-                    }
-                }
+
             }
             if (stackedBrand) {
                 Column(brandModifier, verticalArrangement = Arrangement.spacedBy(2.dp),
@@ -93,7 +87,7 @@ internal fun StoreHeader(brand: String, arabic: Boolean, dark: Boolean, onTheme:
             }
             Row(Modifier.align(Alignment.CenterEnd), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 IconButton(onClick = onTheme, modifier = Modifier.size(44.dp)) {
-                    Icon(painterResource(if (dark) R.drawable.ic_store_sun else R.drawable.ic_store_moon),
+                    Icon(painterResource(if (dark) R.drawable.ic_store_moon else R.drawable.ic_store_sun),
                         if (dark) l("Light mode", "الوضع الفاتح") else l("Dark mode", "الوضع الداكن"),
                         tint = colors.onBackground, modifier = Modifier.size(18.dp))
                 }
