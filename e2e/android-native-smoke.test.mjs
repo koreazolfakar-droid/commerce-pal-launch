@@ -45,6 +45,17 @@ case "$*" in
     echo AndroidAccountActivity > "$STATE/activity"
     touch "$STATE/from-home"
     echo 'Welcome to Space Call' > "$STATE/label" ;;
+  "shell input tap 230 780")
+    [[ "$(cat "$STATE/activity")" == NativeStoreActivity ]] || exit 1
+    touch "$STATE/shop-filter-dialog" ;;
+  "shell input tap 375 1050") touch "$STATE/shop-stock-tick" ;;
+  "shell input tap 850 1450")
+    [[ -f "$STATE/shop-filter-dialog" && -f "$STATE/shop-stock-tick" ]] || exit 1
+    rm -f "$STATE/shop-filter-dialog" "$STATE/shop-stock-tick"
+    touch "$STATE/shop-stock-live" ;;
+  "shell input tap 275 1450")
+    [[ -f "$STATE/shop-filter-dialog" ]] || exit 1
+    rm -f "$STATE/shop-filter-dialog" "$STATE/shop-stock-live" ;;
   "shell input tap 900 780")
     [[ "$(cat "$STATE/activity")" == NativeStoreActivity ]] || exit 1
     touch "$STATE/shop-sort-popup" ;;
@@ -163,6 +174,21 @@ case "$*" in
     esac
     fi
     if [[ "$app" == store.spacecallapp.app.debug && "$(cat "$STATE/activity")" == NativeStoreActivity ]]; then
+      filter=Filters
+      if [[ -f "$STATE/shop-stock-live" ]]; then
+        filter='Filters (1)'
+        status='In stock'
+        if [[ "$SCENARIO" == stock-filter-leak ]]; then status='Out of stock'; fi
+        shared+="<node package=\"store.spacecallapp.app.debug\" content-desc=\"Test, $status, catalog-product:stock-test\"/>"
+      fi
+      if [[ -f "$STATE/shop-filter-dialog" ]]; then
+        checked=false
+        if [[ -f "$STATE/shop-stock-tick" || -f "$STATE/shop-stock-live" ]]; then checked=true; fi
+        shared+="<node package=\"store.spacecallapp.app.debug\" text=\"In stock only\" checked=\"$checked\" clickable=\"true\" bounds=\"[300,1010][450,1090]\"/>"
+        shared+='<node package="store.spacecallapp.app.debug" text="Apply filters" clickable="true" bounds="[800,1410][900,1490]"/><node package="store.spacecallapp.app.debug" text="Clear all" clickable="true" bounds="[220,1410][330,1490]"/>'
+      else
+        shared+="<node package=\"store.spacecallapp.app.debug\" text=\"$filter\" clickable=\"true\" bounds=\"[190,755][270,805]\"/>"
+      fi
       if [[ -f "$STATE/shop-sort-popup" ]]; then
         shared+='<node package="store.spacecallapp.app.debug" text="Featured" clickable="true" bounds="[860,825][940,875]"/><node package="store.spacecallapp.app.debug" text="Newest" clickable="true" bounds="[860,890][940,930]"/><node package="store.spacecallapp.app.debug" text="Price: low to high" clickable="true" bounds="[860,940][940,980]"/><node package="store.spacecallapp.app.debug" text="Price: high to low" clickable="true" bounds="[860,990][940,1030]"/>'
       else
@@ -401,4 +427,14 @@ test("the visible real-price evidence must be ordered in both directions", (t) =
   const bad = run(t, "misordered-prices");
   assert.notEqual(bad.status, 0);
   assert.match(bad.stderr, /Expected at least two visible USD product prices in asc order/);
+});
+
+test("in-stock filtering shows available products only and can be cleared", (t) => {
+  const result = run(t, "recover");
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(readFileSync(join(result.out, "shop-in-stock-ui.xml"),"utf8"), /Filters \(1\)/);
+  assert.match(readFileSync(join(result.out, "shop-filters-cleared-ui.xml"),"utf8"), /text="Filters"/);
+  const leak = run(t, "stock-filter-leak");
+  assert.notEqual(leak.status, 0);
+  assert.match(leak.stderr, /Stock filter did not show available products only/);
 });

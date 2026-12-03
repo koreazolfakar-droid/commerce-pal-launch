@@ -15,6 +15,10 @@ final class ShopPriceOrder {
     private ShopPriceOrder() {}
 
     static List<NativeProduct> collect(Reader reader, int pageSize, boolean descending) throws Exception {
+        return order(readComplete(reader, pageSize), descending);
+    }
+
+    static List<NativeProduct> readComplete(Reader reader, int pageSize) throws Exception {
         Map<String, NativeProduct> matched = new LinkedHashMap<>();
         for (int i = 0; i < MAX_PAGES; i++) {
             if (Thread.currentThread().isInterrupted()) throw new InterruptedException();
@@ -23,12 +27,12 @@ final class ShopPriceOrder {
                 if (matched.putIfAbsent(product.handle, product) != null)
                     throw new IOException("Catalog changed while sorting prices");
             }
-            if (!page.hasMore) return order(new ArrayList<>(matched.values()), descending);
+            if (!page.hasMore) return new ArrayList<>(matched.values());
         }
         throw new IOException("Price sort catalog exceeds its page limit");
     }
 
-    private static List<NativeProduct> order(List<NativeProduct> items, boolean descending) throws IOException {
+    static List<NativeProduct> order(List<NativeProduct> items, boolean descending) throws IOException {
         long currencyCount = items.stream().filter(p -> p.price != null).map(p -> p.currency).distinct().count();
         if (currencyCount > 1) throw new IOException("Cannot order prices in different currencies");
         items.sort((a, b) -> {

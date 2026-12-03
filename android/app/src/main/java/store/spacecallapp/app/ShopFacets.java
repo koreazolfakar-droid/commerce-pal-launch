@@ -1,0 +1,67 @@
+package store.spacecallapp.app;
+
+import java.math.BigDecimal;
+import java.util.Objects;
+import java.util.regex.Pattern;
+
+final class ShopFacets {
+    static final ShopFacets NONE = new ShopFacets(false, null, null);
+    private static final Pattern AMOUNT = Pattern.compile("[0-9]{1,9}(?:\\.[0-9]{1,2})?");
+    final boolean inStockOnly;
+    final BigDecimal minimum;
+    final BigDecimal maximum;
+
+    private ShopFacets(boolean inStockOnly, BigDecimal minimum, BigDecimal maximum) {
+        this.inStockOnly = inStockOnly;
+        this.minimum = minimum;
+        this.maximum = maximum;
+    }
+
+    static ShopFacets parse(boolean inStockOnly, String minimum, String maximum) {
+        BigDecimal from = parseAmount(minimum);
+        BigDecimal to = parseAmount(maximum);
+        if (from != null && to != null && from.compareTo(to) > 0)
+            throw new IllegalArgumentException("Minimum price exceeds maximum");
+        return new ShopFacets(inStockOnly, from, to);
+    }
+
+    private static BigDecimal parseAmount(String raw) {
+        String value = raw == null ? "" : raw.trim();
+        if (value.isEmpty()) return null;
+        if (value.length() > 12) throw new IllegalArgumentException("Price is too long");
+        StringBuilder normalized = new StringBuilder(value.length());
+        for (int i = 0; i < value.length(); i++) {
+            char c = value.charAt(i);
+            int digit = Character.digit(c, 10);
+            normalized.append(digit >= 0 ? (char) ('0' + digit) : c == '\u066b' ? '.' : c);
+        }
+        String canonical = normalized.toString();
+        if (!AMOUNT.matcher(canonical).matches()) throw new IllegalArgumentException("Invalid USD amount");
+        return new BigDecimal(canonical).stripTrailingZeros();
+    }
+
+    int count() {
+        return (inStockOnly ? 1 : 0) + (minimum != null ? 1 : 0) + (maximum != null ? 1 : 0);
+    }
+
+    boolean active() { return count() != 0; }
+    String minText() { return minimum == null ? "" : minimum.toPlainString(); }
+    String maxText() { return maximum == null ? "" : maximum.toPlainString(); }
+
+    boolean matches(NativeProduct product) {
+        if (inStockOnly && !product.available) return false;
+        if (minimum == null && maximum == null) return true;
+        if (!"USD".equals(product.currency) || product.price == null) return false;
+        return (minimum == null || product.price.compareTo(minimum) >= 0)
+                && (maximum == null || product.price.compareTo(maximum) <= 0);
+    }
+
+    @Override public boolean equals(Object object) {
+        if (!(object instanceof ShopFacets)) return false;
+        ShopFacets other = (ShopFacets) object;
+        return inStockOnly == other.inStockOnly && Objects.equals(minimum, other.minimum)
+                && Objects.equals(maximum, other.maximum);
+    }
+
+    @Override public int hashCode() { return Objects.hash(inStockOnly, minimum, maximum); }
+}

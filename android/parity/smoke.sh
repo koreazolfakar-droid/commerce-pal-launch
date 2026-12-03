@@ -241,7 +241,32 @@ if ! grep -Eq 'Choose delivery location|اختر موقع التوصيل' "$outp
   exit 1
 fi
 capture_visible /shop-quick-categories shop-quick-categories 'text="(All|الكل)"'
-tap_owned_node "$output/shop-quick-categories-ui.xml" 'Sort: Featured' 'ترتيب: مميزة'
+tap_owned_node "$output/shop-quick-categories-ui.xml" 'Filters' 'الفلاتر'
+capture_visible /shop-filters shop-filters 'text="(In stock only|متوفر فقط)"'
+tap_owned_node "$output/shop-filters-ui.xml" 'In stock only' 'متوفر فقط'
+capture_visible /shop-stock-checked shop-stock-checked 'checked="true"'
+tap_owned_node "$output/shop-stock-checked-ui.xml" 'APPLY FILTERS' 'Apply filters' 'تطبيق'
+capture_native_destination NativeStoreActivity shop-in-stock 'catalog-product:[a-z0-9][a-z0-9-]*'
+grep -Eq 'text="(Filters|الفلاتر) \(1\)"' "$output/shop-in-stock-ui.xml" || {
+  echo "Native shop did not apply the stock filter." >&2; exit 1;
+}
+python3 - "$output/shop-in-stock-ui.xml" "$package" <<'PYCODE'
+import sys, xml.etree.ElementTree as ET
+nodes = [n for n in ET.parse(sys.argv[1]).iter("node") if n.get("package") == sys.argv[2]]
+available = [n for n in nodes if "catalog-product:" in n.get("content-desc", "")]
+sold_out = [n for n in nodes if n.get("text") in ("Out of stock", "نفد المخزون")
+            or ", Out of stock" in n.get("content-desc", "") or ", نفد المخزون" in n.get("content-desc", "")]
+if not available or sold_out:
+    sys.exit("Stock filter did not show available products only")
+PYCODE
+tap_owned_node "$output/shop-in-stock-ui.xml" 'Filters (1)' 'الفلاتر (1)'
+capture_visible /shop-filters-reset shop-filters-reset 'text="(CLEAR ALL|Clear all|مسح الكل)"'
+tap_owned_node "$output/shop-filters-reset-ui.xml" 'CLEAR ALL' 'Clear all' 'مسح الكل'
+capture_native_destination NativeStoreActivity shop-filters-cleared 'catalog-product:[a-z0-9][a-z0-9-]*'
+grep -Eq 'text="(Filters|الفلاتر)"' "$output/shop-filters-cleared-ui.xml" || {
+  echo "Native shop did not clear the stock filter." >&2; exit 1;
+}
+tap_owned_node "$output/shop-filters-cleared-ui.xml" 'Sort: Featured' 'ترتيب: مميزة'
 capture_visible /shop-sort-menu shop-sort-menu 'text="(Newest|الأحدث)"'
 tap_owned_node "$output/shop-sort-menu-ui.xml" 'Newest' 'الأحدث'
 capture_native_destination NativeStoreActivity shop-newest 'catalog-product:[a-z0-9][a-z0-9-]*'

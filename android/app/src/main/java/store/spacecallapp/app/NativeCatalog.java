@@ -161,6 +161,16 @@ final class NativeCatalog {
         return new Page(items, false);
     }
 
+    Page filteredCatalog(List<String> categories, String brandId, String collectionId,
+                         ShopSortMode mode, ShopFacets facets) throws Exception {
+        ShopSortMode feedOrder = mode.isPrice() ? ShopSortMode.Featured : mode;
+        List<NativeProduct> items = ShopPriceOrder.readComplete(
+                offset -> list(offset, categories, brandId, collectionId, feedOrder), PAGE_SIZE);
+        items.removeIf(product -> !facets.matches(product));
+        if (mode.isPrice()) ShopPriceOrder.order(items, mode == ShopSortMode.PriceHigh);
+        return new Page(items, false);
+    }
+
     List<NativeProduct> homeBestsellers(int count) throws Exception {
         JSONArray rows = homeProducts(count, false, true, "", "");
         return parseProducts(rows);
