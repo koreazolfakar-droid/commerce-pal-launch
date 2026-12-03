@@ -12,10 +12,12 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -36,7 +38,7 @@ final class NativeCatalog {
             + "compare_at_price,stock_quantity,track_inventory,allow_backorder,best_seller,created_at,"
             + "brand:cms_brands!store_products_brand_id_fkey(name),"
             + "images:store_product_images(url,thumbnail_url,is_primary,sort_order),"
-            + "variants:store_product_variants(price,is_active,stock_quantity,track_inventory,allow_backorder)";
+            + "variants:store_product_variants(price,compare_at_price,is_active,stock_quantity,track_inventory,allow_backorder)";
 
     static final class Page {
         final List<NativeProduct> items;
@@ -117,6 +119,37 @@ final class NativeCatalog {
     }
 
     Page list(int offset, List<String> categories, String brandId, String collectionId) throws Exception {
+        return list(offset, categories, brandId, collectionId, "");
+    }
+
+    Page list(int offset, List<String> categories, String brandId, String collectionId, String sort) throws Exception {
+        if ("discount".equals(sort)) {
+            List<NativeProduct> offers = new ArrayList<>();
+            final int scanSize = 100;
+            for (int scanOffset = 0; scanOffset < 10_000; scanOffset += scanSize) {
+                Page page = listPage(scanOffset, scanSize, categories, brandId, collectionId, "");
+                for (NativeProduct product : page.items) {
+                    if (discountPercent(product) >= 0) offers.add(product);
+                }
+                if (!page.hasMore) {
+                    offers.sort(Comparator.comparingInt(NativeCatalog::discountPercent).reversed());
+                    return new Page(offers, false);
+                }
+            }
+            throw new IOException("Store offers exceeded their catalogue limit");
+        }
+        return listPage(offset, PAGE_SIZE, categories, brandId, collectionId, sort);
+    }
+
+    private static int discountPercent(NativeProduct product) {
+        if (product.compare == null || product.price == null || product.compare.signum() <= 0
+                || product.compare.compareTo(product.price) <= 0) return -1;
+        return product.compare.subtract(product.price).multiply(BigDecimal.valueOf(100))
+                .divide(product.compare, 0, RoundingMode.HALF_UP).intValue();
+    }
+
+    private Page listPage(int offset, int limit, List<String> categories, String brandId, String collectionId,
+                          String sort) throws Exception {
         String categoryFilter = ShopCategoryFacets.filter(categories);
         String fields = FIELDS;
         if (!collectionId.isEmpty()) fields += ",membership:store_collection_products!inner(collection_id)";
@@ -125,8 +158,9 @@ final class NativeCatalog {
                 .appendQueryParameter("status", "eq.active")
                 .appendQueryParameter("variants.is_active", "eq.true")
                 .appendQueryParameter("images.order", "is_primary.desc,sort_order.asc")
-                .appendQueryParameter("order", "sort_order.asc,created_at.desc,id.asc")
-                .appendQueryParameter("limit", Integer.toString(PAGE_SIZE))
+                .appendQueryParameter("order", "newest".equals(sort)
+                        ? "created_at.desc,sort_order.asc,id.asc" : "sort_order.asc,created_at.desc,id.asc")
+                .appendQueryParameter("limit", Integer.toString(limit))
                 .appendQueryParameter("offset", Integer.toString(offset));
         if (!categoryFilter.isEmpty()) url.appendQueryParameter("category_id", categoryFilter);
         if (!brandId.isEmpty()) {
@@ -144,7 +178,7 @@ final class NativeCatalog {
             NativeProduct product = parse(rows.getJSONObject(i));
             if (product != null) products.add(product);
         }
-        return new Page(products, rows.length() == PAGE_SIZE);
+        return new Page(products, rows.length() == limit);
     }
 
     List<NativeProduct> homeBestsellers(int count) throws Exception {
@@ -241,7 +275,9 @@ final class NativeCatalog {
         String handle = text(row, "handle");
         String title = text(row, "title");
         if (!NativeProduct.safeHandle(handle) || title.isEmpty()) return null;
-        List<BigDecimal> prices = new ArrayList<>();
+        JSONObject primary = null;
+        BigDecimal primaryPrice = null;
+        boolean primaryAvailable = false;
         boolean anyVariantAvailable = false;
         boolean hasVariant = false;
         JSONArray variants = row.optJSONArray("variants");
@@ -249,8 +285,15 @@ final class NativeCatalog {
             JSONObject item = variants.optJSONObject(i);
             if (item == null || !item.optBoolean("is_active")) continue;
             hasVariant = true;
-            anyVariantAvailable |= salable(item);
-            prices.add(money(item, "price"));
+            boolean inStock = salable(item);
+            anyVariantAvailable |= inStock;
+            BigDecimal itemPrice = money(item, "price");
+            if (itemPrice != null && (primaryPrice == null || (inStock && !primaryAvailable)
+                    || (inStock == primaryAvailable && itemPrice.compareTo(primaryPrice) < 0))) {
+                primary = item;
+                primaryPrice = itemPrice;
+                primaryAvailable = inStock;
+            }
         }
         List<String> photos = new ArrayList<>();
         JSONArray images = row.optJSONArray("images");
@@ -262,8 +305,8 @@ final class NativeCatalog {
         }
         return new NativeProduct(handle, title, text(row, "title_ar"), text(row, "description"),
                 text(row, "description_ar"), text(row, "product_type"), text(row.optJSONObject("brand"), "name"),
-                text(row, "currency"), NativeProduct.minimumPrice(money(row, "base_price"), prices),
-                money(row, "compare_at_price"), text(row, "created_at"),
+                text(row, "currency"), primaryPrice == null ? money(row, "base_price") : primaryPrice,
+                money(primary == null ? row : primary, "compare_at_price"), text(row, "created_at"),
                 hasVariant ? anyVariantAvailable : salable(row), row.optBoolean("best_seller"), photos);
     }
 

@@ -21,12 +21,25 @@ internal object CustomerStoreApi {
 
     fun rows(path: String, session: CustomerAppSession, query: Map<String, String>): JSONArray {
         val token = session.accessToken() ?: throw StoreApiError("authentication_required")
-        val uri = Uri.parse("/rest/v1/$path").buildUpon()
-        query.forEach { (key, value) -> uri.appendQueryParameter(key, value) }
-        return JSONArray(request(uri.toString(), "GET", bearer = token))
+        return JSONArray(request(restPath(path, query), "GET", bearer = token))
     }
 
-    fun request(path: String, method: String, body: JSONObject? = null, bearer: String? = null): String {
+    fun saveCustomerProfile(session: CustomerAppSession, body: JSONObject): JSONObject {
+        val token = session.accessToken() ?: throw StoreApiError("authentication_required")
+        val path = restPath("store_customer_profiles", mapOf("on_conflict" to "user_id"))
+        val response = JSONArray(request(path, "POST", body.put("user_id", session.customerId), token,
+            prefer = "resolution=merge-duplicates,return=representation"))
+        return response.optJSONObject(0)?.takeIf { it.optString("user_id") == session.customerId }
+            ?: throw StoreApiError("invalid_profile")
+    }
+
+    private fun restPath(table: String, query: Map<String, String>): String {
+        val uri = Uri.parse("/rest/v1/$table").buildUpon()
+        query.forEach { (key, value) -> uri.appendQueryParameter(key, value) }
+        return uri.build().toString()
+    }
+
+    fun request(path: String, method: String, body: JSONObject? = null, bearer: String? = null, prefer: String? = null): String {
         require(path.startsWith("/") && !path.startsWith("//"))
         val connection = URL("https://${NativeCatalog.HOST}$path").openConnection() as HttpsURLConnection
         connection.requestMethod = method
@@ -37,6 +50,7 @@ internal object CustomerStoreApi {
         connection.setRequestProperty("apikey", BuildConfig.STOREFRONT_PUBLIC_KEY)
         connection.setRequestProperty("Accept", "application/json")
         connection.setRequestProperty("Cache-Control", "no-store")
+        if (prefer != null) connection.setRequestProperty("Prefer", prefer)
         if (bearer != null) {
             if (!AndroidAuthPolicy.validBearer(bearer)) throw StoreApiError("invalid_session")
             connection.setRequestProperty("Authorization", "Bearer $bearer")
@@ -55,7 +69,9 @@ internal object CustomerStoreApi {
                 return if (status == 204) "" else read(connection.inputStream, 2 * 1024 * 1024)
             }
             val payload = runCatching { JSONObject(read(connection.errorStream, 8 * 1024)) }.getOrNull()
-            val code = payload?.errorCode()?.takeUnless { it == "request_failed" }
+            val code = if (path.startsWith("/auth/v1/")) {
+                payload?.optString("error_code")?.takeIf { it.matches(Regex("[a-z0-9_]{1,80}")) }
+            } else payload?.errorCode()?.takeUnless { it == "request_failed" }
             throw StoreApiError(code ?: when (status) {
                 401 -> "invalid_session"
                 429 -> "rate_limited"

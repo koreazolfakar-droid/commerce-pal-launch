@@ -8,9 +8,10 @@ import java.io.IOException
 
 internal class CustomerAppSession(
     val customerId: String,
-    val displayEmail: String,
+    val displayIdentity: String,
     private val bearer: String,
     private val deadline: Long,
+    val profileDefaults: CustomerProfile,
 ) {
     fun remaining() = (deadline - SystemClock.elapsedRealtime()).coerceAtLeast(0)
     fun accessToken(): String? = bearer.takeIf { remaining() > 0 }
@@ -41,6 +42,26 @@ internal class AndroidCustomerAuth {
         val started = SystemClock.elapsedRealtime()
         val loginBody = JSONObject().put("provider", "google").put("id_token", googleToken).put("nonce", rawNonce)
         val grant = request("/token?grant_type=id_token", "POST", loginBody)
+        return verifyGrant(grant, started)
+    }
+
+    fun sendPhoneCode(phone: String) {
+        require(AndroidAuthPolicy.phone(phone) == phone)
+        val settings = request("/settings", "GET")
+        if (settings.optJSONObject("external")?.optBoolean("phone") != true) {
+            throw StoreApiError("phone_disabled")
+        }
+        request("/otp", "POST", JSONObject().put("phone", phone).put("create_user", true).put("channel", "sms"))
+    }
+
+    fun verifyPhoneCode(phone: String, code: String): CustomerAppSession {
+        require(AndroidAuthPolicy.phone(phone) == phone && code.matches(Regex("[0-9]{6}")))
+        val started = SystemClock.elapsedRealtime()
+        val body = JSONObject().put("phone", phone).put("token", code).put("type", "sms")
+        return verifyGrant(request("/verify", "POST", body), started)
+    }
+
+    private fun verifyGrant(grant: JSONObject, started: Long): CustomerAppSession {
         val token = grant.optString("access_token")
         val expected = grant.optJSONObject("user")?.optString("id").orEmpty()
         val deadline = AndroidAuthPolicy.expiry(started, grant.optLong("expires_in")) ?: throw rejected()
@@ -50,8 +71,13 @@ internal class AndroidCustomerAuth {
         val customer = request("/user", "GET", bearer = token)
         if (customer.optString("id") != expected || customer.optBoolean("is_anonymous", false)
             || customer.optString("role") != "authenticated" || deadline <= SystemClock.elapsedRealtime()) throw rejected()
-        val email = if (customer.isNull("email")) "" else customer.optString("email").take(254)
-        return CustomerAppSession(expected, email, token, deadline)
+        fun field(row: JSONObject?, key: String, limit: Int): String =
+            row?.takeUnless { it.isNull(key) }?.optString(key).orEmpty().trim().take(limit)
+        val metadata = customer.optJSONObject("user_metadata")
+        val fullName = field(metadata, "full_name", 120).ifBlank { field(metadata, "name", 120) }
+        val email = field(customer, "email", 254)
+        val phone = field(customer, "phone", 32)
+        return CustomerAppSession(expected, email.ifBlank { phone }, token, deadline, CustomerProfile(fullName, phone, email))
     }
 
     fun signOut(session: CustomerAppSession): Boolean {

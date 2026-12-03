@@ -2,16 +2,13 @@ package store.spacecallapp.app
 
 import android.content.Intent
 import android.content.SharedPreferences
+import android.content.res.Configuration
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.core.content.edit
 import androidx.core.net.toUri
 
@@ -28,18 +25,32 @@ internal class StorefrontScreenLinks(private val activity: ComponentActivity, pr
     )
 
     fun shop() = browse("shop")
+    fun shopShelf(sort: String) = activity.startActivity(Intent(activity, NativeStoreActivity::class.java)
+        .putExtra("nativeMode", "shop").putExtra("nativeSort", sort))
+    fun refresh() = activity.recreate()
+    fun syncAppearance(ar: Boolean, dark: Boolean) {
+        val configuration = activity.resources.configuration
+        val latestArabic = prefs.getBoolean("arabic", configuration.locales[0].language == "ar")
+        val systemDark = (configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+        val latestDark = prefs.getString("theme", null)?.let { it == "dark" } ?: systemDark
+        if (latestArabic != ar || latestDark != dark) activity.recreate()
+    }
+    fun signOut() = activity.startActivity(
+        Intent(activity, AndroidAccountActivity::class.java).putExtra("confirmSignOut", true),
+    )
     fun search() = browse("search")
-    fun category(id: String, label: String) {
+    fun category(id: String, label: String) = filtered("cmsCategory", id, label)
+    fun brand(id: String, label: String) = filtered("cmsBrand", id, label)
+    private fun filtered(mode: String, id: String, label: String) {
         if (!NativeCatalog.validCategoryId(id)) return
         activity.startActivity(Intent(activity, NativeStoreActivity::class.java)
-            .putExtra("nativeMode", "cmsCategory").putExtra("nativeQuery", id).putExtra("nativeCaption", label))
+            .putExtra("nativeMode", mode).putExtra("nativeQuery", id).putExtra("nativeCaption", label))
     }
     fun directory(type: Directory) = activity.startActivity(
         Intent(activity, StoreDirectoryActivity::class.java).putExtra("directory", type.path),
     )
     fun wishlist() = start(AndroidWishlistActivity::class.java, existing = true)
-    fun comparison() = web("/compare")
-    fun support() = web("/help")
+    fun info(path: String) = web(path)
     fun theme(dark: Boolean) {
         prefs.edit { putString("theme", if (dark) "light" else "dark") }
         activity.recreate()
@@ -71,18 +82,16 @@ internal fun StorefrontScreenChrome(
     onSearch: () -> Unit = links::search, onBrowse: () -> Unit = links::shop,
     content: @Composable (PaddingValues) -> Unit,
 ) {
-    var menu by rememberSaveable { mutableStateOf(false) }
-    Scaffold(containerColor = MaterialTheme.colorScheme.background, contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        topBar = {
-            StoreHeader(brand = "Space Call", arabic = ar, dark = dark, onTheme = { links.theme(dark) },
-                onAccount = links::account, onSearch = onSearch, onLocale = { links.language(ar) },
-                onBrowse = onBrowse, onWishlist = links::wishlist, onCompare = links::comparison,
-                onSupport = links::support, menuOpen = menu, onMenu = { menu = it }, onLocation = links::location,
-                showSearch = showSearch, onHome = links::home,
-                onDirectory = links::directory)
-        },
-        bottomBar = {
-            StoreBottomNav(ar, cartCount, links::home, onSearch, onCart, links::orders, selectedTab = tab)
-        },
-        content = content)
+    StorefrontMenu(ar, dark, links, onShop = onBrowse) { openMenu ->
+        Scaffold(containerColor = MaterialTheme.colorScheme.background, contentWindowInsets = WindowInsets(0, 0, 0, 0),
+            topBar = {
+                StoreHeader(brand = "Space Call", arabic = ar, dark = dark, onTheme = { links.theme(dark) },
+                    onAccount = links::account, onSearch = onSearch, onMenu = openMenu, onLocation = links::location,
+                    showSearch = showSearch, onHome = links::home)
+            },
+            bottomBar = {
+                StoreBottomNav(ar, cartCount, links::home, onSearch, onCart, links::orders, selectedTab = tab)
+            },
+            content = content)
+    }
 }

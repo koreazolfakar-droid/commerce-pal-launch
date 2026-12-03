@@ -1,30 +1,26 @@
 package store.spacecallapp.app
 
-import android.os.Bundle
 import android.content.Intent
+import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.credentials.ClearCredentialStateRequest
 import androidx.credentials.CredentialManager
-import androidx.credentials.CustomCredential
-import androidx.credentials.GetCredentialRequest
-import androidx.credentials.exceptions.GetCredentialCancellationException
-import androidx.credentials.exceptions.NoCredentialException
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
-import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -36,21 +32,22 @@ class AndroidAccountActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        val preference = getSharedPreferences("space-call-language", MODE_PRIVATE)
-        val ar = preference.getBoolean("arabic", resources.configuration.locales[0].language == "ar")
-        val localId = BuildConfig.GOOGLE_WEB_CLIENT_ID
-        val enabled = AndroidAuthPolicy.configured(localId)
-        val credentials = CredentialManager.create(this)
+        val prefs = getSharedPreferences("space-call-language", MODE_PRIVATE)
+        val ar = prefs.getBoolean("arabic", resources.configuration.locales[0].language == "ar")
+        val openAddresses = intent.getBooleanExtra("showAddresses", false)
         val api = AndroidCustomerAuth()
+        val credentials = CredentialManager.create(this)
         fun l(en: String, arabic: String) = if (ar) arabic else en
         setContent {
-            val dark = preference.getString("theme", null)?.let { it == "dark" } ?: isSystemInDarkTheme()
-            val scope = rememberCoroutineScope()
+            val dark = prefs.getString("theme", null)?.let { it == "dark" } ?: isSystemInDarkTheme()
             val session by AppCustomerSession.state.collectAsStateWithLifecycle()
             val account = session?.takeIf { it.accessToken() != null }
-            var showAddresses by rememberSaveable { mutableStateOf(intent.getBooleanExtra("showAddresses", false)) }
-            var busy by remember { mutableStateOf(false) }
+            var addresses by rememberSaveable { mutableStateOf(openAddresses) }
+            var showProfile by rememberSaveable { mutableStateOf(false) }
+            var confirmSignOut by rememberSaveable { mutableStateOf(intent.getBooleanExtra("confirmSignOut", false)) }
+            var signingOut by remember { mutableStateOf(false) }
             var message by remember { mutableStateOf("") }
+            val scope = rememberCoroutineScope()
             LaunchedEffect(session) {
                 val current = session ?: return@LaunchedEffect
                 delay(current.remaining())
@@ -58,81 +55,89 @@ class AndroidAccountActivity : ComponentActivity() {
             }
             CompositionLocalProvider(LocalLayoutDirection provides if (ar) LayoutDirection.Rtl else LayoutDirection.Ltr) {
                 SpaceCallTheme(ar, dark) {
-                    Scaffold(containerColor = MaterialTheme.colorScheme.background, topBar = {
-                        TopAppBar(title = { Text(if (showAddresses && account != null) l("Saved addresses", "العناوين المحفوظة")
-                            else l("Your account", "حسابك")) }, navigationIcon = {
-                            TextButton(onClick = {
-                                if (showAddresses && !intent.getBooleanExtra("showAddresses", false)) showAddresses = false else finish()
-                            }) { Text(l("Back", "رجوع")) }
-                        })
-                    }) { insets ->
-                        Column(Modifier.padding(insets).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            if (account == null) {
-                                Text(l("Sign in to Space Call", "سجّل دخولك إلى Space Call"),
-                                    style = MaterialTheme.typography.headlineSmall)
-                                OutlinedButton(enabled = enabled && !busy, modifier = Modifier.fillMaxWidth(), onClick = {
-                                    if (busy || !enabled) return@OutlinedButton
-                                    busy = true
-                                    message = ""
-                                    scope.launch {
-                                        try {
-                                            val nonce = AndroidAuthPolicy.newNonce()
-                                            val option = GetSignInWithGoogleOption.Builder(localId)
-                                                .setNonce(AndroidAuthPolicy.hashNonce(nonce)).build()
-                                            val request = GetCredentialRequest.Builder().addCredentialOption(option).build()
-                                            val returned = credentials.getCredential(context = this@AndroidAccountActivity, request = request).credential
-                                            if (returned !is CustomCredential || returned.type != GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
-                                                message = l("Google sign-in was not confirmed.", "ما تأكّد تسجيل الدخول عبر Google.")
-                                            } else {
-                                                val verified = withContext(Dispatchers.IO) {
-                                                    val idToken = GoogleIdTokenCredential.createFrom(returned.data).idToken
-                                                    api.signIn(idToken, nonce)
-                                                }
-                                                AppCustomerSession.accept(verified)
-                                            }
-                                        } catch (e: CancellationException) { throw e }
-                                        catch (_: GetCredentialCancellationException) {
-                                            message = l("Sign-in cancelled.", "تم إلغاء تسجيل الدخول.")
-                                        } catch (_: NoCredentialException) {
-                                            message = l("No Google account is available on this device.", "لا يوجد حساب Google متاح على هذا الجهاز.")
-                                        } catch (_: Exception) {
-                                            message = l("Sign-in could not be completed. Try again.", "ما قدرنا نسجّل الدخول. جرّب من جديد.")
-                                        } finally { busy = false }
+                    if (account == null) {
+                        CustomerSignInSheet(this, ar, api, credentials, finish = ::finish) {
+                            AppCustomerSession.accept(it)
+                            if (!openAddresses) finish()
+                        }
+                    } else {
+                        Scaffold(containerColor = MaterialTheme.colorScheme.background, topBar = {
+                            TopAppBar(title = { Text(when {
+                                addresses -> l("Saved addresses", "العناوين المحفوظة")
+                                showProfile -> l("Profile", "الملف الشخصي")
+                                else -> l("Your account", "حسابك")
+                            }) }, navigationIcon = {
+                                IconButton(onClick = {
+                                    when {
+                                        showProfile -> showProfile = false
+                                        addresses && !openAddresses -> addresses = false
+                                        else -> finish()
                                     }
-                                }) { Text(l("Continue with Google", "المتابعة عبر Google")) }
-                                if (!enabled) Text(l("Google sign-in has not been configured for this build.",
-                                    "تسجيل الدخول عبر Google مش مهيّأ لهالنسخة."))
-                            } else if (showAddresses) {
-                                key(account.customerId) { SavedAddresses(account, ar) }
-                            } else {
-                                Text(l("Signed in", "تم تسجيل الدخول"), style = MaterialTheme.typography.headlineSmall)
-                                if (account.displayEmail.isNotBlank()) Text(account.displayEmail)
-                                OutlinedButton(onClick = { showAddresses = true }) {
-                                    Text(l("Saved addresses", "العناوين المحفوظة"))
+                                }) {
+                                    Icon(painterResource(R.drawable.ic_store_close), l("Back", "رجوع"))
                                 }
-                                OutlinedButton(onClick = {
-                                    startActivity(Intent(this@AndroidAccountActivity, AndroidOrdersActivity::class.java))
-                                }) { Text(l("My orders", "طلباتي")) }
-                                OutlinedButton(enabled = !busy, onClick = {
-                                    if (busy) return@OutlinedButton
-                                    busy = true
-                                    message = ""
-                                    val previous = AppCustomerSession.clear()
+                            })
+                        }) { insets ->
+                            Column(Modifier.fillMaxSize().padding(insets).verticalScroll(rememberScrollState()).padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                if (addresses) {
+                                    key(account.customerId) { SavedAddresses(account, ar) }
+                                } else if (showProfile) {
+                                    key(account.customerId) { CustomerProfileEditor(account, ar) }
+                                } else {
+                                    OutlinedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
+                                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                            Text(account.displayIdentity.ifBlank { l("Your account", "حسابك") },
+                                                style = MaterialTheme.typography.titleLarge)
+                                            Text(l("Signed in", "تم تسجيل الدخول"), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        }
+                                    }
+                                    Button(onClick = { showProfile = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                                        shape = RoundedCornerShape(16.dp)) {
+                                        Text(l("Edit profile", "تعديل الملف الشخصي"))
+                                    }
+                                    OutlinedButton(onClick = { addresses = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                                        shape = RoundedCornerShape(16.dp)) {
+                                        Text(l("Delivery addresses", "عناوين التوصيل"))
+                                    }
+                                    OutlinedButton(onClick = {
+                                        startActivity(Intent(this@AndroidAccountActivity, AndroidOrdersActivity::class.java))
+                                    }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), shape = RoundedCornerShape(16.dp)) {
+                                        Text(l("My orders", "طلباتي"))
+                                    }
+                                    OutlinedButton(enabled = !signingOut, onClick = { confirmSignOut = true },
+                                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), shape = RoundedCornerShape(16.dp)) {
+                                        Text(l("Sign out", "تسجيل الخروج"))
+                                    }
+                                    if (signingOut) LinearProgressIndicator(Modifier.fillMaxWidth())
+                                }
+                            }
+                        }
+                        if (confirmSignOut) AlertDialog(onDismissRequest = { if (!signingOut) confirmSignOut = false },
+                            title = { Text(l("Sign out", "تسجيل الخروج")) },
+                            confirmButton = {
+                                TextButton(enabled = !signingOut, onClick = {
+                                    signingOut = true
+                                    confirmSignOut = false
                                     scope.launch {
                                         try {
-                                            val confirmed = previous == null || withContext(Dispatchers.IO) { api.signOut(previous) }
+                                            val confirmed = withContext(Dispatchers.IO) { api.signOut(account) }
                                             try { credentials.clearCredentialState(ClearCredentialStateRequest()) }
                                             catch (e: CancellationException) { throw e }
-                                            catch (_: Exception) { /* local session is already cleared */ }
-                                            if (!confirmed) message = l("Signed out here. Server sign-out was not confirmed.",
-                                                "تسجّلت خروج من التطبيق. الخروج على الخادم مش مؤكّد.")
-                                        } finally { busy = false }
+                                            catch (_: Exception) { }
+                                            if (!confirmed) message = l("Server sign-out could not be confirmed.", "تعذّر تأكيد تسجيل الخروج على الخادم.")
+                                        } finally {
+                                            AppCustomerSession.invalidate(account)
+                                            signingOut = false
+                                        }
                                     }
                                 }) { Text(l("Sign out", "تسجيل الخروج")) }
-                            }
-                            if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-                            if (message.isNotBlank()) Text(message)
+                            },
+                            dismissButton = { TextButton(onClick = { confirmSignOut = false }) { Text(l("Cancel", "إلغاء")) } })
+                    }
+                    if (message.isNotBlank()) {
+                        Box(Modifier.fillMaxSize().safeDrawingPadding(), contentAlignment = androidx.compose.ui.Alignment.TopCenter) {
+                            Snackbar(Modifier.padding(12.dp)) { Text(message) }
                         }
                     }
                 }

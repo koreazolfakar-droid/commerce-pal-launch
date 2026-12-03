@@ -38,10 +38,8 @@ import kotlinx.coroutines.launch
 
 @Composable
 internal fun StoreHeader(brand: String, arabic: Boolean, dark: Boolean, onTheme: () -> Unit,
-    onAccount: () -> Unit, onSearch: () -> Unit, onLocale: () -> Unit, onBrowse: () -> Unit,
-    onWishlist: () -> Unit, onCompare: () -> Unit, onSupport: () -> Unit,
-    menuOpen: Boolean, onMenu: (Boolean) -> Unit, onLocation: () -> Unit,
-    onHome: () -> Unit, onDirectory: (Directory) -> Unit, showSearch: Boolean = true) {
+    onAccount: () -> Unit, onSearch: () -> Unit, onMenu: () -> Unit, onLocation: () -> Unit,
+    onHome: () -> Unit, showSearch: Boolean = true) {
     fun l(en: String, ar: String) = if (arabic) ar else en
     val colors = MaterialTheme.colorScheme
     Column(Modifier.fillMaxWidth().background(colors.background).statusBarsPadding()) {
@@ -59,22 +57,9 @@ internal fun StoreHeader(brand: String, arabic: Boolean, dark: Boolean, onTheme:
                 Text(brand, fontSize = size, lineHeight = size * 1.5f, fontWeight = FontWeight.ExtraBold,
                     letterSpacing = size * -.03f, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            Box(Modifier.align(Alignment.CenterStart)) {
-                IconButton(onClick = { onMenu(true) }, modifier = Modifier.size(44.dp)) {
-                    Icon(painterResource(R.drawable.ic_store_menu), l("Open menu", "افتح القائمة"),
-                        tint = colors.onBackground, modifier = Modifier.size(18.dp))
-                }
-                DropdownMenu(expanded = menuOpen, onDismissRequest = { onMenu(false) }) {
-                    listOf(l("Shop", "المتجر") to onBrowse,
-                        l("Categories", "التصنيفات") to { onDirectory(Directory.Categories) },
-                        l("Brands", "العلامات التجارية") to { onDirectory(Directory.Brands) },
-                        l("Collections", "المجموعات") to { onDirectory(Directory.Collections) },
-                        l("Wishlist", "المفضّلة") to onWishlist,
-                        l("Compare", "قارن المنتجات") to onCompare, l("Help & support", "المساعدة والدعم") to onSupport,
-                        l("العربية", "English") to onLocale).forEach { (label, action) ->
-                        DropdownMenuItem(text = { Text(label) }, onClick = { onMenu(false); action() })
-                    }
-                }
+            IconButton(onClick = onMenu, modifier = Modifier.align(Alignment.CenterStart).size(44.dp)) {
+                Icon(painterResource(R.drawable.ic_store_menu), l("Open menu", "افتح القائمة"),
+                    tint = colors.onBackground, modifier = Modifier.size(18.dp))
             }
             if (stackedBrand) {
                 Column(brandModifier, verticalArrangement = Arrangement.spacedBy(2.dp),

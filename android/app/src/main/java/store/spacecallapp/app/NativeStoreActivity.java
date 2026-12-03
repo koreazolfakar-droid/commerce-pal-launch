@@ -61,6 +61,7 @@ public final class NativeStoreActivity extends ComponentActivity {
     private Typeface catalogueFont;
     private String screen = HOME, previous = HOME, query = "", category = "", detailHandle = "";
     private int photoIndex, catalogGeneration;
+    private String shopSort = "";
     private String cmsCategory = "", cmsCategoryName = "", cmsBrand = "", cmsCollection = "";
     private LinearLayout root, body, results;
     private EditText search;
@@ -79,6 +80,7 @@ public final class NativeStoreActivity extends ComponentActivity {
             previous = state.getString("previous", HOME);
             query = state.getString("query", "");
             category = state.getString("category", "");
+            shopSort = shopSort(state.getString("shopSort"));
             cmsCategory = state.getString("cmsCategory", "");
             cmsCategoryName = state.getString("cmsCategoryName", "");
             cmsBrand = state.getString("cmsBrand", "");
@@ -95,6 +97,7 @@ public final class NativeStoreActivity extends ComponentActivity {
             String value = getIntent().getStringExtra("nativeQuery");
             if ("shop".equals(mode) || "category".equals(mode)) {
                 screen = SHOP;
+                shopSort = shopSort(getIntent().getStringExtra("nativeSort"));
                 category = value == null ? "" : value;
             } else if (("cmsCategory".equals(mode) || "cmsBrand".equals(mode) || "cmsCollection".equals(mode))
                     && NativeCatalog.validCategoryId(value)) {
@@ -136,6 +139,7 @@ public final class NativeStoreActivity extends ComponentActivity {
         output.putString("previous", previous);
         output.putString("query", query);
         output.putString("category", category);
+        output.putString("shopSort", shopSort);
         output.putStringArrayList("shopCategoryIds", new ArrayList<>(shopCategoryIds));
         output.putString("cmsCategory", cmsCategory);
         output.putString("cmsCategoryName", cmsCategoryName);
@@ -204,10 +208,15 @@ public final class NativeStoreActivity extends ComponentActivity {
 
     private boolean clearCatalogFilters() {
         boolean reload = clearCmsCategory();
-        if (shopCategoryIds.isEmpty()) return reload;
+        if (shopCategoryIds.isEmpty() && shopSort.isEmpty()) return reload;
         shopCategoryIds.clear();
+        shopSort = "";
         resetFeed();
         return true;
+    }
+
+    private static String shopSort(String value) {
+        return "newest".equals(value) || "discount".equals(value) ? value : "";
     }
 
     private void resetFeed() {
@@ -538,9 +547,10 @@ public final class NativeStoreActivity extends ComponentActivity {
                 ? new ArrayList<>(shopCategoryIds) : Collections.singletonList(cmsCategory);
         String requestedBrand = cmsBrand;
         String requestedCollection = cmsCollection;
+        String requestedSort = shopSort;
         requestWorker.execute(() -> {
             try {
-                NativeCatalog.Page page = catalog.list(offset, requestedCategories, requestedBrand, requestedCollection);
+                NativeCatalog.Page page = catalog.list(offset, requestedCategories, requestedBrand, requestedCollection, requestedSort);
                 runOnUiThread(() -> {
                     if (isDestroyed() || generation != catalogGeneration) return;
                     for (NativeProduct item : page.items) products.put(item.handle, item);
