@@ -2,6 +2,8 @@ package store.spacecallapp.app
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.OutlinedCard
@@ -10,6 +12,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -346,6 +350,7 @@ private fun BrandShowcaseRail(showcase: HomeBrandShowcase, repository: HomeRepos
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ProductRail(title: String?, products: List<NativeProduct>, repository: HomeRepository,
     arabic: Boolean, dark: Boolean, saved: Set<String>, toggleSaved: (String) -> Unit,
@@ -369,6 +374,7 @@ private fun ProductRail(title: String?, products: List<NativeProduct>, repositor
                     val scope = rememberCoroutineScope()
                     var adding by remember(product.handle) { mutableStateOf(false) }
                     var feedback by remember(product.handle) { mutableStateOf<String?>(null) }
+                    val displayTitle = product.displayTitle(arabic)
                     val wishlisted = product.handle in saved
                     val compare = product.compare
                     val price = product.price
@@ -402,7 +408,12 @@ private fun ProductRail(title: String?, products: List<NativeProduct>, repositor
                                     fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                 Surface(onClick = { toggleSaved(product.handle) },
                                     modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).size(38.dp)
-                                        .semantics { contentDescription = if (wishlisted) l("Remove from wishlist", "إزالة من المفضّلة") else l("Save to wishlist", "حفظ في المفضّلة"); stateDescription = if (wishlisted) l("Saved", "محفوظ") else l("Not saved", "غير محفوظ") },
+                                        .semantics {
+                                            contentDescription = if (wishlisted)
+                                                l("Remove $displayTitle from wishlist", "إزالة $displayTitle من المفضّلة")
+                                            else l("Save $displayTitle to wishlist", "حفظ $displayTitle في المفضّلة")
+                                            stateDescription = if (wishlisted) l("Saved", "محفوظ") else l("Not saved", "غير محفوظ")
+                                        },
                                     shape = CircleShape, color = colors.background, border = BorderStroke(1.dp, colors.outlineVariant)) {
                                     Box(contentAlignment = Alignment.Center) {
                                         Text(if (wishlisted) "♥" else "♡", color = if (wishlisted) colors.primary else colors.onSurfaceVariant, fontSize = 21.sp)
@@ -412,12 +423,14 @@ private fun ProductRail(title: String?, products: List<NativeProduct>, repositor
                             Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text(product.brand, Modifier.height(16.dp), color = colors.onSurfaceVariant,
                                     fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(product.displayTitle(arabic), Modifier.fillMaxWidth().height(40.dp)
+                                Text(displayTitle, Modifier.fillMaxWidth().height(40.dp)
                                     .clickable { onSelect(product.handle) }, maxLines = 2,
                                     overflow = TextOverflow.Ellipsis, fontSize = 13.sp, lineHeight = 18.sp,
                                     fontWeight = FontWeight.SemiBold)
-                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                // Match the storefront's flex-wrap price row: preserve both prices on narrow screens.
+                                FlowRow(Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                     Text(price?.let { productMoney(it, product.currency, arabic) }
                                         ?: l("Price unavailable", "السعر غير متاح"), fontSize = 14.sp,
                                         fontWeight = FontWeight.Medium, color = colors.onSurface)
@@ -444,7 +457,7 @@ private fun ProductRail(title: String?, products: List<NativeProduct>, repositor
                                         }
                                     }, enabled = product.available && price != null && !adding,
                                         modifier = Modifier.size(38.dp).semantics {
-                                            contentDescription = l("Add to bag", "إضافة للسلة")
+                                            contentDescription = l("Add $displayTitle to bag", "إضافة $displayTitle للسلة")
                                         }, shape = CircleShape, color = colors.background,
                                         border = BorderStroke(1.dp, colors.outlineVariant)) {
                                         Box(contentAlignment = Alignment.Center) {
@@ -453,7 +466,8 @@ private fun ProductRail(title: String?, products: List<NativeProduct>, repositor
                                         }
                                     }
                                 }
-                                feedback?.let { Text(it, fontSize = 10.sp, color = colors.onSurfaceVariant) }
+                                feedback?.let { Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                                    fontSize = 10.sp, color = colors.onSurfaceVariant) }
                             }
                         }
                     }
