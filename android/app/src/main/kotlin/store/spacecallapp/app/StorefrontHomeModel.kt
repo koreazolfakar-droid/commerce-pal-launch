@@ -74,7 +74,7 @@ internal class PublicHomeRepository(private val catalog: NativeCatalog = NativeC
     private val brandCache = LruCache<String, Pair<Long, List<NativeProduct>>>(32)
 
     override suspend fun chrome(): HomeChrome = supervisorScope {
-        val cms = async(Dispatchers.IO) { optional { catalog.publicCms() } }
+        val cms = async(Dispatchers.IO) { optional { catalog.publicCms().also { StoreBottomNavState.publish(it) } } }
         val categories = async(Dispatchers.IO) { optional { catalog.homeCategories(true) } }
         val collections = async(Dispatchers.IO) { optional { catalog.collections() } }
         HomeChrome.parse(cms.await(), categories.await(), collections.await())

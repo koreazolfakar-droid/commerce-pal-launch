@@ -91,7 +91,7 @@ internal fun StorefrontScreenChrome(
             if (showChat) SupportChatLauncher(ar, links::chat, Modifier.padding(bottom = chatLift))
         },
         bottomBar = {
-            StoreBottomNav(ar, cartCount, links::home, onSearch, onCart, links::orders, selectedTab = tab)
+            StoreBottomNav(ar, cartCount, links::home, onSearch, onCart, links::orders, selectedTab = tab, prefetchCms = true)
         },
         content = content)
 }

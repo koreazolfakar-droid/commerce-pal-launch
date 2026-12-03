@@ -15,6 +15,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
@@ -130,37 +133,56 @@ internal fun StoreHeader(brand: String, arabic: Boolean, dark: Boolean, onTheme:
 
 @Composable
 internal fun StoreBottomNav(ar: Boolean, cartCount: Int, onHome: () -> Unit, onSearch: () -> Unit,
-    onCart: () -> Unit, onOrders: () -> Unit, selectedTab: Int? = 0) {
-    fun name(en: String, arabic: String) = if (ar) arabic else en
+    onCart: () -> Unit, onOrders: () -> Unit, selectedTab: Int? = 0, prefetchCms: Boolean = false) {
+    if (prefetchCms) LaunchedEffect(Unit) { StoreBottomNavState.prime() }
+    val config by StoreBottomNavState.config.collectAsStateWithLifecycle()
     val scheme = MaterialTheme.colorScheme
-    val items = listOf(Triple(R.drawable.ic_store_home, name("Home", "الرئيسية"), onHome),
-        Triple(R.drawable.ic_store_search, name("Search", "البحث"), onSearch),
-        Triple(R.drawable.ic_store_bag, name("Cart", "السلة"), onCart),
-        Triple(R.drawable.ic_store_orders, name("My orders", "طلباتي"), onOrders))
+    val items = config.resolve(ar)
+    if (items.isEmpty()) return
     Column(Modifier.fillMaxWidth().background(scheme.background).navigationBarsPadding()) {
         HorizontalDivider(color = scheme.outline.copy(alpha = .65f))
-        Row(Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 10.dp)) {
-            items.forEachIndexed { i, (icon, title, action) ->
-                val active = i == selectedTab
+        Row(Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 4.dp)) {
+            items.forEach { item ->
+                val active = item.tab.ordinal == selectedTab
+                val action = when (item.tab) {
+                    StoreNavTab.Home -> onHome
+                    StoreNavTab.Search -> onSearch
+                    StoreNavTab.Bag -> onCart
+                    StoreNavTab.Orders -> onOrders
+                }
+                val icon = when (item.icon) {
+                    "House" -> R.drawable.ic_store_home
+                    "Search" -> R.drawable.ic_store_search
+                    "ShoppingBag" -> R.drawable.ic_store_bag
+                    "ClipboardList" -> R.drawable.ic_store_orders
+                    "User" -> R.drawable.ic_store_user
+                    "Menu" -> R.drawable.ic_store_menu
+                    else -> when (item.tab) {
+                        StoreNavTab.Home -> R.drawable.ic_store_home
+                        StoreNavTab.Search -> R.drawable.ic_store_search
+                        StoreNavTab.Bag -> R.drawable.ic_store_bag
+                        StoreNavTab.Orders -> R.drawable.ic_store_orders
+                    }
+                }
                 val ink = if (active) scheme.primary else scheme.onSurfaceVariant
                 Column(Modifier.weight(1f).fillMaxHeight().selectable(active, role = Role.Tab, onClick = action),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)) {
                     val iconShape = RoundedCornerShape(12.dp)
                     val activeStyle = if (active) Modifier.background(scheme.primary.copy(alpha = .10f))
-                        .border(1.dp, scheme.primary.copy(alpha = .25f), iconShape) else Modifier
-                    Box(Modifier.size(if (active) 50.dp else 40.dp, 32.dp).clip(iconShape).then(activeStyle),
+                        else Modifier
+                    Box(Modifier.size(40.dp, 32.dp).clip(iconShape).then(activeStyle),
                         contentAlignment = Alignment.Center) {
                         Icon(painterResource(icon), null, Modifier.size(22.dp), tint = ink)
-                        if (icon == R.drawable.ic_store_bag && cartCount > 0) {
+                        if (item.tab == StoreNavTab.Bag && cartCount > 0) {
                             Text(if (cartCount > 99) "99+" else cartCount.toString(),
                                 Modifier.align(Alignment.TopEnd).clip(CircleShape).background(scheme.primary)
                                     .padding(horizontal = 3.dp), color = scheme.onPrimary,
                                 fontSize = 8.sp, lineHeight = 11.sp)
                         }
                     }
-                    Text(title, style = MaterialTheme.typography.labelSmall, color = ink,
-                        fontSize = 10.56.sp, lineHeight = 11.sp, fontWeight = FontWeight.SemiBold,
+                    Text(item.title, style = MaterialTheme.typography.labelSmall, color = ink,
+                        fontSize = 10.sp, lineHeight = 10.sp, fontWeight = FontWeight.Medium,
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
