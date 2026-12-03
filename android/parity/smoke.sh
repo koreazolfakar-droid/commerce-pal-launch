@@ -193,6 +193,33 @@ capture_native_destination() {
   return 1
 }
 
+assert_google_sign_in_ready() {
+  local xml=$1
+  python3 - "$xml" "$package" <<'PYCODE'
+import sys, xml.etree.ElementTree as ET
+root = ET.parse(sys.argv[1]).getroot()
+owner = sys.argv[2]
+parents = {child: node for node in root.iter() for child in node}
+ready = False
+for node in root.iter("node"):
+    if node.get("package") != owner:
+        continue
+    if "SC-G01" in node.get("text", ""):
+        sys.exit("Customer build reported SC-G01: the public Google Web client is missing")
+    if node.get("text") not in ("Continue with Google", "المتابعة عبر Google"):
+        continue
+    button = node
+    while button is not None and button.get("clickable") != "true":
+        button = parents.get(button)
+    ready = ready or (
+        button is not None and button.get("package") == owner
+        and button.get("enabled") == "true"
+    )
+if not ready:
+    sys.exit("Google sign-in is not actionable on the native account sheet")
+PYCODE
+}
+
 smoke_guest_chat() {
   capture_visible /home-open-menu home-open-menu '(text|content-desc)="(Open menu|افتح القائمة)"'
   tap_owned_node "$output/home-open-menu-ui.xml" 'Open menu' 'افتح القائمة'
@@ -209,6 +236,7 @@ smoke_guest_chat() {
   tap_owned_node "$output/chat-guest-ui.xml" 'Sign in' 'تسجيل الدخول'
   capture_native_destination AndroidAccountActivity chat-account-guest 'Welcome to Space Call|مرحبًا بك في Space Call'
   # Cancel using the app-owned close button; never call external Google sign-in.
+  assert_google_sign_in_ready "$output/chat-account-guest-ui.xml"
   tap_owned_node "$output/chat-account-guest-ui.xml" 'Close sign-in' 'إغلاق تسجيل الدخول'
   capture_native_destination AndroidSupportChatActivity chat-after-cancel 'How can we help\?|كيف يمكننا مساعدتك؟'
 }
@@ -230,6 +258,7 @@ adb shell input keyevent KEYCODE_BACK
 capture_native_destination ComposeStoreHomeActivity home-after-campaign 'Shop by Category|تسوّق حسب الفئة'
 tap_owned_node "$output/home-after-campaign-ui.xml" 'Account' 'الحساب'
 capture_native_destination AndroidAccountActivity home-account-guest 'Welcome to Space Call|مرحبًا بك في Space Call'
+assert_google_sign_in_ready "$output/home-account-guest-ui.xml"
 tap_owned_node "$output/home-account-guest-ui.xml" 'Close sign-in' 'إغلاق تسجيل الدخول'
 capture_native_destination ComposeStoreHomeActivity home-after-sign-in 'Shop by Category|تسوّق حسب الفئة'
 smoke_support_launcher home-after-sign-in home ComposeStoreHomeActivity 'Shop by Category|تسوّق حسب الفئة'

@@ -18,10 +18,10 @@ def publicKeyMatch = (webPublicClient =~ /(?m)^const DEFAULT_SUPABASE_PUBLISHABL
 if (!publicKeyMatch.find()) throw new GradleException("Expected the web storefront's public Supabase configuration.")
 def storefrontPublicKey = publicKeyMatch.group(1)
 
-// This public OAuth identifier is provisioned per build; blank disables the Google button.
-def googleWebClientId = System.getenv("SPACE_CALL_GOOGLE_WEB_CLIENT_ID") ?: ""
-if (!googleWebClientId.isEmpty() && !(googleWebClientId ==~ /[0-9]{6,24}-[A-Za-z0-9_-]{3,100}\.apps\.googleusercontent\.com/)) {
-    throw new GradleException("SPACE_CALL_GOOGLE_WEB_CLIENT_ID must be a public Google Web OAuth client ID.")
+// Public Web OAuth audience of our Supabase-backed storefront, not a credential.
+def googleWebClientId = rootProject.file("config/google-web-client-id.txt").getText("UTF-8").trim()
+if (!(googleWebClientId ==~ /[0-9]{6,24}-[A-Za-z0-9_-]{3,100}\.apps\.googleusercontent\.com/)) {
+    throw new GradleException("The committed Space Call Google Web OAuth client ID is missing or invalid.")
 }
 // Match the website's optional manual-transfer configuration.
 def whishAccount = (System.getenv("VITE_WHISH_MONEY_ACCOUNT") ?: "").trim()
@@ -44,8 +44,8 @@ android {
         buildConfigField "String", "GOOGLE_WEB_CLIENT_ID", '"' + googleWebClientId + '"'
         buildConfigField "String", "WHISH_ACCOUNT", buildConfigString(whishAccount)
         buildConfigField "String", "WHISH_ACCOUNT_NAME", buildConfigString(whishAccountName)
-        versionCode 32
-        versionName "1.1.27"
+        versionCode 33
+        versionName "1.1.28"
     }
 
     buildFeatures {

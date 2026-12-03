@@ -58,7 +58,7 @@ Release builds require:
 - `ANDROID_KEY_ALIAS`
 - `ANDROID_KEY_PASSWORD`
 
-The native Google credential configuration uses the public OAuth web client ID in `SPACE_CALL_GOOGLE_WEB_CLIENT_ID`. Set `VITE_WHISH_MONEY_ACCOUNT` and `VITE_WHISH_MONEY_ACCOUNT_NAME` to the same public transfer details used by the storefront if Whish Money is configured. Authenticated purchase testing requires an isolated Supabase environment.
+The native Google credential configuration uses the public OAuth Web client ID in `config/google-web-client-id.txt`. Set `VITE_WHISH_MONEY_ACCOUNT` and `VITE_WHISH_MONEY_ACCOUNT_NAME` to the same public transfer details used by the storefront if Whish Money is configured. Authenticated purchase testing requires an isolated Supabase environment.
 
 Debug APKs use the build environment's debug signing identity and the separate
 `store.spacecallapp.app.debug` package. They are for install/runtime testing only
@@ -86,10 +86,27 @@ A green Android pipeline must include all of the following:
 The app does not request camera, broad media-library, storage, or background-location permissions. The checkout location action can request coarse or fine foreground location. The customer can enter delivery details manually and remove an attached location before submitting.
 
 
-For Android Storefront CI, set the optional GitHub repository variable
-`SPACE_CALL_GOOGLE_WEB_CLIENT_ID` to the existing public Web OAuth client ID.
-A blank value makes a guest-only build and reports `SC-G01`; do not store any
-OAuth client secret or signing material in this variable. Register the package
-and the exact certificate SHA-1 of each APK you distribute in the same Google
-Cloud project. Debug, local QA, and Play signing certificates can differ.
-An enabled button or a successful build does not verify live Google sign-in.
+## Native Google sign-in verification
+
+Every customer APK reads the public Google **Web** OAuth audience from
+`android/config/google-web-client-id.txt`. It must match the existing web
+provider configured for the Space Call Supabase project. It is not a secret.
+Do not substitute the Android client ID or commit OAuth secrets or private
+signing material. Missing or malformed public configuration fails the build;
+the GitHub variable is no longer a prerequisite.
+
+Google also checks the installed package and its signing certificate. Use the
+SHA-1 printed by `apksigner verify --print-certs <apk>` (also captured as
+`android-signing.txt` by CI) to register that package/certificate pair as an
+Android OAuth client in the same Google Auth Platform project as the Web
+audience. Use `store.spacecallapp.app.debug` only for the test APK, and the
+Play **app signing** certificate for the published `store.spacecallapp.app`
+app. A generic CI debug fingerprint may vary by run. Never send signing keys,
+passwords, verification codes or account tokens for verification.
+
+The guest emulator check confirms the CTA is actionable from Home and Support,
+but it does not select a Google account. The release gate is a successful
+sign-in on a Play-services-capable device using a registered, signed build and
+approved test account: select Google account, verify the Supabase session, see
+the native account page and return to the signed-in support conversation.
+If it fails, record only the visible SC-G support code.

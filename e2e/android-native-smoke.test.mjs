@@ -182,7 +182,13 @@ case "$*" in
       AndroidSupportChatActivity)
         shared+='<node package="store.spacecallapp.app.debug" text="Sign in" clickable="true" bounds="[450,1075][630,1125]"/>' ;;
       AndroidAccountActivity)
-        shared+='<node package="store.spacecallapp.app.debug" content-desc="Close sign-in" clickable="true" bounds="[910,970][990,1030]"/><node package="store.spacecallapp.app.debug" text="Continue with Google" clickable="true" bounds="[450,1225][630,1275]"/>' ;;
+        shared+='<node package="store.spacecallapp.app.debug" content-desc="Close sign-in" clickable="true" bounds="[910,970][990,1030]"/>'
+        enabled=true
+        if [[ "$SCENARIO" == google-disabled ]]; then enabled=false; fi
+        shared+="<node package=\"store.spacecallapp.app.debug\" enabled=\"$enabled\" clickable=\"true\" bounds=\"[450,1225][630,1275]\"><node package=\"store.spacecallapp.app.debug\" text=\"Continue with Google\" enabled=\"true\" clickable=\"false\"/></node>"
+        if [[ "$SCENARIO" == google-client-missing ]]; then
+          shared+='<node package="store.spacecallapp.app.debug" text="Google sign-in is not enabled in this build. (SC-G01)"/>'
+        fi ;;
     esac
     fi
     if [[ "$app" == store.spacecallapp.app.debug && "$(cat "$STATE/activity")" == NativeStoreActivity ]]; then
@@ -496,4 +502,13 @@ test("the Shop layout selector must change actual card columns, not just the sel
   const wrong = run(t, "wrong-grid-geometry");
   assert.notEqual(wrong.status, 0);
   assert.match(wrong.stderr, /Expected visible 3-column Shop row/);
+});
+
+test("Google smoke rejects a disabled CTA or missing Web client without requesting credentials", (t) => {
+  const disabled = run(t, "google-disabled");
+  assert.notEqual(disabled.status, 0);
+  assert.match(disabled.stderr, /Google sign-in is not actionable/);
+  const missing = run(t, "google-client-missing");
+  assert.notEqual(missing.status, 0);
+  assert.match(missing.stderr, /reported SC-G01/);
 });
