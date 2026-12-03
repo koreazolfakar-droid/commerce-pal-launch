@@ -15,6 +15,7 @@ import java.math.BigDecimal;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -63,6 +64,39 @@ final class NativeCatalog {
         return new JSONArray(new String(data, StandardCharsets.UTF_8));
     }
 
+    List<ShopCategoryFacets.Facet> shopCategories() throws Exception {
+        Map<String, ShopCategoryFacets.Facet> facets = new LinkedHashMap<>();
+        JSONArray rows = homeCategories(false);
+        for (int i = 0; i < rows.length(); i++) {
+            JSONObject row = rows.getJSONObject(i);
+            String id = text(row, "id");
+            String slug = text(row, "slug");
+            String name = text(row, "name");
+            if (validCategoryId(id) && NativeProduct.safeHandle(slug) && !name.isEmpty()) {
+                facets.put(id, new ShopCategoryFacets.Facet(id, slug, name, text(row, "name_ar")));
+            }
+        }
+        Map<String, Integer> counts = new LinkedHashMap<>();
+        // Fetch compact category assignments, not card images or full product rows.
+        final int pageSize = 500;
+        for (int offset = 0; offset < 10_000; offset += pageSize) {
+            Uri url = Uri.parse(ORIGIN + "/rest/v1/store_products").buildUpon()
+                    .appendQueryParameter("select", "category_id")
+                    .appendQueryParameter("status", "eq.active")
+                    .appendQueryParameter("order", "sort_order.asc,created_at.desc,id.asc")
+                    .appendQueryParameter("limit", Integer.toString(pageSize))
+                    .appendQueryParameter("offset", Integer.toString(offset)).build();
+            JSONArray page = new JSONArray(new String(fetch(url.toString(), "application/json",
+                    PUBLISHABLE_KEY, 150_000), StandardCharsets.UTF_8));
+            for (int i = 0; i < page.length(); i++) {
+                String id = text(page.getJSONObject(i), "category_id");
+                if (facets.containsKey(id)) counts.merge(id, 1, Integer::sum);
+            }
+            if (page.length() < pageSize) return ShopCategoryFacets.quickList(facets, counts);
+        }
+        throw new IOException("Store category index exceeded its page limit");
+    }
+
     JSONArray collections() throws Exception {
         Uri url = Uri.parse(ORIGIN + "/rest/v1/store_collections").buildUpon()
                 .appendQueryParameter("select", "id,handle,title,title_ar,description,image_url,sort_order")
@@ -79,6 +113,11 @@ final class NativeCatalog {
     }
 
     Page list(int offset, String categoryId, String brandId, String collectionId) throws Exception {
+        return list(offset, categoryId == null || categoryId.isEmpty() ? Collections.emptyList() : Collections.singletonList(categoryId), brandId, collectionId);
+    }
+
+    Page list(int offset, List<String> categories, String brandId, String collectionId) throws Exception {
+        String categoryFilter = ShopCategoryFacets.filter(categories);
         String fields = FIELDS;
         if (!collectionId.isEmpty()) fields += ",membership:store_collection_products!inner(collection_id)";
         Uri.Builder url = Uri.parse(ORIGIN + "/rest/v1/store_products").buildUpon()
@@ -89,10 +128,7 @@ final class NativeCatalog {
                 .appendQueryParameter("order", "sort_order.asc,created_at.desc,id.asc")
                 .appendQueryParameter("limit", Integer.toString(PAGE_SIZE))
                 .appendQueryParameter("offset", Integer.toString(offset));
-        if (categoryId != null && !categoryId.isEmpty()) {
-            if (!validCategoryId(categoryId)) throw new IOException("Invalid category");
-            url.appendQueryParameter("category_id", "eq." + categoryId);
-        }
+        if (!categoryFilter.isEmpty()) url.appendQueryParameter("category_id", categoryFilter);
         if (!brandId.isEmpty()) {
             if (!validCategoryId(brandId)) throw new IOException("Invalid brand");
             url.appendQueryParameter("brand_id", "eq." + brandId);

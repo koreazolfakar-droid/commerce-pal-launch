@@ -153,6 +153,7 @@ if ! grep -Eq 'Choose delivery location|اختر موقع التوصيل' "$outp
   echo "Native shop is missing the shared storefront header." >&2
   exit 1
 fi
+capture_visible /shop-quick-categories shop-quick-categories 'text="(All|الكل)"'
 shop_product=$(grep -o -m1 'catalog-product:[a-z0-9][a-z0-9-]*' "$output/shop-ui.xml" | sed -n '1s/^catalog-product://p')
 [[ -n "$shop_product" ]] || { echo "No product handle in native Shop" >&2; exit 1; }
 printf '%s\n' "$shop_product" > "$output/product-handle.txt"

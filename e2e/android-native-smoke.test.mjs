@@ -65,6 +65,7 @@ case "$*" in
     shared=""
     if [[ "$label" == catalog-product:* && "$SCENARIO" != legacy-shop ]]; then
       shared='<node text="Choose delivery location"/>'
+      if [[ "$SCENARIO" != missing-quick-categories ]]; then shared+='<node text="All" class="android.widget.Button"/>'; fi
     fi
     if [[ "$label" == "Add to cart" && ( "$SCENARIO" == gallery-counter || "$SCENARIO" == missing-counter ) ]]; then
       shared='<node content-desc="Product image 2"/>'
@@ -188,4 +189,11 @@ test("a second real gallery thumbnail requires an on-screen image counter", (t) 
   const failure = run(t, "missing-counter");
   assert.notEqual(failure.status, 0);
   assert.match(failure.stderr, /Gallery counter is missing/);
+});
+
+test("a populated native Shop still fails without its actual quick-category strip", (t) => {
+  const result = run(t, "missing-quick-categories");
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /Native UI not ready: \/shop-quick-categories/);
+  assert.ok(existsSync(join(result.out,"shop.png")));
 });

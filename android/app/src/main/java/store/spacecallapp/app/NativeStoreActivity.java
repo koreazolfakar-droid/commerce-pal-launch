@@ -19,6 +19,7 @@ import android.view.inputmethod.InputMethodManager;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.ImageView;
+import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.ScrollView;
@@ -30,9 +31,12 @@ import androidx.core.content.res.ResourcesCompat;
 
 import java.text.NumberFormat;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.Currency;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.Set;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -60,6 +64,11 @@ public final class NativeStoreActivity extends ComponentActivity {
     private String cmsCategory = "", cmsCategoryName = "", cmsBrand = "", cmsCollection = "";
     private LinearLayout root, body, results;
     private EditText search;
+    private final Set<String> shopCategoryIds = new LinkedHashSet<>();
+    private List<ShopCategoryFacets.Facet> shopCategories;
+    private boolean loadingShopCategories, shopCategoryError;
+    private LinearLayout shopCategoryRail;
+    private HorizontalScrollView shopCategoryScroller;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -75,6 +84,12 @@ public final class NativeStoreActivity extends ComponentActivity {
             cmsBrand = state.getString("cmsBrand", "");
             cmsCollection = state.getString("cmsCollection", "");
             detailHandle = state.getString("detailHandle", "");
+            List<String> savedCategories = state.getStringArrayList("shopCategoryIds");
+            if (savedCategories != null) for (String id : savedCategories) {
+                if (NativeCatalog.validCategoryId(id) && shopCategoryIds.size() < ShopCategoryFacets.LIMIT) {
+                    shopCategoryIds.add(id);
+                }
+            }
         } else {
             String mode = getIntent().getStringExtra("nativeMode");
             String value = getIntent().getStringExtra("nativeQuery");
@@ -113,6 +128,7 @@ public final class NativeStoreActivity extends ComponentActivity {
         });
         render();
         fetchPage();
+        loadShopCategories();
     }
 
     @Override protected void onSaveInstanceState(Bundle output) {
@@ -120,6 +136,7 @@ public final class NativeStoreActivity extends ComponentActivity {
         output.putString("previous", previous);
         output.putString("query", query);
         output.putString("category", category);
+        output.putStringArrayList("shopCategoryIds", new ArrayList<>(shopCategoryIds));
         output.putString("cmsCategory", cmsCategory);
         output.putString("cmsCategoryName", cmsCategoryName);
         output.putString("cmsBrand", cmsBrand);
@@ -159,7 +176,7 @@ public final class NativeStoreActivity extends ComponentActivity {
         }
         if (search != null) getSystemService(InputMethodManager.class)
                 .hideSoftInputFromWindow(search.getWindowToken(), 0);
-        boolean reload = !screen.equals(to) && clearCmsCategory();
+        boolean reload = !screen.equals(to) && clearCatalogFilters();
         if (!screen.equals(to)) {
             query = "";
             category = "";
@@ -168,6 +185,7 @@ public final class NativeStoreActivity extends ComponentActivity {
         visible = VISIBLE_PAGE;
         render();
         if (reload) fetchPage();
+        loadShopCategories();
     }
 
     private boolean scopedCatalog() {
@@ -180,18 +198,33 @@ public final class NativeStoreActivity extends ComponentActivity {
         cmsCategoryName = "";
         cmsBrand = "";
         cmsCollection = "";
+        resetFeed();
+        return true;
+    }
+
+    private boolean clearCatalogFilters() {
+        boolean reload = clearCmsCategory();
+        if (shopCategoryIds.isEmpty()) return reload;
+        shopCategoryIds.clear();
+        resetFeed();
+        return true;
+    }
+
+    private void resetFeed() {
         catalogGeneration++;
         products.clear();
         nextOffset = 0;
+        visible = VISIBLE_PAGE;
         loading = false;
         failed = false;
         hasMore = true;
-        return true;
     }
 
     private void render() {
         search = null;
         results = null;
+        shopCategoryRail = null;
+        shopCategoryScroller = null;
         root = column();
         root.setBackgroundColor(background);
         root.setLayoutDirection(arabic ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
@@ -220,17 +253,22 @@ public final class NativeStoreActivity extends ComponentActivity {
                             14, muted, false);
                     subtitle.setPadding(0, dp(4), 0, dp(12));
                     body.addView(subtitle);
+                    shopCategoryRail = column();
+                    body.addView(shopCategoryRail);
+                    showShopCategories();
                 }
                 if (scopedCatalog()) body.addView(button(l("All products", "كل المنتجات"), false, () -> {
                     clearCmsCategory();
                     visible = VISIBLE_PAGE;
                     render();
                     fetchPage();
+                    loadShopCategories();
                 }));
                 if (!category.isEmpty()) body.addView(button(category + "  ×", false, () -> {
                     category = "";
                     visible = VISIBLE_PAGE;
                     render();
+                    loadShopCategories();
                 }));
             }
             results = column();
@@ -243,13 +281,93 @@ public final class NativeStoreActivity extends ComponentActivity {
     }
 
     private void browseAll() {
-        boolean reload = clearCmsCategory();
+        boolean reload = clearCatalogFilters();
         query = "";
         category = "";
         screen = SHOP;
         visible = VISIBLE_PAGE;
         render();
         if (reload) fetchPage();
+        loadShopCategories();
+    }
+
+    private void loadShopCategories() {
+        if (shopCategoryRail == null || shopCategories != null || loadingShopCategories || requestWorker.isShutdown()) return;
+        loadingShopCategories = true;
+        shopCategoryError = false;
+        showShopCategories();
+        requestWorker.execute(() -> {
+            try {
+                List<ShopCategoryFacets.Facet> loaded = catalog.shopCategories();
+                runOnUiThread(() -> {
+                    if (isDestroyed()) return;
+                    shopCategories = loaded;
+                    loadingShopCategories = false;
+                    showShopCategories();
+                });
+            } catch (Exception ignored) {
+                runOnUiThread(() -> {
+                    if (isDestroyed()) return;
+                    loadingShopCategories = false;
+                    shopCategoryError = true;
+                    showShopCategories();
+                });
+            }
+        });
+    }
+
+    private void showShopCategories() {
+        if (shopCategoryRail == null) return;
+        int previousScroll = shopCategoryScroller == null ? 0 : shopCategoryScroller.getScrollX();
+        boolean restoreScroll = shopCategoryScroller != null;
+        shopCategoryRail.removeAllViews();
+        if (shopCategoryError) {
+            shopCategoryRail.addView(button(l("Retry categories", "أعد تحميل التصنيفات"), false, this::loadShopCategories));
+            return;
+        }
+        if (shopCategories == null || shopCategories.isEmpty()) return;
+        HorizontalScrollView scroll = new HorizontalScrollView(this);
+        shopCategoryScroller = scroll;
+        scroll.setHorizontalScrollBarEnabled(false);
+        LinearLayout chips = row();
+        chips.setGravity(Gravity.CENTER_VERTICAL);
+        chips.setPadding(0, 0, 0, dp(10));
+        scroll.addView(chips);
+        shopCategoryRail.addView(scroll);
+        chips.addView(categoryChip(l("All", "الكل"), shopCategoryIds.isEmpty(), true, () -> applyShopCategory("")));
+        for (ShopCategoryFacets.Facet facet : shopCategories) {
+            chips.addView(categoryChip(facet.title(arabic), shopCategoryIds.contains(facet.id()), false,
+                    () -> applyShopCategory(facet.id())));
+        }
+        if (restoreScroll) scroll.post(() -> scroll.scrollTo(previousScroll, 0));
+    }
+
+    private Button categoryChip(String label, boolean selected, boolean all, Runnable click) {
+        Button chip = button(label, selected && all, click);
+        chip.setMinHeight(dp(44));
+        chip.setTextSize(12);
+        chip.setTypeface(catalogueFont, Typeface.BOLD);
+        chip.setSingleLine(true);
+        chip.setSelected(selected);
+        chip.setTextColor(selected && all ? onPrimary : text);
+        chip.setBackground(shape(selected ? (all ? blue : background) : surface, selected ? blue : border, 32));
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-2, -2);
+        params.setMarginEnd(dp(8));
+        chip.setLayoutParams(params);
+        return chip;
+    }
+
+    private void applyShopCategory(String id) {
+        if (id.isEmpty()) {
+            if (shopCategoryIds.isEmpty()) return;
+            shopCategoryIds.clear();
+        } else if (!shopCategoryIds.remove(id)) {
+            if (shopCategoryIds.size() >= ShopCategoryFacets.LIMIT) return;
+            shopCategoryIds.add(id);
+        }
+        resetFeed();
+        showShopCategories();
+        fetchPage();
     }
 
     private void addSearchField() {
@@ -416,12 +534,13 @@ public final class NativeStoreActivity extends ComponentActivity {
         updateContent(false);
         int offset = nextOffset;
         int generation = catalogGeneration;
-        String requestedCategory = cmsCategory;
+        List<String> requestedCategories = cmsCategory.isEmpty()
+                ? new ArrayList<>(shopCategoryIds) : Collections.singletonList(cmsCategory);
         String requestedBrand = cmsBrand;
         String requestedCollection = cmsCollection;
         requestWorker.execute(() -> {
             try {
-                NativeCatalog.Page page = catalog.list(offset, requestedCategory, requestedBrand, requestedCollection);
+                NativeCatalog.Page page = catalog.list(offset, requestedCategories, requestedBrand, requestedCollection);
                 runOnUiThread(() -> {
                     if (isDestroyed() || generation != catalogGeneration) return;
                     for (NativeProduct item : page.items) products.put(item.handle, item);
