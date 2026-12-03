@@ -17,5 +17,5 @@ test("price order requires a bounded complete scoped feed before changing the vi
   assert.match(c, /list\(offset, categories, brandId, collectionId, ShopSortMode.Featured\)/);
   assert.match(a, /requestedSort.isPrice\(\)[\s\S]*catalog.priceOrdered\(requestedCategories, requestedBrand, requestedCollection, requestedSort\)/);
   assert.match(reader, /if \(!page.hasMore\)/);
-  assert.match(reader, /throw new IOException\("Price sort catalog exceeds its page limit"\)/);
+  assert.match(reader, /throw new IOException\("Catalog exceeds its page limit"\)/);
 });

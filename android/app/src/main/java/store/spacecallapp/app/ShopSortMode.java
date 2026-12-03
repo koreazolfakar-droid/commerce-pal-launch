@@ -1,11 +1,12 @@
 package store.spacecallapp.app;
 
-/** Closed set of server-side sort expressions for the paginated public catalog. */
+/** Allowlisted server sorts and explicit sorts that need a complete catalog feed. */
 enum ShopSortMode {
     Featured("featured", "sort_order.asc,created_at.desc,id.asc"),
     Newest("newest", "created_at.desc,sort_order.asc,id.asc"),
     PriceLow("price-asc", ""),
-    PriceHigh("price-desc", "");
+    PriceHigh("price-desc", ""),
+    Discount("discount", "");
 
     final String key;
     final String order;

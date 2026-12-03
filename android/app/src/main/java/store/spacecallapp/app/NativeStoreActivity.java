@@ -82,7 +82,7 @@ public final class NativeStoreActivity extends ComponentActivity {
             screen = state.getString("screen", HOME);
             sortMode = ShopSortMode.fromKey(state.getString("shopSort"));
             try {
-                shopFacets = ShopFacets.parse(state.getBoolean("shopInStock"),
+                shopFacets = ShopFacets.parse(state.getBoolean("shopInStock"), state.getBoolean("shopOnSale"),
                         state.getString("minShopPrice"), state.getString("maxShopPrice"));
             } catch (IllegalArgumentException ignored) { shopFacets = ShopFacets.NONE; }
             previous = state.getString("previous", HOME);
@@ -144,6 +144,7 @@ public final class NativeStoreActivity extends ComponentActivity {
         output.putString("screen", screen);
         output.putString("shopSort", sortMode.key);
         output.putBoolean("shopInStock", shopFacets.inStockOnly);
+        output.putBoolean("shopOnSale", shopFacets.onSaleOnly);
         output.putString("minShopPrice", shopFacets.minText());
         output.putString("maxShopPrice", shopFacets.maxText());
         output.putString("previous", previous);
@@ -320,6 +321,7 @@ public final class NativeStoreActivity extends ComponentActivity {
             case Newest: return l("Newest", "الأحدث");
             case PriceLow: return l("Price: low to high", "السعر: من الأقل إلى الأعلى");
             case PriceHigh: return l("Price: high to low", "السعر: من الأعلى إلى الأقل");
+            case Discount: return l("Biggest discount", "أكبر خصم");
             default: return l("Featured", "مميزة");
         }
     }
@@ -611,7 +613,7 @@ public final class NativeStoreActivity extends ComponentActivity {
         catalogTask = requestWorker.submit(() -> {
             try {
                 NativeCatalog.Page page;
-                if (requestedFacets.active()) {
+                if (requestedFacets.active() || requestedSort == ShopSortMode.Discount) {
                     page = catalog.filteredCatalog(requestedCategories, requestedBrand, requestedCollection, requestedSort, requestedFacets);
                 } else page = requestedSort.isPrice()
                         ? catalog.priceOrdered(requestedCategories, requestedBrand, requestedCollection, requestedSort)
@@ -672,8 +674,7 @@ public final class NativeStoreActivity extends ComponentActivity {
         name.setEllipsize(android.text.TextUtils.TruncateAt.END);
         tile.addView(name, new LinearLayout.LayoutParams(-1, dp(45)));
         tile.addView(label(price(product), 15, text, true));
-        boolean discounted = product.price != null && product.compare != null
-                && product.compare.compareTo(product.price) > 0;
+        boolean discounted = product.discountPercent() != null;
         if (discounted) {
             TextView compare = label(formatPrice(product.compare, product.currency), 12, muted, false);
             compare.setPaintFlags(compare.getPaintFlags() | Paint.STRIKE_THRU_TEXT_FLAG);

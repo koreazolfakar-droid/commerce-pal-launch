@@ -121,7 +121,8 @@ final class NativeCatalog {
     }
 
     Page list(int offset, List<String> categories, String brandId, String collectionId, ShopSortMode mode) throws Exception {
-        if (mode.isPrice()) throw new IllegalArgumentException("Price sort needs all scoped pages");
+        if (mode.isPrice() || mode == ShopSortMode.Discount)
+            throw new IllegalArgumentException("This sort needs all scoped pages");
         String categoryFilter = ShopCategoryFacets.filter(categories);
         String fields = FIELDS;
         if (!collectionId.isEmpty()) fields += ",membership:store_collection_products!inner(collection_id)";
@@ -163,11 +164,12 @@ final class NativeCatalog {
 
     Page filteredCatalog(List<String> categories, String brandId, String collectionId,
                          ShopSortMode mode, ShopFacets facets) throws Exception {
-        ShopSortMode feedOrder = mode.isPrice() ? ShopSortMode.Featured : mode;
+        ShopSortMode feedOrder = mode.isPrice() || mode == ShopSortMode.Discount ? ShopSortMode.Featured : mode;
         List<NativeProduct> items = ShopPriceOrder.readComplete(
                 offset -> list(offset, categories, brandId, collectionId, feedOrder), PAGE_SIZE);
         items.removeIf(product -> !facets.matches(product));
         if (mode.isPrice()) ShopPriceOrder.order(items, mode == ShopSortMode.PriceHigh);
+        else if (mode == ShopSortMode.Discount) ShopPriceOrder.orderByDiscount(items);
         return new Page(items, false);
     }
 

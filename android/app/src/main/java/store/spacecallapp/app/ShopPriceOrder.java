@@ -25,11 +25,20 @@ final class ShopPriceOrder {
             NativeCatalog.Page page = reader.page(i * pageSize);
             for (NativeProduct product : page.items) {
                 if (matched.putIfAbsent(product.handle, product) != null)
-                    throw new IOException("Catalog changed while sorting prices");
+                    throw new IOException("Catalog changed while collecting results");
             }
             if (!page.hasMore) return new ArrayList<>(matched.values());
         }
-        throw new IOException("Price sort catalog exceeds its page limit");
+        throw new IOException("Catalog exceeds its page limit");
+    }
+
+    static void orderByDiscount(List<NativeProduct> items) {
+        items.sort((a, b) -> Integer.compare(saving(b), saving(a)));
+    }
+
+    private static int saving(NativeProduct item) {
+        Integer discount = item.discountPercent();
+        return discount == null ? 0 : discount;
     }
 
     static List<NativeProduct> order(List<NativeProduct> items, boolean descending) throws IOException {

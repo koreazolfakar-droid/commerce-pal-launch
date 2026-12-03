@@ -19,7 +19,7 @@ test("listing uses a native retry rather than a storefront browser fallback", ()
 });
 
 test("product cards guard discount display and expose a debug-only selector for actual stock", () => {
-  assert.match(listing, /product\.compare\.compareTo\(product\.price\) > 0/);
+  assert.match(listing, /product\.discountPercent\(\) != null/);
   assert.match(listing, /Paint\.STRIKE_THRU_TEXT_FLAG/);
   assert.match(listing, /BuildConfig\.DEBUG && product\.available/);
   assert.match(listing, /catalog-product:/);

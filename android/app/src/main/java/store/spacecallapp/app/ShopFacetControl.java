@@ -32,6 +32,18 @@ final class ShopFacetControl {
         inStock.setTypeface(font);
         inStock.setChecked(current.inStockOnly);
         fields.addView(inStock);
+        CheckBox onSale = new CheckBox(themed);
+        onSale.setText(ar ? "عليه عرض" : "On sale");
+        onSale.setTypeface(font);
+        onSale.setChecked(current.onSaleOnly);
+        fields.addView(onSale);
+        // Website uses a single availability facet; selecting one clears the other.
+        inStock.setOnCheckedChangeListener((view, checked) -> {
+            if (checked) onSale.setChecked(false);
+        });
+        onSale.setOnCheckedChangeListener((view, checked) -> {
+            if (checked) inStock.setChecked(false);
+        });
 
         EditText low = field(themed, font, ar ? "الحد الأدنى للسعر (USD)" : "Minimum price (USD)", current.minText());
         EditText high = field(themed, font, ar ? "الحد الأقصى للسعر (USD)" : "Maximum price (USD)", current.maxText());
@@ -53,7 +65,7 @@ final class ShopFacetControl {
                     ar ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(button -> {
                 try {
-                    ShopFacets chosen = ShopFacets.parse(inStock.isChecked(), low.getText().toString(), high.getText().toString());
+                    ShopFacets chosen = ShopFacets.parse(inStock.isChecked(), onSale.isChecked(), low.getText().toString(), high.getText().toString());
                     dialog.dismiss();
                     apply.accept(chosen);
                 } catch (IllegalArgumentException invalid) {

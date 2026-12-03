@@ -52,6 +52,14 @@ final class NativeProduct {
         return arabic && !arabicDescription.isEmpty() ? arabicDescription : description;
     }
 
+    /** Mirrors productPricing.ts; null means no valid saving, not a rounded 0% saving. */
+    Integer discountPercent() {
+        if (price == null || compare == null) return null;
+        double current = price.doubleValue(), was = compare.doubleValue();
+        if (!Double.isFinite(current) || !Double.isFinite(was) || was <= current || was <= 0) return null;
+        return (int) Math.round(((was - current) / was) * 100);
+    }
+
     boolean matches(String query) {
         for (String word : normalize(query).split(" ")) {
             if (!searchText.contains(word)) return false;

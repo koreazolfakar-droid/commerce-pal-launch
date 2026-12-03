@@ -309,6 +309,39 @@ grep -Eq 'content-desc="(Sort: Price: high to low|ترتيب: السعر: من �
 }
 verify_price_order "$output/shop-price-high-ui.xml" desc
 tap_owned_node "$output/shop-price-high-ui.xml" 'Sort: Price: high to low' 'ترتيب: السعر: من الأعلى إلى الأقل'
+capture_visible /shop-discount-menu shop-discount-menu 'text="(Biggest discount|أكبر خصم)"'
+tap_owned_node "$output/shop-discount-menu-ui.xml" 'Biggest discount' 'أكبر خصم'
+capture_native_destination NativeStoreActivity shop-discount 'catalog-product:[a-z0-9][a-z0-9-]*'
+grep -Eq 'content-desc="(Sort: Biggest discount|ترتيب: أكبر خصم)"' "$output/shop-discount-ui.xml"
+tap_owned_node "$output/shop-discount-ui.xml" 'Filters' 'الفلاتر'
+capture_visible /shop-sale-filter shop-sale-filter 'text="(On sale|عليه عرض)"'
+tap_owned_node "$output/shop-sale-filter-ui.xml" 'On sale' 'عليه عرض'
+capture_visible /shop-sale-selected shop-sale-selected 'checked="true"'
+tap_owned_node "$output/shop-sale-selected-ui.xml" 'APPLY FILTERS' 'Apply filters' 'تطبيق'
+capture_native_destination NativeStoreActivity shop-sale 'catalog-product:[a-z0-9][a-z0-9-]*'
+grep -Eq 'text="(Filters|الفلاتر) \(1\)"' "$output/shop-sale-ui.xml"
+python3 - "$output/shop-sale-ui.xml" "$package" <<'PYCODE'
+import math, re, sys, xml.etree.ElementTree as ET
+discounts = []
+for node in ET.parse(sys.argv[1]).iter("node"):
+    desc = node.get("content-desc", "")
+    if node.get("package") != sys.argv[2] or "catalog-product:" not in desc:
+        continue
+    pair = re.search(r", \$([0-9,.]+), (?:In stock|متوفر), (?:Was|السعر السابق) \$([0-9,.]+),", desc)
+    if not pair:
+        sys.exit("A visible sale card does not expose both prices")
+    current, previous = (float(x.replace(",", "")) for x in pair.groups())
+    if not 0 <= current < previous:
+        sys.exit("A sale card does not have a genuine previous price")
+    discounts.append(math.floor(((previous - current) / previous) * 100 + 0.5))
+if len(discounts) < 2 or discounts != sorted(discounts, reverse=True):
+    sys.exit(f"Expected at least two visible sales ordered by biggest discount; got {discounts}")
+PYCODE
+tap_owned_node "$output/shop-sale-ui.xml" 'Filters (1)' 'الفلاتر (1)'
+capture_visible /shop-sale-reset shop-sale-reset 'text="(CLEAR ALL|Clear all|مسح الكل)"'
+tap_owned_node "$output/shop-sale-reset-ui.xml" 'CLEAR ALL' 'Clear all' 'مسح الكل'
+capture_native_destination NativeStoreActivity shop-sale-cleared 'catalog-product:[a-z0-9][a-z0-9-]*'
+tap_owned_node "$output/shop-sale-cleared-ui.xml" 'Sort: Biggest discount' 'ترتيب: أكبر خصم'
 capture_visible /shop-sort-reset-menu shop-sort-reset-menu 'text="(Featured|مميزة)"'
 tap_owned_node "$output/shop-sort-reset-menu-ui.xml" 'Featured' 'مميزة'
 capture_native_destination NativeStoreActivity shop-featured 'catalog-product:[a-z0-9][a-z0-9-]*'
