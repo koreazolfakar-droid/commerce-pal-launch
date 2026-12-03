@@ -241,7 +241,21 @@ if ! grep -Eq 'Choose delivery location|اختر موقع التوصيل' "$outp
   exit 1
 fi
 capture_visible /shop-quick-categories shop-quick-categories 'text="(All|الكل)"'
-smoke_support_launcher shop-quick-categories shop NativeStoreActivity 'catalog-product:[a-z0-9][a-z0-9-]*'
+tap_owned_node "$output/shop-quick-categories-ui.xml" 'Sort: Featured' 'ترتيب: مميزة'
+capture_visible /shop-sort-menu shop-sort-menu 'text="(Newest|الأحدث)"'
+tap_owned_node "$output/shop-sort-menu-ui.xml" 'Newest' 'الأحدث'
+capture_native_destination NativeStoreActivity shop-newest 'catalog-product:[a-z0-9][a-z0-9-]*'
+grep -Eq 'content-desc="(Sort: Newest|ترتيب: الأحدث)"' "$output/shop-newest-ui.xml" || {
+  echo "Native shop did not select Newest." >&2; exit 1;
+}
+tap_owned_node "$output/shop-newest-ui.xml" 'Sort: Newest' 'ترتيب: الأحدث'
+capture_visible /shop-sort-reset-menu shop-sort-reset-menu 'text="(Featured|مميزة)"'
+tap_owned_node "$output/shop-sort-reset-menu-ui.xml" 'Featured' 'مميزة'
+capture_native_destination NativeStoreActivity shop-featured 'catalog-product:[a-z0-9][a-z0-9-]*'
+grep -Eq 'content-desc="(Sort: Featured|ترتيب: مميزة)"' "$output/shop-featured-ui.xml" || {
+  echo "Native shop did not restore Featured." >&2; exit 1;
+}
+smoke_support_launcher shop-featured shop NativeStoreActivity 'catalog-product:[a-z0-9][a-z0-9-]*'
 shop_product=$(grep -o -m1 'catalog-product:[a-z0-9][a-z0-9-]*' "$output/shop-ui.xml" | sed -n '1s/^catalog-product://p')
 [[ -n "$shop_product" ]] || { echo "No product handle in native Shop" >&2; exit 1; }
 printf '%s\n' "$shop_product" > "$output/product-handle.txt"

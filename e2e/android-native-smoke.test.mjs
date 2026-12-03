@@ -45,6 +45,17 @@ case "$*" in
     echo AndroidAccountActivity > "$STATE/activity"
     touch "$STATE/from-home"
     echo 'Welcome to Space Call' > "$STATE/label" ;;
+  "shell input tap 900 780")
+    [[ "$(cat "$STATE/activity")" == NativeStoreActivity ]] || exit 1
+    touch "$STATE/shop-sort-popup" ;;
+  "shell input tap 900 850")
+    [[ -f "$STATE/shop-sort-popup" ]] || exit 1
+    rm -f "$STATE/shop-sort-popup"
+    rm -f "$STATE/shop-newest" ;;
+  "shell input tap 900 910")
+    [[ -f "$STATE/shop-sort-popup" ]] || exit 1
+    rm -f "$STATE/shop-sort-popup"
+    if [[ "$SCENARIO" != ignored-newest ]]; then touch "$STATE/shop-newest"; fi ;;
   "shell input tap 1000 1800")
     cp "$STATE/activity" "$STATE/support-caller"
     cp "$STATE/label" "$STATE/support-label"
@@ -145,6 +156,15 @@ case "$*" in
       AndroidAccountActivity)
         shared+='<node package="store.spacecallapp.app.debug" content-desc="Close sign-in" clickable="true" bounds="[910,970][990,1030]"/><node package="store.spacecallapp.app.debug" text="Continue with Google" clickable="true" bounds="[450,1225][630,1275]"/>' ;;
     esac
+    fi
+    if [[ "$app" == store.spacecallapp.app.debug && "$(cat "$STATE/activity")" == NativeStoreActivity ]]; then
+      if [[ -f "$STATE/shop-sort-popup" ]]; then
+        shared+='<node package="store.spacecallapp.app.debug" text="Featured" clickable="true" bounds="[860,825][940,875]"/><node package="store.spacecallapp.app.debug" text="Newest" clickable="true" bounds="[860,890][940,930]"/>'
+      else
+        selected=Featured
+        if [[ -f "$STATE/shop-newest" ]]; then selected=Newest; fi
+        shared+="<node package=\"store.spacecallapp.app.debug\" content-desc=\"Sort: $selected\" clickable=\"true\" bounds=\"[860,755][940,805]\"/>"
+      fi
     fi
     case "$(cat "$STATE/activity")" in
       ComposeStoreHomeActivity|NativeStoreActivity|AndroidProductActivity)
@@ -350,4 +370,14 @@ test("campaign is tapped from the initial Home and Back returns there before oth
   assert.match(readFileSync(join(result.out, "home-campaign-ui.xml"), "utf8"), /Shop products/);
   assert.match(readFileSync(join(result.out, "shop-from-campaign-activity.txt"), "utf8"), /NativeStoreActivity/);
   assert.match(readFileSync(join(result.out, "home-after-campaign-activity.txt"), "utf8"), /ComposeStoreHomeActivity/);
+});
+
+test("shop's native sort can select Newest and restore Featured", (t) => {
+  const result = run(t, "recover");
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(readFileSync(join(result.out, "shop-newest-ui.xml"),"utf8"), /Sort: Newest/);
+  assert.match(readFileSync(join(result.out, "shop-featured-ui.xml"),"utf8"), /Sort: Featured/);
+  const ignored = run(t, "ignored-newest");
+  assert.notEqual(ignored.status, 0);
+  assert.match(ignored.stderr, /Native shop did not select Newest/);
 });

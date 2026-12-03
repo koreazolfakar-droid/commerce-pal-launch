@@ -117,6 +117,10 @@ final class NativeCatalog {
     }
 
     Page list(int offset, List<String> categories, String brandId, String collectionId) throws Exception {
+        return list(offset, categories, brandId, collectionId, ShopSortMode.Featured);
+    }
+
+    Page list(int offset, List<String> categories, String brandId, String collectionId, ShopSortMode mode) throws Exception {
         String categoryFilter = ShopCategoryFacets.filter(categories);
         String fields = FIELDS;
         if (!collectionId.isEmpty()) fields += ",membership:store_collection_products!inner(collection_id)";
@@ -125,7 +129,7 @@ final class NativeCatalog {
                 .appendQueryParameter("status", "eq.active")
                 .appendQueryParameter("variants.is_active", "eq.true")
                 .appendQueryParameter("images.order", "is_primary.desc,sort_order.asc")
-                .appendQueryParameter("order", "sort_order.asc,created_at.desc,id.asc")
+                .appendQueryParameter("order", mode.order)
                 .appendQueryParameter("limit", Integer.toString(PAGE_SIZE))
                 .appendQueryParameter("offset", Integer.toString(offset));
         if (!categoryFilter.isEmpty()) url.appendQueryParameter("category_id", categoryFilter);

@@ -57,6 +57,7 @@ public final class NativeStoreActivity extends ComponentActivity {
 
     private boolean arabic, dark, loading, failed, hasMore = true;
     private int nextOffset, visible = VISIBLE_PAGE;
+    private ShopSortMode sortMode = ShopSortMode.Featured;
     private int background, surface, text, muted, blue, border, onPrimary;
     private Typeface catalogueFont;
     private String screen = HOME, previous = HOME, query = "", category = "", detailHandle = "";
@@ -76,6 +77,7 @@ public final class NativeStoreActivity extends ComponentActivity {
                 "ar".equals(getResources().getConfiguration().getLocales().get(0).getLanguage()));
         if (state != null) {
             screen = state.getString("screen", HOME);
+            sortMode = ShopSortMode.fromKey(state.getString("shopSort"));
             previous = state.getString("previous", HOME);
             query = state.getString("query", "");
             category = state.getString("category", "");
@@ -133,6 +135,7 @@ public final class NativeStoreActivity extends ComponentActivity {
 
     @Override protected void onSaveInstanceState(Bundle output) {
         output.putString("screen", screen);
+        output.putString("shopSort", sortMode.key);
         output.putString("previous", previous);
         output.putString("query", query);
         output.putString("category", category);
@@ -177,6 +180,10 @@ public final class NativeStoreActivity extends ComponentActivity {
         if (search != null) getSystemService(InputMethodManager.class)
                 .hideSoftInputFromWindow(search.getWindowToken(), 0);
         boolean reload = !screen.equals(to) && clearCatalogFilters();
+        if (!screen.equals(to) && sortMode != ShopSortMode.Featured && (SHOP.equals(screen) || SHOP.equals(to))) {
+            if (!reload) resetFeed();
+            reload = true;
+        }
         if (!screen.equals(to)) {
             query = "";
             category = "";
@@ -257,6 +264,7 @@ public final class NativeStoreActivity extends ComponentActivity {
                     body.addView(shopCategoryRail);
                     showShopCategories();
                 }
+                addShopSort();
                 if (scopedCatalog()) body.addView(button(l("All products", "كل المنتجات"), false, () -> {
                     clearCmsCategory();
                     visible = VISIBLE_PAGE;
@@ -282,6 +290,10 @@ public final class NativeStoreActivity extends ComponentActivity {
 
     private void browseAll() {
         boolean reload = clearCatalogFilters();
+        if (!SHOP.equals(screen) && sortMode != ShopSortMode.Featured && !reload) {
+            resetFeed();
+            reload = true;
+        }
         query = "";
         category = "";
         screen = SHOP;
@@ -289,6 +301,30 @@ public final class NativeStoreActivity extends ComponentActivity {
         render();
         if (reload) fetchPage();
         loadShopCategories();
+    }
+
+    private String sortTitle(ShopSortMode mode) {
+        return mode == ShopSortMode.Newest ? l("Newest", "الأحدث") : l("Featured", "مميزة");
+    }
+
+    private void addShopSort() {
+        LinearLayout controls = row();
+        controls.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+        controls.setPadding(0, 0, 0, dp(10));
+        Button sort = button(sortTitle(sortMode) + "  ▾", false, () -> {});
+        sort.setContentDescription(l("Sort: ", "ترتيب: ") + sortTitle(sortMode));
+        sort.setMinHeight(dp(44));
+        sort.setTextSize(12);
+        sort.setOnClickListener(anchor -> ShopSortControl.show(anchor, sortMode, this::sortTitle, chosen -> {
+            if (chosen == sortMode) return;
+            sortMode = chosen;
+            resetFeed();
+            sort.setText(sortTitle(sortMode) + "  ▾");
+            sort.setContentDescription(l("Sort: ", "ترتيب: ") + sortTitle(sortMode));
+            fetchPage();
+        }));
+        controls.addView(sort, new LinearLayout.LayoutParams(-2, -2));
+        body.addView(controls);
     }
 
     private void loadShopCategories() {
@@ -538,9 +574,10 @@ public final class NativeStoreActivity extends ComponentActivity {
                 ? new ArrayList<>(shopCategoryIds) : Collections.singletonList(cmsCategory);
         String requestedBrand = cmsBrand;
         String requestedCollection = cmsCollection;
+        ShopSortMode requestedSort = SHOP.equals(screen) ? sortMode : ShopSortMode.Featured;
         requestWorker.execute(() -> {
             try {
-                NativeCatalog.Page page = catalog.list(offset, requestedCategories, requestedBrand, requestedCollection);
+                NativeCatalog.Page page = catalog.list(offset, requestedCategories, requestedBrand, requestedCollection, requestedSort);
                 runOnUiThread(() -> {
                     if (isDestroyed() || generation != catalogGeneration) return;
                     for (NativeProduct item : page.items) products.put(item.handle, item);
