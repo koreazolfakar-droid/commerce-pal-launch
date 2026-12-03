@@ -33,13 +33,14 @@ final class ShopFacetControl {
     private ShopFacetControl() {}
 
     interface Apply {
-        void accept(ShopFacets filters, Set<String> categoryIds, Set<String> brandIds);
+        void accept(ShopFacets filters, Set<String> categoryIds, Set<String> brandIds, Set<String> collectionIds);
     }
 
     static void show(Context context, boolean ar, boolean dark, Typeface font, ShopFacets current,
                      List<ShopCategoryFacets.Facet> categories, Set<String> currentCategories,
                      List<ShopBrandFacets.Brand> brands, Set<String> currentBrands,
-                     String brandStatus, Apply apply) {
+                     String brandStatus, List<ShopCollectionFacets.Option> collections,
+                     Set<String> currentCollections, String collectionStatus, Apply apply) {
         Dialog dialog = new Dialog(context, dark ? android.R.style.Theme_Material_Dialog_NoActionBar
                 : android.R.style.Theme_Material_Light_Dialog_NoActionBar);
         Context themed = dialog.getContext();
@@ -150,6 +151,37 @@ final class ShopFacetControl {
             fields.addView(label(themed, font, brandStatus, 12, muted));
         }
 
+        Set<String> chosenCollections = new LinkedHashSet<>(currentCollections);
+        if (!collections.isEmpty()) {
+            Button collectionToggle = action(themed, font, ar ? "المجموعات" : "Collections", foreground, Color.TRANSPARENT);
+            collectionToggle.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+            LinearLayout collectionItems = column(themed);
+            collectionItems.setVisibility(View.GONE);
+            if (android.os.Build.VERSION.SDK_INT >= 30)
+                collectionToggle.setStateDescription(ar ? "مطويّة" : "Collapsed");
+            collectionToggle.setOnClickListener(v -> {
+                boolean expand = collectionItems.getVisibility() != View.VISIBLE;
+                collectionItems.setVisibility(expand ? View.VISIBLE : View.GONE);
+                if (android.os.Build.VERSION.SDK_INT >= 30)
+                    collectionToggle.setStateDescription(expand ? (ar ? "موسّعة" : "Expanded") : (ar ? "مطويّة" : "Collapsed"));
+            });
+            fields.addView(collectionToggle);
+            fields.addView(collectionItems);
+            for (ShopCollectionFacets.Option item : collections) {
+                CheckBox choice = option(themed, font, item.title(ar), foreground, primary);
+                choice.setChecked(chosenCollections.contains(item.id));
+                choice.setOnCheckedChangeListener((v, checked) -> {
+                    if (!checked) chosenCollections.remove(item.id);
+                    else if (chosenCollections.size() < ShopCategoryFacets.MAX_SELECTED) chosenCollections.add(item.id);
+                    else choice.setChecked(false);
+                });
+                collectionItems.addView(choice);
+            }
+            line(themed, fields, border);
+        } else if (!collectionStatus.isEmpty()) {
+            fields.addView(label(themed, font, collectionStatus, 12, muted));
+        }
+
         fields.addView(label(themed, font, ar ? "التوفّر" : "Availability", 12, muted));
         CheckBox inStock = option(themed, font, ar ? "متوفر فقط" : "In stock only", foreground, primary);
         CheckBox onSale = option(themed, font, ar ? "عليه عرض" : "On sale", foreground, primary);
@@ -189,14 +221,15 @@ final class ShopFacetControl {
         panel.addView(footer);
         clear.setOnClickListener(v -> {
             dialog.dismiss();
-            apply.accept(ShopFacets.NONE, Collections.emptySet(), Collections.emptySet());
+            apply.accept(ShopFacets.NONE, Collections.emptySet(), Collections.emptySet(), Collections.emptySet());
         });
         confirm.setOnClickListener(v -> {
             try {
                 ShopFacets chosen = ShopFacets.parse(inStock.isChecked(), onSale.isChecked(),
                         low.getText().toString(), high.getText().toString());
                 dialog.dismiss();
-                apply.accept(chosen, new LinkedHashSet<>(chosenCategories), new LinkedHashSet<>(chosenBrands));
+                apply.accept(chosen, new LinkedHashSet<>(chosenCategories), new LinkedHashSet<>(chosenBrands),
+                        new LinkedHashSet<>(chosenCollections));
             } catch (IllegalArgumentException invalid) {
                 priceError.setVisibility(View.VISIBLE);
                 priceError.post(() -> scroller.smoothScrollTo(0, scroller.getChildAt(0).getHeight()));

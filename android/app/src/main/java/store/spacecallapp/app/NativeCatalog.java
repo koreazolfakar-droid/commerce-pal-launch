@@ -126,6 +126,25 @@ final class NativeCatalog {
                 StandardCharsets.UTF_8));
     }
 
+    List<ShopCollectionFacets.Option> shopCollections() throws Exception {
+        Map<String, ShopCollectionFacets.Option> options = new LinkedHashMap<>();
+        Uri url = Uri.parse(ORIGIN + "/rest/v1/store_collections").buildUpon()
+                .appendQueryParameter("select", "id,handle,title,title_ar")
+                .appendQueryParameter("is_active", "eq.true")
+                .appendQueryParameter("order", "sort_order.asc,title.asc")
+                .appendQueryParameter("limit", "500").build();
+        JSONArray rows = new JSONArray(new String(fetch(url.toString(), "application/json", PUBLISHABLE_KEY, 300_000),
+                StandardCharsets.UTF_8));
+        for (int i = 0; i < rows.length(); i++) {
+            JSONObject row = rows.getJSONObject(i);
+            String id = text(row, "id");
+            String title = text(row, "title");
+            if (validCategoryId(id) && !title.isEmpty() && ShopCollectionFacets.visible(text(row, "handle")))
+                options.putIfAbsent(id, new ShopCollectionFacets.Option(id, title, text(row, "title_ar")));
+        }
+        return new ArrayList<>(options.values());
+    }
+
     Page list(int offset) throws Exception { return list(offset, ""); }
 
     Page list(int offset, String categoryId) throws Exception {
@@ -137,15 +156,17 @@ final class NativeCatalog {
     }
 
     Page list(int offset, List<String> categories, String brandId, String collectionId) throws Exception {
-        return list(offset, categories, brandId.isEmpty() ? Collections.emptyList() : Collections.singletonList(brandId), collectionId, ShopSortMode.Featured);
+        return list(offset, categories, brandId.isEmpty() ? Collections.emptyList() : Collections.singletonList(brandId),
+                ShopCollectionFacets.effective(Collections.emptyList(), collectionId), ShopSortMode.Featured);
     }
 
-    Page list(int offset, List<String> categories, List<String> brands, String collectionId, ShopSortMode mode) throws Exception {
+    Page list(int offset, List<String> categories, List<String> brands, List<String> collectionIds, ShopSortMode mode) throws Exception {
         if (mode.isPrice() || mode == ShopSortMode.Discount)
             throw new IllegalArgumentException("This sort needs all scoped pages");
         String categoryFilter = ShopCategoryFacets.filter(categories);
+        String collectionFilter = ShopCollectionFacets.filter(collectionIds);
         String fields = FIELDS;
-        if (!collectionId.isEmpty()) fields += ",membership:store_collection_products!inner(collection_id)";
+        if (!collectionFilter.isEmpty()) fields += ",membership:store_collection_products!inner(collection_id)";
         Uri.Builder url = Uri.parse(ORIGIN + "/rest/v1/store_products").buildUpon()
                 .appendQueryParameter("select", fields)
                 .appendQueryParameter("status", "eq.active")
@@ -158,10 +179,7 @@ final class NativeCatalog {
         if (!categoryFilter.isEmpty()) url.appendQueryParameter("category_id", categoryFilter);
         String brandFilter = ShopBrandFacets.filter(brands);
         if (!brandFilter.isEmpty()) url.appendQueryParameter("brand_id", brandFilter);
-        if (!collectionId.isEmpty()) {
-            if (!validCategoryId(collectionId)) throw new IOException("Invalid collection");
-            url.appendQueryParameter("membership.collection_id", "eq." + collectionId);
-        }
+        if (!collectionFilter.isEmpty()) url.appendQueryParameter("membership.collection_id", collectionFilter);
         byte[] data = fetch(url.build().toString(), "application/json", PUBLISHABLE_KEY, 3_000_000);
         JSONArray rows = new JSONArray(new String(data, StandardCharsets.UTF_8));
         List<NativeProduct> products = new ArrayList<>();
@@ -172,19 +190,19 @@ final class NativeCatalog {
         return new Page(products, rows.length() == PAGE_SIZE);
     }
 
-    Page priceOrdered(List<String> categories, List<String> brands, String collectionId, ShopSortMode mode) throws Exception {
+    Page priceOrdered(List<String> categories, List<String> brands, List<String> collectionIds, ShopSortMode mode) throws Exception {
         if (!mode.isPrice()) throw new IllegalArgumentException("Expected price order");
         List<NativeProduct> items = ShopPriceOrder.collect(
-                offset -> list(offset, categories, brands, collectionId, ShopSortMode.Featured),
+                offset -> list(offset, categories, brands, collectionIds, ShopSortMode.Featured),
                 PAGE_SIZE, mode == ShopSortMode.PriceHigh);
         return new Page(items, false);
     }
 
-    Page filteredCatalog(List<String> categories, List<String> brands, String collectionId,
+    Page filteredCatalog(List<String> categories, List<String> brands, List<String> collectionIds,
                          ShopSortMode mode, ShopFacets facets) throws Exception {
         ShopSortMode feedOrder = mode.isPrice() || mode == ShopSortMode.Discount ? ShopSortMode.Featured : mode;
         List<NativeProduct> items = ShopPriceOrder.readComplete(
-                offset -> list(offset, categories, brands, collectionId, feedOrder), PAGE_SIZE);
+                offset -> list(offset, categories, brands, collectionIds, feedOrder), PAGE_SIZE);
         items.removeIf(product -> !facets.matches(product));
         if (mode.isPrice()) ShopPriceOrder.order(items, mode == ShopSortMode.PriceHigh);
         else if (mode == ShopSortMode.Discount) ShopPriceOrder.orderByDiscount(items);
