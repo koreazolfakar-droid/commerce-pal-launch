@@ -148,7 +148,13 @@ capture_visible() {
     if [[ "$scroll_for_content" == true && "$attempt" -lt 8 ]] &&
       { [[ "$name" != product ]] || { [[ -s "$xml.tmp" ]] && grep -q 'scrollable="true"' "$xml.tmp"; }; }; then
       # The workstation uses the fixed 1080 x 2340 A56 profile above.
-      adb shell input swipe 540 1870 540 870 400
+      if [[ ${5:-down} == up ]]; then
+        adb shell input swipe 540 870 540 1870 400
+      elif [[ ${5:-down} == short ]]; then
+        adb shell input swipe 540 1870 540 1570 400
+      else
+        adb shell input swipe 540 1870 540 870 400
+      fi
     fi
     sleep 1
   done
@@ -469,6 +475,52 @@ capture_visible /shop-brand-reset shop-brand-reset 'text="(CLEAR ALL|Clear all|�
 tap_owned_node "$output/shop-brand-reset-ui.xml" 'CLEAR ALL' 'Clear all' 'مسح الكل'
 capture_native_destination NativeStoreActivity shop-brand-cleared 'catalog-product:[a-z0-9][a-z0-9-]*'
 grep -Eq 'text="(Filters|الفلاتر)"' "$output/shop-brand-cleared-ui.xml"
+# The live-catalog check runs by default; only isolated offline ADB fixtures opt out.
+if [[ ${SPACE_CALL_QA_COLLECTIONS:-1} == 1 ]]; then
+  evidence="$(dirname "${BASH_SOURCE[0]}")/collection-evidence.py"
+  snapshot="$output/shop-collections-membership.json"
+  python3 "$evidence" snapshot "$snapshot"
+  titles=$(python3 "$evidence" titles "$snapshot")
+  mapfile -t collection_title <<< "$titles"
+  [[ ${#collection_title[@]} == 2 ]]
+  tap_owned_node "$output/shop-brand-cleared-ui.xml" 'Filters' 'الفلاتر'
+  capture_visible /shop-collections-drawer shop-collections-drawer 'text="(Collections|المجموعات)"' true
+  tap_owned_node "$output/shop-collections-drawer-ui.xml" 'Collections' 'المجموعات'
+  for index in 0 1; do
+    label=${collection_title[$index]}
+    pattern=$(python3 -c 'import html, re, sys; print(re.escape(html.escape(sys.argv[1], quote=True)))' "$label")
+    capture_visible "/shop-collections-option-$index" "shop-collections-option-$index" "text=\"$pattern\"" true short
+    tap_owned_node "$output/shop-collections-option-$index-ui.xml" "$label"
+  done
+  capture_visible /shop-collections-selected shop-collections-selected 'checked="true"'
+  python3 "$evidence" checked "$snapshot" "$package" "$output/shop-collections-selected-ui.xml"
+  tap_owned_node "$output/shop-collections-selected-ui.xml" 'APPLY FILTERS' 'Apply filters' 'تطبيق'
+  capture_native_destination NativeStoreActivity shop-collections-filtered 'catalog-product:[a-z0-9][a-z0-9-]*'
+  grep -Eq 'text="(Filters|الفلاتر) \(2\)"' "$output/shop-collections-filtered-ui.xml"
+  collection_xml=("$output/shop-collections-filtered-ui.xml")
+  collection_complete=false
+  for scan in {0..8}; do
+    if python3 "$evidence" visible "$snapshot" "$package" "${collection_xml[@]}"; then
+      collection_complete=true
+      break
+    else
+      status=$?
+      [[ $status == 3 ]] || exit "$status"
+    fi
+    [[ $scan -lt 8 ]] || break
+    adb shell input swipe 540 1840 540 1110 400
+    capture_visible "/shop-collections-scan-$scan" "shop-collections-scan-$scan" 'catalog-product:[a-z0-9][a-z0-9-]*'
+    collection_xml+=("$output/shop-collections-scan-$scan-ui.xml")
+  done
+  [[ $collection_complete == true ]] || { echo "Did not observe an exclusive product from both collections." >&2; exit 1; }
+  capture_visible /shop-collections-active shop-collections-active 'text="(Filters|الفلاتر) \(2\)"' true up
+  tap_owned_node "$output/shop-collections-active-ui.xml" 'Filters (2)' 'الفلاتر (2)'
+  capture_visible /shop-collections-reset shop-collections-reset 'text="(CLEAR ALL|Clear all|مسح الكل)"'
+  tap_owned_node "$output/shop-collections-reset-ui.xml" 'CLEAR ALL' 'Clear all' 'مسح الكل'
+  capture_native_destination NativeStoreActivity shop-collections-cleared 'catalog-product:[a-z0-9][a-z0-9-]*'
+  grep -Eq 'text="(Filters|الفلاتر)"' "$output/shop-collections-cleared-ui.xml"
+  python3 "$evidence" cleared "$snapshot" "$package" "$output/shop-collections-cleared-ui.xml"
+fi
 smoke_support_launcher shop-featured shop NativeStoreActivity 'catalog-product:[a-z0-9][a-z0-9-]*'
 shop_product=$(grep -o -m1 'catalog-product:[a-z0-9][a-z0-9-]*' "$output/shop-ui.xml" | sed -n '1s/^catalog-product://p')
 [[ -n "$shop_product" ]] || { echo "No product handle in native Shop" >&2; exit 1; }
