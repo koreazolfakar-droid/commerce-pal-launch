@@ -565,6 +565,11 @@ if [[ ${SPACE_CALL_QA_STOREFRONT_PARITY:-0} == 1 ]]; then
   grep -Eq 'text="(View all results|عرض كل النتائج)"' "$output/native-search-live-result-ui.xml"
   tap_owned_node "$output/native-search-live-result-ui.xml" 'search-suggestion:honor-watch-4'
   capture_native_destination AndroidProductActivity native-search-opened-product 'content-desc="product-detail:honor-watch-4"' true
+  capture_visible /product/honor-watch-4 native-inquiry-entry 'text="(Ask in Space Call chat|اسألنا في محادثة Space Call)"' true short
+  tap_owned_node "$output/native-inquiry-entry-ui.xml" 'Ask in Space Call chat' 'اسألنا في محادثة Space Call'
+  capture_native_destination AndroidSupportChatActivity native-inquiry-chat 'text="(Sign in|تسجيل الدخول)"'
+  adb shell input keyevent KEYCODE_BACK
+  capture_native_destination AndroidProductActivity native-inquiry-return 'text="(Ask in Space Call chat|اسألنا في محادثة Space Call)"' true
 fi
 shop_product=$(grep -o -m1 'catalog-product:[a-z0-9][a-z0-9-]*' "$output/shop-ui.xml" | sed -n '1s/^catalog-product://p')
 [[ -n "$shop_product" ]] || { echo "No product handle in native Shop" >&2; exit 1; }
@@ -583,6 +588,13 @@ smoke_support_launcher product product AndroidProductActivity 'Add to cart|أض�
 capture /product/honor-watch-4 AndroidProductActivity honor-watch-product 'Add to cart|أضف إلى السلة|Sold out|نفد المخزون' true
 capture_visible /product/honor-watch-4 honor-watch-suggestions 'text="(You may also like|منتجات قد تعجبك)"' true
 capture_visible /product/honor-watch-4 honor-watch-suggestion-card 'suggested-product:[a-z0-9][a-z0-9-]*' true short
+python3 "$(dirname "${BASH_SOURCE[0]}")/check-suggestion-actions.py" "$output/honor-watch-suggestion-card-ui.xml" "$package" 2
+tap_owned_node "$output/honor-watch-suggestion-card-ui.xml" '3-column view' 'عرض 3 أعمدة'
+capture_visible /product/honor-watch-4 honor-watch-three-columns 'suggested-product:[a-z0-9][a-z0-9-]*'
+python3 "$(dirname "${BASH_SOURCE[0]}")/check-suggestion-actions.py" "$output/honor-watch-three-columns-ui.xml" "$package" 3
+tap_owned_node "$output/honor-watch-three-columns-ui.xml" '2-column view' 'عرض عمودين'
+capture_visible /product/honor-watch-4 honor-watch-two-columns 'suggested-product:[a-z0-9][a-z0-9-]*'
+python3 "$(dirname "${BASH_SOURCE[0]}")/check-suggestion-actions.py" "$output/honor-watch-two-columns-ui.xml" "$package" 2
 if grep -q 'suggested-product:honor-watch-4"' "$output/honor-watch-suggestion-card-ui.xml"; then
   echo "Product recommendations included the open product." >&2; exit 1
 fi
