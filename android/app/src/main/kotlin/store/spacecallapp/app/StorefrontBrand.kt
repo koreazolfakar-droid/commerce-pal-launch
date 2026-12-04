@@ -6,9 +6,13 @@ import kotlin.math.roundToInt
 
 /** Mirrors src/lib/brandColor.ts for the optional public CMS accent. */
 internal object StorefrontBrand {
+    private val rgbHex = Regex("#[0-9a-fA-F]{6}")
+
+    fun normalize(value: Any?): String? =
+        (value as? String)?.trim()?.takeIf(rgbHex::matches)?.lowercase()
+
     fun colors(value: String, dark: Boolean): Pair<Color, Color>? {
-        if (!value.matches(Regex("#[0-9a-fA-F]{6}"))) return null
-        val rgb = value.drop(1).chunked(2).map { it.toInt(16) }
+        val rgb = (normalize(value) ?: return null).drop(1).chunked(2).map { it.toInt(16) }
         val target = if (dark) 255 else 0
         val background = luminance(List(3) { if (dark) 55 else 245 })
         for (step in 0..100) {

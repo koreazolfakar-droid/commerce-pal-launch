@@ -15,8 +15,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -25,6 +27,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -63,7 +66,7 @@ private object HeaderCategoryRepository {
 }
 
 @Composable
-internal fun HeaderCategoryNav(ar: Boolean, activeCategoryId: String, onAll: () -> Unit,
+internal fun HeaderCategoryNav(ar: Boolean, dark: Boolean, activeCategoryId: String, onAll: () -> Unit,
     onCategory: (String, String) -> Unit) {
     val options by produceState<List<HeaderCategory>?>(null) {
         value = try { HeaderCategoryRepository.read() }
@@ -72,6 +75,10 @@ internal fun HeaderCategoryNav(ar: Boolean, activeCategoryId: String, onAll: () 
     }
     if (options?.isEmpty() == true) return
     val colors = MaterialTheme.colorScheme
+    // The bottom bar already primes this public CMS snapshot on these screens.
+    val storefront by StoreBottomNavState.config.collectAsStateWithLifecycle()
+    val brand = remember(storefront.brandColor, dark) { StorefrontBrand.colors(storefront.brandColor, dark) }
+    val (activeFill, activeText) = brand ?: (colors.primary to colors.onPrimary)
     LazyRow(
         modifier = Modifier.fillMaxWidth().semantics { contentDescription = if (ar) "تصنيفات المنتجات" else "Product categories" },
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 2.dp),
@@ -84,7 +91,7 @@ internal fun HeaderCategoryNav(ar: Boolean, activeCategoryId: String, onAll: () 
         } else {
             item("all") {
                 HeaderCategoryChip(if (ar) "الكل" else "All", activeCategoryId.isBlank(),
-                    R.drawable.ic_header_category_grid,
+                    R.drawable.ic_header_category_grid, activeFill, activeText,
                     if (ar) "عرض كل المنتجات" else "Browse all products", onAll)
             }
             items(categories, key = { it.id }) { item ->
@@ -93,7 +100,7 @@ internal fun HeaderCategoryNav(ar: Boolean, activeCategoryId: String, onAll: () 
                     "laptops" -> R.drawable.ic_header_category_laptop
                     "accessories" -> R.drawable.ic_header_category_package
                     else -> null
-                }, actionLabel = if (ar) "افتح التصنيف: $label" else "Open category: $label") { if (item.id != activeCategoryId) onCategory(item.id, label) }
+                }, activeFill = activeFill, activeText = activeText, actionLabel = if (ar) "افتح التصنيف: $label" else "Open category: $label") { if (item.id != activeCategoryId) onCategory(item.id, label) }
             }
         }
     }
@@ -101,14 +108,14 @@ internal fun HeaderCategoryNav(ar: Boolean, activeCategoryId: String, onAll: () 
 
 @Composable
 private fun HeaderCategoryChip(label: String, selected: Boolean, @DrawableRes icon: Int?,
-    actionLabel: String, onClick: () -> Unit) {
+    activeFill: Color, activeText: Color, actionLabel: String, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
-    val foreground = if (selected) colors.onPrimary else colors.onSurfaceVariant
+    val foreground = if (selected) activeText else colors.onSurfaceVariant
     Box(Modifier.height(44.dp).semantics { contentDescription = actionLabel }
         .selectable(selected = selected, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center) {
-        Row(Modifier.height(36.dp).background(if (selected) colors.primary else colors.surface, CircleShape)
-            .border(1.dp, if (selected) colors.primary else colors.outline, CircleShape)
+        Row(Modifier.height(36.dp).background(if (selected) activeFill else colors.surfaceVariant, CircleShape)
+            .border(1.dp, if (selected) activeFill else colors.outline, CircleShape)
             .padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             if (icon != null) Icon(painterResource(icon), null, Modifier.size(16.dp), tint = foreground)

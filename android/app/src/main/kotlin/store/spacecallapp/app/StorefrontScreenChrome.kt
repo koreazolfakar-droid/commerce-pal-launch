@@ -88,7 +88,7 @@ internal fun StorefrontScreenChrome(
                 showSearch = showSearch, onHome = links::home,
                 onDirectory = links::directory, onChat = links::chat, onOrders = links::orders,
                 categoryNav = if (showCategoryNav) {{
-                    HeaderCategoryNav(ar, activeCategoryId, onBrowse, links::category)
+                    HeaderCategoryNav(ar, dark, activeCategoryId, onBrowse, links::category)
                 }} else null)
         },
         floatingActionButton = {
