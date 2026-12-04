@@ -40,7 +40,7 @@ test("signed-in text sends use the same idempotent customer RPC without exposing
   assert.match(send, /AppCustomerSession\.state\.value !== session/);
   assert.match(send, /put\("p_customer_id", customerId\)[\s\S]*put\("p_viewer_id", customerId\)[\s\S]*put\("p_sender", "customer"\)/);
   assert.match(send, /put\("p_request_id", attempt\.requestId\)/);
-  assert.match(ui, /SupportTextAttempt\.prepare\(draft, attempt, replyingTo\?\.id\)/);
+  assert.match(ui, /SupportTextAttempt\.prepare\(draft, attempt, replyingTo\?\.id, attachedProduct,/);
   assert.match(ui, /SupportChatSendApi\.send\(account, pending\)[\s\S]*draft = ""[\s\S]*refresh\.trySend\(Unit\)/);
   assert.match(ui, /content\.imePadding\(\)/);
   assert.doesNotMatch(send, /Log\.|getSharedPreferences|\/rest\/v1\/store_support_messages/);

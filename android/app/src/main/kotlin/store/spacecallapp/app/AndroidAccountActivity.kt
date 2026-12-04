@@ -247,7 +247,7 @@ class AndroidAccountActivity : ComponentActivity() {
                         Column(Modifier.padding(insets).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
                             verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             if (showAddresses) {
-                                key(account.customerId) { SavedAddresses(account, ar) }
+                                key(account) { SavedAddresses(account, ar) }
                             } else key(account) {
                                 var refreshedProfile by remember(account) { mutableStateOf<CustomerProfileSummary?>(null) }
                                 var reload by remember(account) { mutableIntStateOf(0) }
@@ -313,6 +313,14 @@ class AndroidAccountActivity : ComponentActivity() {
 private fun SavedAddresses(account: CustomerAppSession, ar: Boolean) {
     fun l(en: String, arabic: String) = if (ar) arabic else en
     var refresh by remember { mutableIntStateOf(0) }
+    var adding by remember { mutableStateOf(false) }
+    var changing by remember { mutableStateOf(false) }
+    var addressError by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    if (adding) NativeAddressDialog(account, ar, onDismiss = { adding = false }, onSaved = { adding = false; refresh++ })
+    Button(onClick = { adding = true }, enabled = !changing, modifier = Modifier.fillMaxWidth(),
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp)) { Text(l("Add new address", "إضافة عنوان جديد")) }
+    if (addressError) Text(l("Could not update address. Try again.", "تعذر تحديث العنوان. حاول مجدداً."), color = MaterialTheme.colorScheme.error)
     val addresses by produceState<Result<List<CheckoutAddress>>?>(null, account, refresh) {
         value = null
         value = try { Result.success(withContext(Dispatchers.IO) { CheckoutAddress.load(account) }) }
@@ -334,6 +342,22 @@ private fun SavedAddresses(account: CustomerAppSession, ar: Boolean) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(address.title, style = MaterialTheme.typography.titleLarge)
                     Text(address.detail, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (address.isDefault) Text(l("Default address", "العنوان الافتراضي"), color = MaterialTheme.colorScheme.primary)
+                    else TextButton(enabled = !changing, onClick = {
+                        if (!changing && AppCustomerSession.state.value === account) {
+                            changing = true; addressError = false
+                            scope.launch {
+                                try {
+                                    withContext(Dispatchers.IO) { NativeAddressApi.setDefault(account, address.id) }
+                                    if (AppCustomerSession.state.value === account) refresh++
+                                } catch (e: CancellationException) { throw e }
+                                catch (e: Exception) {
+                                    if ((e as? StoreApiError)?.code == "invalid_session") AppCustomerSession.invalidate(account)
+                                    else addressError = true
+                                } finally { changing = false }
+                            }
+                        }
+                    }) { Text(l("Set as default", "تعيين كافتراضي")) }
                 }
             }
         }
