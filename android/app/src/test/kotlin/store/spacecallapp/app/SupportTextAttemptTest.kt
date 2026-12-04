@@ -20,4 +20,14 @@ class SupportTextAttemptTest {
         assertNotEquals(first.requestId, SupportTextAttempt.prepare("new text", first)?.requestId)
         assertNotEquals(first.requestId, SupportTextAttempt.prepare("hello")?.requestId)
     }
+    @Test fun replyContextIsPartOfTheRetryIdentity() {
+        val firstId = UUID.randomUUID().toString()
+        val secondId = UUID.randomUUID().toString()
+        val pending = requireNotNull(SupportTextAttempt.prepare("reply", replyToId = firstId))
+        assertEquals(firstId, pending.replyToId)
+        assertSame(pending, SupportTextAttempt.prepare(" reply ", pending, firstId))
+        assertNotEquals(pending.requestId, SupportTextAttempt.prepare("reply", pending, secondId)?.requestId)
+        assertNotEquals(pending.requestId, SupportTextAttempt.prepare("reply", pending)?.requestId)
+        assertNull(SupportTextAttempt.prepare("reply", replyToId = "1-1-1-1-1"))
+    }
 }
