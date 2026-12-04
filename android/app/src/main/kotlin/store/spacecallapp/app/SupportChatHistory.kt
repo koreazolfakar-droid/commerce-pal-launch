@@ -2,7 +2,8 @@ package store.spacecallapp.app
 
 import org.json.JSONObject
 
-internal data class SupportChatMessage(val id: String, val own: Boolean, val text: String)
+internal data class SupportChatQuote(val own: Boolean, val text: String)
+internal data class SupportChatMessage(val id: String, val own: Boolean, val text: String, val quote: SupportChatQuote? = null)
 internal data class SupportChatHistory(val messages: List<SupportChatMessage>, val hasOlder: Boolean)
 
 internal object SupportChatHistoryApi {
@@ -10,7 +11,7 @@ internal object SupportChatHistoryApi {
     fun latest(session: CustomerAppSession): SupportChatHistory {
         val customerId = session.customerId
         val bearer = session.accessToken() ?: throw StoreApiError("invalid_session")
-        if (!NativeCatalog.validCategoryId(customerId)) throw StoreApiError("invalid_session")
+        if (AppCustomerSession.state.value !== session || !NativeCatalog.validCategoryId(customerId)) throw StoreApiError("invalid_session")
         val payload = JSONObject().put("p_customer_id", customerId).put("p_direction", "latest")
         return parse(JSONObject(CustomerStoreApi.request(PATH, "POST", payload, bearer)), customerId)
     }
@@ -32,7 +33,20 @@ internal object SupportChatHistoryApi {
             }
             val body = item.opt("body") as? String ?: rejected()
             if (body.length > 4000) rejected()
-            SupportChatMessage(id, own, body)
+            val quote = item.optJSONObject("reply_preview")?.takeIf {
+                NativeCatalog.validCategoryId(item.optString("reply_to_message_id"))
+            }?.let {
+                val quoteOwn = when (it.optString("sender")) {
+                    "customer" -> true
+                    "support" -> false
+                    else -> return@let null
+                }
+                val text = sequenceOf("body", "product_title", "product_title_ar").mapNotNull { key ->
+                    (it.opt(key) as? String)?.takeIf(String::isNotBlank)
+                }.firstOrNull().orEmpty().take(161)
+                SupportChatQuote(quoteOwn, text)
+            }
+            SupportChatMessage(id, own, body, quote)
         }
         return SupportChatHistory(messages, json.optBoolean("has_older"))
     }

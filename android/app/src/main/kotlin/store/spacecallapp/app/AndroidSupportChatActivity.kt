@@ -18,6 +18,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -96,6 +97,7 @@ class AndroidSupportChatActivity : ComponentActivity() {
                             val refresh = remember { Channel<Unit>(Channel.CONFLATED) }
                             val scope = rememberCoroutineScope()
                             var draft by remember { mutableStateOf("") }
+                            var replyingTo by remember { mutableStateOf<SupportChatMessage?>(null) }
                             var attempt by remember { mutableStateOf<SupportTextAttempt?>(null) }
                             var sending by remember { mutableStateOf(false) }
                             var sendError by remember { mutableStateOf("") }
@@ -159,7 +161,16 @@ class AndroidSupportChatActivity : ComponentActivity() {
                                                         color = if (message.own) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant) {
                                                         Column(Modifier.padding(12.dp)) {
                                                             Text(if (message.own) l("You", "أنت") else l("Support", "الدعم"), style = MaterialTheme.typography.labelMedium)
+                                                            message.quote?.let { quote ->
+                                                                SupportReplyPreview(
+                                                                    if (quote.own) l("You", "أنت") else l("Support", "الدعم"),
+                                                                    quote.text.ifBlank { l("Attachment or item", "مرفق أو منتج") })
+                                                            }
                                                             Text(message.text.ifBlank { l("Attachment or item not available here", "المرفق أو العنصر غير متاح هنا") })
+                                                            TextButton(enabled = !sending, onClick = {
+                                                                replyingTo = message
+                                                                sendError = ""
+                                                            }) { Text(l("Reply", "ردّ")) }
                                                         }
                                                     }
                                                 }
@@ -169,6 +180,21 @@ class AndroidSupportChatActivity : ComponentActivity() {
                                 }
                                 }
                                 HorizontalDivider()
+                                replyingTo?.let { target ->
+                                    Row(Modifier.fillMaxWidth().padding(top = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically) {
+                                        Box(Modifier.weight(1f)) {
+                                            SupportReplyPreview(
+                                                if (target.own) l("Replying to you", "ردّ على رسالتك")
+                                                else l("Replying to Support", "ردّ على الدعم"),
+                                                target.text.ifBlank { l("Attachment or item", "مرفق أو منتج") })
+                                        }
+                                        TextButton(enabled = !sending, onClick = {
+                                            replyingTo = null
+                                            sendError = ""
+                                        }) { Text(l("Cancel reply", "إلغاء الردّ")) }
+                                    }
+                                }
                                 if (sendError.isNotEmpty()) {
                                     Text(sendError, Modifier.padding(top = 6.dp), color = MaterialTheme.colorScheme.error,
                                         style = MaterialTheme.typography.bodySmall)
@@ -181,7 +207,7 @@ class AndroidSupportChatActivity : ComponentActivity() {
                                         modifier = Modifier.weight(1f), enabled = !sending, shape = RoundedCornerShape(20.dp))
                                     Button(enabled = draft.isNotBlank() && !sending, onClick = {
                                         if (sending || AppCustomerSession.state.value !== account || account.accessToken() == null) return@Button
-                                        val pending = SupportTextAttempt.prepare(draft, attempt) ?: return@Button
+                                        val pending = SupportTextAttempt.prepare(draft, attempt, replyingTo?.id) ?: return@Button
                                         attempt = pending
                                         sending = true
                                         sendError = ""
@@ -190,6 +216,7 @@ class AndroidSupportChatActivity : ComponentActivity() {
                                                 withContext(Dispatchers.IO) { SupportChatSendApi.send(account, pending) }
                                                 if (AppCustomerSession.state.value === account) {
                                                     draft = ""
+                                                    replyingTo = null
                                                     attempt = null
                                                     refresh.trySend(Unit)
                                                 }
@@ -211,6 +238,18 @@ class AndroidSupportChatActivity : ComponentActivity() {
                     }
                 }
             }
+        }
+    }
+}
+
+
+@Composable
+private fun SupportReplyPreview(label: String, text: String) {
+    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(10.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHighest) {
+        Column(Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
+            Text(label, style = MaterialTheme.typography.labelSmall)
+            Text(text, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
     }
 }

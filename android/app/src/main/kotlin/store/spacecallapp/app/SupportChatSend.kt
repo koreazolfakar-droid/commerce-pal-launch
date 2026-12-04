@@ -3,15 +3,22 @@ package store.spacecallapp.app
 import org.json.JSONObject
 import java.util.UUID
 
-/** An in-memory retry ticket. The same text retains its id after ambiguous failures. */
-internal class SupportTextAttempt private constructor(val body: String, val requestId: String) {
+/** An in-memory retry ticket. The same text and reply target retain their id after ambiguous failures. */
+internal class SupportTextAttempt private constructor(val body: String, val requestId: String, val replyToId: String?) {
     companion object {
         const val MAX_LENGTH = 2000
 
-        fun prepare(text: String, previous: SupportTextAttempt? = null): SupportTextAttempt? {
+        fun prepare(text: String, previous: SupportTextAttempt? = null,
+            replyToId: String? = null): SupportTextAttempt? {
             val body = text.trim()
             if (body.isEmpty() || body.length > MAX_LENGTH || '\u0000' in body) return null
-            return previous?.takeIf { it.body == body } ?: SupportTextAttempt(body, UUID.randomUUID().toString())
+            val target = replyToId?.let { raw ->
+                val canonical = runCatching { UUID.fromString(raw).toString() }.getOrNull() ?: return null
+                if (!canonical.equals(raw, ignoreCase = true)) return null
+                canonical
+            }
+            return previous?.takeIf { it.body == body && it.replyToId == target }
+                ?: SupportTextAttempt(body, UUID.randomUUID().toString(), target)
         }
     }
 }
@@ -31,6 +38,7 @@ internal object SupportChatSendApi {
             .put("p_sender", "customer")
             .put("p_request_id", attempt.requestId)
             .put("p_body", attempt.body)
+        attempt.replyToId?.let { payload.put("p_reply_to_id", it) }
         val ack = JSONObject(CustomerStoreApi.request(PATH, "POST", payload, bearer))
         if (!NativeCatalog.validCategoryId(ack.optString("id")) || ack.optString("created_at").isBlank()) {
             throw StoreApiError("invalid_support_response")

@@ -40,7 +40,7 @@ test("signed-in text sends use the same idempotent customer RPC without exposing
   assert.match(send, /AppCustomerSession\.state\.value !== session/);
   assert.match(send, /put\("p_customer_id", customerId\)[\s\S]*put\("p_viewer_id", customerId\)[\s\S]*put\("p_sender", "customer"\)/);
   assert.match(send, /put\("p_request_id", attempt\.requestId\)/);
-  assert.match(ui, /SupportTextAttempt\.prepare\(draft, attempt\)/);
+  assert.match(ui, /SupportTextAttempt\.prepare\(draft, attempt, replyingTo\?\.id\)/);
   assert.match(ui, /SupportChatSendApi\.send\(account, pending\)[\s\S]*draft = ""[\s\S]*refresh\.trySend\(Unit\)/);
   assert.match(ui, /content\.imePadding\(\)/);
   assert.doesNotMatch(send, /Log\.|getSharedPreferences|\/rest\/v1\/store_support_messages/);
@@ -81,4 +81,14 @@ test("native profile editing guards against overwriting the website or the accou
   assert.match(data, /decode\(JSONArray\(result\), id\) \?: throw StoreApiError\("profile_changed"\)/);
   assert.match(profile, /onSave\(old, draft\)[\s\S]*onClose\(\)/);
   assert.match(schema, /create policy customer_profiles_owner_update\s+on public\.store_customer_profiles for update to authenticated\s+using \(\(select auth\.uid\(\)\) = user_id\)\s+with check \(\(select auth\.uid\(\)\) = user_id\);/i);
+});
+
+test("native replies use existing scoped reply IDs and bounded server-quoted previews", () => {
+  const send = read(native + "SupportChatSend.kt");
+  assert.match(send, /it\.body == body && it\.replyToId == target/);
+  assert.match(send, /payload\.put\("p_reply_to_id", it\)/);
+  assert.match(api, /optJSONObject\("reply_preview"\)[\s\S]*take\(161\)/);
+  assert.match(ui, /replyingTo = message/);
+  assert.match(ui, /Cancel reply/);
+  assert.match(backend, /m\.id = p_reply_to_id and m\.customer_id = p_customer_id/);
 });
