@@ -263,10 +263,27 @@ final class NativeCatalog {
         return result;
     }
 
+    JSONArray suggestionRows(String scope, String id, int offset, int count) throws Exception {
+        if (!("category_id".equals(scope) || "brand_id".equals(scope)) || !validCategoryId(id)
+                || offset < 0 || count < 1 || count > PAGE_SIZE) throw new IOException("Invalid suggestion scope");
+        Uri url = Uri.parse(ORIGIN + "/rest/v1/store_products").buildUpon()
+                .appendQueryParameter("select", FIELDS + ",specifications")
+                .appendQueryParameter("status", "eq.active")
+                .appendQueryParameter(scope, "eq." + id)
+                .appendQueryParameter("variants.is_active", "eq.true")
+                .appendQueryParameter("variants.order", "sort_order.asc,id.asc")
+                .appendQueryParameter("images.order", "is_primary.desc,sort_order.asc")
+                .appendQueryParameter("order", "sort_order.asc,created_at.desc,id.asc")
+                .appendQueryParameter("limit", Integer.toString(count))
+                .appendQueryParameter("offset", Integer.toString(offset)).build();
+        return new JSONArray(new String(fetch(url.toString(), "application/json", PUBLISHABLE_KEY, 3_000_000),
+                StandardCharsets.UTF_8));
+    }
+
     JSONObject productDetail(String handle) throws Exception {
         if (!NativeProduct.safeHandle(handle)) throw new IOException("Invalid product handle");
         String detailFields = FIELDS.substring(0, FIELDS.lastIndexOf("variants:"))
-                + "specifications,category:store_categories(id,name,name_ar,slug),"
+                + "specifications,brand_meta:cms_brands!store_products_brand_id_fkey(id,is_visible),category:store_categories(id,name,name_ar,slug),"
                 + "variants:store_product_variants(id,title,price,compare_at_price,is_active,"
                 + "stock_quantity,track_inventory,allow_backorder,options,image_url,sort_order)";
         Uri url = Uri.parse(ORIGIN + "/rest/v1/store_products").buildUpon()

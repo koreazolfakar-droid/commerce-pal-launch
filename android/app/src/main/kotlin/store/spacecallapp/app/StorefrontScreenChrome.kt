@@ -38,6 +38,16 @@ internal class StorefrontScreenLinks(private val activity: ComponentActivity, pr
         activity.startActivity(Intent(activity, NativeStoreActivity::class.java)
             .putExtra("nativeMode", "cmsCategory").putExtra("nativeQuery", id).putExtra("nativeCaption", label))
     }
+    fun product(handle: String) {
+        if (!NativeProduct.safeHandle(handle)) return
+        activity.startActivity(Intent(activity, AndroidProductActivity::class.java)
+            .putExtra("productHandle", handle))
+    }
+    fun brand(id: String, label: String) {
+        if (!NativeCatalog.validCategoryId(id)) return
+        activity.startActivity(Intent(activity, NativeStoreActivity::class.java)
+            .putExtra("nativeMode", "cmsBrand").putExtra("nativeQuery", id).putExtra("nativeCaption", label))
+    }
     fun directory(type: Directory) = activity.startActivity(
         Intent(activity, StoreDirectoryActivity::class.java).putExtra("directory", type.path),
     )
