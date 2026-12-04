@@ -48,6 +48,7 @@ class AndroidSupportChatActivity : ComponentActivity() {
         val prefs = getSharedPreferences("space-call-language", MODE_PRIVATE)
         val ar = prefs.getBoolean("arabic", resources.configuration.locales[0].language == "ar")
         fun l(en: String, arabic: String) = if (ar) arabic else en
+        val productImages = PublicHomeRepository()
         setContent {
             val dark = prefs.getString("theme", null)?.let { it == "dark" } ?: isSystemInDarkTheme()
             SideEffect {
@@ -95,10 +96,11 @@ class AndroidSupportChatActivity : ComponentActivity() {
                                 }
                             }
                         } else key(account) {
-                            var readState by remember { mutableStateOf(SupportChatReadState()) }
+                            var cursor by remember { mutableStateOf<SupportHistoryCursor?>(null) }
+                            var readState by remember(cursor) { mutableStateOf(SupportChatReadState()) }
                             var reading by remember { mutableStateOf(false) }
                             var retryAfter by remember { mutableLongStateOf(0L) }
-                            val refresh = remember { Channel<Unit>(Channel.CONFLATED) }
+                            val refresh = remember(cursor) { Channel<Unit>(Channel.CONFLATED) }
                             val scope = rememberCoroutineScope()
                             var draft by remember { mutableStateOf("") }
                             var replyingTo by remember { mutableStateOf<SupportChatMessage?>(null) }
@@ -107,7 +109,7 @@ class AndroidSupportChatActivity : ComponentActivity() {
                             var sendError by remember { mutableStateOf("") }
                             var searchOpen by remember { mutableStateOf(false) }
                             var searchTerm by remember { mutableStateOf("") }
-                            LaunchedEffect(account) {
+                            LaunchedEffect(account, cursor) {
                                 lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
                                     delay((retryAfter - SystemClock.elapsedRealtime()).coerceAtLeast(0))
                                     refresh.tryReceive()
@@ -118,7 +120,11 @@ class AndroidSupportChatActivity : ComponentActivity() {
                                         }
                                         reading = true
                                         try {
-                                            val latest = withContext(Dispatchers.IO) { SupportChatHistoryApi.latest(account) }
+                                            val selectedCursor = cursor
+                                            val latest = withContext(Dispatchers.IO) {
+                                                if (selectedCursor == null) SupportChatHistoryApi.latest(account)
+                                                else SupportChatHistoryApi.page(account, selectedCursor)
+                                            }
                                             if (AppCustomerSession.state.value !== account || account.accessToken() == null) {
                                                 readState = SupportChatReadState()
                                                 return@repeatOnLifecycle
@@ -146,14 +152,14 @@ class AndroidSupportChatActivity : ComponentActivity() {
                                     Text(l("Conversation", "المحادثة"), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
                                     TextButton(onClick = { searchOpen = !searchOpen; searchTerm = "" }) { Text(if (searchOpen) l("Close search", "إغلاق البحث") else l("Search", "بحث")) }
                                     TextButton(enabled = !reading && !readState.rateLimited,
-                                        onClick = { refresh.trySend(Unit) }) { Text(l("Refresh", "تحديث")) }
+                                        onClick = { if (cursor != null) cursor = null else refresh.trySend(Unit) }) { Text(if (cursor != null) l("Latest", "الأحدث") else l("Refresh", "تحديث")) }
                                 }
                                 HorizontalDivider(color = MaterialTheme.colorScheme.outline)
                                 if (searchOpen) {
                                     OutlinedTextField(value = searchTerm, onValueChange = { searchTerm = it.take(100) },
                                         modifier = Modifier.fillMaxWidth().padding(8.dp), singleLine = true,
                                         shape = RoundedCornerShape(16.dp),
-                                        label = { Text(l("Search recent messages", "البحث في الرسائل الأخيرة")) })
+                                        label = { Text(l("Search this message page", "البحث في صفحة الرسائل")) })
                                     Text(l("Search covers loaded messages only.", "البحث ضمن الرسائل المحمّلة فقط."),
                                         Modifier.padding(horizontal = 10.dp, vertical = 4.dp), style = MaterialTheme.typography.bodySmall)
                                 }
@@ -179,7 +185,14 @@ class AndroidSupportChatActivity : ComponentActivity() {
                                         }
                                     }
                                     else -> {
-                                        if (ready.hasOlder) Text(l("Showing recent messages only.", "نعرض الرسائل الأخيرة فقط."))
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                                            if (ready.hasOlder) TextButton(enabled = !reading && !readState.rateLimited, onClick = {
+                                                cursor = SupportHistoryCursor("older", ready.messages.first().id)
+                                            }) { Text(l("Older messages", "رسائل أقدم")) }
+                                            if (ready.hasNewer) TextButton(enabled = !reading && !readState.rateLimited, onClick = {
+                                                cursor = SupportHistoryCursor("newer", ready.messages.last().id)
+                                            }) { Text(l("Newer messages", "رسائل أحدث")) }
+                                        }
                                         val visible = SupportRecentSearch.filter(ready.messages, searchTerm)
                                         if (visible.isEmpty()) Text(l("No matches in recent messages.", "لا توجد نتائج في الرسائل الأخيرة."), Modifier.padding(12.dp))
                                         LazyColumn(Modifier.fillMaxWidth().weight(1f), reverseLayout = true,
@@ -192,12 +205,17 @@ class AndroidSupportChatActivity : ComponentActivity() {
                                                         border = BorderStroke(1.dp, if (message.own) lerp(MaterialTheme.colorScheme.outline, MaterialTheme.colorScheme.primary, .17f) else MaterialTheme.colorScheme.outline)) {
                                                         Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
                                                             Text(if (message.own) l("You", "أنت") else l("Support", "الدعم"), style = MaterialTheme.typography.labelMedium)
+                                                            message.product?.let { product ->
+                                                                SupportSnapshotCard(product, ar, productImages) {
+                                                                    startActivity(Intent(this@AndroidSupportChatActivity, AndroidProductActivity::class.java).putExtra("productHandle", product.handle))
+                                                                }
+                                                            }
                                                             message.quote?.let { quote ->
                                                                 SupportReplyPreview(
                                                                     if (quote.own) l("You", "أنت") else l("Support", "الدعم"),
                                                                     quote.text.ifBlank { l("Attachment or item", "مرفق أو منتج") })
                                                             }
-                                                            Text(message.text.ifBlank { l("Attachment or item not available here", "المرفق أو العنصر غير متاح هنا") }, style = MaterialTheme.typography.bodyMedium)
+                                                            if (message.text.isNotBlank() || message.product == null) Text(message.text.ifBlank { l("Attachment or item not available here", "المرفق أو العنصر غير متاح هنا") }, style = MaterialTheme.typography.bodyMedium)
                                                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                                                 val status = when (message.delivery) {
                                                                     SupportDelivery.SENT -> l("Sent", "حُفظت الرسالة")
@@ -265,6 +283,7 @@ class AndroidSupportChatActivity : ComponentActivity() {
                                                     draft = ""
                                                     replyingTo = null
                                                     attempt = null
+                                                    if (cursor != null) cursor = null
                                                     refresh.trySend(Unit)
                                                 }
                                             } catch (e: CancellationException) { throw e }

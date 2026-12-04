@@ -6,7 +6,9 @@ internal object SupportRecentSearch {
         val query = term.trim().take(100)
         if (query.isEmpty()) return messages
         return messages.filter { it.text.contains(query, ignoreCase = true) ||
-            it.quote?.text?.contains(query, ignoreCase = true) == true }
+            it.quote?.text?.contains(query, ignoreCase = true) == true ||
+            it.product?.title?.contains(query, ignoreCase = true) == true ||
+            it.product?.arabicTitle?.contains(query, ignoreCase = true) == true }
     }
 
     fun suggestions(ar: Boolean): List<String> = if (ar)
