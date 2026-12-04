@@ -198,11 +198,11 @@ PYCODE
 }
 
 capture_native_destination() {
-  local activity=$1 name=$2 pattern=$3 attempt
+  local activity=$1 name=$2 pattern=$3 scroll_for_content=${4:-false} attempt
   for attempt in {1..20}; do
     read_device shell dumpsys activity activities > "$output/$name-activity.txt"
     if grep -E 'mResumedActivity|topResumedActivity' "$output/$name-activity.txt" | grep -Fq "$package/store.spacecallapp.app.$activity"; then
-      capture_visible "/$name" "$name" "$pattern"
+      capture_visible "/$name" "$name" "$pattern" "$scroll_for_content"
       return
     fi
     sleep 1
@@ -571,7 +571,7 @@ suggested_handle=$(grep -o -m1 'suggested-product:honor-[a-z0-9-]*' "$output/hon
   sed -n '1s/^suggested-product://p')
 [[ -n "$suggested_handle" && "$suggested_handle" != honor-watch-4 ]] || exit 1
 tap_owned_node "$output/honor-watch-brand-card-ui.xml" "suggested-product:$suggested_handle"
-capture_visible "/product/$suggested_handle" honor-watch-opened-suggestion "product-detail:$suggested_handle" true
+capture_native_destination AndroidProductActivity honor-watch-opened-suggestion "product-detail:$suggested_handle" true
 
 capture /cart AndroidCartActivity cart 'Your bag is empty|سلتك فارغة'
 capture /checkout AndroidCartActivity checkout 'There is nothing to check out|لا توجد منتجات لإتمام الطلب'

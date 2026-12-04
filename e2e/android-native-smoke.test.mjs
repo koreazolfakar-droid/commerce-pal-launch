@@ -19,6 +19,10 @@ case "$*" in
   "shell am start "*)
     case "$*" in
       */shop*) echo NativeStoreActivity > "$STATE/activity"; echo "catalog-product:sample-product" > "$STATE/label" ;;
+      */product/honor-watch-4*)
+        echo AndroidProductActivity > "$STATE/activity"
+        echo "Add to cart" > "$STATE/label"
+        echo 0 > "$STATE/honor-scroll" ;;
       */product/*) echo AndroidProductActivity > "$STATE/activity"; echo "Add to cart" > "$STATE/label" ;;
       */cart*) echo AndroidCartActivity > "$STATE/activity"; echo "Your bag is empty" > "$STATE/label" ;;
       */checkout*) echo AndroidCartActivity > "$STATE/activity"; echo "There is nothing to check out" > "$STATE/label" ;;
@@ -150,6 +154,13 @@ case "$*" in
       if [[ "$SCENARIO" == broken-sign-in-close ]]; then echo BrowserActivity > "$STATE/activity"; else echo AndroidSupportChatActivity > "$STATE/activity"; fi
       echo 'How can we help?' > "$STATE/label"
     fi ;;
+  "shell input tap 275 1500")
+    [[ "$(cat "$STATE/activity")" == AndroidProductActivity && -f "$STATE/honor-scroll" ]] || exit 1
+    if [[ "$SCENARIO" == suggestion-opens-browser ]]; then
+      echo BrowserActivity > "$STATE/activity"
+    else
+      touch "$STATE/honor-suggestion-opened"
+    fi ;;
   "shell input tap 540 1400")
     [[ "$(cat "$STATE/activity")" == AndroidWishlistActivity ]] || exit 1
     if [[ "$SCENARIO" == wishlist-opens-browser ]]; then echo BrowserActivity > "$STATE/activity"
@@ -160,6 +171,9 @@ case "$*" in
   "shell input swipe "*)
     if [[ "$(cat "$STATE/activity")" == AndroidProductActivity ]]; then
       touch "$STATE/product-scrolled"
+      if [[ -f "$STATE/honor-scroll" ]]; then
+        echo "$(( $(cat "$STATE/honor-scroll") + 1 ))" > "$STATE/honor-scroll"
+      fi
       echo "Add to cart" > "$STATE/label"
     elif [[ "$SCENARIO" != no-brand ]]; then
       echo "home-brand-product:apple:sample-product" > "$STATE/label"
@@ -212,6 +226,20 @@ case "$*" in
     fi
     if [[ "$label" == "Add to cart" && "$SCENARIO" == default-title ]]; then
       shared='<node text="Default Title"/>'
+    fi
+    if [[ "$(cat "$STATE/activity")" == AndroidProductActivity && -f "$STATE/honor-scroll" ]]; then
+      step=$(cat "$STATE/honor-scroll")
+      if [[ -f "$STATE/honor-suggestion-opened" ]]; then
+        shared+='<node package="store.spacecallapp.app.debug" content-desc="product-detail:honor-play20c"/>'
+      elif [[ "$SCENARIO" != missing-suggestions && "$step" -ge 1 ]]; then
+        if [[ "$step" == 1 ]]; then
+          suggestion=cmf-watch-3-pro
+          if [[ "$SCENARIO" == self-suggestion ]]; then suggestion=honor-watch-4; fi
+          shared+="<node package=\"store.spacecallapp.app.debug\" text=\"You may also like\"/><node package=\"store.spacecallapp.app.debug\" content-desc=\"suggested-product:$suggestion\" clickable=\"true\" bounds=\"[35,1300][515,1700]\"/>"
+        else
+          shared+='<node package="store.spacecallapp.app.debug" text="More from HONOR"/><node package="store.spacecallapp.app.debug" content-desc="suggested-product:honor-play20c" clickable="true" bounds="[35,1300][515,1700]"/>'
+        fi
+      fi
     fi
     if [[ "$SCENARIO" != foreign ]]; then
     case "$(cat "$STATE/activity")" in
@@ -476,6 +504,21 @@ test("product smoke scrolls to the purchase action and preserves the top screens
   assert.equal(result.status,0,result.stderr);
   assert.ok(existsSync(join(result.out,"product-top.png")));
   assert.match(readFileSync(join(result.out,"product-ui.xml"),"utf8"),/Add to cart/);
+});
+
+test("Honor suggestions require real card evidence and native navigation", (t) => {
+  const ok = run(t, "suggestion-native");
+  assert.equal(ok.status, 0, ok.stderr);
+  assert.match(readFileSync(join(ok.out, "honor-watch-opened-suggestion-ui.xml"), "utf8"), /product-detail:honor-play20c/);
+  for (const [scenario, error] of [
+    ["missing-suggestions", /Native UI not ready: \/product\/honor-watch-4/],
+    ["self-suggestion", /included the open product/],
+    ["suggestion-opens-browser", /did not open native AndroidProductActivity/],
+  ]) {
+    const result = run(t, scenario);
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, error);
+  }
 });
 
 test("a second real gallery thumbnail requires an on-screen image counter", (t) => {

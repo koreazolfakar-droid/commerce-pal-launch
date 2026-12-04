@@ -12,7 +12,8 @@ test("product overview groups real purchase controls and preserves meaningful va
 test("gallery and product information read from the selected product", () => {
   assert.match(detail, /ProductGallery\(/);
   assert.match(detail, /ProductInformationCard\(/);
-  assert.match(detail, /row\.optJSONObject\("specifications"\)/);
+  assert.match(detail, /readProductSpecifications\(row\)/);
+  assert.match(kt("ProductSuggestions"), /row\.optJSONObject\("specifications"\)/);
   assert.match(detail, /ProductInfoSection\(/);
 });
 
