@@ -5,8 +5,9 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
@@ -15,6 +16,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
@@ -133,18 +135,26 @@ internal fun StoreSearchOverlay(ar: Boolean, links: StorefrontScreenLinks, dismi
                 shape = RoundedCornerShape(16.dp), color = colors.background,
                 border = BorderStroke(1.dp, colors.outlineVariant), shadowElevation = 8.dp) {
                 Column(Modifier.padding(16.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Icon(painterResource(R.drawable.ic_store_search), null,
                             Modifier.size(16.dp), tint = colors.onSurfaceVariant)
-                        TextField(value = text, onValueChange = { text = it.take(200) },
-                            modifier = Modifier.weight(1f).focusRequester(focus).semantics { contentDescription = title },
-                            placeholder = { Text(l("Search for products...", "ابحث عن منتج أو علامة تجارية…"),
-                                maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        BasicTextField(value = text, onValueChange = { text = it.take(200) },
+                            modifier = Modifier.weight(1f).height(44.dp).focusRequester(focus)
+                                .semantics { contentDescription = title },
+                            textStyle = MaterialTheme.typography.bodyMedium.copy(color = colors.onBackground),
+                            cursorBrush = SolidColor(colors.primary),
                             singleLine = true, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                             keyboardActions = KeyboardActions(onSearch = { submit() }),
-                            colors = TextFieldDefaults.colors(focusedContainerColor = colors.background,
-                                unfocusedContainerColor = colors.background, focusedIndicatorColor = colors.background,
-                                unfocusedIndicatorColor = colors.background))
+                            decorationBox = { inner ->
+                                Box(Modifier.fillMaxSize().padding(horizontal = 12.dp),
+                                    contentAlignment = Alignment.CenterStart) {
+                                    if (text.isEmpty()) Text(l("Search for products...", "ابحث عن منتج أو علامة تجارية…"),
+                                        color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium,
+                                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    inner()
+                                }
+                            })
                         if (query.isNotEmpty() && result == null)
                             CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
                         IconButton(onClick = ::submit, enabled = query.isNotEmpty()) {
@@ -202,7 +212,8 @@ internal fun StoreSearchOverlay(ar: Boolean, links: StorefrontScreenLinks, dismi
                                             color = colors.onSurfaceVariant)
                                         Spacer(Modifier.height(8.dp))
                                     }
-                                    items(data.products, key = { it.handle }) { product ->
+                                    itemsIndexed(data.products, key = { _, item -> item.handle }) { index, product ->
+                                        if (index > 0) HorizontalDivider(color = colors.outlineVariant)
                                         SearchProduct(product, images, ar) { open { links.product(product.handle) } }
                                     }
                                 }
@@ -258,5 +269,4 @@ private fun SearchProduct(product: NativeProduct, images: HomeRepository, ar: Bo
         if (price != null) Text(productMoney(price, product.currency, ar),
             style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
     }
-    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 }

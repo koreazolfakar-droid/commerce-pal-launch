@@ -563,6 +563,8 @@ if [[ ${SPACE_CALL_QA_STOREFRONT_PARITY:-0} == 1 ]]; then
   adb shell input text Honor%sWatch%s4
   capture_visible /category/smartphone native-search-live-result 'content-desc="search-suggestion:honor-watch-4"'
   grep -Eq 'text="(View all results|عرض كل النتائج)"' "$output/native-search-live-result-ui.xml"
+  python3 "$(dirname "${BASH_SOURCE[0]}")/check-search-overlay-ime.py" "$output/native-search-live-result-ui.xml" \
+    "$output/native-search-live-result-insets.txt" "$package"
   tap_owned_node "$output/native-search-live-result-ui.xml" 'search-suggestion:honor-watch-4'
   capture_native_destination AndroidProductActivity native-search-opened-product 'content-desc="product-detail:honor-watch-4"' true
   capture_visible /product/honor-watch-4 native-inquiry-entry 'text="(Ask in Space Call chat|اسألنا في محادثة Space Call)"' true short
