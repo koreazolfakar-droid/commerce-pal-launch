@@ -643,11 +643,19 @@ PYCODE
   )
   tap_owned_node "$output/categories-ar-dark-shop-ui.xml" "حفظ في المفضلة: $saved_title"
   capture_native_destination NativeStoreActivity card-wishlist-saved 'content-desc="إزالة من المفضلة: [^"]+"'
-  tap_owned_node "$output/card-wishlist-saved-ui.xml" "إزالة من المفضلة: $saved_title"
+  capture /wishlist AndroidWishlistActivity card-wishlist-list 'text="إزالة"'
+  tap_owned_node "$output/card-wishlist-list-ui.xml" 'إزالة'
+  capture_native_destination AndroidWishlistActivity card-wishlist-list-empty 'text="قائمتك المفضلة فارغة"'
+  adb shell input keyevent 4
   capture_native_destination NativeStoreActivity card-wishlist-cleared 'catalog-product:[a-z0-9][a-z0-9-]*'
-  if grep -Fq 'content-desc="إزالة من المفضلة:' "$output/card-wishlist-cleared-ui.xml"; then
-    echo "The local test item was not removed from the wishlist." >&2; exit 1
-  fi
+  python3 - "$output/card-wishlist-cleared-ui.xml" "$package" "$saved_title" <<'PYCODE'
+import sys, xml.etree.ElementTree as ET
+file, owner, title = sys.argv[1:]
+if not any(n.get("package") == owner and n.get("enabled") == "true" and n.get("clickable") == "true"
+           and n.get("selected") == "false" and n.get("content-desc") == "حفظ في المفضلة: " + title
+           for n in ET.parse(file).iter("node")):
+    sys.exit("The same card did not refresh its wishlist state after removal")
+PYCODE
 fi
 read_device logcat -b crash -d > "$output/crash.log"
 if grep -Fq "Process: $package" "$output/crash.log"; then

@@ -24,3 +24,8 @@ test('the card reuses the existing validated device-local list and refreshes on 
   assert.match(ui, /showResults\(\) \{[\s\S]*?wishlistButtons\.clear\(\)/);
   assert.match(store, /if \(!CartRules\.validHandle\(handle\)\) return@synchronized current/);
 });
+
+test('emulator verifies the saved card is readable and removable from the shared wishlist screen', () => {
+  const smoke = readFileSync('android/parity/smoke.sh', 'utf8');
+  assert.match(smoke, /NativeStoreActivity card-wishlist-saved[\s\S]*capture \/wishlist AndroidWishlistActivity card-wishlist-list[\s\S]*tap_owned_node "\$output\/card-wishlist-list-ui.xml"[\s\S]*AndroidWishlistActivity card-wishlist-list-empty[\s\S]*adb shell input keyevent 4[\s\S]*NativeStoreActivity card-wishlist-cleared/);
+});
