@@ -559,6 +559,20 @@ if grep -Eq 'text="Default Title"|text="عنوان افتراضي"' "$output/pro
   exit 1
 fi
 smoke_support_launcher product product AndroidProductActivity 'Add to cart|أضف إلى السلة|Sold out|نفد المخزون'
+capture /product/honor-watch-4 AndroidProductActivity honor-watch-product 'Add to cart|أضف إلى السلة|Sold out|نفد المخزون' true
+capture_visible /product/honor-watch-4 honor-watch-suggestions 'text="(You may also like|منتجات قد تعجبك)"' true
+capture_visible /product/honor-watch-4 honor-watch-suggestion-card 'suggested-product:[a-z0-9][a-z0-9-]*' true short
+if grep -q 'suggested-product:honor-watch-4"' "$output/honor-watch-suggestion-card-ui.xml"; then
+  echo "Product recommendations included the open product." >&2; exit 1
+fi
+capture_visible /product/honor-watch-4 honor-watch-more-from-brand 'text="(More from HONOR|المزيد من HONOR)"' true
+capture_visible /product/honor-watch-4 honor-watch-brand-card 'suggested-product:(honor-[a-z0-9-]+)' true short
+suggested_handle=$(grep -o -m1 'suggested-product:honor-[a-z0-9-]*' "$output/honor-watch-brand-card-ui.xml" |
+  sed -n '1s/^suggested-product://p')
+[[ -n "$suggested_handle" && "$suggested_handle" != honor-watch-4 ]] || exit 1
+tap_owned_node "$output/honor-watch-brand-card-ui.xml" "suggested-product:$suggested_handle"
+capture_visible "/product/$suggested_handle" honor-watch-opened-suggestion "product-detail:$suggested_handle" true
+
 capture /cart AndroidCartActivity cart 'Your bag is empty|سلتك فارغة'
 capture /checkout AndroidCartActivity checkout 'There is nothing to check out|لا توجد منتجات لإتمام الطلب'
 if grep -Eq 'content-desc="(Customer support chat|محادثة دعم العملاء)"' "$output/cart-ui.xml" "$output/checkout-ui.xml"; then

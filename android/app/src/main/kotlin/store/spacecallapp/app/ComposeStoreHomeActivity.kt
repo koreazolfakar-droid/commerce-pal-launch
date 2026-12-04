@@ -369,7 +369,7 @@ private fun ProductRail(title: String?, products: List<NativeProduct>, repositor
 }
 
 @Composable
-private fun HomeProductCopy(product: NativeProduct, ar: Boolean, hasDiscounts: Boolean) {
+internal fun HomeProductCopy(product: NativeProduct, ar: Boolean, hasDiscounts: Boolean) {
     val colors = MaterialTheme.colorScheme
     val type = MaterialTheme.typography
     val stockColor = if (product.available) colors.tertiary else colors.error

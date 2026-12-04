@@ -51,7 +51,7 @@ internal data class ProductCategory(val id: String, val name: String, val arabic
 }
 
 internal data class AndroidProductDetail(val id: String, val product: NativeProduct, val variants: List<ProductVariant>,
-    val category: ProductCategory?, val specifications: Map<String, String>) {
+    val category: ProductCategory?, val specifications: Map<String, String>, val brandId: String? = null) {
     companion object {
         fun load(catalog: NativeCatalog, handle: String): AndroidProductDetail? {
             val row = catalog.productDetail(handle) ?: return null
@@ -88,17 +88,9 @@ internal data class AndroidProductDetail(val id: String, val product: NativeProd
                 if (NativeCatalog.validCategoryId(id) && name.isNotBlank()) ProductCategory(id, name,
                     it.string("name_ar").take(100)) else null
             }
-            val specs = row.optJSONObject("specifications")?.optJSONObject("values")
-            val specifications = buildMap {
-                specs?.keys()?.asSequence()?.take(48)?.forEach { raw ->
-                    val value = specs.opt(raw)
-                    val label = raw.trim().take(100)
-                    val display = if (value is String || value is Number || value is Boolean)
-                        value.toString().trim().take(240) else ""
-                    if (label.isNotBlank() && display.isNotBlank()) put(label, display)
-                }
-            }
-            return AndroidProductDetail(productId, product, variants, category, specifications)
+            val brand = row.optJSONObject("brand_meta")
+            val brandId = brand?.takeIf { it.optBoolean("is_visible") }?.string("id")?.takeIf(NativeCatalog::validCategoryId)
+            return AndroidProductDetail(productId, product, variants, category, readProductSpecifications(row), brandId)
         }
         private fun JSONObject.string(key: String) = if (isNull(key)) "" else optString(key, "").trim()
     }
@@ -123,6 +115,7 @@ class AndroidProductActivity : ComponentActivity() {
         val prefs = getSharedPreferences("space-call-language", MODE_PRIVATE)
         val arabic = prefs.getBoolean("arabic", resources.configuration.locales[0].language == "ar")
         val catalog = NativeCatalog()
+        val viewPrefs = getSharedPreferences("space-call-shop-view", MODE_PRIVATE)
         val images = PublicHomeRepository(catalog)
         val cart = NativeCartStore(this)
         val wishlist = NativeWishlist(this)
@@ -154,7 +147,16 @@ class AndroidProductActivity : ComponentActivity() {
             CompositionLocalProvider(LocalLayoutDirection provides if (arabic) LayoutDirection.Rtl else LayoutDirection.Ltr) {
                 SpaceCallTheme(arabic, dark) {
                     StorefrontScreenChrome(arabic, dark, links, 0, cartCount, showChat = true, chatLift = 64.dp) { insets ->
-                        ProductDetailScreen(state, images, arabic, dark, { attempt++ },
+                        var columns by remember { mutableStateOf(ShopColumnMode.fromKey(viewPrefs.getString("shop-catalog-columns", ""))) }
+                        LifecycleResumeEffect(Unit) {
+                            columns = ShopColumnMode.fromKey(viewPrefs.getString("shop-catalog-columns", ""))
+                            onPauseOrDispose { }
+                        }
+                        ProductDetailScreen(state, catalog, images, arabic, dark, { attempt++ },
+                            columns = columns, setColumns = {
+                                columns = it
+                                viewPrefs.edit().putString("shop-catalog-columns", it.key).apply()
+                            }, openProduct = links::product, openBrand = links::brand,
                             add = { product, variant, quantity ->
                                 cart.add(product, variant, quantity).also {
                                     cartCount = cart.read().sumOf(CartLine::quantity)
@@ -177,9 +179,11 @@ class AndroidProductActivity : ComponentActivity() {
 }
 
 @Composable
-private fun ProductDetailScreen(state: DetailState, images: HomeRepository, ar: Boolean, dark: Boolean,
+private fun ProductDetailScreen(state: DetailState, catalog: NativeCatalog, images: HomeRepository, ar: Boolean, dark: Boolean,
     retry: () -> Unit, add: (String, ProductVariant, Int) -> Boolean, inCart: (ProductVariant) -> Boolean,
     openCart: () -> Unit, openCheckout: () -> Unit, openHome: () -> Unit, openShop: () -> Unit,
+    columns: ShopColumnMode, setColumns: (ShopColumnMode) -> Unit,
+    openProduct: (String) -> Unit, openBrand: (String, String) -> Unit,
     openCategory: (String, String) -> Unit, saved: Boolean, toggleSaved: () -> Unit,
     modifier: Modifier = Modifier, share: () -> Unit) {
     fun l(en: String, arabic: String) = if (ar) arabic else en
@@ -226,6 +230,8 @@ private fun ProductDetailScreen(state: DetailState, images: HomeRepository, ar: 
                 }
                 ProductKeyFeatures(highlights, ar)
                 ProductInformationCard(product.handle, description, specs, ar)
+                ProductSuggestionsContent(detail, catalog, images, ar, dark, columns, setColumns,
+                    openCategory, openBrand, openProduct)
             }
         }
     }
@@ -347,7 +353,10 @@ private fun ProductPurchaseCard(detail: AndroidProductDetail, selected: ProductV
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (product.brand.isNotBlank()) Text(product.brand.uppercase(Locale.ROOT), color = colors.onSurfaceVariant,
                 fontSize = 12.sp, letterSpacing = 1.sp)
-            Text(product.displayTitle(ar), modifier = Modifier.semantics { heading() },
+            Text(product.displayTitle(ar), modifier = Modifier.semantics {
+                heading()
+                if (BuildConfig.DEBUG) contentDescription = "product-detail:${product.handle}"
+            },
                 style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
