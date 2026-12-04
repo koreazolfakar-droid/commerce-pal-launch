@@ -233,6 +233,10 @@ case "$*" in
         shared+='<node package="store.spacecallapp.app.debug" content-desc="product-detail:honor-play20c"/>'
       elif [[ "$SCENARIO" != missing-suggestions && "$step" -ge 1 ]]; then
         if [[ "$step" == 1 ]]; then
+          shared+='<node package="store.spacecallapp.app.debug" text="View all" clickable="true" bounds="[35,1190][250,1300]"/><node package="store.spacecallapp.app.debug" content-desc="3-column view" clickable="true" bounds="[260,1190][375,1300]"/><node package="store.spacecallapp.app.debug" content-desc="2-column view" clickable="true" bounds="[375,1190][490,1300]"/>'
+          if [[ "$SCENARIO" == suggestion-obscured ]]; then
+            shared=$(printf "%s" "$shared" | sed "s/\\[260,1190\\]\\[375,1300\\]/[945,1750][1035,1810]/")
+          fi
           suggestion=cmf-watch-3-pro
           if [[ "$SCENARIO" == self-suggestion ]]; then suggestion=honor-watch-4; fi
           shared+="<node package=\"store.spacecallapp.app.debug\" text=\"You may also like\"/><node package=\"store.spacecallapp.app.debug\" content-desc=\"suggested-product:$suggestion\" clickable=\"true\" bounds=\"[35,1300][515,1700]\"/>"
@@ -513,6 +517,7 @@ test("Honor suggestions require real card evidence and native navigation", (t) =
   for (const [scenario, error] of [
     ["missing-suggestions", /Native UI not ready: \/product\/honor-watch-4/],
     ["self-suggestion", /included the open product/],
+    ["suggestion-obscured", /overlaps a recommendation control/],
     ["suggestion-opens-browser", /did not open native AndroidProductActivity/],
   ]) {
     const result = run(t, scenario);
