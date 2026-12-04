@@ -67,7 +67,7 @@ jobs:
           target: default
           profile: pixel_6
           disable-animations: true
-          script: bash android/parity/smoke.sh android/app/build/outputs/apk/debug/app-debug.apk android-qa
+          script: SPACE_CALL_QA_CATEGORY_RTL=1 bash android/parity/smoke.sh android/app/build/outputs/apk/debug/app-debug.apk android-qa
       - name: Upload APK and Android QA reports
         if: always()
         uses: actions/upload-artifact@v7

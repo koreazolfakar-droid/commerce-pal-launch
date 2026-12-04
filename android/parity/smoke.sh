@@ -608,6 +608,27 @@ PYCODE
 fi
 capture /brands StoreDirectoryActivity brands
 capture /collections StoreDirectoryActivity collections
+if [[ ${SPACE_CALL_QA_CATEGORY_RTL:-0} == 1 ]]; then
+  capture /categories StoreDirectoryActivity categories-rtl-start 'content-desc="(Open menu|افتح القائمة)"'
+  if ! grep -Fq 'content-desc="افتح القائمة"' "$output/categories-rtl-start-ui.xml"; then
+    tap_owned_node "$output/categories-rtl-start-ui.xml" 'Open menu'
+    capture_visible /categories-rtl-drawer categories-rtl-drawer 'content-desc="العربية"'
+    tap_owned_node "$output/categories-rtl-drawer-ui.xml" 'العربية'
+  fi
+  capture_visible /categories-ar-mode categories-ar-mode 'content-desc="الوضع (الداكن|الفاتح)"'
+  if ! grep -Fq 'content-desc="الوضع الفاتح"' "$output/categories-ar-mode-ui.xml"; then
+    tap_owned_node "$output/categories-ar-mode-ui.xml" 'الوضع الداكن'
+  fi
+  capture_visible /categories-ar-theme-ready categories-ar-theme-ready 'content-desc="الوضع الفاتح"'
+  capture_visible /categories-ar-dark categories-ar-dark 'content-desc="عرض كل المنتجات"'
+  python3 "$(dirname "${BASH_SOURCE[0]}")/check-category-rtl.py" "$output/categories-ar-dark-ui.xml" "$package"
+  tap_owned_node "$output/categories-ar-dark-ui.xml" 'عرض كل المنتجات'
+  capture_native_destination NativeStoreActivity categories-ar-dark-shop 'catalog-product:[a-z0-9][a-z0-9-]*'
+  grep -Fq 'text="تصفّح كل المنتجات"' "$output/categories-ar-dark-shop-ui.xml"
+  if grep -Fq 'content-desc="تصنيفات المنتجات"' "$output/categories-ar-dark-shop-ui.xml"; then
+    echo "Arabic all-products screen duplicated the category rail." >&2; exit 1
+  fi
+fi
 read_device logcat -b crash -d > "$output/crash.log"
 if grep -Fq "Process: $package" "$output/crash.log"; then
   echo "Space Call crashed during the emulator smoke test."
