@@ -52,6 +52,14 @@ final class NativeProduct {
         return arabic && !arabicDescription.isEmpty() ? arabicDescription : description;
     }
 
+    /** Mirrors productPricing.ts; null means no valid saving, not a rounded 0% saving. */
+    Integer discountPercent() {
+        if (price == null || compare == null) return null;
+        double current = price.doubleValue(), was = compare.doubleValue();
+        if (!Double.isFinite(current) || !Double.isFinite(was) || was <= current || was <= 0) return null;
+        return (int) Math.round(((was - current) / was) * 100);
+    }
+
     boolean matches(String query) {
         for (String word : normalize(query).split(" ")) {
             if (!searchText.contains(word)) return false;
@@ -69,14 +77,5 @@ final class NativeProduct {
             digits.append(n < 0 ? c : (char) ('0' + n));
         }
         return WORDS.matcher(digits).replaceAll(" ").trim();
-    }
-
-    static BigDecimal minimumPrice(BigDecimal base, List<BigDecimal> activePrices) {
-        BigDecimal best = null;
-        for (BigDecimal candidate : activePrices) {
-            if (candidate != null && candidate.signum() >= 0
-                    && (best == null || candidate.compareTo(best) < 0)) best = candidate;
-        }
-        return best == null ? base : best;
     }
 }

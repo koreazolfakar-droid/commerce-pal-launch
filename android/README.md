@@ -12,15 +12,11 @@ This directory contains the native Space Call customer app and the hardened Trus
 
 ## Architecture
 
-The storefront remains the source of truth. Android starts a private native Home activity on app-icon launch. Home uses the same public campaign image and catalogue data as the site. Shop, product search and read-only product details work natively in Arabic/RTL and English. The public catalogue client requests a limited projection with the same published-products access policies as the web store.
+Android opens a Kotlin and Compose storefront. The native app reads the production storefront's public catalogue and CMS and uses the same authenticated Supabase endpoints for creating orders and reading order history. Shop and search currently use Android Views. Product variants, the bag, checkout, order history, saved-address selection, wishlist, and the category, brand and collection directories have native routes.
 
-Product variant selection, wishlist, compare, customer account, orders, support, cart and checkout intentionally open the canonical site in its existing TWA/browser context. The current web cart is browser-persisted; the app does not create a second cart or attempt to bypass authentication. Native parity for those features and visual parity for all CMS-controlled homepage sections remain follow-up work.
+The launcher's canonical App Links open native screens for migrated routes. Remaining links can open the legacy TWA or a browser. The application has no embedded WebView. See the [parity audit](parity/audit.md) for the migration boundary and verification status.
 
-External links continue to use the sanitized TWA and fall back only to an external browser or Custom Tab. There is intentionally no embedded WebView.
-
-`SpaceCallLauncherActivity` is the only launcher entry point. It accepts only Space Call web URLs, upgrades HTTP links to the canonical HTTPS
-origin, rejects non-web or foreign hosts, strips user-info/ports, and catches
-runtime TWA launch failures so a broken or missing provider cannot crash the app.
+Checkout uses the web storefront's server-owned stock, pricing and delivery validation. The app keeps delivery details in memory. A device-keystore HMAC protects the fingerprint used to resolve retries after ambiguous network failures. Only the verified account's access token is sent to the order API.
 
 ## Security baseline
 
@@ -28,7 +24,7 @@ runtime TWA launch failures so a broken or missing provider cannot crash the app
 - backups and device-transfer extraction disabled
 - broad media/storage permissions forbidden
 - native camera/media permissions are intentionally absent; browser/system pickers own those flows
-- geolocation is browser-managed and requested by the storefront only when the feature is used
+- checkout asks for foreground location only after the customer chooses to use it
 - FileProvider is private and app-scoped
 - release builds are non-debuggable and R8/resource shrinking is enabled
 - release APK/AAB generation is blocked without the persistent release signing key
@@ -62,6 +58,8 @@ Release builds require:
 - `ANDROID_KEY_ALIAS`
 - `ANDROID_KEY_PASSWORD`
 
+The native Google credential configuration uses the public OAuth Web client ID in `config/google-web-client-id.txt`. Set `VITE_WHISH_MONEY_ACCOUNT` and `VITE_WHISH_MONEY_ACCOUNT_NAME` to the same public transfer details used by the storefront if Whish Money is configured. Authenticated purchase testing requires an isolated Supabase environment.
+
 Debug APKs use the build environment's debug signing identity and the separate
 `store.spacecallapp.app.debug` package. They are for install/runtime testing only
 and are intentionally not trusted by the production Digital Asset Links file.
@@ -83,16 +81,32 @@ A green Android pipeline must include all of the following:
 8. signed release APK/AAB only when persistent release signing is configured
 
 
-## Camera and photos
+## Camera, photos and location
 
-The TWA shell intentionally does not declare Android CAMERA or media-library
-permissions. Camera access used by the web storefront is mediated by the selected
-TWA/browser provider and its site-permission flow. Photo/file selection should use
-the browser/system picker, which grants access only to user-selected files and does
-not require broad READ_MEDIA_* or storage permissions in this shell.
+The app does not request camera, broad media-library, storage, or background-location permissions. The checkout location action can request coarse or fine foreground location. The customer can enter delivery details manually and remove an attached location before submitting.
 
-Location follows the same least-privilege model: the Android shell does not request
-coarse, fine, or background location. When the storefront calls the web Geolocation
-API, the active TWA/browser provider handles the site permission at that moment.
-This avoids native location-delegation background-launch edge cases while
-preserving just-in-time location access for the storefront.
+
+## Native Google sign-in verification
+
+Every customer APK reads the public Google **Web** OAuth audience from
+`android/config/google-web-client-id.txt`. It must match the existing web
+provider configured for the Space Call Supabase project. It is not a secret.
+Do not substitute the Android client ID or commit OAuth secrets or private
+signing material. Missing or malformed public configuration fails the build;
+the GitHub variable is no longer a prerequisite.
+
+Google also checks the installed package and its signing certificate. Use the
+SHA-1 printed by `apksigner verify --print-certs <apk>` (also captured as
+`android-signing.txt` by CI) to register that package/certificate pair as an
+Android OAuth client in the same Google Auth Platform project as the Web
+audience. Use `store.spacecallapp.app.debug` only for the test APK, and the
+Play **app signing** certificate for the published `store.spacecallapp.app`
+app. A generic CI debug fingerprint may vary by run. Never send signing keys,
+passwords, verification codes or account tokens for verification.
+
+The guest emulator check confirms the CTA is actionable from Home and Support,
+but it does not select a Google account. The release gate is a successful
+sign-in on a Play-services-capable device using a registered, signed build and
+approved test account: select Google account, verify the Supabase session, see
+the native account page and return to the signed-in support conversation.
+If it fails, record only the visible SC-G support code.

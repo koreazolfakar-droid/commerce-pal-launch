@@ -13,6 +13,19 @@ internal data class ProductVariant(
 }
 
 internal object VariantPicker {
+    fun visibleOptions(variants: List<ProductVariant>): Map<String, Set<String>> {
+        val options = linkedMapOf<String, MutableSet<String>>()
+        variants.forEach { variant ->
+            variant.options.forEach { (name, value) ->
+                if (visibleOption(value)) options.getOrPut(name) { linkedSetOf() }.add(value)
+            }
+        }
+        return options
+    }
+
+    fun visibleOption(value: String): Boolean =
+        value.isNotBlank() && !value.trim().equals("Default Title", ignoreCase = true)
+
     fun primary(variants: List<ProductVariant>): ProductVariant? =
         variants.filter { it.available }.ifEmpty { variants }.minByOrNull { it.price }
 

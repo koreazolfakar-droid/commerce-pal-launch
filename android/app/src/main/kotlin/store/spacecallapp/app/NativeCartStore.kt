@@ -37,13 +37,27 @@ internal class NativeCartStore(context: Context) {
         next
     }
 
-    private fun write(lines: List<CartLine>) {
+    fun completePurchase(purchased: List<CartLine>): Boolean = synchronized(lock) {
+        val quantities = purchased.associateBy { it.variantId }
+        val before = read()
+        val remaining = before.mapNotNull { line ->
+            val bought = quantities[line.variantId]?.takeIf { it.handle == line.handle } ?: return@mapNotNull line
+            val quantity = line.quantity - bought.quantity
+            if (quantity > 0) line.copy(quantity = quantity) else null
+        }
+        write(remaining, synchronous = true)
+    }
+
+    private fun write(lines: List<CartLine>, synchronous: Boolean = false): Boolean {
         val array = JSONArray()
         lines.forEach { line -> array.put(JSONObject()
             .put("product", line.handle)
             .put("variant", line.variantId)
             .put("quantity", line.quantity)) }
-        preferences.edit().putString("lines", array.toString()).apply()
+        val editor = preferences.edit().putString("lines", array.toString())
+        if (synchronous) return editor.commit()
+        editor.apply()
+        return true
     }
 
     private companion object { val lock = Any() }

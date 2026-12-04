@@ -1,0 +1,35 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+const read = path => readFileSync(new URL("../" + path, import.meta.url), "utf8");
+const native = "android/app/src/main/kotlin/store/spacecallapp/app/";
+const api = read(native + "SupportChatHistory.kt");
+const ui = read(native + "AndroidSupportChatActivity.kt");
+const manifest = read("android/app/src/main/AndroidManifest.xml");
+const backend = read("supabase/migrations/20261130090701_support_chat_v2_thread.sql");
+test("customer chat reads only its verified session through the scoped read RPC", () => {
+  assert.match(api, /\/rest\/v1\/rpc\/read_store_support_thread/);
+  assert.match(api, /val customerId = session\.customerId/);
+  assert.match(api, /session\.accessToken\(\).*throw/);
+  assert.match(api, /optString\("customer_id"\) != customerId\) rejected\(\)/);
+  assert.doesNotMatch(api, /send_store_support|\/rest\/v1\/store_support_messages/);
+  assert.match(backend, /auth\.uid\(\) = p_customer_id and coalesce\(auth\.jwt\(\)->>'is_anonymous','false'\) <> 'true'/);
+});
+test("chat is internal, sign-in gated, and bounded to the current session", () => {
+  assert.match(manifest, /<activity\s+android:name="\.AndroidSupportChatActivity"\s+android:exported="false"/);
+  assert.match(ui, /collectAsStateWithLifecycle/);
+  assert.match(ui, /FLAG_SECURE/);
+  assert.match(ui, /if \(account == null\)/);
+  assert.match(ui, /AndroidAccountActivity::class.java/);
+  assert.match(ui, /else key\(account\)/);
+  assert.doesNotMatch(ui, /End.to.End|E2EE|WebView/i);
+  assert.match(read(native + "StorefrontScreenChrome.kt"), /fun chat\(\) = start\(AndroidSupportChatActivity::class.java\)/);
+});
+
+test("history refreshes only while the native conversation is foregrounded", () => {
+  assert.match(ui, /repeatOnLifecycle\(Lifecycle\.State\.RESUMED\)/);
+  assert.match(ui, /SupportChatHistoryApi\.latest\(account\)/);
+  assert.match(ui, /AppCustomerSession\.state\.value !== account/);
+  assert.match(ui, /catch \(e: CancellationException\) \{ throw e \}/);
+  assert.doesNotMatch(ui, /send_store_support|rememberSaveable/);
+});

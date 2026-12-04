@@ -3,7 +3,7 @@ package store.spacecallapp.app;
 import android.content.Intent;
 import android.content.res.Configuration;
 import android.graphics.Bitmap;
-import android.graphics.Color;
+import android.graphics.Paint;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
@@ -14,35 +14,43 @@ import android.text.TextWatcher;
 import android.util.LruCache;
 import android.view.Gravity;
 import android.view.View;
-import android.view.WindowInsets;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.ImageButton;
 import android.widget.ImageView;
+import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
-import android.widget.PopupMenu;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
 import androidx.activity.ComponentActivity;
 import androidx.activity.OnBackPressedCallback;
+import androidx.appcompat.widget.AppCompatImageView;
+import androidx.core.content.res.ResourcesCompat;
+import androidx.compose.ui.platform.ComposeView;
 
 import java.text.NumberFormat;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.Currency;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.Set;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 
 public final class NativeStoreActivity extends ComponentActivity {
     private static final String HOME = "home", SHOP = "shop", SEARCH = "search", DETAIL = "detail";
     private static final String ORIGIN = "https://www.spacecallapp.store";
+    private static final String SHOP_COLUMNS = "shop-catalog-columns";
     private static final int VISIBLE_PAGE = 24;
     private final NativeCatalog catalog = new NativeCatalog();
     private final Map<String, NativeProduct> products = new LinkedHashMap<>();
@@ -52,36 +60,82 @@ public final class NativeStoreActivity extends ComponentActivity {
         @Override protected int sizeOf(String key, Bitmap value) { return value.getByteCount(); }
     };
 
-    private boolean arabic, loading, failed, hasMore = true;
+    private boolean arabic, dark, loading, failed, hasMore = true;
+    private Future<?> catalogTask;
     private int nextOffset, visible = VISIBLE_PAGE;
-    private int background, surface, text, muted, blue, border;
+    private ShopColumnMode shopColumns = ShopColumnMode.Grid;
+    private ImageButton twoColumnButton, threeColumnButton;
+    private ShopSortMode sortMode = ShopSortMode.Featured;
+    private ShopFacets shopFacets = ShopFacets.NONE;
+    private int background, surface, text, muted, blue, border, onPrimary;
+    private Typeface catalogueFont;
     private String screen = HOME, previous = HOME, query = "", category = "", detailHandle = "";
     private int photoIndex, catalogGeneration;
-    private String cmsCategory = "", cmsCategoryName = "";
+    private String cmsCategory = "", cmsCategoryName = "", cmsBrand = "", cmsCollection = "";
     private LinearLayout root, body, results;
+    private ComposeView shopChips;
     private EditText search;
+    private final Set<String> shopCategoryIds = new LinkedHashSet<>();
+    private final Set<String> shopBrandIds = new LinkedHashSet<>();
+    private final Set<String> shopCollectionIds = new LinkedHashSet<>();
+    private List<ShopCollectionFacets.Option> shopCollections;
+    private boolean loadingShopCollections, shopCollectionError;
+    private List<ShopBrandFacets.Brand> shopBrands;
+    private boolean loadingShopBrands, shopBrandError;
+    private List<ShopCategoryFacets.Facet> shopCategories;
+    private boolean loadingShopCategories, shopCategoryError;
+    private LinearLayout shopCategoryRail;
+    private HorizontalScrollView shopCategoryScroller;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
+        shopColumns = ShopColumnMode.fromKey(getSharedPreferences("space-call-shop-view", MODE_PRIVATE)
+                .getString(SHOP_COLUMNS, ""));
         arabic = getSharedPreferences("space-call-language", MODE_PRIVATE).getBoolean("arabic",
                 "ar".equals(getResources().getConfiguration().getLocales().get(0).getLanguage()));
         if (state != null) {
             screen = state.getString("screen", HOME);
+            sortMode = ShopSortMode.fromKey(state.getString("shopSort"));
+            try {
+                shopFacets = ShopFacets.parse(state.getBoolean("shopInStock"), state.getBoolean("shopOnSale"),
+                        state.getString("minShopPrice"), state.getString("maxShopPrice"));
+            } catch (IllegalArgumentException ignored) { shopFacets = ShopFacets.NONE; }
             previous = state.getString("previous", HOME);
             query = state.getString("query", "");
             category = state.getString("category", "");
             cmsCategory = state.getString("cmsCategory", "");
             cmsCategoryName = state.getString("cmsCategoryName", "");
+            cmsBrand = state.getString("cmsBrand", "");
+            cmsCollection = state.getString("cmsCollection", "");
             detailHandle = state.getString("detailHandle", "");
+            List<String> savedCollections = state.getStringArrayList("shopCollectionIds");
+            if (savedCollections != null) for (String id : savedCollections) {
+                if (NativeCatalog.validCategoryId(id) && shopCollectionIds.size() < ShopCategoryFacets.MAX_SELECTED)
+                    shopCollectionIds.add(id);
+            }
+            List<String> savedBrands = state.getStringArrayList("shopBrandIds");
+            if (savedBrands != null) for (String id : savedBrands) {
+                if (NativeCatalog.validCategoryId(id) && shopBrandIds.size() < ShopCategoryFacets.MAX_SELECTED)
+                    shopBrandIds.add(id);
+            }
+            List<String> savedCategories = state.getStringArrayList("shopCategoryIds");
+            if (savedCategories != null) for (String id : savedCategories) {
+                if (NativeCatalog.validCategoryId(id) && shopCategoryIds.size() < ShopCategoryFacets.MAX_SELECTED) {
+                    shopCategoryIds.add(id);
+                }
+            }
         } else {
             String mode = getIntent().getStringExtra("nativeMode");
             String value = getIntent().getStringExtra("nativeQuery");
             if ("shop".equals(mode) || "category".equals(mode)) {
                 screen = SHOP;
                 category = value == null ? "" : value;
-            } else if ("cmsCategory".equals(mode) && NativeCatalog.validCategoryId(value)) {
+            } else if (("cmsCategory".equals(mode) || "cmsBrand".equals(mode) || "cmsCollection".equals(mode))
+                    && NativeCatalog.validCategoryId(value)) {
                 screen = SHOP;
-                cmsCategory = value;
+                if ("cmsCategory".equals(mode)) cmsCategory = value;
+                if ("cmsBrand".equals(mode)) cmsBrand = value;
+                if ("cmsCollection".equals(mode)) cmsCollection = value;
                 String caption = getIntent().getStringExtra("nativeCaption");
                 cmsCategoryName = caption == null ? "" : caption;
             } else if ("search".equals(mode)) {
@@ -93,31 +147,43 @@ public final class NativeStoreActivity extends ComponentActivity {
             }
         }
         String preference = getSharedPreferences("space-call-language", MODE_PRIVATE).getString("theme", null);
-        boolean dark = preference == null ? (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
+        dark = preference == null ? (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
                 == Configuration.UI_MODE_NIGHT_YES : "dark".equals(preference);
-        background = dark ? 0xff0c1018 : 0xfff9fbfc;
-        surface = dark ? 0xff141b27 : Color.WHITE;
-        text = dark ? 0xfff0f4fa : 0xff101820;
-        muted = dark ? 0xffaab7c8 : 0xff495970;
-        border = dark ? 0xff2b3647 : 0xffe4eaf2;
-        blue = dark ? 0xff7ca6ff : 0xff275adc;
-        getWindow().setStatusBarColor(background);
-        getWindow().setNavigationBarColor(background);
-        getWindow().getDecorView().setSystemUiVisibility(dark ? 0 : View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
+        background = (int) (dark ? StorefrontColors.darkBackground : StorefrontColors.lightBackground);
+        surface = (int) (dark ? StorefrontColors.darkSurface : StorefrontColors.lightSurface);
+        text = (int) (dark ? StorefrontColors.darkText : StorefrontColors.lightText);
+        muted = (int) (dark ? StorefrontColors.darkMuted : StorefrontColors.lightMuted);
+        border = (int) (dark ? StorefrontColors.darkBorder : StorefrontColors.lightBorder);
+        blue = (int) (dark ? StorefrontColors.darkPrimary : StorefrontColors.lightPrimary);
+        onPrimary = (int) (dark ? StorefrontColors.darkOnPrimary : StorefrontColors.lightOnPrimary);
+        catalogueFont = ResourcesCompat.getFont(this, arabic ? R.font.cairo_storefront : R.font.plus_jakarta_storefront);
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override public void handleOnBackPressed() { back(); }
         });
         render();
         fetchPage();
+        loadShopCategories();
+        loadShopBrands();
+        loadShopCollections();
     }
 
     @Override protected void onSaveInstanceState(Bundle output) {
         output.putString("screen", screen);
+        output.putString("shopSort", sortMode.key);
+        output.putBoolean("shopInStock", shopFacets.inStockOnly);
+        output.putBoolean("shopOnSale", shopFacets.onSaleOnly);
+        output.putString("minShopPrice", shopFacets.minText());
+        output.putString("maxShopPrice", shopFacets.maxText());
         output.putString("previous", previous);
         output.putString("query", query);
         output.putString("category", category);
+        output.putStringArrayList("shopCollectionIds", new ArrayList<>(shopCollectionIds));
+        output.putStringArrayList("shopBrandIds", new ArrayList<>(shopBrandIds));
+        output.putStringArrayList("shopCategoryIds", new ArrayList<>(shopCategoryIds));
         output.putString("cmsCategory", cmsCategory);
         output.putString("cmsCategoryName", cmsCategoryName);
+        output.putString("cmsBrand", cmsBrand);
+        output.putString("cmsCollection", cmsCollection);
         output.putString("detailHandle", detailHandle);
         super.onSaveInstanceState(output);
     }
@@ -153,7 +219,11 @@ public final class NativeStoreActivity extends ComponentActivity {
         }
         if (search != null) getSystemService(InputMethodManager.class)
                 .hideSoftInputFromWindow(search.getWindowToken(), 0);
-        boolean reload = !screen.equals(to) && clearCmsCategory();
+        boolean reload = !screen.equals(to) && clearCatalogFilters();
+        if (!screen.equals(to) && sortMode != ShopSortMode.Featured && (SHOP.equals(screen) || SHOP.equals(to))) {
+            if (!reload) resetFeed();
+            reload = true;
+        }
         if (!screen.equals(to)) {
             query = "";
             category = "";
@@ -162,83 +232,54 @@ public final class NativeStoreActivity extends ComponentActivity {
         visible = VISIBLE_PAGE;
         render();
         if (reload) fetchPage();
+        loadShopCategories();
+    }
+
+    private boolean scopedCatalog() {
+        return !cmsCategory.isEmpty() || !cmsBrand.isEmpty() || !cmsCollection.isEmpty();
     }
 
     private boolean clearCmsCategory() {
-        if (cmsCategory.isEmpty()) return false;
+        if (!scopedCatalog()) return false;
         cmsCategory = "";
         cmsCategoryName = "";
+        cmsBrand = "";
+        cmsCollection = "";
+        resetFeed();
+        return true;
+    }
+
+    private boolean clearCatalogFilters() {
+        boolean reload = clearCmsCategory();
+        if (shopCategoryIds.isEmpty() && shopBrandIds.isEmpty() && shopCollectionIds.isEmpty() && !shopFacets.active()) return reload;
+        shopCategoryIds.clear();
+        shopBrandIds.clear();
+        shopCollectionIds.clear();
+        shopFacets = ShopFacets.NONE;
+        resetFeed();
+        return true;
+    }
+
+    private void resetFeed() {
         catalogGeneration++;
+        if (catalogTask != null) catalogTask.cancel(true);
         products.clear();
         nextOffset = 0;
+        visible = VISIBLE_PAGE;
         loading = false;
         failed = false;
         hasMore = true;
-        return true;
     }
 
     private void render() {
         search = null;
         results = null;
+        shopChips = null;
+        shopCategoryRail = null;
+        shopCategoryScroller = null;
         root = column();
         root.setBackgroundColor(background);
         root.setLayoutDirection(arabic ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
-        root.setOnApplyWindowInsetsListener((view, insets) -> {
-            if (android.os.Build.VERSION.SDK_INT >= 35) {
-                android.graphics.Insets bars = insets.getInsets(WindowInsets.Type.systemBars()
-                        | WindowInsets.Type.displayCutout());
-                android.graphics.Insets keyboard = insets.getInsets(WindowInsets.Type.ime());
-                view.setPadding(Math.max(bars.left, keyboard.left), bars.top,
-                        Math.max(bars.right, keyboard.right), Math.max(bars.bottom, keyboard.bottom));
-            }
-            return insets;
-        });
-        setContentView(root);
-        root.requestApplyInsets();
-
-        LinearLayout header = row();
-        header.setGravity(Gravity.CENTER_VERTICAL);
-        header.setPadding(dp(16), dp(4), dp(16), dp(4));
-        ImageView mark = new ImageView(this);
-        mark.setImageResource(R.drawable.storefront_wordmark);
-        mark.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        mark.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        header.addView(mark, new LinearLayout.LayoutParams(dp(36), dp(36)));
-
-        TextView name = label("Space Call", 22, text, true);
-        name.setPaddingRelative(dp(8), 0, 0, 0);
-        header.addView(name, new LinearLayout.LayoutParams(0, dp(46), 1));
-        header.addView(button(l("العربية", "English"), false, () -> {
-            arabic = !arabic;
-            getSharedPreferences("space-call-language", MODE_PRIVATE).edit().putBoolean("arabic", arabic).apply();
-            render();
-        }));
-        Button menu = button("☰", false, () -> {});
-        menu.setContentDescription(l("Store menu", "قائمة المتجر"));
-        menu.setOnClickListener(view -> {
-            PopupMenu popup = new PopupMenu(this, view);
-            popup.getMenu().add(l("Shop", "المتجر")).setOnMenuItemClickListener(item -> {
-                navigate(SHOP);
-                return true;
-            });
-            popup.getMenu().add(l("Wishlist", "المفضّلة")).setOnMenuItemClickListener(item -> {
-                web("/wishlist");
-                return true;
-            });
-            popup.getMenu().add(l("Compare", "المقارنة")).setOnMenuItemClickListener(item -> {
-                web("/compare");
-                return true;
-            });
-            popup.getMenu().add(l("Help & support", "المساعدة والدعم")).setOnMenuItemClickListener(item -> {
-                web("/help");
-                return true;
-            });
-            popup.show();
-        });
-        header.addView(menu);
-        root.addView(header);
-        root.addView(line());
-
         if (SEARCH.equals(screen)) addSearchField();
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(false);
@@ -251,31 +292,352 @@ public final class NativeStoreActivity extends ComponentActivity {
         else if (DETAIL.equals(screen)) detail();
         else {
             if (SHOP.equals(screen)) {
-                body.addView(label(cmsCategoryName.isEmpty() ? l("Shop", "المتجر") : cmsCategoryName, 28, text, true));
-                if (!cmsCategory.isEmpty()) body.addView(button(l("All products", "كل المنتجات"), false, () -> {
+                boolean allProducts = !scopedCatalog() && category.isEmpty();
+                TextView heading = label(cmsCategoryName.isEmpty()
+                        ? (allProducts ? l("Shop all products", "تصفّح كل المنتجات") : l("Shop", "المتجر"))
+                        : cmsCategoryName, 28, text, true);
+                if (android.os.Build.VERSION.SDK_INT >= 28) heading.setAccessibilityHeading(true);
+                body.addView(heading);
+                if (allProducts) {
+                    TextView subtitle = label(l(
+                            "Browse Space Call phones, tablets, audio, wearables and accessories available for shoppers in Lebanon.",
+                            "تصفّح الهواتف والأجهزة اللوحية والسماعات والساعات والإكسسوارات المتوفّرة في Space Call في لبنان."),
+                            14, muted, false);
+                    subtitle.setPadding(0, dp(4), 0, dp(12));
+                    body.addView(subtitle);
+                    shopCategoryRail = column();
+                    body.addView(shopCategoryRail);
+                    showShopCategories();
+                }
+                addShopSort();
+                addShopChips();
+                if (scopedCatalog()) body.addView(button(l("All products", "كل المنتجات"), false, () -> {
                     clearCmsCategory();
                     visible = VISIBLE_PAGE;
                     render();
                     fetchPage();
+                    loadShopCategories();
                 }));
                 if (!category.isEmpty()) body.addView(button(category + "  ×", false, () -> {
                     category = "";
                     visible = VISIBLE_PAGE;
                     render();
+                    loadShopCategories();
                 }));
             }
             results = column();
             body.addView(results);
             showResults();
         }
-        root.addView(line());
-        LinearLayout tabs = row();
-        tabs.setBackgroundColor(surface);
-        tab(tabs, R.drawable.ic_store_home, l("Home", "الرئيسية"), HOME.equals(screen), () -> navigate(HOME));
-        tab(tabs, R.drawable.ic_store_search, l("Search", "بحث"), SEARCH.equals(screen), () -> navigate(SEARCH));
-        tab(tabs, R.drawable.ic_store_bag, l("Cart", "السلّة"), false, () -> startActivity(new Intent(this, AndroidCartActivity.class)));
-        tab(tabs, R.drawable.ic_store_orders, l("My orders", "طلباتي"), false, () -> web("/my-orders"));
-        root.addView(tabs);
+        ShopChrome.mount(this, root, arabic, dark, SEARCH.equals(screen),
+                SHOP.equals(screen) && scopedCatalog(), cmsCategory,
+                () -> { if (!SEARCH.equals(screen)) navigate(SEARCH); },
+                this::browseAll);
+    }
+
+    private void browseAll() {
+        boolean reload = clearCatalogFilters();
+        if (!SHOP.equals(screen) && sortMode != ShopSortMode.Featured && !reload) {
+            resetFeed();
+            reload = true;
+        }
+        query = "";
+        category = "";
+        screen = SHOP;
+        visible = VISIBLE_PAGE;
+        render();
+        if (reload) fetchPage();
+        loadShopCategories();
+    }
+
+    private String sortTitle(ShopSortMode mode) {
+        switch (mode) {
+            case Newest: return l("Newest", "الأحدث");
+            case PriceLow: return l("Price: low to high", "السعر: من الأقل إلى الأعلى");
+            case PriceHigh: return l("Price: high to low", "السعر: من الأعلى إلى الأقل");
+            case Discount: return l("Biggest discount", "أكبر خصم");
+            default: return l("Featured", "مميزة");
+        }
+    }
+
+    private void addShopSort() {
+        LinearLayout controls = row();
+        controls.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+        controls.setPadding(0, 0, 0, dp(10));
+        String filterLabel = l("Filters", "الفلاتر");
+        int filterCount = shopFacets.count() + shopCategoryIds.size() + shopBrandIds.size() + shopCollectionIds.size();
+        Button filter = button(filterLabel + (filterCount > 0 ? " (" + filterCount + ")" : ""),
+                false, () -> {
+                    boolean showBrands = cmsBrand.isEmpty();
+                    String brandStatus = !showBrands || shopBrands != null ? ""
+                            : l(shopBrandError ? "Brands unavailable. Reopen filters to retry." : "Loading brands. Reopen filters to view.",
+                                shopBrandError ? "تعذّر تحميل الماركات. أعد فتح الفلاتر للمحاولة." : "جارٍ تحميل الماركات. أعد فتح الفلاتر لعرضها.");
+                    boolean showCollections = cmsCollection.isEmpty();
+                    String collectionStatus = !showCollections || shopCollections != null ? ""
+                            : l(shopCollectionError ? "Collections unavailable. Reopen filters to retry." : "Loading collections. Reopen filters to view.",
+                                shopCollectionError ? "تعذّر تحميل المجموعات. أعد فتح الفلاتر للمحاولة." : "جارٍ تحميل المجموعات. أعد فتح الفلاتر لعرضها.");
+                    loadShopBrands();
+                    loadShopCollections();
+                    ShopFacetControl.show(this, arabic, dark, catalogueFont, shopFacets,
+                        cmsCategory.isEmpty() && shopCategories != null ? shopCategories : Collections.emptyList(),
+                        shopCategoryIds, showBrands && shopBrands != null ? shopBrands : Collections.emptyList(),
+                        shopBrandIds, brandStatus, showCollections && shopCollections != null ? shopCollections : Collections.emptyList(),
+                        shopCollectionIds, collectionStatus, (chosen, chosenCategories, chosenBrands, chosenCollections) -> {
+                        if (shopFacets.equals(chosen) && shopCategoryIds.equals(chosenCategories) &&
+                                shopBrandIds.equals(chosenBrands) && shopCollectionIds.equals(chosenCollections)) return;
+                        shopCollectionIds.clear();
+                        shopCollectionIds.addAll(chosenCollections);
+                        shopBrandIds.clear();
+                        shopBrandIds.addAll(chosenBrands);
+                        shopCategoryIds.clear();
+                        shopCategoryIds.addAll(chosenCategories);
+                        shopFacets = chosen;
+                        reloadShopSelection();
+                    });
+                });
+        filter.setMinHeight(dp(44));
+        filter.setTextSize(12);
+        LinearLayout.LayoutParams filterSize = new LinearLayout.LayoutParams(-2, -2);
+        filterSize.setMarginEnd(dp(8));
+        controls.addView(filter, filterSize);
+        Button sort = button(sortTitle(sortMode) + "  ▾", false, () -> {});
+        sort.setContentDescription(l("Sort: ", "ترتيب: ") + sortTitle(sortMode));
+        sort.setSingleLine(true);
+        sort.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        sort.setMinHeight(dp(44));
+        sort.setTextSize(12);
+        sort.setOnClickListener(anchor -> ShopSortControl.show(anchor, sortMode, this::sortTitle, chosen -> {
+            if (chosen == sortMode) return;
+            sortMode = chosen;
+            resetFeed();
+            sort.setText(sortTitle(sortMode) + "  ▾");
+            sort.setContentDescription(l("Sort: ", "ترتيب: ") + sortTitle(sortMode));
+            fetchPage();
+        }));
+        controls.addView(sort, new LinearLayout.LayoutParams(0, -2, 1f));
+        LinearLayout chooser = row();
+        chooser.setGravity(Gravity.CENTER_VERTICAL);
+        chooser.setBackground(shape(surface, border, 26));
+        threeColumnButton = columnButton(ShopColumnMode.Dense, R.drawable.ic_shop_three_columns,
+                l("3-column view", "عرض 3 أعمدة"));
+        twoColumnButton = columnButton(ShopColumnMode.Grid, R.drawable.ic_shop_two_columns,
+                l("2-column view", "عرض عمودين"));
+        chooser.addView(threeColumnButton, new LinearLayout.LayoutParams(dp(46), dp(48)));
+        chooser.addView(twoColumnButton, new LinearLayout.LayoutParams(dp(46), dp(48)));
+        LinearLayout.LayoutParams chooserSize = new LinearLayout.LayoutParams(-2, -2);
+        chooserSize.setMarginStart(dp(7));
+        controls.addView(chooser, chooserSize);
+        updateShopColumnControls();
+        body.addView(controls);
+    }
+
+    private void addShopChips() {
+        if (shopCategoryIds.isEmpty() && shopBrandIds.isEmpty() &&
+                shopCollectionIds.isEmpty() && !shopFacets.active()) return;
+        shopChips = new ComposeView(this);
+        body.addView(shopChips, new LinearLayout.LayoutParams(-1, -2));
+        showShopChips();
+    }
+
+    private void showShopChips() {
+        if (shopChips == null) return;
+        List<ActiveShopChips.Chip> chips = new ArrayList<>();
+        for (String id : shopCategoryIds) {
+            String title = l("Category", "تصنيف");
+            if (shopCategories != null) for (ShopCategoryFacets.Facet item : shopCategories)
+                if (item.id().equals(id)) { title = item.title(arabic); break; }
+            chips.add(new ActiveShopChips.Chip(title, () -> {
+                if (shopCategoryIds.remove(id)) reloadShopSelection();
+            }));
+        }
+        for (String id : shopBrandIds) {
+            String title = l("Brand", "ماركة");
+            if (shopBrands != null) for (ShopBrandFacets.Brand item : shopBrands)
+                if (item.id.equals(id)) { title = item.name; break; }
+            chips.add(new ActiveShopChips.Chip(title, () -> {
+                if (shopBrandIds.remove(id)) reloadShopSelection();
+            }));
+        }
+        for (String id : shopCollectionIds) {
+            String title = l("Collection", "مجموعة");
+            if (shopCollections != null) for (ShopCollectionFacets.Option item : shopCollections)
+                if (item.id.equals(id)) { title = item.title(arabic); break; }
+            chips.add(new ActiveShopChips.Chip(title, () -> {
+                if (shopCollectionIds.remove(id)) reloadShopSelection();
+            }));
+        }
+        if (shopFacets.inStockOnly || shopFacets.onSaleOnly) {
+            chips.add(new ActiveShopChips.Chip(shopFacets.inStockOnly ? l("In stock", "متوفر") : l("On sale", "عليه عرض"),
+                    () -> {
+                        shopFacets = shopFacets.withoutAvailability();
+                        reloadShopSelection();
+                    }));
+        }
+        if (shopFacets.minimum != null || shopFacets.maximum != null) {
+            String from = shopFacets.minimum == null ? "" : formatPrice(shopFacets.minimum, "USD");
+            String to = shopFacets.maximum == null ? "" : formatPrice(shopFacets.maximum, "USD");
+            String title = from.isEmpty() ? l("Up to ", "حتى ") + to
+                    : to.isEmpty() ? l("From ", "من ") + from : from + " – " + to;
+            chips.add(new ActiveShopChips.Chip(title, () -> {
+                shopFacets = shopFacets.withoutPrice();
+                reloadShopSelection();
+            }));
+        }
+        ActiveShopChips.render(shopChips, arabic, dark, chips);
+    }
+
+    private void reloadShopSelection() {
+        resetFeed();
+        render();
+        fetchPage();
+        loadShopCategories();
+    }
+
+    private ImageButton columnButton(ShopColumnMode mode, int icon, String description) {
+        ImageButton view = new ImageButton(this);
+        view.setImageResource(icon);
+        view.setScaleType(ImageView.ScaleType.CENTER);
+        view.setContentDescription(description);
+        view.setOnClickListener(v -> selectShopColumns(mode));
+        return view;
+    }
+
+    private void selectShopColumns(ShopColumnMode mode) {
+        if (shopColumns == mode) return;
+        shopColumns = mode;
+        getSharedPreferences("space-call-shop-view", MODE_PRIVATE).edit().putString(SHOP_COLUMNS, mode.key).apply();
+        updateShopColumnControls();
+        showResults();
+    }
+
+    private void updateShopColumnControls() {
+        updateShopColumnButton(twoColumnButton, shopColumns == ShopColumnMode.Grid);
+        updateShopColumnButton(threeColumnButton, shopColumns == ShopColumnMode.Dense);
+    }
+
+    private void updateShopColumnButton(ImageButton button, boolean active) {
+        button.setSelected(active);
+        button.setColorFilter(active ? blue : muted);
+        int activeSurface = (int) (dark ? StorefrontColors.darkAccent : StorefrontColors.lightAccent);
+        button.setBackground(shape(active ? activeSurface : surface, active ? blue : surface, 24));
+    }
+
+    private void loadShopCollections() {
+        if (!SHOP.equals(screen) || !cmsCollection.isEmpty() || shopCollections != null ||
+                loadingShopCollections || requestWorker.isShutdown()) return;
+        loadingShopCollections = true;
+        requestWorker.execute(() -> {
+            List<ShopCollectionFacets.Option> loaded;
+            try { loaded = catalog.shopCollections(); }
+            catch (Exception ignored) { loaded = null; }
+            final List<ShopCollectionFacets.Option> result = loaded;
+            runOnUiThread(() -> {
+                if (isDestroyed()) return;
+                shopCollections = result;
+                loadingShopCollections = false;
+                shopCollectionError = result == null;
+                showShopChips();
+            });
+        });
+    }
+
+    private void loadShopBrands() {
+        if (!SHOP.equals(screen) || !cmsBrand.isEmpty() || shopBrands != null ||
+                loadingShopBrands || requestWorker.isShutdown()) return;
+        loadingShopBrands = true;
+        requestWorker.execute(() -> {
+            List<ShopBrandFacets.Brand> loaded;
+            try { loaded = catalog.shopBrands(); }
+            catch (Exception ignored) { loaded = null; }
+            final List<ShopBrandFacets.Brand> result = loaded;
+            runOnUiThread(() -> {
+                if (isDestroyed()) return;
+                shopBrands = result;
+                loadingShopBrands = false;
+                shopBrandError = result == null;
+                showShopChips();
+            });
+        });
+    }
+
+    private void loadShopCategories() {
+        if (shopCategoryRail == null || shopCategories != null || loadingShopCategories || requestWorker.isShutdown()) return;
+        loadingShopCategories = true;
+        shopCategoryError = false;
+        showShopCategories();
+        requestWorker.execute(() -> {
+            try {
+                List<ShopCategoryFacets.Facet> loaded = catalog.shopCategories();
+                runOnUiThread(() -> {
+                    if (isDestroyed()) return;
+                    shopCategories = loaded;
+                    loadingShopCategories = false;
+                    showShopCategories();
+                    showShopChips();
+                });
+            } catch (Exception ignored) {
+                runOnUiThread(() -> {
+                    if (isDestroyed()) return;
+                    loadingShopCategories = false;
+                    shopCategoryError = true;
+                    showShopCategories();
+                });
+            }
+        });
+    }
+
+    private void showShopCategories() {
+        if (shopCategoryRail == null) return;
+        int previousScroll = shopCategoryScroller == null ? 0 : shopCategoryScroller.getScrollX();
+        boolean restoreScroll = shopCategoryScroller != null;
+        shopCategoryRail.removeAllViews();
+        if (shopCategoryError) {
+            shopCategoryRail.addView(button(l("Retry categories", "أعد تحميل التصنيفات"), false, this::loadShopCategories));
+            return;
+        }
+        if (shopCategories == null || shopCategories.isEmpty()) return;
+        HorizontalScrollView scroll = new HorizontalScrollView(this);
+        shopCategoryScroller = scroll;
+        scroll.setHorizontalScrollBarEnabled(false);
+        LinearLayout chips = row();
+        chips.setGravity(Gravity.CENTER_VERTICAL);
+        chips.setPadding(0, 0, 0, dp(10));
+        scroll.addView(chips);
+        shopCategoryRail.addView(scroll);
+        chips.addView(categoryChip(l("All", "الكل"), shopCategoryIds.isEmpty(), true, () -> applyShopCategory("")));
+        for (ShopCategoryFacets.Facet facet : shopCategories.subList(0, Math.min(ShopCategoryFacets.QUICK_LIMIT, shopCategories.size()))) {
+            chips.addView(categoryChip(facet.title(arabic), shopCategoryIds.contains(facet.id()), false,
+                    () -> applyShopCategory(facet.id())));
+        }
+        if (restoreScroll) scroll.post(() -> scroll.scrollTo(previousScroll, 0));
+    }
+
+    private Button categoryChip(String label, boolean selected, boolean all, Runnable click) {
+        Button chip = button(label, selected && all, click);
+        chip.setMinHeight(dp(44));
+        chip.setTextSize(12);
+        chip.setTypeface(catalogueFont, Typeface.BOLD);
+        chip.setSingleLine(true);
+        chip.setSelected(selected);
+        chip.setTextColor(selected && all ? onPrimary : text);
+        chip.setBackground(shape(selected ? (all ? blue : background) : surface, selected ? blue : border, 32));
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-2, -2);
+        params.setMarginEnd(dp(8));
+        chip.setLayoutParams(params);
+        return chip;
+    }
+
+    private void applyShopCategory(String id) {
+        if (id.isEmpty()) {
+            if (shopCategoryIds.isEmpty()) return;
+            shopCategoryIds.clear();
+        } else if (!shopCategoryIds.remove(id)) {
+            if (shopCategoryIds.size() >= ShopCategoryFacets.MAX_SELECTED) return;
+            shopCategoryIds.add(id);
+        }
+        resetFeed();
+        showShopCategories();
+        fetchPage();
     }
 
     private void addSearchField() {
@@ -285,6 +647,7 @@ public final class NativeStoreActivity extends ComponentActivity {
         search.setTextColor(text);
         search.setHintTextColor(muted);
         search.setTextSize(16);
+        search.setTypeface(catalogueFont);
         search.setInputType(InputType.TYPE_CLASS_TEXT);
         search.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
         search.setHint(l("Search products and brands", "ابحث عن المنتجات والماركات"));
@@ -418,7 +781,6 @@ public final class NativeStoreActivity extends ComponentActivity {
         if (failed) {
             results.addView(label(l("Could not load the catalogue.", "ما قدرنا نحمّل المنتجات."), 16, muted, false));
             results.addView(button(l("Try again", "جرّب من جديد"), true, this::fetchPage));
-            results.addView(button(l("Open the web store", "افتح المتجر على الموقع"), false, () -> web("/shop")));
         } else if (loading || products.isEmpty() && hasMore) {
             ProgressBar progress = new ProgressBar(this);
             LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(dp(28), dp(28));
@@ -442,10 +804,22 @@ public final class NativeStoreActivity extends ComponentActivity {
         updateContent(false);
         int offset = nextOffset;
         int generation = catalogGeneration;
-        String requestedCategory = cmsCategory;
-        requestWorker.execute(() -> {
+        List<String> requestedCategories = cmsCategory.isEmpty()
+                ? new ArrayList<>(shopCategoryIds) : Collections.singletonList(cmsCategory);
+        List<String> requestedBrands = cmsBrand.isEmpty()
+                ? (SHOP.equals(screen) ? new ArrayList<>(shopBrandIds) : Collections.emptyList())
+                : Collections.singletonList(cmsBrand);
+        List<String> requestedCollection = ShopCollectionFacets.effective(shopCollectionIds, cmsCollection);
+        ShopSortMode requestedSort = SHOP.equals(screen) ? sortMode : ShopSortMode.Featured;
+        ShopFacets requestedFacets = SHOP.equals(screen) ? shopFacets : ShopFacets.NONE;
+        catalogTask = requestWorker.submit(() -> {
             try {
-                NativeCatalog.Page page = catalog.list(offset, requestedCategory);
+                NativeCatalog.Page page;
+                if (requestedFacets.active() || requestedSort == ShopSortMode.Discount) {
+                    page = catalog.filteredCatalog(requestedCategories, requestedBrands, requestedCollection, requestedSort, requestedFacets);
+                } else page = requestedSort.isPrice()
+                        ? catalog.priceOrdered(requestedCategories, requestedBrands, requestedCollection, requestedSort)
+                        : catalog.list(offset, requestedCategories, requestedBrands, requestedCollection, requestedSort);
                 runOnUiThread(() -> {
                     if (isDestroyed() || generation != catalogGeneration) return;
                     for (NativeProduct item : page.items) products.put(item.handle, item);
@@ -474,38 +848,67 @@ public final class NativeStoreActivity extends ComponentActivity {
     }
 
     private void cards(LinearLayout into, List<NativeProduct> list) {
-        for (int i = 0; i < list.size(); i += 2) {
+        int columns = SHOP.equals(screen) ? shopColumns.columns : 2;
+        for (int i = 0; i < list.size(); i += columns) {
             LinearLayout pair = row();
             pair.setBaselineAligned(false);
-            card(pair, list.get(i));
-            if (i + 1 < list.size()) card(pair, list.get(i + 1));
-            else pair.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
+            for (int j = 0; j < columns; j++) {
+                if (i + j < list.size()) card(pair, list.get(i + j), columns == 3);
+                else pair.addView(new View(this), cardCell());
+            }
             into.addView(pair);
         }
     }
 
-    private void card(LinearLayout pair, NativeProduct product) {
+    private void card(LinearLayout pair, NativeProduct product, boolean dense) {
         LinearLayout tile = column();
-        tile.setPadding(dp(8), dp(8), dp(8), dp(8));
+        int inset = dp(dense ? 5 : 8);
+        tile.setPadding(inset, inset, inset, inset);
         tile.setBackground(shape(surface, border, 16));
-        tile.addView(image(product.photos.isEmpty() ? "" : product.photos.get(0), 130,
-                ImageView.ScaleType.FIT_CENTER));
-        TextView name = label(product.displayTitle(arabic), 15, text, true);
+        tile.addView(image(product.photos.isEmpty() ? "" : product.photos.get(0),
+                SHOP.equals(screen) ? -1 : 130, ImageView.ScaleType.FIT_CENTER));
+        if (!product.brand.isEmpty()) {
+            TextView brand = label(product.brand, dense ? 10 : 11, muted, true);
+            brand.setSingleLine();
+            brand.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            brand.setPadding(0, dp(6), 0, 0);
+            tile.addView(brand);
+        }
+        TextView name = label(product.displayTitle(arabic), dense ? 12 : 15, text, true);
+        name.setMinLines(2);
         name.setMaxLines(2);
         name.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        tile.addView(name, new LinearLayout.LayoutParams(-1, dp(45)));
-        tile.addView(label(price(product), 15, blue, true));
-        TextView stock = label(product.available ? l("In stock", "متوفر") : l("Out of stock", "نفد المخزون"),
-                12, muted, false);
-        tile.addView(stock);
+        tile.addView(name, new LinearLayout.LayoutParams(-1, -2));
+        tile.addView(label(price(product), dense ? 13 : 15, text, true));
+        boolean discounted = product.discountPercent() != null;
+        if (discounted) {
+            TextView compare = label(formatPrice(product.compare, product.currency), dense ? 10 : 12, muted, false);
+            compare.setPaintFlags(compare.getPaintFlags() | Paint.STRIKE_THRU_TEXT_FLAG);
+            tile.addView(compare);
+        }
+        String stockText = product.available ? l("In stock", "متوفر") : l("Out of stock", "نفد المخزون");
+        TextView stock = label(stockText, dense ? 10 : 11, text, true);
+        stock.setPadding(dp(8), dp(3), dp(8), dp(3));
+        stock.setBackground(shape(background, border, 20));
+        LinearLayout.LayoutParams stockParams = new LinearLayout.LayoutParams(-2, -2);
+        stockParams.topMargin = dp(5);
+        tile.addView(stock, stockParams);
         tile.setFocusable(true);
-        tile.setContentDescription(product.displayTitle(arabic) + ", " + price(product));
+        String description = (product.brand.isEmpty() ? "" : product.brand + ", ")
+                + product.displayTitle(arabic) + ", " + price(product) + ", " + stockText;
+        if (discounted) description += ", " + l("Was ", "السعر السابق ") + formatPrice(product.compare, product.currency);
+        if (BuildConfig.DEBUG && product.available) description += ", catalog-product:" + product.handle;
+        tile.setContentDescription(description);
         tile.setOnClickListener(v -> {
             startActivity(new Intent(this, AndroidProductActivity.class).putExtra("productHandle", product.handle));
         });
+        pair.addView(tile, cardCell());
+    }
+
+    private LinearLayout.LayoutParams cardCell() {
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, -2, 1);
         params.setMargins(dp(3), dp(4), dp(3), dp(4));
-        pair.addView(tile, params);
+        return params;
     }
 
     private void detail() {
@@ -570,6 +973,10 @@ public final class NativeStoreActivity extends ComponentActivity {
         }
     }
 
+    private void directory(String name) {
+        startActivity(new Intent(this, StoreDirectoryActivity.class).putExtra("directory", name));
+    }
+
     private void web(String path) {
         Intent route = new Intent(this, SpaceCallLauncherActivity.class);
         Uri.Builder url = Uri.parse(ORIGIN + path).buildUpon();
@@ -578,11 +985,23 @@ public final class NativeStoreActivity extends ComponentActivity {
     }
 
     private ImageView image(String url, int height, ImageView.ScaleType scale) {
-        ImageView view = new ImageView(this);
-        view.setLayoutParams(new LinearLayout.LayoutParams(-1, dp(height)));
+        boolean square = height < 0;
+        ImageView view = square ? new AppCompatImageView(this) {
+            @Override protected void onMeasure(int widthSpec, int heightSpec) {
+                int side = View.MeasureSpec.getSize(widthSpec);
+                super.onMeasure(widthSpec, View.MeasureSpec.makeMeasureSpec(side, View.MeasureSpec.EXACTLY));
+            }
+        } : new ImageView(this);
+        view.setLayoutParams(new LinearLayout.LayoutParams(-1, square ? -2 : dp(height)));
         view.setScaleType(scale);
         view.setContentDescription(null);
-        view.setBackground(shape(surface, border, 12));
+        if (square) {
+            int stage = (int) (dark ? StorefrontColors.darkImageStage : StorefrontColors.lightImageStage);
+            view.setBackground(shape(stage, stage, 9));
+            view.setClipToOutline(true);
+            int pad = dp(5);
+            view.setPadding(pad, pad, pad, pad);
+        } else view.setBackground(shape(surface, border, 12));
         if (url.isEmpty()) return view;
         Bitmap cached = imageCache.get(url);
         if (cached != null) view.setImageBitmap(cached);
@@ -613,24 +1032,6 @@ public final class NativeStoreActivity extends ComponentActivity {
         return view;
     }
 
-    private void tab(LinearLayout bar, int icon, String item, boolean active, Runnable action) {
-        LinearLayout hit = column();
-        hit.setGravity(Gravity.CENTER);
-        ImageView iconView = new ImageView(this);
-        iconView.setImageResource(icon);
-        iconView.setColorFilter(active ? blue : muted);
-        iconView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        TextView caption = label(item, 12, active ? blue : muted, active);
-        caption.setGravity(Gravity.CENTER);
-        hit.addView(iconView, new LinearLayout.LayoutParams(dp(23), dp(23)));
-        hit.addView(caption);
-        hit.setContentDescription(item);
-        hit.setFocusable(true);
-        hit.setSelected(active);
-        hit.setOnClickListener(v -> action.run());
-        bar.addView(hit, new LinearLayout.LayoutParams(0, dp(58), 1));
-    }
-
     private void title(LinearLayout into, String value) {
         TextView heading = label(value, 21, text, true);
         heading.setPadding(0, dp(15), 0, dp(7));
@@ -642,8 +1043,8 @@ public final class NativeStoreActivity extends ComponentActivity {
         result.setText(value);
         result.setAllCaps(false);
         result.setMinHeight(dp(48));
-        result.setTextColor(primary ? Color.WHITE : blue);
-        result.setBackground(shape(primary ? 0xff275adc : surface, primary ? 0xff275adc : border, 13));
+        result.setTextColor(primary ? onPrimary : blue);
+        result.setBackground(shape(primary ? blue : surface, primary ? blue : border, 13));
         result.setPadding(dp(12), dp(6), dp(12), dp(6));
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-2, -2);
         params.setMargins(dp(2), dp(3), dp(2), dp(3));
@@ -657,15 +1058,8 @@ public final class NativeStoreActivity extends ComponentActivity {
         view.setText(value);
         view.setTextSize(size);
         view.setTextColor(color);
-        if (bold) view.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        view.setTypeface(catalogueFont != null ? catalogueFont : Typeface.DEFAULT, bold ? Typeface.BOLD : Typeface.NORMAL);
         view.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
-        return view;
-    }
-
-    private View line() {
-        View view = new View(this);
-        view.setBackgroundColor(border);
-        view.setLayoutParams(new LinearLayout.LayoutParams(-1, dp(1)));
         return view;
     }
 

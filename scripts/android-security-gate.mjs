@@ -46,6 +46,8 @@ const allowedPermissions = new Set([
   "android.permission.INTERNET",
   "android.permission.POST_NOTIFICATIONS",
   "android.permission.REORDER_TASKS",
+  "android.permission.ACCESS_COARSE_LOCATION",
+  "android.permission.ACCESS_FINE_LOCATION",
 ]);
 
 for (const permission of permissions) {
@@ -73,8 +75,6 @@ for (const forbiddenPermission of [
   "android.permission.WRITE_EXTERNAL_STORAGE",
   "android.permission.ACCESS_MEDIA_LOCATION",
   "android.permission.CAMERA",
-  "android.permission.ACCESS_COARSE_LOCATION",
-  "android.permission.ACCESS_FINE_LOCATION",
   "android.permission.ACCESS_BACKGROUND_LOCATION",
   "android.permission.RECORD_AUDIO",
   "android.permission.READ_CONTACTS",
@@ -283,7 +283,7 @@ forbidText(gradle, "manifestPlaceholders", "App Link verification must not rely 
 requireText(gradle, "compileSdk 36", "compileSdk must remain 36.");
 requireText(gradle, "targetSdk 36", "targetSdk must remain 36.");
 requireText(gradle, "minSdk 24", "minSdk must remain 24.");
-requireText(gradle, 'versionName "1.1.5"', "Expected Android versionName 1.1.5.");
+requireText(gradle, 'versionName "1.1.37"', "Expected Android versionName 1.1.37.");
 requireText(
   gradle,
   'com.google.androidbrowserhelper:androidbrowserhelper:2.7.3',

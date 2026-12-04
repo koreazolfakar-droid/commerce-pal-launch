@@ -1,0 +1,29 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {test} from 'node:test';
+
+const read = name => readFileSync(`android/app/src/main/kotlin/store/spacecallapp/app/${name}.kt`, 'utf8');
+
+test('trace distinguishes provider return, token exchange and existing server user verification', () => {
+  const screen = read('AndroidAccountActivity');
+  const auth = read('AndroidCustomerAuth');
+  assert.match(screen, /GOOGLE_REQUEST\)[\s\S]*credentials\.getCredential[\s\S]*GOOGLE_RETURNED\)/);
+  assert.match(auth, /STORE_EXCHANGE\)[\s\S]*request\("\/token\?grant_type=id_token"[\s\S]*STORE_GRANT_RECEIVED\)/);
+  assert.match(auth, /STORE_USER_VERIFY\)[\s\S]*request\("\/user"[\s\S]*confirmedCustomer[\s\S]*STORE_VERIFIED\)/);
+  assert.match(screen, /GetCredentialCancellationException\)[\s\S]*PROVIDER_NOT_AUTHORIZED/);
+});
+
+test('diagnostics leave the app only via a user copy action without raw login inputs or errors', () => {
+  const view = read('GuestSignInSheet');
+  const trace = read('GoogleSignInTrace');
+  assert.match(view, /TextButton\(onClick = onCopyDiagnostics\)/);
+  assert.match(view, /Copy sign-in diagnostics/);
+  assert.match(read('AndroidAccountActivity'), /onCopyDiagnostics = \(?\{[\s\S]*setPrimaryClip\(/);
+  assert.doesNotMatch(trace, /Log\.|println\(|SharedPreferences|FileOutputStream|Throwable|Exception|\btoken:|\bnonce:|\bemail:/i);
+});
+
+test('the auth requests contribute only numeric HTTP statuses to their phase', () => {
+  assert.match(read('CustomerStoreApi'), /val status = connection.responseCode\s*onHttpStatus\?\.invoke\(status\)/);
+  assert.match(read('AndroidCustomerAuth'), /onHttpStatus = trace\?::recordHttpStatus|onHttpStatus = trace\?\.let \{ it::recordHttpStatus \}/);
+  assert.match(read('GoogleSignInTrace'), /if \(outcome != null \|\| status !in 100\.\.599\) return/);
+});

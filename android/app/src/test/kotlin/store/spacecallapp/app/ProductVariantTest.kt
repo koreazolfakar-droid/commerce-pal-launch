@@ -18,6 +18,14 @@ class ProductVariantTest {
         assertEquals(b, VariantPicker.primary(listOf(b)))
     }
 
+    @Test fun defaultTitleIsHiddenButItsRealVariantIsStillPurchasable() {
+        val default = a.copy(options = mapOf("Title" to "Default Title"))
+        assertTrue(VariantPicker.visibleOptions(listOf(default)).isEmpty())
+        assertEquals(default, VariantPicker.primary(listOf(default)))
+        assertEquals(linkedMapOf("Color" to setOf("Blue", "Red"), "Capacity" to setOf("128GB", "256GB")),
+            VariantPicker.visibleOptions(listOf(default, a, c)))
+    }
+
     @Test fun preservesOtherOptionsWhenAvailable() {
         assertEquals(c, VariantPicker.select(listOf(a, b, c, d), d, "Color", "Red"))
         assertEquals(c, VariantPicker.select(listOf(a, b, c, d), a, "Color", "Red"))

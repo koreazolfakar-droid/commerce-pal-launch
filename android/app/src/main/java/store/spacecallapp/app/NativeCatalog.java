@@ -3,6 +3,7 @@ package store.spacecallapp.app;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.net.Uri;
+import android.util.Log;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -14,7 +15,11 @@ import java.math.BigDecimal;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Set;
 
 import javax.net.ssl.HttpsURLConnection;
 
@@ -32,7 +37,7 @@ final class NativeCatalog {
             + "compare_at_price,stock_quantity,track_inventory,allow_backorder,best_seller,created_at,"
             + "brand:cms_brands!store_products_brand_id_fkey(name),"
             + "images:store_product_images(url,thumbnail_url,is_primary,sort_order),"
-            + "variants:store_product_variants(price,is_active,stock_quantity,track_inventory,allow_backorder)";
+            + "variants:store_product_variants(price,compare_at_price,is_active,stock_quantity,track_inventory,allow_backorder,sort_order,id)";
 
     static final class Page {
         final List<NativeProduct> items;
@@ -60,21 +65,121 @@ final class NativeCatalog {
         return new JSONArray(new String(data, StandardCharsets.UTF_8));
     }
 
+    List<ShopCategoryFacets.Facet> shopCategories() throws Exception {
+        Map<String, ShopCategoryFacets.Facet> facets = new LinkedHashMap<>();
+        JSONArray rows = homeCategories(false);
+        for (int i = 0; i < rows.length(); i++) {
+            JSONObject row = rows.getJSONObject(i);
+            String id = text(row, "id");
+            String slug = text(row, "slug");
+            String name = text(row, "name");
+            if (validCategoryId(id) && NativeProduct.safeHandle(slug) && !name.isEmpty()) {
+                facets.put(id, new ShopCategoryFacets.Facet(id, slug, name, text(row, "name_ar")));
+            }
+        }
+        Map<String, Integer> counts = activeFacetCounts("category_id", facets.keySet());
+        return ShopCategoryFacets.fullList(facets, counts);
+    }
+
+    List<ShopBrandFacets.Brand> shopBrands() throws Exception {
+        JSONArray rows = publicCms().optJSONArray("brands");
+        if (rows == null) throw new IOException("Missing storefront brands");
+        Map<String, String> facets = new LinkedHashMap<>();
+        for (int i = 0; i < rows.length(); i++) {
+            JSONObject row = rows.getJSONObject(i);
+            String id = text(row, "id");
+            String name = text(row, "name");
+            if (validCategoryId(id) && !name.isEmpty()) facets.putIfAbsent(id, name);
+        }
+        return ShopBrandFacets.populated(facets, activeFacetCounts("brand_id", facets.keySet()));
+    }
+
+    private Map<String, Integer> activeFacetCounts(String column, Set<String> publishedIds) throws Exception {
+        Map<String, Integer> counts = new LinkedHashMap<>();
+        if (publishedIds.isEmpty()) return counts;
+        // Compact active assignments only: don't infer facet options from the cards already on screen.
+        final int pageSize = 500;
+        for (int offset = 0; offset < 10_000; offset += pageSize) {
+            Uri url = Uri.parse(ORIGIN + "/rest/v1/store_products").buildUpon()
+                    .appendQueryParameter("select", column)
+                    .appendQueryParameter("status", "eq.active")
+                    .appendQueryParameter("order", "sort_order.asc,created_at.desc,id.asc")
+                    .appendQueryParameter("limit", Integer.toString(pageSize))
+                    .appendQueryParameter("offset", Integer.toString(offset)).build();
+            JSONArray page = new JSONArray(new String(fetch(url.toString(), "application/json",
+                    PUBLISHABLE_KEY, 150_000), StandardCharsets.UTF_8));
+            for (int i = 0; i < page.length(); i++) {
+                String id = text(page.getJSONObject(i), column);
+                if (publishedIds.contains(id)) counts.merge(id, 1, Integer::sum);
+            }
+            if (page.length() < pageSize) return counts;
+        }
+        throw new IOException("Store facet index exceeded its page limit");
+    }
+
+    JSONArray collections() throws Exception {
+        Uri url = Uri.parse(ORIGIN + "/rest/v1/store_collections").buildUpon()
+                .appendQueryParameter("select", "id,handle,title,title_ar,description,image_url,sort_order")
+                .appendQueryParameter("is_active", "eq.true")
+                .appendQueryParameter("order", "sort_order.asc,title.asc").build();
+        return new JSONArray(new String(fetch(url.toString(), "application/json", PUBLISHABLE_KEY, 300_000),
+                StandardCharsets.UTF_8));
+    }
+
+    List<ShopCollectionFacets.Option> shopCollections() throws Exception {
+        Map<String, ShopCollectionFacets.Option> options = new LinkedHashMap<>();
+        Uri url = Uri.parse(ORIGIN + "/rest/v1/store_collections").buildUpon()
+                .appendQueryParameter("select", "id,handle,title,title_ar")
+                .appendQueryParameter("is_active", "eq.true")
+                .appendQueryParameter("order", "sort_order.asc,title.asc")
+                .appendQueryParameter("limit", "500").build();
+        JSONArray rows = new JSONArray(new String(fetch(url.toString(), "application/json", PUBLISHABLE_KEY, 300_000),
+                StandardCharsets.UTF_8));
+        for (int i = 0; i < rows.length(); i++) {
+            JSONObject row = rows.getJSONObject(i);
+            String id = text(row, "id");
+            String title = text(row, "title");
+            if (validCategoryId(id) && !title.isEmpty() && ShopCollectionFacets.visible(text(row, "handle")))
+                options.putIfAbsent(id, new ShopCollectionFacets.Option(id, title, text(row, "title_ar")));
+        }
+        return new ArrayList<>(options.values());
+    }
+
     Page list(int offset) throws Exception { return list(offset, ""); }
 
     Page list(int offset, String categoryId) throws Exception {
+        return list(offset, categoryId, "", "");
+    }
+
+    Page list(int offset, String categoryId, String brandId, String collectionId) throws Exception {
+        return list(offset, categoryId == null || categoryId.isEmpty() ? Collections.emptyList() : Collections.singletonList(categoryId), brandId, collectionId);
+    }
+
+    Page list(int offset, List<String> categories, String brandId, String collectionId) throws Exception {
+        return list(offset, categories, brandId.isEmpty() ? Collections.emptyList() : Collections.singletonList(brandId),
+                ShopCollectionFacets.effective(Collections.emptyList(), collectionId), ShopSortMode.Featured);
+    }
+
+    Page list(int offset, List<String> categories, List<String> brands, List<String> collectionIds, ShopSortMode mode) throws Exception {
+        if (mode.isPrice() || mode == ShopSortMode.Discount)
+            throw new IllegalArgumentException("This sort needs all scoped pages");
+        String categoryFilter = ShopCategoryFacets.filter(categories);
+        String collectionFilter = ShopCollectionFacets.filter(collectionIds);
+        String fields = FIELDS;
+        if (!collectionFilter.isEmpty()) fields += ",membership:store_collection_products!inner(collection_id)";
         Uri.Builder url = Uri.parse(ORIGIN + "/rest/v1/store_products").buildUpon()
-                .appendQueryParameter("select", FIELDS)
+                .appendQueryParameter("select", fields)
                 .appendQueryParameter("status", "eq.active")
                 .appendQueryParameter("variants.is_active", "eq.true")
+                .appendQueryParameter("variants.order", "sort_order.asc,id.asc")
                 .appendQueryParameter("images.order", "is_primary.desc,sort_order.asc")
-                .appendQueryParameter("order", "sort_order.asc,created_at.desc,id.asc")
+                .appendQueryParameter("order", mode.order)
                 .appendQueryParameter("limit", Integer.toString(PAGE_SIZE))
                 .appendQueryParameter("offset", Integer.toString(offset));
-        if (categoryId != null && !categoryId.isEmpty()) {
-            if (!validCategoryId(categoryId)) throw new IOException("Invalid category");
-            url.appendQueryParameter("category_id", "eq." + categoryId);
-        }
+        if (!categoryFilter.isEmpty()) url.appendQueryParameter("category_id", categoryFilter);
+        String brandFilter = ShopBrandFacets.filter(brands);
+        if (!brandFilter.isEmpty()) url.appendQueryParameter("brand_id", brandFilter);
+        if (!collectionFilter.isEmpty()) url.appendQueryParameter("membership.collection_id", collectionFilter);
         byte[] data = fetch(url.build().toString(), "application/json", PUBLISHABLE_KEY, 3_000_000);
         JSONArray rows = new JSONArray(new String(data, StandardCharsets.UTF_8));
         List<NativeProduct> products = new ArrayList<>();
@@ -85,9 +190,83 @@ final class NativeCatalog {
         return new Page(products, rows.length() == PAGE_SIZE);
     }
 
+    Page priceOrdered(List<String> categories, List<String> brands, List<String> collectionIds, ShopSortMode mode) throws Exception {
+        if (!mode.isPrice()) throw new IllegalArgumentException("Expected price order");
+        List<NativeProduct> items = ShopPriceOrder.collect(
+                offset -> list(offset, categories, brands, collectionIds, ShopSortMode.Featured),
+                PAGE_SIZE, mode == ShopSortMode.PriceHigh);
+        return new Page(items, false);
+    }
+
+    Page filteredCatalog(List<String> categories, List<String> brands, List<String> collectionIds,
+                         ShopSortMode mode, ShopFacets facets) throws Exception {
+        ShopSortMode feedOrder = mode.isPrice() || mode == ShopSortMode.Discount ? ShopSortMode.Featured : mode;
+        List<NativeProduct> items = ShopPriceOrder.readComplete(
+                offset -> list(offset, categories, brands, collectionIds, feedOrder), PAGE_SIZE);
+        items.removeIf(product -> !facets.matches(product));
+        if (mode.isPrice()) ShopPriceOrder.order(items, mode == ShopSortMode.PriceHigh);
+        else if (mode == ShopSortMode.Discount) ShopPriceOrder.orderByDiscount(items);
+        return new Page(items, false);
+    }
+
+    List<NativeProduct> homeBestsellers(int count) throws Exception {
+        JSONArray rows = homeProducts(count, false, true, "", "");
+        return parseProducts(rows);
+    }
+
+    List<NativeProduct> homeNewest() throws Exception {
+        return parseProducts(homeProducts(12, true, false, "", ""));
+    }
+
+    List<NativeProduct> homeMerchandise(List<String> ids) throws Exception {
+        if (ids.isEmpty() || ids.size() > 10) return new ArrayList<>();
+        for (String id : ids) if (!validCategoryId(id)) throw new IOException("Invalid product selection");
+        JSONArray rows = homeProducts(ids.size(), false, false, String.join(",", ids), "");
+        Map<String, NativeProduct> byId = new LinkedHashMap<>();
+        for (int i = 0; i < rows.length(); i++) {
+            JSONObject row = rows.getJSONObject(i);
+            NativeProduct item = parse(row);
+            if (item != null) byId.put(text(row, "id"), item);
+        }
+        List<NativeProduct> result = new ArrayList<>();
+        for (String id : ids) if (byId.containsKey(id)) result.add(byId.get(id));
+        return result;
+    }
+
+    List<NativeProduct> homeBrandProducts(String brandId) throws Exception {
+        if (!validCategoryId(brandId)) throw new IOException("Invalid storefront brand");
+        return parseProducts(homeProducts(36, false, false, "", brandId));
+    }
+
+    private JSONArray homeProducts(int count, boolean newest, boolean best, String ids, String brandId) throws Exception {
+        Uri.Builder builder = Uri.parse(ORIGIN + "/rest/v1/store_products").buildUpon()
+                .appendQueryParameter("select", FIELDS)
+                .appendQueryParameter("status", "eq.active")
+                .appendQueryParameter("variants.is_active", "eq.true")
+                .appendQueryParameter("variants.order", "sort_order.asc,id.asc")
+                .appendQueryParameter("images.order", "is_primary.desc,sort_order.asc")
+                .appendQueryParameter("order", newest ? "created_at.desc,sort_order.asc,id.asc" : "sort_order.asc,created_at.desc,id.asc")
+                .appendQueryParameter("limit", Integer.toString(Math.max(1, Math.min(36, count))));
+        if (best) builder.appendQueryParameter("best_seller", "eq.true");
+        if (!brandId.isEmpty()) builder.appendQueryParameter("brand_id", "eq." + brandId);
+        if (!ids.isEmpty()) builder.appendQueryParameter("id", "in.(" + ids + ")");
+        return new JSONArray(new String(fetch(builder.build().toString(), "application/json", PUBLISHABLE_KEY, 800_000),
+                StandardCharsets.UTF_8));
+    }
+
+    private static List<NativeProduct> parseProducts(JSONArray rows) throws Exception {
+        List<NativeProduct> result = new ArrayList<>();
+        for (int i = 0; i < rows.length(); i++) {
+            NativeProduct item = parse(rows.getJSONObject(i));
+            if (item != null) result.add(item);
+        }
+        return result;
+    }
+
     JSONObject productDetail(String handle) throws Exception {
         if (!NativeProduct.safeHandle(handle)) throw new IOException("Invalid product handle");
         String detailFields = FIELDS.substring(0, FIELDS.lastIndexOf("variants:"))
+                + "specifications,category:store_categories(id,name,name_ar,slug),"
                 + "variants:store_product_variants(id,title,price,compare_at_price,is_active,"
                 + "stock_quantity,track_inventory,allow_backorder,options,image_url,sort_order)";
         Uri url = Uri.parse(ORIGIN + "/rest/v1/store_products").buildUpon()
@@ -125,16 +304,17 @@ final class NativeCatalog {
         String handle = text(row, "handle");
         String title = text(row, "title");
         if (!NativeProduct.safeHandle(handle) || title.isEmpty()) return null;
-        List<BigDecimal> prices = new ArrayList<>();
+        List<CatalogCardPrice.Variant> variants = new ArrayList<>();
         boolean anyVariantAvailable = false;
         boolean hasVariant = false;
-        JSONArray variants = row.optJSONArray("variants");
-        for (int i = 0; variants != null && i < variants.length(); i++) {
-            JSONObject item = variants.optJSONObject(i);
+        JSONArray variantRows = row.optJSONArray("variants");
+        for (int i = 0; variantRows != null && i < variantRows.length(); i++) {
+            JSONObject item = variantRows.optJSONObject(i);
             if (item == null || !item.optBoolean("is_active")) continue;
             hasVariant = true;
-            anyVariantAvailable |= salable(item);
-            prices.add(money(item, "price"));
+            boolean available = salable(item);
+            anyVariantAvailable |= available;
+            variants.add(new CatalogCardPrice.Variant(money(item, "price"), money(item, "compare_at_price"), available));
         }
         List<String> photos = new ArrayList<>();
         JSONArray images = row.optJSONArray("images");
@@ -144,10 +324,10 @@ final class NativeCatalog {
             if (!allowedPhoto(url)) url = text(image, "url");
             if (allowedPhoto(url) && !photos.contains(url)) photos.add(url);
         }
+        CatalogCardPrice.Quote quote = CatalogCardPrice.pick(money(row, "base_price"), money(row, "compare_at_price"), variants);
         return new NativeProduct(handle, title, text(row, "title_ar"), text(row, "description"),
                 text(row, "description_ar"), text(row, "product_type"), text(row.optJSONObject("brand"), "name"),
-                text(row, "currency"), NativeProduct.minimumPrice(money(row, "base_price"), prices),
-                money(row, "compare_at_price"), text(row, "created_at"),
+                text(row, "currency"), quote.price(), quote.compareAt(), text(row, "created_at"),
                 hasVariant ? anyVariantAvailable : salable(row), row.optBoolean("best_seller"), photos);
     }
 
@@ -183,7 +363,8 @@ final class NativeCatalog {
         connection.setRequestProperty("Accept", accept);
         if (key != null) connection.setRequestProperty("apikey", key);
         try {
-            if (connection.getResponseCode() != 200) throw new IOException("Catalogue resource unavailable");
+            int status = connection.getResponseCode();
+            if (status != 200) throw new CatalogHttpException(status);
             try (InputStream input = connection.getInputStream();
                  ByteArrayOutputStream output = new ByteArrayOutputStream()) {
                 byte[] buffer = new byte[8192];
@@ -194,8 +375,23 @@ final class NativeCatalog {
                 }
                 return output.toByteArray();
             }
+        } catch (IOException error) {
+            if (BuildConfig.DEBUG && key != null) {
+                String kind = error instanceof CatalogHttpException ? "HTTP " + ((CatalogHttpException) error).status
+                        : error.getClass().getSimpleName();
+                // Do not log full URLs, query strings, headers, response bodies or keys.
+                String path = connection.getURL().getPath();
+                if ("/rest/v1/store_products".equals(path)) Log.w("SpaceCallCatalog", "Product feed: " + kind);
+                else Log.w("SpaceCallCatalog", "Store metadata: " + kind);
+            }
+            throw error;
         } finally {
             connection.disconnect();
         }
+    }
+
+    private static final class CatalogHttpException extends IOException {
+        final int status;
+        CatalogHttpException(int status) { super("Catalogue resource unavailable"); this.status = status; }
     }
 }
