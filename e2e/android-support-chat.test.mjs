@@ -57,3 +57,14 @@ test("profile hub replaces the placeholder and routes its quick actions natively
   assert.match(profile, /ProfileShortcut\(l\("My orders"/);
   assert.match(profile, /ProfileRow\(l\("Appearance"/);
 });
+
+test("profile reads only its own contact fields, separately from sign-in identity", () => {
+  const data = read(native + "CustomerProfileSummary.kt");
+  const profile = read(native + "CustomerProfileHome.kt");
+  assert.match(data, /AppCustomerSession\.state\.value !== session/);
+  assert.match(data, /CustomerStoreApi\.rows\("store_customer_profiles", session/);
+  assert.match(data, /"user_id" to "eq\.\$id"/);
+  assert.match(data, /row\.optString\("user_id"\) != id/);
+  assert.doesNotMatch(data, /POST|PATCH|PUT|DELETE|Log\./);
+  assert.match(profile, /Contact email[\s\S]*Sign-in email/);
+});

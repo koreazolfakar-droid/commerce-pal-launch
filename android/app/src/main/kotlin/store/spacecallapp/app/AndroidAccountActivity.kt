@@ -249,7 +249,18 @@ class AndroidAccountActivity : ComponentActivity() {
                             if (showAddresses) {
                                 key(account.customerId) { SavedAddresses(account, ar) }
                             } else {
-                                CustomerProfileHome(ar = ar, email = account.displayEmail, busy = busy,
+                                val profile by produceState<Result<CustomerProfileSummary?>?>(null, account) {
+                                    value = null
+                                    try {
+                                        val current = withContext(Dispatchers.IO) { CustomerProfileSummary.load(account) }
+                                        if (AppCustomerSession.state.value === account) value = Result.success(current)
+                                    } catch (cancelled: CancellationException) { throw cancelled }
+                                    catch (failure: Exception) {
+                                        if ((failure as? StoreApiError)?.code == "invalid_session") AppCustomerSession.invalidate(account)
+                                        else if (AppCustomerSession.state.value === account) value = Result.failure(failure)
+                                    }
+                                }
+                                CustomerProfileHome(ar = ar, email = account.displayEmail, profile = profile, busy = busy,
                                     onOrders = { startActivity(Intent(this@AndroidAccountActivity, AndroidOrdersActivity::class.java)) },
                                     onWishlist = { startActivity(Intent(this@AndroidAccountActivity, AndroidWishlistActivity::class.java)) },
                                     onAddresses = { showAddresses = true },

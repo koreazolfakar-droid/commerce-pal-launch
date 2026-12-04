@@ -5,7 +5,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
@@ -15,17 +15,20 @@ import androidx.compose.ui.unit.dp
 
 /** Signed-in hub. Every available action stays within the native storefront. */
 @Composable
-internal fun CustomerProfileHome(ar: Boolean, email: String, busy: Boolean,
+internal fun CustomerProfileHome(ar: Boolean, email: String, profile: Result<CustomerProfileSummary?>?, busy: Boolean,
     onOrders: () -> Unit, onWishlist: () -> Unit, onAddresses: () -> Unit, onSupport: () -> Unit,
     onLanguage: () -> Unit, onTheme: () -> Unit, onSignOut: () -> Unit) {
     fun l(en: String, arabic: String) = if (ar) arabic else en
     val colors = MaterialTheme.colorScheme
+    val details = profile?.getOrNull()
+    var showDetails by remember { mutableStateOf(false) }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         Surface(shape = CircleShape, color = colors.primaryContainer) {
             Icon(painterResource(R.drawable.ic_store_user), null, Modifier.padding(14.dp).size(28.dp), tint = colors.primary)
         }
         Column(Modifier.weight(1f)) {
-            Text(l("Space Call account", "حساب Space Call"), style = MaterialTheme.typography.titleLarge)
+            Text(details?.fullName?.takeIf(String::isNotBlank) ?: l("Space Call account", "حساب Space Call"),
+                style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (email.isNotBlank()) Text(email, style = MaterialTheme.typography.bodyMedium,
                 color = colors.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
@@ -37,6 +40,22 @@ internal fun CustomerProfileHome(ar: Boolean, email: String, busy: Boolean,
             ProfileShortcut(l("Addresses", "العناوين"), R.drawable.ic_store_pin, onAddresses, Modifier.weight(1f))
         }
     }
+    Text(l("Account", "الحساب"), style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant)
+    ProfileRow(l("Personal information", "المعلومات الشخصية"), R.drawable.ic_store_user) { showDetails = true }
+    if (showDetails) AlertDialog(onDismissRequest = { showDetails = false },
+        title = { Text(l("Personal information", "المعلومات الشخصية")) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (profile == null) CircularProgressIndicator(Modifier.size(24.dp))
+                else if (profile.isFailure) Text(l("Couldn't load profile information.", "تعذّر تحميل معلومات الملف الشخصي."))
+                else {
+                    Text(l("Name", "الاسم") + ": " + details?.fullName.orEmpty().ifBlank { "—" })
+                    Text(l("Contact phone", "هاتف التواصل") + ": " + details?.contactPhone.orEmpty().ifBlank { "—" })
+                    Text(l("Contact email", "بريد التواصل") + ": " + details?.contactEmail.orEmpty().ifBlank { "—" })
+                    if (email.isNotBlank()) Text(l("Sign-in email", "بريد تسجيل الدخول") + ": " + email)
+                }
+            }
+        }, confirmButton = { TextButton(onClick = { showDetails = false }) { Text(l("Done", "تم")) } })
     Text(l("Delivery address", "عنوان التوصيل"), style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant)
     ProfileRow(l("Saved addresses", "العناوين المحفوظة"), R.drawable.ic_store_pin, onAddresses)
     Text(l("Preferences", "التفضيلات"), style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant)
