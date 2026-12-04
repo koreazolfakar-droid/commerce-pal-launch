@@ -28,3 +28,24 @@ test("real emulator search requires a live card and opens that same product nati
   assert.match(smoke, /search-suggestion:honor-watch-4/);
   assert.match(smoke, /capture_native_destination AndroidProductActivity native-search-opened-product.*product-detail:honor-watch-4/);
 });
+
+
+test("search field and result separators follow the mobile overlay without reducing action targets", () => {
+  assert.match(web, /items-center gap-2.*role="search"/);
+  assert.match(web, /className="divide-y"/);
+  assert.match(native, /Arrangement.spacedBy[(]8.dp[)]/);
+  assert.match(native, /BasicTextField[(]value = text/);
+  assert.match(native, /weight[(]1f[)].height[(]44.dp[)].focusRequester/);
+  assert.match(native, /decorationBox = [{] inner ->/);
+  assert.match(native, /padding[(]horizontal = 12.dp[)]/);
+  assert.match(native, /if [(]index > 0[)] HorizontalDivider/);
+  assert.match(native, /IconButton[(]onClick = ::submit/);
+  assert.match(native, /IconButton[(]onClick = dismiss/);
+});
+
+test("emulator captures the actual keyboard boundary before tapping the product", () => {
+  const guard = smoke.indexOf("check-search-overlay-ime.py");
+  const capture = smoke.indexOf("native-search-live-result 'content-desc=");
+  const tap = smoke.indexOf('tap_owned_node "$output/native-search-live-result-ui.xml"');
+  assert.ok(capture >= 0 && capture < guard && guard < tap);
+});
