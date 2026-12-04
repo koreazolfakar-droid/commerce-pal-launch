@@ -121,8 +121,17 @@ case "$*" in
     [[ "$(cat "$STATE/activity")" == AndroidSupportChatActivity ]] || exit 1
     echo AndroidAccountActivity > "$STATE/activity"
     echo 'Welcome to Space Call' > "$STATE/label" ;;
+  "shell pm list packages com.google.android.gms") ;;
+  "shell input tap 540 1250")
+    [[ "$(cat "$STATE/activity")" == AndroidAccountActivity ]] || exit 1
+    touch "$STATE/google-attempted" ;;
+  "shell input tap 530 1320")
+    [[ -f "$STATE/google-attempted" && "$SCENARIO" == diagnostics-copy ]] || exit 1
+    touch "$STATE/google-copied" ;;
   "shell input tap 950 1000")
     [[ "$(cat "$STATE/activity")" == AndroidAccountActivity ]] || exit 1
+    if [[ "$SCENARIO" == diagnostics-copy && -f "$STATE/from-home" ]]; then [[ -f "$STATE/google-copied" ]] || exit 1; fi
+    rm -f "$STATE/google-attempted"
     if [[ -f "$STATE/from-home" ]]; then
       rm -f "$STATE/from-home"
       echo ComposeStoreHomeActivity > "$STATE/activity"
@@ -211,7 +220,10 @@ case "$*" in
         shared+='<node package="store.spacecallapp.app.debug" content-desc="Close sign-in" clickable="true" bounds="[910,970][990,1030]"/>'
         enabled=true
         if [[ "$SCENARIO" == google-disabled ]]; then enabled=false; fi
-        shared+="<node package=\"store.spacecallapp.app.debug\" enabled=\"$enabled\" clickable=\"true\" bounds=\"[450,1225][630,1275]\"><node package=\"store.spacecallapp.app.debug\" text=\"Continue with Google\" enabled=\"true\" clickable=\"false\"/></node>"
+        shared+="<node package=\"store.spacecallapp.app.debug\" enabled=\"$enabled\" clickable=\"true\" bounds=\"[450,1225][630,1275]\"><node package=\"store.spacecallapp.app.debug\" text=\"Continue with Google\" enabled=\"true\" clickable=\"false\" bounds=\"[450,1225][630,1275]\"/></node>"
+        if [[ -f "$STATE/google-attempted" && "$SCENARIO" == diagnostics-copy ]]; then
+          shared+='<node package="store.spacecallapp.app.debug" text="Google is unavailable. (SC-G02)"/><node package="store.spacecallapp.app.debug" text="Copy sign-in diagnostics" clickable="true" bounds="[450,1290][610,1350]"/>'
+        fi
         if [[ "$SCENARIO" == google-client-missing ]]; then
           shared+='<node package="store.spacecallapp.app.debug" text="Google sign-in is not enabled in this build. (SC-G01)"/>'
         fi ;;
@@ -345,7 +357,7 @@ exec '${python}' "$@"
   }
   const out = join(dir,"out");
   return {out, ...spawnSync("bash",["android/parity/smoke.sh","dummy.apk",out],{
-    env:{...process.env,PATH:dir+":"+process.env.PATH,STATE:dir,SCENARIO:scenario,SPACE_CALL_QA_COLLECTIONS:collections?"1":"0"},
+    env:{...process.env,PATH:dir+":"+process.env.PATH,STATE:dir,SCENARIO:scenario,SPACE_CALL_QA_COLLECTIONS:collections?"1":"0",SPACE_CALL_QA_GOOGLE_DIAGNOSTICS:scenario.startsWith("diagnostics-")?"1":"0"},
     encoding:"utf8"
   })};
 }
@@ -637,4 +649,13 @@ test("removing one collection chip must not leave products from the dismissed co
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /Removing the second chip left products outside the remaining collection/);
   assert.ok(existsSync(join(result.out, "shop-collections-first-only.png")));
+});
+
+test("the no-provider emulator can open and copy sign-in diagnostics without an account", (t) => {
+  const good = run(t, "diagnostics-copy");
+  assert.equal(good.status, 0, good.stderr);
+  assert.ok(existsSync(join(good.out, "google-diagnostics-copied.png")));
+  const absent = run(t, "diagnostics-missing");
+  assert.notEqual(absent.status, 0);
+  assert.match(absent.stderr, /Native UI not ready: \/google-diagnostics/);
 });

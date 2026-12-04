@@ -26,7 +26,8 @@ internal object CustomerStoreApi {
         return JSONArray(request(uri.toString(), "GET", bearer = token))
     }
 
-    fun request(path: String, method: String, body: JSONObject? = null, bearer: String? = null): String {
+    fun request(path: String, method: String, body: JSONObject? = null, bearer: String? = null,
+        onHttpStatus: ((Int) -> Unit)? = null): String {
         require(path.startsWith("/") && !path.startsWith("//"))
         val connection = URL("https://${NativeCatalog.HOST}$path").openConnection() as HttpsURLConnection
         connection.requestMethod = method
@@ -51,6 +52,7 @@ internal object CustomerStoreApi {
                 connection.outputStream.use { it.write(bytes) }
             }
             val status = connection.responseCode
+            onHttpStatus?.invoke(status)
             if (status in 200..299) {
                 return if (status == 204) "" else read(connection.inputStream, 2 * 1024 * 1024)
             }

@@ -14,7 +14,7 @@ test("Supabase Auth machine-readable errors map to safe diagnostics without chan
 });
 test("the token exchange still requires a server-confirmed customer identity", () => {
   const login = read("AndroidCustomerAuth");
-  assert.match(login, /request\("\/user", "GET", bearer = token\)/);
+  assert.match(login, /request\("\/user", "GET", bearer = token, trace = trace\)/);
   assert.match(login, /AndroidAuthPolicy\.confirmedCustomer\(/);
   assert.match(login, /customer\.optBoolean\("is_anonymous", false\)/);
   assert.match(login, /\.put\("nonce", rawNonce\)/);

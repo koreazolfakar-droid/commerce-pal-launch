@@ -22,7 +22,7 @@ import androidx.compose.ui.unit.sp
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun GuestSignInSheet(ar: Boolean, enabled: Boolean, busy: Boolean, notice: String,
-    onClose: () -> Unit, onGoogle: () -> Unit) {
+    onClose: () -> Unit, onGoogle: () -> Unit, onCopyDiagnostics: (() -> Unit)? = null) {
     fun l(en: String, arabic: String) = if (ar) arabic else en
     val colors = MaterialTheme.colorScheme
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true,
@@ -67,6 +67,11 @@ internal fun GuestSignInSheet(ar: Boolean, enabled: Boolean, busy: Boolean, noti
             if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             if (notice.isNotBlank()) Text(notice, Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+            if (!busy && onCopyDiagnostics != null) {
+                TextButton(onClick = onCopyDiagnostics) {
+                    Text(l("Copy sign-in diagnostics", "نسخ تشخيص تسجيل الدخول"))
+                }
+            }
             // The website's phone flow needs its challenge integration; do not bypass it.
             Text(l("Phone sign-in isn't available in this Android version.",
                 "دخول الهاتف غير متاح بعد بهالنسخة من التطبيق."), style = MaterialTheme.typography.bodySmall,

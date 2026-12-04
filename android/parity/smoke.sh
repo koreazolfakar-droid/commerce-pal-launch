@@ -277,7 +277,21 @@ capture_native_destination ComposeStoreHomeActivity home-after-campaign 'Shop by
 tap_owned_node "$output/home-after-campaign-ui.xml" 'Account' 'الحساب'
 capture_native_destination AndroidAccountActivity home-account-guest 'Welcome to Space Call|مرحبًا بك في Space Call'
 assert_google_sign_in_ready "$output/home-account-guest-ui.xml"
-tap_owned_node "$output/home-account-guest-ui.xml" 'Close sign-in' 'إغلاق تسجيل الدخول'
+account_ui="$output/home-account-guest-ui.xml"
+# Never request a credential on a Play-enabled image. This lane exercises only the
+# native error/copy path on the account-free default AOSP emulator used by CI.
+if [[ ${SPACE_CALL_QA_GOOGLE_DIAGNOSTICS:-1} == 1 ]]; then
+  read_device shell pm list packages com.google.android.gms > "$output/google-provider-packages.txt"
+  if ! grep -Eq '^package:com\.google\.android\.gms[[:space:]]*$' "$output/google-provider-packages.txt"; then
+    tap_owned_node "$account_ui" 'Continue with Google' 'المتابعة عبر Google'
+    capture_visible /google-diagnostics google-diagnostics '(Copy sign-in diagnostics|نسخ تشخيص تسجيل الدخول)'
+    grep -Eq '\(SC-G(02|03|09|10)\)' "$output/google-diagnostics-ui.xml"
+    tap_owned_node "$output/google-diagnostics-ui.xml" 'Copy sign-in diagnostics' 'نسخ تشخيص تسجيل الدخول'
+    capture_native_destination AndroidAccountActivity google-diagnostics-copied '(Copy sign-in diagnostics|نسخ تشخيص تسجيل الدخول)'
+    account_ui="$output/google-diagnostics-copied-ui.xml"
+  fi
+fi
+tap_owned_node "$account_ui" 'Close sign-in' 'إغلاق تسجيل الدخول'
 capture_native_destination ComposeStoreHomeActivity home-after-sign-in 'Shop by Category|تسوّق حسب الفئة'
 smoke_support_launcher home-after-sign-in home ComposeStoreHomeActivity 'Shop by Category|تسوّق حسب الفئة'
 capture_visible /home-brand-shelf home-brand-shelf 'home-brand-product:[a-z0-9-]+:[a-z0-9-]+' true

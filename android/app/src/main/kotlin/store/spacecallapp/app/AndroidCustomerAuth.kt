@@ -35,11 +35,13 @@ internal object AppCustomerSession {
 }
 
 internal class AndroidCustomerAuth {
-    fun signIn(googleToken: String, rawNonce: String): CustomerAppSession {
+    fun signIn(googleToken: String, rawNonce: String, trace: GoogleSignInTrace? = null): CustomerAppSession {
         require(AndroidAuthPolicy.validBearer(googleToken) && rawNonce.matches(Regex("[a-f0-9]{64}")))
         val started = SystemClock.elapsedRealtime()
         val loginBody = JSONObject().put("provider", "google").put("id_token", googleToken).put("nonce", rawNonce)
-        val grant = request("/token?grant_type=id_token", "POST", loginBody)
+        trace?.mark(GoogleSignInTrace.Stage.STORE_EXCHANGE)
+        val grant = request("/token?grant_type=id_token", "POST", loginBody, trace = trace)
+        trace?.mark(GoogleSignInTrace.Stage.STORE_GRANT_RECEIVED)
         val token = grant.optString("access_token")
         val expected = grant.optJSONObject("user")?.optString("id").orEmpty()
         val deadline = AndroidAuthPolicy.expiry(started, grant.optLong("expires_in")) ?: throw rejected()
@@ -47,8 +49,9 @@ internal class AndroidCustomerAuth {
             deadline <= SystemClock.elapsedRealtime()) throw rejected()
 
         // Do not trust account claims parsed from the Google credential or from a locally decoded JWT.
+        trace?.mark(GoogleSignInTrace.Stage.STORE_USER_VERIFY)
         val customer = try {
-            request("/user", "GET", bearer = token)
+            request("/user", "GET", bearer = token, trace = trace)
         } catch (failure: StoreApiError) {
             if (failure.code == "invalid_session") throw rejected()
             throw failure
@@ -56,6 +59,7 @@ internal class AndroidCustomerAuth {
         if (!AndroidAuthPolicy.confirmedCustomer(expected, customer.optString("id"),
                 customer.optBoolean("is_anonymous", false), customer.optString("role"),
                 deadline, SystemClock.elapsedRealtime())) throw rejected()
+        trace?.mark(GoogleSignInTrace.Stage.STORE_VERIFIED)
         val email = if (customer.isNull("email")) "" else customer.optString("email").take(254)
         return CustomerAppSession(expected, email, token, deadline)
     }
@@ -68,8 +72,10 @@ internal class AndroidCustomerAuth {
         } catch (_: Exception) { false }
     }
 
-    private fun request(path: String, method: String, body: JSONObject? = null, bearer: String? = null): JSONObject {
-        val response = CustomerStoreApi.request("/auth/v1$path", method, body, bearer)
+    private fun request(path: String, method: String, body: JSONObject? = null, bearer: String? = null,
+        trace: GoogleSignInTrace? = null): JSONObject {
+        val response = CustomerStoreApi.request("/auth/v1$path", method, body, bearer,
+            onHttpStatus = trace?.let { it::recordHttpStatus })
         return if (path.startsWith("/logout")) JSONObject() else JSONObject(response)
     }
 

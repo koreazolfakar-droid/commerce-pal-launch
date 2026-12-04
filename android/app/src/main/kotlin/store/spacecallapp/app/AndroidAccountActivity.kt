@@ -2,6 +2,14 @@ package store.spacecallapp.app
 
 import android.os.Bundle
 import android.content.Intent
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
+import android.widget.Toast
+import androidx.activity.viewModels
+import java.security.MessageDigest
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -21,6 +29,7 @@ import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
+import androidx.credentials.exceptions.GetCredentialInterruptedException
 import androidx.credentials.exceptions.GetCredentialProviderConfigurationException
 import androidx.credentials.exceptions.GetCredentialUnsupportedException
 import androidx.credentials.exceptions.NoCredentialException
@@ -34,6 +43,20 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class AndroidAccountActivity : ComponentActivity() {
+    private val signInDiagnostics: SignInDiagnosticsModel by viewModels()
+
+    @Suppress("DEPRECATION") // Compatibility with devices predating SigningInfo.
+    private fun installedSignerSha1(): String? = runCatching {
+        val flags = if (Build.VERSION.SDK_INT >= 28) PackageManager.GET_SIGNING_CERTIFICATES
+            else PackageManager.GET_SIGNATURES
+        val info = packageManager.getPackageInfo(packageName, flags)
+        val signer = if (Build.VERSION.SDK_INT >= 28) info.signingInfo?.apkContentsSigners?.singleOrNull()
+            else info.signatures?.singleOrNull()
+        signer?.let { MessageDigest.getInstance("SHA-1").digest(it.toByteArray()).joinToString("") { byte ->
+            "%02x".format(byte.toInt() and 0xff)
+        } }
+    }.getOrNull()
+
     @OptIn(ExperimentalMaterial3Api::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -90,42 +113,80 @@ class AndroidAccountActivity : ComponentActivity() {
                     if (account == null) {
                         GuestSignInSheet(ar, enabled, busy,
                             notice = if (enabled) message else signInMessage(AndroidAuthPolicy.SignInIssue.CONFIGURATION),
-                            onClose = ::finish, onGoogle = {
+                            onClose = ::finish,
+                            onCopyDiagnostics = ({
+                                val trace = signInDiagnostics.last ?: signInDiagnostics.begin().apply {
+                                    finish(GoogleSignInTrace.Outcome.BUILD_CONFIG)
+                                }
+                                (getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(
+                                    ClipData.newPlainText("Space Call sign-in diagnostics",
+                                        trace.report(Build.VERSION.SDK_INT, installedSignerSha1())))
+                                if (Build.VERSION.SDK_INT < 33)
+                                    Toast.makeText(this, l("Diagnostics copied.", "تم نسخ التشخيص."), Toast.LENGTH_SHORT).show()
+                                Unit
+                            }).takeIf { !busy && (signInDiagnostics.last != null || !enabled) },
+                            onGoogle = {
                                 if (busy || !enabled) return@GuestSignInSheet
                                 busy = true
                                 message = ""
+                                val trace = signInDiagnostics.begin()
                                 scope.launch {
                                     var storeVerificationStarted = false
+                                    var parsingCredential = false
                                     try {
                                         val nonce = AndroidAuthPolicy.newNonce()
                                         val option = GetSignInWithGoogleOption.Builder(localId)
                                             .setNonce(AndroidAuthPolicy.hashNonce(nonce)).build()
                                         val request = GetCredentialRequest.Builder().addCredentialOption(option).build()
+                                        trace.mark(GoogleSignInTrace.Stage.GOOGLE_REQUEST)
                                         val returned = credentials.getCredential(context = this@AndroidAccountActivity, request = request).credential
+                                        trace.mark(GoogleSignInTrace.Stage.GOOGLE_RETURNED)
                                         if (returned !is CustomCredential || returned.type != GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
+                                            trace.finish(GoogleSignInTrace.Outcome.UNEXPECTED_CREDENTIAL)
                                             message = signInMessage(AndroidAuthPolicy.SignInIssue.GOOGLE_PROVIDER)
                                         } else {
+                                            parsingCredential = true
                                             val idToken = GoogleIdTokenCredential.createFrom(returned.data).idToken
+                                            parsingCredential = false
+                                            trace.mark(GoogleSignInTrace.Stage.CREDENTIAL_PARSED)
                                             storeVerificationStarted = true
-                                            val verified = withContext(Dispatchers.IO) { api.signIn(idToken, nonce) }
+                                            val verified = withContext(Dispatchers.IO) { api.signIn(idToken, nonce, trace) }
                                             if (verified.accessToken() == null) {
+                                                trace.finish(GoogleSignInTrace.Outcome.SESSION_REJECTED)
                                                 message = signInMessage(AndroidAuthPolicy.SignInIssue.STORE_VERIFICATION)
                                             } else {
                                                 AppCustomerSession.accept(verified)
+                                                trace.mark(GoogleSignInTrace.Stage.SESSION_ACCEPTED)
+                                                trace.finish(GoogleSignInTrace.Outcome.SUCCESS)
+                                                signInDiagnostics.clear()
                                                 if (intent.getBooleanExtra("returnToSupportChat", false)) finish()
                                             }
                                         }
-                                    } catch (e: CancellationException) { throw e }
-                                    catch (_: GetCredentialCancellationException) {
-                                        message = l("Sign-in cancelled.", "تم إلغاء تسجيل الدخول.")
+                                    } catch (e: CancellationException) {
+                                        trace.finish(GoogleSignInTrace.Outcome.APP_INTERRUPTED)
+                                        throw e
+                                    } catch (_: GetCredentialCancellationException) {
+                                        trace.finish(GoogleSignInTrace.Outcome.PROVIDER_NOT_AUTHORIZED)
+                                        message = l("Google sign-in didn't complete. Copy the diagnostics if it happens again. (SC-G09)",
+                                            "ما اكتمل تسجيل الدخول عبر Google. إذا تكرّرت، انسخ التشخيص. (SC-G09)")
+                                    } catch (_: GetCredentialInterruptedException) {
+                                        trace.finish(GoogleSignInTrace.Outcome.PROVIDER_INTERRUPTED)
+                                        message = l("Google sign-in was interrupted. Try again. (SC-G10)",
+                                            "انقطع تسجيل الدخول عبر Google. جرّب من جديد. (SC-G10)")
                                     } catch (_: NoCredentialException) {
+                                        trace.finish(GoogleSignInTrace.Outcome.NO_CREDENTIAL)
                                         message = signInMessage(AndroidAuthPolicy.SignInIssue.DEVICE)
                                     } catch (_: GetCredentialProviderConfigurationException) {
+                                        trace.finish(GoogleSignInTrace.Outcome.PROVIDER_CONFIG)
                                         message = signInMessage(AndroidAuthPolicy.SignInIssue.DEVICE)
                                     } catch (_: GetCredentialUnsupportedException) {
+                                        trace.finish(GoogleSignInTrace.Outcome.PROVIDER_UNSUPPORTED)
                                         message = signInMessage(AndroidAuthPolicy.SignInIssue.DEVICE)
                                     } catch (failure: Exception) {
-                                        message = signInMessage(AndroidAuthPolicy.signInIssue(storeVerificationStarted, failure))
+                                        val issue = AndroidAuthPolicy.signInIssue(storeVerificationStarted, failure)
+                                        trace.finish(if (parsingCredential) GoogleSignInTrace.Outcome.CREDENTIAL_PARSE_FAILED
+                                            else GoogleSignInTrace.Outcome.fromIssue(issue))
+                                        message = signInMessage(issue)
                                     } finally { busy = false }
                                 }
                         })
