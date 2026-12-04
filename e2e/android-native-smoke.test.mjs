@@ -22,7 +22,7 @@ case "$*" in
       */product/honor-watch-4*)
         echo AndroidProductActivity > "$STATE/activity"
         echo "Add to cart" > "$STATE/label"
-        echo 0 > "$STATE/honor-scroll" ;;
+        echo 0 > "$STATE/honor-scroll"; rm -f "$STATE/honor-dense" ;;
       */product/*) echo AndroidProductActivity > "$STATE/activity"; echo "Add to cart" > "$STATE/label" ;;
       */cart*) echo AndroidCartActivity > "$STATE/activity"; echo "Your bag is empty" > "$STATE/label" ;;
       */checkout*) echo AndroidCartActivity > "$STATE/activity"; echo "There is nothing to check out" > "$STATE/label" ;;
@@ -154,6 +154,9 @@ case "$*" in
       if [[ "$SCENARIO" == broken-sign-in-close ]]; then echo BrowserActivity > "$STATE/activity"; else echo AndroidSupportChatActivity > "$STATE/activity"; fi
       echo 'How can we help?' > "$STATE/label"
     fi ;;
+  "shell input tap 317 1245")
+    if [[ "$SCENARIO" != suggestion-toggle-ignored ]]; then touch "$STATE/honor-dense"; fi ;;
+  "shell input tap 432 1245") rm -f "$STATE/honor-dense" ;;
   "shell input tap 275 1500")
     [[ "$(cat "$STATE/activity")" == AndroidProductActivity && -f "$STATE/honor-scroll" ]] || exit 1
     if [[ "$SCENARIO" == suggestion-opens-browser ]]; then
@@ -233,6 +236,14 @@ case "$*" in
         shared+='<node package="store.spacecallapp.app.debug" content-desc="product-detail:honor-play20c"/>'
       elif [[ "$SCENARIO" != missing-suggestions && "$step" -ge 1 ]]; then
         if [[ "$step" == 1 ]]; then
+          three=false; two=true
+          if [[ -f "$STATE/honor-dense" ]]; then three=true; two=false; fi
+          shared+='<node package="store.spacecallapp.app.debug" text="View all" clickable="true" bounds="[35,1190][250,1300]"/>'
+          shared+="<node package=\"store.spacecallapp.app.debug\" content-desc=\"3-column view\" checkable=\"true\" checked=\"$three\" clickable=\"$two\" bounds=\"[260,1190][375,1300]\"/>"
+          shared+="<node package=\"store.spacecallapp.app.debug\" content-desc=\"2-column view\" checkable=\"true\" checked=\"$two\" clickable=\"$three\" bounds=\"[375,1190][490,1300]\"/>"
+          if [[ "$SCENARIO" == suggestion-obscured ]]; then
+            shared=$(printf "%s" "$shared" | sed "s/\\[260,1190\\]\\[375,1300\\]/[945,1750][1035,1810]/")
+          fi
           suggestion=cmf-watch-3-pro
           if [[ "$SCENARIO" == self-suggestion ]]; then suggestion=honor-watch-4; fi
           shared+="<node package=\"store.spacecallapp.app.debug\" text=\"You may also like\"/><node package=\"store.spacecallapp.app.debug\" content-desc=\"suggested-product:$suggestion\" clickable=\"true\" bounds=\"[35,1300][515,1700]\"/>"
@@ -513,6 +524,8 @@ test("Honor suggestions require real card evidence and native navigation", (t) =
   for (const [scenario, error] of [
     ["missing-suggestions", /Native UI not ready: \/product\/honor-watch-4/],
     ["self-suggestion", /included the open product/],
+    ["suggestion-obscured", /overlaps a recommendation control/],
+    ["suggestion-toggle-ignored", /Recommendation control is not available/],
     ["suggestion-opens-browser", /did not open native AndroidProductActivity/],
   ]) {
     const result = run(t, scenario);

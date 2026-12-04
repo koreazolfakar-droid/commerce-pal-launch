@@ -5,16 +5,23 @@ import org.json.JSONObject
 internal data class SupportChatQuote(val own: Boolean, val text: String)
 internal data class SupportChatMessage(val id: String, val own: Boolean, val text: String, val quote: SupportChatQuote? = null,
     val delivery: SupportDelivery? = null,
+    val product: SupportProductSnapshot? = null,
 )
-internal data class SupportChatHistory(val messages: List<SupportChatMessage>, val hasOlder: Boolean)
+internal data class SupportChatHistory(val messages: List<SupportChatMessage>, val hasOlder: Boolean, val hasNewer: Boolean = false)
+
+internal data class SupportHistoryCursor(val direction: String, val id: String)
 
 internal object SupportChatHistoryApi {
     internal const val PATH = "/rest/v1/rpc/read_store_support_thread"
-    fun latest(session: CustomerAppSession): SupportChatHistory {
+    fun latest(session: CustomerAppSession): SupportChatHistory = page(session, null)
+
+    fun page(session: CustomerAppSession, cursor: SupportHistoryCursor?): SupportChatHistory {
         val customerId = session.customerId
         val bearer = session.accessToken() ?: throw StoreApiError("invalid_session")
         if (AppCustomerSession.state.value !== session || !NativeCatalog.validCategoryId(customerId)) throw StoreApiError("invalid_session")
-        val payload = JSONObject().put("p_customer_id", customerId).put("p_direction", "latest")
+        if (cursor != null && (cursor.direction !in setOf("older", "newer") || !NativeCatalog.validCategoryId(cursor.id))) throw StoreApiError("invalid_support_cursor")
+        val payload = JSONObject().put("p_customer_id", customerId).put("p_direction", cursor?.direction ?: "latest")
+        cursor?.let { payload.put("p_anchor_id", it.id) }
         return parse(JSONObject(CustomerStoreApi.request(PATH, "POST", payload, bearer)), customerId)
     }
 
@@ -49,8 +56,8 @@ internal object SupportChatHistoryApi {
                 SupportChatQuote(quoteOwn, text)
             }
             val delivery = SupportDelivery.fromServer(own, item.opt("delivered_at") as? String, item.opt("read_at") as? String)
-            SupportChatMessage(id, own, body, quote, delivery)
+            SupportChatMessage(id, own, body, quote, delivery, SupportProductSnapshot.parse(item.optJSONObject("product_context")))
         }
-        return SupportChatHistory(messages, json.optBoolean("has_older"))
+        return SupportChatHistory(messages, json.optBoolean("has_older"), json.optBoolean("has_newer"))
     }
 }

@@ -1,6 +1,10 @@
 package store.spacecallapp.app
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -8,6 +12,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -61,21 +67,14 @@ private fun SuggestionGrid(title: String, items: List<NativeProduct>, images: Ho
         HorizontalDivider(color = MaterialTheme.colorScheme.outline)
         Text(title, Modifier.padding(top = 8.dp).semantics { heading() }, style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Bold)
-        if (viewAll != null || setColumns != null) Row(verticalAlignment = Alignment.CenterVertically) {
+        if (viewAll != null || setColumns != null) Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             if (viewAll != null) OutlinedButton(onClick = viewAll, modifier = Modifier.heightIn(min = 44.dp)) {
                 Text(if (ar) "عرض الكل" else "View all")
             }
-            if (setColumns != null) {
-                Spacer(Modifier.weight(1f))
-                for (option in ShopColumnMode.values()) {
-                    FilledTonalIconToggleButton(checked = columns == option, onCheckedChange = { setColumns(option) }) {
-                        val dense = option == ShopColumnMode.Dense
-                        Icon(painterResource(if (dense) R.drawable.ic_shop_three_columns else R.drawable.ic_shop_two_columns),
-                            if (dense) { if (ar) "ثلاثة أعمدة" else "Three columns" }
-                            else { if (ar) "عمودان" else "Two columns" })
-                    }
-                }
-            }
+            if (setColumns != null) RecommendationViewToggle(columns, ar, setColumns)
         }
         val discounts = items.any { it.discountPercent() != null }
         items.chunked(columns.columns).forEach { row ->
@@ -96,6 +95,32 @@ private fun SuggestionGrid(title: String, items: List<NativeProduct>, images: Ho
                     }
                 }
                 repeat(columns.columns - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+    }
+}
+
+
+@Composable
+private fun RecommendationViewToggle(columns: ShopColumnMode, ar: Boolean, onSelect: (ShopColumnMode) -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    // Like the web control: a shared pill, three-columns then two-columns, active color from the storefront.
+    // Keep it beside View all at logical start; the support launcher floats at logical end.
+    Surface(shape = CircleShape, color = colors.surfaceVariant, border = BorderStroke(1.dp, colors.outline)) {
+        Row(Modifier.selectableGroup().padding(horizontal = 3.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
+            for (option in listOf(ShopColumnMode.Dense, ShopColumnMode.Grid)) {
+                val dense = option == ShopColumnMode.Dense
+                val active = option == columns
+                Box(Modifier.size(44.dp).clip(CircleShape)
+                    .background(if (active) colors.background else Color.Transparent)
+                    .selectable(active, role = Role.RadioButton, onClick = { onSelect(option) }),
+                    contentAlignment = Alignment.Center) {
+                    Icon(painterResource(if (dense) R.drawable.ic_shop_three_columns else R.drawable.ic_shop_two_columns),
+                        if (dense) { if (ar) "عرض 3 أعمدة" else "3-column view" }
+                        else { if (ar) "عرض عمودين" else "2-column view" },
+                        modifier = Modifier.size(16.dp), tint = if (active) colors.primary else colors.onSurfaceVariant)
+                }
             }
         }
     }

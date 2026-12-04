@@ -175,7 +175,12 @@ class AndroidProductActivity : ComponentActivity() {
                                 }
                             },
                             inCart = { variant -> cart.read().any { it.variantId == variant.id && it.quantity >= variant.maxQuantity } },
-                            openCheckout = links::checkout, openHome = links::home,
+                            openCart = links::cart, openCheckout = links::checkout, openHome = links::home,
+                            askProduct = { detail, variant ->
+                                startActivity(Intent(this@AndroidProductActivity, AndroidSupportChatActivity::class.java)
+                                    .putExtra("inquiryProductId", detail.id).putExtra("inquiryVariantId", variant?.id)
+                                    .putExtra("inquiryTitle", detail.product.displayTitle(arabic)))
+                            },
                             openShop = links::shop, openCategory = links::category, saved = saved,
                             toggleSaved = { saved = handle in wishlist.set(handle!!, !saved) },
                             modifier = Modifier.padding(insets)) {
@@ -193,10 +198,11 @@ class AndroidProductActivity : ComponentActivity() {
 @Composable
 private fun ProductDetailScreen(state: DetailState, catalog: NativeCatalog, images: HomeRepository, ar: Boolean, dark: Boolean,
     retry: () -> Unit, add: (String, ProductVariant, Int) -> Boolean, inCart: (ProductVariant) -> Boolean,
-    openCheckout: () -> Unit, openHome: () -> Unit, openShop: () -> Unit,
+    openCart: () -> Unit, openCheckout: () -> Unit, openHome: () -> Unit, openShop: () -> Unit,
     columns: ShopColumnMode, setColumns: (ShopColumnMode) -> Unit,
     openProduct: (String) -> Unit, openBrand: (String, String) -> Unit,
     openCategory: (String, String) -> Unit, saved: Boolean, toggleSaved: () -> Unit,
+    askProduct: (AndroidProductDetail, ProductVariant?) -> Unit,
     modifier: Modifier = Modifier, share: () -> Unit) {
     fun l(en: String, arabic: String) = if (ar) arabic else en
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)
@@ -241,12 +247,12 @@ private fun ProductDetailScreen(state: DetailState, catalog: NativeCatalog, imag
                 var specsOpen by rememberSaveable(product.handle) { mutableStateOf(description.isBlank()) }
                 val scope = rememberCoroutineScope()
                 ProductPurchaseCard(detail, selected, ar, saved, toggleSaved, { id = it.id }, add, inCart,
-                    openCheckout, share, catalog, if (specs.isEmpty()) null else {
+                    openCart, openCheckout, share, catalog, if (specs.isEmpty()) null else {
                         {
                             specsOpen = true
                             scope.launch { specsRequester.bringIntoView() }
                         }
-                    })
+                    }, openNativeInquiry = { askProduct(detail, selected) })
                 ProductKeyFeatures(highlights, ar)
                 ProductInformationCard(product.handle, description, specs, ar, specsOpen, { specsOpen = it }, specsRequester)
                 ProductSuggestionsContent(detail, catalog, images, ar, dark, columns, setColumns,
@@ -376,7 +382,8 @@ private fun ProductGallery(photos: List<String>, images: HomeRepository, ar: Boo
 private fun ProductPurchaseCard(detail: AndroidProductDetail, selected: ProductVariant?, ar: Boolean, saved: Boolean,
     toggleSaved: () -> Unit, changeVariant: (ProductVariant) -> Unit,
     add: (String, ProductVariant, Int) -> Boolean, inCart: (ProductVariant) -> Boolean,
-    openCheckout: () -> Unit, share: () -> Unit, catalog: NativeCatalog, openSpecs: (() -> Unit)?) {
+    openCart: () -> Unit, openCheckout: () -> Unit, share: () -> Unit, catalog: NativeCatalog,
+    openSpecs: (() -> Unit)?, openNativeInquiry: () -> Unit) {
     fun l(en: String, arabic: String) = if (ar) arabic else en
     val colors = MaterialTheme.colorScheme
     val product = detail.product
@@ -517,6 +524,8 @@ private fun ProductPurchaseCard(detail: AndroidProductDetail, selected: ProductV
                         Text(label, style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
                     }
                 }
+                TextButton(onClick = openNativeInquiry) { Text(l("Ask in Space Call chat", "اسألنا في محادثة Space Call")) }
+                TextButton(onClick = openCart) { Text(l("View bag", "عرض السلة")) }
             }
         }
     }
