@@ -33,6 +33,15 @@ test('category pills use the storefront CMS brand and site surface without anoth
   assert.match(ui, /if \(selected\) activeFill else colors\.surfaceVariant/);
   assert.match(ui, /if \(selected\) activeText else colors\.onSurfaceVariant/);
   assert.doesNotMatch(ui, /\.publicCms\(/);
-  assert.match(ui, /height\(44\.dp\)[\s\S]*\.selectable\(/);
+  assert.match(ui, /heightIn\(min = 44\.dp\)[\s\S]*\.selectable\(/);
   assert.match(read('StoreBottomNavConfig'), /StorefrontBrand\.normalize\(settings\?\.opt\("brand_color"\)\)/);
+});
+
+test('header category artwork starts at the top of its accessible target and preserves measured mobile dimensions', () => {
+  const ui = read('HeaderCategoryNav');
+  assert.match(ui, /val HeaderCategoryPillHeight = 36\.dp/);
+  assert.match(ui, /contentPadding = PaddingValues\(start = 4\.dp, end = 14\.dp\)/);
+  assert.match(ui, /height\(HeaderCategoryPillHeight\)\.background\(/);
+  assert.match(ui, /heightIn\(min = 44\.dp\)[\s\S]*\.selectable\([\s\S]*contentAlignment = Alignment\.TopCenter/);
+  assert.match(ui, /Row\(Modifier\.heightIn\(min = HeaderCategoryPillHeight\)/);
 });
