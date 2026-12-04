@@ -65,6 +65,9 @@ private object HeaderCategoryRepository {
     }
 }
 
+// Measured on the live mobile storefront (the bundled CSS overrides h-8).
+private val HeaderCategoryPillHeight = 36.dp
+
 @Composable
 internal fun HeaderCategoryNav(ar: Boolean, dark: Boolean, activeCategoryId: String, onAll: () -> Unit,
     onCategory: (String, String) -> Unit) {
@@ -81,13 +84,16 @@ internal fun HeaderCategoryNav(ar: Boolean, dark: Boolean, activeCategoryId: Str
     val (activeFill, activeText) = brand ?: (colors.primary to colors.onPrimary)
     LazyRow(
         modifier = Modifier.fillMaxWidth().semantics { contentDescription = if (ar) "تصنيفات المنتجات" else "Product categories" },
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 2.dp),
+        // The browser snaps the first pill to scroll-padding-inline: 4px.
+        contentPadding = PaddingValues(start = 4.dp, end = 14.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
+        verticalAlignment = Alignment.Top,
     ) {
         val categories = options
         if (categories == null) items(6) {
-            Box(Modifier.width(80.dp).height(36.dp).background(colors.surfaceVariant, CircleShape))
+            Box(Modifier.height(44.dp)) {
+                Box(Modifier.width(80.dp).height(HeaderCategoryPillHeight).background(colors.surfaceVariant, CircleShape))
+            }
         } else {
             item("all") {
                 HeaderCategoryChip(if (ar) "الكل" else "All", activeCategoryId.isBlank(),
@@ -111,16 +117,17 @@ private fun HeaderCategoryChip(label: String, selected: Boolean, @DrawableRes ic
     activeFill: Color, activeText: Color, actionLabel: String, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val foreground = if (selected) activeText else colors.onSurfaceVariant
-    Box(Modifier.height(44.dp).semantics { contentDescription = actionLabel }
+    // The visual pill matches the web row; the Android hit area stays taller.
+    Box(Modifier.heightIn(min = 44.dp).semantics { contentDescription = actionLabel }
         .selectable(selected = selected, role = Role.Button, onClick = onClick),
-        contentAlignment = Alignment.Center) {
-        Row(Modifier.height(36.dp).background(if (selected) activeFill else colors.surfaceVariant, CircleShape)
+        contentAlignment = Alignment.TopCenter) {
+        Row(Modifier.heightIn(min = HeaderCategoryPillHeight).background(if (selected) activeFill else colors.surfaceVariant, CircleShape)
             .border(1.dp, if (selected) activeFill else colors.outline, CircleShape)
             .padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             if (icon != null) Icon(painterResource(icon), null, Modifier.size(16.dp), tint = foreground)
             Text(label, Modifier.widthIn(max = 112.dp), color = foreground, fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                fontWeight = FontWeight.SemiBold, lineHeight = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
