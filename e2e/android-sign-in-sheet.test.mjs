@@ -8,7 +8,7 @@ test("the native guest account uses a bottom sheet but retains existing Google a
   const account = read("kotlin/store/spacecallapp/app/AndroidAccountActivity.kt");
   assert.match(account, /if \(account == null\) \{\s*GuestSignInSheet\(/);
   assert.match(account, /\.setNonce\(AndroidAuthPolicy.hashNonce\(nonce\)\)/);
-  assert.match(account, /api.signIn\(idToken, nonce\)/);
+  assert.match(account, /api.signIn\(idToken, nonce, trace\)/);
   assert.match(account, /AppCustomerSession.accept\(verified\)/);
   assert.match(account, /if \(intent.getBooleanExtra\("returnToSupportChat", false\)\) finish\(\)/);
   assert.doesNotMatch(account, /\/otp|sendPhoneCode|verifyPhoneCode/);
