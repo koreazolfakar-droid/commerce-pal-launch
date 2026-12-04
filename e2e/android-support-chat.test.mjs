@@ -33,3 +33,27 @@ test("history refreshes only while the native conversation is foregrounded", () 
   assert.match(ui, /catch \(e: CancellationException\) \{ throw e \}/);
   assert.doesNotMatch(ui, /send_store_support|rememberSaveable/);
 });
+
+test("signed-in text sends use the same idempotent customer RPC without exposing drafts", () => {
+  const send = read(native + "SupportChatSend.kt");
+  assert.match(send, /\/rest\/v1\/rpc\/send_store_support_thread_message/);
+  assert.match(send, /AppCustomerSession\.state\.value !== session/);
+  assert.match(send, /put\("p_customer_id", customerId\)[\s\S]*put\("p_viewer_id", customerId\)[\s\S]*put\("p_sender", "customer"\)/);
+  assert.match(send, /put\("p_request_id", attempt\.requestId\)/);
+  assert.match(ui, /SupportTextAttempt\.prepare\(draft, attempt\)/);
+  assert.match(ui, /SupportChatSendApi\.send\(account, pending\)[\s\S]*draft = ""[\s\S]*refresh\.trySend\(Unit\)/);
+  assert.match(ui, /content\.imePadding\(\)/);
+  assert.doesNotMatch(send, /Log\.|getSharedPreferences|\/rest\/v1\/store_support_messages/);
+});
+
+test("profile hub replaces the placeholder and routes its quick actions natively", () => {
+  const account = read(native + "AndroidAccountActivity.kt");
+  const profile = read(native + "CustomerProfileHome.kt");
+  assert.match(account, /CustomerProfileHome\(ar = ar, email = account\.displayEmail/);
+  assert.match(account, /onWishlist = .*AndroidWishlistActivity::class\.java/);
+  assert.match(account, /onSupport = .*AndroidSupportChatActivity::class\.java/);
+  assert.match(account, /onAddresses = \{ showAddresses = true \}/);
+  assert.doesNotMatch(account, /Text\(l\("Signed in"/);
+  assert.match(profile, /ProfileShortcut\(l\("My orders"/);
+  assert.match(profile, /ProfileRow\(l\("Appearance"/);
+});

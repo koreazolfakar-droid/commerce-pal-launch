@@ -17,6 +17,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.painterResource
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
@@ -28,6 +30,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -58,16 +61,27 @@ class AndroidSupportChatActivity : ComponentActivity() {
             CompositionLocalProvider(LocalLayoutDirection provides if (ar) LayoutDirection.Rtl else LayoutDirection.Ltr) {
                 SpaceCallTheme(ar, dark) {
                     Scaffold(topBar = {
-                        TopAppBar(title = { Text(l("Space Call Support", "دعم Space Call")) }, navigationIcon = {
+                        TopAppBar(title = {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer) {
+                                    Icon(painterResource(R.drawable.ic_store_chat), null, Modifier.padding(9.dp).size(20.dp),
+                                        tint = MaterialTheme.colorScheme.primary)
+                                }
+                                Column {
+                                    Text(l("Space Call Support", "دعم Space Call"), style = MaterialTheme.typography.titleMedium)
+                                    Text(l("Customer support", "خدمة الزبائن"), style = MaterialTheme.typography.labelSmall)
+                                }
+                            }
+                        }, navigationIcon = {
                             TextButton(onClick = { finish() }) { Text(l("Back", "رجوع")) }
                         })
                     }) { insets ->
-                        val content = Modifier.fillMaxSize().padding(insets)
+                        val content = Modifier.fillMaxSize().padding(insets).consumeWindowInsets(insets)
                         if (account == null) {
                             Column(content.padding(24.dp), verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically),
                                 horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text(l("How can we help?", "كيف يمكننا مساعدتك؟"), style = MaterialTheme.typography.titleLarge)
-                                Text(l("Sign in to view your support conversation.", "سجّل الدخول لعرض محادثة الدعم الخاصة بك."))
+                                Text(l("Sign in to message Space Call support.", "سجّل الدخول لتراسل دعم Space Call."))
                                 Button(onClick = {
                                     startActivity(Intent(this@AndroidSupportChatActivity, AndroidAccountActivity::class.java)
                                         .putExtra("returnToSupportChat", true))
@@ -80,6 +94,11 @@ class AndroidSupportChatActivity : ComponentActivity() {
                             var reading by remember { mutableStateOf(false) }
                             var retryAfter by remember { mutableLongStateOf(0L) }
                             val refresh = remember { Channel<Unit>(Channel.CONFLATED) }
+                            val scope = rememberCoroutineScope()
+                            var draft by remember { mutableStateOf("") }
+                            var attempt by remember { mutableStateOf<SupportTextAttempt?>(null) }
+                            var sending by remember { mutableStateOf(false) }
+                            var sendError by remember { mutableStateOf("") }
                             LaunchedEffect(account) {
                                 lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
                                     delay((retryAfter - SystemClock.elapsedRealtime()).coerceAtLeast(0))
@@ -113,16 +132,17 @@ class AndroidSupportChatActivity : ComponentActivity() {
                                     }
                                 }
                             }
-                            Column(content.padding(horizontal = 12.dp)) {
+                            Column(content.imePadding().padding(horizontal = 12.dp)) {
                                 val ready = readState.history
                                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                    Text(l("Read-only preview", "معاينة للقراءة فقط"), Modifier.weight(1f))
+                                    Text(l("Conversation", "المحادثة"), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
                                     TextButton(enabled = !reading && !readState.rateLimited,
                                         onClick = { refresh.trySend(Unit) }) { Text(l("Refresh", "تحديث")) }
                                 }
                                 if (ready != null && readState.failed) {
                                     Text(l("Couldn't refresh. Showing the last loaded messages.", "تعذّر التحديث. نعرض آخر رسائل تمّ تحميلها."))
                                 }
+                                Column(Modifier.fillMaxWidth().weight(1f)) {
                                 when {
                                     ready == null && !readState.failed -> CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally).padding(16.dp))
                                     ready == null -> Text(if (readState.rateLimited)
@@ -139,13 +159,52 @@ class AndroidSupportChatActivity : ComponentActivity() {
                                                         color = if (message.own) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant) {
                                                         Column(Modifier.padding(12.dp)) {
                                                             Text(if (message.own) l("You", "أنت") else l("Support", "الدعم"), style = MaterialTheme.typography.labelMedium)
-                                                            Text(message.text.ifBlank { l("Attachment or item not available in this preview", "المرفق أو العنصر غير متاح في هذه المعاينة") })
+                                                            Text(message.text.ifBlank { l("Attachment or item not available here", "المرفق أو العنصر غير متاح هنا") })
                                                         }
                                                     }
                                                 }
                                             }
                                         }
                                     }
+                                }
+                                }
+                                HorizontalDivider()
+                                if (sendError.isNotEmpty()) {
+                                    Text(sendError, Modifier.padding(top = 6.dp), color = MaterialTheme.colorScheme.error,
+                                        style = MaterialTheme.typography.bodySmall)
+                                }
+                                Row(Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    OutlinedTextField(value = draft, onValueChange = {
+                                        if (it.length <= SupportTextAttempt.MAX_LENGTH) draft = it
+                                    }, label = { Text(l("Message", "رسالة")) }, maxLines = 4,
+                                        modifier = Modifier.weight(1f), enabled = !sending, shape = RoundedCornerShape(20.dp))
+                                    Button(enabled = draft.isNotBlank() && !sending, onClick = {
+                                        if (sending || AppCustomerSession.state.value !== account || account.accessToken() == null) return@Button
+                                        val pending = SupportTextAttempt.prepare(draft, attempt) ?: return@Button
+                                        attempt = pending
+                                        sending = true
+                                        sendError = ""
+                                        scope.launch {
+                                            try {
+                                                withContext(Dispatchers.IO) { SupportChatSendApi.send(account, pending) }
+                                                if (AppCustomerSession.state.value === account) {
+                                                    draft = ""
+                                                    attempt = null
+                                                    refresh.trySend(Unit)
+                                                }
+                                            } catch (e: CancellationException) { throw e }
+                                            catch (e: Exception) {
+                                                if (AppCustomerSession.state.value === account) {
+                                                    val code = (e as? StoreApiError)?.code
+                                                    if (code == "invalid_session") AppCustomerSession.invalidate(account)
+                                                    else sendError = if (code == "rate_limited")
+                                                        l("Please wait before sending again.", "انتظر شوي قبل ما تعيد الإرسال.")
+                                                    else l("Couldn't confirm delivery. Tap Send to retry.", "ما تأكّد وصول الرسالة. إضغط إرسال لتعيد المحاولة.")
+                                                }
+                                            } finally { sending = false }
+                                        }
+                                    }) { Text(if (sending) l("Sending…", "عم نرسل…") else l("Send", "إرسال")) }
                                 }
                             }
                         }

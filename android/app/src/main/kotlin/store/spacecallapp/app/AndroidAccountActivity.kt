@@ -238,7 +238,7 @@ class AndroidAccountActivity : ComponentActivity() {
                         })
                     } else Scaffold(containerColor = MaterialTheme.colorScheme.background, topBar = {
                         TopAppBar(title = { Text(if (showAddresses) l("Saved addresses", "العناوين المحفوظة")
-                            else l("Your account", "حسابك")) }, navigationIcon = {
+                            else l("My profile", "ملفي الشخصي")) }, navigationIcon = {
                             TextButton(onClick = {
                                 if (showAddresses && !intent.getBooleanExtra("showAddresses", false)) showAddresses = false else finish()
                             }) { Text(l("Back", "رجوع")) }
@@ -249,16 +249,15 @@ class AndroidAccountActivity : ComponentActivity() {
                             if (showAddresses) {
                                 key(account.customerId) { SavedAddresses(account, ar) }
                             } else {
-                                Text(l("Signed in", "تم تسجيل الدخول"), style = MaterialTheme.typography.headlineSmall)
-                                if (account.displayEmail.isNotBlank()) Text(account.displayEmail)
-                                OutlinedButton(onClick = { showAddresses = true }) {
-                                    Text(l("Saved addresses", "العناوين المحفوظة"))
-                                }
-                                OutlinedButton(onClick = {
-                                    startActivity(Intent(this@AndroidAccountActivity, AndroidOrdersActivity::class.java))
-                                }) { Text(l("My orders", "طلباتي")) }
-                                OutlinedButton(enabled = !busy, onClick = {
-                                    if (busy) return@OutlinedButton
+                                CustomerProfileHome(ar = ar, email = account.displayEmail, busy = busy,
+                                    onOrders = { startActivity(Intent(this@AndroidAccountActivity, AndroidOrdersActivity::class.java)) },
+                                    onWishlist = { startActivity(Intent(this@AndroidAccountActivity, AndroidWishlistActivity::class.java)) },
+                                    onAddresses = { showAddresses = true },
+                                    onSupport = { startActivity(Intent(this@AndroidAccountActivity, AndroidSupportChatActivity::class.java)) },
+                                    onLanguage = { StorefrontScreenLinks(this@AndroidAccountActivity, preference).language(ar) },
+                                    onTheme = { StorefrontScreenLinks(this@AndroidAccountActivity, preference).theme(dark) },
+                                    onSignOut = signOut@{
+                                    if (busy) return@signOut
                                     busy = true
                                     message = ""
                                     val previous = AppCustomerSession.clear()
@@ -272,7 +271,7 @@ class AndroidAccountActivity : ComponentActivity() {
                                                 "تسجّلت خروج من التطبيق. الخروج على الخادم مش مؤكّد.")
                                         } finally { busy = false }
                                     }
-                                }) { Text(l("Sign out", "تسجيل الخروج")) }
+                                })
                             }
                             if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                             if (message.isNotBlank()) Text(message)
