@@ -1,0 +1,28 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+
+const web = readFileSync("src/components/SearchOverlay.tsx", "utf8");
+const native = readFileSync("android/app/src/main/kotlin/store/spacecallapp/app/StoreSearchOverlay.kt", "utf8");
+const smoke = readFileSync("android/parity/smoke.sh", "utf8");
+
+test("the native search panel matches mobile action placement and localized entry points", () => {
+  for (const copy of ["Search products", "Close search", "View all results", "البحث عن المنتجات", "إغلاق البحث", "عرض كل النتائج"]) {
+    assert.ok(native.includes(copy) && web.includes(copy), copy);
+  }
+  const listStart = native.indexOf("LazyColumn(Modifier.fillMaxWidth().weight(1f, fill = false)");
+  const footer = native.indexOf("Button(onClick = ::submit, modifier", listStart);
+  assert.ok(listStart > 0 && footer > listStart);
+  const list = native.slice(listStart, footer);
+  for (const state of ["popular", "loading", "retry", "empty", "collections", "products"]) {
+    assert.ok(list.includes('item("' + state + '")'));
+  }
+  assert.match(native, /statusBarsPadding\(\)\.imePadding\(\)\.navigationBarsPadding\(\)/);
+  assert.match(native.slice(footer), /heightIn\(min = 44.dp\)/);
+});
+
+test("real emulator search requires a live card and opens that same product natively", () => {
+  assert.match(smoke, /adb shell input text Honor%sWatch%s4/);
+  assert.match(smoke, /search-suggestion:honor-watch-4/);
+  assert.match(smoke, /capture_native_destination AndroidProductActivity native-search-opened-product.*product-detail:honor-watch-4/);
+});

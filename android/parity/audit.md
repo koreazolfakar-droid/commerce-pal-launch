@@ -42,3 +42,17 @@ The Android comparison starts at `01562498` from `feat/android-product-suggestio
 | Used phones and comparison | The website exposes a used-phone route. Its standalone comparison route redirects home. | Used phones still has browser handoff. The website's product-level comparison availability needs its own acceptance check. |
 
 Visual sign-off requires matching viewport, locale, theme, live data and interaction state on both platforms. This source comparison covers the listed entry points and identifies controls that still require paired runtime validation.
+
+### Paired mobile review and acceptance checklist
+
+Record the website source/revision, Android commit, viewport, locale and theme with each pair. Run English/LTR and Arabic/RTL, light and dark. A passing route test confirms the route, not visual parity or all of its actions.
+
+| Surface | Compare and exercise | Evidence / remaining |
+|---|---|---|
+| Home and drawer | CMS hero, shelves, brands, category rail, location, bottom tabs and menu actions | Guest routes exist; compare visible labels, ordering, empty states and compact layouts. |
+| Search overlay and results | Open/close, keyboard and focus, suggested terms, scrolling, retry, empty state, result cards, full results | This change aligns the scroll area, persistent footer and spacing with web source. Real Honor Watch 4 navigation added to emulator smoke; run both locales and compare screenshots separately. Ranking equivalence has not been established. |
+| Shop and directories | Category/brand/collection entry, filter chips, sort, price/stock and grid toggle | Verify links resolve and compose with filters; compare actual product ordering and areas not covered by gestures. |
+| Product | Gallery, stock/options, share/ask/wishlist/cart, specs, suggestions, reviews and policies | Honor Watch recommendation navigation verified on the prior draft baseline. Visual comparison and signed-in controls remain separate. |
+| Wishlist, cart and checkout | Add/remove/quantity, shipping, eligibility, input/errors, ordering, payment and confirmations | Guest checks are not proof of payment or submission. Use an isolated approved checkout test and never place live test orders. |
+| Account and support | Provider return, account fields, address edits, orders, chat write/reply/read/attachments | Require isolated signed-in tests, Arabic and English, including offline and error recovery. Do not count guest shells as signed-in parity. |
+| Help and policies | Intro/body, FAQ disclosure, internal destinations and external-link action | Seven bilingual FAQ entries share the website source. Verify every disclosure/navigation visibly and compare exact design separately. |

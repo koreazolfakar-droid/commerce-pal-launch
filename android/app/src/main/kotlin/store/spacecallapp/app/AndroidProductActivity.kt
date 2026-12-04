@@ -525,7 +525,7 @@ private fun ProductPurchaseCard(detail: AndroidProductDetail, selected: ProductV
 @Composable
 private fun ProductAction(modifier: Modifier, icon: Int, label: String, click: () -> Unit,
     selected: Boolean? = null, enabled: Boolean = true) {
-    val action = if (selected != null) Modifier.selectable(selected, enabled, Role.Button, click)
+    val action = if (selected != null) Modifier.selectable(selected = selected, enabled = enabled, role = Role.Button, onClick = click)
         else Modifier.clickable(enabled = enabled, role = Role.Button, onClick = click)
     Column(modifier.heightIn(min = 48.dp).then(action).padding(horizontal = 4.dp, vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {

@@ -679,6 +679,14 @@ if [[ ${SPACE_CALL_QA_STOREFRONT_PARITY:-0} == 1 ]]; then
   capture_visible /category/smartphone native-search-preview 'content-desc="(Close search|إغلاق البحث)"'
   tap_owned_node "$output/native-search-preview-ui.xml" 'Close search' 'إغلاق البحث'
   capture_native_destination NativeStoreActivity native-search-closed 'catalog-product:[a-z0-9][a-z0-9-]*'
+  capture_visible /category/smartphone native-search-reopen 'text="(Search phones, tablets, audio, accessories…|ابحث عن الهواتف والأجهزة اللوحية والصوتيات والإكسسوارات…)"'
+  tap_owned_node "$output/native-search-reopen-ui.xml" 'Search phones, tablets, audio, accessories…' 'ابحث عن الهواتف والأجهزة اللوحية والصوتيات والإكسسوارات…'
+  capture_visible /category/smartphone native-search-before-query 'content-desc="(Close search|إغلاق البحث)"'
+  adb shell input text Honor%sWatch%s4
+  capture_visible /category/smartphone native-search-live-result 'content-desc="search-suggestion:honor-watch-4"'
+  grep -Eq 'text="(View all results|عرض كل النتائج)"' "$output/native-search-live-result-ui.xml"
+  tap_owned_node "$output/native-search-live-result-ui.xml" 'search-suggestion:honor-watch-4'
+  capture_native_destination AndroidProductActivity native-search-opened-product 'content-desc="product-detail:honor-watch-4"' true
 fi
 read_device logcat -b crash -d > "$output/crash.log"
 if grep -Fq "Process: $package" "$output/crash.log"; then

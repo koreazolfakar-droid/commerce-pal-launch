@@ -19,6 +19,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -125,7 +126,7 @@ internal fun StoreSearchOverlay(ar: Boolean, links: StorefrontScreenLinks, dismi
         }
         BoxWithConstraints(Modifier.fillMaxSize().statusBarsPadding().imePadding().navigationBarsPadding()) {
             val width = (maxWidth - 24.dp).coerceIn(0.dp, 768.dp)
-            val height = (maxHeight - 24.dp).coerceAtLeast(128.dp)
+            val height = (maxHeight - 24.dp).coerceAtLeast(0.dp)
             Box(Modifier.matchParentSize().clickable(onClick = dismiss))
             Surface(Modifier.align(Alignment.TopCenter).padding(top = 12.dp).width(width)
                 .heightIn(max = height).semantics { paneTitle = title },
@@ -136,7 +137,7 @@ internal fun StoreSearchOverlay(ar: Boolean, links: StorefrontScreenLinks, dismi
                         Icon(painterResource(R.drawable.ic_store_search), null,
                             Modifier.size(16.dp), tint = colors.onSurfaceVariant)
                         TextField(value = text, onValueChange = { text = it.take(200) },
-                            modifier = Modifier.weight(1f).focusRequester(focus),
+                            modifier = Modifier.weight(1f).focusRequester(focus).semantics { contentDescription = title },
                             placeholder = { Text(l("Search for products...", "ابحث عن منتج أو علامة تجارية…"),
                                 maxLines = 1, overflow = TextOverflow.Ellipsis) },
                             singleLine = true, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
@@ -155,45 +156,61 @@ internal fun StoreSearchOverlay(ar: Boolean, links: StorefrontScreenLinks, dismi
                                 Modifier.size(17.dp))
                         }
                     }
-                    HorizontalDivider(Modifier.padding(top = 8.dp, bottom = 12.dp), color = colors.outlineVariant)
-                    if (query.isEmpty()) {
-                        val terms = if (ar) listOf("آيفون", "سامسونج", "شاومي", "سماعات", "شاحن", "باور بانك")
-                            else listOf("iPhone", "Samsung", "Xiaomi", "Earbuds", "Charger", "Power bank")
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            terms.forEach { term -> SearchPill(term) { text = term } }
-                        }
-                    } else {
-                        val data = result?.getOrNull()
-                        when {
-                            result == null -> SearchMessage(l("Searching…", "جارٍ البحث…"))
-                            result?.isFailure == true -> Column(horizontalAlignment = Alignment.CenterHorizontally,
-                                modifier = Modifier.fillMaxWidth()) {
-                                SearchMessage(l("Search could not load. Please try again.", "تعذّر تحميل النتائج. حاول مجددًا."))
-                                OutlinedButton(onClick = { retry++ }) { Text(l("Try again", "أعد المحاولة")) }
+                    HorizontalDivider(Modifier.padding(top = 12.dp), color = colors.outlineVariant)
+                    // The website scrolls the entire results area, including empty, loading and error states.
+                    // Search actions stay outside this list, so shrinking for the IME cannot scroll them away.
+                    LazyColumn(Modifier.fillMaxWidth().weight(1f, fill = false),
+                        contentPadding = PaddingValues(top = 16.dp)) {
+                        if (query.isEmpty()) item("popular") {
+                            val terms = if (ar) listOf("آيفون", "سامسونج", "شاومي", "سماعات", "شاحن", "باور بانك")
+                                else listOf("iPhone", "Samsung", "Xiaomi", "Earbuds", "Charger", "Power bank")
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                terms.forEach { term -> SearchPill(term) { text = term } }
                             }
-                            data != null && data.products.isEmpty() && data.collections.isEmpty() ->
-                                SearchMessage(l("No matches found. Try a product name or category.", "لا توجد نتائج مطابقة. جرّب اسم المنتج أو نوعه."))
-                            data != null -> LazyColumn(Modifier.weight(1f, fill = false)) {
-                                if (data.collections.isNotEmpty()) item("collections") {
-                                    Text(l("Collections", "المجموعات"), style = MaterialTheme.typography.labelMedium,
-                                        color = colors.onSurfaceVariant)
-                                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        data.collections.forEach { item ->
-                                            SearchPill(item.title(ar)) { open { links.collection(item.id, item.title(ar)) } }
+                        } else {
+                            val data = result?.getOrNull()
+                            when {
+                                result == null -> item("loading") { SearchMessage(l("Searching…", "جارٍ البحث…")) }
+                                result?.isFailure == true -> item("retry") {
+                                    Column(horizontalAlignment = Alignment.CenterHorizontally,
+                                        modifier = Modifier.fillMaxWidth()) {
+                                        SearchMessage(l("Search could not load. Please try again.", "تعذّر تحميل النتائج. حاول مجددًا."))
+                                        OutlinedButton(onClick = { retry++ }, modifier = Modifier.heightIn(min = 44.dp)) {
+                                            Text(l("Try again", "أعد المحاولة"))
                                         }
                                     }
-                                    Spacer(Modifier.height(12.dp))
                                 }
-                                if (data.products.isNotEmpty()) item("products") {
-                                    Text(l("Products", "المنتجات"), style = MaterialTheme.typography.labelMedium,
-                                        color = colors.onSurfaceVariant)
+                                data != null && data.products.isEmpty() && data.collections.isEmpty() -> item("empty") {
+                                    SearchMessage(l("No matches found. Try a product name or category.", "لا توجد نتائج مطابقة. جرّب اسم المنتج أو نوعه."))
                                 }
-                                items(data.products, key = { it.handle }) { product ->
-                                    SearchProduct(product, images, ar) { open { links.product(product.handle) } }
+                                data != null -> {
+                                    if (data.collections.isNotEmpty()) item("collections") {
+                                        Text(l("Collections", "المجموعات"), style = MaterialTheme.typography.labelMedium,
+                                            color = colors.onSurfaceVariant)
+                                        Spacer(Modifier.height(8.dp))
+                                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                            verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            data.collections.forEach { item ->
+                                                SearchPill(item.title(ar)) { open { links.collection(item.id, item.title(ar)) } }
+                                            }
+                                        }
+                                        Spacer(Modifier.height(20.dp))
+                                    }
+                                    if (data.products.isNotEmpty()) item("products") {
+                                        Text(l("Products", "المنتجات"), style = MaterialTheme.typography.labelMedium,
+                                            color = colors.onSurfaceVariant)
+                                        Spacer(Modifier.height(8.dp))
+                                    }
+                                    items(data.products, key = { it.handle }) { product ->
+                                        SearchProduct(product, images, ar) { open { links.product(product.handle) } }
+                                    }
                                 }
                             }
                         }
-                        Button(onClick = ::submit, modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                    }
+                    if (query.isNotEmpty()) {
+                        Button(onClick = ::submit, modifier = Modifier.fillMaxWidth().padding(top = 12.dp).heightIn(min = 44.dp),
                             shape = RoundedCornerShape(12.dp)) {
                             Text(l("View all results", "عرض كل النتائج"))
                             Spacer(Modifier.width(8.dp))
@@ -211,7 +228,7 @@ private fun SearchPill(title: String, open: () -> Unit) {
     Surface(onClick = open, shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surfaceVariant) {
         Box(Modifier.heightIn(min = 44.dp).padding(horizontal = 14.dp, vertical = 8.dp),
             contentAlignment = Alignment.Center) {
-            Text(title, style = MaterialTheme.typography.labelLarge)
+            Text(title, style = MaterialTheme.typography.labelMedium)
         }
     }
 }
@@ -226,8 +243,11 @@ private fun SearchMessage(message: String) {
 @Composable
 private fun SearchProduct(product: NativeProduct, images: HomeRepository, ar: Boolean, open: () -> Unit) {
     val price = product.price
-    Row(Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = open).padding(vertical = 10.dp, horizontal = 4.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    val marker = if (BuildConfig.DEBUG) Modifier.semantics { contentDescription = "search-suggestion:${product.handle}" }
+        else Modifier
+    Row(Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = open)
+        .then(marker).padding(vertical = 12.dp, horizontal = 8.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         ShopPhoto(product.photos.firstOrNull(), images, Modifier.size(48.dp), shape = RoundedCornerShape(10.dp))
         Column(Modifier.weight(1f)) {
             Text(product.displayTitle(ar), maxLines = 2, overflow = TextOverflow.Ellipsis,
