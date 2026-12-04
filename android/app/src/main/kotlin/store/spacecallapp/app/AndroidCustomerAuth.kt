@@ -41,6 +41,19 @@ internal class AndroidCustomerAuth {
         val loginBody = JSONObject().put("provider", "google").put("id_token", googleToken).put("nonce", rawNonce)
         trace?.mark(GoogleSignInTrace.Stage.STORE_EXCHANGE)
         val grant = request("/token?grant_type=id_token", "POST", loginBody, trace = trace)
+        return verifySession(grant, started, trace)
+    }
+
+    fun exchangeBrowserCode(code: String, verifier: String, trace: GoogleSignInTrace?): CustomerAppSession {
+        require(GoogleBrowserReply.validCode(code) && GoogleBrowserReply.validState(verifier))
+        val started = SystemClock.elapsedRealtime()
+        val payload = JSONObject().put("auth_code", code).put("code_verifier", verifier)
+        trace?.mark(GoogleSignInTrace.Stage.STORE_EXCHANGE)
+        val grant = request("/token?grant_type=pkce", "POST", payload, trace = trace)
+        return verifySession(grant, started, trace)
+    }
+
+    private fun verifySession(grant: JSONObject, started: Long, trace: GoogleSignInTrace?): CustomerAppSession {
         trace?.mark(GoogleSignInTrace.Stage.STORE_GRANT_RECEIVED)
         val token = grant.optString("access_token")
         val expected = grant.optJSONObject("user")?.optString("id").orEmpty()

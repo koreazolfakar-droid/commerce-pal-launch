@@ -47,7 +47,21 @@
         <activity
             android:name=".AndroidSupportChatActivity"
             android:exported="false"
+            android:windowSoftInputMode="adjustResize"
             android:theme="@style/Theme.SpaceCall.Native" />
+
+        <activity
+            android:name=".AndroidGoogleCallbackActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:theme="@style/Theme.SpaceCall.Account">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="${applicationId}" android:host="auth" android:path="/callback" />
+            </intent-filter>
+        </activity>
 
         <activity
             android:name=".AndroidAccountActivity"

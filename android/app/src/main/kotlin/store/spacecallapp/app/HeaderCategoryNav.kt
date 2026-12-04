@@ -122,7 +122,7 @@ private fun HeaderCategoryChip(label: String, selected: Boolean, @DrawableRes ic
         .selectable(selected = selected, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.TopCenter) {
         Row(Modifier.heightIn(min = HeaderCategoryPillHeight).background(if (selected) activeFill else colors.surfaceVariant, CircleShape)
-            .border(1.dp, if (selected) activeFill else colors.outline, CircleShape)
+            .border(1.dp, colors.outline.copy(alpha = .80f), CircleShape)
             .padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             if (icon != null) Icon(painterResource(icon), null, Modifier.size(16.dp), tint = foreground)

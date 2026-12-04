@@ -100,20 +100,65 @@ class AndroidAccountActivity : ComponentActivity() {
             val scope = rememberCoroutineScope()
             val session by AppCustomerSession.state.collectAsStateWithLifecycle()
             val account = session?.takeIf { it.accessToken() != null }
+            val browserStatus by GoogleBrowserAuth.status.collectAsStateWithLifecycle()
             var showAddresses by rememberSaveable { mutableStateOf(intent.getBooleanExtra("showAddresses", false)) }
             var busy by remember { mutableStateOf(false) }
             var message by remember { mutableStateOf("") }
+            LaunchedEffect(browserStatus) {
+                when (val status = browserStatus) {
+                    GoogleBrowserAuth.Status.Cancelled -> {
+                        message = l("Google sign-in in the browser didn't complete. (SC-G12)",
+                            "تسجيل دخول Google عبر المتصفح ما اكتمل. (SC-G12)")
+                        GoogleBrowserAuth.resetNotice()
+                    }
+                    is GoogleBrowserAuth.Status.Failed -> {
+                        message = signInMessage(status.issue)
+                        GoogleBrowserAuth.resetNotice()
+                    }
+                    else -> Unit
+                }
+            }
             LaunchedEffect(session) {
                 val current = session ?: return@LaunchedEffect
+                if (current.accessToken() != null) {
+                    signInDiagnostics.clear()
+                    if (intent.getBooleanExtra("returnToSupportChat", false)) {
+                        finish()
+                        return@LaunchedEffect
+                    }
+                }
                 delay(current.remaining())
                 AppCustomerSession.expire(current)
             }
             CompositionLocalProvider(LocalLayoutDirection provides if (ar) LayoutDirection.Rtl else LayoutDirection.Ltr) {
                 SpaceCallTheme(ar, dark) {
                     if (account == null) {
-                        GuestSignInSheet(ar, enabled, busy,
+                        GuestSignInSheet(ar, enabled, busy || browserStatus == GoogleBrowserAuth.Status.Verifying,
                             notice = if (enabled) message else signInMessage(AndroidAuthPolicy.SignInIssue.CONFIGURATION),
-                            onClose = ::finish,
+                            onClose = {
+                                GoogleBrowserAuth.clearPending(this@AndroidAccountActivity)
+                                finish()
+                            },
+                            onBrowserGoogle = {
+                                if (!busy && browserStatus != GoogleBrowserAuth.Status.Verifying) {
+                                    busy = true
+                                    message = ""
+                                    val trace = signInDiagnostics.begin()
+                                    scope.launch {
+                                        try {
+                                            check(withContext(Dispatchers.IO) { GoogleBrowserAuth.relayAvailable() })
+                                            GoogleBrowserAuth.open(this@AndroidAccountActivity, ar, trace)
+                                        } catch (cancelled: CancellationException) {
+                                            trace.finish(GoogleSignInTrace.Outcome.APP_INTERRUPTED)
+                                            throw cancelled
+                                        } catch (_: Exception) {
+                                            trace.finish(GoogleSignInTrace.Outcome.BROWSER_UNAVAILABLE)
+                                            message = l("Couldn't open Google sign-in in your browser. Try again. (SC-G13)",
+                                                "تعذّر فتح دخول Google بالمتصفح. جرّب من جديد. (SC-G13)")
+                                        } finally { busy = false }
+                                    }
+                                }
+                            },
                             onCopyDiagnostics = ({
                                 val trace = signInDiagnostics.last ?: signInDiagnostics.begin().apply {
                                     finish(GoogleSignInTrace.Outcome.BUILD_CONFIG)
@@ -126,7 +171,8 @@ class AndroidAccountActivity : ComponentActivity() {
                                 Unit
                             }).takeIf { !busy && (signInDiagnostics.last != null || !enabled) },
                             onGoogle = {
-                                if (busy || !enabled) return@GuestSignInSheet
+                                if (busy || !enabled || browserStatus == GoogleBrowserAuth.Status.Verifying) return@GuestSignInSheet
+                                GoogleBrowserAuth.clearPending(this@AndroidAccountActivity)
                                 busy = true
                                 message = ""
                                 val trace = signInDiagnostics.begin()
@@ -192,7 +238,7 @@ class AndroidAccountActivity : ComponentActivity() {
                         })
                     } else Scaffold(containerColor = MaterialTheme.colorScheme.background, topBar = {
                         TopAppBar(title = { Text(if (showAddresses) l("Saved addresses", "العناوين المحفوظة")
-                            else l("Your account", "حسابك")) }, navigationIcon = {
+                            else l("My profile", "ملفي الشخصي")) }, navigationIcon = {
                             TextButton(onClick = {
                                 if (showAddresses && !intent.getBooleanExtra("showAddresses", false)) showAddresses = false else finish()
                             }) { Text(l("Back", "رجوع")) }
@@ -202,17 +248,41 @@ class AndroidAccountActivity : ComponentActivity() {
                             verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             if (showAddresses) {
                                 key(account.customerId) { SavedAddresses(account, ar) }
-                            } else {
-                                Text(l("Signed in", "تم تسجيل الدخول"), style = MaterialTheme.typography.headlineSmall)
-                                if (account.displayEmail.isNotBlank()) Text(account.displayEmail)
-                                OutlinedButton(onClick = { showAddresses = true }) {
-                                    Text(l("Saved addresses", "العناوين المحفوظة"))
+                            } else key(account) {
+                                var refreshedProfile by remember(account) { mutableStateOf<CustomerProfileSummary?>(null) }
+                                var reload by remember(account) { mutableIntStateOf(0) }
+                                val profile by produceState<Result<CustomerProfileSummary?>?>(null, account, reload) {
+                                    value = null
+                                    try {
+                                        val current = withContext(Dispatchers.IO) { CustomerProfileSummary.load(account) }
+                                        if (AppCustomerSession.state.value === account) value = Result.success(current)
+                                    } catch (cancelled: CancellationException) { throw cancelled }
+                                    catch (failure: Exception) {
+                                        if ((failure as? StoreApiError)?.code == "invalid_session") AppCustomerSession.invalidate(account)
+                                        else if (AppCustomerSession.state.value === account) value = Result.failure(failure)
+                                    }
                                 }
-                                OutlinedButton(onClick = {
-                                    startActivity(Intent(this@AndroidAccountActivity, AndroidOrdersActivity::class.java))
-                                }) { Text(l("My orders", "طلباتي")) }
-                                OutlinedButton(enabled = !busy, onClick = {
-                                    if (busy) return@OutlinedButton
+                                CustomerProfileHome(ar = ar, email = account.displayEmail,
+                                    profile = refreshedProfile?.let { Result.success(it) } ?: profile, busy = busy,
+                                    onProfileReload = { refreshedProfile = null; reload++ },
+                                    onProfileSave = { old, draft ->
+                                        try {
+                                            val updated = withContext(Dispatchers.IO) { CustomerProfileSummary.save(account, old, draft) }
+                                            if (AppCustomerSession.state.value !== account) throw StoreApiError("invalid_session")
+                                            refreshedProfile = updated
+                                        } catch (failure: StoreApiError) {
+                                            if (failure.code == "invalid_session") AppCustomerSession.invalidate(account)
+                                            throw failure
+                                        }
+                                    },
+                                    onOrders = { startActivity(Intent(this@AndroidAccountActivity, AndroidOrdersActivity::class.java)) },
+                                    onWishlist = { startActivity(Intent(this@AndroidAccountActivity, AndroidWishlistActivity::class.java)) },
+                                    onAddresses = { showAddresses = true },
+                                    onSupport = { startActivity(Intent(this@AndroidAccountActivity, AndroidSupportChatActivity::class.java)) },
+                                    onLanguage = { StorefrontScreenLinks(this@AndroidAccountActivity, preference).language(ar) },
+                                    onTheme = { StorefrontScreenLinks(this@AndroidAccountActivity, preference).theme(dark) },
+                                    onSignOut = signOut@{
+                                    if (busy) return@signOut
                                     busy = true
                                     message = ""
                                     val previous = AppCustomerSession.clear()
@@ -226,7 +296,7 @@ class AndroidAccountActivity : ComponentActivity() {
                                                 "تسجّلت خروج من التطبيق. الخروج على الخادم مش مؤكّد.")
                                         } finally { busy = false }
                                     }
-                                }) { Text(l("Sign out", "تسجيل الخروج")) }
+                                })
                             }
                             if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                             if (message.isNotBlank()) Text(message)

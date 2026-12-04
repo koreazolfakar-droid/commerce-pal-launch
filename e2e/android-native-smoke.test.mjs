@@ -231,6 +231,7 @@ case "$*" in
         enabled=true
         if [[ "$SCENARIO" == google-disabled ]]; then enabled=false; fi
         shared+="<node package=\"store.spacecallapp.app.debug\" enabled=\"$enabled\" clickable=\"true\" bounds=\"[450,1225][630,1275]\"><node package=\"store.spacecallapp.app.debug\" text=\"Continue with Google\" enabled=\"true\" clickable=\"false\" bounds=\"[450,1225][630,1275]\"/></node>"
+        shared+='<node package="store.spacecallapp.app.debug" text="Sign in with Google in browser" enabled="true" clickable="true" bounds="[350,1280][730,1320]"/>'
         if [[ -f "$STATE/google-attempted" && "$SCENARIO" == diagnostics-copy ]]; then
           shared+='<node package="store.spacecallapp.app.debug" text="Google is unavailable. (SC-G02)"/><node package="store.spacecallapp.app.debug" text="Copy sign-in diagnostics" clickable="true" bounds="[450,1290][610,1350]"/>'
         fi

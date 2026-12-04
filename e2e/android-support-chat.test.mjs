@@ -33,3 +33,52 @@ test("history refreshes only while the native conversation is foregrounded", () 
   assert.match(ui, /catch \(e: CancellationException\) \{ throw e \}/);
   assert.doesNotMatch(ui, /send_store_support|rememberSaveable/);
 });
+
+test("signed-in text sends use the same idempotent customer RPC without exposing drafts", () => {
+  const send = read(native + "SupportChatSend.kt");
+  assert.match(send, /\/rest\/v1\/rpc\/send_store_support_thread_message/);
+  assert.match(send, /AppCustomerSession\.state\.value !== session/);
+  assert.match(send, /put\("p_customer_id", customerId\)[\s\S]*put\("p_viewer_id", customerId\)[\s\S]*put\("p_sender", "customer"\)/);
+  assert.match(send, /put\("p_request_id", attempt\.requestId\)/);
+  assert.match(ui, /SupportTextAttempt\.prepare\(draft, attempt\)/);
+  assert.match(ui, /SupportChatSendApi\.send\(account, pending\)[\s\S]*draft = ""[\s\S]*refresh\.trySend\(Unit\)/);
+  assert.match(ui, /content\.imePadding\(\)/);
+  assert.doesNotMatch(send, /Log\.|getSharedPreferences|\/rest\/v1\/store_support_messages/);
+});
+
+test("profile hub replaces the placeholder and routes its quick actions natively", () => {
+  const account = read(native + "AndroidAccountActivity.kt");
+  const profile = read(native + "CustomerProfileHome.kt");
+  assert.match(account, /CustomerProfileHome\(ar = ar, email = account\.displayEmail/);
+  assert.match(account, /onWishlist = .*AndroidWishlistActivity::class\.java/);
+  assert.match(account, /onSupport = .*AndroidSupportChatActivity::class\.java/);
+  assert.match(account, /onAddresses = \{ showAddresses = true \}/);
+  assert.doesNotMatch(account, /Text\(l\("Signed in"/);
+  assert.match(profile, /ProfileShortcut\(l\("My orders"/);
+  assert.match(profile, /ProfileRow\(l\("Appearance"/);
+});
+
+test("profile reads only its own contact fields, separately from sign-in identity", () => {
+  const data = read(native + "CustomerProfileSummary.kt");
+  const profile = read(native + "CustomerProfileHome.kt");
+  assert.match(data, /AppCustomerSession\.state\.value !== session/);
+  assert.match(data, /TABLE = "store_customer_profiles"/);
+  assert.match(data, /CustomerStoreApi\.rows\(TABLE, session/);
+  assert.match(data, /"user_id" to "eq\.\$id"/);
+  assert.match(data, /row\.optString\("user_id"\) != id/);
+  assert.doesNotMatch(data, /DELETE|Log\.|\/auth\/v1/);
+  assert.match(profile, /Contact email[\s\S]*Sign-in email/);
+});
+
+test("native profile editing guards against overwriting the website or the account identity", () => {
+  const data = read(native + "CustomerProfileSummary.kt");
+  const profile = read(native + "CustomerProfileHome.kt");
+  const schema = read("supabase/migrations/20260922210000_customer_profile_saved_addresses.sql");
+  assert.match(data, /appendQueryParameter\("user_id", "eq\.\$id"\)/);
+  assert.match(data, /appendQueryParameter\("updated_at", "eq\.\$\{previous\.version\}"\)/);
+  assert.match(data, /if \(previous == null\) "POST" else "PATCH"/);
+  assert.match(data, /resolution=ignore-duplicates,return=representation/);
+  assert.match(data, /decode\(JSONArray\(result\), id\) \?: throw StoreApiError\("profile_changed"\)/);
+  assert.match(profile, /onSave\(old, draft\)[\s\S]*onClose\(\)/);
+  assert.match(schema, /create policy customer_profiles_owner_update\s+on public\.store_customer_profiles for update to authenticated\s+using \(\(select auth\.uid\(\)\) = user_id\)\s+with check \(\(select auth\.uid\(\)\) = user_id\);/i);
+});

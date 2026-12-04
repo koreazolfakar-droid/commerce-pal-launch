@@ -27,7 +27,7 @@ internal object CustomerStoreApi {
     }
 
     fun request(path: String, method: String, body: JSONObject? = null, bearer: String? = null,
-        onHttpStatus: ((Int) -> Unit)? = null): String {
+        prefer: String? = null, onHttpStatus: ((Int) -> Unit)? = null): String {
         require(path.startsWith("/") && !path.startsWith("//"))
         val connection = URL("https://${NativeCatalog.HOST}$path").openConnection() as HttpsURLConnection
         connection.requestMethod = method
@@ -38,6 +38,7 @@ internal object CustomerStoreApi {
         connection.setRequestProperty("apikey", BuildConfig.STOREFRONT_PUBLIC_KEY)
         connection.setRequestProperty("Accept", "application/json")
         connection.setRequestProperty("Cache-Control", "no-store")
+        if (prefer != null) connection.setRequestProperty("Prefer", prefer)
         if (bearer != null) {
             if (!AndroidAuthPolicy.validBearer(bearer)) throw StoreApiError("invalid_session")
             connection.setRequestProperty("Authorization", "Bearer $bearer")

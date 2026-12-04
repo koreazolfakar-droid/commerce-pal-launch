@@ -61,6 +61,8 @@ jobs:
           sudo udevadm trigger --name-match=kvm
       - name: Install and exercise native routes
         uses: ReactiveCircus/android-emulator-runner@9125fe764b516df676e33c5e6df011c6f375ef88
+        env:
+          SPACE_CALL_QA_CATEGORY_RTL: "1"
         with:
           api-level: 35
           arch: x86_64
