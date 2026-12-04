@@ -562,7 +562,13 @@ smoke_support_launcher product product AndroidProductActivity 'Add to cart|أض�
 capture /product/honor-watch-4 AndroidProductActivity honor-watch-product 'Add to cart|أضف إلى السلة|Sold out|نفد المخزون' true
 capture_visible /product/honor-watch-4 honor-watch-suggestions 'text="(You may also like|منتجات قد تعجبك)"' true
 capture_visible /product/honor-watch-4 honor-watch-suggestion-card 'suggested-product:[a-z0-9][a-z0-9-]*' true short
-python3 "$(dirname "${BASH_SOURCE[0]}")/check-suggestion-actions.py" "$output/honor-watch-suggestion-card-ui.xml" "$package"
+python3 "$(dirname "${BASH_SOURCE[0]}")/check-suggestion-actions.py" "$output/honor-watch-suggestion-card-ui.xml" "$package" 2
+tap_owned_node "$output/honor-watch-suggestion-card-ui.xml" '3-column view' 'عرض 3 أعمدة'
+capture_visible /product/honor-watch-4 honor-watch-three-columns 'suggested-product:[a-z0-9][a-z0-9-]*'
+python3 "$(dirname "${BASH_SOURCE[0]}")/check-suggestion-actions.py" "$output/honor-watch-three-columns-ui.xml" "$package" 3
+tap_owned_node "$output/honor-watch-three-columns-ui.xml" '2-column view' 'عرض عمودين'
+capture_visible /product/honor-watch-4 honor-watch-two-columns 'suggested-product:[a-z0-9][a-z0-9-]*'
+python3 "$(dirname "${BASH_SOURCE[0]}")/check-suggestion-actions.py" "$output/honor-watch-two-columns-ui.xml" "$package" 2
 if grep -q 'suggested-product:honor-watch-4"' "$output/honor-watch-suggestion-card-ui.xml"; then
   echo "Product recommendations included the open product." >&2; exit 1
 fi
