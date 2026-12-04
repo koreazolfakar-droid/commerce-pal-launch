@@ -26,6 +26,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
@@ -114,6 +116,67 @@ class AndroidSupportChatActivity : ComponentActivity() {
                             var sendError by remember { mutableStateOf("") }
                             var searchOpen by remember { mutableStateOf(false) }
                             var searchTerm by remember { mutableStateOf("") }
+                            var conversation by remember { mutableStateOf<SupportConversationStatus?>(null) }
+                            var lifecycleBusy by remember { mutableStateOf(false) }
+                            var lifecycleFailed by remember { mutableStateOf(false) }
+                            var lifecycleRevision by remember { mutableIntStateOf(0) }
+                            var lifecycleError by remember { mutableStateOf("") }
+                            var confirmClose by remember { mutableStateOf(false) }
+                            var rating by remember { mutableIntStateOf(0) }
+                            val canSend = conversation?.canSend == true && !lifecycleFailed && !lifecycleBusy
+                            LaunchedEffect(account, lifecycleRevision) {
+                                lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                                    // Reverify after returning to the foreground; do not send while status is unknown.
+                                    lifecycleFailed = true
+                                    while (isActive) {
+                                        if (!lifecycleBusy) {
+                                            try {
+                                                val current = withContext(Dispatchers.IO) { SupportConversationApi.read(account) }
+                                                if (AppCustomerSession.state.value !== account) return@repeatOnLifecycle
+                                                conversation = current
+                                                lifecycleFailed = false
+                                            } catch (e: CancellationException) { throw e }
+                                            catch (e: Exception) {
+                                                lifecycleFailed = true
+                                                if ((e as? StoreApiError)?.code == "invalid_session") {
+                                                    AppCustomerSession.invalidate(account)
+                                                    return@repeatOnLifecycle
+                                                }
+                                            }
+                                        }
+                                        delay(if (lifecycleFailed) 15_000L else 5_000L)
+                                    }
+                                }
+                            }
+                            fun changeConversation(action: SupportConversationAction, stars: Int? = null) {
+                                val old = conversation ?: return
+                                if (sending || lifecycleBusy || lifecycleFailed || AppCustomerSession.state.value !== account ||
+                                    account.accessToken() == null || !old.allows(action, stars)) return
+                                lifecycleBusy = true
+                                lifecycleRevision++
+                                confirmClose = false
+                                lifecycleError = ""
+                                scope.launch {
+                                    try {
+                                        val updated = withContext(Dispatchers.IO) { SupportConversationApi.change(account, old, action, stars) }
+                                        if (AppCustomerSession.state.value !== account) return@launch
+                                        conversation = updated
+                                        if (action == SupportConversationAction.CLOSE) {
+                                            draft = ""; replyingTo = null; attempt = null
+                                            attachedProduct = null; inquiryConsumed = true
+                                        }
+                                        rating = 0
+                                    } catch (e: CancellationException) { throw e }
+                                    catch (e: Exception) {
+                                        if ((e as? StoreApiError)?.code == "invalid_session") AppCustomerSession.invalidate(account)
+                                        else lifecycleError = l("Could not update conversation. Try again.", "تعذّر تحديث المحادثة. حاول مجدداً.")
+                                        lifecycleFailed = true
+                                    } finally {
+                                        lifecycleBusy = false
+                                        lifecycleRevision++
+                                    }
+                                }
+                            }
                             LaunchedEffect(account, cursor) {
                                 lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
                                     delay((retryAfter - SystemClock.elapsedRealtime()).coerceAtLeast(0))
@@ -155,11 +218,21 @@ class AndroidSupportChatActivity : ComponentActivity() {
                                 val ready = readState.history
                                 Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).heightIn(min = 46.dp).padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Text(l("Conversation", "المحادثة"), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                                    if (canSend && !sending && (ready?.messages?.any { it.own } == true)) {
+                                        TextButton(onClick = { confirmClose = true }) { Text(l("End", "إنهاء")) }
+                                    }
                                     TextButton(onClick = { searchOpen = !searchOpen; searchTerm = "" }) { Text(if (searchOpen) l("Close search", "إغلاق البحث") else l("Search", "بحث")) }
                                     TextButton(enabled = !reading && !readState.rateLimited,
                                         onClick = { if (cursor != null) cursor = null else refresh.trySend(Unit) }) { Text(if (cursor != null) l("Latest", "الأحدث") else l("Refresh", "تحديث")) }
                                 }
                                 HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+                                if (confirmClose) {
+                                    AlertDialog(onDismissRequest = { confirmClose = false },
+                                        title = { Text(l("End conversation?", "إنهاء المحادثة؟")) },
+                                        text = { Text(l("You can reopen it later.", "يمكنك إعادة فتحها لاحقاً.")) },
+                                        confirmButton = { TextButton(onClick = { changeConversation(SupportConversationAction.CLOSE) }, enabled = canSend && !sending) { Text(l("Confirm", "تأكيد")) } },
+                                        dismissButton = { TextButton(onClick = { confirmClose = false }) { Text(l("Cancel", "إلغاء")) } })
+                                }
                                 if (searchOpen) {
                                     OutlinedTextField(value = searchTerm, onValueChange = { searchTerm = it.take(100) },
                                         modifier = Modifier.fillMaxWidth().padding(8.dp), singleLine = true,
@@ -184,7 +257,7 @@ class AndroidSupportChatActivity : ComponentActivity() {
                                             verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                             Text(l("Hello! How can we help you?", "مرحباً! كيف يمكننا مساعدتك؟"), fontWeight = FontWeight.SemiBold)
                                             for (suggestion in SupportRecentSearch.suggestions(ar)) {
-                                                OutlinedButton(enabled = !sending, onClick = { draft = (draft.takeIf { it.isNotBlank() }?.plus("\n") .orEmpty() + suggestion).take(SupportTextAttempt.MAX_LENGTH) },
+                                                OutlinedButton(enabled = canSend && !sending, onClick = { draft = (draft.takeIf { it.isNotBlank() }?.plus("\n") .orEmpty() + suggestion).take(SupportTextAttempt.MAX_LENGTH) },
                                                     shape = RoundedCornerShape(50)) { Text(suggestion) }
                                             }
                                         }
@@ -231,7 +304,7 @@ class AndroidSupportChatActivity : ComponentActivity() {
                                                                 if (status != null) Text(status, Modifier.weight(1f),
                                                                     style = MaterialTheme.typography.labelSmall,
                                                                     color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                                                TextButton(enabled = !sending, onClick = {
+                                                                TextButton(enabled = canSend && !sending, onClick = {
                                                                     replyingTo = message
                                                                     sendError = ""
                                                                 }) { Text(l("Reply", "ردّ")) }
@@ -245,6 +318,48 @@ class AndroidSupportChatActivity : ComponentActivity() {
                                 }
                                 }
                                 HorizontalDivider()
+                                val status = conversation
+                                if (lifecycleError.isNotBlank()) Text(lifecycleError, Modifier.padding(8.dp), color = MaterialTheme.colorScheme.error)
+                                if (status?.blocked == true) {
+                                    Text(l("Support messaging is blocked for this account.", "المراسلة محظورة لهذا الحساب."),
+                                        Modifier.padding(12.dp), color = MaterialTheme.colorScheme.error)
+                                } else if (status?.closureId != null) {
+                                    Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(12.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Text(if (status.closedBy == "customer") l("You left the conversation", "لقد غادرت المحادثة")
+                                            else l("Support ended the conversation", "أنهى فريق الدعم المحادثة"),
+                                            style = MaterialTheme.typography.bodySmall)
+                                        if (status.rating == null) {
+                                            Text(l("How was your support experience?", "كيف كانت تجربتك مع الدعم؟"), fontWeight = FontWeight.SemiBold)
+                                            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                for (stars in 1..5) {
+                                                    TextButton(onClick = { rating = stars }, enabled = !lifecycleBusy && !lifecycleFailed,
+                                                        modifier = Modifier.width(48.dp), contentPadding = PaddingValues(0.dp)) {
+                                                        Text(if (stars <= rating) "★" else "☆",
+                                                            color = if (stars <= rating) androidx.compose.ui.graphics.Color(0xfff59e0b) else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                            style = MaterialTheme.typography.headlineSmall,
+                                                            modifier = Modifier.semantics { contentDescription = l("$stars out of 5", "$stars من 5") })
+                                                    }
+                                                }
+                                            }
+                                            Button(onClick = { changeConversation(SupportConversationAction.RATE, rating) },
+                                                enabled = rating in 1..5 && !lifecycleBusy && !lifecycleFailed,
+                                                shape = RoundedCornerShape(16.dp)) { Text(l("Submit rating", "إرسال التقييم")) }
+                                        } else Text(l("Rating", "التقييم") + ": ${status.rating}/5 ★")
+                                        OutlinedButton(onClick = { changeConversation(SupportConversationAction.REOPEN) },
+                                            enabled = !lifecycleBusy && !lifecycleFailed, shape = RoundedCornerShape(16.dp)) {
+                                            Text(l("Reopen conversation", "إعادة فتح المحادثة"))
+                                        }
+                                    }
+                                }
+                                if (lifecycleFailed || status == null) {
+                                    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Text(l("Could not verify conversation status.", "تعذّر التحقق من حالة المحادثة."),
+                                            Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                                        TextButton(enabled = !lifecycleBusy, onClick = { lifecycleRevision++ }) { Text(l("Retry", "إعادة المحاولة")) }
+                                    }
+                                }
+                                if (canSend) {
                                 replyingTo?.let { target ->
                                     Row(Modifier.fillMaxWidth().padding(top = 4.dp),
                                         verticalAlignment = Alignment.CenterVertically) {
@@ -287,8 +402,8 @@ class AndroidSupportChatActivity : ComponentActivity() {
                                         modifier = Modifier.weight(1f), enabled = !sending, shape = RoundedCornerShape(16.dp),
                                         colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = androidx.compose.ui.graphics.Color.Transparent,
                                             unfocusedBorderColor = androidx.compose.ui.graphics.Color.Transparent, disabledBorderColor = androidx.compose.ui.graphics.Color.Transparent))
-                                    Button(shape = RoundedCornerShape(12.dp), enabled = draft.isNotBlank() && !sending, onClick = {
-                                        if (sending || AppCustomerSession.state.value !== account || account.accessToken() == null) return@Button
+                                    Button(shape = RoundedCornerShape(12.dp), enabled = canSend && draft.isNotBlank() && !sending, onClick = {
+                                        if (!canSend || sending || AppCustomerSession.state.value !== account || account.accessToken() == null) return@Button
                                         val pending = SupportTextAttempt.prepare(draft, attempt, replyingTo?.id, attachedProduct, inquiryVariantId.takeIf { attachedProduct != null }) ?: return@Button
                                         attempt = pending
                                         sending = true
@@ -317,6 +432,7 @@ class AndroidSupportChatActivity : ComponentActivity() {
                                             } finally { sending = false }
                                         }
                                     }) { Text(if (sending) l("Sending…", "عم نرسل…") else l("Send", "إرسال")) }
+                                }
                                 }
                                 }
                             }
