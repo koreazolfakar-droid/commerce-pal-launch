@@ -51,6 +51,9 @@ final class ShopFacets {
         return (inStockOnly || onSaleOnly ? 1 : 0) + (minimum != null ? 1 : 0) + (maximum != null ? 1 : 0);
     }
 
+    ShopFacets withoutAvailability() { return new ShopFacets(false, false, minimum, maximum); }
+    ShopFacets withoutPrice() { return new ShopFacets(inStockOnly, onSaleOnly, null, null); }
+
     boolean active() { return count() != 0; }
     String minText() { return minimum == null ? "" : minimum.toPlainString(); }
     String maxText() { return maximum == null ? "" : maximum.toPlainString(); }

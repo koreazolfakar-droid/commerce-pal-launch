@@ -30,6 +30,7 @@ import androidx.activity.ComponentActivity;
 import androidx.activity.OnBackPressedCallback;
 import androidx.appcompat.widget.AppCompatImageView;
 import androidx.core.content.res.ResourcesCompat;
+import androidx.compose.ui.platform.ComposeView;
 
 import java.text.NumberFormat;
 import java.util.ArrayList;
@@ -72,6 +73,7 @@ public final class NativeStoreActivity extends ComponentActivity {
     private int photoIndex, catalogGeneration;
     private String cmsCategory = "", cmsCategoryName = "", cmsBrand = "", cmsCollection = "";
     private LinearLayout root, body, results;
+    private ComposeView shopChips;
     private EditText search;
     private final Set<String> shopCategoryIds = new LinkedHashSet<>();
     private final Set<String> shopBrandIds = new LinkedHashSet<>();
@@ -272,6 +274,7 @@ public final class NativeStoreActivity extends ComponentActivity {
     private void render() {
         search = null;
         results = null;
+        shopChips = null;
         shopCategoryRail = null;
         shopCategoryScroller = null;
         root = column();
@@ -307,6 +310,7 @@ public final class NativeStoreActivity extends ComponentActivity {
                     showShopCategories();
                 }
                 addShopSort();
+                addShopChips();
                 if (scopedCatalog()) body.addView(button(l("All products", "كل المنتجات"), false, () -> {
                     clearCmsCategory();
                     visible = VISIBLE_PAGE;
@@ -387,10 +391,7 @@ public final class NativeStoreActivity extends ComponentActivity {
                         shopCategoryIds.clear();
                         shopCategoryIds.addAll(chosenCategories);
                         shopFacets = chosen;
-                        resetFeed();
-                        render();
-                        fetchPage();
-                        loadShopCategories();
+                        reloadShopSelection();
                     });
                 });
         filter.setMinHeight(dp(44));
@@ -427,6 +428,68 @@ public final class NativeStoreActivity extends ComponentActivity {
         controls.addView(chooser, chooserSize);
         updateShopColumnControls();
         body.addView(controls);
+    }
+
+    private void addShopChips() {
+        if (shopCategoryIds.isEmpty() && shopBrandIds.isEmpty() &&
+                shopCollectionIds.isEmpty() && !shopFacets.active()) return;
+        shopChips = new ComposeView(this);
+        body.addView(shopChips, new LinearLayout.LayoutParams(-1, -2));
+        showShopChips();
+    }
+
+    private void showShopChips() {
+        if (shopChips == null) return;
+        List<ActiveShopChips.Chip> chips = new ArrayList<>();
+        for (String id : shopCategoryIds) {
+            String title = l("Category", "تصنيف");
+            if (shopCategories != null) for (ShopCategoryFacets.Facet item : shopCategories)
+                if (item.id().equals(id)) { title = item.title(arabic); break; }
+            chips.add(new ActiveShopChips.Chip(title, () -> {
+                if (shopCategoryIds.remove(id)) reloadShopSelection();
+            }));
+        }
+        for (String id : shopBrandIds) {
+            String title = l("Brand", "ماركة");
+            if (shopBrands != null) for (ShopBrandFacets.Brand item : shopBrands)
+                if (item.id.equals(id)) { title = item.name; break; }
+            chips.add(new ActiveShopChips.Chip(title, () -> {
+                if (shopBrandIds.remove(id)) reloadShopSelection();
+            }));
+        }
+        for (String id : shopCollectionIds) {
+            String title = l("Collection", "مجموعة");
+            if (shopCollections != null) for (ShopCollectionFacets.Option item : shopCollections)
+                if (item.id.equals(id)) { title = item.title(arabic); break; }
+            chips.add(new ActiveShopChips.Chip(title, () -> {
+                if (shopCollectionIds.remove(id)) reloadShopSelection();
+            }));
+        }
+        if (shopFacets.inStockOnly || shopFacets.onSaleOnly) {
+            chips.add(new ActiveShopChips.Chip(shopFacets.inStockOnly ? l("In stock", "متوفر") : l("On sale", "عليه عرض"),
+                    () -> {
+                        shopFacets = shopFacets.withoutAvailability();
+                        reloadShopSelection();
+                    }));
+        }
+        if (shopFacets.minimum != null || shopFacets.maximum != null) {
+            String from = shopFacets.minimum == null ? "" : formatPrice(shopFacets.minimum, "USD");
+            String to = shopFacets.maximum == null ? "" : formatPrice(shopFacets.maximum, "USD");
+            String title = from.isEmpty() ? l("Up to ", "حتى ") + to
+                    : to.isEmpty() ? l("From ", "من ") + from : from + " – " + to;
+            chips.add(new ActiveShopChips.Chip(title, () -> {
+                shopFacets = shopFacets.withoutPrice();
+                reloadShopSelection();
+            }));
+        }
+        ActiveShopChips.render(shopChips, arabic, dark, chips);
+    }
+
+    private void reloadShopSelection() {
+        resetFeed();
+        render();
+        fetchPage();
+        loadShopCategories();
     }
 
     private ImageButton columnButton(ShopColumnMode mode, int icon, String description) {
@@ -472,6 +535,7 @@ public final class NativeStoreActivity extends ComponentActivity {
                 shopCollections = result;
                 loadingShopCollections = false;
                 shopCollectionError = result == null;
+                showShopChips();
             });
         });
     }
@@ -490,6 +554,7 @@ public final class NativeStoreActivity extends ComponentActivity {
                 shopBrands = result;
                 loadingShopBrands = false;
                 shopBrandError = result == null;
+                showShopChips();
             });
         });
     }
@@ -507,6 +572,7 @@ public final class NativeStoreActivity extends ComponentActivity {
                     shopCategories = loaded;
                     loadingShopCategories = false;
                     showShopCategories();
+                    showShopChips();
                 });
             } catch (Exception ignored) {
                 runOnUiThread(() -> {

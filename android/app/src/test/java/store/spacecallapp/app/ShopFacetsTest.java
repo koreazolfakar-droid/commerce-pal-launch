@@ -24,6 +24,14 @@ public class ShopFacetsTest {
         assertThrows(IllegalArgumentException.class, () -> ShopFacets.parse(false, "25.123", ""));
     }
 
+    @Test public void dismissesOneFacetGroupWithoutClearingTheOther() {
+        ShopFacets both = ShopFacets.parse(false, true, "20", "60");
+        assertEquals(ShopFacets.parse(false, "20", "60"), both.withoutAvailability());
+        assertEquals(ShopFacets.parse(false, true, "", ""), both.withoutPrice());
+        assertEquals(ShopFacets.NONE, both.withoutAvailability().withoutPrice());
+        assertTrue(ShopFacets.parse(true, "20", "").withoutPrice().inStockOnly);
+    }
+
     @Test public void availabilityAndInclusiveQuoteBoundsApplyTogether() {
         ShopFacets f = ShopFacets.parse(true, "20", "60");
         assertTrue(f.matches(product("20", "USD", true)));

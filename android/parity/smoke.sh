@@ -514,7 +514,13 @@ if [[ ${SPACE_CALL_QA_COLLECTIONS:-1} == 1 ]]; then
   done
   [[ $collection_complete == true ]] || { echo "Did not observe an exclusive product from both collections." >&2; exit 1; }
   capture_visible /shop-collections-active shop-collections-active 'text="(Filters|الفلاتر) \(2\)"' true up
-  tap_owned_node "$output/shop-collections-active-ui.xml" 'Filters (2)' 'الفلاتر (2)'
+  tap_owned_node "$output/shop-collections-active-ui.xml" "Remove filter: ${collection_title[1]}" "إزالة الفلتر: ${collection_title[1]}"
+  capture_native_destination NativeStoreActivity shop-collections-first-only 'catalog-product:[a-z0-9][a-z0-9-]*'
+  grep -Eq 'text="(Filters|الفلاتر) \(1\)"' "$output/shop-collections-first-only-ui.xml"
+  grep -Fq "Remove filter: ${collection_title[0]}" "$output/shop-collections-first-only-ui.xml" ||
+    grep -Fq "إزالة الفلتر: ${collection_title[0]}" "$output/shop-collections-first-only-ui.xml"
+  python3 "$evidence" first-only "$snapshot" "$package" "$output/shop-collections-first-only-ui.xml"
+  tap_owned_node "$output/shop-collections-first-only-ui.xml" 'Filters (1)' 'الفلاتر (1)'
   capture_visible /shop-collections-reset shop-collections-reset 'text="(CLEAR ALL|Clear all|مسح الكل)"'
   tap_owned_node "$output/shop-collections-reset-ui.xml" 'CLEAR ALL' 'Clear all' 'مسح الكل'
   capture_native_destination NativeStoreActivity shop-collections-cleared 'catalog-product:[a-z0-9][a-z0-9-]*'

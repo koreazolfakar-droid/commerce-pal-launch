@@ -101,6 +101,10 @@ def main(action, path, *args):
              if (match := re.search(r"catalog-product:([a-z0-9][a-z0-9-]*)", node.get("content-desc", "")))}
     if not cards:
         raise ValueError("No app-owned product cards exposed")
+    if action == "first-only":
+        if cards - groups[0]:
+            raise ValueError("Removing the second chip left products outside the remaining collection")
+        return 0
     if action == "cleared":
         if not cards - union:
             raise ValueError("Clearing collections did not restore a product outside both groups")

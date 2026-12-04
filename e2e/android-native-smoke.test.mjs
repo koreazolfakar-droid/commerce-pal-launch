@@ -61,6 +61,9 @@ case "$*" in
   "shell input tap 375 1300") touch "$STATE/shop-collections-expanded" ;;
   "shell input tap 375 1340") touch "$STATE/shop-collections-one" ;;
   "shell input tap 375 1390") touch "$STATE/shop-collections-two" ;;
+  "shell input tap 375 845")
+    [[ -f "$STATE/shop-collections-live" ]] || exit 1
+    rm -f "$STATE/shop-collections-live"; touch "$STATE/shop-first-collection-live" ;;
   "shell input tap 375 1050") touch "$STATE/shop-stock-tick" ;;
   "shell input tap 375 1140") touch "$STATE/shop-sale-tick" ;;
   "shell input tap 850 1450")
@@ -73,7 +76,7 @@ case "$*" in
     rm -f "$STATE/shop-filter-dialog" "$STATE/shop-stock-tick" "$STATE/shop-sale-tick" ;;
   "shell input tap 275 1450")
     [[ -f "$STATE/shop-filter-dialog" ]] || exit 1
-    rm -f "$STATE/shop-filter-dialog" "$STATE/shop-stock-live" "$STATE/shop-sale-live" "$STATE/shop-brand-live" "$STATE/shop-collections-live" ;;
+    rm -f "$STATE/shop-filter-dialog" "$STATE/shop-stock-live" "$STATE/shop-sale-live" "$STATE/shop-brand-live" "$STATE/shop-collections-live" "$STATE/shop-first-collection-live" ;;
   "shell input tap 900 780")
     [[ "$(cat "$STATE/activity")" == NativeStoreActivity ]] || exit 1
     touch "$STATE/shop-sort-popup" ;;
@@ -228,6 +231,16 @@ case "$*" in
         if [[ "$SCENARIO" == collections-leak ]]; then second=not-a-member; fi
         shared+="<node package=\"store.spacecallapp.app.debug\" content-desc=\"catalog-product:samsung-only\"/><node package=\"store.spacecallapp.app.debug\" content-desc=\"catalog-product:$second\"/>"
       fi
+      if [[ -f "$STATE/shop-collections-live" ]]; then
+        shared+='<node package="store.spacecallapp.app.debug" content-desc="Remove filter: ACEFAST" clickable="true" bounds="[300,820][450,870]"/>'
+      fi
+      if [[ -f "$STATE/shop-first-collection-live" ]]; then
+        filter='Filters (1)'
+        remaining=samsung-only
+        if [[ "$SCENARIO" == collections-chip-leak ]]; then remaining=acefast-only; fi
+        shared+="<node package=\"store.spacecallapp.app.debug\" content-desc=\"catalog-product:$remaining\"/>"
+        shared+='<node package="store.spacecallapp.app.debug" content-desc="Remove filter: Samsung" clickable="true" bounds="[50,820][240,870]"/>'
+      fi
       if [[ -f "$STATE/shop-stock-live" ]]; then
         filter='Filters (1)'
         status='In stock'
@@ -271,7 +284,7 @@ case "$*" in
         two=true; three=false; cols=2
         if [[ -f "$STATE/shop-three-columns" ]]; then two=false; three=true; cols=3; fi
         shared+="<node package=\"store.spacecallapp.app.debug\" content-desc=\"3-column view\" selected=\"$three\" clickable=\"true\" bounds=\"[680,755][760,805]\"/><node package=\"store.spacecallapp.app.debug\" content-desc=\"2-column view\" selected=\"$two\" clickable=\"true\" bounds=\"[960,755][1040,805]\"/>"
-        if [[ "$SCENARIO" != no-products && ! -f "$STATE/shop-price" && ! -f "$STATE/shop-stock-live" && ! -f "$STATE/shop-sale-live" && ! -f "$STATE/shop-discount" && ! -f "$STATE/shop-brand-live" && ! -f "$STATE/shop-collections-live" ]]; then
+        if [[ "$SCENARIO" != no-products && ! -f "$STATE/shop-price" && ! -f "$STATE/shop-stock-live" && ! -f "$STATE/shop-sale-live" && ! -f "$STATE/shop-discount" && ! -f "$STATE/shop-brand-live" && ! -f "$STATE/shop-collections-live" && ! -f "$STATE/shop-first-collection-live" ]]; then
           if [[ "$SCENARIO" == wrong-grid-geometry && "$cols" == 3 ]]; then cols=2; fi
           for ((i=0;i<cols;i++)); do
             x=$((30+i*1000/cols)); end=$((x+1000/cols-12))
@@ -611,9 +624,17 @@ test("collection smoke checks two applied members and reset, and rejects a leake
   const passed = run(t, "collections-pass");
   assert.equal(passed.status, 0, passed.stderr);
   assert.ok(existsSync(join(passed.out, "shop-collections-filtered.png")));
+  assert.ok(existsSync(join(passed.out, "shop-collections-first-only.png")));
   assert.ok(existsSync(join(passed.out, "shop-collections-cleared.png")));
   const failed = run(t, "collections-leak");
   assert.notEqual(failed.status, 0);
   assert.match(failed.stderr, /Products outside the selected collections/);
   assert.equal(existsSync(join(failed.out, "shop-collections-cleared.png")), false);
+});
+
+test("removing one collection chip must not leave products from the dismissed collection", (t) => {
+  const result = run(t, "collections-chip-leak");
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /Removing the second chip left products outside the remaining collection/);
+  assert.ok(existsSync(join(result.out, "shop-collections-first-only.png")));
 });
