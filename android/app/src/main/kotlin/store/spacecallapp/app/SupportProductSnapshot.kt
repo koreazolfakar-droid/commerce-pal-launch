@@ -14,7 +14,7 @@ import java.math.BigDecimal
 
 /** A server-validated historical product snapshot, not a current stock or price quote. */
 internal data class SupportProductSnapshot(val handle: String, val title: String, val arabicTitle: String,
-    val image: String?, val price: BigDecimal, val currency: String, val variant: String, val available: Boolean) {
+    val image: String?, val price: BigDecimal, val currency: String, val variant: String, val available: Boolean, val productId: String? = null, val variantId: String? = null) {
     companion object {
         fun parse(row: JSONObject?): SupportProductSnapshot? {
             if (row == null) return null
@@ -28,7 +28,9 @@ internal data class SupportProductSnapshot(val handle: String, val title: String
                 .takeUnless { it.matches(Regex("default( title)?", RegexOption.IGNORE_CASE)) }.orEmpty()
             return SupportProductSnapshot(handle, title, (row.opt("title_ar") as? String)?.take(240).orEmpty(),
                 (row.opt("image") as? String)?.takeIf(NativeCatalog::allowedPhoto),
-                price, currency, variant, row.optBoolean("available"))
+                price, currency, variant, row.optBoolean("available"),
+                row.optString("product_id").takeIf(NativeCatalog::validCategoryId),
+                row.optString("variant_id").takeIf(NativeCatalog::validCategoryId))
         }
     }
 }
