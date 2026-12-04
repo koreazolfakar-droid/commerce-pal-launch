@@ -248,8 +248,10 @@ class AndroidAccountActivity : ComponentActivity() {
                             verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             if (showAddresses) {
                                 key(account.customerId) { SavedAddresses(account, ar) }
-                            } else {
-                                val profile by produceState<Result<CustomerProfileSummary?>?>(null, account) {
+                            } else key(account) {
+                                var refreshedProfile by remember(account) { mutableStateOf<CustomerProfileSummary?>(null) }
+                                var reload by remember(account) { mutableIntStateOf(0) }
+                                val profile by produceState<Result<CustomerProfileSummary?>?>(null, account, reload) {
                                     value = null
                                     try {
                                         val current = withContext(Dispatchers.IO) { CustomerProfileSummary.load(account) }
@@ -260,7 +262,19 @@ class AndroidAccountActivity : ComponentActivity() {
                                         else if (AppCustomerSession.state.value === account) value = Result.failure(failure)
                                     }
                                 }
-                                CustomerProfileHome(ar = ar, email = account.displayEmail, profile = profile, busy = busy,
+                                CustomerProfileHome(ar = ar, email = account.displayEmail,
+                                    profile = refreshedProfile?.let { Result.success(it) } ?: profile, busy = busy,
+                                    onProfileReload = { refreshedProfile = null; reload++ },
+                                    onProfileSave = { old, draft ->
+                                        try {
+                                            val updated = withContext(Dispatchers.IO) { CustomerProfileSummary.save(account, old, draft) }
+                                            if (AppCustomerSession.state.value !== account) throw StoreApiError("invalid_session")
+                                            refreshedProfile = updated
+                                        } catch (failure: StoreApiError) {
+                                            if (failure.code == "invalid_session") AppCustomerSession.invalidate(account)
+                                            throw failure
+                                        }
+                                    },
                                     onOrders = { startActivity(Intent(this@AndroidAccountActivity, AndroidOrdersActivity::class.java)) },
                                     onWishlist = { startActivity(Intent(this@AndroidAccountActivity, AndroidWishlistActivity::class.java)) },
                                     onAddresses = { showAddresses = true },

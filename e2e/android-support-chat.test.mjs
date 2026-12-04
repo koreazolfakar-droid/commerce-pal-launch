@@ -62,9 +62,23 @@ test("profile reads only its own contact fields, separately from sign-in identit
   const data = read(native + "CustomerProfileSummary.kt");
   const profile = read(native + "CustomerProfileHome.kt");
   assert.match(data, /AppCustomerSession\.state\.value !== session/);
-  assert.match(data, /CustomerStoreApi\.rows\("store_customer_profiles", session/);
+  assert.match(data, /TABLE = "store_customer_profiles"/);
+  assert.match(data, /CustomerStoreApi\.rows\(TABLE, session/);
   assert.match(data, /"user_id" to "eq\.\$id"/);
   assert.match(data, /row\.optString\("user_id"\) != id/);
-  assert.doesNotMatch(data, /POST|PATCH|PUT|DELETE|Log\./);
+  assert.doesNotMatch(data, /DELETE|Log\.|\/auth\/v1/);
   assert.match(profile, /Contact email[\s\S]*Sign-in email/);
+});
+
+test("native profile editing guards against overwriting the website or the account identity", () => {
+  const data = read(native + "CustomerProfileSummary.kt");
+  const profile = read(native + "CustomerProfileHome.kt");
+  const schema = read("supabase/migrations/20260922210000_customer_profile_saved_addresses.sql");
+  assert.match(data, /appendQueryParameter\("user_id", "eq\.\$id"\)/);
+  assert.match(data, /appendQueryParameter\("updated_at", "eq\.\$\{previous\.version\}"\)/);
+  assert.match(data, /if \(previous == null\) "POST" else "PATCH"/);
+  assert.match(data, /resolution=ignore-duplicates,return=representation/);
+  assert.match(data, /decode\(JSONArray\(result\), id\) \?: throw StoreApiError\("profile_changed"\)/);
+  assert.match(profile, /onSave\(old, draft\)[\s\S]*onClose\(\)/);
+  assert.match(schema, /create policy customer_profiles_owner_update\s+on public\.store_customer_profiles for update to authenticated\s+using \(\(select auth\.uid\(\)\) = user_id\)\s+with check \(\(select auth\.uid\(\)\) = user_id\);/i);
 });

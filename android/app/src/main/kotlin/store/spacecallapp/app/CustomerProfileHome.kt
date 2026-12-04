@@ -2,6 +2,9 @@ package store.spacecallapp.app
 
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -9,13 +12,19 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 
 /** Signed-in hub. Every available action stays within the native storefront. */
 @Composable
 internal fun CustomerProfileHome(ar: Boolean, email: String, profile: Result<CustomerProfileSummary?>?, busy: Boolean,
+    onProfileReload: () -> Unit,
+    onProfileSave: suspend (CustomerProfileSummary?, CustomerProfileFields) -> Unit,
     onOrders: () -> Unit, onWishlist: () -> Unit, onAddresses: () -> Unit, onSupport: () -> Unit,
     onLanguage: () -> Unit, onTheme: () -> Unit, onSignOut: () -> Unit) {
     fun l(en: String, arabic: String) = if (ar) arabic else en
@@ -27,7 +36,7 @@ internal fun CustomerProfileHome(ar: Boolean, email: String, profile: Result<Cus
             Icon(painterResource(R.drawable.ic_store_user), null, Modifier.padding(14.dp).size(28.dp), tint = colors.primary)
         }
         Column(Modifier.weight(1f)) {
-            Text(details?.fullName?.takeIf(String::isNotBlank) ?: l("Space Call account", "حساب Space Call"),
+            Text(details?.fields?.fullName?.takeIf(String::isNotBlank) ?: l("Space Call account", "حساب Space Call"),
                 style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (email.isNotBlank()) Text(email, style = MaterialTheme.typography.bodyMedium,
                 color = colors.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -42,20 +51,9 @@ internal fun CustomerProfileHome(ar: Boolean, email: String, profile: Result<Cus
     }
     Text(l("Account", "الحساب"), style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant)
     ProfileRow(l("Personal information", "المعلومات الشخصية"), R.drawable.ic_store_user) { showDetails = true }
-    if (showDetails) AlertDialog(onDismissRequest = { showDetails = false },
-        title = { Text(l("Personal information", "المعلومات الشخصية")) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (profile == null) CircularProgressIndicator(Modifier.size(24.dp))
-                else if (profile.isFailure) Text(l("Couldn't load profile information.", "تعذّر تحميل معلومات الملف الشخصي."))
-                else {
-                    Text(l("Name", "الاسم") + ": " + details?.fullName.orEmpty().ifBlank { "—" })
-                    Text(l("Contact phone", "هاتف التواصل") + ": " + details?.contactPhone.orEmpty().ifBlank { "—" })
-                    Text(l("Contact email", "بريد التواصل") + ": " + details?.contactEmail.orEmpty().ifBlank { "—" })
-                    if (email.isNotBlank()) Text(l("Sign-in email", "بريد تسجيل الدخول") + ": " + email)
-                }
-            }
-        }, confirmButton = { TextButton(onClick = { showDetails = false }) { Text(l("Done", "تم")) } })
+    if (showDetails) CustomerProfileEditor(ar, email, profile, onProfileReload, onProfileSave) {
+        showDetails = false
+    }
     Text(l("Delivery address", "عنوان التوصيل"), style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant)
     ProfileRow(l("Saved addresses", "العناوين المحفوظة"), R.drawable.ic_store_pin, onAddresses)
     Text(l("Preferences", "التفضيلات"), style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant)
@@ -66,6 +64,88 @@ internal fun CustomerProfileHome(ar: Boolean, email: String, profile: Result<Cus
     TextButton(onClick = onSignOut, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
         Text(l("Sign out", "تسجيل الخروج"), color = if (busy) colors.onSurfaceVariant else colors.error)
     }
+}
+
+@Composable
+private fun CustomerProfileEditor(ar: Boolean, loginEmail: String, profile: Result<CustomerProfileSummary?>?,
+    onReload: () -> Unit, onSave: suspend (CustomerProfileSummary?, CustomerProfileFields) -> Unit, onClose: () -> Unit) {
+    fun l(en: String, arabic: String) = if (ar) arabic else en
+    val old = profile?.getOrNull()
+    val initial = old?.fields ?: CustomerProfileFields()
+    var draft by remember(profile) { mutableStateOf(initial) }
+    var sending by remember { mutableStateOf(false) }
+    var conflict by remember(profile) { mutableStateOf(false) }
+    var error by remember(profile) { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
+    val changes = remember(draft, initial) { runCatching { draft.changesFrom(initial) } }
+    fun dismiss() {
+        if (sending) return
+        if (conflict) onReload()
+        onClose()
+    }
+    AlertDialog(onDismissRequest = ::dismiss,
+        properties = DialogProperties(dismissOnClickOutside = !sending, dismissOnBackPress = !sending),
+        title = { Text(l("Personal information", "المعلومات الشخصية")) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                when {
+                    profile == null -> CircularProgressIndicator(Modifier.size(24.dp))
+                    profile.isFailure -> Text(l("Couldn't load profile information.", "تعذّر تحميل معلومات الملف الشخصي."))
+                    else -> {
+                        Text(l("Update your contact details.", "حدّث معلومات التواصل الخاصة بك."))
+                        OutlinedTextField(value = draft.fullName, onValueChange = {
+                            if (it.length <= 120 || it.length < draft.fullName.length) draft = draft.copy(fullName = it)
+                            error = ""
+                        }, label = { Text(l("Name", "الاسم")) }, singleLine = true, enabled = !sending && !conflict,
+                            modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = draft.phone, onValueChange = {
+                            if (it.length <= 32 || it.length < draft.phone.length) draft = draft.copy(phone = it)
+                            error = ""
+                        }, label = { Text(l("Contact phone", "هاتف التواصل")) }, singleLine = true, enabled = !sending && !conflict,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone), modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = draft.email, onValueChange = {
+                            if (it.length <= 200 || it.length < draft.email.length) draft = draft.copy(email = it)
+                            error = ""
+                        }, label = { Text(l("Contact email", "بريد التواصل")) }, singleLine = true, enabled = !sending && !conflict,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email), modifier = Modifier.fillMaxWidth())
+                        if (loginEmail.isNotBlank()) Text(l("Sign-in email", "بريد تسجيل الدخول") + ": " + loginEmail,
+                            style = MaterialTheme.typography.bodySmall)
+                        if (sending) LinearProgressIndicator(Modifier.fillMaxWidth())
+                        if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
+                    }
+                }
+            }
+        },
+        dismissButton = { TextButton(onClick = ::dismiss, enabled = !sending) { Text(l("Cancel", "إلغاء")) } },
+        confirmButton = {
+            if (profile?.isFailure == true || conflict) {
+                TextButton(onClick = onReload, enabled = !sending) { Text(l("Reload", "إعادة التحميل")) }
+            } else {
+                Button(enabled = profile?.isSuccess == true && draft != initial && !sending, onClick = {
+                    if (sending) return@Button
+                    if (changes.isFailure) {
+                        error = l("Check the name, phone and email format.", "تأكد من صيغة الاسم ورقم الهاتف والبريد.")
+                        return@Button
+                    }
+                    if (changes.getOrThrow().isEmpty()) { onClose(); return@Button }
+                    sending = true
+                    error = ""
+                    scope.launch {
+                        try {
+                            onSave(old, draft)
+                            onClose()
+                        } catch (cancelled: CancellationException) { throw cancelled }
+                        catch (failure: Exception) {
+                            conflict = (failure as? StoreApiError)?.code == "profile_changed"
+                            error = if (conflict) l("This profile changed elsewhere. Reload to see the latest details.",
+                                "تغيّرت بيانات الحساب. أعِد التحميل لعرض آخر نسخة.")
+                            else l("Couldn't confirm the save. Your edits are still here.",
+                                "ما قدرنا نأكد الحفظ. تعديلاتك بعدها هون.")
+                        } finally { sending = false }
+                    }
+                }) { Text(l("Save profile", "حفظ الملف الشخصي")) }
+            }
+        })
 }
 
 @Composable
