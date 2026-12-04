@@ -26,7 +26,10 @@ internal data class StoreNavRow(
 
 internal data class ResolvedStoreNav(val tab: StoreNavTab, val title: String, val icon: String = "")
 
-internal data class StoreBottomNavConfig(val rows: List<StoreNavRow> = emptyList()) {
+internal data class StoreBottomNavConfig(
+    val rows: List<StoreNavRow> = emptyList(),
+    val brandColor: String = "",
+) {
     fun resolve(arabic: Boolean): List<ResolvedStoreNav> {
         if (rows.none { destination(it.route) != null })
             return StoreNavTab.entries.map { ResolvedStoreNav(it, it.title(arabic)) }
@@ -50,7 +53,9 @@ internal data class StoreBottomNavConfig(val rows: List<StoreNavRow> = emptyList
         }
 
         fun parse(snapshot: JSONObject): StoreBottomNavConfig {
-            val rows = snapshot.optJSONArray("navigation") ?: return StoreBottomNavConfig()
+            val settings = snapshot.optJSONObject("settings")
+            val brandColor = StorefrontBrand.normalize(settings?.opt("brand_color")).orEmpty()
+            val rows = snapshot.optJSONArray("navigation") ?: return StoreBottomNavConfig(brandColor = brandColor)
             return StoreBottomNavConfig((0 until rows.length()).mapNotNull { index ->
                 val row = rows.optJSONObject(index) ?: return@mapNotNull null
                 fun text(k: String) = if (row.isNull(k)) "" else row.optString(k).trim()
@@ -59,7 +64,7 @@ internal data class StoreBottomNavConfig(val rows: List<StoreNavRow> = emptyList
                 StoreNavRow(route, HomeCopy(text("label"), text("label_en"), text("label_ar")),
                     row.optBoolean("is_visible", false), row.optInt("sort_order"), text("icon_value")
                         .takeIf { text("icon_type") == "lucide" }.orEmpty())
-            })
+            }, brandColor = brandColor)
         }
     }
 }
