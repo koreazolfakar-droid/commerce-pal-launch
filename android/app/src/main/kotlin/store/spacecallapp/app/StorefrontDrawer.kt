@@ -33,7 +33,7 @@ internal data class DrawerLink(val label: String, val icon: Int, val open: () ->
 @Composable
 internal fun StorefrontDrawer(brand: String, ar: Boolean, dark: Boolean, onDismiss: () -> Unit,
     onHome: () -> Unit, onAccount: () -> Unit, onOrders: () -> Unit, onLocation: () -> Unit,
-    onWishlist: () -> Unit, onBrowse: () -> Unit, onCompare: () -> Unit, onSupport: () -> Unit,
+    onWishlist: () -> Unit, onBrowse: () -> Unit, onDeals: () -> Unit, onSupport: () -> Unit,
     onTheme: () -> Unit, onLocale: () -> Unit, onChat: (() -> Unit)?,
     onDirectory: (Directory) -> Unit, categories: List<DrawerLink>, brands: List<DrawerLink>,
     onRefresh: (() -> Unit)? = null) {
@@ -102,7 +102,7 @@ internal fun StorefrontDrawer(brand: String, ar: Boolean, dark: Boolean, onDismi
                             DrawerGroup(l("Shop", "المتجر"), listOf(
                                 DrawerLink(l("All products", "كل المنتجات"), R.drawable.ic_store_bag, onBrowse),
                                 DrawerLink(l("Collections", "المجموعات"), R.drawable.ic_store_bag) { onDirectory(Directory.Collections) },
-                                DrawerLink(l("Compare on website", "المقارنة على الموقع"), R.drawable.ic_store_search, onCompare),
+                                DrawerLink(l("Deals", "العروض"), R.drawable.ic_store_bolt, onDeals),
                             ), ::go)
                             DrawerGroup(l("Categories", "التصنيفات"), categories.take(5) + DrawerLink(
                                 l("Browse all categories", "عرض كل التصنيفات"), R.drawable.ic_store_bag) { onDirectory(Directory.Categories) },
@@ -112,7 +112,7 @@ internal fun StorefrontDrawer(brand: String, ar: Boolean, dark: Boolean, onDismi
                                 ::go)
                             DrawerGroup(l("Support", "الدعم"), listOfNotNull(
                                 onChat?.let { DrawerLink(l("Customer support chat", "محادثة دعم العملاء"), R.drawable.ic_store_user, it) },
-                                DrawerLink(l("Help on website", "المساعدة على الموقع"), R.drawable.ic_store_receipt, onSupport),
+                                DrawerLink(l("Help & Support", "المساعدة والدعم"), R.drawable.ic_store_receipt, onSupport),
                             ), ::go)
                         }
                     }

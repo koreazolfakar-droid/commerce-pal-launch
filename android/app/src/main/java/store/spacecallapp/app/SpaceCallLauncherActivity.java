@@ -67,11 +67,22 @@ public final class SpaceCallLauncherActivity extends LauncherActivity {
             nativeIntent = new Intent(this, AndroidWishlistActivity.class);
         } else if (path.equals("/categories") || path.equals("/brands") || path.equals("/collections")) {
             nativeIntent = new Intent(this, StoreDirectoryActivity.class).putExtra("directory", path.substring(1));
+        } else if (InfoPage.matches(path)) {
+            nativeIntent = new Intent(this, StoreInfoActivity.class).putExtra("infoPage", path.substring(1));
         } else if (path.equals("/shop") || path.equals("/search")) {
             nativeIntent = new Intent(this, NativeStoreActivity.class)
                     .putExtra("nativeMode", path.substring(1));
+            if (path.equals("/shop")) {
+                nativeIntent.putExtra("nativeAvailability", canonical.getQueryParameter("availability"));
+                nativeIntent.putExtra("nativeSort", canonical.getQueryParameter("sort"));
+            }
             String query = canonical.getQueryParameter("q");
             if (query != null) nativeIntent.putExtra("nativeQuery", query.substring(0, Math.min(200, query.length())));
+        } else if (catalogSlugRoute(path)) {
+            nativeIntent = new Intent(this, NativeStoreActivity.class)
+                    .putExtra("nativeMode", "catalogLink").putExtra("nativeQuery", path);
+            nativeIntent.putExtra("nativeAvailability", canonical.getQueryParameter("availability"));
+            nativeIntent.putExtra("nativeSort", canonical.getQueryParameter("sort"));
         } else if (path.startsWith("/product/") && NativeProduct.safeHandle(path.substring(9))) {
             nativeIntent = new Intent(this, AndroidProductActivity.class).putExtra("productHandle", path.substring(9));
         } else {
@@ -79,6 +90,12 @@ public final class SpaceCallLauncherActivity extends LauncherActivity {
         }
         startActivity(nativeIntent);
         return true;
+    }
+
+    private static boolean catalogSlugRoute(String path) {
+        String[] segments = path.split("/", -1);
+        return segments.length == 3 && NativeProduct.safeHandle(segments[2])
+                && (segments[1].equals("category") || segments[1].equals("brand") || segments[1].equals("collections"));
     }
 
     @Override

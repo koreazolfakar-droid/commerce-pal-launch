@@ -47,7 +47,10 @@ test('CI passes RTL as an emulator-step environment flag without altering the co
   const workflow = readFileSync('.github/workflows/android-storefront-ci.yml', 'utf8');
   const step = workflow.match(/    - name: Install and exercise native routes\n([\s\S]*?)\n      - name:/)?.[1];
   assert.ok(step, 'emulator step missing');
-  assert.match(step, /\n        env:\n          SPACE_CALL_QA_CATEGORY_RTL: "1"\n        with:/);
+  const env = step.match(/\n        env:\n([\s\S]*?)\n        with:/)?.[1];
+  assert.ok(env, 'emulator step environment missing');
+  assert.match(env, /^ {10}SPACE_CALL_QA_CATEGORY_RTL: "1"$/m);
+  assert.match(env, /^ {10}SPACE_CALL_QA_STOREFRONT_PARITY: "1"$/m);
   assert.match(step, /\n          script: bash android\/parity\/smoke\.sh[ \t]/);
   assert.match(readFileSync('android/parity/smoke.sh', 'utf8'), /SPACE_CALL_QA_CATEGORY_RTL:-0/);
 });

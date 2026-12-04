@@ -545,6 +545,27 @@ if [[ ${SPACE_CALL_QA_COLLECTIONS:-1} == 1 ]]; then
   python3 "$evidence" cleared "$snapshot" "$package" "$output/shop-collections-cleared-ui.xml"
 fi
 smoke_support_launcher shop-featured shop NativeStoreActivity 'catalog-product:[a-z0-9][a-z0-9-]*'
+# Run the search and help journeys before the independent recommendation grid flow.
+if [[ ${SPACE_CALL_QA_STOREFRONT_PARITY:-0} == 1 ]]; then
+  capture /help StoreInfoActivity native-help 'text="(Help &amp; Support|المساعدة والدعم)"'
+  capture /faq StoreInfoActivity native-faq 'text="(Are the products genuine\?|هل المنتجات أصلية؟)"' true
+  tap_owned_node "$output/native-faq-ui.xml" 'Are the products genuine?' 'هل المنتجات أصلية؟'
+  capture_visible /faq native-faq-answer 'text="(Product condition and available warranty|تظهر حالة المنتج ومعلومات الضمان)[^"]*"'
+  capture /category/smartphone NativeStoreActivity native-category-link 'catalog-product:[a-z0-9][a-z0-9-]*'
+  capture_visible /category/smartphone native-search-entry 'text="(Search phones, tablets, audio, accessories…|ابحث عن الهواتف والأجهزة اللوحية والصوتيات والإكسسوارات…)"'
+  tap_owned_node "$output/native-search-entry-ui.xml" 'Search phones, tablets, audio, accessories…' 'ابحث عن الهواتف والأجهزة اللوحية والصوتيات والإكسسوارات…'
+  capture_visible /category/smartphone native-search-preview 'content-desc="(Close search|إغلاق البحث)"'
+  tap_owned_node "$output/native-search-preview-ui.xml" 'Close search' 'إغلاق البحث'
+  capture_native_destination NativeStoreActivity native-search-closed 'catalog-product:[a-z0-9][a-z0-9-]*'
+  capture_visible /category/smartphone native-search-reopen 'text="(Search phones, tablets, audio, accessories…|ابحث عن الهواتف والأجهزة اللوحية والصوتيات والإكسسوارات…)"'
+  tap_owned_node "$output/native-search-reopen-ui.xml" 'Search phones, tablets, audio, accessories…' 'ابحث عن الهواتف والأجهزة اللوحية والصوتيات والإكسسوارات…'
+  capture_visible /category/smartphone native-search-before-query 'content-desc="(Close search|إغلاق البحث)"'
+  adb shell input text Honor%sWatch%s4
+  capture_visible /category/smartphone native-search-live-result 'content-desc="search-suggestion:honor-watch-4"'
+  grep -Eq 'text="(View all results|عرض كل النتائج)"' "$output/native-search-live-result-ui.xml"
+  tap_owned_node "$output/native-search-live-result-ui.xml" 'search-suggestion:honor-watch-4'
+  capture_native_destination AndroidProductActivity native-search-opened-product 'content-desc="product-detail:honor-watch-4"' true
+fi
 shop_product=$(grep -o -m1 'catalog-product:[a-z0-9][a-z0-9-]*' "$output/shop-ui.xml" | sed -n '1s/^catalog-product://p')
 [[ -n "$shop_product" ]] || { echo "No product handle in native Shop" >&2; exit 1; }
 printf '%s\n' "$shop_product" > "$output/product-handle.txt"
@@ -675,6 +696,7 @@ if not any(n.get("package") == owner and n.get("enabled") == "true" and n.get("c
     sys.exit("The same card did not refresh its wishlist state after removal")
 PYCODE
 fi
+
 read_device logcat -b crash -d > "$output/crash.log"
 if grep -Fq "Process: $package" "$output/crash.log"; then
   echo "Space Call crashed during the emulator smoke test."

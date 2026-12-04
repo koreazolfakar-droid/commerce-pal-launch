@@ -45,7 +45,7 @@ import kotlinx.coroutines.launch
 @Composable
 internal fun StoreHeader(brand: String, arabic: Boolean, dark: Boolean, onTheme: () -> Unit,
     onAccount: () -> Unit, onSearch: () -> Unit, onLocale: () -> Unit, onBrowse: () -> Unit,
-    onWishlist: () -> Unit, onCompare: () -> Unit, onSupport: () -> Unit,
+    onWishlist: () -> Unit, onDeals: () -> Unit, onSupport: () -> Unit,
     menuOpen: Boolean, onMenu: (Boolean) -> Unit, onLocation: () -> Unit,
     onHome: () -> Unit, onDirectory: (Directory) -> Unit, showSearch: Boolean = true,
     onChat: (() -> Unit)? = null, onOrders: () -> Unit,
@@ -54,7 +54,7 @@ internal fun StoreHeader(brand: String, arabic: Boolean, dark: Boolean, onTheme:
     fun l(en: String, ar: String) = if (arabic) ar else en
     val colors = MaterialTheme.colorScheme
     if (menuOpen) StorefrontDrawer(brand, arabic, dark, { onMenu(false) }, onHome, onAccount,
-        onOrders, onLocation, onWishlist, onBrowse, onCompare, onSupport, onTheme, onLocale,
+        onOrders, onLocation, onWishlist, onBrowse, onDeals, onSupport, onTheme, onLocale,
         onChat, onDirectory, drawerCategories, drawerBrands, drawerRefresh)
     Column(Modifier.fillMaxWidth().background(colors.background).statusBarsPadding()) {
         BoxWithConstraints(Modifier.fillMaxWidth().height(68.dp).padding(horizontal = 14.dp)) {

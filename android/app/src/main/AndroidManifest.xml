@@ -94,6 +94,11 @@
             android:theme="@style/Theme.SpaceCall.Native" />
 
         <activity
+            android:name=".StoreInfoActivity"
+            android:exported="false"
+            android:theme="@style/Theme.SpaceCall.Native" />
+
+        <activity
             android:name=".StoreDirectoryActivity"
             android:exported="false"
             android:theme="@style/Theme.SpaceCall.Native" />
