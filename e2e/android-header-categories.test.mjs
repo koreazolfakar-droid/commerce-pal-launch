@@ -45,3 +45,11 @@ test('header category artwork starts at the top of its accessible target and pre
   assert.match(ui, /heightIn\(min = 44\.dp\)[\s\S]*\.selectable\([\s\S]*contentAlignment = Alignment\.TopCenter/);
   assert.match(ui, /Row\(Modifier\.heightIn\(min = HeaderCategoryPillHeight\)/);
 });
+
+test('category pill outlines use the mobile stylesheet border in both selection states', () => {
+  const css = readFileSync('src/ui-overhaul.css','utf8');
+  assert.match(css, /lg:hidden"\] nav > a \{[^}]*border-color: color-mix\(in oklab, var\(--color-border\) 80%, transparent\)/);
+  const ui = read('HeaderCategoryNav');
+  assert.match(ui, /\.border\(1\.dp, colors\.outline\.copy\(alpha = \.80f\), CircleShape\)/);
+  assert.doesNotMatch(ui, /\.border\(1\.dp, if \(selected\)/);
+});
