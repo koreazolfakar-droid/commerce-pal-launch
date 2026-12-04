@@ -147,7 +147,7 @@ class AndroidGoogleCallbackActivity : ComponentActivity() {
         val pending = reply?.let { GoogleBrowserAuth.consume(this, it) }
         val code = reply?.code
         if (pending == null || code == null) {
-            if (pending != null && isTaskRoot) openAccount()
+            if (pending != null) openDestination(AndroidAccountActivity::class.java)
             finish()
             return
         }
@@ -161,11 +161,9 @@ class AndroidGoogleCallbackActivity : ComponentActivity() {
                 pending.trace?.mark(GoogleSignInTrace.Stage.SESSION_ACCEPTED)
                 pending.trace?.finish(GoogleSignInTrace.Outcome.SUCCESS)
                 GoogleBrowserAuth.resetNotice()
-                if (isTaskRoot) {
-                    val destination = if (pending.returnToSupport) AndroidSupportChatActivity::class.java
-                        else AndroidAccountActivity::class.java
-                    startActivity(Intent(this@AndroidGoogleCallbackActivity, destination))
-                }
+                val destination = if (pending.returnToSupport) AndroidSupportChatActivity::class.java
+                    else AndroidAccountActivity::class.java
+                openDestination(destination)
             } catch (cancelled: CancellationException) {
                 pending.trace?.finish(GoogleSignInTrace.Outcome.APP_INTERRUPTED)
                 GoogleBrowserAuth.resetNotice()
@@ -174,12 +172,17 @@ class AndroidGoogleCallbackActivity : ComponentActivity() {
                 val issue = AndroidAuthPolicy.signInIssue(true, failure)
                 pending.trace?.finish(GoogleSignInTrace.Outcome.fromIssue(issue))
                 GoogleBrowserAuth.fail(issue)
-                if (isTaskRoot) openAccount()
+                openDestination(AndroidAccountActivity::class.java)
             } finally {
                 finish()
             }
         }
     }
 
-    private fun openAccount() = startActivity(Intent(this, AndroidAccountActivity::class.java))
+    private fun openDestination(activity: Class<out ComponentActivity>) {
+        // Custom Tabs and other browsers can return from a different Android task.
+        // Reuse the app's existing screen and its product context when present.
+        startActivity(Intent(this, activity).addFlags(
+            Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+    }
 }

@@ -38,6 +38,8 @@ test('browser sign-in stays user initiated and its PKCE exchange shares server v
   assert.match(browser, /appendQueryParameter\("code_challenge_method", "s256"\)/);
   assert.match(browser, /pending\.getString\("state", null\) != result\.state/);
   assert.match(browser, /BROWSER_RETURNED[\s\S]*exchangeBrowserCode\(code, pending\.verifier, pending\.trace\)/);
+  assert.match(browser, /if \(pending\.returnToSupport\) AndroidSupportChatActivity::class\.java[\s\S]*openDestination\(destination\)/);
+  assert.match(browser, /Intent\.FLAG_ACTIVITY_NEW_TASK or Intent\.FLAG_ACTIVITY_CLEAR_TOP or Intent\.FLAG_ACTIVITY_SINGLE_TOP/);
   assert.match(auth, /put\("auth_code", code\)\.put\("code_verifier", verifier\)[\s\S]*request\("\/token\?grant_type=pkce"[\s\S]*verifySession\(grant, started, trace\)/);
   assert.match(manifest, /name="\.AndroidGoogleCallbackActivity"[\s\S]*<data android:scheme="\$\{applicationId\}" android:host="auth" android:path="\/callback"\s*\/>/);
 });
