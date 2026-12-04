@@ -569,6 +569,26 @@ grep -Eq 'content-desc="(Customer support chat|محادثة دعم العملا�
 tap_owned_node "$output/wishlist-ui.xml" 'Browse products' 'تصفّح المنتجات'
 capture_native_destination NativeStoreActivity wishlist-shop 'catalog-product:[a-z0-9][a-z0-9-]*'
 capture /categories StoreDirectoryActivity categories
+if [[ ${SPACE_CALL_QA_HEADER_CATEGORY_NAV:-1} == 1 ]]; then
+  capture_visible /categories-header categories-header 'content-desc="(Open category: Smartphone|افتح التصنيف: هواتف ذكية)"'
+  tap_owned_node "$output/categories-header-ui.xml" 'Open category: Smartphone' 'افتح التصنيف: هواتف ذكية'
+  capture_native_destination NativeStoreActivity category-from-header 'catalog-product:[a-z0-9][a-z0-9-]*'
+  python3 - "$output/category-from-header-ui.xml" "$package" <<'PYCODE'
+import sys, xml.etree.ElementTree as ET
+path, package = sys.argv[1:]
+match = [n for n in ET.parse(path).iter("node") if n.get("package") == package and
+         n.get("content-desc") in ("Open category: Smartphone", "افتح التصنيف: هواتف ذكية")]
+if not any(n.get("selected") == "true" for n in match):
+    sys.exit("The opened category was not selected in the native header")
+PYCODE
+  tap_owned_node "$output/category-from-header-ui.xml" 'Browse all products' 'عرض كل المنتجات'
+  capture_native_destination NativeStoreActivity all-from-category-header 'catalog-product:[a-z0-9][a-z0-9-]*'
+  grep -Eq 'text="(Shop all products|تصفّح كل المنتجات)"' "$output/all-from-category-header-ui.xml"
+  if grep -Eq 'content-desc="(Product categories|تصنيفات المنتجات)"' \
+    "$output/home-ui.xml" "$output/shop-ui.xml" "$output/all-from-category-header-ui.xml"; then
+    echo "Category header duplicated the Home or all-products navigation." >&2; exit 1
+  fi
+fi
 capture /brands StoreDirectoryActivity brands
 capture /collections StoreDirectoryActivity collections
 read_device logcat -b crash -d > "$output/crash.log"

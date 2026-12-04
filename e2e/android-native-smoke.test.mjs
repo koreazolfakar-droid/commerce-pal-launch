@@ -128,6 +128,16 @@ case "$*" in
   "shell input tap 530 1320")
     [[ -f "$STATE/google-attempted" && "$SCENARIO" == diagnostics-copy ]] || exit 1
     touch "$STATE/google-copied" ;;
+  "shell input tap 245 560")
+    [[ "$(cat "$STATE/activity")" == StoreDirectoryActivity ]] || exit 1
+    echo NativeStoreActivity > "$STATE/activity"
+    echo 'catalog-product:category-fixture' > "$STATE/label"
+    touch "$STATE/header-category-active" ;;
+  "shell input tap 95 560")
+    [[ -f "$STATE/header-category-active" ]] || exit 1
+    rm -f "$STATE/header-category-active"
+    echo 'catalog-product:sample-product' > "$STATE/label"
+    touch "$STATE/header-category-all" ;;
   "shell input tap 950 1000")
     [[ "$(cat "$STATE/activity")" == AndroidAccountActivity ]] || exit 1
     if [[ "$SCENARIO" == diagnostics-copy && -f "$STATE/from-home" ]]; then [[ -f "$STATE/google-copied" ]] || exit 1; fi
@@ -331,6 +341,17 @@ case "$*" in
           shared+='<node package="store.spacecallapp.app.debug" content-desc="Customer support chat"/>'
         fi ;;
     esac
+    if [[ "$SCENARIO" == category-header-* ]]; then
+      if [[ "$(cat "$STATE/activity")" == StoreDirectoryActivity ]]; then
+        shared+='<node package="store.spacecallapp.app.debug" content-desc="Open category: Smartphone" clickable="true" bounds="[180,535][310,585]"/>'
+      elif [[ -f "$STATE/header-category-active" ]]; then
+        selected=true
+        if [[ "$SCENARIO" == category-header-unselected ]]; then selected=false; fi
+        shared+="<node package=\"store.spacecallapp.app.debug\" content-desc=\"Open category: Smartphone\" selected=\"$selected\"/><node package=\"store.spacecallapp.app.debug\" content-desc=\"Browse all products\" clickable=\"true\" bounds=\"[40,535][150,585]\"/>"
+      elif [[ -f "$STATE/header-category-all" ]]; then
+        shared+='<node package="store.spacecallapp.app.debug" text="Shop all products"/>'
+      fi
+    fi
     printf '<?xml version="1.0"?><hierarchy><node package="%s" text="%s" scrollable="true"/>%s</hierarchy>\n' "$app" "$label" "$shared" > "$3"
     ;;
   "exec-out screencap -p") printf '\211PNG\r\n\032\nmock' ;;
@@ -357,7 +378,7 @@ exec '${python}' "$@"
   }
   const out = join(dir,"out");
   return {out, ...spawnSync("bash",["android/parity/smoke.sh","dummy.apk",out],{
-    env:{...process.env,PATH:dir+":"+process.env.PATH,STATE:dir,SCENARIO:scenario,SPACE_CALL_QA_COLLECTIONS:collections?"1":"0",SPACE_CALL_QA_GOOGLE_DIAGNOSTICS:scenario.startsWith("diagnostics-")?"1":"0"},
+    env:{...process.env,PATH:dir+":"+process.env.PATH,STATE:dir,SCENARIO:scenario,SPACE_CALL_QA_COLLECTIONS:collections?"1":"0",SPACE_CALL_QA_GOOGLE_DIAGNOSTICS:scenario.startsWith("diagnostics-")?"1":"0",SPACE_CALL_QA_HEADER_CATEGORY_NAV:scenario.startsWith("category-header-")?"1":"0"},
     encoding:"utf8"
   })};
 }
@@ -658,4 +679,14 @@ test("the no-provider emulator can open and copy sign-in diagnostics without an 
   const absent = run(t, "diagnostics-missing");
   assert.notEqual(absent.status, 0);
   assert.match(absent.stderr, /Native UI not ready: \/google-diagnostics/);
+});
+
+test("category header taps open a selected native category and All restores the native catalog", (t) => {
+  const confirmed = run(t,"category-header-pass");
+  assert.equal(confirmed.status,0,confirmed.stderr);
+  assert.ok(existsSync(join(confirmed.out,"category-from-header.png")));
+  assert.ok(existsSync(join(confirmed.out,"all-from-category-header.png")));
+  const notSelected = run(t,"category-header-unselected");
+  assert.notEqual(notSelected.status,0);
+  assert.match(notSelected.stderr,/opened category was not selected/);
 });

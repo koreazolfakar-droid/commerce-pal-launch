@@ -86,7 +86,7 @@ class AndroidWishlistActivity : ComponentActivity() {
             }
             CompositionLocalProvider(LocalLayoutDirection provides if (ar) LayoutDirection.Rtl else LayoutDirection.Ltr) {
                 SpaceCallTheme(ar, dark) {
-                    StorefrontScreenChrome(ar, dark, links, null, bag, showChat = true) { insets ->
+                    StorefrontScreenChrome(ar, dark, links, null, bag, showChat = true, showCategoryNav = true) { insets ->
                         WishlistScreen(ar, catalog, repository, handles, Modifier.padding(insets), links::shop,
                             remove = { handles = wishlist.set(it, false) },
                             view = { startActivity(Intent(this, AndroidProductActivity::class.java).putExtra("productHandle", it)) })

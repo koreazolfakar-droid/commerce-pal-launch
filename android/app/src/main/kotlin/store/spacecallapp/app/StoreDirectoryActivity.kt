@@ -87,7 +87,7 @@ class StoreDirectoryActivity : ComponentActivity() {
             CompositionLocalProvider(LocalLayoutDirection provides if (ar) LayoutDirection.Rtl else LayoutDirection.Ltr) {
                 SpaceCallTheme(ar, dark) {
                     val bag = remember { NativeCartStore(this).read().sumOf(CartLine::quantity) }
-                    StorefrontScreenChrome(ar, dark, links, null, bag) { insets ->
+                    StorefrontScreenChrome(ar, dark, links, null, bag, showCategoryNav = true) { insets ->
                         DirectoryScreen(type, catalog, repository, ar, Modifier.padding(insets)) { item ->
                             startActivity(Intent(this, NativeStoreActivity::class.java)
                                 .putExtra("nativeMode", type.mode)

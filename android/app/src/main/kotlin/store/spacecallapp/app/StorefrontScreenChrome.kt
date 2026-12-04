@@ -75,6 +75,7 @@ internal fun StorefrontScreenChrome(
     showSearch: Boolean = true, onCart: () -> Unit = links::cart,
     onSearch: () -> Unit = links::search, onBrowse: () -> Unit = links::shop,
     showChat: Boolean = false, chatLift: Dp = 0.dp,
+    showCategoryNav: Boolean = false, activeCategoryId: String = "",
     content: @Composable (PaddingValues) -> Unit,
 ) {
     var menu by rememberSaveable { mutableStateOf(false) }
@@ -85,7 +86,10 @@ internal fun StorefrontScreenChrome(
                 onBrowse = onBrowse, onWishlist = links::wishlist, onCompare = links::comparison,
                 onSupport = links::support, menuOpen = menu, onMenu = { menu = it }, onLocation = links::location,
                 showSearch = showSearch, onHome = links::home,
-                onDirectory = links::directory, onChat = links::chat, onOrders = links::orders)
+                onDirectory = links::directory, onChat = links::chat, onOrders = links::orders,
+                categoryNav = if (showCategoryNav) {{
+                    HeaderCategoryNav(ar, activeCategoryId, onBrowse, links::category)
+                }} else null)
         },
         floatingActionButton = {
             if (showChat) SupportChatLauncher(ar, links::chat, Modifier.padding(bottom = chatLift))

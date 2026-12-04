@@ -50,7 +50,7 @@ internal fun StoreHeader(brand: String, arabic: Boolean, dark: Boolean, onTheme:
     onHome: () -> Unit, onDirectory: (Directory) -> Unit, showSearch: Boolean = true,
     onChat: (() -> Unit)? = null, onOrders: () -> Unit,
     drawerCategories: List<DrawerLink> = emptyList(), drawerBrands: List<DrawerLink> = emptyList(),
-    drawerRefresh: (() -> Unit)? = null) {
+    drawerRefresh: (() -> Unit)? = null, categoryNav: (@Composable () -> Unit)? = null) {
     fun l(en: String, ar: String) = if (arabic) ar else en
     val colors = MaterialTheme.colorScheme
     if (menuOpen) StorefrontDrawer(brand, arabic, dark, { onMenu(false) }, onHome, onAccount,
@@ -126,8 +126,9 @@ internal fun StoreHeader(brand: String, arabic: Boolean, dark: Boolean, onTheme:
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
-            HorizontalDivider(color = colors.outline.copy(alpha = .68f))
         }
+        categoryNav?.invoke()
+        if (showSearch || categoryNav != null) HorizontalDivider(color = colors.outline.copy(alpha = .68f))
     }
 }
 

@@ -330,6 +330,7 @@ public final class NativeStoreActivity extends ComponentActivity {
             showResults();
         }
         ShopChrome.mount(this, root, arabic, dark, SEARCH.equals(screen),
+                SHOP.equals(screen) && scopedCatalog(), cmsCategory,
                 () -> { if (!SEARCH.equals(screen)) navigate(SEARCH); },
                 this::browseAll);
     }

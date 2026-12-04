@@ -26,7 +26,8 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 internal object ShopChrome {
     @JvmStatic
     fun mount(activity: ComponentActivity, nativeContent: View, ar: Boolean, dark: Boolean,
-        searching: Boolean, openSearch: Runnable, browseAll: Runnable) {
+        searching: Boolean, showCategoryNav: Boolean, activeCategoryId: String,
+        openSearch: Runnable, browseAll: Runnable) {
         activity.enableEdgeToEdge()
         val prefs = activity.getSharedPreferences("space-call-language", Context.MODE_PRIVATE)
         val links = StorefrontScreenLinks(activity, prefs)
@@ -46,7 +47,8 @@ internal object ShopChrome {
             CompositionLocalProvider(LocalLayoutDirection provides if (ar) LayoutDirection.Rtl else LayoutDirection.Ltr) {
                 SpaceCallTheme(ar, dark) {
                     StorefrontScreenChrome(ar, dark, links, if (searching) 1 else null, cartCount,
-                        showSearch = !searching, showChat = !searching, onSearch = { openSearch.run() },
+                        showSearch = !searching, showChat = !searching,
+                        showCategoryNav = showCategoryNav, activeCategoryId = activeCategoryId, onSearch = { openSearch.run() },
                         onBrowse = { browseAll.run() }) { insets ->
                         key(nativeContent) {
                             AndroidView(factory = { nativeContent }, modifier = Modifier.fillMaxSize()
