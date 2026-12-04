@@ -23,6 +23,8 @@ test("the native search panel matches mobile action placement and localized entr
 
 test("real emulator search requires a live card and opens that same product natively", () => {
   assert.match(smoke, /adb shell input text Honor%sWatch%s4/);
+  assert.ok(smoke.indexOf("native-search-opened-product") < smoke.indexOf("honor-watch-suggestion-card"),
+    "the search journey should produce its own evidence before recommendations");
   assert.match(smoke, /search-suggestion:honor-watch-4/);
   assert.match(smoke, /capture_native_destination AndroidProductActivity native-search-opened-product.*product-detail:honor-watch-4/);
 });
