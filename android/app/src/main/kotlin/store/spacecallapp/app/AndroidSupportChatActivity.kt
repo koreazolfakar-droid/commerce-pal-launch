@@ -8,6 +8,10 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -61,8 +65,8 @@ class AndroidSupportChatActivity : ComponentActivity() {
             }
             CompositionLocalProvider(LocalLayoutDirection provides if (ar) LayoutDirection.Rtl else LayoutDirection.Ltr) {
                 SpaceCallTheme(ar, dark) {
-                    Scaffold(topBar = {
-                        TopAppBar(title = {
+                    Scaffold(containerColor = MaterialTheme.colorScheme.background, topBar = {
+                        TopAppBar(colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface), title = {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer) {
                                     Icon(painterResource(R.drawable.ic_store_chat), null, Modifier.padding(9.dp).size(20.dp),
@@ -101,6 +105,8 @@ class AndroidSupportChatActivity : ComponentActivity() {
                             var attempt by remember { mutableStateOf<SupportTextAttempt?>(null) }
                             var sending by remember { mutableStateOf(false) }
                             var sendError by remember { mutableStateOf("") }
+                            var searchOpen by remember { mutableStateOf(false) }
+                            var searchTerm by remember { mutableStateOf("") }
                             LaunchedEffect(account) {
                                 lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
                                     delay((retryAfter - SystemClock.elapsedRealtime()).coerceAtLeast(0))
@@ -134,39 +140,64 @@ class AndroidSupportChatActivity : ComponentActivity() {
                                     }
                                 }
                             }
-                            Column(content.imePadding().padding(horizontal = 12.dp)) {
+                            Column(content.imePadding()) {
                                 val ready = readState.history
-                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                    Text(l("Conversation", "المحادثة"), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                                Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).heightIn(min = 46.dp).padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Text(l("Conversation", "المحادثة"), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                                    TextButton(onClick = { searchOpen = !searchOpen; searchTerm = "" }) { Text(if (searchOpen) l("Close search", "إغلاق البحث") else l("Search", "بحث")) }
                                     TextButton(enabled = !reading && !readState.rateLimited,
                                         onClick = { refresh.trySend(Unit) }) { Text(l("Refresh", "تحديث")) }
+                                }
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+                                if (searchOpen) {
+                                    OutlinedTextField(value = searchTerm, onValueChange = { searchTerm = it.take(100) },
+                                        modifier = Modifier.fillMaxWidth().padding(8.dp), singleLine = true,
+                                        shape = RoundedCornerShape(16.dp),
+                                        label = { Text(l("Search recent messages", "البحث في الرسائل الأخيرة")) })
+                                    Text(l("Search covers loaded messages only.", "البحث ضمن الرسائل المحمّلة فقط."),
+                                        Modifier.padding(horizontal = 10.dp, vertical = 4.dp), style = MaterialTheme.typography.bodySmall)
                                 }
                                 if (ready != null && readState.failed) {
                                     Text(l("Couldn't refresh. Showing the last loaded messages.", "تعذّر التحديث. نعرض آخر رسائل تمّ تحميلها."))
                                 }
-                                Column(Modifier.fillMaxWidth().weight(1f)) {
+                                Column(Modifier.fillMaxWidth().weight(1f).background(lerp(MaterialTheme.colorScheme.background, MaterialTheme.colorScheme.surfaceVariant, .48f)).padding(horizontal = 10.dp)) {
                                 when {
                                     ready == null && !readState.failed -> CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally).padding(16.dp))
                                     ready == null -> Text(if (readState.rateLimited)
                                         l("Please wait. We'll retry automatically.", "يرجى الانتظار. سنحاول مجدداً تلقائياً.")
                                     else l("Could not load your conversation. Try refresh.", "تعذّر تحميل محادثتك. جرّب التحديث."))
-                                    ready.messages.isEmpty() -> Text(l("No support messages yet.", "لا توجد رسائل دعم بعد."))
+                                    ready.messages.isEmpty() -> Surface(Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                                        shape = RoundedCornerShape(20.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                                        color = MaterialTheme.colorScheme.surface) {
+                                        Column(Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally,
+                                            verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            Text(l("Hello! How can we help you?", "مرحباً! كيف يمكننا مساعدتك؟"), fontWeight = FontWeight.SemiBold)
+                                            for (suggestion in SupportRecentSearch.suggestions(ar)) {
+                                                OutlinedButton(enabled = !sending, onClick = { draft = (draft.takeIf { it.isNotBlank() }?.plus("\n") .orEmpty() + suggestion).take(SupportTextAttempt.MAX_LENGTH) },
+                                                    shape = RoundedCornerShape(50)) { Text(suggestion) }
+                                            }
+                                        }
+                                    }
                                     else -> {
                                         if (ready.hasOlder) Text(l("Showing recent messages only.", "نعرض الرسائل الأخيرة فقط."))
+                                        val visible = SupportRecentSearch.filter(ready.messages, searchTerm)
+                                        if (visible.isEmpty()) Text(l("No matches in recent messages.", "لا توجد نتائج في الرسائل الأخيرة."), Modifier.padding(12.dp))
                                         LazyColumn(Modifier.fillMaxWidth().weight(1f), reverseLayout = true,
-                                            contentPadding = PaddingValues(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            items(ready.messages.asReversed(), key = { it.id }) { message ->
+                                            contentPadding = PaddingValues(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                            items(visible.asReversed(), key = { it.id }) { message ->
                                                 Box(Modifier.fillMaxWidth(), contentAlignment = if (message.own) Alignment.CenterEnd else Alignment.CenterStart) {
-                                                    Surface(Modifier.widthIn(max = 344.dp).fillMaxWidth(.82f), shape = RoundedCornerShape(16.dp),
-                                                        color = if (message.own) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant) {
-                                                        Column(Modifier.padding(12.dp)) {
+                                                    Surface(Modifier.fillMaxWidth(.83f).widthIn(max = 576.dp),
+                                                        shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp, bottomStart = if (message.own) 16.dp else 4.dp, bottomEnd = if (message.own) 4.dp else 16.dp),
+                                                        color = if (message.own) lerp(MaterialTheme.colorScheme.surface, MaterialTheme.colorScheme.primary, .12f) else MaterialTheme.colorScheme.surface,
+                                                        border = BorderStroke(1.dp, if (message.own) lerp(MaterialTheme.colorScheme.outline, MaterialTheme.colorScheme.primary, .17f) else MaterialTheme.colorScheme.outline)) {
+                                                        Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
                                                             Text(if (message.own) l("You", "أنت") else l("Support", "الدعم"), style = MaterialTheme.typography.labelMedium)
                                                             message.quote?.let { quote ->
                                                                 SupportReplyPreview(
                                                                     if (quote.own) l("You", "أنت") else l("Support", "الدعم"),
                                                                     quote.text.ifBlank { l("Attachment or item", "مرفق أو منتج") })
                                                             }
-                                                            Text(message.text.ifBlank { l("Attachment or item not available here", "المرفق أو العنصر غير متاح هنا") })
+                                                            Text(message.text.ifBlank { l("Attachment or item not available here", "المرفق أو العنصر غير متاح هنا") }, style = MaterialTheme.typography.bodyMedium)
                                                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                                                 val status = when (message.delivery) {
                                                                     SupportDelivery.SENT -> l("Sent", "حُفظت الرسالة")
@@ -210,13 +241,18 @@ class AndroidSupportChatActivity : ComponentActivity() {
                                     Text(sendError, Modifier.padding(top = 6.dp), color = MaterialTheme.colorScheme.error,
                                         style = MaterialTheme.typography.bodySmall)
                                 }
-                                Row(Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Surface(Modifier.fillMaxWidth().padding(8.dp), shape = RoundedCornerShape(16.dp),
+                                    color = lerp(MaterialTheme.colorScheme.surface, MaterialTheme.colorScheme.surfaceVariant, .45f),
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) {
+                                Row(Modifier.fillMaxWidth().padding(4.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.Bottom) {
                                     OutlinedTextField(value = draft, onValueChange = {
                                         if (it.length <= SupportTextAttempt.MAX_LENGTH) draft = it
-                                    }, label = { Text(l("Message", "رسالة")) }, maxLines = 4,
-                                        modifier = Modifier.weight(1f), enabled = !sending, shape = RoundedCornerShape(20.dp))
-                                    Button(enabled = draft.isNotBlank() && !sending, onClick = {
+                                    }, placeholder = { Text(l("Message", "رسالة")) }, maxLines = 4,
+                                        modifier = Modifier.weight(1f), enabled = !sending, shape = RoundedCornerShape(16.dp),
+                                        colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = androidx.compose.ui.graphics.Color.Transparent,
+                                            unfocusedBorderColor = androidx.compose.ui.graphics.Color.Transparent, disabledBorderColor = androidx.compose.ui.graphics.Color.Transparent))
+                                    Button(shape = RoundedCornerShape(12.dp), enabled = draft.isNotBlank() && !sending, onClick = {
                                         if (sending || AppCustomerSession.state.value !== account || account.accessToken() == null) return@Button
                                         val pending = SupportTextAttempt.prepare(draft, attempt, replyingTo?.id) ?: return@Button
                                         attempt = pending
@@ -244,6 +280,7 @@ class AndroidSupportChatActivity : ComponentActivity() {
                                         }
                                     }) { Text(if (sending) l("Sending…", "عم نرسل…") else l("Send", "إرسال")) }
                                 }
+                                }
                             }
                         }
                     }
@@ -257,7 +294,7 @@ class AndroidSupportChatActivity : ComponentActivity() {
 @Composable
 private fun SupportReplyPreview(label: String, text: String) {
     Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(10.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHighest) {
+        color = MaterialTheme.colorScheme.surfaceVariant) {
         Column(Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
             Text(label, style = MaterialTheme.typography.labelSmall)
             Text(text, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
