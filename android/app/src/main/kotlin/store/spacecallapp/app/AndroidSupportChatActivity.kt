@@ -167,10 +167,21 @@ class AndroidSupportChatActivity : ComponentActivity() {
                                                                     quote.text.ifBlank { l("Attachment or item", "مرفق أو منتج") })
                                                             }
                                                             Text(message.text.ifBlank { l("Attachment or item not available here", "المرفق أو العنصر غير متاح هنا") })
-                                                            TextButton(enabled = !sending, onClick = {
-                                                                replyingTo = message
-                                                                sendError = ""
-                                                            }) { Text(l("Reply", "ردّ")) }
+                                                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                                                val status = when (message.delivery) {
+                                                                    SupportDelivery.SENT -> l("Sent", "حُفظت الرسالة")
+                                                                    SupportDelivery.DELIVERED -> l("Delivered", "تم التسليم")
+                                                                    SupportDelivery.READ -> l("Read", "تمت القراءة")
+                                                                    null -> null
+                                                                }
+                                                                if (status != null) Text(status, Modifier.weight(1f),
+                                                                    style = MaterialTheme.typography.labelSmall,
+                                                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                                TextButton(enabled = !sending, onClick = {
+                                                                    replyingTo = message
+                                                                    sendError = ""
+                                                                }) { Text(l("Reply", "ردّ")) }
+                                                            }
                                                         }
                                                     }
                                                 }

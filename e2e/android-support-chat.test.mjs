@@ -92,3 +92,15 @@ test("native replies use existing scoped reply IDs and bounded server-quoted pre
   assert.match(ui, /Cancel reply/);
   assert.match(backend, /m\.id = p_reply_to_id and m\.customer_id = p_customer_id/);
 });
+
+test("delivery labels reflect only the server-provided receipt on the customer's own messages", () => {
+  const delivery = read(native + "SupportDelivery.kt");
+  const thread = read("src/components/support/SupportThread.tsx");
+  assert.match(api, /SupportDelivery\.fromServer\(own, item\.opt\("delivered_at"\) as\? String, item\.opt\("read_at"\) as\? String\)/);
+  assert.match(delivery, /if \(!own\) return null/);
+  assert.match(delivery, /readAt[^\n]* -> READ[\s\S]*deliveredAt[^\n]* -> DELIVERED[\s\S]*else -> SENT/);
+  for (const text of ["حُفظت الرسالة", "تم التسليم", "تمت القراءة"]) {
+    assert.ok(ui.includes(text) && thread.includes(text));
+  }
+  assert.doesNotMatch(ui, /ack_support_messages/);
+});

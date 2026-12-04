@@ -3,7 +3,9 @@ package store.spacecallapp.app
 import org.json.JSONObject
 
 internal data class SupportChatQuote(val own: Boolean, val text: String)
-internal data class SupportChatMessage(val id: String, val own: Boolean, val text: String, val quote: SupportChatQuote? = null)
+internal data class SupportChatMessage(val id: String, val own: Boolean, val text: String, val quote: SupportChatQuote? = null,
+    val delivery: SupportDelivery? = null,
+)
 internal data class SupportChatHistory(val messages: List<SupportChatMessage>, val hasOlder: Boolean)
 
 internal object SupportChatHistoryApi {
@@ -46,7 +48,8 @@ internal object SupportChatHistoryApi {
                 }.firstOrNull().orEmpty().take(161)
                 SupportChatQuote(quoteOwn, text)
             }
-            SupportChatMessage(id, own, body, quote)
+            val delivery = SupportDelivery.fromServer(own, item.opt("delivered_at") as? String, item.opt("read_at") as? String)
+            SupportChatMessage(id, own, body, quote, delivery)
         }
         return SupportChatHistory(messages, json.optBoolean("has_older"))
     }
