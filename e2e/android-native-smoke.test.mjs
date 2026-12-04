@@ -347,7 +347,12 @@ case "$*" in
       elif [[ -f "$STATE/header-category-active" ]]; then
         selected=true
         if [[ "$SCENARIO" == category-header-unselected ]]; then selected=false; fi
-        shared+="<node package=\"store.spacecallapp.app.debug\" content-desc=\"Open category: Smartphone\" selected=\"$selected\"/><node package=\"store.spacecallapp.app.debug\" content-desc=\"Browse all products\" clickable=\"true\" bounds=\"[40,535][150,585]\"/>"
+        owner=store.spacecallapp.app.debug
+        spoof=false
+        if [[ "$SCENARIO" == category-header-unselected ]]; then spoof=true; fi
+        if [[ "$SCENARIO" == category-header-foreign-parent ]]; then owner=com.example.other; fi
+        # Compose exposes the label as a virtual child and checked on its actionable parent.
+        shared+="<node package=\"$owner\" clickable=\"true\" enabled=\"true\" checkable=\"true\" checked=\"$selected\" selected=\"false\"><node package=\"store.spacecallapp.app.debug\" content-desc=\"Open category: Smartphone\" selected=\"$spoof\" clickable=\"false\" bounds=\"[180,535][310,585]\"/></node><node package=\"store.spacecallapp.app.debug\" content-desc=\"Browse all products\" clickable=\"true\" bounds=\"[40,535][150,585]\"/>"
       elif [[ -f "$STATE/header-category-all" ]]; then
         shared+='<node package="store.spacecallapp.app.debug" text="Shop all products"/>'
       fi
@@ -689,4 +694,7 @@ test("category header taps open a selected native category and All restores the 
   const notSelected = run(t,"category-header-unselected");
   assert.notEqual(notSelected.status,0);
   assert.match(notSelected.stderr,/opened category was not selected/);
+  const foreign = run(t,"category-header-foreign-parent");
+  assert.notEqual(foreign.status,0);
+  assert.match(foreign.stderr,/opened category was not selected/);
 });

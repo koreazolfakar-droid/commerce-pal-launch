@@ -576,9 +576,23 @@ if [[ ${SPACE_CALL_QA_HEADER_CATEGORY_NAV:-1} == 1 ]]; then
   python3 - "$output/category-from-header-ui.xml" "$package" <<'PYCODE'
 import sys, xml.etree.ElementTree as ET
 path, package = sys.argv[1:]
-match = [n for n in ET.parse(path).iter("node") if n.get("package") == package and
-         n.get("content-desc") in ("Open category: Smartphone", "افتح التصنيف: هواتف ذكية")]
-if not any(n.get("selected") == "true" for n in match):
+root = ET.parse(path).getroot()
+parents = {child: parent for parent in root.iter("node") for child in parent}
+
+def selected_category_control(label):
+    # Compose selectable with a button role can expose checked on the action
+    # node, with the content description on a separate virtual child.
+    node = label
+    while node is not None and node.get("package") == package and node.get("enabled") != "false":
+        if node.get("clickable") == "true":
+            return node.get("selected") == "true" or (
+                node.get("checkable") == "true" and node.get("checked") == "true"
+            )
+        node = parents.get(node)
+    return False
+
+labels = ("Open category: Smartphone", "افتح التصنيف: هواتف ذكية")
+if not any(selected_category_control(n) for n in root.iter("node") if n.get("content-desc") in labels):
     sys.exit("The opened category was not selected in the native header")
 PYCODE
   tap_owned_node "$output/category-from-header-ui.xml" 'Browse all products' 'عرض كل المنتجات'
