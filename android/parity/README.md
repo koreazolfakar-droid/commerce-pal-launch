@@ -22,3 +22,12 @@ The runner uses real app navigation, asserts expected states, and saves the brow
 The native guest chat uses Android screenshot protection, including when a sign-in sheet sits above it. Both chat cases verify the app-owned guest UI and resumed native activity without computing an image score. Use `home-account-guest` for a visual sign-in comparison over an unprotected home screen. No test here signs in.
 
 Authenticated and transactional scenarios require an isolated backend, an account, and approved payment configuration. Use the same product, variant, quantities, address state, and status at both endpoints. Never use a production account or create a production order for screenshot testing.
+
+## Account-free Google browser check
+
+Run `node android/parity/google-browser-preflight.mjs` to check the live return endpoint,
+the initial Google redirect, and the cancellation page's link back to the debug app.
+It does not follow Google or the app link, sign in, exchange an authorization code, or
+print OAuth URLs or state. The regular Node test suite tests the checker offline; the
+live command is separate. A successful Android account-and-session round trip still
+requires an approved device and test account.
