@@ -10,6 +10,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -28,6 +29,7 @@ internal fun SupportAdditionDialog(session: CustomerAppSession, product: Support
     var busy by remember { mutableStateOf(false) }
     var attempt by remember { mutableStateOf<AdditionAttempt?>(null) }
     val scope = rememberCoroutineScope()
+    val activeSession by AppCustomerSession.state.collectAsStateWithLifecycle()
     LaunchedEffect(session, revision) {
         error = false
         try {
@@ -79,7 +81,7 @@ internal fun SupportAdditionDialog(session: CustomerAppSession, product: Support
             }
         },
         confirmButton = {
-            Button(enabled = !busy && live != null && order != null && AppCustomerSession.state.value === session, onClick = {
+            Button(enabled = !busy && live != null && order != null && activeSession === session, onClick = {
                 if (busy || live == null || order == null || AppCustomerSession.state.value !== session) return@Button
                 val pending = attempt ?: AdditionAttempt(order, live, qty).also { attempt = it }
                 busy = true; error = false

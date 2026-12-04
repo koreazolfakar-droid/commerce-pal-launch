@@ -18,3 +18,10 @@ test("ambiguous requests retain same id and quote on retry", () => {
   assert.match(dialog, /SupportAdditionApi\.submit\(session, pending\)/);
   assert.match(dialog, /staff approval/);
 });
+
+test("order-addition confirm observes session changes and revalidates when tapped", () => {
+  const dialog = read("SupportAdditionDialog.kt");
+  assert.match(dialog, /val activeSession by AppCustomerSession.state.collectAsStateWithLifecycle/);
+  assert.match(dialog, /Button[(]enabled = !busy && live != null && order != null && activeSession === session/);
+  assert.match(dialog, /AppCustomerSession.state.value !== session[)] return@Button/);
+});
