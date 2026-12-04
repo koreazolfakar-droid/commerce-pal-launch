@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
-import {mkdtempSync, rmSync, writeFileSync} from 'node:fs';
+import {mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {test} from 'node:test';
@@ -41,4 +41,13 @@ test('Arabic dark category QA checks the mirrored, selectable native touch targe
   } finally {
     rmSync(dir, {recursive:true, force:true});
   }
+});
+
+test('CI passes RTL as an emulator-step environment flag without altering the collection smoke command', () => {
+  const workflow = readFileSync('.github/workflows/android-storefront-ci.yml', 'utf8');
+  const step = workflow.match(/    - name: Install and exercise native routes\n([\s\S]*?)\n      - name:/)?.[1];
+  assert.ok(step, 'emulator step missing');
+  assert.match(step, /\n        env:\n          SPACE_CALL_QA_CATEGORY_RTL: "1"\n        with:/);
+  assert.match(step, /\n          script: bash android\/parity\/smoke\.sh[ \t]/);
+  assert.match(readFileSync('android/parity/smoke.sh', 'utf8'), /SPACE_CALL_QA_CATEGORY_RTL:-0/);
 });
