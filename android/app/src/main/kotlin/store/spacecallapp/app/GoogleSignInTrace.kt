@@ -5,7 +5,7 @@ import java.util.Locale
 /** One in-memory attempt. Accepts only fixed stage/outcome values, not provider diagnostics. */
 internal class GoogleSignInTrace(private val startedUtcSeconds: Long, private val clock: () -> Long) {
     enum class Stage {
-        STARTED, GOOGLE_REQUEST, GOOGLE_RETURNED, CREDENTIAL_PARSED,
+        STARTED, GOOGLE_REQUEST, GOOGLE_RETURNED, CREDENTIAL_PARSED, BROWSER_REQUEST, BROWSER_RETURNED,
         STORE_EXCHANGE, STORE_GRANT_RECEIVED, STORE_USER_VERIFY, STORE_VERIFIED, SESSION_ACCEPTED,
     }
 
@@ -16,7 +16,8 @@ internal class GoogleSignInTrace(private val startedUtcSeconds: Long, private va
         STORE_VERIFICATION("SC-G04"), NETWORK("SC-G05"), RATE_LIMIT("SC-G06"),
         STORE_UNAVAILABLE("SC-G07"), SESSION_REJECTED("SC-G08"),
         PROVIDER_NOT_AUTHORIZED("SC-G09"), PROVIDER_INTERRUPTED("SC-G10"),
-        APP_INTERRUPTED("SC-G11"), SUCCESS("OK");
+        APP_INTERRUPTED("SC-G11"), BROWSER_CANCELLED("SC-G12"),
+        BROWSER_UNAVAILABLE("SC-G13"), SUCCESS("OK");
 
         companion object {
             fun fromIssue(issue: AndroidAuthPolicy.SignInIssue) = when (issue) {

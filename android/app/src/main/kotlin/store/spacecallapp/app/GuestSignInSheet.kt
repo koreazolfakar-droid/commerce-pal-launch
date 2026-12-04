@@ -22,7 +22,8 @@ import androidx.compose.ui.unit.sp
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun GuestSignInSheet(ar: Boolean, enabled: Boolean, busy: Boolean, notice: String,
-    onClose: () -> Unit, onGoogle: () -> Unit, onCopyDiagnostics: (() -> Unit)? = null) {
+    onClose: () -> Unit, onGoogle: () -> Unit, onBrowserGoogle: (() -> Unit)? = null,
+    onCopyDiagnostics: (() -> Unit)? = null) {
     fun l(en: String, arabic: String) = if (ar) arabic else en
     val colors = MaterialTheme.colorScheme
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true,
@@ -59,10 +60,17 @@ internal fun GuestSignInSheet(ar: Boolean, enabled: Boolean, busy: Boolean, noti
             }
             OutlinedButton(enabled = enabled && !busy, onClick = onGoogle,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                shape = RoundedCornerShape(20.dp), colors = ButtonDefaults.outlinedButtonColors(containerColor = colors.surface)) {
+                shape = RoundedCornerShape(20.dp), colors = ButtonDefaults.outlinedButtonColors(
+                    containerColor = colors.surface, contentColor = colors.onSurface)) {
                 Image(painterResource(R.drawable.ic_store_google), null, Modifier.size(16.dp))
                 Spacer(Modifier.width(12.dp))
                 Text(l("Continue with Google", "المتابعة عبر Google"), fontWeight = FontWeight.SemiBold)
+            }
+            if (onBrowserGoogle != null) {
+                TextButton(onClick = onBrowserGoogle, enabled = !busy,
+                    modifier = Modifier.align(Alignment.CenterHorizontally)) {
+                    Text(l("Sign in with Google in browser", "الدخول بحساب Google عبر المتصفح"))
+                }
             }
             if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             if (notice.isNotBlank()) Text(notice, Modifier.semantics { liveRegion = LiveRegionMode.Polite },
@@ -72,10 +80,6 @@ internal fun GuestSignInSheet(ar: Boolean, enabled: Boolean, busy: Boolean, noti
                     Text(l("Copy sign-in diagnostics", "نسخ تشخيص تسجيل الدخول"))
                 }
             }
-            // The website's phone flow needs its challenge integration; do not bypass it.
-            Text(l("Phone sign-in isn't available in this Android version.",
-                "دخول الهاتف غير متاح بعد بهالنسخة من التطبيق."), style = MaterialTheme.typography.bodySmall,
-                color = colors.onSurfaceVariant)
             Row(Modifier.align(Alignment.CenterHorizontally).padding(top = 4.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Icon(painterResource(R.drawable.ic_store_lock), null, Modifier.size(15.dp), tint = colors.primary)

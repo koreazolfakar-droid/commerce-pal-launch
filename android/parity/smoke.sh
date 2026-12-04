@@ -218,23 +218,26 @@ import sys, xml.etree.ElementTree as ET
 root = ET.parse(sys.argv[1]).getroot()
 owner = sys.argv[2]
 parents = {child: node for node in root.iter() for child in node}
-ready = False
+actions = {
+    "native": ("Continue with Google", "المتابعة عبر Google"),
+    "browser": ("Sign in with Google in browser", "الدخول بحساب Google عبر المتصفح"),
+}
+ready = set()
 for node in root.iter("node"):
     if node.get("package") != owner:
         continue
     if "SC-G01" in node.get("text", ""):
         sys.exit("Customer build reported SC-G01: the public Google Web client is missing")
-    if node.get("text") not in ("Continue with Google", "المتابعة عبر Google"):
+    action = next((key for key, labels in actions.items() if node.get("text") in labels), None)
+    if action is None:
         continue
     button = node
     while button is not None and button.get("clickable") != "true":
         button = parents.get(button)
-    ready = ready or (
-        button is not None and button.get("package") == owner
-        and button.get("enabled") == "true"
-    )
-if not ready:
-    sys.exit("Google sign-in is not actionable on the native account sheet")
+    if button is not None and button.get("package") == owner and button.get("enabled") == "true":
+        ready.add(action)
+if ready != actions.keys():
+    sys.exit("Google sign-in is not actionable on the native account sheet: " + ", ".join(sorted(actions.keys() - ready)))
 PYCODE
 }
 

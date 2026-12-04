@@ -100,20 +100,65 @@ class AndroidAccountActivity : ComponentActivity() {
             val scope = rememberCoroutineScope()
             val session by AppCustomerSession.state.collectAsStateWithLifecycle()
             val account = session?.takeIf { it.accessToken() != null }
+            val browserStatus by GoogleBrowserAuth.status.collectAsStateWithLifecycle()
             var showAddresses by rememberSaveable { mutableStateOf(intent.getBooleanExtra("showAddresses", false)) }
             var busy by remember { mutableStateOf(false) }
             var message by remember { mutableStateOf("") }
+            LaunchedEffect(browserStatus) {
+                when (val status = browserStatus) {
+                    GoogleBrowserAuth.Status.Cancelled -> {
+                        message = l("Google sign-in in the browser didn't complete. (SC-G12)",
+                            "تسجيل دخول Google عبر المتصفح ما اكتمل. (SC-G12)")
+                        GoogleBrowserAuth.resetNotice()
+                    }
+                    is GoogleBrowserAuth.Status.Failed -> {
+                        message = signInMessage(status.issue)
+                        GoogleBrowserAuth.resetNotice()
+                    }
+                    else -> Unit
+                }
+            }
             LaunchedEffect(session) {
                 val current = session ?: return@LaunchedEffect
+                if (current.accessToken() != null) {
+                    signInDiagnostics.clear()
+                    if (intent.getBooleanExtra("returnToSupportChat", false)) {
+                        finish()
+                        return@LaunchedEffect
+                    }
+                }
                 delay(current.remaining())
                 AppCustomerSession.expire(current)
             }
             CompositionLocalProvider(LocalLayoutDirection provides if (ar) LayoutDirection.Rtl else LayoutDirection.Ltr) {
                 SpaceCallTheme(ar, dark) {
                     if (account == null) {
-                        GuestSignInSheet(ar, enabled, busy,
+                        GuestSignInSheet(ar, enabled, busy || browserStatus == GoogleBrowserAuth.Status.Verifying,
                             notice = if (enabled) message else signInMessage(AndroidAuthPolicy.SignInIssue.CONFIGURATION),
-                            onClose = ::finish,
+                            onClose = {
+                                GoogleBrowserAuth.clearPending(this@AndroidAccountActivity)
+                                finish()
+                            },
+                            onBrowserGoogle = {
+                                if (!busy && browserStatus != GoogleBrowserAuth.Status.Verifying) {
+                                    busy = true
+                                    message = ""
+                                    val trace = signInDiagnostics.begin()
+                                    scope.launch {
+                                        try {
+                                            check(withContext(Dispatchers.IO) { GoogleBrowserAuth.relayAvailable() })
+                                            GoogleBrowserAuth.open(this@AndroidAccountActivity, ar, trace)
+                                        } catch (cancelled: CancellationException) {
+                                            trace.finish(GoogleSignInTrace.Outcome.APP_INTERRUPTED)
+                                            throw cancelled
+                                        } catch (_: Exception) {
+                                            trace.finish(GoogleSignInTrace.Outcome.BROWSER_UNAVAILABLE)
+                                            message = l("Couldn't open Google sign-in in your browser. Try again. (SC-G13)",
+                                                "تعذّر فتح دخول Google بالمتصفح. جرّب من جديد. (SC-G13)")
+                                        } finally { busy = false }
+                                    }
+                                }
+                            },
                             onCopyDiagnostics = ({
                                 val trace = signInDiagnostics.last ?: signInDiagnostics.begin().apply {
                                     finish(GoogleSignInTrace.Outcome.BUILD_CONFIG)
@@ -126,7 +171,8 @@ class AndroidAccountActivity : ComponentActivity() {
                                 Unit
                             }).takeIf { !busy && (signInDiagnostics.last != null || !enabled) },
                             onGoogle = {
-                                if (busy || !enabled) return@GuestSignInSheet
+                                if (busy || !enabled || browserStatus == GoogleBrowserAuth.Status.Verifying) return@GuestSignInSheet
+                                GoogleBrowserAuth.clearPending(this@AndroidAccountActivity)
                                 busy = true
                                 message = ""
                                 val trace = signInDiagnostics.begin()
