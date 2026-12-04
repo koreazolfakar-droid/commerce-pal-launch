@@ -18,6 +18,7 @@ import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.FrameLayout;
 import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.HorizontalScrollView;
@@ -54,6 +55,8 @@ public final class NativeStoreActivity extends ComponentActivity {
     private static final int VISIBLE_PAGE = 24;
     private final NativeCatalog catalog = new NativeCatalog();
     private final Map<String, NativeProduct> products = new LinkedHashMap<>();
+    private final Map<ImageButton, NativeProduct> wishlistButtons = new LinkedHashMap<>();
+    private NativeWishlist wishlist;
     private final ExecutorService requestWorker = Executors.newSingleThreadExecutor();
     private final ExecutorService imageWorkers = Executors.newFixedThreadPool(3);
     private final LruCache<String, Bitmap> imageCache = new LruCache<String, Bitmap>(16 * 1024 * 1024) {
@@ -89,6 +92,7 @@ public final class NativeStoreActivity extends ComponentActivity {
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
+        wishlist = new NativeWishlist(this);
         shopColumns = ShopColumnMode.fromKey(getSharedPreferences("space-call-shop-view", MODE_PRIVATE)
                 .getString(SHOP_COLUMNS, ""));
         arabic = getSharedPreferences("space-call-language", MODE_PRIVATE).getBoolean("arabic",
@@ -271,7 +275,13 @@ public final class NativeStoreActivity extends ComponentActivity {
         hasMore = true;
     }
 
+    @Override protected void onResume() {
+        super.onResume();
+        if (!wishlistButtons.isEmpty()) refreshWishlistButtons(wishlist.handles());
+    }
+
     private void render() {
+        wishlistButtons.clear();
         search = null;
         results = null;
         shopChips = null;
@@ -755,6 +765,7 @@ public final class NativeStoreActivity extends ComponentActivity {
 
     private void showResults() {
         if (results == null) return;
+        wishlistButtons.clear();
         results.removeAllViews();
         List<NativeProduct> found = new ArrayList<>();
         for (NativeProduct item : products.values()) {
@@ -849,24 +860,45 @@ public final class NativeStoreActivity extends ComponentActivity {
 
     private void cards(LinearLayout into, List<NativeProduct> list) {
         int columns = SHOP.equals(screen) ? shopColumns.columns : 2;
+        Set<String> saved = SHOP.equals(screen) || SEARCH.equals(screen) ? wishlist.handles() : Collections.emptySet();
         for (int i = 0; i < list.size(); i += columns) {
             LinearLayout pair = row();
             pair.setBaselineAligned(false);
             for (int j = 0; j < columns; j++) {
-                if (i + j < list.size()) card(pair, list.get(i + j), columns == 3);
+                if (i + j < list.size()) card(pair, list.get(i + j), columns == 3, saved);
                 else pair.addView(new View(this), cardCell());
             }
             into.addView(pair);
         }
     }
 
-    private void card(LinearLayout pair, NativeProduct product, boolean dense) {
+    private void card(LinearLayout pair, NativeProduct product, boolean dense, Set<String> saved) {
         LinearLayout tile = column();
         int inset = dp(dense ? 5 : 8);
         tile.setPadding(inset, inset, inset, inset);
         tile.setBackground(shape(surface, border, 16));
-        tile.addView(image(product.photos.isEmpty() ? "" : product.photos.get(0),
-                SHOP.equals(screen) ? -1 : 130, ImageView.ScaleType.FIT_CENTER));
+        ImageView artwork = image(product.photos.isEmpty() ? "" : product.photos.get(0),
+                SHOP.equals(screen) ? -1 : 130, ImageView.ScaleType.FIT_CENTER);
+        if ((SHOP.equals(screen) || SEARCH.equals(screen)) && NativeProduct.safeHandle(product.handle)) {
+            FrameLayout stage = new FrameLayout(this);
+            stage.addView(artwork, new FrameLayout.LayoutParams(-1, artwork.getLayoutParams().height));
+            ImageButton save = new ImageButton(this);
+            save.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            save.setPadding(dp(12), dp(12), dp(12), dp(12));
+            save.setBackground(shape(background, border, 24));
+            save.setFocusable(true);
+            FrameLayout.LayoutParams position = new FrameLayout.LayoutParams(dp(44), dp(44), Gravity.TOP | Gravity.END);
+            position.topMargin = dp(4);
+            position.setMarginEnd(dp(4));
+            stage.addView(save, position);
+            bindWishlistButton(save, product, saved.contains(product.handle));
+            save.setOnClickListener(view -> {
+                boolean shouldSave = !wishlist.handles().contains(product.handle);
+                refreshWishlistButtons(wishlist.set(product.handle, shouldSave));
+            });
+            wishlistButtons.put(save, product);
+            tile.addView(stage, new LinearLayout.LayoutParams(-1, -2));
+        } else tile.addView(artwork);
         if (!product.brand.isEmpty()) {
             TextView brand = label(product.brand, dense ? 10 : 11, muted, true);
             brand.setSingleLine();
@@ -903,6 +935,19 @@ public final class NativeStoreActivity extends ComponentActivity {
             startActivity(new Intent(this, AndroidProductActivity.class).putExtra("productHandle", product.handle));
         });
         pair.addView(tile, cardCell());
+    }
+
+    private void refreshWishlistButtons(Set<String> handles) {
+        wishlistButtons.forEach((button, product) ->
+                bindWishlistButton(button, product, handles.contains(product.handle)));
+    }
+
+    private void bindWishlistButton(ImageButton button, NativeProduct product, boolean saved) {
+        button.setSelected(saved);
+        button.setImageResource(saved ? R.drawable.ic_store_heart_filled : R.drawable.ic_store_heart);
+        button.setColorFilter(saved ? blue : muted);
+        button.setContentDescription((saved ? l("Remove from wishlist", "إزالة من المفضلة")
+                : l("Save to wishlist", "حفظ في المفضلة")) + ": " + product.displayTitle(arabic));
     }
 
     private LinearLayout.LayoutParams cardCell() {

@@ -628,6 +628,26 @@ if [[ ${SPACE_CALL_QA_CATEGORY_RTL:-0} == 1 ]]; then
   if grep -Fq 'content-desc="تصنيفات المنتجات"' "$output/categories-ar-dark-shop-ui.xml"; then
     echo "Arabic all-products screen duplicated the category rail." >&2; exit 1
   fi
+  # Test the card action without sending data or leaving a saved item behind.
+  saved_title=$(python3 - "$output/categories-ar-dark-shop-ui.xml" "$package" <<'PYCODE'
+import sys, xml.etree.ElementTree as ET
+prefix = "حفظ في المفضلة: "
+for n in ET.parse(sys.argv[1]).iter("node"):
+    label = n.get("content-desc", "")
+    if n.get("package") == sys.argv[2] and n.get("enabled") == "true" and n.get("clickable") == "true" and label.startswith(prefix):
+        print(label.removeprefix(prefix))
+        break
+else:
+    sys.exit("No app-owned Arabic wishlist action was visible on a product card")
+PYCODE
+  )
+  tap_owned_node "$output/categories-ar-dark-shop-ui.xml" "حفظ في المفضلة: $saved_title"
+  capture_native_destination NativeStoreActivity card-wishlist-saved 'content-desc="إزالة من المفضلة: [^"]+"'
+  tap_owned_node "$output/card-wishlist-saved-ui.xml" "إزالة من المفضلة: $saved_title"
+  capture_native_destination NativeStoreActivity card-wishlist-cleared 'catalog-product:[a-z0-9][a-z0-9-]*'
+  if grep -Fq 'content-desc="إزالة من المفضلة:' "$output/card-wishlist-cleared-ui.xml"; then
+    echo "The local test item was not removed from the wishlist." >&2; exit 1
+  fi
 fi
 read_device logcat -b crash -d > "$output/crash.log"
 if grep -Fq "Process: $package" "$output/crash.log"; then
