@@ -14,18 +14,20 @@ import kotlin.coroutines.resume
 
 internal data class CheckoutAddress(
     val id: String, val title: String, val city: String, val detail: String,
-    val phone: String, val location: DeliveryPoint?,
+    val phone: String, val location: DeliveryPoint?, val isDefault: Boolean = false,
 ) {
     companion object {
         private const val FIELDS = "id,nickname,area_street,formatted_address,building_name,building_number," +
-            "floor,unit,door_details,delivery_instructions,phone,latitude,longitude"
+            "floor,unit,door_details,delivery_instructions,phone,latitude,longitude,is_default,user_id"
 
         fun load(session: CustomerAppSession): List<CheckoutAddress> {
             val rows = CustomerStoreApi.rows("store_customer_addresses", session, mapOf(
                 "select" to FIELDS, "user_id" to "eq.${session.customerId}", "is_draft" to "eq.false",
                 "order" to "is_default.desc,updated_at.desc",
             ))
-            return (0 until rows.length()).mapNotNull { rows.optJSONObject(it)?.checkoutAddress() }
+            return (0 until rows.length()).mapNotNull { index ->
+                rows.optJSONObject(index)?.takeIf { it.optString("user_id") == session.customerId }?.checkoutAddress()
+            }
         }
 
         private fun JSONObject.checkoutAddress(): CheckoutAddress? {
@@ -41,7 +43,7 @@ internal data class CheckoutAddress(
             ).filter(String::isNotBlank).joinToString(", ")
             val title = field("nickname").ifBlank { street.ifBlank { formatted.ifBlank { building } } }
             val point = DeliveryPoint(optDouble("latitude"), optDouble("longitude")).takeIf(DeliveryPoint::valid)
-            return CheckoutAddress(id, title, street, detail, field("phone"), point)
+            return CheckoutAddress(id, title, street, detail, field("phone"), point, optBoolean("is_default"))
         }
     }
 }
