@@ -49,6 +49,10 @@ class AndroidSupportChatActivity : ComponentActivity() {
         val ar = prefs.getBoolean("arabic", resources.configuration.locales[0].language == "ar")
         fun l(en: String, arabic: String) = if (ar) arabic else en
         val productImages = PublicHomeRepository()
+        val inquiryProductId = intent.getStringExtra("inquiryProductId")?.takeIf(NativeCatalog::validCategoryId)
+        val inquiryVariantId = intent.getStringExtra("inquiryVariantId")?.takeIf(NativeCatalog::validCategoryId)
+        val inquiryTitle = intent.getStringExtra("inquiryTitle").orEmpty().take(240)
+        var inquiryConsumed = false
         setContent {
             val dark = prefs.getString("theme", null)?.let { it == "dark" } ?: isSystemInDarkTheme()
             SideEffect {
@@ -102,6 +106,7 @@ class AndroidSupportChatActivity : ComponentActivity() {
                             var retryAfter by remember { mutableLongStateOf(0L) }
                             val refresh = remember(cursor) { Channel<Unit>(Channel.CONFLATED) }
                             val scope = rememberCoroutineScope()
+                            var attachedProduct by remember { mutableStateOf(inquiryProductId.takeUnless { inquiryConsumed }) }
                             var draft by remember { mutableStateOf("") }
                             var replyingTo by remember { mutableStateOf<SupportChatMessage?>(null) }
                             var attempt by remember { mutableStateOf<SupportTextAttempt?>(null) }
@@ -255,6 +260,18 @@ class AndroidSupportChatActivity : ComponentActivity() {
                                         }) { Text(l("Cancel reply", "إلغاء الردّ")) }
                                     }
                                 }
+                                if (attachedProduct != null) {
+                                    Surface(Modifier.fillMaxWidth().padding(horizontal = 8.dp), shape = RoundedCornerShape(12.dp),
+                                        color = MaterialTheme.colorScheme.surfaceVariant) {
+                                        Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                            Column(Modifier.weight(1f)) {
+                                                Text(l("Product inquiry", "استفسار عن منتج"), style = MaterialTheme.typography.labelSmall)
+                                                Text(inquiryTitle, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                            }
+                                            TextButton(enabled = !sending, onClick = { attachedProduct = null; inquiryConsumed = true }) { Text(l("Remove", "إزالة")) }
+                                        }
+                                    }
+                                }
                                 if (sendError.isNotEmpty()) {
                                     Text(sendError, Modifier.padding(top = 6.dp), color = MaterialTheme.colorScheme.error,
                                         style = MaterialTheme.typography.bodySmall)
@@ -272,7 +289,7 @@ class AndroidSupportChatActivity : ComponentActivity() {
                                             unfocusedBorderColor = androidx.compose.ui.graphics.Color.Transparent, disabledBorderColor = androidx.compose.ui.graphics.Color.Transparent))
                                     Button(shape = RoundedCornerShape(12.dp), enabled = draft.isNotBlank() && !sending, onClick = {
                                         if (sending || AppCustomerSession.state.value !== account || account.accessToken() == null) return@Button
-                                        val pending = SupportTextAttempt.prepare(draft, attempt, replyingTo?.id) ?: return@Button
+                                        val pending = SupportTextAttempt.prepare(draft, attempt, replyingTo?.id, attachedProduct, inquiryVariantId.takeIf { attachedProduct != null }) ?: return@Button
                                         attempt = pending
                                         sending = true
                                         sendError = ""
@@ -283,6 +300,8 @@ class AndroidSupportChatActivity : ComponentActivity() {
                                                     draft = ""
                                                     replyingTo = null
                                                     attempt = null
+                                                    attachedProduct = null
+                                                    inquiryConsumed = true
                                                     if (cursor != null) cursor = null
                                                     refresh.trySend(Unit)
                                                 }

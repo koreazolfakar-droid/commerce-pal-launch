@@ -164,6 +164,11 @@ class AndroidProductActivity : ComponentActivity() {
                             },
                             inCart = { variant -> cart.read().any { it.variantId == variant.id && it.quantity >= variant.maxQuantity } },
                             openCart = links::cart, openCheckout = links::checkout, openHome = links::home,
+                            askProduct = { detail, variant ->
+                                startActivity(Intent(this@AndroidProductActivity, AndroidSupportChatActivity::class.java)
+                                    .putExtra("inquiryProductId", detail.id).putExtra("inquiryVariantId", variant?.id)
+                                    .putExtra("inquiryTitle", detail.product.displayTitle(arabic)))
+                            },
                             openShop = links::shop, openCategory = links::category, saved = saved,
                             toggleSaved = { saved = handle in wishlist.set(handle!!, !saved) },
                             modifier = Modifier.padding(insets)) {
@@ -185,6 +190,7 @@ private fun ProductDetailScreen(state: DetailState, catalog: NativeCatalog, imag
     columns: ShopColumnMode, setColumns: (ShopColumnMode) -> Unit,
     openProduct: (String) -> Unit, openBrand: (String, String) -> Unit,
     openCategory: (String, String) -> Unit, saved: Boolean, toggleSaved: () -> Unit,
+    askProduct: (AndroidProductDetail, ProductVariant?) -> Unit,
     modifier: Modifier = Modifier, share: () -> Unit) {
     fun l(en: String, arabic: String) = if (ar) arabic else en
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)
@@ -212,7 +218,8 @@ private fun ProductDetailScreen(state: DetailState, catalog: NativeCatalog, imag
                     ProductGallery(photos, photo, { photo = it }, images, ar, dark)
                 }
                 ProductPurchaseCard(detail, selected, ar, saved, toggleSaved,
-                    { id = it.id; photo = null }, add, inCart, openCart, openCheckout, share)
+                    { id = it.id; photo = null }, add, inCart, openCart, openCheckout, share,
+                    ask = { askProduct(detail, selected) })
                 val description = product.displayDescription(ar).trim()
                 val specs = linkedMapOf<String, String>().apply {
                     putAll(detail.specifications)
@@ -338,7 +345,7 @@ private fun ProductGallery(photos: List<String>, photo: String?, select: (String
 private fun ProductPurchaseCard(detail: AndroidProductDetail, selected: ProductVariant?, ar: Boolean, saved: Boolean,
     toggleSaved: () -> Unit, changeVariant: (ProductVariant) -> Unit,
     add: (String, ProductVariant, Int) -> Boolean, inCart: (ProductVariant) -> Boolean,
-    openCart: () -> Unit, openCheckout: () -> Unit, share: () -> Unit) {
+    openCart: () -> Unit, openCheckout: () -> Unit, share: () -> Unit, ask: () -> Unit) {
     fun l(en: String, arabic: String) = if (ar) arabic else en
     val colors = MaterialTheme.colorScheme
     val product = detail.product
@@ -427,6 +434,7 @@ private fun ProductPurchaseCard(detail: AndroidProductDetail, selected: ProductV
                     Text(if (saved) l("Saved", "في المفضّلة") else l("Wishlist", "المفضّلة"))
                 }
                 TextButton(onClick = share) { Text(l("Share", "مشاركة")) }
+                TextButton(onClick = ask) { Text(l("Ask about product", "استفسر عن المنتج")) }
                 TextButton(onClick = openCart) { Text(l("View bag", "عرض السلة")) }
             }
         }

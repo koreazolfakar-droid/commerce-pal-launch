@@ -20,6 +20,15 @@ class SupportTextAttemptTest {
         assertNotEquals(first.requestId, SupportTextAttempt.prepare("new text", first)?.requestId)
         assertNotEquals(first.requestId, SupportTextAttempt.prepare("hello")?.requestId)
     }
+    @Test fun productAndVariantArePartOfRetryIdentity() {
+        val product = UUID.randomUUID().toString()
+        val variant = UUID.randomUUID().toString()
+        val first = requireNotNull(SupportTextAttempt.prepare("question", productId = product, variantId = variant))
+        assertSame(first, SupportTextAttempt.prepare("question", first, productId = product, variantId = variant))
+        assertNotEquals(first.requestId, SupportTextAttempt.prepare("question", first, productId = product)?.requestId)
+        assertNull(SupportTextAttempt.prepare("question", variantId = variant))
+        assertNull(SupportTextAttempt.prepare("question", productId = "invalid"))
+    }
     @Test fun replyContextIsPartOfTheRetryIdentity() {
         val firstId = UUID.randomUUID().toString()
         val secondId = UUID.randomUUID().toString()
