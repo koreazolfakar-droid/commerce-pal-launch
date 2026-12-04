@@ -27,7 +27,7 @@ internal object ShopChrome {
     @JvmStatic
     fun mount(activity: ComponentActivity, nativeContent: View, ar: Boolean, dark: Boolean,
         searching: Boolean, showCategoryNav: Boolean, activeCategoryId: String,
-        openSearch: Runnable, browseAll: Runnable) {
+        browseAll: Runnable) {
         activity.enableEdgeToEdge()
         val prefs = activity.getSharedPreferences("space-call-language", Context.MODE_PRIVATE)
         val links = StorefrontScreenLinks(activity, prefs)
@@ -48,7 +48,7 @@ internal object ShopChrome {
                 SpaceCallTheme(ar, dark) {
                     StorefrontScreenChrome(ar, dark, links, if (searching) 1 else null, cartCount,
                         showSearch = !searching, showChat = !searching,
-                        showCategoryNav = showCategoryNav, activeCategoryId = activeCategoryId, onSearch = { openSearch.run() },
+                        showCategoryNav = showCategoryNav, activeCategoryId = activeCategoryId,
                         onBrowse = { browseAll.run() }) { insets ->
                         key(nativeContent) {
                             AndroidView(factory = { nativeContent }, modifier = Modifier.fillMaxSize()

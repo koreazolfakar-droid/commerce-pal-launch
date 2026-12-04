@@ -74,6 +74,7 @@ public final class NativeStoreActivity extends ComponentActivity {
     private Typeface catalogueFont;
     private String screen = HOME, previous = HOME, query = "", category = "", detailHandle = "";
     private int photoIndex, catalogGeneration;
+    private String catalogLink = "";
     private String cmsCategory = "", cmsCategoryName = "", cmsBrand = "", cmsCollection = "";
     private LinearLayout root, body, results;
     private ComposeView shopChips;
@@ -111,6 +112,7 @@ public final class NativeStoreActivity extends ComponentActivity {
             cmsCategoryName = state.getString("cmsCategoryName", "");
             cmsBrand = state.getString("cmsBrand", "");
             cmsCollection = state.getString("cmsCollection", "");
+            catalogLink = state.getString("catalogLink", "");
             detailHandle = state.getString("detailHandle", "");
             List<String> savedCollections = state.getStringArrayList("shopCollectionIds");
             if (savedCollections != null) for (String id : savedCollections) {
@@ -134,6 +136,11 @@ public final class NativeStoreActivity extends ComponentActivity {
             if ("shop".equals(mode) || "category".equals(mode)) {
                 screen = SHOP;
                 category = value == null ? "" : value;
+                applyLinkFilters();
+            } else if ("catalogLink".equals(mode) && value != null) {
+                screen = SHOP;
+                catalogLink = value;
+                applyLinkFilters();
             } else if (("cmsCategory".equals(mode) || "cmsBrand".equals(mode) || "cmsCollection".equals(mode))
                     && NativeCatalog.validCategoryId(value)) {
                 screen = SHOP;
@@ -173,6 +180,7 @@ public final class NativeStoreActivity extends ComponentActivity {
 
     @Override protected void onSaveInstanceState(Bundle output) {
         output.putString("screen", screen);
+        output.putString("catalogLink", catalogLink);
         output.putString("shopSort", sortMode.key);
         output.putBoolean("shopInStock", shopFacets.inStockOnly);
         output.putBoolean("shopOnSale", shopFacets.onSaleOnly);
@@ -245,6 +253,7 @@ public final class NativeStoreActivity extends ComponentActivity {
 
     private boolean clearCmsCategory() {
         if (!scopedCatalog()) return false;
+        catalogLink = "";
         cmsCategory = "";
         cmsCategoryName = "";
         cmsBrand = "";
@@ -341,7 +350,6 @@ public final class NativeStoreActivity extends ComponentActivity {
         }
         ShopChrome.mount(this, root, arabic, dark, SEARCH.equals(screen),
                 SHOP.equals(screen) && scopedCatalog(), cmsCategory,
-                () -> { if (!SEARCH.equals(screen)) navigate(SEARCH); },
                 this::browseAll);
     }
 
@@ -808,8 +816,57 @@ public final class NativeStoreActivity extends ComponentActivity {
         if (SEARCH.equals(screen) && !query.trim().isEmpty() && hasMore && !loading && !failed) fetchPage();
     }
 
+    private void applyLinkFilters() {
+        String availability = getIntent().getStringExtra("nativeAvailability");
+        shopFacets = ShopFacets.parse("in-stock".equals(availability), "on-sale".equals(availability), "", "");
+        sortMode = ShopSortMode.fromKey(getIntent().getStringExtra("nativeSort"));
+    }
+
+    private void resolveCatalogLink() {
+        String[] parts = catalogLink.split("/", -1);
+        int generation = catalogGeneration;
+        loading = true;
+        failed = false;
+        updateContent(false);
+        catalogTask = requestWorker.submit(() -> {
+            try {
+                NativeCatalog.TaxonomyLink link = catalog.taxonomyLink(parts[1], parts[2]);
+                runOnUiThread(() -> {
+                    if (isDestroyed() || generation != catalogGeneration) return;
+                    loading = false;
+                    if (link == null) {
+                        hasMore = false;
+                        updateContent(true);
+                        return;
+                    }
+                    catalogLink = "";
+                    switch (parts[1]) {
+                        case "category": cmsCategory = link.id; break;
+                        case "brand": cmsBrand = link.id; break;
+                        case "collections": cmsCollection = link.id; break;
+                        default: return;
+                    }
+                    cmsCategoryName = arabic && !link.arabic.isEmpty() ? link.arabic : link.title;
+                    render();
+                    fetchPage();
+                });
+            } catch (Exception ignored) {
+                runOnUiThread(() -> {
+                    if (isDestroyed() || generation != catalogGeneration) return;
+                    loading = false;
+                    failed = true;
+                    updateContent(true);
+                });
+            }
+        });
+    }
+
     private void fetchPage() {
         if (loading || !hasMore || requestWorker.isShutdown()) return;
+        if (!catalogLink.isEmpty()) {
+            resolveCatalogLink();
+            return;
+        }
         loading = true;
         failed = false;
         updateContent(false);

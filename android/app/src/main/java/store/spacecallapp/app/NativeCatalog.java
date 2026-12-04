@@ -65,6 +65,49 @@ final class NativeCatalog {
         return new JSONArray(new String(data, StandardCharsets.UTF_8));
     }
 
+    static final class TaxonomyLink {
+        final String id;
+        final String title;
+        final String arabic;
+
+        TaxonomyLink(String id, String title, String arabic) {
+            this.id = id;
+            this.title = title;
+            this.arabic = arabic;
+        }
+    }
+
+    TaxonomyLink taxonomyLink(String group, String slug) throws Exception {
+        if (!NativeProduct.safeHandle(slug)) return null;
+        JSONArray rows;
+        String slugField = "slug", titleField = "name";
+        switch (group) {
+            case "category":
+                rows = homeCategories(false);
+                break;
+            case "brand":
+                rows = publicCms().getJSONArray("brands");
+                break;
+            case "collections":
+                if (!ShopCollectionFacets.visible(slug)) return null;
+                rows = collections();
+                slugField = "handle";
+                titleField = "title";
+                break;
+            default:
+                return null;
+        }
+        for (int i = 0; i < rows.length(); i++) {
+            JSONObject row = rows.getJSONObject(i);
+            String id = text(row, "id");
+            String title = text(row, titleField);
+            if (slug.equals(text(row, slugField)) && validCategoryId(id) && !title.isEmpty()) {
+                return new TaxonomyLink(id, title, text(row, titleField + "_ar"));
+            }
+        }
+        return null;
+    }
+
     List<ShopCategoryFacets.Facet> shopCategories() throws Exception {
         Map<String, ShopCategoryFacets.Facet> facets = new LinkedHashMap<>();
         JSONArray rows = homeCategories(false);

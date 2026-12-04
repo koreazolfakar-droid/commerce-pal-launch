@@ -668,6 +668,18 @@ if not any(n.get("package") == owner and n.get("enabled") == "true" and n.get("c
     sys.exit("The same card did not refresh its wishlist state after removal")
 PYCODE
 fi
+if [[ ${SPACE_CALL_QA_STOREFRONT_PARITY:-0} == 1 ]]; then
+  capture /help StoreInfoActivity native-help 'text="(Help &amp; Support|المساعدة والدعم)"'
+  capture /faq StoreInfoActivity native-faq 'text="(Are the products genuine\?|هل المنتجات أصلية؟)"' true
+  tap_owned_node "$output/native-faq-ui.xml" 'Are the products genuine?' 'هل المنتجات أصلية؟'
+  capture_visible /faq native-faq-answer 'text="(Product condition and available warranty|تظهر حالة المنتج ومعلومات الضمان)[^"]*"'
+  capture /category/smartphone NativeStoreActivity native-category-link 'catalog-product:[a-z0-9][a-z0-9-]*'
+  capture_visible /category/smartphone native-search-entry 'text="(Search phones, tablets, audio, accessories…|ابحث عن الهواتف والأجهزة اللوحية والصوتيات والإكسسوارات…)"'
+  tap_owned_node "$output/native-search-entry-ui.xml" 'Search phones, tablets, audio, accessories…' 'ابحث عن الهواتف والأجهزة اللوحية والصوتيات والإكسسوارات…'
+  capture_visible /category/smartphone native-search-preview 'content-desc="(Close search|إغلاق البحث)"'
+  tap_owned_node "$output/native-search-preview-ui.xml" 'Close search' 'إغلاق البحث'
+  capture_native_destination NativeStoreActivity native-search-closed 'catalog-product:[a-z0-9][a-z0-9-]*'
+fi
 read_device logcat -b crash -d > "$output/crash.log"
 if grep -Fq "Process: $package" "$output/crash.log"; then
   echo "Space Call crashed during the emulator smoke test."

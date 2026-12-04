@@ -122,7 +122,7 @@ class ComposeStoreHomeActivity : ComponentActivity() {
                 SpaceCallTheme(arabic = arabic, dark = dark, brandColor = state.chrome.brandColor) {
                     StorefrontHome(state, model.repository, arabic, dark, cartCount,
                         openCart = { startActivity(Intent(this, AndroidCartActivity::class.java)) },
-                        openDirectory = links::directory, openChat = links::chat,
+                        openDirectory = links::directory, openChat = links::chat, links = links,
                         openOrders = { startActivity(Intent(this, AndroidOrdersActivity::class.java)) },
                         openLocation = { startActivity(Intent(this, AndroidAccountActivity::class.java)
                             .putExtra("showAddresses", true)) },
@@ -152,9 +152,10 @@ class ComposeStoreHomeActivity : ComponentActivity() {
 @Composable
 internal fun StorefrontHome(state: HomeUiState, repository: HomeRepository, arabic: Boolean, dark: Boolean,
     cartCount: Int, openCart: () -> Unit, openAccount: () -> Unit, openOrders: () -> Unit, openLocation: () -> Unit, onTheme: () -> Unit, onLocale: () -> Unit, onRefresh: () -> Unit, onBrowse: (String, String, String) -> Unit,
-    onWeb: (String) -> Unit, openDirectory: (Directory) -> Unit, openChat: () -> Unit) {
+    onWeb: (String) -> Unit, openDirectory: (Directory) -> Unit, openChat: () -> Unit, links: StorefrontScreenLinks) {
     fun l(en: String, ar: String) = if (arabic) ar else en
     var menu by rememberSaveable { mutableStateOf(false) }
+    var searchOpen by rememberSaveable { mutableStateOf(false) }
     val scroll = rememberLazyListState()
     val scope = rememberCoroutineScope()
     val chrome = state.chrome
@@ -172,9 +173,9 @@ internal fun StorefrontHome(state: HomeUiState, repository: HomeRepository, arab
         contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
         topBar = {
             StoreHeader(brand = chrome.storeName, arabic = arabic, dark = dark, onTheme = onTheme,
-                onAccount = openAccount, onSearch = { onBrowse("search", "", "") },
+                onAccount = openAccount, onSearch = { searchOpen = true },
                 onLocale = onLocale, onBrowse = { onBrowse("shop", "", "") },
-                onWishlist = { onWeb("/wishlist") }, onCompare = { onWeb("/compare") },
+                onWishlist = { onWeb("/wishlist") }, onDeals = { onWeb("/shop?availability=on-sale") },
                 onSupport = { onWeb("/help") }, menuOpen = menu, onMenu = { menu = it },
                 onLocation = openLocation, onHome = { scope.launch { scroll.scrollToItem(0) } },
                 onDirectory = openDirectory, onOrders = openOrders, drawerRefresh = onRefresh,
@@ -189,7 +190,7 @@ internal fun StorefrontHome(state: HomeUiState, repository: HomeRepository, arab
         floatingActionButton = { SupportChatLauncher(ar = arabic, open = openChat) },
         bottomBar = {
             StoreBottomNav(arabic, cartCount, { scope.launch { scroll.scrollToItem(0) } },
-                { onBrowse("search", "", "") }, openCart, openOrders)
+                { searchOpen = true }, openCart, openOrders)
         }
     ) { padding ->
         PullToRefreshBox(isRefreshing = state.refreshing, onRefresh = onRefresh,
@@ -272,7 +273,40 @@ internal fun StorefrontHome(state: HomeUiState, repository: HomeRepository, arab
                         }
                     }
                 }
+                item(key = "store-footer") { HomeStoreFooter(arabic, openDirectory, onWeb) }
             }
+        }
+    }
+    if (searchOpen) StoreSearchOverlay(arabic, links, { searchOpen = false })
+}
+
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun HomeStoreFooter(ar: Boolean, directory: (Directory) -> Unit, open: (String) -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    fun l(en: String, arabic: String) = if (ar) arabic else en
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        HorizontalDivider(color = colors.outlineVariant)
+        Text(l("Shop", "المتجر"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        androidx.compose.foundation.layout.FlowRow {
+            TextButton(onClick = { open("/shop") }) { Text(l("All products", "كل المنتجات")) }
+            TextButton(onClick = { directory(Directory.Categories) }) { Text(l("Categories", "التصنيفات")) }
+            TextButton(onClick = { directory(Directory.Brands) }) { Text(l("Brands", "العلامات التجارية")) }
+            TextButton(onClick = { directory(Directory.Collections) }) { Text(l("Collections", "المجموعات")) }
+        }
+        Text(l("Support", "الدعم"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        val support = listOf("help" to l("Help & Support", "المساعدة والدعم"),
+            "contact" to l("Contact us", "تواصل معنا"), "shipping" to l("Shipping", "الشحن"),
+            "returns" to l("Returns", "الإرجاع"), "warranty" to l("Warranty", "الضمان"),
+            "faq" to l("FAQ", "الأسئلة الشائعة"))
+        androidx.compose.foundation.layout.FlowRow {
+            support.forEach { (path, title) -> TextButton(onClick = { open("/$path") }) { Text(title) } }
+        }
+        Text(l("Company", "الشركة"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        androidx.compose.foundation.layout.FlowRow {
+            TextButton(onClick = { open("/about") }) { Text(l("About", "من نحن")) }
+            TextButton(onClick = { open("/privacy") }) { Text(l("Privacy", "الخصوصية")) }
+            TextButton(onClick = { open("/terms") }) { Text(l("Terms", "الشروط")) }
         }
     }
 }

@@ -17,7 +17,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.core.content.edit
-import androidx.core.net.toUri
 
 internal class StorefrontScreenLinks(private val activity: ComponentActivity, private val prefs: SharedPreferences) {
     fun home() = start(ComposeStoreHomeActivity::class.java, existing = true)
@@ -32,7 +31,13 @@ internal class StorefrontScreenLinks(private val activity: ComponentActivity, pr
     )
 
     fun shop() = browse("shop")
-    fun search() = browse("search")
+    fun searchResults(query: String) = activity.startActivity(Intent(activity, NativeStoreActivity::class.java)
+        .putExtra("nativeMode", "search").putExtra("nativeQuery", query))
+    fun collection(id: String, label: String) {
+        if (!NativeCatalog.validCategoryId(id)) return
+        activity.startActivity(Intent(activity, NativeStoreActivity::class.java)
+            .putExtra("nativeMode", "cmsCollection").putExtra("nativeQuery", id).putExtra("nativeCaption", label))
+    }
     fun category(id: String, label: String) {
         if (!NativeCatalog.validCategoryId(id)) return
         activity.startActivity(Intent(activity, NativeStoreActivity::class.java)
@@ -52,8 +57,12 @@ internal class StorefrontScreenLinks(private val activity: ComponentActivity, pr
         Intent(activity, StoreDirectoryActivity::class.java).putExtra("directory", type.path),
     )
     fun wishlist() = start(AndroidWishlistActivity::class.java, existing = true)
-    fun comparison() = web("/compare")
-    fun support() = web("/help")
+    fun deals() = activity.startActivity(Intent(activity, NativeStoreActivity::class.java)
+        .putExtra("nativeMode", "shop").putExtra("nativeAvailability", "on-sale"))
+    fun support() = info(InfoPage.Help)
+    fun info(page: InfoPage) = activity.startActivity(
+        Intent(activity, StoreInfoActivity::class.java).putExtra("infoPage", page.path),
+    )
     fun chat() = start(AndroidSupportChatActivity::class.java)
     fun theme(dark: Boolean) {
         prefs.edit { putString("theme", if (dark) "light" else "dark") }
@@ -64,9 +73,6 @@ internal class StorefrontScreenLinks(private val activity: ComponentActivity, pr
         prefs.edit { putBoolean("arabic", !ar) }
         activity.recreate()
     }
-
-    private fun web(path: String) = activity.startActivity(Intent(activity, SpaceCallLauncherActivity::class.java)
-        .setAction(Intent.ACTION_VIEW).setData(("https://www.spacecallapp.store" + path).toUri()))
 
     private fun browse(mode: String) = activity.startActivity(Intent(activity, NativeStoreActivity::class.java)
         .putExtra("nativeMode", mode))
@@ -83,17 +89,19 @@ internal class StorefrontScreenLinks(private val activity: ComponentActivity, pr
 internal fun StorefrontScreenChrome(
     ar: Boolean, dark: Boolean, links: StorefrontScreenLinks, tab: Int?, cartCount: Int,
     showSearch: Boolean = true, onCart: () -> Unit = links::cart,
-    onSearch: () -> Unit = links::search, onBrowse: () -> Unit = links::shop,
+    onBrowse: () -> Unit = links::shop,
     showChat: Boolean = false, chatLift: Dp = 0.dp,
     showCategoryNav: Boolean = false, activeCategoryId: String = "",
     content: @Composable (PaddingValues) -> Unit,
 ) {
     var menu by rememberSaveable { mutableStateOf(false) }
+    var searchOpen by rememberSaveable { mutableStateOf(false) }
+    val onSearch = { searchOpen = true }
     Scaffold(containerColor = MaterialTheme.colorScheme.background, contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             StoreHeader(brand = "Space Call", arabic = ar, dark = dark, onTheme = { links.theme(dark) },
                 onAccount = links::account, onSearch = onSearch, onLocale = { links.language(ar) },
-                onBrowse = onBrowse, onWishlist = links::wishlist, onCompare = links::comparison,
+                onBrowse = onBrowse, onWishlist = links::wishlist, onDeals = links::deals,
                 onSupport = links::support, menuOpen = menu, onMenu = { menu = it }, onLocation = links::location,
                 showSearch = showSearch, onHome = links::home,
                 onDirectory = links::directory, onChat = links::chat, onOrders = links::orders,
@@ -108,4 +116,5 @@ internal fun StorefrontScreenChrome(
             StoreBottomNav(ar, cartCount, links::home, onSearch, onCart, links::orders, selectedTab = tab, prefetchCms = true)
         },
         content = content)
+    if (searchOpen) StoreSearchOverlay(ar, links, { searchOpen = false })
 }
