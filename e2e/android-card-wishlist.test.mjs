@@ -57,3 +57,8 @@ test('wishlist emulator taps the current fully visible heart, not its stale scre
     rmSync(dir,{recursive:true,force:true});
   }
 });
+
+test('saved products keep a separate 48dp remove action at the top of their image', () => {
+  assert.match(store, /FilledTonalIconButton\(onClick = \{ remove\(handle\) \}[\s\S]*?Alignment.TopEnd[\s\S]*?size\(48.dp\)/);
+  assert.match(store, /contentDescription = l\("Remove from wishlist", "إزالة من المفضلة"\)/);
+});

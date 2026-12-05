@@ -179,9 +179,18 @@ private fun WishlistScreen(ar: Boolean, catalog: NativeCatalog, repository: Home
             OutlinedCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     if (product != null) {
-                        ShopPhoto(product.photos.firstOrNull(), repository,
-                            Modifier.fillMaxWidth().aspectRatio(1f).clickable(
+                        Box(Modifier.fillMaxWidth().aspectRatio(1f)) {
+                            ShopPhoto(product.photos.firstOrNull(), repository, Modifier.matchParentSize().clickable(
                                 onClickLabel = product.displayTitle(ar)) { view(handle) })
+                            FilledTonalIconButton(onClick = { remove(handle) },
+                                modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).size(48.dp),
+                                colors = IconButtonDefaults.filledTonalIconButtonColors(
+                                    containerColor = colors.surface, contentColor = colors.primary)) {
+                                Icon(painterResource(R.drawable.ic_store_heart_filled),
+                                    contentDescription = l("Remove from wishlist", "إزالة من المفضلة"),
+                                    modifier = Modifier.size(18.dp))
+                            }
+                        }
                         StoreProductCardCopy(product, ar, onSelect = { view(handle) })
                         Text(if (product.available) l("In stock", "متوفر") else l("Out of stock", "نفد المخزون"),
                             style = MaterialTheme.typography.labelSmall, color = if (product.available) colors.tertiary else colors.error)
@@ -189,8 +198,8 @@ private fun WishlistScreen(ar: Boolean, catalog: NativeCatalog, repository: Home
                         if (products[handle] == null) LinearProgressIndicator(Modifier.fillMaxWidth())
                         Text(l("Saved product", "منتج محفوظ"))
                         if (products[handle] == WishlistProduct.Unavailable) Text(l("Unavailable", "غير متوفّر"))
+                        TextButton(onClick = { remove(handle) }) { Text(l("Remove", "إزالة")) }
                     }
-                    TextButton(onClick = { remove(handle) }) { Text(l("Remove", "إزالة")) }
                 }
             }
         }
