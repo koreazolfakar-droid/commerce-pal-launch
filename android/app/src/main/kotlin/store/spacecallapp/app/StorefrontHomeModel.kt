@@ -14,6 +14,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 
 internal data class HomeSections(
     val categories: List<String> = emptyList(),
@@ -67,8 +69,13 @@ internal interface HomeRepository {
 }
 
 internal class PublicHomeRepository(private val catalog: NativeCatalog = NativeCatalog()) : HomeRepository {
-    private val images = object : LruCache<String, Bitmap>(12 * 1024 * 1024) {
-        override fun sizeOf(key: String, value: Bitmap) = value.byteCount
+    // All storefront activities share this bounded public-image cache. No authenticated
+    // response, customer data or bearer token is stored here.
+    private companion object {
+        val images = object : LruCache<String, Bitmap>(12 * 1024 * 1024) {
+            override fun sizeOf(key: String, value: Bitmap) = value.byteCount
+        }
+        val imageRequests = Semaphore(4)
     }
 
     private val brandCache = LruCache<String, Pair<Long, List<NativeProduct>>>(32)
@@ -102,7 +109,9 @@ internal class PublicHomeRepository(private val catalog: NativeCatalog = NativeC
     override suspend fun newest() = withContext(Dispatchers.IO) { catalog.homeNewest().toList() }
     override suspend fun selected(ids: List<String>) = withContext(Dispatchers.IO) { catalog.homeMerchandise(ids).toList() }
     override suspend fun image(url: String): Bitmap? = withContext(Dispatchers.IO) {
-        images.get(url) ?: catalog.image(url)?.also { images.put(url, it) }
+        images.get(url) ?: imageRequests.withPermit {
+            images.get(url) ?: catalog.image(url)?.also { images.put(url, it) }
+        }
     }
 }
 

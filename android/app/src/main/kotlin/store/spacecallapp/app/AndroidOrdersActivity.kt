@@ -6,6 +6,12 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -16,6 +22,11 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
@@ -33,9 +44,13 @@ import org.json.JSONObject
 import java.math.BigDecimal
 
 private data class OrderStatusEvent(val status: String, val date: String)
+private data class OrderPreview(val title: String, val quantity: Int, val image: String)
 private data class CustomerOrder(
     val id: String, val number: String, val status: String, val total: BigDecimal, val currency: String,
     val date: String, val city: String, val address: String, val history: List<OrderStatusEvent>,
+    val completed: String, val payment: String, val paymentStatus: String,
+    val subtotal: BigDecimal?, val shipping: BigDecimal?, val discount: BigDecimal?,
+    val previews: List<OrderPreview>, val itemCount: Int,
 ) {
     val past get() = status in setOf("delivered", "done", "cancelled")
 
@@ -57,15 +72,23 @@ private data class CustomerOrder(
             val history = (0 until (events?.length() ?: 0)).mapNotNull { index ->
                 events?.optJSONObject(index)?.let { OrderStatusEvent(it.optString("status"), it.optString("created_at")) }
             }
+            val previews = optJSONArray("preview_items")
+            val previewItems = (0 until (previews?.length() ?: 0)).mapNotNull { index ->
+                previews?.optJSONObject(index)?.let { OrderPreview(it.optString("title"),
+                    it.optInt("quantity"), it.optional("image_url")) }
+            }
             return CustomerOrder(id, number, optString("status"), total, currency,
-                optString("created_at"), optional("city"), optional("delivery_address"), history)
+                optString("created_at"), optional("city"), optional("delivery_address"), history,
+                optional("completed_at"), optional("payment_method"), optional("payment_status"),
+                NativeCatalog.money(this, "subtotal"), NativeCatalog.money(this, "shipping_total"),
+                NativeCatalog.money(this, "discount_total"), previewItems, optInt("item_count"))
         }
 
         private fun JSONObject.optional(key: String) = if (isNull(key)) "" else optString(key)
     }
 }
 
-private data class OrderLine(val title: String, val variant: String, val quantity: Int, val amount: BigDecimal) {
+private data class OrderLine(val title: String, val variant: String, val quantity: Int, val amount: BigDecimal, val image: String, val unitPrice: BigDecimal?) {
     companion object {
         fun load(session: CustomerAppSession, order: CustomerOrder): List<OrderLine> {
             val response = CustomerStoreApi.function("customer-orders", session,
@@ -75,7 +98,8 @@ private data class OrderLine(val title: String, val variant: String, val quantit
                 val row = rows.optJSONObject(index) ?: return@mapNotNull null
                 val amount = NativeCatalog.money(row, "line_total") ?: return@mapNotNull null
                 val variant = if (row.isNull("variant_title")) "" else row.optString("variant_title")
-                OrderLine(row.optString("title"), variant, row.optInt("quantity"), amount)
+                OrderLine(row.optString("title"), variant, row.optInt("quantity"), amount,
+                    if (row.isNull("image_url")) "" else row.optString("image_url"), NativeCatalog.money(row, "unit_price"))
             }
         }
     }
@@ -109,120 +133,327 @@ class AndroidOrdersActivity : ComponentActivity() {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 private fun CustomerOrdersScreen(ar: Boolean, signIn: () -> Unit, modifier: Modifier = Modifier) {
     fun l(en: String, arabic: String) = if (ar) arabic else en
     val session by AppCustomerSession.state.collectAsStateWithLifecycle()
     val account = session?.takeIf { it.accessToken() != null }
+    // Private order data is retained only within this screen and the exact session.
+    var orders by remember(account) { mutableStateOf<List<CustomerOrder>?>(null) }
+    var loadFailed by remember(account) { mutableStateOf(false) }
+    var refreshing by remember(account) { mutableStateOf(false) }
     var refresh by remember { mutableIntStateOf(0) }
-    var selectedId by rememberSaveable(account?.customerId) { mutableStateOf<String?>(null) }
+    var resumed by remember { mutableStateOf(false) }
+    var selectedId by remember(account) { mutableStateOf<String?>(null) }
     var filter by rememberSaveable { mutableStateOf(OrdersFilter.All) }
+    val images = remember { PublicHomeRepository() }
     LifecycleResumeEffect(Unit) {
-        refresh++
-        onPauseOrDispose { }
+        resumed = true
+        onPauseOrDispose { resumed = false }
     }
     LaunchedEffect(session) {
         session?.let { delay(it.remaining()); AppCustomerSession.expire(it) }
     }
-    val orders by key(account?.customerId) {
-        produceState<Result<List<CustomerOrder>>?>(null, account, refresh) {
-            value = null
-            if (account != null) value = loadOrders(account) { CustomerOrder.load(account) }
-        }
+    LaunchedEffect(account, resumed, refresh) {
+        if (account == null || !resumed) return@LaunchedEffect
+        try {
+            do {
+                refreshing = true
+                val result = loadOrders(account) { CustomerOrder.load(account) }
+                if (result.isSuccess) orders = result.getOrThrow()
+                loadFailed = result.isFailure
+                refreshing = false
+                // Same foreground refresh cadence as the website. Keep the previous UI visible.
+                delay(10_000)
+            } while (account.accessToken() != null)
+        } finally { refreshing = false }
     }
-    val chosen = orders?.getOrNull()?.firstOrNull { it.id == selectedId }
-    val orderLines by key(account?.customerId, chosen?.id) {
-        produceState<Result<List<OrderLine>>?>(null, account, chosen, refresh) {
-            value = null
+    val chosen = orders?.firstOrNull { it.id == selectedId }
+    val orderLines by key(account, chosen?.id) {
+        produceState<Result<List<OrderLine>>?>(null, account, chosen?.id, chosen?.itemCount, chosen?.total, chosen?.previews, refresh) {
             if (account != null && chosen != null) value = loadOrders(account) { OrderLine.load(account, chosen) }
         }
     }
     BackHandler(selectedId != null) { selectedId = null }
+    val colors = MaterialTheme.colorScheme
     LazyColumn(modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = if (account == null) 40.dp else 28.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = if (account == null) 40.dp else 28.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         when {
             account == null -> item { OrdersSignIn(ar, signIn) }
-            orders == null -> item { CircularProgressIndicator(Modifier.size(24.dp)) }
-            orders?.isFailure == true -> item {
-                Text(l("Could not load your orders.", "تعذّر تحميل طلباتك."))
-                TextButton(onClick = { refresh++ }) { Text(l("Try again", "أعد المحاولة")) }
-            }
-            chosen != null -> {
-                item {
-                    TextButton(onClick = { selectedId = null }) { Text(l("Back to orders", "العودة إلى الطلبات")) }
-                    Text("#${chosen.number}", fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
-                    OrderPanel {
-                        Text(statusTitle(chosen.status, ar), style = MaterialTheme.typography.titleLarge)
-                        Text(orderMoney(chosen.total, chosen.currency), fontWeight = FontWeight.Bold)
-                        listOf(chosen.city, chosen.address).filter(String::isNotBlank).forEach { Text(it) }
-                        if (chosen.history.isNotEmpty()) {
-                            HorizontalDivider()
-                            Text(l("Order progress", "تقدّم الطلب"), fontWeight = FontWeight.Bold)
-                            chosen.history.forEach { event ->
-                                Text(statusTitle(event.status, ar) + " · " + orderDate(event.date, ar))
-                            }
-                        }
-                    }
-                }
-                when {
-                    orderLines == null -> item { CircularProgressIndicator(Modifier.size(24.dp)) }
-                    orderLines?.isFailure == true -> item {
-                        Text(l("Could not load order items.", "تعذّر تحميل منتجات الطلب."))
-                        TextButton(onClick = { refresh++ }) { Text(l("Try again", "أعد المحاولة")) }
-                    }
-                    else -> items(orderLines?.getOrNull().orEmpty()) { line ->
-                        OrderPanel {
-                            Text(line.title, fontWeight = FontWeight.Bold)
-                            if (line.variant.isNotBlank()) Text(line.variant)
-                            Text("${line.quantity} × · ${orderMoney(line.amount, chosen.currency)}")
-                        }
-                    }
+            orders == null && !loadFailed -> item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+            orders == null -> item {
+                OrderPanel {
+                    Text(l("Could not load your orders.", "تعذّر تحميل طلباتك."), color = colors.error)
+                    TextButton(onClick = { refresh++ }) { Text(l("Try again", "أعد المحاولة")) }
                 }
             }
             else -> {
-                val all = orders?.getOrNull().orEmpty()
-                val visible = when (filter) {
-                    OrdersFilter.All -> all
-                    OrdersFilter.Active -> all.filterNot(CustomerOrder::past)
-                    OrdersFilter.Delivered -> all.filter { it.status in setOf("delivered", "done") }
-                    OrdersFilter.Cancelled -> all.filter { it.status == "cancelled" }
+                if (loadFailed) item {
+                    Text(l("Showing last loaded orders. Refresh failed.", "نعرض آخر الطلبات المحمّلة. تعذّر التحديث."),
+                        color = colors.error, fontSize = 12.sp)
                 }
-                item {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically) {
-                        Text(l("My orders", "طلباتي"), fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
-                        TextButton(onClick = { refresh++ }) { Text(l("Refresh", "تحديث")) }
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        val labels = listOf(l("All", "الكل"), l("Active", "الحالية"),
-                            l("Delivered", "المسلّمة"), l("Cancelled", "الملغاة"))
-                        OrdersFilter.entries.forEachIndexed { index, option ->
-                            FilterChip(selected = filter == option, onClick = { filter = option },
-                                label = { Text(labels[index]) })
+                if (chosen != null) {
+                    item {
+                        TextButton(onClick = { selectedId = null }) { Text(l("Back to orders", "العودة إلى الطلبات")) }
+                        OrderPanel {
+                            OrderHeader(chosen, ar, detailed = true)
+                            Spacer(Modifier.height(12.dp))
+                            OrderProgress(chosen, ar, detailed = true)
                         }
                     }
-                }
-                if (visible.isEmpty()) item {
-                    OrderPanel { Text(l("No orders to show.", "لا توجد طلبات لعرضها.")) }
-                }
-                items(visible, key = CustomerOrder::id) { order ->
-                    OrderPanel(onClick = { selectedId = order.id }) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("#${order.number}", fontWeight = FontWeight.ExtraBold)
-                            Text(statusTitle(order.status, ar), color = MaterialTheme.colorScheme.primary)
+                    item {
+                        OrderPanel {
+                            Text(l("Delivery & payment", "معلومات التوصيل والدفع"), fontWeight = FontWeight.SemiBold)
+                            OrderInfo(R.drawable.ic_store_pin, l("Delivery", "التوصيل"),
+                                chosen.city.ifBlank { l("Saved address", "العنوان المحفوظ") }, chosen.address)
+                            OrderInfo(R.drawable.ic_store_payment, l("Payment", "الدفع"),
+                                paymentLabel(chosen.payment, ar), chosen.paymentStatus.replace('_', ' '))
                         }
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically) {
-                            Text(orderDate(order.date, ar))
-                            Text(orderMoney(order.total, order.currency), fontWeight = FontWeight.Bold)
+                    }
+                    item {
+                        OrderPanel {
+                            Text(l("Your order", "طلبك"), fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                            Text(l("${chosen.itemCount} items", "${chosen.itemCount} عناصر"), color = colors.onSurfaceVariant, fontSize = 12.sp)
+                            when {
+                                orderLines == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
+                                orderLines?.isFailure == true -> {
+                                    Text(l("Could not load order items.", "تعذّر تحميل منتجات الطلب."), color = colors.error)
+                                    TextButton(onClick = { refresh++ }) { Text(l("Try again", "أعد المحاولة")) }
+                                }
+                                else -> orderLines?.getOrNull().orEmpty().forEach { line ->
+                                    HorizontalDivider(color = colors.outlineVariant)
+                                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        OrderPhoto(line.image, images, 64)
+                                        Column(Modifier.weight(1f)) {
+                                            Text(line.title, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                            if (line.variant.isNotBlank() && !line.variant.equals("Default Title", true))
+                                                Text(line.variant, color = colors.onSurfaceVariant, fontSize = 12.sp)
+                                            Text("×${line.quantity}" + (line.unitPrice?.let { " · " + orderMoney(it, chosen.currency) } ?: ""),
+                                                color = colors.primary, fontSize = 12.sp)
+                                        }
+                                        Text(orderMoney(line.amount, chosen.currency), fontWeight = FontWeight.SemiBold)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    item {
+                        OrderPanel {
+                            Text(l("Order summary", "ملخص الدفع"), fontWeight = FontWeight.SemiBold)
+                            chosen.subtotal?.let { OrderPrice(l("Subtotal", "المجموع الفرعي"), it, chosen.currency) }
+                            chosen.shipping?.let { OrderPrice(l("Delivery", "رسوم التوصيل"), it, chosen.currency) }
+                            chosen.discount?.takeIf { it.signum() > 0 }?.let { OrderPrice(l("Discount", "الخصم"), it.negate(), chosen.currency) }
+                            HorizontalDivider()
+                            OrderPrice(l("Total", "الإجمالي"), chosen.total, chosen.currency, true)
+                        }
+                    }
+                } else {
+                    val all = orders.orEmpty()
+                    val active = all.filterNot(CustomerOrder::past)
+                    val past = all.filter(CustomerOrder::past)
+                    val groups = when (filter) {
+                        OrdersFilter.All -> listOf(l("Active orders", "الطلبات الحالية") to active, l("Past orders", "الطلبات السابقة") to past)
+                        OrdersFilter.Active -> listOf(l("Active orders", "الطلبات الحالية") to active)
+                        OrdersFilter.Delivered -> listOf(l("Delivered orders", "الطلبات المستلمة") to all.filter { it.status in setOf("delivered", "done") })
+                        OrdersFilter.Cancelled -> listOf(l("Cancelled orders", "الطلبات الملغاة") to all.filter { it.status == "cancelled" })
+                    }
+                    item {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(l("My orders", "طلباتي"), fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
+                                Text(l("Track your orders and view their details.", "تابع طلباتك واطّلع على تفاصيلها."), color = colors.onSurfaceVariant, fontSize = 13.sp)
+                            }
+                            TextButton(onClick = { refresh++ }, enabled = !refreshing) { Text(l("Refresh", "تحديث")) }
+                        }
+                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            val labels = listOf(l("All", "الكل"), l("Active", "الحالية"), l("Delivered", "المسلّمة"), l("Cancelled", "الملغاة"))
+                            OrdersFilter.entries.forEachIndexed { index, option ->
+                                FilterChip(selected = filter == option, onClick = { filter = option },
+                                    label = { Text(labels[index]) }, shape = CircleShape)
+                            }
+                        }
+                    }
+                    if (groups.all { it.second.isEmpty() }) item {
+                        OrderPanel { Text(l("No orders with this status", "لا توجد طلبات بهذه الحالة")) }
+                    }
+                    groups.filter { it.second.isNotEmpty() }.forEach { (label, group) ->
+                        item { Text(label, fontSize = 18.sp, fontWeight = FontWeight.SemiBold) }
+                        items(group, key = CustomerOrder::id) { order ->
+                            OrderPanel(onClick = { selectedId = order.id }) {
+                                OrderHeader(order, ar)
+                                Spacer(Modifier.height(8.dp))
+                                OrderProgress(order, ar, detailed = false)
+                                Spacer(Modifier.height(8.dp))
+                                order.previews.forEach { preview ->
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                        OrderPhoto(preview.image, images, 44)
+                                        Text(preview.title, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text("×${preview.quantity}", color = colors.primary, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                                    }
+                                }
+                                if (order.previews.isEmpty()) Text(l("Tap to view order items", "اضغط لعرض عناصر الطلب"), color = colors.onSurfaceVariant)
+                                val other = (order.itemCount - order.previews.size).coerceAtLeast(0)
+                                if (other > 0) Text(l("+$other other items", "+$other عناصر أخرى"), color = colors.onSurfaceVariant, fontSize = 12.sp)
+                                HorizontalDivider()
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(order.city.takeIf(String::isNotBlank)?.let { l("Delivery · ", "التوصيل · ") + it } ?: paymentLabel(order.payment, ar),
+                                        Modifier.weight(1f), color = colors.onSurfaceVariant, fontSize = 12.sp, maxLines = 2)
+                                    Column(horizontalAlignment = Alignment.End) {
+                                        Text(l("Total", "المجموع"), color = colors.onSurfaceVariant, fontSize = 12.sp)
+                                        Text(orderMoney(order.total, order.currency), fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                            }
                         }
                     }
                 }
             }
         }
     }
+}
+
+@Composable
+private fun OrderPhoto(url: String, images: HomeRepository, size: Int) {
+    val colors = MaterialTheme.colorScheme
+    Box(Modifier.size(size.dp), contentAlignment = Alignment.Center) {
+        if (url.isBlank()) Surface(Modifier.fillMaxSize(), shape = RoundedCornerShape(12.dp), color = colors.surfaceVariant) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(painterResource(R.drawable.ic_header_category_package), null, Modifier.size(22.dp), tint = colors.onSurfaceVariant)
+            }
+        } else ShopPhoto(url, images, Modifier.fillMaxSize(), artwork = Modifier.padding(4.dp))
+    }
+}
+
+@Composable
+private fun OrderInfo(icon: Int, label: String, title: String, detail: String) {
+    val colors = MaterialTheme.colorScheme
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Surface(Modifier.size(36.dp), shape = CircleShape, color = colors.surfaceVariant) {
+            Box(contentAlignment = Alignment.Center) { Icon(painterResource(icon), null, Modifier.size(16.dp), tint = colors.onSurfaceVariant) }
+        }
+        Column(Modifier.weight(1f)) {
+            Text(label, fontSize = 12.sp, color = colors.onSurfaceVariant)
+            Text(title, fontWeight = FontWeight.SemiBold)
+            if (detail.isNotBlank()) Text(detail, fontSize = 12.sp, color = colors.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+private fun OrderPrice(label: String, value: BigDecimal, currency: String, strong: Boolean = false) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        val color = if (strong) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
+        Text(label, color = color, fontWeight = if (strong) FontWeight.Bold else FontWeight.Normal)
+        Text(orderMoney(value, currency), color = color, fontWeight = if (strong) FontWeight.Bold else FontWeight.Normal)
+    }
+}
+
+private fun paymentLabel(payment: String, ar: Boolean) = when (payment) {
+    "cash_on_delivery" -> if (ar) "الدفع عند الاستلام" else "Cash on delivery"
+    "whish_money" -> "Whish Money"
+    "" -> if (ar) "غير محدد" else "Not specified"
+    else -> payment.replace('_', ' ')
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun OrderHeader(order: CustomerOrder, ar: Boolean, detailed: Boolean = false) {
+    val colors = MaterialTheme.colorScheme
+    Column {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text((if (ar) "طلب" else "Order") + " #${order.number}", fontWeight = FontWeight.Bold,
+                fontSize = if (detailed) 18.sp else 14.sp)
+            val tone = orderTone(order.status)
+            Surface(shape = CircleShape, color = tone.copy(alpha = .12f)) {
+                Text(statusTitle(order.status, ar), Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                    color = tone, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+            }
+        }
+        Text(orderDate(order.date, ar), fontSize = 12.sp, color = colors.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun orderTone(status: String): Color {
+    val colors = MaterialTheme.colorScheme
+    val dark = colors.background.red < .3f
+    return when (status) {
+        "delivered", "done" -> colors.tertiary
+        "cancelled" -> colors.error
+        "processing" -> if (dark) Color(0xFFFCD34D) else Color(0xFF92400E)
+        "out_for_delivery" -> if (dark) Color(0xFFC4B5FD) else Color(0xFF6D28D9)
+        else -> colors.primary
+    }
+}
+
+@Composable
+private fun OrderProgress(order: CustomerOrder, ar: Boolean, detailed: Boolean) {
+    val colors = MaterialTheme.colorScheme
+    val current = orderStageIndex(order.status)
+    if (order.status == "cancelled") {
+        Surface(shape = RoundedCornerShape(12.dp), color = colors.error.copy(alpha = .10f)) {
+            Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(if (ar) "تم إلغاء الطلب" else "Order cancelled", color = colors.error, fontWeight = FontWeight.SemiBold)
+                order.history.firstOrNull { it.status == "cancelled" }?.let { Text(orderTime(it.date, ar), color = colors.error, fontSize = 11.sp) }
+            }
+        }
+        return
+    }
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val dot = if (detailed) 32.dp else 12.dp
+    val labels = if (ar) listOf("تم الاستلام", "قيد التحضير", "جاهز", "في الطريق", "تم التوصيل")
+        else listOf("Received", "Preparing", "Ready", "On the way", "Delivered")
+    val icons = listOf(R.drawable.ic_store_receipt, R.drawable.ic_header_category_package,
+        R.drawable.ic_header_category_package, R.drawable.ic_store_bike, R.drawable.ic_store_bag)
+    Box(Modifier.fillMaxWidth()) {
+        Canvas(Modifier.fillMaxWidth().height(dot)) {
+            val start = size.width * .1f
+            val end = size.width * .9f
+            val origin = if (rtl) end else start
+            val target = origin + (if (rtl) -1 else 1) * (end - start) * current.coerceAtLeast(0) / 4
+            drawLine(colors.outlineVariant, Offset(start, center.y), Offset(end, center.y), strokeWidth = 2.dp.toPx())
+            if (current >= 0) drawLine(colors.tertiary, Offset(origin, center.y), Offset(target, center.y), strokeWidth = 2.dp.toPx())
+        }
+        Row(Modifier.fillMaxWidth()) {
+            labels.forEachIndexed { i, label ->
+                val complete = current > i || current == 4
+                val active = current == i && !complete
+                val tone = if (complete) colors.tertiary else if (active) orderTone(order.status) else colors.outlineVariant
+                Column(Modifier.weight(1f).semantics {
+                    contentDescription = label + if (complete) (if (ar) "، مكتمل" else ", complete")
+                        else if (active) (if (ar) "، المرحلة الحالية" else ", current stage") else ""
+                }, horizontalAlignment = Alignment.CenterHorizontally) {
+                    Surface(Modifier.size(dot), shape = CircleShape, color = if (complete || active) tone else colors.surfaceVariant,
+                        border = BorderStroke(1.dp, tone)) {
+                        Box(contentAlignment = Alignment.Center) {
+                            if (complete) Text("✓", color = colors.onTertiary, fontSize = if (detailed) 16.sp else 9.sp, lineHeight = 12.sp)
+                            else if (detailed) Icon(painterResource(icons[i]), null, Modifier.size(16.dp),
+                                tint = if (active) (if (order.status == "processing" || order.status == "out_for_delivery") (if (colors.background.red < .3f) Color.Black else Color.White) else colors.onPrimary) else colors.onSurfaceVariant)
+                        }
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    Text(label, textAlign = TextAlign.Center, fontSize = if (detailed) 10.sp else 9.sp,
+                        lineHeight = 12.sp, fontWeight = FontWeight.SemiBold,
+                        color = if (complete || active) tone else colors.onSurfaceVariant)
+                    if (detailed) {
+                        val time = order.history.firstOrNull { orderStageIndex(it.status) == i }?.date
+                            ?: when (i) { 0 -> order.date; 4 -> order.completed; else -> "" }
+                        Text(orderTime(time, ar).ifBlank { "—" }, fontSize = 9.sp, color = colors.onSurfaceVariant)
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun orderTime(value: String, ar: Boolean): String {
+    if (value.isBlank()) return ""
+    val parser = java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", java.util.Locale.ROOT)
+    parser.timeZone = java.util.TimeZone.getTimeZone("UTC")
+    val date = runCatching { parser.parse(value) }.getOrNull() ?: return ""
+    return java.text.SimpleDateFormat("HH:mm", if (ar) java.util.Locale.forLanguageTag("ar-LB") else java.util.Locale.UK).format(date)
 }
 
 @Composable
@@ -258,10 +489,10 @@ private suspend fun <T> loadOrders(session: CustomerAppSession, load: () -> T): 
 @Composable
 private fun OrderPanel(onClick: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
     val color = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(14.dp)
+    val shape = RoundedCornerShape(16.dp)
     val border = BorderStroke(1.dp, color.outline)
     val body: @Composable () -> Unit = {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
     }
     if (onClick == null) Surface(Modifier.fillMaxWidth(), shape, color.surface, border = border, content = body)
     else Surface(onClick, Modifier.fillMaxWidth(), shape = shape, color = color.surface, border = border, content = body)

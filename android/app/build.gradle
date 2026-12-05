@@ -44,8 +44,8 @@ android {
         buildConfigField "String", "GOOGLE_WEB_CLIENT_ID", '"' + googleWebClientId + '"'
         buildConfigField "String", "WHISH_ACCOUNT", buildConfigString(whishAccount)
         buildConfigField "String", "WHISH_ACCOUNT_NAME", buildConfigString(whishAccountName)
-        versionCode 51
-        versionName "1.1.46"
+        versionCode 52
+        versionName "1.1.47"
     }
 
     sourceSets {
