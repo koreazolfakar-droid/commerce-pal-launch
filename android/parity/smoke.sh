@@ -324,6 +324,10 @@ tap_owned_node "$account_ui" 'Close sign-in' 'إغلاق تسجيل الدخول
 capture_native_destination ComposeStoreHomeActivity home-after-sign-in 'Shop by Category|تسوّق حسب الفئة'
 smoke_support_launcher home-after-sign-in home ComposeStoreHomeActivity 'Shop by Category|تسوّق حسب الفئة'
 capture_visible /home-brand-shelf home-brand-shelf 'home-brand-product:[a-z0-9-]+:[a-z0-9-]+' true
+if [[ ${SPACE_CALL_QA_HOME_QUICK_ADD:-0} == 1 ]]; then
+  capture_visible /home-brand-shelf home-quick-add 'text="(Add to cart|أضف إلى السلة)"' true short
+  python3 "$(dirname "${BASH_SOURCE[0]}")/check-home-quick-add.py" "$output/home-quick-add-ui.xml" "$package"
+fi
 smoke_guest_chat
 capture /shop NativeStoreActivity shop 'catalog-product:[a-z0-9][a-z0-9-]*'
 if ! grep -Eq 'Choose delivery location|اختر موقع التوصيل' "$output/shop-ui.xml"; then

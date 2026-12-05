@@ -36,3 +36,11 @@ internal object VariantPicker {
         } ?: candidates.firstOrNull()
     }
 }
+
+/** A card may add one unambiguous variant, and only at the price shown to the customer. */
+internal fun resolveHomeQuickAdd(card: NativeProduct, detail: AndroidProductDetail?): ProductVariant? {
+    if (detail == null || !card.available || detail.product.handle != card.handle || detail.product.currency != card.currency) return null
+    val shownPrice = card.price ?: return null
+    val variant = detail.variants.singleOrNull() ?: return null
+    return variant.takeIf { it.available && shownPrice.signum() > 0 && it.price.compareTo(shownPrice) == 0 }
+}
