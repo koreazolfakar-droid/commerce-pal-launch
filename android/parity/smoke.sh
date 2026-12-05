@@ -287,6 +287,15 @@ smoke_support_launcher() {
   capture_native_destination "$activity" "$surface-after-support" "$expected"
 }
 
+if [[ ${SPACE_CALL_QA_PERF_BASELINE:-0} == 1 ]]; then
+  [[ ${SPACE_CALL_QA_FILLED_CHECKOUT:-0} == 1 ]] || { echo "Performance baseline needs filled guest checkout." >&2; exit 1; }
+  mkdir -p "$output/performance"
+  # Three cold process launches, then return to the existing Home smoke.
+  for sample in 1 2 3; do
+    adb shell am force-stop "$package"
+    timeout 20s adb shell am start -W -n "$launcher" > "$output/performance/cold-home-$sample.txt"
+  done
+fi
 capture / ComposeStoreHomeActivity home 'Shop by Category|تسوّق حسب الفئة'
 # The launcher resumes its task; exercise the banner before opening any child screen.
 capture_visible /home-campaign home-campaign 'content-desc="(Shop products|تصفّح المنتجات)"'
@@ -639,7 +648,15 @@ if [[ ${SPACE_CALL_QA_FILLED_CHECKOUT:-0} == 1 ]]; then
   grep -Eiq 'HONOR Watch 4' "$output/checkout-fill-cart-ui.xml"
   tap_owned_node "$output/checkout-fill-cart-ui.xml" 'Continue to checkout' 'المتابعة لإتمام الطلب'
   capture_native_destination AndroidCartActivity checkout-filled-top 'text="(Sign in to confirm order|سجّل الدخول لتأكيد الطلب)"'
+  if [[ ${SPACE_CALL_QA_PERF_BASELINE:-0} == 1 ]]; then
+    read_device shell dumpsys gfxinfo "$package" reset > "$output/performance/checkout-reset.txt"
+  fi
   capture_visible /checkout checkout-filled-delivery 'text="(Delivery fee|رسوم التوصيل)"' true
+  if [[ ${SPACE_CALL_QA_PERF_BASELINE:-0} == 1 ]]; then
+    read_device shell dumpsys gfxinfo "$package" framestats > "$output/performance/checkout-framestats.txt"
+    python3 "$(dirname "${BASH_SOURCE[0]}")/summarize-storefront-perf.py" "$package" "$output/performance" \
+      | tee "$output/performance/baseline.json"
+  fi
   python3 "$(dirname "${BASH_SOURCE[0]}")/check-filled-checkout.py" "$package" \
     "$output/checkout-filled-top-ui.xml" "$output/checkout-filled-delivery-ui.xml"
 fi
