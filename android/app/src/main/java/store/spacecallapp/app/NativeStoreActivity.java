@@ -949,9 +949,12 @@ public final class NativeStoreActivity extends ComponentActivity {
 
     private void card(LinearLayout pair, NativeProduct product, boolean dense, Set<String> saved) {
         LinearLayout tile = column();
-        int inset = dp(dense ? 5 : 8);
-        tile.setPadding(inset, inset, inset, inset);
-        tile.setBackground(shape(surface, border, 20));
+        boolean listing = SHOP.equals(screen) || SEARCH.equals(screen);
+        if (!listing) {
+            int inset = dp(dense ? 5 : 8);
+            tile.setPadding(inset, inset, inset, inset);
+            tile.setBackground(shape(surface, border, 20));
+        }
         ImageView artwork = image(product.photos.isEmpty() ? "" : product.photos.get(0),
                 SHOP.equals(screen) || SEARCH.equals(screen) ? -1 : 130, ImageView.ScaleType.FIT_CENTER);
         if ((SHOP.equals(screen) || SEARCH.equals(screen)) && NativeProduct.safeHandle(product.handle)) {
@@ -974,40 +977,54 @@ public final class NativeStoreActivity extends ComponentActivity {
             wishlistButtons.put(save, product);
             tile.addView(stage, new LinearLayout.LayoutParams(-1, -2));
         } else tile.addView(artwork);
-        if (!product.brand.isEmpty()) {
-            TextView brand = label(product.brand, dense ? 10 : 11, muted, true);
-            brand.setSingleLine();
-            brand.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            brand.setPadding(0, dp(6), 0, 0);
-            tile.addView(brand);
-        }
-        TextView name = label(product.displayTitle(arabic), dense ? 12 : 15, text, true);
-        name.setMinLines(2);
-        name.setMaxLines(2);
-        name.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        tile.addView(name, new LinearLayout.LayoutParams(-1, -2));
-        TextView currentPrice = label(price(product), dense ? 14 : 16, product.price == null ? muted : blue, true);
-        currentPrice.setPadding(0, dp(2), 0, 0);
-        tile.addView(currentPrice);
+        TextView brand = cardLine(product.brand, dense ? 10 : 11, muted, false);
+        brand.setPadding(0, dp(6), 0, 0);
+        if (product.brand.isEmpty()) brand.setVisibility(View.INVISIBLE);
+        tile.addView(brand);
+
+        LinearLayout prices = column();
+        TextView currentPrice = cardLine(price(product), dense ? 13 : 14,
+                product.price == null ? muted : text, true);
+        currentPrice.setTextDirection(View.TEXT_DIRECTION_LTR);
+        prices.addView(currentPrice, new LinearLayout.LayoutParams(-1, -2));
         boolean discounted = product.discountPercent() != null;
         if (discounted) {
-            TextView compare = label(formatPrice(product.compare, product.currency), dense ? 10 : 12, muted, false);
+            TextView compare = cardLine(formatPrice(product.compare, product.currency),
+                    dense ? 9 : 10, muted, false);
+            compare.setTextDirection(View.TEXT_DIRECTION_LTR);
             compare.setPaintFlags(compare.getPaintFlags() | Paint.STRIKE_THRU_TEXT_FLAG);
-            tile.addView(compare);
+            prices.addView(compare, new LinearLayout.LayoutParams(-1, -2));
         }
+        tile.addView(prices, new LinearLayout.LayoutParams(-1, -2));
+
+        TextView name = label(product.displayTitle(arabic), dense ? 11 : 12, text, false);
+        name.setMinLines(2);
+        name.setMaxLines(2);
+        name.setPadding(0, dp(4), 0, 0);
+        name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        tile.addView(name, new LinearLayout.LayoutParams(-1, -2));
+        TextView summary = cardLine(product.variantSummary, dense ? 9 : 10, muted, false);
+        if (product.variantSummary.isBlank()) summary.setVisibility(View.INVISIBLE);
+        tile.addView(summary, new LinearLayout.LayoutParams(-1, -2));
+
         String stockText = product.available ? l("In stock", "متوفر") : l("Out of stock", "نفد المخزون");
         int statusColor = (int) (product.available
                 ? (dark ? StorefrontColors.darkSuccess : StorefrontColors.lightSuccess)
                 : (dark ? StorefrontColors.darkError : StorefrontColors.lightError));
-        TextView stock = label(stockText, dense ? 10 : 11, statusColor, true);
-        stock.setPadding(dp(8), dp(3), dp(8), dp(3));
-        stock.setBackground(shape(background, border, 20));
-        LinearLayout.LayoutParams stockParams = new LinearLayout.LayoutParams(-2, -2);
-        stockParams.topMargin = dp(5);
-        tile.addView(stock, stockParams);
+        LinearLayout availability = row();
+        availability.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
+        View dot = new View(this);
+        dot.setBackground(shape(statusColor, statusColor, 3));
+        LinearLayout.LayoutParams dotParams = new LinearLayout.LayoutParams(dp(6), dp(6));
+        dotParams.setMarginEnd(dp(5));
+        availability.addView(dot, dotParams);
+        availability.addView(cardLine(stockText, dense ? 10 : 11, statusColor, false));
+        availability.setPadding(0, dp(5), 0, 0);
+        tile.addView(availability, new LinearLayout.LayoutParams(-1, -2));
         tile.setFocusable(true);
         String description = (product.brand.isEmpty() ? "" : product.brand + ", ")
                 + product.displayTitle(arabic) + ", " + price(product) + ", " + stockText;
+        if (!product.variantSummary.isBlank()) description += ", " + product.variantSummary;
         if (discounted) description += ", " + l("Was ", "السعر السابق ") + formatPrice(product.compare, product.currency);
         if (BuildConfig.DEBUG && product.available) description += ", catalog-product:" + product.handle;
         tile.setContentDescription(description);
@@ -1015,6 +1032,13 @@ public final class NativeStoreActivity extends ComponentActivity {
             startActivity(new Intent(this, AndroidProductActivity.class).putExtra("productHandle", product.handle));
         });
         pair.addView(tile, cardCell());
+    }
+
+    private TextView cardLine(String value, int size, int color, boolean bold) {
+        TextView line = label(value, size, color, bold);
+        line.setSingleLine();
+        line.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        return line;
     }
 
     private void refreshWishlistButtons(Set<String> handles) {
