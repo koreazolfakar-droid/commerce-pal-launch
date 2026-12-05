@@ -896,7 +896,10 @@ PYCODE
 fi
 
 if [[ ${SPACE_CALL_QA_HOME_SCROLL_CHROME:-0} == 1 && ${SPACE_CALL_QA_CATEGORY_RTL:-0} == 1 ]]; then
-  capture / ComposeStoreHomeActivity home-ar-dark-top 'اختر موقع التوصيل'
+  # The launcher resumes the foreground task after a plain am start.
+  # Use the actual Arabic Home tab from the scrolled Shop instead.
+  tap_owned_node "$output/card-wishlist-cleared-ui.xml" 'الرئيسية'
+  capture_native_destination ComposeStoreHomeActivity home-ar-dark-top 'اختر موقع التوصيل'
   chrome_check="$(dirname "${BASH_SOURCE[0]}")/check-home-scroll-chrome.py"
   python3 "$chrome_check" "$output/home-ar-dark-top-ui.xml" "$package" top ar
   capture_visible /home-ar-dark home-ar-dark-shelf 'home-brand-product:[a-z0-9-]+:[a-z0-9-]+' true
