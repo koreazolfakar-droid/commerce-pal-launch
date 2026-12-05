@@ -47,7 +47,7 @@ final class NativeCatalog {
             + "compare_at_price,stock_quantity,track_inventory,allow_backorder,best_seller,created_at,"
             + "brand:cms_brands!store_products_brand_id_fkey(name),"
             + "images:store_product_images(url,thumbnail_url,is_primary,sort_order),"
-            + "variants:store_product_variants(price,compare_at_price,is_active,stock_quantity,track_inventory,allow_backorder,sort_order,id)";
+            + "variants:store_product_variants(price,compare_at_price,is_active,stock_quantity,track_inventory,allow_backorder,sort_order,id,options)";
 
     static final class Page {
         final List<NativeProduct> items;
@@ -370,6 +370,21 @@ final class NativeCatalog {
                 || row.optBoolean("allow_backorder", false) || row.optInt("stock_quantity") > 0;
     }
 
+    static String variantSummary(JSONObject options) {
+        if (options == null) return "";
+        List<String> values = new ArrayList<>();
+        java.util.Iterator<String> keys = options.keys();
+        for (int i = 0; i < 12 && keys.hasNext() && values.size() < 4; i++) {
+            Object value = options.opt(keys.next());
+            if (!(value instanceof String || value instanceof Number || value instanceof Boolean)) continue;
+            String label = value.toString().trim();
+            if (!label.isEmpty() && !"Default Title".equalsIgnoreCase(label)) {
+                values.add(label.substring(0, Math.min(60, label.length())));
+            }
+        }
+        return String.join(" • ", values);
+    }
+
     static NativeProduct parse(JSONObject row) {
         String handle = text(row, "handle");
         String title = text(row, "title");
@@ -384,7 +399,8 @@ final class NativeCatalog {
             hasVariant = true;
             boolean available = salable(item);
             anyVariantAvailable |= available;
-            variants.add(new CatalogCardPrice.Variant(money(item, "price"), money(item, "compare_at_price"), available));
+            variants.add(new CatalogCardPrice.Variant(money(item, "price"), money(item, "compare_at_price"), available,
+                    variantSummary(item.optJSONObject("options"))));
         }
         List<String> photos = new ArrayList<>();
         JSONArray images = row.optJSONArray("images");
@@ -398,7 +414,7 @@ final class NativeCatalog {
         return new NativeProduct(handle, title, text(row, "title_ar"), text(row, "description"),
                 text(row, "description_ar"), text(row, "product_type"), text(row.optJSONObject("brand"), "name"),
                 text(row, "currency"), quote.price(), quote.compareAt(), text(row, "created_at"),
-                hasVariant ? anyVariantAvailable : salable(row), row.optBoolean("best_seller"), photos);
+                hasVariant ? anyVariantAvailable : salable(row), row.optBoolean("best_seller"), photos, quote.summary());
     }
 
     static boolean allowedPhoto(String raw) {

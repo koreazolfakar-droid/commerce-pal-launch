@@ -176,6 +176,8 @@ capture_visible() {
           adb shell input swipe "$x1" "$y1" "$x2" "$y2" 400
         fi
       # Other pages still use the fixed 1080 x 2340 A56 profile above.
+      elif [[ ${5:-down} == short-up ]]; then
+        adb shell input swipe 540 1570 540 1870 400
       elif [[ ${5:-down} == up ]]; then
         adb shell input swipe 540 870 540 1870 400
       elif [[ ${5:-down} == short ]]; then
@@ -340,7 +342,7 @@ capture_native_destination ComposeStoreHomeActivity home-after-sign-in 'Shop by 
 smoke_support_launcher home-after-sign-in home ComposeStoreHomeActivity 'Shop by Category|تسوّق حسب الفئة'
 capture_visible /home-brand-shelf home-brand-shelf 'home-brand-product:[a-z0-9-]+:[a-z0-9-]+' true
 if [[ ${SPACE_CALL_QA_HOME_QUICK_ADD:-0} == 1 ]]; then
-  capture_visible /home-brand-shelf home-quick-add 'text="(Add to cart|أضف إلى السلة)"' true short
+  capture_visible /home-brand-shelf home-quick-add 'content-desc="(Add .+ to cart|أضف .+ إلى السلة)"' true short
   python3 "$(dirname "${BASH_SOURCE[0]}")/check-home-quick-add.py" "$output/home-quick-add-ui.xml" "$package"
   if [[ ${SPACE_CALL_QA_HOME_QUICK_ADD_CART:-0} == 1 ]]; then
     # Both observed in the live New arrivals shelf. Only a fresh, signed-out
@@ -348,7 +350,25 @@ if [[ ${SPACE_CALL_QA_HOME_QUICK_ADD:-0} == 1 ]]; then
     single=apple-magsafe-battery-pack-for-iphone-magnetic-wireless-power-bank-white
     multiple=mlehubl-titan-armor-camera-lens-protector-iphone-18-pro-pro-max
     quick_target="$(dirname "${BASH_SOURCE[0]}")/home-quick-add-target.py"
-    tap_owned_node "$output/home-quick-add-ui.xml" 'Cart' 'السلة'
+    local_home_title='text="The latest additions to Space Call"'
+    capture_visible /home-new-arrivals home-new-arrivals-heading "$local_home_title" true short-up
+    grep -Fq 'text="View all"' "$output/home-new-arrivals-heading-ui.xml"
+    capture_visible /home-new-arrivals home-quick-add 'content-desc="Add Apple MagSafe Battery Pack[^"]* to cart"' true short
+    button=$(python3 "$quick_target" "$output/home-quick-add-ui.xml" "$package" "$single" preview)
+    IFS=$'	' read -r x y _ <<< "$button"
+    adb shell input tap "$x" "$y"
+    capture_visible /home-quick-preview home-quick-preview 'text="Full details"'
+    adb shell input keyevent KEYCODE_BACK
+    capture_native_destination ComposeStoreHomeActivity home-quick-preview-closed "home-product:$single"
+    button=$(python3 "$quick_target" "$output/home-quick-preview-closed-ui.xml" "$package" "$single" save)
+    IFS=$'	' read -r x y _ <<< "$button"
+    adb shell input tap "$x" "$y"
+    capture_visible /home-wishlist home-quick-wishlist-saved 'content-desc="Remove from wishlist: Apple MagSafe Battery Pack[^"]*"'
+    button=$(python3 "$quick_target" "$output/home-quick-wishlist-saved-ui.xml" "$package" "$single" remove)
+    IFS=$'	' read -r x y _ <<< "$button"
+    adb shell input tap "$x" "$y"
+    capture_visible /home-wishlist home-quick-wishlist-restored 'content-desc="Save to wishlist: Apple MagSafe Battery Pack[^"]*"'
+    tap_owned_node "$output/home-quick-wishlist-restored-ui.xml" 'Cart' 'السلة'
     capture_native_destination AndroidCartActivity home-quick-cart-before 'Your bag is empty'
     adb shell input keyevent KEYCODE_BACK
     capture_native_destination ComposeStoreHomeActivity home-quick-single "home-product:$single"

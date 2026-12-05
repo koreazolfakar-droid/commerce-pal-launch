@@ -15,6 +15,7 @@ final class NativeProduct {
 
     final String handle, title, arabicTitle, description, arabicDescription, type, brand, currency, created;
     final BigDecimal price, compare;
+    final String variantSummary;
     final boolean available, bestSeller;
     final List<String> photos;
     private final String searchText;
@@ -23,7 +24,16 @@ final class NativeProduct {
                   String arabicDescription, String type, String brand, String currency,
                   BigDecimal price, BigDecimal compare, String created, boolean available,
                   boolean bestSeller, List<String> photos) {
+        this(handle, title, arabicTitle, description, arabicDescription, type, brand, currency,
+                price, compare, created, available, bestSeller, photos, "");
+    }
+
+    NativeProduct(String handle, String title, String arabicTitle, String description,
+                  String arabicDescription, String type, String brand, String currency,
+                  BigDecimal price, BigDecimal compare, String created, boolean available,
+                  boolean bestSeller, List<String> photos, String variantSummary) {
         this.handle = handle;
+        this.variantSummary = variantSummary;
         this.title = title;
         this.arabicTitle = arabicTitle;
         this.description = description;

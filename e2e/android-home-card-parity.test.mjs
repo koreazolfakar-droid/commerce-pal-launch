@@ -21,3 +21,17 @@ test("homepage cards fit their rail responsively with two full-height title line
   assert.match(source, /discountPercent\(\)/);
   assert.doesNotMatch(source, /ShopPhoto\(product\.photos\.firstOrNull\(\), repository, Modifier\.fillMaxWidth\(\)\.height\(106\.dp\)\)/);
 });
+
+test("Home market cards mirror the site footer, separate image actions and same-variant copy", () => {
+  const source = native();
+  const market = source.slice(source.indexOf("private fun ProductRail("), source.indexOf("internal fun HomeProductCopy("));
+  assert.match(market, /ic_store_heart_filled/);
+  assert.match(market, /ic_store_eye/);
+  assert.match(market, /SOLD OUT/);
+  assert.match(market, /product\.variantSummary/);
+  assert.match(market, /color = colors\.onSurface, style = type\.bodyMedium/);
+  assert.match(market, /ic_store_plus/);
+  assert.match(market, /diameter = 38/);
+  assert.match(source, /The latest additions to Space Call/);
+  assert.match(source, /\/shop\?sort=newest/);
+});

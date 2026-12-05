@@ -13,6 +13,16 @@ import org.junit.Test;
 public class ShopPriceOrderTest {
     private BigDecimal amount(String n) { return n == null ? null : new BigDecimal(n); }
 
+    @Test public void cardSummaryComesFromTheSameAvailableVariantAsThePrice() {
+        CatalogCardPrice.Quote quote = CatalogCardPrice.pick(amount("25"), null, Arrays.asList(
+                new CatalogCardPrice.Variant(amount("8"), amount("15"), false, "Unavailable"),
+                new CatalogCardPrice.Variant(amount("12"), amount("20"), true, "White • 10,000"),
+                new CatalogCardPrice.Variant(amount("16"), amount("22"), true, "Black")));
+        assertEquals(amount("12"), quote.price());
+        assertEquals(amount("20"), quote.compareAt());
+        assertEquals("White • 10,000", quote.summary());
+    }
+
     private CatalogCardPrice.Variant variant(String n, String compare, boolean available) {
         return new CatalogCardPrice.Variant(amount(n), amount(compare), available);
     }
