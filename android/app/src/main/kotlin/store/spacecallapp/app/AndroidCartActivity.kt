@@ -153,11 +153,11 @@ private fun CartContent(lines: List<CartLine>, lookups: Map<String, CartLookup>?
     val colors = MaterialTheme.colorScheme
     Column(modifier.fillMaxSize()) {
         LazyColumn(Modifier.fillMaxWidth().weight(1f),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 16.dp),
+            contentPadding = PaddingValues(start = StorefrontLayout.gutter, end = StorefrontLayout.gutter, top = 20.dp, bottom = StorefrontLayout.gutter),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item {
                 Text(l("Shopping bag", "سلة التسوق"), Modifier.semantics { heading() },
-                    style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold)
+                    style = MaterialTheme.typography.headlineSmall)
             }
             if (lines.isEmpty()) item { EmptyCart(ar, shop) }
             if (lines.isNotEmpty()) item {
@@ -256,12 +256,9 @@ private fun CartContent(lines: List<CartLine>, lookups: Map<String, CartLookup>?
                             style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
                     }
                 }
-                Button(onClick = checkout, enabled = subtotal != null,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), shape = MaterialTheme.shapes.medium) {
-                    Text(l("Continue to checkout", "المتابعة لإتمام الطلب"), fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.width(8.dp))
-                    Icon(painterResource(R.drawable.ic_store_arrow), null, Modifier.size(16.dp))
-                }
+                StorefrontPrimaryAction(l("Continue to checkout", "المتابعة لإتمام الطلب"),
+                    onClick = checkout, enabled = subtotal != null, modifier = Modifier.fillMaxWidth(),
+                    icon = R.drawable.ic_store_arrow, trailingIcon = true)
             }
         }
     }
@@ -304,19 +301,14 @@ private fun EmptyCart(ar: Boolean, shop: () -> Unit) {
                 }
             }
             Spacer(Modifier.height(24.dp))
-            Text(l("Your bag is empty", "سلتك فارغة حالياً"), fontSize = 20.sp, lineHeight = 28.sp,
-                fontWeight = FontWeight.Bold)
+            Text(l("Your bag is empty", "سلتك فارغة حالياً"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(8.dp))
             Text(l("Explore the latest phones and accessories, then add your favourites here.",
                 "اكتشف أحدث الهواتف والإكسسوارات وأضف ما يناسبك إلى السلة."), textAlign = TextAlign.Center,
-                color = colors.onSurfaceVariant, fontSize = 14.sp, lineHeight = 24.sp)
+                color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
             Spacer(Modifier.height(28.dp))
-            Button(onClick = shop, modifier = Modifier.heightIn(min = 48.dp), shape = RoundedCornerShape(12.dp),
-                contentPadding = PaddingValues(horizontal = 28.dp)) {
-                Text(l("Start shopping", "ابدأ التسوّق"), fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.width(8.dp))
-                Icon(painterResource(R.drawable.ic_store_arrow), null, Modifier.size(16.dp))
-            }
+            StorefrontPrimaryAction(l("Start shopping", "ابدأ التسوّق"), onClick = shop,
+                icon = R.drawable.ic_store_arrow, trailingIcon = true)
         }
     }
 }
