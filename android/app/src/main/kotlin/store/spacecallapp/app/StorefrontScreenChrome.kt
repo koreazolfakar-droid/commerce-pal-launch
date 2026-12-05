@@ -59,6 +59,7 @@ internal class StorefrontScreenLinks(private val activity: ComponentActivity, pr
     fun wishlist() = start(AndroidWishlistActivity::class.java, existing = true)
     fun deals() = activity.startActivity(Intent(activity, NativeStoreActivity::class.java)
         .putExtra("nativeMode", "shop").putExtra("nativeAvailability", "on-sale"))
+    fun settings() = start(StoreSettingsActivity::class.java, existing = true)
     fun support() = info(InfoPage.Help)
     fun info(page: InfoPage) = activity.startActivity(
         Intent(activity, StoreInfoActivity::class.java).putExtra("infoPage", page.path),
@@ -105,6 +106,7 @@ internal fun StorefrontScreenChrome(
                 onSupport = links::support, menuOpen = menu, onMenu = { menu = it }, onLocation = links::location,
                 showSearch = showSearch, onHome = links::home,
                 onDirectory = links::directory, onChat = links::chat, onOrders = links::orders,
+                onSettings = links::settings,
                 categoryNav = if (showCategoryNav) {{
                     HeaderCategoryNav(ar, dark, activeCategoryId, onBrowse, links::category)
                 }} else null)

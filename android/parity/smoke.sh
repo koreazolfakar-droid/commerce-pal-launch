@@ -314,6 +314,22 @@ if [[ ${SPACE_CALL_QA_PERF_BASELINE:-0} == 1 ]]; then
   done
 fi
 capture / ComposeStoreHomeActivity home 'Shop by Category|تسوّق حسب الفئة'
+if [[ ${SPACE_CALL_QA_STORE_SETTINGS:-0} == 1 ]]; then
+  tap_owned_node "$output/home-ui.xml" 'Open menu'
+  capture_visible /home-settings-menu home-settings-menu 'text="Settings"'
+  tap_owned_node "$output/home-settings-menu-ui.xml" 'Settings'
+  capture_native_destination StoreSettingsActivity store-settings-top 'text="Settings"'
+  grep -Fq 'text="Preferences"' "$output/store-settings-top-ui.xml"
+  capture_visible /store-settings store-settings-support 'text="Shipping"' true
+  tap_owned_node "$output/store-settings-support-ui.xml" 'Shipping'
+  capture_native_destination StoreInfoActivity store-settings-shipping 'text="Shipping"'
+  adb shell input keyevent KEYCODE_BACK
+  capture_native_destination StoreSettingsActivity store-settings-back 'text="Settings"'
+  capture_visible /store-settings store-settings-company 'text="Terms"' true
+  grep -Fq 'text="Privacy"' "$output/store-settings-company-ui.xml"
+  adb shell input keyevent KEYCODE_BACK
+  capture_native_destination ComposeStoreHomeActivity home-settings-return 'text="Choose delivery location"'
+fi
 if [[ ${SPACE_CALL_QA_HOME_SCROLL_CHROME:-0} == 1 ]]; then
   python3 "$(dirname "${BASH_SOURCE[0]}")/check-home-scroll-chrome.py" "$output/home-ui.xml" "$package" top en
 fi
@@ -880,7 +896,10 @@ PYCODE
 fi
 
 if [[ ${SPACE_CALL_QA_HOME_SCROLL_CHROME:-0} == 1 && ${SPACE_CALL_QA_CATEGORY_RTL:-0} == 1 ]]; then
-  capture / ComposeStoreHomeActivity home-ar-dark-top 'اختر موقع التوصيل'
+  # The launcher resumes the foreground task after a plain am start.
+  # Use the actual Arabic Home tab from the scrolled Shop instead.
+  tap_owned_node "$output/card-wishlist-cleared-ui.xml" 'الرئيسية'
+  capture_native_destination ComposeStoreHomeActivity home-ar-dark-top 'اختر موقع التوصيل'
   chrome_check="$(dirname "${BASH_SOURCE[0]}")/check-home-scroll-chrome.py"
   python3 "$chrome_check" "$output/home-ar-dark-top-ui.xml" "$package" top ar
   capture_visible /home-ar-dark home-ar-dark-shelf 'home-brand-product:[a-z0-9-]+:[a-z0-9-]+' true
@@ -892,6 +911,15 @@ if [[ ${SPACE_CALL_QA_HOME_SCROLL_CHROME:-0} == 1 && ${SPACE_CALL_QA_CATEGORY_RT
   tap_owned_node "$output/home-ar-shelf-search-closed-ui.xml" 'الرئيسية'
   capture_native_destination ComposeStoreHomeActivity home-ar-dark-restored 'text="اختر موقع التوصيل"'
   python3 "$chrome_check" "$output/home-ar-dark-restored-ui.xml" "$package" top ar
+  if [[ ${SPACE_CALL_QA_STORE_SETTINGS:-0} == 1 ]]; then
+    tap_owned_node "$output/home-ar-dark-restored-ui.xml" 'افتح القائمة'
+    capture_visible /home-settings-ar home-settings-menu-ar 'text="الإعدادات"'
+    tap_owned_node "$output/home-settings-menu-ar-ui.xml" 'الإعدادات'
+    capture_native_destination StoreSettingsActivity store-settings-ar-dark 'text="الإعدادات"'
+    grep -Fq 'text="التفضيلات"' "$output/store-settings-ar-dark-ui.xml"
+    grep -Fq 'text="داكن"' "$output/store-settings-ar-dark-ui.xml"
+    adb shell input keyevent KEYCODE_BACK
+  fi
 fi
 
 read_device logcat -b crash -d > "$output/crash.log"

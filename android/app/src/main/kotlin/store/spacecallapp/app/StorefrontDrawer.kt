@@ -36,7 +36,7 @@ internal fun StorefrontDrawer(brand: String, ar: Boolean, dark: Boolean, onDismi
     onWishlist: () -> Unit, onBrowse: () -> Unit, onDeals: () -> Unit, onSupport: () -> Unit,
     onTheme: () -> Unit, onLocale: () -> Unit, onChat: (() -> Unit)?,
     onDirectory: (Directory) -> Unit, categories: List<DrawerLink>, brands: List<DrawerLink>,
-    onRefresh: (() -> Unit)? = null) {
+    onRefresh: (() -> Unit)? = null, onSettings: (() -> Unit)? = null) {
     fun l(en: String, arabic: String) = if (ar) arabic else en
     fun go(action: () -> Unit) { onDismiss(); action() }
     val colors = MaterialTheme.colorScheme
@@ -117,6 +117,18 @@ internal fun StorefrontDrawer(brand: String, ar: Boolean, dark: Boolean, onDismi
                         }
                     }
                     DrawerPreferences(ar, dark, onTheme = { go(onTheme) }, onLocale = { go(onLocale) })
+                    onSettings?.let {
+                        Surface(onClick = { go(it) }, color = colors.surfaceVariant,
+                            shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()
+                                .padding(start = 12.dp, end = 12.dp, bottom = 10.dp)) {
+                            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Icon(painterResource(R.drawable.ic_store_settings), null, Modifier.size(19.dp), tint = colors.primary)
+                                Text(l("Settings", "الإعدادات"), Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+                                Icon(painterResource(R.drawable.ic_store_chevron), null, Modifier.size(15.dp))
+                            }
+                        }
+                    }
                 }
             }
         }

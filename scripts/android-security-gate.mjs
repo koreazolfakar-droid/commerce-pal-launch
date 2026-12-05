@@ -196,6 +196,7 @@ requireText(
   'android:exported="false"\n            android:grantUriPermissions="true"',
   "FileProvider must remain non-exported.",
 );
+requireText(manifest, 'android:name=".StoreSettingsActivity"\n            android:exported="false"', "The in-app settings screen must remain non-exported.");
 requireText(manifest, 'android:name=".NativeStoreActivity"\n            android:exported="false"', "The native storefront must remain non-exported.");
 requireText(manifest, 'android:name=".ComposeStoreHomeActivity"\n            android:exported="false"', "Compose Home must remain non-exported.");
 requireText(manifest, 'android:name=".AndroidProductActivity"\n            android:exported="false"', "Native product details must remain non-exported.");
@@ -283,7 +284,7 @@ forbidText(gradle, "manifestPlaceholders", "App Link verification must not rely 
 requireText(gradle, "compileSdk 36", "compileSdk must remain 36.");
 requireText(gradle, "targetSdk 36", "targetSdk must remain 36.");
 requireText(gradle, "minSdk 24", "minSdk must remain 24.");
-requireText(gradle, 'versionName "1.1.56"', "Expected Android versionName 1.1.56.");
+requireText(gradle, 'versionName "1.1.57"', "Expected Android versionName 1.1.57.");
 requireText(
   gradle,
   'com.google.androidbrowserhelper:androidbrowserhelper:2.7.3',
