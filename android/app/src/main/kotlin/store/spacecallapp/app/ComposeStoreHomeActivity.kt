@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -238,22 +239,6 @@ internal fun StorefrontHome(state: HomeUiState, repository: HomeRepository, arab
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
-        topBar = {
-            StoreHeader(brand = chrome.storeName, arabic = arabic, dark = dark, onTheme = onTheme,
-                onAccount = openAccount, onSearch = { searchOpen = true },
-                onLocale = onLocale, onBrowse = { onBrowse("shop", "", "") },
-                onWishlist = { onWeb("/wishlist") }, onDeals = { onWeb("/shop?availability=on-sale") },
-                onSupport = { onWeb("/help") }, menuOpen = menu, onMenu = { menu = it },
-                onLocation = openLocation, onHome = { scope.launch { scroll.scrollToItem(0) } },
-                onDirectory = openDirectory, onOrders = openOrders, drawerRefresh = onRefresh,
-                drawerCategories = chrome.categories.orEmpty().take(5).map { item ->
-                    DrawerLink(item.title(arabic), R.drawable.ic_store_bag) { category(item) }
-                }, drawerBrands = chrome.brands.take(5).map { item ->
-                    DrawerLink(item.title(arabic), R.drawable.ic_store_warranty) {
-                        onBrowse("cmsBrand", item.id, item.title(arabic))
-                    }
-                }, onChat = openChat)
-        },
         snackbarHost = { SnackbarHost(snackbars) },
         floatingActionButton = { SupportChatLauncher(ar = arabic, open = openChat) },
         bottomBar = {
@@ -262,9 +247,28 @@ internal fun StorefrontHome(state: HomeUiState, repository: HomeRepository, arab
         }
     ) { padding ->
         PullToRefreshBox(isRefreshing = state.refreshing, onRefresh = onRefresh,
-            modifier = Modifier.padding(padding).fillMaxSize()) {
-            LazyColumn(state = scroll, contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 24.dp),
+            modifier = Modifier.padding(padding).statusBarsPadding().fillMaxSize()) {
+            LazyColumn(state = scroll, contentPadding = PaddingValues(start = 14.dp, end = 14.dp, bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(28.dp)) {
+                item(key = "home-header-and-search") {
+                    Column {
+                        StoreHeader(brand = chrome.storeName, arabic = arabic, dark = dark, onTheme = onTheme,
+                            onAccount = openAccount, onSearch = { searchOpen = true },
+                            onLocale = onLocale, onBrowse = { onBrowse("shop", "", "") },
+                            onWishlist = { onWeb("/wishlist") }, onDeals = { onWeb("/shop?availability=on-sale") },
+                            onSupport = { onWeb("/help") }, menuOpen = menu, onMenu = { menu = it },
+                            onLocation = openLocation, onHome = { scope.launch { scroll.scrollToItem(0) } },
+                            showSearch = false, inHomeFeed = true, onDirectory = openDirectory, onOrders = openOrders, drawerRefresh = onRefresh,
+                            drawerCategories = chrome.categories.orEmpty().take(5).map { item ->
+                                DrawerLink(item.title(arabic), R.drawable.ic_store_bag) { category(item) }
+                            }, drawerBrands = chrome.brands.take(5).map { item ->
+                                DrawerLink(item.title(arabic), R.drawable.ic_store_warranty) {
+                                    onBrowse("cmsBrand", item.id, item.title(arabic))
+                                }
+                            }, onChat = openChat)
+                        StoreSearchRows(arabic, onLocation = openLocation, onSearch = { searchOpen = true }, inHomeFeed = true)
+                    }
+                }
                 for (key in chrome.orderedSections()) {
                     when (key) {
                         "hero" -> item(key = "hero") {
