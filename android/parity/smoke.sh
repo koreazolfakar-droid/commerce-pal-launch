@@ -342,6 +342,73 @@ capture_visible /home-brand-shelf home-brand-shelf 'home-brand-product:[a-z0-9-]
 if [[ ${SPACE_CALL_QA_HOME_QUICK_ADD:-0} == 1 ]]; then
   capture_visible /home-brand-shelf home-quick-add 'text="(Add to cart|أضف إلى السلة)"' true short
   python3 "$(dirname "${BASH_SOURCE[0]}")/check-home-quick-add.py" "$output/home-quick-add-ui.xml" "$package"
+  if [[ ${SPACE_CALL_QA_HOME_QUICK_ADD_CART:-0} == 1 ]]; then
+    # Both observed in the live New arrivals shelf. Only a fresh, signed-out
+    # emulator is used; the single item is removed before the main cart checks.
+    single=apple-magsafe-battery-pack-for-iphone-magnetic-wireless-power-bank-white
+    multiple=mlehubl-titan-armor-camera-lens-protector-iphone-18-pro-pro-max
+    quick_target="$(dirname "${BASH_SOURCE[0]}")/home-quick-add-target.py"
+    tap_owned_node "$output/home-quick-add-ui.xml" 'Cart' 'السلة'
+    capture_native_destination AndroidCartActivity home-quick-cart-before 'Your bag is empty'
+    adb shell input keyevent KEYCODE_BACK
+    capture_native_destination ComposeStoreHomeActivity home-quick-single "home-product:$single"
+    selection=$(python3 "$quick_target" "$output/home-quick-single-ui.xml" "$package" "$single")
+    IFS=$'	' read -r x y title <<< "$selection"
+    adb shell input tap "$x" "$y"
+    # Use the durable number on the cart tab, not the short-lived snackbar.
+    cart_badge_ready=false
+    for _ in {1..5}; do
+      capture_visible /home-quick-single home-quick-cart-badge 'text="Cart"'
+      if python3 - "$output/home-quick-cart-badge-ui.xml" "$package" <<'PYCODE'
+import sys, xml.etree.ElementTree as ET
+path, owner = sys.argv[1:]
+for node in ET.parse(path).iter("node"):
+    if node.get("package") != owner or node.get("clickable") != "true":
+        continue
+    text = {n.get("text") for n in node.iter("node") if n.get("package") == owner}
+    if {"Cart", "1"} <= text:
+        sys.exit(0)
+sys.exit(1)
+PYCODE
+      then cart_badge_ready=true; break; fi
+    done
+    [[ "$cart_badge_ready" == true ]] || { echo "Home quick-add never produced a cart count of one." >&2; exit 1; }
+    tap_owned_node "$output/home-quick-cart-badge-ui.xml" 'Cart'
+    capture_native_destination AndroidCartActivity home-quick-cart-after 'text="Remove"'
+    python3 - "$output/home-quick-cart-after-ui.xml" "$package" "$title" <<'PYCODE'
+import sys, xml.etree.ElementTree as ET
+path, owner, title = sys.argv[1:]
+nodes = [n for n in ET.parse(path).iter("node") if n.get("package") == owner]
+if [n.get("text") for n in nodes].count("Remove") != 1 or not any(n.get("text") == title for n in nodes):
+    sys.exit("Expected precisely the Home item in the local cart")
+parents = {c: n for n in nodes for c in n}
+decrease = [n for n in nodes if n.get("content-desc") == "Decrease quantity"]
+if len(decrease) != 1:
+    sys.exit("Expected one cart quantity control")
+button = decrease[0]
+while button in parents and button.get("clickable") != "true":
+    button = parents[button]
+stepper = parents.get(button)
+if (button.get("enabled") != "false" or stepper is None or
+        not any(n.get("text") == "1" and n.get("package") == owner for n in stepper)):
+    sys.exit("Expected quantity one with Decrease disabled")
+PYCODE
+    tap_owned_node "$output/home-quick-cart-after-ui.xml" 'Remove'
+    capture_native_destination AndroidCartActivity home-quick-cart-removed 'Your bag is empty'
+    adb shell input keyevent KEYCODE_BACK
+    capture_native_destination ComposeStoreHomeActivity home-quick-variant "home-product:$multiple"
+    selection=$(python3 "$quick_target" "$output/home-quick-variant-ui.xml" "$package" "$multiple")
+    IFS=$'	' read -r x y _ <<< "$selection"
+    adb shell input tap "$x" "$y"
+    capture_native_destination AndroidProductActivity home-quick-variant-detail "product-detail:$multiple"
+    adb shell input keyevent KEYCODE_BACK
+    capture_native_destination ComposeStoreHomeActivity home-quick-variant-return 'text="Cart"'
+    tap_owned_node "$output/home-quick-variant-return-ui.xml" 'Cart'
+    capture_native_destination AndroidCartActivity home-quick-variant-no-add 'Your bag is empty'
+    adb shell input keyevent KEYCODE_BACK
+    capture_native_destination ComposeStoreHomeActivity home-quick-finished 'text="Cart"'
+    echo "Home quick-add added one matching item; multi-variant Home button opened native details without adding."
+  fi
 fi
 smoke_guest_chat
 capture /shop NativeStoreActivity shop 'catalog-product:[a-z0-9][a-z0-9-]*'
