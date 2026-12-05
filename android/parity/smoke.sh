@@ -839,6 +839,18 @@ if [[ ${SPACE_CALL_QA_FILLED_CHECKOUT:-0} == 1 ]]; then
   fi
   python3 "$(dirname "${BASH_SOURCE[0]}")/check-filled-checkout.py" "$package" \
     "$output/checkout-filled-top-ui.xml" "$output/checkout-filled-delivery-ui.xml"
+  if [[ ${SPACE_CALL_QA_CHECKOUT_TOTAL_SCALE:-0} == 1 ]]; then
+    system_font=$(adb shell settings get system font_scale | tr -d '\r')
+    adb shell settings put system font_scale 1.3
+    capture_native_destination AndroidCartActivity checkout-filled-large-font 'text="(Total to pay|المبلغ المطلوب)"'
+    python3 "$(dirname "${BASH_SOURCE[0]}")/check-filled-checkout.py" "$package" "$output/checkout-filled-large-font-ui.xml"
+    if [[ -z "$system_font" || "$system_font" == null ]]; then
+      adb shell settings delete system font_scale
+    else
+      adb shell settings put system font_scale "$system_font"
+    fi
+    capture_native_destination AndroidCartActivity checkout-filled-normal-font 'text="(Total to pay|المبلغ المطلوب)"'
+  fi
 fi
 capture /my-orders AndroidOrdersActivity orders
 capture /wishlist AndroidWishlistActivity wishlist 'Your wishlist is empty|قائمتك المفضلة فارغة'

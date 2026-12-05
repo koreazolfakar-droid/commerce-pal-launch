@@ -2,17 +2,21 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
-test("native sticky checkout rail follows the mobile breakpoint and preserves verified totals", () => {
-  const web = readFileSync("src/components/CheckoutDetailsForm.tsx", "utf8");
-  const kotlin = readFileSync("android/app/src/main/kotlin/store/spacecallapp/app/CheckoutScreen.kt", "utf8");
-  const rail = kotlin.split("// Keep the mobile checkout action")[1].split("private fun checkoutFailure")[0];
-  assert.match(web, /min-\[390px\]:min-h-14/);
-  assert.match(web, /min-\[390px\]:inline-flex/);
-  assert.match(rail, /maxWidth >= 390\.dp/);
-  assert.match(rail, /if \(roomy\) 56\.dp else 52\.dp/);
-  assert.match(rail, /if \(roomy && actionTotal != null\)/);
-  assert.match(rail, /if \(!roomy && actionTotal != null\)[\s\S]*?stateDescription/);
+const kotlin = readFileSync("android/app/src/main/kotlin/store/spacecallapp/app/CheckoutScreen.kt", "utf8");
+
+test("native checkout keeps a labelled verified total outside the accessible confirmation button", () => {
+  const rail = kotlin.split("// Keep the mobile checkout action")[1].split("private fun CheckoutSection")[0];
   assert.match(rail, /summary\?\.takeUnless \{ waitingForRetry \}/);
+  assert.match(rail, /StorefrontActionPanel \{[\s\S]*CheckoutTotalRow\(l\("Total to pay", "المبلغ المطلوب"\), actionTotal, total = true\)[\s\S]*Button\(onClick/);
+  assert.doesNotMatch(rail.split("Button(onClick")[1], /actionTotal/);
   assert.match(rail, /summary != null && items.size == lines.size && canPay/);
   assert.match(rail, /if \(account == null\) \{\s+signIn\(\)/);
+});
+
+test("checkout field labels and required marks align and preserve localized accessible names", () => {
+  const field = kotlin.split("private fun CheckoutField(")[1].split("private fun CheckoutPaymentOption(")[0];
+  assert.match(field, /Text\(buildAnnotatedString[\s\S]*append\(label.removeSuffix\(" \*"\)\)/);
+  assert.match(field, /contentDescription = label/);
+  assert.match(field, /KeyboardType.Phone\) TextDirection.Ltr/);
+  assert.doesNotMatch(field, /icon\?\.let/);
 });

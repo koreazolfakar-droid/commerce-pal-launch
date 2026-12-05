@@ -6,6 +6,7 @@ import xml.etree.ElementTree as ET
 GUEST = {"Sign in to confirm order", "سجّل الدخول لتأكيد الطلب"}
 SIGNED_IN = {"Confirm order", "تأكيد الطلب"}
 EMPTY = {"There is nothing to check out", "لا توجد منتجات لإتمام الطلب"}
+TOTAL = {"Total to pay", "المبلغ المطلوب"}
 DELIVERY = {"Delivery fee", "رسوم التوصيل"}
 CURRENCY = re.compile(r"(?:\$|USD|US\$|د\.\s*أ)")
 
@@ -30,6 +31,13 @@ def scroll_coordinates(filename, package):
     return x, top + height * 4 // 5, x, top + height // 5
 
 
+def bounds(node):
+    match = re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", node.get("bounds", ""))
+    if not match:
+        raise ValueError("Checkout element has no screen bounds")
+    return tuple(map(int, match.groups()))
+
+
 def inspect(filename, package, require_delivery=False):
     root = ET.parse(filename).getroot()
     owned = [node for node in root.iter("node") if node.get("package") == package]
@@ -47,13 +55,24 @@ def inspect(filename, package, require_delivery=False):
             action = parents.get(action)
         if action is None or action.get("enabled") != "true":
             continue
-        for descendant in action.iter("node"):
-            if descendant.get("package") != package:
+        _, top, _, _ = bounds(action)
+        labels = [label for label in owned if label.get("text") in TOTAL]
+        if len(labels) != 1:
+            raise ValueError("Expected one labelled total above the native action")
+        left, y, right, bottom = bounds(labels[0])
+        if bottom > top:
+            raise ValueError("Checkout total label is not above the action")
+        amounts = []
+        for candidate in owned:
+            amount = candidate.get("text") or ""
+            if not CURRENCY.search(amount) or not any(c.isdecimal() for c in amount):
                 continue
-            amount = descendant.get("text", "")
-            if CURRENCY.search(amount) and any(c.isdecimal() for c in amount):
-                return amount
-    raise ValueError("Enabled native guest action did not show a verified USD total")
+            l, t, r, b = bounds(candidate)
+            if t < bottom and b > y and b <= top and (r <= left or l >= right):
+                amounts.append(amount)
+        if len(amounts) == 1:
+            return amounts[0]
+    raise ValueError("Enabled guest checkout did not show a labelled, separate total")
 
 
 if __name__ == "__main__":
