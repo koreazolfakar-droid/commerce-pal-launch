@@ -993,8 +993,9 @@ if [[ ${SPACE_CALL_QA_LISTING_CARD:-0} == 1 ]]; then
   if grep -Eq 'content-desc="([23]-column view|عرض عمودين|عرض 3 أعمدة)"' "$output/shop-narrow-controls-ui.xml"; then
     echo "Grid choice is still visible on the compact large-font layout." >&2; exit 1
   fi
-  capture_visible /shop shop-narrow-large-font 'catalog-product:[a-z0-9][a-z0-9-]*' true
+  capture_visible /shop shop-narrow-large-font 'text="(In stock|متوفر)"' true short
   verify_grid_columns "$output/shop-narrow-large-font-ui.xml" 1
+  python3 android/parity/check-listing-card.py "$output/shop-narrow-large-font-ui.xml" "$package"
   adb shell settings put system font_scale 1
   adb shell wm size 1080x2340
 fi
