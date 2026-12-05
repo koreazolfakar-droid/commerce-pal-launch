@@ -13,10 +13,19 @@ test('Shop preserves its catalogue when switching density and keeps readable car
   const handler = shop.split('private void selectShopColumns')[1].split('private void loadShopCategories')[0];
   assert.match(handler, /showResults\(\)/);
   assert.doesNotMatch(handler, /fetchPage|resetFeed/);
-  assert.match(shop, /int columns = SHOP.equals\(screen\) && canShowDenseGrid\(\) \? shopColumns.columns : 2/);
+  assert.match(shop, /\(SHOP\.equals\(screen\) \? shopColumns : ShopColumnMode\.Grid\)\s*\.columnsFor\(config\.screenWidthDp, config\.fontScale\)/);
   assert.match(shop, /i \+= columns/);
-  assert.match(shop, /config.screenWidthDp >= 360 && config.fontScale <= 1.15f/);
-  assert.match(shop, /threeColumnButton.setVisibility\(dense \? View.VISIBLE : View.GONE\)/);
+  assert.match(java('ShopColumnMode'), /screenWidthDp >= 360 && fontScale <= 1\.15f/);
+  assert.match(shop, /chooser.setVisibility\(canShowDenseGrid\(\) \? View.VISIBLE : View.GONE\)/);
+});
+
+test('native search and catalog use scalable shared typography and leave the main price free to wrap', () => {
+  const shop = java('NativeStoreActivity');
+  assert.match(shop, /body\.setPadding\(dp\(StorefrontLayout\.GUTTER_DP\)/);
+  assert.match(shop, /search\.setTextSize\(StorefrontTypography\.BODY_SP\)/);
+  assert.match(shop, /search\.setMinHeight\(dp\(StorefrontLayout\.MIN_TOUCH_DP\)\)/);
+  assert.match(shop, /TextView currentPrice = label\(price\(product\),[^;]+StorefrontTypography\.PRICE_SP/);
+  assert.match(shop, /TextView name = label\(product\.displayTitle\(arabic\),[^;]+StorefrontTypography\.CARD_TITLE_SP/);
 });
 
 test('square catalog image preserves AppCompat support for native drawable tinting', () => {

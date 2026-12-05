@@ -297,7 +297,7 @@ public final class NativeStoreActivity extends ComponentActivity {
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(false);
         body = column();
-        body.setPadding(dp(16), dp(12), dp(16), dp(20));
+        body.setPadding(dp(StorefrontLayout.GUTTER_DP), dp(12), dp(StorefrontLayout.GUTTER_DP), dp(20));
         scroll.addView(body);
         root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
 
@@ -308,14 +308,14 @@ public final class NativeStoreActivity extends ComponentActivity {
                 boolean allProducts = !scopedCatalog() && category.isEmpty();
                 TextView heading = label(cmsCategoryName.isEmpty()
                         ? (allProducts ? l("Shop all products", "تصفّح كل المنتجات") : l("Shop", "المتجر"))
-                        : cmsCategoryName, 28, text, true);
+                        : cmsCategoryName, StorefrontTypography.SCREEN_TITLE_SP, text, true);
                 if (android.os.Build.VERSION.SDK_INT >= 28) heading.setAccessibilityHeading(true);
                 body.addView(heading);
                 if (allProducts) {
                     TextView subtitle = label(l(
                             "Browse Space Call phones, tablets, audio, wearables and accessories available for shoppers in Lebanon.",
                             "تصفّح الهواتف والأجهزة اللوحية والسماعات والساعات والإكسسوارات المتوفّرة في Space Call في لبنان."),
-                            14, muted, false);
+                            StorefrontTypography.BODY_SP, muted, false);
                     subtitle.setPadding(0, dp(4), 0, dp(12));
                     body.addView(subtitle);
                     shopCategoryRail = column();
@@ -407,17 +407,12 @@ public final class NativeStoreActivity extends ComponentActivity {
                         reloadShopSelection();
                     });
                 });
-        filter.setMinHeight(dp(48));
-        filter.setTextSize(12);
         LinearLayout.LayoutParams filterSize = new LinearLayout.LayoutParams(-2, -2);
-        filterSize.setMarginEnd(dp(8));
+        filterSize.setMarginEnd(dp(StorefrontLayout.INLINE_GAP_DP));
         controls.addView(filter, filterSize);
         Button sort = button(sortTitle(sortMode) + "  ▾", false, () -> {});
         sort.setContentDescription(l("Sort: ", "ترتيب: ") + sortTitle(sortMode));
-        sort.setSingleLine(true);
-        sort.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        sort.setMinHeight(dp(48));
-        sort.setTextSize(12);
+        sort.setSingleLine(false);
         sort.setOnClickListener(anchor -> ShopSortControl.show(anchor, sortMode, this::sortTitle, chosen -> {
             if (chosen == sortMode) return;
             sortMode = chosen;
@@ -434,10 +429,12 @@ public final class NativeStoreActivity extends ComponentActivity {
                 l("3-column view", "عرض 3 أعمدة"));
         twoColumnButton = columnButton(ShopColumnMode.Grid, R.drawable.ic_shop_two_columns,
                 l("2-column view", "عرض عمودين"));
-        chooser.addView(threeColumnButton, new LinearLayout.LayoutParams(dp(46), dp(48)));
-        chooser.addView(twoColumnButton, new LinearLayout.LayoutParams(dp(46), dp(48)));
+        int touchSize = dp(StorefrontLayout.MIN_TOUCH_DP);
+        chooser.addView(threeColumnButton, new LinearLayout.LayoutParams(touchSize, touchSize));
+        chooser.addView(twoColumnButton, new LinearLayout.LayoutParams(touchSize, touchSize));
+        chooser.setVisibility(canShowDenseGrid() ? View.VISIBLE : View.GONE);
         LinearLayout.LayoutParams chooserSize = new LinearLayout.LayoutParams(-2, -2);
-        chooserSize.setMarginStart(dp(7));
+        chooserSize.setMarginStart(dp(StorefrontLayout.INLINE_GAP_DP));
         controls.addView(chooser, chooserSize);
         updateShopColumnControls();
         body.addView(controls);
@@ -516,7 +513,7 @@ public final class NativeStoreActivity extends ComponentActivity {
 
     private boolean canShowDenseGrid() {
         Configuration config = getResources().getConfiguration();
-        return config.screenWidthDp >= 360 && config.fontScale <= 1.15f;
+        return ShopColumnMode.supportsDenseGrid(config.screenWidthDp, config.fontScale);
     }
 
     private void selectShopColumns(ShopColumnMode mode) {
@@ -529,7 +526,6 @@ public final class NativeStoreActivity extends ComponentActivity {
 
     private void updateShopColumnControls() {
         boolean dense = canShowDenseGrid();
-        threeColumnButton.setVisibility(dense ? View.VISIBLE : View.GONE);
         updateShopColumnButton(twoColumnButton, !dense || shopColumns == ShopColumnMode.Grid);
         updateShopColumnButton(threeColumnButton, dense && shopColumns == ShopColumnMode.Dense);
     }
@@ -633,8 +629,8 @@ public final class NativeStoreActivity extends ComponentActivity {
 
     private Button categoryChip(String label, boolean selected, boolean all, Runnable click) {
         Button chip = button(label, selected && all, click);
-        chip.setMinHeight(dp(44));
-        chip.setTextSize(12);
+        chip.setMinHeight(dp(StorefrontLayout.MIN_TOUCH_DP));
+        chip.setTextSize(StorefrontTypography.DETAIL_SP);
         chip.setTypeface(catalogueFont, Typeface.BOLD);
         chip.setSingleLine(true);
         chip.setSelected(selected);
@@ -665,17 +661,20 @@ public final class NativeStoreActivity extends ComponentActivity {
         search.setMaxLines(1);
         search.setTextColor(text);
         search.setHintTextColor(muted);
-        search.setTextSize(16);
+        search.setTextSize(StorefrontTypography.BODY_SP);
         search.setTypeface(catalogueFont);
         search.setInputType(InputType.TYPE_CLASS_TEXT);
         search.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
         search.setHint(l("Search products and brands", "ابحث عن المنتجات والماركات"));
-        search.setPadding(dp(14), 0, dp(14), 0);
+        search.setPadding(dp(StorefrontLayout.GUTTER_DP), dp(StorefrontLayout.INLINE_GAP_DP),
+                dp(StorefrontLayout.GUTTER_DP), dp(StorefrontLayout.INLINE_GAP_DP));
         search.setBackground(shape(surface, border, 14));
         search.setText(query);
         search.setSelection(query.length());
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, dp(52));
-        params.setMargins(dp(16), dp(10), dp(16), 0);
+        search.setMinHeight(dp(StorefrontLayout.MIN_TOUCH_DP));
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
+        params.setMargins(dp(StorefrontLayout.GUTTER_DP), dp(StorefrontLayout.INLINE_GAP_DP),
+                dp(StorefrontLayout.GUTTER_DP), 0);
         root.addView(search, params);
         search.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
@@ -939,7 +938,9 @@ public final class NativeStoreActivity extends ComponentActivity {
     }
 
     private void cards(LinearLayout into, List<NativeProduct> list) {
-        int columns = SHOP.equals(screen) && canShowDenseGrid() ? shopColumns.columns : 2;
+        Configuration config = getResources().getConfiguration();
+        int columns = (SHOP.equals(screen) ? shopColumns : ShopColumnMode.Grid)
+                .columnsFor(config.screenWidthDp, config.fontScale);
         Set<String> saved = SHOP.equals(screen) || SEARCH.equals(screen) ? wishlist.handles() : Collections.emptySet();
         for (int i = 0; i < list.size(); i += columns) {
             LinearLayout pair = row();
@@ -970,7 +971,8 @@ public final class NativeStoreActivity extends ComponentActivity {
             save.setPadding(dp(12), dp(12), dp(12), dp(12));
             save.setBackground(shape(background, border, 24));
             save.setFocusable(true);
-            FrameLayout.LayoutParams position = new FrameLayout.LayoutParams(dp(48), dp(48), Gravity.TOP | Gravity.END);
+            int touchSize = dp(StorefrontLayout.MIN_TOUCH_DP);
+            FrameLayout.LayoutParams position = new FrameLayout.LayoutParams(touchSize, touchSize, Gravity.TOP | Gravity.END);
             position.topMargin = dp(4);
             position.setMarginEnd(dp(4));
             stage.addView(save, position);
@@ -982,34 +984,36 @@ public final class NativeStoreActivity extends ComponentActivity {
             wishlistButtons.put(save, product);
             tile.addView(stage, new LinearLayout.LayoutParams(-1, -2));
         } else tile.addView(artwork);
-        TextView brand = cardLine(product.brand, dense ? 10 : 11, muted, false);
+        TextView brand = cardLine(product.brand, StorefrontTypography.DETAIL_SP, muted, false);
         brand.setPadding(0, dp(6), 0, 0);
         if (product.brand.isEmpty()) brand.setVisibility(View.INVISIBLE);
         tile.addView(brand);
 
         LinearLayout prices = column();
-        TextView currentPrice = cardLine(price(product), dense ? 13 : 14,
+        TextView currentPrice = label(price(product), dense ? StorefrontTypography.CARD_TITLE_SP : StorefrontTypography.PRICE_SP,
                 product.price == null ? muted : text, true);
         currentPrice.setTextDirection(View.TEXT_DIRECTION_LTR);
         prices.addView(currentPrice, new LinearLayout.LayoutParams(-1, -2));
         boolean discounted = product.discountPercent() != null;
         if (discounted) {
-            TextView compare = cardLine(formatPrice(product.compare, product.currency),
-                    dense ? 9 : 10, muted, false);
+            TextView compare = label(formatPrice(product.compare, product.currency),
+                    StorefrontTypography.DETAIL_SP, muted, false);
             compare.setTextDirection(View.TEXT_DIRECTION_LTR);
             compare.setPaintFlags(compare.getPaintFlags() | Paint.STRIKE_THRU_TEXT_FLAG);
             prices.addView(compare, new LinearLayout.LayoutParams(-1, -2));
         }
         tile.addView(prices, new LinearLayout.LayoutParams(-1, -2));
 
-        TextView name = label(product.displayTitle(arabic), dense ? 11 : 12, text, false);
+        TextView name = label(product.displayTitle(arabic), StorefrontTypography.CARD_TITLE_SP, text, false);
         name.setMinLines(2);
         name.setMaxLines(dense ? 2 : 3);
         name.setIncludeFontPadding(true);
         name.setPadding(0, dp(4), 0, 0);
         name.setEllipsize(android.text.TextUtils.TruncateAt.END);
         tile.addView(name, new LinearLayout.LayoutParams(-1, -2));
-        TextView summary = cardLine(product.variantSummary, dense ? 9 : 10, muted, false);
+        TextView summary = label(product.variantSummary, StorefrontTypography.DETAIL_SP, muted, false);
+        summary.setMaxLines(2);
+        summary.setEllipsize(android.text.TextUtils.TruncateAt.END);
         if (product.variantSummary.isBlank()) summary.setVisibility(View.INVISIBLE);
         tile.addView(summary, new LinearLayout.LayoutParams(-1, -2));
 
@@ -1024,7 +1028,8 @@ public final class NativeStoreActivity extends ComponentActivity {
         LinearLayout.LayoutParams dotParams = new LinearLayout.LayoutParams(dp(6), dp(6));
         dotParams.setMarginEnd(dp(5));
         availability.addView(dot, dotParams);
-        availability.addView(cardLine(stockText, dense ? 10 : 11, statusColor, false));
+        availability.addView(label(stockText, StorefrontTypography.DETAIL_SP, statusColor, false),
+                new LinearLayout.LayoutParams(0, -2, 1));
         availability.setPadding(0, dp(5), 0, 0);
         tile.addView(availability, new LinearLayout.LayoutParams(-1, -2));
         tile.setFocusable(true);
@@ -1177,7 +1182,7 @@ public final class NativeStoreActivity extends ComponentActivity {
     }
 
     private void title(LinearLayout into, String value) {
-        TextView heading = label(value, 21, text, true);
+        TextView heading = label(value, StorefrontTypography.SECTION_TITLE_SP, text, true);
         heading.setPadding(0, dp(15), 0, dp(7));
         into.addView(heading);
     }
@@ -1186,7 +1191,8 @@ public final class NativeStoreActivity extends ComponentActivity {
         Button result = new Button(this);
         result.setText(value);
         result.setAllCaps(false);
-        result.setMinHeight(dp(48));
+        result.setMinHeight(dp(StorefrontLayout.MIN_TOUCH_DP));
+        result.setTextSize(StorefrontTypography.CARD_TITLE_SP);
         result.setTextColor(primary ? onPrimary : blue);
         result.setBackground(shape(primary ? blue : surface, primary ? blue : border, 13));
         result.setPadding(dp(12), dp(6), dp(12), dp(6));

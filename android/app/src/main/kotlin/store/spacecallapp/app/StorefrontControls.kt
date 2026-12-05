@@ -13,12 +13,26 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
-/** Spacing and typography roles shared by the Android storefront design. */
+/** Spacing shared by Compose and Android Views. */
 internal object StorefrontLayout {
-    val gutter = 16.dp
-    val inlineGap = 8.dp
+    const val GUTTER_DP = 16
+    const val INLINE_GAP_DP = 8
+    const val MIN_TOUCH_DP = 48
+
+    val gutter = GUTTER_DP.dp
+    val inlineGap = INLINE_GAP_DP.dp
     val sectionGap = 24.dp
-    val minTouch = 48.dp
+    val minTouch = MIN_TOUCH_DP.dp
+}
+
+/** Font sizes in sp so both UI toolkits follow Android font scaling. */
+internal object StorefrontTypography {
+    const val SCREEN_TITLE_SP = 24
+    const val SECTION_TITLE_SP = 20
+    const val BODY_SP = 16
+    const val CARD_TITLE_SP = 14
+    const val DETAIL_SP = 12
+    const val PRICE_SP = 16
 }
 
 @Composable
@@ -62,14 +76,14 @@ internal fun StorefrontQuantity(quantity: Int, ar: Boolean, canDecrease: Boolean
         border = BorderStroke(1.dp, colors.outlineVariant)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = decrease, enabled = canDecrease,
-                modifier = Modifier.size(48.dp).semantics {
+                modifier = Modifier.size(StorefrontLayout.minTouch).semantics {
                     contentDescription = if (ar) "خفّض الكمية" else "Decrease quantity"
                 }) {
                 Text("−", style = MaterialTheme.typography.titleMedium)
             }
             Text(quantity.toString(), Modifier.padding(horizontal = 2.dp), fontWeight = FontWeight.Bold)
             IconButton(onClick = increase, enabled = canIncrease,
-                modifier = Modifier.size(48.dp).semantics {
+                modifier = Modifier.size(StorefrontLayout.minTouch).semantics {
                     contentDescription = if (ar) "زِد الكمية" else "Increase quantity"
                 }) {
                 Text("+", style = MaterialTheme.typography.titleMedium)

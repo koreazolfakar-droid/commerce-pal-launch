@@ -391,7 +391,9 @@ if [[ ${SPACE_CALL_QA_HOME_QUICK_ADD:-0} == 1 ]]; then
     IFS=$'	' read -r x y _ <<< "$button"
     adb shell input tap "$x" "$y"
     capture_visible /home-quick-preview home-quick-preview 'text="Full details"'
-    adb shell input keyevent KEYCODE_BACK
+    grep -Fq 'text="In stock"' "$output/home-quick-preview-ui.xml"
+    grep -Fq 'text="Add to cart"' "$output/home-quick-preview-ui.xml"
+    tap_owned_node "$output/home-quick-preview-ui.xml" 'Close preview'
     capture_native_destination ComposeStoreHomeActivity home-quick-preview-closed "home-product:$single"
     button=$(python3 "$quick_target" "$output/home-quick-preview-closed-ui.xml" "$package" "$single" save)
     IFS=$'	' read -r x y _ <<< "$button"
@@ -532,22 +534,28 @@ xml, expected, package = sys.argv[1:]
 expected = int(expected)
 labels = {2: ("2-column view", "عرض عمودين"), 3: ("3-column view", "عرض 3 أعمدة")}
 rows = {}
-selected = False
+selected = expected == 1
+window_width = 0
 for node in ET.parse(xml).iter("node"):
     if node.get("package") != package:
         continue
     desc = node.get("content-desc", "")
-    if desc in labels[expected] and node.get("selected") == "true":
+    if expected == 1 and any(desc in choices for choices in labels.values()):
+        sys.exit("The grid selector is visible even though only one column fits")
+    if desc in labels.get(expected, ()) and node.get("selected") == "true":
         selected = True
-    if "catalog-product:" not in desc:
-        continue
     box = re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", node.get("bounds", ""))
     if box:
         l, t, r, b = map(int, box.groups())
-        if r > l and b > t:
+        window_width = max(window_width, r - l)
+        if "catalog-product:" in desc and r > l and b > t:
             rows.setdefault(t, set()).add((l, r))
 if not selected or not rows or len(rows[min(rows)]) != expected:
     sys.exit(f"Expected visible {expected}-column Shop row and selected control; got {rows}")
+if expected == 1:
+    left, right = next(iter(rows[min(rows)]))
+    if right - left < window_width * .8:
+        sys.exit(f"Expected a full-width card, got {right - left} of {window_width}px")
 PYCODE
 }
 verify_grid_columns "$output/shop-filters-cleared-ui.xml" 2
@@ -975,6 +983,20 @@ if [[ ${SPACE_CALL_QA_HOME_SCROLL_CHROME:-0} == 1 && ${SPACE_CALL_QA_CATEGORY_RT
     grep -Fq 'text="داكن"' "$output/store-settings-ar-dark-ui.xml"
     adb shell input keyevent KEYCODE_BACK
   fi
+fi
+
+if [[ ${SPACE_CALL_QA_LISTING_CARD:-0} == 1 ]]; then
+  # Keep the same density and reduce the logical width alone to 320 dp.
+  adb shell wm size 840x2340
+  adb shell settings put system font_scale 1.3
+  capture /shop NativeStoreActivity shop-narrow-controls 'text="(Filters|الفلاتر)"'
+  if grep -Eq 'content-desc="([23]-column view|عرض عمودين|عرض 3 أعمدة)"' "$output/shop-narrow-controls-ui.xml"; then
+    echo "Grid choice is still visible on the compact large-font layout." >&2; exit 1
+  fi
+  capture_visible /shop shop-narrow-large-font 'catalog-product:[a-z0-9][a-z0-9-]*' true
+  verify_grid_columns "$output/shop-narrow-large-font-ui.xml" 1
+  adb shell settings put system font_scale 1
+  adb shell wm size 1080x2340
 fi
 
 read_device logcat -b crash -d > "$output/crash.log"

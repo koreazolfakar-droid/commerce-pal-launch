@@ -36,3 +36,10 @@ test("Home cards preserve distinct image actions and share the listing hierarchy
   assert.match(source, /The latest additions to Space Call/);
   assert.match(source, /\/shop\?sort=newest/);
 });
+
+test("quick preview has the shared purchase action, a visible close control and full stock status", () => {
+  const preview = native().split("private fun HomeQuickPreview(")[1].split("internal fun HomeProductCopy(")[0];
+  assert.match(preview, /IconButton\([^;]+Close preview/);
+  assert.match(preview, /StorefrontPrimaryAction\([^;]+onClick = add, enabled = canAdd/);
+  assert.match(preview, /product\.available[^;]+In stock[^;]+Out of stock/);
+});
