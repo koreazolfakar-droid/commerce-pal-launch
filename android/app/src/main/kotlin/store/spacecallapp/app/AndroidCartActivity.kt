@@ -7,6 +7,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -19,10 +20,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
@@ -171,7 +176,7 @@ private fun CartContent(lines: List<CartLine>, lookups: Map<String, CartLookup>?
                     }
                 }
                 Text(l("Your items", "منتجاتك"), Modifier.padding(top = 16.dp).semantics { heading() },
-                    style = MaterialTheme.typography.titleMedium)
+                    style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             }
             if (lines.isNotEmpty() && lookups == null) item {
                 StorefrontLoading(l("Checking prices and stock…", "عم نتحقّق من السعر والمخزون…"))
@@ -187,41 +192,52 @@ private fun CartContent(lines: List<CartLine>, lookups: Map<String, CartLookup>?
                 val variant = detail?.variants?.firstOrNull { it.id == line.variantId }
                 val product = detail?.product
                 val max = variant?.takeIf { it.available }?.maxQuantity ?: 0
-                OutlinedCard(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large,
+                val options = variant?.options?.values.orEmpty().map(String::trim)
+                    .filter { VariantPicker.visibleOption(it) && !it.equals("Default", ignoreCase = true) }
+                    .distinct().joinToString(" · ")
+                OutlinedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp),
                     colors = CardDefaults.outlinedCardColors(containerColor = colors.surface)) {
-                    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            val photo = Modifier.size(72.dp)
                             ShopPhoto(variant?.image?.ifBlank { product?.photos?.firstOrNull().orEmpty() }
-                                ?: product?.photos?.firstOrNull(), images, Modifier.size(76.dp))
-                            Column(Modifier.weight(1f)) {
+                                ?: product?.photos?.firstOrNull(), images, photo,
+                                shape = RoundedCornerShape(10.dp), artwork = Modifier.padding(6.dp))
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 if (product != null) {
-                                    TextButton(onClick = { open(line.handle) }, contentPadding = PaddingValues(0.dp)) {
-                                        Text(product.displayTitle(ar), fontWeight = FontWeight.Bold,
-                                            maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                    }
-                                } else Text(l("Saved item", "منتج محفوظ"))
-                                variant?.options?.values?.joinToString(" • ")?.takeIf { it.isNotBlank() }?.let {
-                                    Text(it, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                                    CartItemTitle(product.displayTitle(ar), ar) { open(line.handle) }
+                                } else {
+                                    Text(l("Saved item", "منتج محفوظ"), style = MaterialTheme.typography.bodyMedium)
+                                }
+                                if (options.isNotEmpty()) {
+                                    Text(options, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
                                 }
                                 if (variant != null && product != null) {
                                     Text(productMoney(variant.price, product.currency, ar),
-                                        color = colors.primary, fontWeight = FontWeight.Bold)
+                                        color = colors.primary, style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold)
                                 }
                                 if (lookup == CartLookup.Missing || (detail != null && max == 0)) {
-                                    Text(l("This option is unavailable.", "هيدا الخيار مش متوفّر."), color = colors.error)
+                                    Text(l("This option is unavailable.", "هيدا الخيار مش متوفّر."),
+                                        color = colors.error, style = MaterialTheme.typography.bodySmall)
                                 } else if (variant != null && line.quantity > max) {
-                                    Text(l("Stock changed. Adjust quantity.", "المخزون تغيّر. عدّل الكمية."), color = colors.error)
+                                    Text(l("Stock changed. Adjust quantity.", "المخزون تغيّر. عدّل الكمية."),
+                                        color = colors.error, style = MaterialTheme.typography.bodySmall)
                                 }
                             }
                         }
                         HorizontalDivider(color = colors.outlineVariant)
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween) {
                             StorefrontQuantity(line.quantity, ar, canDecrease = line.quantity > 1 && max > 0,
                                 canIncrease = line.quantity < max,
                                 decrease = { change(line.variantId, line.quantity - 1, max) },
                                 increase = { change(line.variantId, line.quantity + 1, max) })
-                            Spacer(Modifier.weight(1f))
-                            TextButton(onClick = { change(line.variantId, 0, 0) }) { Text(l("Remove", "حذف")) }
+                            TextButton(onClick = { change(line.variantId, 0, 0) }, modifier = Modifier.heightIn(min = 48.dp),
+                                colors = ButtonDefaults.textButtonColors(contentColor = colors.onSurfaceVariant)) {
+                                Text(l("Remove", "حذف"), style = MaterialTheme.typography.labelMedium)
+                            }
                         }
                     }
                 }
@@ -249,6 +265,28 @@ private fun CartContent(lines: List<CartLine>, lookups: Map<String, CartLookup>?
             }
         }
     }
+}
+
+
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+@Composable
+private fun CartItemTitle(title: String, ar: Boolean, open: () -> Unit) {
+    // Draw with font ascender/descender padding, not inside a fixed button label.
+    // The title can keep growing at accessibility font scales while the list scrolls.
+    var layoutTag by remember(title) { mutableStateOf("cart-title-pending") }
+    val evidence = if (BuildConfig.DEBUG) {
+        Modifier.semantics { testTagsAsResourceId = true }.testTag(layoutTag)
+    } else Modifier
+    Text(title, Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(
+        onClickLabel = if (ar) "افتح المنتج" else "Open product", role = Role.Button, onClick = open)
+        .then(evidence).padding(start = 2.dp, end = 2.dp, top = 2.dp, bottom = 2.dp),
+        color = MaterialTheme.colorScheme.onSurface,
+        style = MaterialTheme.typography.titleSmall.copy(fontSize = 14.sp, lineHeight = 21.sp,
+            lineBreak = LineBreak.Paragraph, platformStyle = PlatformTextStyle(includeFontPadding = true)),
+        fontWeight = FontWeight.Bold,
+        onTextLayout = { if (BuildConfig.DEBUG) {
+            layoutTag = if (it.hasVisualOverflow) "cart-title-overflow" else "cart-title-fits-${it.lineCount}"
+        } })
 }
 
 
