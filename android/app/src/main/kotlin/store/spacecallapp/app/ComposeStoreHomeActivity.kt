@@ -69,6 +69,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.draw.clip
@@ -428,7 +429,8 @@ private fun ProductRail(title: String?, products: List<NativeProduct>, repositor
     pendingQuickAdd: String?, onQuickAdd: (NativeProduct) -> Unit, onSelect: (String) -> Unit) {
     val hasDiscounts = remember(products) { products.any { it.discountPercent() != null } }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (title != null) Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        if (title != null) Text(title, Modifier.semantics { heading() },
+            style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             // Match the mobile rail's clamp(156px, 44cqw, 208px), leaving a trailing peek.
             val cardWidth = if (products.size == 1) maxWidth.coerceAtMost(384.dp)
@@ -441,7 +443,7 @@ private fun ProductRail(title: String?, products: List<NativeProduct>, repositor
                     } else Modifier
                     Card(
                         modifier = Modifier.width(cardWidth),
-                        shape = RoundedCornerShape(14.dp),
+                        shape = MaterialTheme.shapes.large,
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                     ) {
@@ -500,7 +502,7 @@ internal fun HomeProductCopy(product: NativeProduct, ar: Boolean, hasDiscounts: 
         Text(product.price?.let { productMoney(it, product.currency, ar) }
             ?: if (ar) "السعر غير متاح" else "Price unavailable",
             color = if (product.price != null) colors.primary else colors.onSurfaceVariant,
-            style = type.titleSmall, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
+            style = type.titleMedium, fontWeight = FontWeight.ExtraBold)
         // A genuine compare-at quote gets a slot on every card in this rail so stock labels line up.
         if (hasDiscounts) Text(oldPrice?.let { productMoney(it, product.currency, ar) } ?: "\u00A0",
             style = type.labelSmall, color = colors.onSurfaceVariant,

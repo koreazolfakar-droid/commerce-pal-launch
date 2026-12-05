@@ -2,6 +2,7 @@ package store.spacecallapp.app
 
 import android.os.SystemClock
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -15,11 +16,14 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.paneTitle
@@ -132,22 +136,23 @@ internal fun StoreSearchOverlay(ar: Boolean, links: StorefrontScreenLinks, dismi
             Box(Modifier.matchParentSize().clickable(onClick = dismiss))
             Surface(Modifier.align(Alignment.TopCenter).padding(top = 12.dp).width(width)
                 .heightIn(max = height).semantics { paneTitle = title },
-                shape = RoundedCornerShape(16.dp), color = colors.background,
+                shape = MaterialTheme.shapes.extraLarge, color = colors.surface,
                 border = BorderStroke(1.dp, colors.outlineVariant), shadowElevation = 8.dp) {
-                Column(Modifier.padding(16.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.padding(12.dp)) {
+                    Row(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(colors.surfaceVariant)
+                        .padding(start = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
                         Icon(painterResource(R.drawable.ic_store_search), null,
                             Modifier.size(16.dp), tint = colors.onSurfaceVariant)
                         BasicTextField(value = text, onValueChange = { text = it.take(200) },
-                            modifier = Modifier.weight(1f).height(44.dp).focusRequester(focus)
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp).focusRequester(focus)
                                 .semantics { contentDescription = title },
                             textStyle = MaterialTheme.typography.bodyMedium.copy(color = colors.onBackground),
                             cursorBrush = SolidColor(colors.primary),
                             singleLine = true, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                             keyboardActions = KeyboardActions(onSearch = { submit() }),
                             decorationBox = { inner ->
-                                Box(Modifier.fillMaxSize().padding(horizontal = 12.dp),
+                                Box(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 8.dp, vertical = 8.dp),
                                     contentAlignment = Alignment.CenterStart) {
                                     if (text.isEmpty()) Text(l("Search for products...", "ابحث عن منتج أو علامة تجارية…"),
                                         color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium,
@@ -155,11 +160,11 @@ internal fun StoreSearchOverlay(ar: Boolean, links: StorefrontScreenLinks, dismi
                                     inner()
                                 }
                             })
-                        if (query.isNotEmpty() && result == null)
-                            CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
-                        IconButton(onClick = ::submit, enabled = query.isNotEmpty()) {
-                            Icon(painterResource(R.drawable.ic_store_arrow), l("View search results", "عرض نتائج البحث"),
-                                Modifier.size(17.dp), tint = if (query.isNotEmpty()) colors.primary else colors.onSurfaceVariant)
+                        if (text.isNotEmpty()) {
+                            TextButton(onClick = { text = ""; focus.requestFocus(); keyboard?.show() },
+                                modifier = Modifier.heightIn(min = 48.dp), contentPadding = PaddingValues(horizontal = 8.dp)) {
+                                Text(l("Clear", "مسح"), style = MaterialTheme.typography.labelLarge)
+                            }
                         }
                         IconButton(onClick = dismiss) {
                             Icon(painterResource(R.drawable.ic_store_close), l("Close search", "إغلاق البحث"),
@@ -188,7 +193,9 @@ internal fun StoreSearchOverlay(ar: Boolean, links: StorefrontScreenLinks, dismi
                                         actionLabel = l("Try again", "أعد المحاولة")) { retry++ }
                                 }
                                 data != null && data.products.isEmpty() && data.collections.isEmpty() -> item("empty") {
-                                    SearchMessage(l("No matches found. Try a product name or category.", "لا توجد نتائج مطابقة. جرّب اسم المنتج أو نوعه."))
+                                    StorefrontFeedback(R.drawable.ic_store_search,
+                                        l("No matches found. Try a product name or category.",
+                                            "لا توجد نتائج مطابقة. جرّب اسم المنتج أو نوعه."))
                                 }
                                 data != null -> {
                                     if (data.collections.isNotEmpty()) item("collections") {
@@ -217,8 +224,8 @@ internal fun StoreSearchOverlay(ar: Boolean, links: StorefrontScreenLinks, dismi
                         }
                     }
                     if (query.isNotEmpty()) {
-                        Button(onClick = ::submit, modifier = Modifier.fillMaxWidth().padding(top = 12.dp).heightIn(min = 44.dp),
-                            shape = RoundedCornerShape(12.dp)) {
+                        Button(onClick = ::submit, modifier = Modifier.fillMaxWidth().padding(top = 12.dp).heightIn(min = 48.dp),
+                            shape = MaterialTheme.shapes.medium) {
                             Text(l("View all results", "عرض كل النتائج"))
                             Spacer(Modifier.width(8.dp))
                             Icon(painterResource(R.drawable.ic_store_arrow), null, Modifier.size(16.dp))
@@ -242,7 +249,9 @@ private fun SearchPill(title: String, open: () -> Unit) {
 
 @Composable
 private fun SearchMessage(message: String) {
-    Box(Modifier.fillMaxWidth().padding(vertical = 14.dp), contentAlignment = Alignment.Center) {
+    Box(Modifier.fillMaxWidth().padding(vertical = 14.dp).semantics {
+        liveRegion = LiveRegionMode.Polite
+    }, contentAlignment = Alignment.Center) {
         Text(message, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
@@ -255,7 +264,7 @@ private fun SearchProduct(product: NativeProduct, images: HomeRepository, ar: Bo
     Row(Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = open)
         .then(marker).padding(vertical = 12.dp, horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        ShopPhoto(product.photos.firstOrNull(), images, Modifier.size(48.dp), shape = RoundedCornerShape(10.dp))
+        ShopPhoto(product.photos.firstOrNull(), images, Modifier.size(56.dp), shape = MaterialTheme.shapes.small)
         Column(Modifier.weight(1f)) {
             Text(product.displayTitle(ar), maxLines = 2, overflow = TextOverflow.Ellipsis,
                 style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
@@ -263,6 +272,7 @@ private fun SearchProduct(product: NativeProduct, images: HomeRepository, ar: Bo
                 style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (price != null) Text(productMoney(price, product.currency, ar),
-            style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+            style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold,
+            color = MaterialTheme.colorScheme.primary)
     }
 }

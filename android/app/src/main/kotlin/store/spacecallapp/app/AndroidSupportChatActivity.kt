@@ -28,6 +28,8 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
@@ -79,10 +81,7 @@ class AndroidSupportChatActivity : ComponentActivity() {
                                     Icon(painterResource(R.drawable.ic_store_chat), null, Modifier.padding(9.dp).size(20.dp),
                                         tint = MaterialTheme.colorScheme.primary)
                                 }
-                                Column {
-                                    Text(l("Space Call Support", "دعم Space Call"), style = MaterialTheme.typography.titleMedium)
-                                    Text(l("Customer support", "خدمة الزبائن"), style = MaterialTheme.typography.labelSmall)
-                                }
+                                Text(l("Space Call Support", "دعم Space Call"), style = MaterialTheme.typography.titleMedium)
                             }
                         }, navigationIcon = {
                             TextButton(onClick = { finish() }) { Text(l("Back", "رجوع")) }
@@ -433,12 +432,14 @@ class AndroidSupportChatActivity : ComponentActivity() {
                                     }
                                 }
                                 if (sendError.isNotEmpty()) {
-                                    Text(sendError, Modifier.padding(top = 6.dp), color = MaterialTheme.colorScheme.error,
+                                    Text(sendError, Modifier.padding(horizontal = 12.dp, vertical = 6.dp).semantics {
+                                        liveRegion = LiveRegionMode.Polite
+                                    }, color = MaterialTheme.colorScheme.error,
                                         style = MaterialTheme.typography.bodySmall)
                                 }
-                                Surface(Modifier.fillMaxWidth().padding(8.dp), shape = RoundedCornerShape(16.dp),
-                                    color = lerp(MaterialTheme.colorScheme.surface, MaterialTheme.colorScheme.surfaceVariant, .45f),
-                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) {
+                                Surface(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                                    shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surface,
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
                                 Row(Modifier.fillMaxWidth().padding(4.dp),
                                     horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.Bottom) {
                                     OutlinedTextField(value = draft, onValueChange = {
@@ -447,7 +448,8 @@ class AndroidSupportChatActivity : ComponentActivity() {
                                         modifier = Modifier.weight(1f), enabled = !sending, shape = RoundedCornerShape(16.dp),
                                         colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = androidx.compose.ui.graphics.Color.Transparent,
                                             unfocusedBorderColor = androidx.compose.ui.graphics.Color.Transparent, disabledBorderColor = androidx.compose.ui.graphics.Color.Transparent))
-                                    Button(shape = RoundedCornerShape(12.dp), enabled = canSend && draft.isNotBlank() && !sending, onClick = {
+                                    Button(modifier = Modifier.heightIn(min = 48.dp).widthIn(max = 128.dp),
+                                        shape = MaterialTheme.shapes.medium, enabled = canSend && draft.isNotBlank() && !sending, onClick = {
                                         if (!canSend || sending || AppCustomerSession.state.value !== account || account.accessToken() == null) return@Button
                                         val pending = SupportTextAttempt.prepare(draft, attempt, replyingTo?.id, attachedProduct, inquiryVariantId.takeIf { attachedProduct != null }) ?: return@Button
                                         attempt = pending

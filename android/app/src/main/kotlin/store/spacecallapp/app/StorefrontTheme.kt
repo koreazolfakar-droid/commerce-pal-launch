@@ -1,6 +1,8 @@
 package store.spacecallapp.app
 
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
@@ -12,7 +14,16 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+
+private val StorefrontShapes = Shapes(
+    extraSmall = RoundedCornerShape(8.dp),
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(14.dp),
+    large = RoundedCornerShape(20.dp),
+    extraLarge = RoundedCornerShape(28.dp),
+)
 
 @OptIn(ExperimentalTextApi::class)
 @Composable
@@ -43,25 +54,27 @@ internal fun SpaceCallTheme(arabic: Boolean, dark: Boolean, brandColor: String =
         )
     }
     val t = StorefrontColors
-    val brand = StorefrontBrand.colors(brandColor, dark)
-    val colors = if (dark) darkColorScheme(
-        primary = brand?.first ?: Color(t.darkPrimary), onPrimary = brand?.second ?: Color(t.darkOnPrimary),
-        background = Color(t.darkBackground), onBackground = Color(t.darkText),
-        surface = Color(t.darkSurface), onSurface = Color(t.darkText),
-        surfaceVariant = Color(t.darkSurfaceVariant), onSurfaceVariant = Color(t.darkMuted),
-        outline = Color(t.darkBorder), outlineVariant = Color(t.darkBorder),
-        primaryContainer = Color(t.darkAccent), onPrimaryContainer = Color(t.darkPrimary),
-        tertiary = Color(t.darkSuccess), onTertiary = Color(t.darkOnSuccess),
-        error = Color(t.darkError), onError = Color(t.darkOnError),
-    ) else lightColorScheme(
-        primary = brand?.first ?: Color(t.lightPrimary), onPrimary = brand?.second ?: Color(t.lightOnPrimary),
-        background = Color(t.lightBackground), onBackground = Color(t.lightText),
-        surface = Color(t.lightSurface), onSurface = Color(t.lightText),
-        surfaceVariant = Color(t.lightSurfaceVariant), onSurfaceVariant = Color(t.lightMuted),
-        outline = Color(t.lightBorder), outlineVariant = Color(t.lightBorder),
-        primaryContainer = Color(t.lightAccent), onPrimaryContainer = Color(t.lightPrimary),
-        tertiary = Color(t.lightSuccess), onTertiary = Color(t.lightOnSuccess),
-        error = Color(t.lightError), onError = Color(t.lightOnError),
-    )
-    MaterialTheme(colorScheme = colors, typography = typography, content = content)
+    val brand = remember(brandColor, dark) { StorefrontBrand.colors(brandColor, dark) }
+    val colors = remember(brand, dark) {
+        if (dark) darkColorScheme(
+            primary = brand?.first ?: Color(t.darkPrimary), onPrimary = brand?.second ?: Color(t.darkOnPrimary),
+            background = Color(t.darkBackground), onBackground = Color(t.darkText),
+            surface = Color(t.darkSurface), onSurface = Color(t.darkText),
+            surfaceVariant = Color(t.darkSurfaceVariant), onSurfaceVariant = Color(t.darkMuted),
+            outline = Color(t.darkBorder), outlineVariant = Color(t.darkBorder),
+            primaryContainer = Color(t.darkAccent), onPrimaryContainer = Color(t.darkPrimary),
+            tertiary = Color(t.darkSuccess), onTertiary = Color(t.darkOnSuccess),
+            error = Color(t.darkError), onError = Color(t.darkOnError),
+        ) else lightColorScheme(
+            primary = brand?.first ?: Color(t.lightPrimary), onPrimary = brand?.second ?: Color(t.lightOnPrimary),
+            background = Color(t.lightBackground), onBackground = Color(t.lightText),
+            surface = Color(t.lightSurface), onSurface = Color(t.lightText),
+            surfaceVariant = Color(t.lightSurfaceVariant), onSurfaceVariant = Color(t.lightMuted),
+            outline = Color(t.lightBorder), outlineVariant = Color(t.lightBorder),
+            primaryContainer = Color(t.lightAccent), onPrimaryContainer = Color(t.lightPrimary),
+            tertiary = Color(t.lightSuccess), onTertiary = Color(t.lightOnSuccess),
+            error = Color(t.lightError), onError = Color(t.lightOnError),
+        )
+    }
+    MaterialTheme(colorScheme = colors, typography = typography, shapes = StorefrontShapes, content = content)
 }

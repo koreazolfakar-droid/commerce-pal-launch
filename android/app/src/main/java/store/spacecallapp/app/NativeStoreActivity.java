@@ -951,9 +951,9 @@ public final class NativeStoreActivity extends ComponentActivity {
         LinearLayout tile = column();
         int inset = dp(dense ? 5 : 8);
         tile.setPadding(inset, inset, inset, inset);
-        tile.setBackground(shape(surface, border, 16));
+        tile.setBackground(shape(surface, border, 20));
         ImageView artwork = image(product.photos.isEmpty() ? "" : product.photos.get(0),
-                SHOP.equals(screen) ? -1 : 130, ImageView.ScaleType.FIT_CENTER);
+                SHOP.equals(screen) || SEARCH.equals(screen) ? -1 : 130, ImageView.ScaleType.FIT_CENTER);
         if ((SHOP.equals(screen) || SEARCH.equals(screen)) && NativeProduct.safeHandle(product.handle)) {
             FrameLayout stage = new FrameLayout(this);
             stage.addView(artwork, new FrameLayout.LayoutParams(-1, artwork.getLayoutParams().height));
@@ -962,7 +962,7 @@ public final class NativeStoreActivity extends ComponentActivity {
             save.setPadding(dp(12), dp(12), dp(12), dp(12));
             save.setBackground(shape(background, border, 24));
             save.setFocusable(true);
-            FrameLayout.LayoutParams position = new FrameLayout.LayoutParams(dp(44), dp(44), Gravity.TOP | Gravity.END);
+            FrameLayout.LayoutParams position = new FrameLayout.LayoutParams(dp(48), dp(48), Gravity.TOP | Gravity.END);
             position.topMargin = dp(4);
             position.setMarginEnd(dp(4));
             stage.addView(save, position);
@@ -986,7 +986,9 @@ public final class NativeStoreActivity extends ComponentActivity {
         name.setMaxLines(2);
         name.setEllipsize(android.text.TextUtils.TruncateAt.END);
         tile.addView(name, new LinearLayout.LayoutParams(-1, -2));
-        tile.addView(label(price(product), dense ? 13 : 15, text, true));
+        TextView currentPrice = label(price(product), dense ? 14 : 16, product.price == null ? muted : blue, true);
+        currentPrice.setPadding(0, dp(2), 0, 0);
+        tile.addView(currentPrice);
         boolean discounted = product.discountPercent() != null;
         if (discounted) {
             TextView compare = label(formatPrice(product.compare, product.currency), dense ? 10 : 12, muted, false);
@@ -994,7 +996,10 @@ public final class NativeStoreActivity extends ComponentActivity {
             tile.addView(compare);
         }
         String stockText = product.available ? l("In stock", "متوفر") : l("Out of stock", "نفد المخزون");
-        TextView stock = label(stockText, dense ? 10 : 11, text, true);
+        int statusColor = (int) (product.available
+                ? (dark ? StorefrontColors.darkSuccess : StorefrontColors.lightSuccess)
+                : (dark ? StorefrontColors.darkError : StorefrontColors.lightError));
+        TextView stock = label(stockText, dense ? 10 : 11, statusColor, true);
         stock.setPadding(dp(8), dp(3), dp(8), dp(3));
         stock.setBackground(shape(background, border, 20));
         LinearLayout.LayoutParams stockParams = new LinearLayout.LayoutParams(-2, -2);
