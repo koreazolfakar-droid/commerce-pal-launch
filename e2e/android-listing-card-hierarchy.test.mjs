@@ -23,3 +23,28 @@ test("listing stays borderless while preserving square images, stock, wishlist a
   assert.match(listing, /dp\(6\), dp\(6\)[\s\S]+availability.addView\(cardLine\(stockText/);
   assert.match(listing, /save.setOnClickListener[\s\S]+tile.setOnClickListener[\s\S]+AndroidProductActivity.class/);
 });
+
+test("emulator hierarchy check rejects the old layout, missing options and disabled wishlist", async () => {
+  const { spawnSync } = await import("node:child_process");
+  const { mkdtempSync, writeFileSync, rmSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const dir = mkdtempSync(join(tmpdir(), "listing-card-"));
+  const path = join(dir, "frame.xml");
+  const pkg = "store.spacecallapp.app.debug";
+  const check = (order, enabled = true) => {
+    writeFileSync(path, `<hierarchy><node package="${pkg}" content-desc="Example, Real item, $20.00, In stock, Blue • 64 GB, catalog-product:real-item">
+      ${order.map(text => `<node text="${text}"/>`).join("")}
+      <node class="android.widget.ImageButton" clickable="true" enabled="${enabled}" content-desc="Save to wishlist: Real item"/>
+    </node></hierarchy>`);
+    return spawnSync("python3", ["android/parity/check-listing-card.py", path, pkg]).status;
+  };
+  try {
+    assert.equal(check(["Example", "$20.00", "Real item", "Blue • 64 GB", "In stock"]), 0);
+    assert.equal(check(["Example", "Real item", "$20.00", "Blue • 64 GB", "In stock"]), 1);
+    assert.equal(check(["Example", "$20.00", "Real item", "In stock"]), 1);
+    assert.equal(check(["Example", "$20.00", "Real item", "Blue • 64 GB", "In stock"], false), 1);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
