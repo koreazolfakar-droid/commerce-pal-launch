@@ -38,9 +38,13 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.style.LineBreak
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -293,25 +297,34 @@ private fun ProductPurchaseBar(ar: Boolean, variant: ProductVariant?, quantity: 
     val ready = variant != null && variant.maxQuantity >= quantity
     val colors = MaterialTheme.colorScheme
     StorefrontActionPanel {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (ready && variant != null) {
-                Text(productMoney(variant.price, currency, ar), Modifier.weight(1f),
-                    color = colors.onSurface, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
-                if (optionSummary.isNotEmpty() || quantity > 1) {
-                    TextButton(onClick = showOptions, modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                        contentPadding = PaddingValues(horizontal = 8.dp)) {
-                        Text(listOf(optionSummary, "×$quantity".takeIf { quantity > 1 }.orEmpty())
-                            .filter(String::isNotEmpty).joinToString(" · "),
-                            maxLines = 2, overflow = TextOverflow.Ellipsis)
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val compact = maxWidth < 328.dp || LocalDensity.current.fontScale >= 1.25f
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (ready && variant != null) {
+                    Text(productMoney(variant.price, currency, ar), Modifier.weight(1f),
+                        color = colors.onSurface, style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.ExtraBold)
+                    if (optionSummary.isNotEmpty() || quantity > 1) {
+                        val selection = listOf(optionSummary, "×$quantity".takeIf { quantity > 1 }.orEmpty())
+                            .filter(String::isNotEmpty).joinToString(" · ")
+                        TextButton(onClick = showOptions,
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp).semantics {
+                                if (compact) contentDescription = l("Edit options", "تعديل الخيارات") + ": " + selection
+                            }, contentPadding = PaddingValues(horizontal = 4.dp)) {
+                            Text(if (compact) l("Edit options", "تعديل الخيارات") else selection,
+                                maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+                        }
                     }
+                } else {
+                    Spacer(Modifier.weight(1f))
                 }
-            } else {
-                Spacer(Modifier.weight(1f))
-            }
-            FilledTonalIconButton(onClick = openChat, modifier = Modifier.size(48.dp)) {
-                Icon(painterResource(R.drawable.ic_store_chat), l("Customer support chat", "محادثة دعم العملاء"),
-                    Modifier.size(22.dp))
+                FilledTonalIconButton(onClick = openChat, modifier = Modifier.size(48.dp),
+                    colors = IconButtonDefaults.filledTonalIconButtonColors(
+                        containerColor = colors.primaryContainer, contentColor = colors.onPrimaryContainer)) {
+                    Icon(painterResource(R.drawable.ic_store_chat), l("Customer support chat", "محادثة دعم العملاء"),
+                        Modifier.size(22.dp))
+                }
             }
         }
         if (added != null) {
@@ -330,7 +343,8 @@ private fun ProductPurchaseBar(ar: Boolean, variant: ProductVariant?, quantity: 
                 modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
                 Icon(painterResource(R.drawable.ic_store_bag), null, Modifier.size(16.dp))
                 Spacer(Modifier.width(6.dp))
-                Text(if (ready) l("Add to cart", "أضف إلى السلة") else l("Sold out", "نفد المخزون"))
+                Text(if (ready) l("Add to cart", "أضف إلى السلة") else l("Sold out", "نفد المخزون"),
+                    textAlign = TextAlign.Center)
             }
             OutlinedButton(onClick = { variant?.let(onBuy) }, enabled = ready,
                 shape = MaterialTheme.shapes.medium,
@@ -338,7 +352,7 @@ private fun ProductPurchaseBar(ar: Boolean, variant: ProductVariant?, quantity: 
                 modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
                 Icon(painterResource(R.drawable.ic_store_bolt), null, Modifier.size(16.dp))
                 Spacer(Modifier.width(6.dp))
-                Text(l("Buy now", "اشترِ الآن"))
+                Text(l("Buy now", "اشترِ الآن"), textAlign = TextAlign.Center)
             }
         }
     }
@@ -511,11 +525,13 @@ private fun ProductPurchaseCard(detail: AndroidProductDetail, selected: ProductV
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (product.brand.isNotBlank()) Text(product.brand.uppercase(Locale.ROOT), color = colors.onSurfaceVariant,
                 fontSize = 12.sp, letterSpacing = 1.sp)
-            Text(product.displayTitle(ar), modifier = Modifier.semantics {
+            Text(product.displayTitle(ar), modifier = Modifier.fillMaxWidth().semantics {
                 heading()
                 if (BuildConfig.DEBUG) contentDescription = "product-detail:${product.handle}"
             },
-                style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                style = MaterialTheme.typography.headlineSmall.copy(lineBreak = LineBreak.Paragraph,
+                    platformStyle = PlatformTextStyle(includeFontPadding = true)),
+                fontWeight = FontWeight.Bold)
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Column(Modifier.weight(1f)) {

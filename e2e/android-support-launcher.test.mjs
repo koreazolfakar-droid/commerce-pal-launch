@@ -22,6 +22,6 @@ test("product support is a 48dp native action in the purchase bar, not over the 
   const product = src("AndroidProductActivity");
   assert.doesNotMatch(product, /SupportChatLauncher\(/);
   assert.match(product, /ProductPurchaseBar\(ar,[^\n]+openChat,/);
-  assert.match(product, /private fun ProductPurchaseBar[\s\S]+?FilledTonalIconButton\(onClick = openChat, modifier = Modifier.size\(48.dp\)\)/);
+  assert.match(product, /private fun ProductPurchaseBar[\s\S]+?FilledTonalIconButton\(onClick = openChat, modifier = Modifier.size\(48.dp\),\s*colors = IconButtonDefaults.filledTonalIconButtonColors/);
   assert.match(product, /l\("Customer support chat", "محادثة دعم العملاء"\)/);
 });
