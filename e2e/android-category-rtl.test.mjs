@@ -51,6 +51,6 @@ test('CI passes RTL as an emulator-step environment flag without altering the co
   assert.ok(env, 'emulator step environment missing');
   assert.match(env, /^ {10}SPACE_CALL_QA_CATEGORY_RTL: "1"$/m);
   assert.match(env, /^ {10}SPACE_CALL_QA_STOREFRONT_PARITY: "1"$/m);
-  assert.match(step, /\n          script: bash android\/parity\/smoke\.sh[ \t]/);
+  assert.match(step, / && bash android\/parity\/smoke\.sh[ \t]/);
   assert.match(readFileSync('android/parity/smoke.sh', 'utf8'), /SPACE_CALL_QA_CATEGORY_RTL:-0/);
 });

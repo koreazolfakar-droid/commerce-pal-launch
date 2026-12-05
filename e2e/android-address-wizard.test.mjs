@@ -16,3 +16,15 @@ test("address wizard progresses from confirmed location to type selection to det
   assert.match(native, /NativeAddressApi.saveNew[(]session, id, pending[)]/);
   assert.doesNotMatch(native, /rememberSaveable|WebView/);
 });
+
+test("wizard instrumentation is a required separate test APK with no network mutation", () => {
+  const workflow = readFileSync(".github/workflows/android-storefront-ci.yml", "utf8");
+  const runner = readFileSync("android/app/src/androidTest/kotlin/store/spacecallapp/app/AddressWizardInstrumentation.kt", "utf8");
+  const script = readFileSync("android/parity/address-wizard-instrumentation.sh", "utf8");
+  assert.match(workflow, /:app:assembleDebugAndroidTest/);
+  assert.match(workflow, /bash android\/parity\/address-wizard-instrumentation\.sh && bash android\/parity\/smoke\.sh/);
+  assert.match(script, /INSTRUMENTATION_CODE: -1/);
+  assert.match(script, /address_wizard=PASS:/);
+  assert.match(runner, /AppCustomerSession\.state\.value == null/);
+  assert.doesNotMatch(runner, /NativeAddressApi|CustomerStoreApi|https?:/);
+});

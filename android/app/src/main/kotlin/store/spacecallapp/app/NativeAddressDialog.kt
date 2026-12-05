@@ -72,6 +72,19 @@ private val labelsAr = listOf(
 
 @Composable
 internal fun NativeAddressDialog(session: CustomerAppSession, ar: Boolean, onDismiss: () -> Unit, onSaved: () -> Unit) {
+    NativeAddressWizard(ar, onDismiss,
+        save = { id, pending ->
+            if (AppCustomerSession.state.value !== session) throw StoreApiError("invalid_session")
+            withContext(Dispatchers.IO) { NativeAddressApi.saveNew(session, id, pending) }
+        },
+        onSaved = { if (AppCustomerSession.state.value === session) onSaved() },
+        onInvalidSession = { AppCustomerSession.invalidate(session) })
+}
+
+@Composable
+internal fun NativeAddressWizard(ar: Boolean, onDismiss: () -> Unit,
+    save: suspend (String, NativeAddressDraft) -> Unit, onSaved: () -> Unit,
+    onInvalidSession: () -> Unit) {
     fun l(en: String, arabic: String) = if (ar) arabic else en
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -229,16 +242,16 @@ internal fun NativeAddressDialog(session: CustomerAppSession, ar: Boolean, onDis
                 Text(l("Confirm location", "تأكيد الموقع"))
             }
             if (step == AddressStep.DETAILS) Button(enabled = !busy && (submitted?.valid() ?: draft.valid()), onClick = {
-                if (busy || AppCustomerSession.state.value !== session) return@Button
+                if (busy) return@Button
                 val pending = submitted ?: draft.also { submitted = it }
                 busy = true; error = ""
                 scope.launch {
                     try {
-                        withContext(Dispatchers.IO) { NativeAddressApi.saveNew(session, id, pending) }
-                        if (AppCustomerSession.state.value === session) onSaved()
+                        save(id, pending)
+                        onSaved()
                     } catch (e: CancellationException) { throw e }
                     catch (e: Exception) {
-                        if ((e as? StoreApiError)?.code == "invalid_session") AppCustomerSession.invalidate(session)
+                        if ((e as? StoreApiError)?.code == "invalid_session") onInvalidSession()
                         else error = l("Save not confirmed. Retry the same address. An existing website draft may need to be completed there.",
                             "لم يتأكد الحفظ. أعد محاولة العنوان نفسه. قد يلزم إكمال مسودة موجودة في الموقع.")
                     } finally { busy = false }
@@ -256,6 +269,6 @@ internal fun NativeAddressDialog(session: CustomerAppSession, ar: Boolean, onDis
 private fun AddressField(value: String, change: (String) -> Unit, label: String, enabled: Boolean,
     modifier: Modifier = Modifier, keyboardType: KeyboardType = KeyboardType.Text, singleLine: Boolean = true) {
     OutlinedTextField(value = value, onValueChange = change, label = { Text(label) }, enabled = enabled,
-        modifier = modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), singleLine = singleLine,
+        modifier = modifier.fillMaxWidth().semantics { contentDescription = label }, shape = RoundedCornerShape(16.dp), singleLine = singleLine,
         keyboardOptions = KeyboardOptions(keyboardType = keyboardType))
 }
