@@ -26,6 +26,16 @@ class StoreBottomNavConfigTest {
         assertEquals("ShoppingBag", cfg.resolve(false)[2].icon)
     }
 
+    @Test fun tabCompactsOnlyTheDefaultEnglishAccountTitle() {
+        assertEquals("Account", StoreBottomNavConfig().resolve(false).last().tabLabel)
+        assertEquals("حسابي", StoreBottomNavConfig().resolve(true).last().tabLabel)
+        val publishedDefault = StoreBottomNavConfig(listOf(row("/account", "MY ACCOUNT", "ملفي", 0)))
+        assertEquals("Account", publishedDefault.resolve(false).last().tabLabel)
+        assertEquals("ملفي", publishedDefault.resolve(true).last().tabLabel)
+        val custom = StoreBottomNavConfig(listOf(row("/account", "Member profile", "ملفي", 0)))
+        assertEquals("Member profile", custom.resolve(false).last().tabLabel)
+    }
+
     @Test fun legacyOrdersAndUnknownRoutesDoNotReplaceNativeTabs() {
         val cfg = StoreBottomNavConfig(listOf(
             row("/categories", "Categories", "الفئات", 0),

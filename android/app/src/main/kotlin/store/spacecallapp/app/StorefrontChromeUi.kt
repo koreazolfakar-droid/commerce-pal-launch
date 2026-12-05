@@ -173,7 +173,7 @@ internal fun StoreBottomNav(ar: Boolean, cartCount: Int, onHome: () -> Unit, onS
                 Column(Modifier.weight(1f).fillMaxHeight().heightIn(min = 64.dp)
                     .selectable(active, role = Role.Tab, onClick = action).padding(vertical = 6.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)) {
+                    verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.Top)) {
                     val iconShape = RoundedCornerShape(12.dp)
                     val activeStyle = if (active) Modifier.background(scheme.primaryContainer, iconShape)
                         .border(1.dp, scheme.primary.copy(alpha = .22f), iconShape)
@@ -188,7 +188,7 @@ internal fun StoreBottomNav(ar: Boolean, cartCount: Int, onHome: () -> Unit, onS
                                 color = scheme.onPrimary, fontSize = 9.sp, lineHeight = 14.sp)
                         }
                     }
-                    Text(item.title, style = MaterialTheme.typography.labelSmall, color = ink,
+                    Text(item.tabLabel, style = MaterialTheme.typography.labelSmall, color = ink,
                         fontSize = 11.sp, lineHeight = 15.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
                         maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
                 }
