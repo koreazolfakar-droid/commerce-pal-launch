@@ -20,6 +20,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
@@ -115,7 +119,7 @@ class AndroidCartActivity : ComponentActivity() {
                                 CheckoutScreen(subtotal, items, lines, catalog, orderModel, arabic, ::leaveCheckout, retry,
                                     signIn = links::account, seeOrders = links::orders, modifier = content)
                             }
-                            else -> CartContent(lines, lookups, subtotal, images, arabic, links::shop, retry,
+                            else -> CartContent(lines, lookups, subtotal, images, arabic, links::shop, links::location, retry,
                                 { checkout = true }, { id, quantity, max -> lines = store.change(id, quantity, max) },
                                 { handle -> startActivity(Intent(this, AndroidProductActivity::class.java)
                                     .putExtra("productHandle", handle)) }, content)
@@ -139,72 +143,119 @@ private fun checkedCartSubtotal(lines: List<CartLine>, lookups: Map<String, Cart
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun CartContent(lines: List<CartLine>, lookups: Map<String, CartLookup>?, subtotal: CartSubtotal?,
-    images: HomeRepository, ar: Boolean, shop: () -> Unit, retry: () -> Unit, checkout: () -> Unit,
+    images: HomeRepository, ar: Boolean, shop: () -> Unit, location: () -> Unit, retry: () -> Unit, checkout: () -> Unit,
     change: (String, Int, Int) -> Unit, open: (String) -> Unit, modifier: Modifier = Modifier) {
     fun l(en: String, arabic: String) = if (ar) arabic else en
-    LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(22.dp)) {
-        item {
-            Text(l("Shopping bag", "سلة التسوق"), fontSize = 28.sp, lineHeight = 35.sp,
-                fontWeight = FontWeight.Black, letterSpacing = (-.98).sp)
-        }
-        if (lines.isEmpty()) item { EmptyCart(ar, shop) }
-        if (lines.isNotEmpty() && lookups == null) item {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                CircularProgressIndicator(Modifier.size(20.dp))
-                Text(l("Checking prices and stock…", "عم نتحقّق من السعر والمخزون…"))
+    val colors = MaterialTheme.colorScheme
+    Column(modifier.fillMaxSize()) {
+        LazyColumn(Modifier.fillMaxWidth().weight(1f),
+            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 20.dp, bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            item {
+                Text(l("Shopping bag", "سلة التسوق"), Modifier.semantics { heading() },
+                    fontSize = 28.sp, lineHeight = 35.sp, fontWeight = FontWeight.Black, letterSpacing = (-.98).sp)
             }
-        }
-        if (lookups?.values?.any { it == CartLookup.Failed } == true) item {
-            TextButton(onClick = retry) { Text(l("Could not check some items. Try again", "تعذّر التحقق من بعض المنتجات. جرّب من جديد")) }
-        }
-        items(lines, key = { it.variantId }) { line ->
-            val lookup = lookups?.get(line.handle)
-            val detail = (lookup as? CartLookup.Ready)?.detail
-            val variant = detail?.variants?.firstOrNull { it.id == line.variantId }
-            val product = detail?.product
-            Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        ShopPhoto(variant?.image?.ifBlank { product?.photos?.firstOrNull().orEmpty() }
-                            ?: product?.photos?.firstOrNull(), images, Modifier.size(70.dp))
-                        Column(Modifier.weight(1f)) {
-                            if (product != null) TextButton(onClick = { open(line.handle) }, contentPadding = PaddingValues(0.dp)) {
-                                Text(product.displayTitle(ar), fontWeight = FontWeight.Bold)
-                            } else Text(l("Saved item", "منتج محفوظ"))
-                            variant?.options?.values?.joinToString(" • ")?.takeIf { it.isNotBlank() }?.let { Text(it) }
-                            if (variant != null && product != null) Text(productMoney(variant.price, product.currency, ar))
-                            if (lookup == CartLookup.Missing || (detail != null && (variant == null || !variant.available))) {
-                                Text(l("This option is unavailable.", "هيدا الخيار مش متوفّر."), color = MaterialTheme.colorScheme.error)
-                            } else if (variant != null && line.quantity > variant.maxQuantity) {
-                                Text(l("Stock changed. Adjust quantity.", "المخزون تغيّر. عدّل الكمية."),
-                                    color = MaterialTheme.colorScheme.error)
+            if (lines.isEmpty()) item { EmptyCart(ar, shop) }
+            if (lines.isNotEmpty()) item {
+                OutlinedCard(onClick = location, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp),
+                    colors = CardDefaults.outlinedCardColors(containerColor = colors.surface)) {
+                    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Surface(Modifier.size(36.dp), shape = CircleShape, color = colors.primary.copy(alpha = .10f)) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(painterResource(R.drawable.ic_store_pin), null, Modifier.size(18.dp), tint = colors.primary)
                             }
                         }
+                        Text(l("Delivery addresses", "عناوين التوصيل"), Modifier.weight(1f),
+                            style = MaterialTheme.typography.titleSmall)
+                        Icon(painterResource(R.drawable.ic_store_chevron), null, Modifier.size(16.dp), tint = colors.primary)
                     }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        val max = variant?.maxQuantity ?: 0
-                        TextButton(onClick = { change(line.variantId, line.quantity - 1, max) },
-                            enabled = line.quantity > 1 && max > 0) { Text("−") }
-                        Text(line.quantity.toString())
-                        TextButton(onClick = { change(line.variantId, line.quantity + 1, max) },
-                            enabled = line.quantity < max) { Text("+") }
-                        Spacer(Modifier.weight(1f))
-                        TextButton(onClick = { change(line.variantId, 0, 0) }) { Text(l("Remove", "حذف")) }
+                }
+                Text(l("Your items", "منتجاتك"), Modifier.padding(top = 16.dp).semantics { heading() },
+                    style = MaterialTheme.typography.titleMedium)
+            }
+            if (lines.isNotEmpty() && lookups == null) item {
+                StorefrontLoading(l("Checking prices and stock…", "عم نتحقّق من السعر والمخزون…"))
+            }
+            if (lookups?.values?.any { it == CartLookup.Failed } == true) item {
+                StorefrontFeedback(R.drawable.ic_store_bag,
+                    l("Could not check some items.", "تعذّر التحقق من بعض المنتجات."),
+                    actionLabel = l("Try again", "أعد المحاولة"), action = retry)
+            }
+            items(lines, key = { it.variantId }) { line ->
+                val lookup = lookups?.get(line.handle)
+                val detail = (lookup as? CartLookup.Ready)?.detail
+                val variant = detail?.variants?.firstOrNull { it.id == line.variantId }
+                val product = detail?.product
+                val max = variant?.takeIf { it.available }?.maxQuantity ?: 0
+                OutlinedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp),
+                    colors = CardDefaults.outlinedCardColors(containerColor = colors.surface)) {
+                    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            ShopPhoto(variant?.image?.ifBlank { product?.photos?.firstOrNull().orEmpty() }
+                                ?: product?.photos?.firstOrNull(), images, Modifier.size(76.dp))
+                            Column(Modifier.weight(1f)) {
+                                if (product != null) {
+                                    TextButton(onClick = { open(line.handle) }, contentPadding = PaddingValues(0.dp)) {
+                                        Text(product.displayTitle(ar), fontWeight = FontWeight.Bold,
+                                            maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                    }
+                                } else Text(l("Saved item", "منتج محفوظ"))
+                                variant?.options?.values?.joinToString(" • ")?.takeIf { it.isNotBlank() }?.let {
+                                    Text(it, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                                }
+                                if (variant != null && product != null) {
+                                    Text(productMoney(variant.price, product.currency, ar),
+                                        color = colors.primary, fontWeight = FontWeight.Bold)
+                                }
+                                if (lookup == CartLookup.Missing || (detail != null && max == 0)) {
+                                    Text(l("This option is unavailable.", "هيدا الخيار مش متوفّر."), color = colors.error)
+                                } else if (variant != null && line.quantity > max) {
+                                    Text(l("Stock changed. Adjust quantity.", "المخزون تغيّر. عدّل الكمية."), color = colors.error)
+                                }
+                            }
+                        }
+                        HorizontalDivider(color = colors.outlineVariant)
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Surface(shape = RoundedCornerShape(10.dp), color = colors.surfaceVariant) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    IconButton(onClick = { change(line.variantId, line.quantity - 1, max) },
+                                        enabled = line.quantity > 1 && max > 0,
+                                        modifier = Modifier.semantics { contentDescription = l("Decrease quantity", "خفّض الكمية") }) {
+                                        Text("−", style = MaterialTheme.typography.titleMedium)
+                                    }
+                                    Text(line.quantity.toString(), fontWeight = FontWeight.Bold)
+                                    IconButton(onClick = { change(line.variantId, line.quantity + 1, max) },
+                                        enabled = line.quantity < max,
+                                        modifier = Modifier.semantics { contentDescription = l("Increase quantity", "زِد الكمية") }) {
+                                        Text("+", style = MaterialTheme.typography.titleMedium)
+                                    }
+                                }
+                            }
+                            Spacer(Modifier.weight(1f))
+                            TextButton(onClick = { change(line.variantId, 0, 0) }) { Text(l("Remove", "حذف")) }
+                        }
                     }
                 }
             }
+            if (lines.isNotEmpty()) item {
+                TextButton(onClick = shop) { Text(l("Continue shopping", "متابعة التسوّق")) }
+            }
         }
-        if (lines.isNotEmpty()) item {
-            Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(l("Order summary", "ملخص الطلب"), style = MaterialTheme.typography.titleLarge)
-                    if (subtotal != null) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(l("Items subtotal", "مجموع المنتجات"))
-                        Text(productMoney(subtotal.amount, subtotal.currency, ar), fontWeight = FontWeight.Bold)
+        if (lines.isNotEmpty()) {
+            Surface(color = colors.background, shadowElevation = 3.dp) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (subtotal != null) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Text(l("Items subtotal", "مجموع المنتجات"), Modifier.weight(1f), color = colors.onSurfaceVariant)
+                            Text(productMoney(subtotal.amount, subtotal.currency, ar), fontWeight = FontWeight.ExtraBold)
+                        }
                     }
-                    Button(onClick = checkout, enabled = subtotal != null, modifier = Modifier.fillMaxWidth()) {
-                        Text(l("Continue to checkout", "المتابعة لإتمام الطلب"))
+                    Button(onClick = checkout, enabled = subtotal != null,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), shape = RoundedCornerShape(12.dp)) {
+                        Text(l("Continue to checkout", "المتابعة لإتمام الطلب"), fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -235,7 +286,7 @@ private fun EmptyCart(ar: Boolean, shop: () -> Unit) {
                 "اكتشف أحدث الهواتف والإكسسوارات وأضف ما يناسبك إلى السلة."), textAlign = TextAlign.Center,
                 color = colors.onSurfaceVariant, fontSize = 14.sp, lineHeight = 24.sp)
             Spacer(Modifier.height(28.dp))
-            Button(onClick = shop, modifier = Modifier.height(48.dp), shape = RoundedCornerShape(12.dp),
+            Button(onClick = shop, modifier = Modifier.heightIn(min = 48.dp), shape = RoundedCornerShape(12.dp),
                 contentPadding = PaddingValues(horizontal = 28.dp)) {
                 Text(l("Start shopping", "ابدأ التسوّق"), fontSize = 14.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.width(8.dp))

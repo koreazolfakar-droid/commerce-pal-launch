@@ -365,10 +365,7 @@ internal fun CheckoutScreen(
                         CheckoutTotalRow(l("Delivery fee", "رسوم التوصيل"), productMoney(summary.delivery, summary.currency, ar))
                         CheckoutTotalRow(l("Order total", "الإجمالي"), productMoney(summary.total, summary.currency, ar), true)
                     } else if (setting == DeliverySetting.Loading) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                            Text(l("Checking delivery fee…", "جارٍ التحقق من رسوم التوصيل…"))
-                        }
+                        StorefrontLoading(l("Checking delivery fee…", "جارٍ التحقق من رسوم التوصيل…"))
                     } else {
                         Text(l("The total could not be verified. Check your bag and try again.",
                             "تعذّر التحقق من الإجمالي. راجع السلة وحاول من جديد."), color = colors.error)

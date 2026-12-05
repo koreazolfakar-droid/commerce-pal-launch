@@ -25,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -182,12 +183,10 @@ private fun CustomerOrdersScreen(ar: Boolean, signIn: () -> Unit, modifier: Modi
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         when {
             account == null -> item { OrdersSignIn(ar, signIn) }
-            orders == null && !loadFailed -> item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+            orders == null && !loadFailed -> item { StorefrontLoading(l("Loading your orders…", "جارٍ تحميل طلباتك…")) }
             orders == null -> item {
-                OrderPanel {
-                    Text(l("Could not load your orders.", "تعذّر تحميل طلباتك."), color = colors.error)
-                    TextButton(onClick = { refresh++ }) { Text(l("Try again", "أعد المحاولة")) }
-                }
+                StorefrontFeedback(R.drawable.ic_store_orders, l("Could not load your orders.", "تعذّر تحميل طلباتك."),
+                    actionLabel = l("Try again", "أعد المحاولة")) { refresh++ }
             }
             else -> {
                 if (loadFailed) item {
@@ -262,7 +261,7 @@ private fun CustomerOrdersScreen(ar: Boolean, signIn: () -> Unit, modifier: Modi
                     item {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                Text(l("My orders", "طلباتي"), fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
+                                Text(l("My orders", "طلباتي"), Modifier.semantics { heading() }, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
                                 Text(l("Track your orders and view their details.", "تابع طلباتك واطّلع على تفاصيلها."), color = colors.onSurfaceVariant, fontSize = 13.sp)
                             }
                             TextButton(onClick = { refresh++ }, enabled = !refreshing) { Text(l("Refresh", "تحديث")) }
@@ -276,7 +275,9 @@ private fun CustomerOrdersScreen(ar: Boolean, signIn: () -> Unit, modifier: Modi
                         }
                     }
                     if (groups.all { it.second.isEmpty() }) item {
-                        OrderPanel { Text(l("No orders with this status", "لا توجد طلبات بهذه الحالة")) }
+                        val empty = if (all.isEmpty()) l("You haven't placed any orders yet.", "ما عندك طلبات بعد.")
+                            else l("No orders with this status", "لا توجد طلبات بهذه الحالة")
+                        StorefrontFeedback(R.drawable.ic_store_orders, empty)
                     }
                     groups.filter { it.second.isNotEmpty() }.forEach { (label, group) ->
                         item { Text(label, fontSize = 18.sp, fontWeight = FontWeight.SemiBold) }

@@ -234,10 +234,9 @@ internal fun StorefrontHome(state: HomeUiState, repository: HomeRepository, arab
                                 }
                             }
                             if (state.failed) item(key = "retry") {
-                                Column {
-                                    Text(l("Could not load products right now.", "تعذّر تحميل المنتجات حاليًا."))
-                                    OutlinedButton(onClick = onRefresh) { Text(l("Try again", "جرّب من جديد")) }
-                                }
+                                StorefrontFeedback(R.drawable.ic_store_bag,
+                                    l("Could not load products right now.", "تعذّر تحميل المنتجات حاليًا."),
+                                    actionLabel = l("Try again", "جرّب من جديد"), action = onRefresh)
                             }
                             if (state.sections.bestSellers.isNotEmpty()) item(key = "best") {
                                 ProductRail(title(key, l("Best sellers", "الأكثر مبيعًا")), state.sections.bestSellers,

@@ -183,13 +183,9 @@ internal fun StoreSearchOverlay(ar: Boolean, links: StorefrontScreenLinks, dismi
                             when {
                                 result == null -> item("loading") { SearchMessage(l("Searching…", "جارٍ البحث…")) }
                                 result?.isFailure == true -> item("retry") {
-                                    Column(horizontalAlignment = Alignment.CenterHorizontally,
-                                        modifier = Modifier.fillMaxWidth()) {
-                                        SearchMessage(l("Search could not load. Please try again.", "تعذّر تحميل النتائج. حاول مجددًا."))
-                                        OutlinedButton(onClick = { retry++ }, modifier = Modifier.heightIn(min = 44.dp)) {
-                                            Text(l("Try again", "أعد المحاولة"))
-                                        }
-                                    }
+                                    StorefrontFeedback(R.drawable.ic_store_search,
+                                        l("Search could not load. Please try again.", "تعذّر تحميل النتائج. حاول مجددًا."),
+                                        actionLabel = l("Try again", "أعد المحاولة")) { retry++ }
                                 }
                                 data != null && data.products.isEmpty() && data.collections.isEmpty() -> item("empty") {
                                     SearchMessage(l("No matches found. Try a product name or category.", "لا توجد نتائج مطابقة. جرّب اسم المنتج أو نوعه."))

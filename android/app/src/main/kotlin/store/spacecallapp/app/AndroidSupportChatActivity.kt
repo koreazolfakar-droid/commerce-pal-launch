@@ -107,6 +107,10 @@ class AndroidSupportChatActivity : ComponentActivity() {
                             var reading by remember { mutableStateOf(false) }
                             var retryAfter by remember { mutableLongStateOf(0L) }
                             val refresh = remember(cursor) { Channel<Unit>(Channel.CONFLATED) }
+                            val refreshMessages = {
+                                if (cursor != null) cursor = null else refresh.trySend(Unit)
+                                Unit
+                            }
                             val scope = rememberCoroutineScope()
                             var attachedProduct by remember { mutableStateOf(inquiryProductId.takeUnless { inquiryConsumed }) }
                             var draft by remember { mutableStateOf("") }
@@ -250,7 +254,7 @@ class AndroidSupportChatActivity : ComponentActivity() {
                                     }
                                     TextButton(onClick = { searchOpen = !searchOpen; searchTerm = "" }) { Text(if (searchOpen) l("Close search", "إغلاق البحث") else l("Search", "بحث")) }
                                     TextButton(enabled = !reading && !readState.rateLimited,
-                                        onClick = { if (cursor != null) cursor = null else refresh.trySend(Unit) }) { Text(if (cursor != null) l("Latest", "الأحدث") else l("Refresh", "تحديث")) }
+                                        onClick = refreshMessages) { Text(if (cursor != null) l("Latest", "الأحدث") else l("Refresh", "تحديث")) }
                                 }
                                 HorizontalDivider(color = MaterialTheme.colorScheme.outline)
                                 if (confirmClose) {
@@ -273,10 +277,14 @@ class AndroidSupportChatActivity : ComponentActivity() {
                                 }
                                 Column(Modifier.fillMaxWidth().weight(1f).background(lerp(MaterialTheme.colorScheme.background, MaterialTheme.colorScheme.surfaceVariant, .48f)).padding(horizontal = 10.dp)) {
                                 when {
-                                    ready == null && !readState.failed -> CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally).padding(16.dp))
-                                    ready == null -> Text(if (readState.rateLimited)
-                                        l("Please wait. We'll retry automatically.", "يرجى الانتظار. سنحاول مجدداً تلقائياً.")
-                                    else l("Could not load your conversation. Try refresh.", "تعذّر تحميل محادثتك. جرّب التحديث."))
+                                    ready == null && !readState.failed -> StorefrontLoading(l("Loading conversation…", "جارٍ تحميل المحادثة…"))
+                                    ready == null && readState.rateLimited -> StorefrontFeedback(R.drawable.ic_store_chat,
+                                        l("Please wait. We'll retry automatically.", "يرجى الانتظار. سنحاول مجدداً تلقائياً."),
+                                        Modifier.padding(vertical = 12.dp))
+                                    ready == null -> StorefrontFeedback(R.drawable.ic_store_chat,
+                                        l("Could not load your conversation. Try refresh.", "تعذّر تحميل محادثتك. جرّب التحديث."),
+                                        Modifier.padding(vertical = 12.dp), actionLabel = l("Refresh", "تحديث"),
+                                        action = refreshMessages.takeUnless { reading })
                                     ready.messages.isEmpty() -> Surface(Modifier.fillMaxWidth().padding(vertical = 12.dp),
                                         shape = RoundedCornerShape(20.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                                         color = MaterialTheme.colorScheme.surface) {

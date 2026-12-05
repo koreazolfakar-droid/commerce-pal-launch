@@ -89,7 +89,7 @@ private fun CustomerProfileEditor(ar: Boolean, loginEmail: String, profile: Resu
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 when {
-                    profile == null -> CircularProgressIndicator(Modifier.size(24.dp))
+                    profile == null -> StorefrontLoading(l("Loading your profile…", "جارٍ تحميل معلومات حسابك…"))
                     profile.isFailure -> Text(l("Couldn't load profile information.", "تعذّر تحميل معلومات الملف الشخصي."))
                     else -> {
                         Text(l("Update your contact details.", "حدّث معلومات التواصل الخاصة بك."))
@@ -154,7 +154,7 @@ private fun ProfileShortcut(title: String, @DrawableRes icon: Int, onClick: () -
         Column(Modifier.fillMaxWidth().padding(horizontal = 5.dp, vertical = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically)) {
             Icon(painterResource(icon), null, Modifier.size(21.dp), tint = MaterialTheme.colorScheme.primary)
-            Text(title, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
+            Text(title, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
         }
     }
 }

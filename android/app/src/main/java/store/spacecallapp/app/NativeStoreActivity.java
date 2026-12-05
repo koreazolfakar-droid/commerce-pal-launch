@@ -781,7 +781,7 @@ public final class NativeStoreActivity extends ComponentActivity {
         }
         if (found.isEmpty()) {
             if (loading || failed) addLoadState();
-            else results.addView(label(l("No products found", "ما لَقينا منتجات"), 17, muted, false));
+            else catalogueFeedback(l("No products found", "ما لَقينا منتجات"), null);
         } else {
             cards(results, found.subList(0, Math.min(visible, found.size())));
         }
@@ -796,19 +796,41 @@ public final class NativeStoreActivity extends ComponentActivity {
         }
     }
 
+    private void catalogueFeedback(String message, Runnable retry) {
+        LinearLayout panel = column();
+        panel.setGravity(Gravity.CENTER_HORIZONTAL);
+        panel.setBackground(shape(surface, border, 16));
+        panel.setPadding(dp(16), dp(18), dp(16), dp(18));
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
+        params.topMargin = dp(12);
+        results.addView(panel, params);
+
+        ImageView icon = new ImageView(this);
+        icon.setImageResource(R.drawable.ic_store_search);
+        icon.setColorFilter(blue);
+        panel.addView(icon, new LinearLayout.LayoutParams(dp(22), dp(22)));
+        TextView status = label(message, 15, text, true);
+        status.setGravity(Gravity.CENTER);
+        status.setPadding(0, dp(8), 0, dp(4));
+        status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        panel.addView(status);
+        if (retry != null) panel.addView(button(l("Try again", "جرّب من جديد"), false, retry));
+    }
+
     private void addLoadState() {
         if (failed) {
-            results.addView(label(l("Could not load the catalogue.", "ما قدرنا نحمّل المنتجات."), 16, muted, false));
-            results.addView(button(l("Try again", "جرّب من جديد"), true, this::fetchPage));
+            catalogueFeedback(l("Could not load the catalogue.", "ما قدرنا نحمّل المنتجات."), this::fetchPage);
         } else if (loading || products.isEmpty() && hasMore) {
+            LinearLayout pending = row();
+            pending.setGravity(Gravity.CENTER);
+            pending.setPadding(dp(12), dp(16), dp(12), dp(16));
             ProgressBar progress = new ProgressBar(this);
-            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(dp(28), dp(28));
-            params.gravity = Gravity.CENTER_HORIZONTAL;
-            params.topMargin = dp(20);
-            results.addView(progress, params);
-            TextView message = label(l("Loading products…", "عم نحمّل المنتجات…"), 14, muted, false);
-            message.setGravity(Gravity.CENTER);
-            results.addView(message);
+            LinearLayout.LayoutParams indicator = new LinearLayout.LayoutParams(dp(20), dp(20));
+            indicator.setMarginEnd(dp(10));
+            pending.addView(progress, indicator);
+            pending.addView(label(l("Loading products…", "عم نحمّل المنتجات…"), 14, muted, false),
+                    new LinearLayout.LayoutParams(-2, -2));
+            results.addView(pending, new LinearLayout.LayoutParams(-1, -2));
         }
     }
 
