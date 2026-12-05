@@ -14,6 +14,20 @@ internal data class SupportAdditionStatus(val id: String, val number: String, va
     val currency: String, val price: BigDecimal, val status: String, val newTotal: BigDecimal?,
     val requestMessageId: String?, val decisionMessageId: String?)
 
+internal data class AdditionAcknowledgement(val requestId: String, val status: String)
+
+internal fun submitAdditionRequest(attempt: AdditionAttempt, request: (Map<String, Any>) -> AdditionAcknowledgement) {
+    if (attempt.quantity !in 1..minOf(attempt.quote.maxQuantity, 20) || attempt.order.currency != attempt.quote.currency ||
+        attempt.order.status !in setOf("new", "confirmed") ||
+        !NativeCatalog.validCategoryId(attempt.order.id) || !NativeCatalog.validCategoryId(attempt.quote.variantId) ||
+        !NativeCatalog.validCategoryId(attempt.id)) throw StoreApiError("invalid_addition")
+    val ack = request(mapOf("p_id" to attempt.id, "p_order_id" to attempt.order.id,
+        "p_variant_id" to attempt.quote.variantId, "p_quantity" to attempt.quantity,
+        "p_expected_price" to attempt.quote.price, "p_expected_total" to attempt.order.total))
+    if (ack.requestId != attempt.id || ack.status !in setOf("pending", "approved", "rejected"))
+        throw StoreApiError("invalid_support_response")
+}
+
 internal object SupportAdditionApi {
     private const val PATH = "/rest/v1/rpc/support_order_additions"
     private fun request(session: CustomerAppSession, action: String, extra: JSONObject = JSONObject()): String {
@@ -45,16 +59,11 @@ internal object SupportAdditionApi {
         if (variant.maxQuantity <= 0 || product.product.currency != snapshot.currency) throw StoreApiError("product_unavailable")
         return AdditionQuote(variant.id, product.product.currency, variant.price, variant.maxQuantity.coerceAtMost(20))
     }
-    fun submit(session: CustomerAppSession, attempt: AdditionAttempt) {
-        if (attempt.quantity !in 1..attempt.quote.maxQuantity || attempt.order.currency != attempt.quote.currency ||
-            !NativeCatalog.validCategoryId(attempt.order.id) || !NativeCatalog.validCategoryId(attempt.quote.variantId) ||
-            !NativeCatalog.validCategoryId(attempt.id)) throw StoreApiError("invalid_addition")
-        val payload = JSONObject().put("p_id", attempt.id).put("p_order_id", attempt.order.id)
-            .put("p_variant_id", attempt.quote.variantId).put("p_quantity", attempt.quantity)
-            .put("p_expected_price", attempt.quote.price).put("p_expected_total", attempt.order.total)
+    fun submit(session: CustomerAppSession, attempt: AdditionAttempt) = submitAdditionRequest(attempt) { fields ->
+        val payload = JSONObject()
+        fields.forEach { (key, value) -> payload.put(key, value) }
         val ack = JSONObject(request(session, "request", payload))
-        if (ack.optString("id") != attempt.id || ack.optString("status") !in setOf("pending","approved","rejected"))
-            throw StoreApiError("invalid_support_response")
+        AdditionAcknowledgement(ack.optString("id"), ack.optString("status"))
     }
     fun list(session: CustomerAppSession): List<SupportAdditionStatus> = rows(request(session, "list"), 30).mapNotNull { row ->
         val id = row.optString("id").takeIf(NativeCatalog::validCategoryId) ?: return@mapNotNull null
