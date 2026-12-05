@@ -240,8 +240,8 @@ private fun ProductDetailScreen(state: DetailState, catalog: NativeCatalog, imag
     val optionSummary = selected?.options.orEmpty().values.filter(VariantPicker::visibleOption).joinToString(" · ")
 
     Column(modifier.fillMaxSize()) {
-        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)
-            .padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = StorefrontLayout.gutter)
+            .padding(bottom = StorefrontLayout.gutter), verticalArrangement = Arrangement.spacedBy(StorefrontLayout.gutter)) {
             Column {
                 ProductBreadcrumb(product.displayTitle(ar), detail.category, ar, openHome, openShop, openCategory)
                 key(product.handle, selected?.image) { ProductGallery(photos, images, ar, dark) }
@@ -335,15 +335,10 @@ private fun ProductPurchaseBar(ar: Boolean, variant: ProductVariant?, quantity: 
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { variant?.let(onAdd) }, enabled = ready,
-                shape = MaterialTheme.shapes.medium,
-                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
-                modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
-                Icon(painterResource(R.drawable.ic_store_bag), null, Modifier.size(16.dp))
-                Spacer(Modifier.width(6.dp))
-                Text(if (ready) l("Add to cart", "أضف إلى السلة") else l("Sold out", "نفد المخزون"),
-                    textAlign = TextAlign.Center)
-            }
+            StorefrontPrimaryAction(
+                label = if (ready) l("Add to cart", "أضف إلى السلة") else l("Sold out", "نفد المخزون"),
+                onClick = { variant?.let(onAdd) }, enabled = ready, icon = R.drawable.ic_store_bag,
+                modifier = Modifier.weight(1f), compact = true)
             OutlinedButton(onClick = { variant?.let(onBuy) }, enabled = ready,
                 shape = MaterialTheme.shapes.medium,
                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),

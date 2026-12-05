@@ -8,8 +8,39 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+
+/** Spacing and typography roles shared by the Android storefront design. */
+internal object StorefrontLayout {
+    val gutter = 16.dp
+    val inlineGap = 8.dp
+    val sectionGap = 24.dp
+    val minTouch = 48.dp
+}
+
+@Composable
+internal fun StorefrontPrimaryAction(label: String, onClick: () -> Unit,
+    modifier: Modifier = Modifier, enabled: Boolean = true, icon: Int? = null,
+    trailingIcon: Boolean = false, compact: Boolean = false) {
+    Button(onClick = onClick, enabled = enabled, shape = MaterialTheme.shapes.medium,
+        modifier = modifier.heightIn(min = StorefrontLayout.minTouch),
+        contentPadding = PaddingValues(horizontal = if (compact) 10.dp else StorefrontLayout.gutter,
+            vertical = StorefrontLayout.inlineGap)) {
+        if (icon != null && !trailingIcon) {
+            Icon(painterResource(icon), null, Modifier.size(16.dp))
+            Spacer(Modifier.width(StorefrontLayout.inlineGap))
+        }
+        Text(label, style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+        if (icon != null && trailingIcon) {
+            Spacer(Modifier.width(StorefrontLayout.inlineGap))
+            Icon(painterResource(icon), null, Modifier.size(16.dp))
+        }
+    }
+}
 
 @Composable
 internal fun StorefrontActionPanel(content: @Composable ColumnScope.() -> Unit) {
@@ -17,7 +48,7 @@ internal fun StorefrontActionPanel(content: @Composable ColumnScope.() -> Unit) 
     Surface(Modifier.fillMaxWidth(), color = colors.surface) {
         Column {
             HorizontalDivider(color = colors.outlineVariant)
-            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+            Column(Modifier.fillMaxWidth().padding(horizontal = StorefrontLayout.gutter, vertical = StorefrontLayout.inlineGap),
                 verticalArrangement = Arrangement.spacedBy(6.dp), content = content)
         }
     }

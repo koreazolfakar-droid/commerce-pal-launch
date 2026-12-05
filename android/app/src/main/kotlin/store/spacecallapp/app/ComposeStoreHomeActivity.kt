@@ -250,8 +250,8 @@ internal fun StorefrontHome(state: HomeUiState, repository: HomeRepository, arab
     ) { padding ->
         PullToRefreshBox(isRefreshing = state.refreshing, onRefresh = onRefresh,
             modifier = Modifier.padding(padding).statusBarsPadding().fillMaxSize()) {
-            LazyColumn(state = scroll, contentPadding = PaddingValues(start = 14.dp, end = 14.dp, bottom = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(24.dp)) {
+            LazyColumn(state = scroll, contentPadding = PaddingValues(start = StorefrontLayout.gutter, end = StorefrontLayout.gutter, bottom = StorefrontLayout.sectionGap),
+                verticalArrangement = Arrangement.spacedBy(StorefrontLayout.sectionGap)) {
                 item(key = "home-header-and-search") {
                     Column {
                         StoreHeader(brand = chrome.storeName, arabic = arabic, dark = dark, onTheme = onTheme,
@@ -419,7 +419,7 @@ private fun HomeRailHeader(title: String, subtitle: String, ar: Boolean, browse:
                 Icon(painterResource(R.drawable.ic_store_arrow), null, Modifier.size(14.dp))
             }
         }
-        Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(subtitle, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
