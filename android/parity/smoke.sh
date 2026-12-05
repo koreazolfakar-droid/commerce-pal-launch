@@ -320,6 +320,11 @@ if [[ ${SPACE_CALL_QA_STORE_SETTINGS:-0} == 1 ]]; then
   tap_owned_node "$output/home-settings-menu-ui.xml" 'Settings'
   capture_native_destination StoreSettingsActivity store-settings-top 'text="Settings"'
   grep -Fq 'text="Preferences"' "$output/store-settings-top-ui.xml"
+  tap_owned_node "$output/store-settings-top-ui.xml" 'Appearance'
+  capture_native_destination StoreSettingsActivity store-settings-appearance 'text="System default"'
+  grep -Fq 'text="Light"' "$output/store-settings-appearance-ui.xml"
+  grep -Fq 'text="Dark"' "$output/store-settings-appearance-ui.xml"
+  tap_owned_node "$output/store-settings-appearance-ui.xml" 'Close'
   capture_visible /store-settings store-settings-support 'text="Shipping"' true
   tap_owned_node "$output/store-settings-support-ui.xml" 'Shipping'
   capture_native_destination StoreInfoActivity store-settings-shipping 'text="Shipping"'
@@ -740,13 +745,13 @@ if [[ ${SPACE_CALL_QA_STOREFRONT_PARITY:-0} == 1 ]]; then
   tap_owned_node "$output/native-faq-ui.xml" 'Are the products genuine?' 'هل المنتجات أصلية؟'
   capture_visible /faq native-faq-answer 'text="(Product condition and available warranty|تظهر حالة المنتج ومعلومات الضمان)[^"]*"'
   capture /category/smartphone NativeStoreActivity native-category-link 'catalog-product:[a-z0-9][a-z0-9-]*'
-  capture_visible /category/smartphone native-search-entry 'text="(Search phones, tablets, audio, accessories…|ابحث عن الهواتف والأجهزة اللوحية والصوتيات والإكسسوارات…)"'
-  tap_owned_node "$output/native-search-entry-ui.xml" 'Search phones, tablets, audio, accessories…' 'ابحث عن الهواتف والأجهزة اللوحية والصوتيات والإكسسوارات…'
+  capture_visible /category/smartphone native-search-entry 'text="(Search products and brands|ابحث عن منتج أو علامة تجارية)"'
+  tap_owned_node "$output/native-search-entry-ui.xml" 'Search products and brands' 'ابحث عن منتج أو علامة تجارية'
   capture_visible /category/smartphone native-search-preview 'content-desc="(Close search|إغلاق البحث)"'
   tap_owned_node "$output/native-search-preview-ui.xml" 'Close search' 'إغلاق البحث'
   capture_native_destination NativeStoreActivity native-search-closed 'catalog-product:[a-z0-9][a-z0-9-]*'
-  capture_visible /category/smartphone native-search-reopen 'text="(Search phones, tablets, audio, accessories…|ابحث عن الهواتف والأجهزة اللوحية والصوتيات والإكسسوارات…)"'
-  tap_owned_node "$output/native-search-reopen-ui.xml" 'Search phones, tablets, audio, accessories…' 'ابحث عن الهواتف والأجهزة اللوحية والصوتيات والإكسسوارات…'
+  capture_visible /category/smartphone native-search-reopen 'text="(Search products and brands|ابحث عن منتج أو علامة تجارية)"'
+  tap_owned_node "$output/native-search-reopen-ui.xml" 'Search products and brands' 'ابحث عن منتج أو علامة تجارية'
   capture_visible /category/smartphone native-search-before-query 'content-desc="(Close search|إغلاق البحث)"'
   adb shell input text Honor%sWatch%s4
   capture_visible /category/smartphone native-search-live-result 'content-desc="search-suggestion:honor-watch-4"'

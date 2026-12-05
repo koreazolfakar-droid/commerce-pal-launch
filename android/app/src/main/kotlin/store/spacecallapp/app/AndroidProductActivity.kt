@@ -60,8 +60,6 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 import java.math.BigDecimal
-import java.text.NumberFormat
-import java.util.Currency
 import java.util.Locale
 
 internal data class ProductCategory(val id: String, val name: String, val arabic: String) {
@@ -507,10 +505,10 @@ private fun ProductPurchaseCard(detail: AndroidProductDetail, selected: ProductV
                 }
                 val store = settings.infoText("site_name").ifBlank { "Space Call" }
                 val message = buildList {
-                    add("Hello $store, I would like to order:")
+                    add(l("Hello $store, I would like to order:", "مرحبًا $store، أرغب بطلب:"))
                     add(title)
-                    if (options.isNotEmpty()) add("Selected options: $options")
-                    add("Quantity: $count")
+                    if (options.isNotEmpty()) add(l("Selected options: $options", "الخيارات المحددة: $options"))
+                    add(l("Quantity: $count", "الكمية: $count"))
                     add("https://www.spacecallapp.store/product/${product.handle}")
                 }.joinToString("\n")
                 openStoreWhatsApp(context, settings, message)
@@ -558,7 +556,8 @@ private fun ProductPurchaseCard(detail: AndroidProductDetail, selected: ProductV
                         for (value in values) {
                             val next = VariantPicker.select(detail.variants, selected, name, value)
                             FilterChip(selected = selected?.options?.get(name) == value, enabled = next != null,
-                                onClick = { next?.let(changeVariant) }, label = { Text(value) })
+                                onClick = { next?.let(changeVariant) }, modifier = Modifier.heightIn(min = 48.dp),
+                                label = { Text(value) })
                         }
                     }
                 }
@@ -701,6 +700,4 @@ private fun ProductInfoSection(label: String, expanded: Boolean, change: (Boolea
 }
 
 internal fun productMoney(amount: BigDecimal, currency: String, ar: Boolean): String =
-    runCatching { NumberFormat.getCurrencyInstance(if (ar) Locale.forLanguageTag("ar-LB") else Locale.US)
-        .apply { this.currency = Currency.getInstance(currency) }.format(amount) }
-        .getOrElse { amount.toPlainString() + " " + currency }
+    StorePriceFormat.display(amount, currency, ar)

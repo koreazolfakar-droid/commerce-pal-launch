@@ -20,6 +20,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -84,7 +85,10 @@ class AndroidSupportChatActivity : ComponentActivity() {
                                 Text(l("Space Call Support", "دعم Space Call"), style = MaterialTheme.typography.titleMedium)
                             }
                         }, navigationIcon = {
-                            TextButton(onClick = { finish() }) { Text(l("Back", "رجوع")) }
+                            IconButton(onClick = { finish() }) {
+                                Icon(painterResource(R.drawable.ic_store_arrow), l("Back", "رجوع"),
+                                    Modifier.size(22.dp).rotate(180f))
+                            }
                         })
                     }) { insets ->
                         val content = Modifier.fillMaxSize().padding(insets).consumeWindowInsets(insets)
@@ -311,12 +315,14 @@ class AndroidSupportChatActivity : ComponentActivity() {
                                             contentPadding = PaddingValues(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                             items(visible.asReversed(), key = { it.id }) { message ->
                                                 Box(Modifier.fillMaxWidth(), contentAlignment = if (message.own) Alignment.CenterEnd else Alignment.CenterStart) {
-                                                    Surface(Modifier.fillMaxWidth(.83f).widthIn(max = 576.dp),
+                                                    Surface(Modifier.widthIn(max = 576.dp).fillMaxWidth(.85f),
                                                         shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp, bottomStart = if (message.own) 16.dp else 4.dp, bottomEnd = if (message.own) 4.dp else 16.dp),
-                                                        color = if (message.own) lerp(MaterialTheme.colorScheme.surface, MaterialTheme.colorScheme.primary, .12f) else MaterialTheme.colorScheme.surface,
+                                                        color = if (message.own) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
                                                         border = BorderStroke(1.dp, if (message.own) lerp(MaterialTheme.colorScheme.outline, MaterialTheme.colorScheme.primary, .17f) else MaterialTheme.colorScheme.outline)) {
                                                         Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
-                                                            Text(if (message.own) l("You", "أنت") else l("Support", "الدعم"), style = MaterialTheme.typography.labelMedium)
+                                                            Text(if (message.own) l("You", "أنت") else l("Support", "الدعم"),
+                                                                style = MaterialTheme.typography.labelMedium,
+                                                                color = MaterialTheme.colorScheme.onSurfaceVariant)
                                                             message.product?.let { product ->
                                                                 SupportSnapshotCard(product, ar, productImages) {
                                                                     startActivity(Intent(this@AndroidSupportChatActivity, AndroidProductActivity::class.java).putExtra("productHandle", product.handle))

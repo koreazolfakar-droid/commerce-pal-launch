@@ -12,9 +12,10 @@ import org.json.JSONObject
 
 internal enum class StoreNavTab(val route: String, val english: String, val arabic: String) {
     Home("/", "Home", "الرئيسية"),
+    Shop("/shop", "Shop", "المتجر"),
     Search("/search", "Search", "البحث"),
-    Bag("/cart", "Bag", "السلة"),
-    Orders("/my-orders", "My orders", "طلباتي");
+    Bag("/cart", "Cart", "السلة"),
+    Account("/account", "My account", "حسابي");
 
     fun title(ar: Boolean) = if (ar) arabic else english
 }
@@ -31,26 +32,18 @@ internal data class StoreBottomNavConfig(
     val brandColor: String = "",
 ) {
     fun resolve(arabic: Boolean): List<ResolvedStoreNav> {
-        if (rows.none { destination(it.route) != null })
-            return StoreNavTab.entries.map { ResolvedStoreNav(it, it.title(arabic)) }
-        val eligible = rows.sortedBy { it.sort }.mapNotNull { row ->
-            val tab = destination(row.route) ?: return@mapNotNull null
-            val label = row.label.locale(arabic).trim().take(72)
-            if (!row.visible || label.isBlank()) null else Triple(row, tab, label)
+        val byRoute = rows.sortedBy { it.sort }.groupBy { it.route }
+        return StoreNavTab.entries.mapNotNull { tab ->
+            val row = byRoute[tab.route]?.firstOrNull { it.visible }
+            if (row == null && byRoute.containsKey(tab.route) && tab !in nativeDestinations)
+                return@mapNotNull null
+            val title = row?.label?.locale(arabic)?.trim()?.take(72).orEmpty()
+            ResolvedStoreNav(tab, title.ifBlank { tab.title(arabic) }, row?.icon.orEmpty())
         }
-        val explicitOrders = eligible.any { (row, _, _) -> row.route == "/my-orders" }
-        return eligible.mapNotNull { (row, tab, label) ->
-            if (row.route == "/categories") {
-                if (explicitOrders) null else ResolvedStoreNav(tab, tab.title(arabic), "ClipboardList")
-            } else ResolvedStoreNav(tab, label, row.icon)
-        }.distinctBy { it.tab }.sortedBy { it.tab.ordinal }
     }
 
     companion object {
-        private fun destination(route: String): StoreNavTab? = when (route) {
-            "/categories" -> StoreNavTab.Orders
-            else -> StoreNavTab.entries.find { it.route == route }
-        }
+        private val nativeDestinations = setOf(StoreNavTab.Shop, StoreNavTab.Account)
 
         fun parse(snapshot: JSONObject): StoreBottomNavConfig {
             val settings = snapshot.optJSONObject("settings")
@@ -60,7 +53,7 @@ internal data class StoreBottomNavConfig(
                 val row = rows.optJSONObject(index) ?: return@mapNotNull null
                 fun text(k: String) = if (row.isNull(k)) "" else row.optString(k).trim()
                 val route = text("href")
-                if (text("area") != "bottom" || destination(route) == null) return@mapNotNull null
+                if (text("area") != "bottom" || StoreNavTab.entries.none { it.route == route }) return@mapNotNull null
                 StoreNavRow(route, HomeCopy(text("label"), text("label_en"), text("label_ar")),
                     row.optBoolean("is_visible", false), row.optInt("sort_order"), text("icon_value")
                         .takeIf { text("icon_type") == "lucide" }.orEmpty())

@@ -7,9 +7,12 @@ import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.ExperimentalTextApi
+import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
@@ -35,7 +38,7 @@ internal fun SpaceCallTheme(arabic: Boolean, dark: Boolean, brandColor: String =
             Font(id, weight = weight, variationSettings = FontVariation.Settings(FontVariation.weight(weight.weight)))
         })
         val base = Typography()
-        base.copy(
+        val type = base.copy(
             displayLarge = base.displayLarge.copy(fontFamily = family),
             displayMedium = base.displayMedium.copy(fontFamily = family),
             displaySmall = base.displaySmall.copy(fontFamily = family),
@@ -46,15 +49,32 @@ internal fun SpaceCallTheme(arabic: Boolean, dark: Boolean, brandColor: String =
             headlineSmall = base.headlineSmall.copy(fontFamily = family, fontWeight = FontWeight.Bold),
             titleLarge = base.titleLarge.copy(fontFamily = family, fontSize = 20.sp, lineHeight = 24.sp),
             bodyLarge = base.bodyLarge.copy(fontFamily = family),
-            bodyMedium = base.bodyMedium.copy(fontFamily = family, fontSize = 13.sp, lineHeight = 19.5.sp),
-            bodySmall = base.bodySmall.copy(fontFamily = family, fontSize = 11.5.sp),
+            bodyMedium = base.bodyMedium.copy(fontFamily = family, fontSize = 14.sp, lineHeight = if (arabic) 22.sp else 20.sp),
+            bodySmall = base.bodySmall.copy(fontFamily = family, fontSize = 12.sp, lineHeight = if (arabic) 19.sp else 17.sp),
             labelLarge = base.labelLarge.copy(fontFamily = family),
             labelMedium = base.labelMedium.copy(fontFamily = family),
-            labelSmall = base.labelSmall.copy(fontFamily = family, fontSize = 10.sp, lineHeight = 12.sp),
+            labelSmall = base.labelSmall.copy(fontFamily = family, fontSize = 11.sp, lineHeight = if (arabic) 17.sp else 15.sp),
         )
+        if (arabic) {
+            val fontPadding = PlatformTextStyle(includeFontPadding = true)
+            type.copy(
+                headlineSmall = type.headlineSmall.copy(platformStyle = fontPadding),
+                titleLarge = type.titleLarge.copy(platformStyle = fontPadding),
+                titleMedium = type.titleMedium.copy(platformStyle = fontPadding),
+                titleSmall = type.titleSmall.copy(platformStyle = fontPadding),
+                bodyLarge = type.bodyLarge.copy(platformStyle = fontPadding),
+                bodyMedium = type.bodyMedium.copy(platformStyle = fontPadding),
+                bodySmall = type.bodySmall.copy(platformStyle = fontPadding),
+                labelLarge = type.labelLarge.copy(platformStyle = fontPadding),
+                labelMedium = type.labelMedium.copy(platformStyle = fontPadding),
+                labelSmall = type.labelSmall.copy(platformStyle = fontPadding),
+            )
+        } else type
     }
     val t = StorefrontColors
-    val brand = remember(brandColor, dark) { StorefrontBrand.colors(brandColor, dark) }
+    val chrome by StoreBottomNavState.config.collectAsStateWithLifecycle()
+    val accent = brandColor.ifBlank { chrome.brandColor }
+    val brand = remember(accent, dark) { StorefrontBrand.colors(accent, dark) }
     val colors = remember(brand, dark) {
         if (dark) darkColorScheme(
             primary = brand?.first ?: Color(t.darkPrimary), onPrimary = brand?.second ?: Color(t.darkOnPrimary),
@@ -72,7 +92,7 @@ internal fun SpaceCallTheme(arabic: Boolean, dark: Boolean, brandColor: String =
             surfaceVariant = Color(t.lightSurfaceVariant), onSurfaceVariant = Color(t.lightMuted),
             outline = Color(t.lightBorder), outlineVariant = Color(t.lightBorder),
             primaryContainer = Color(t.lightAccent), onPrimaryContainer = Color(t.lightPrimary),
-            tertiary = Color(t.lightSuccess), onTertiary = Color(t.lightOnSuccess),
+            tertiary = Color(0xff087844), onTertiary = Color(t.lightOnSuccess),
             error = Color(t.lightError), onError = Color(t.lightOnError),
         )
     }

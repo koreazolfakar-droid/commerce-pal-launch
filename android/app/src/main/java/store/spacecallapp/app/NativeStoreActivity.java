@@ -32,11 +32,9 @@ import androidx.appcompat.widget.AppCompatImageView;
 import androidx.core.content.res.ResourcesCompat;
 import androidx.compose.ui.platform.ComposeView;
 
-import java.text.NumberFormat;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
-import java.util.Currency;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.Set;
@@ -409,7 +407,7 @@ public final class NativeStoreActivity extends ComponentActivity {
                         reloadShopSelection();
                     });
                 });
-        filter.setMinHeight(dp(44));
+        filter.setMinHeight(dp(48));
         filter.setTextSize(12);
         LinearLayout.LayoutParams filterSize = new LinearLayout.LayoutParams(-2, -2);
         filterSize.setMarginEnd(dp(8));
@@ -418,7 +416,7 @@ public final class NativeStoreActivity extends ComponentActivity {
         sort.setContentDescription(l("Sort: ", "ترتيب: ") + sortTitle(sortMode));
         sort.setSingleLine(true);
         sort.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        sort.setMinHeight(dp(44));
+        sort.setMinHeight(dp(48));
         sort.setTextSize(12);
         sort.setOnClickListener(anchor -> ShopSortControl.show(anchor, sortMode, this::sortTitle, chosen -> {
             if (chosen == sortMode) return;
@@ -516,8 +514,13 @@ public final class NativeStoreActivity extends ComponentActivity {
         return view;
     }
 
+    private boolean canShowDenseGrid() {
+        Configuration config = getResources().getConfiguration();
+        return config.screenWidthDp >= 360 && config.fontScale <= 1.15f;
+    }
+
     private void selectShopColumns(ShopColumnMode mode) {
-        if (shopColumns == mode) return;
+        if ((mode == ShopColumnMode.Dense && !canShowDenseGrid()) || shopColumns == mode) return;
         shopColumns = mode;
         getSharedPreferences("space-call-shop-view", MODE_PRIVATE).edit().putString(SHOP_COLUMNS, mode.key).apply();
         updateShopColumnControls();
@@ -525,8 +528,10 @@ public final class NativeStoreActivity extends ComponentActivity {
     }
 
     private void updateShopColumnControls() {
-        updateShopColumnButton(twoColumnButton, shopColumns == ShopColumnMode.Grid);
-        updateShopColumnButton(threeColumnButton, shopColumns == ShopColumnMode.Dense);
+        boolean dense = canShowDenseGrid();
+        threeColumnButton.setVisibility(dense ? View.VISIBLE : View.GONE);
+        updateShopColumnButton(twoColumnButton, !dense || shopColumns == ShopColumnMode.Grid);
+        updateShopColumnButton(threeColumnButton, dense && shopColumns == ShopColumnMode.Dense);
     }
 
     private void updateShopColumnButton(ImageButton button, boolean active) {
@@ -934,7 +939,7 @@ public final class NativeStoreActivity extends ComponentActivity {
     }
 
     private void cards(LinearLayout into, List<NativeProduct> list) {
-        int columns = SHOP.equals(screen) ? shopColumns.columns : 2;
+        int columns = SHOP.equals(screen) && canShowDenseGrid() ? shopColumns.columns : 2;
         Set<String> saved = SHOP.equals(screen) || SEARCH.equals(screen) ? wishlist.handles() : Collections.emptySet();
         for (int i = 0; i < list.size(); i += columns) {
             LinearLayout pair = row();
@@ -999,7 +1004,8 @@ public final class NativeStoreActivity extends ComponentActivity {
 
         TextView name = label(product.displayTitle(arabic), dense ? 11 : 12, text, false);
         name.setMinLines(2);
-        name.setMaxLines(2);
+        name.setMaxLines(dense ? 2 : 3);
+        name.setIncludeFontPadding(true);
         name.setPadding(0, dp(4), 0, 0);
         name.setEllipsize(android.text.TextUtils.TruncateAt.END);
         tile.addView(name, new LinearLayout.LayoutParams(-1, -2));
@@ -1009,7 +1015,7 @@ public final class NativeStoreActivity extends ComponentActivity {
 
         String stockText = product.available ? l("In stock", "متوفر") : l("Out of stock", "نفد المخزون");
         int statusColor = (int) (product.available
-                ? (dark ? StorefrontColors.darkSuccess : StorefrontColors.lightSuccess)
+                ? (dark ? StorefrontColors.darkSuccess : 0xff087844L)
                 : (dark ? StorefrontColors.darkError : StorefrontColors.lightError));
         LinearLayout availability = row();
         availability.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
@@ -1113,13 +1119,7 @@ public final class NativeStoreActivity extends ComponentActivity {
     }
 
     private String formatPrice(java.math.BigDecimal price, String currency) {
-        try {
-            NumberFormat format = NumberFormat.getCurrencyInstance(arabic ? Locale.forLanguageTag("ar-LB") : Locale.US);
-            format.setCurrency(Currency.getInstance(currency));
-            return format.format(price);
-        } catch (IllegalArgumentException ignored) {
-            return price.toPlainString() + " " + currency;
-        }
+        return StorePriceFormat.display(price, currency, arabic);
     }
 
     private void directory(String name) {

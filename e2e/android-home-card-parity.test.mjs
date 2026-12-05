@@ -12,24 +12,25 @@ test("home rail has a square, uncropped media stage with no inset secondary fram
   assert.match(source, /crop = false/);
 });
 
-test("homepage cards fit their rail responsively with two full-height title lines and a stable price row", () => {
+test("homepage cards fit their rail responsively with space to wrap longer names and a clear price", () => {
   assert.match(web("styles.css"), /clamp\(9\.75rem, 44cqw, 13rem\)/);
   const source = native();
   assert.match(source, /maxWidth \* 0\.44f/);
-  assert.match(source, /minLines = 2, maxLines = 2/);
+  assert.match(source, /minLines = 2, maxLines = 3/);
   assert.match(source, /hasDiscounts/);
   assert.match(source, /discountPercent\(\)/);
   assert.doesNotMatch(source, /ShopPhoto\(product\.photos\.firstOrNull\(\), repository, Modifier\.fillMaxWidth\(\)\.height\(106\.dp\)\)/);
 });
 
-test("Home market cards mirror the site footer, separate image actions and same-variant copy", () => {
+test("Home cards preserve distinct image actions and share the listing hierarchy with Wishlist", () => {
   const source = native();
   const market = source.slice(source.indexOf("private fun ProductRail("), source.indexOf("internal fun HomeProductCopy("));
   assert.match(market, /ic_store_heart_filled/);
   assert.match(market, /ic_store_eye/);
   assert.match(market, /SOLD OUT/);
   assert.match(market, /product\.variantSummary/);
-  assert.match(market, /color = colors\.onSurface, style = type\.bodyMedium/);
+  assert.match(market, /product\.brand[\s\S]+product\.price[\s\S]+product\.displayTitle\(ar\)[\s\S]+product\.variantSummary/);
+  assert.match(market, /color = colors\.onSurface, style = type\.bodyLarge, fontWeight = FontWeight.Bold/);
   assert.match(market, /ic_store_plus/);
   assert.match(market, /diameter = 38/);
   assert.match(source, /The latest additions to Space Call/);

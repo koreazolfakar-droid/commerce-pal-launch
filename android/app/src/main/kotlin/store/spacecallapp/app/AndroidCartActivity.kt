@@ -106,7 +106,7 @@ class AndroidCartActivity : ComponentActivity() {
                     val subtotal = checkedCartSubtotal(lines, lookups)
                     val retry = { refresh++; Unit }
                     val checkingOut = checkout
-                    StorefrontScreenChrome(arabic, dark, links, if (checkingOut) null else 2,
+                    StorefrontScreenChrome(arabic, dark, links, if (checkingOut) null else StoreNavTab.Bag,
                         lines.sumOf { it.quantity }, showSearch = false, onCart = ::leaveCheckout) { storefrontInsets ->
                         val content = Modifier.padding(storefrontInsets)
                         when {

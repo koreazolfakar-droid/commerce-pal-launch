@@ -7,6 +7,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -178,11 +179,12 @@ private fun WishlistScreen(ar: Boolean, catalog: NativeCatalog, repository: Home
             OutlinedCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     if (product != null) {
-                        ShopPhoto(product.photos.firstOrNull(), repository, Modifier.fillMaxWidth().aspectRatio(1f))
-                        TextButton(onClick = { view(handle) }, contentPadding = PaddingValues(0.dp)) {
-                            Text(product.displayTitle(ar), maxLines = 2, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Bold)
-                        }
-                        product.price?.let { Text(productMoney(it, product.currency, ar), color = colors.primary) }
+                        ShopPhoto(product.photos.firstOrNull(), repository,
+                            Modifier.fillMaxWidth().aspectRatio(1f).clickable(
+                                onClickLabel = product.displayTitle(ar)) { view(handle) })
+                        StoreProductCardCopy(product, ar, onSelect = { view(handle) })
+                        Text(if (product.available) l("In stock", "متوفر") else l("Out of stock", "نفد المخزون"),
+                            style = MaterialTheme.typography.labelSmall, color = if (product.available) colors.tertiary else colors.error)
                     } else {
                         if (products[handle] == null) LinearProgressIndicator(Modifier.fillMaxWidth())
                         Text(l("Saved product", "منتج محفوظ"))
