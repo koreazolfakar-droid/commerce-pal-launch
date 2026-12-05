@@ -53,12 +53,12 @@ internal fun StoreHeader(brand: String, arabic: Boolean, dark: Boolean, onTheme:
     onChat: (() -> Unit)? = null, onOrders: () -> Unit,
     drawerCategories: List<DrawerLink> = emptyList(), drawerBrands: List<DrawerLink> = emptyList(),
     drawerRefresh: (() -> Unit)? = null, inHomeFeed: Boolean = false,
-    categoryNav: (@Composable () -> Unit)? = null) {
+    onSettings: (() -> Unit)? = null, categoryNav: (@Composable () -> Unit)? = null) {
     fun l(en: String, ar: String) = if (arabic) ar else en
     val colors = MaterialTheme.colorScheme
     if (menuOpen) StorefrontDrawer(brand, arabic, dark, { onMenu(false) }, onHome, onAccount,
         onOrders, onLocation, onWishlist, onBrowse, onDeals, onSupport, onTheme, onLocale,
-        onChat, onDirectory, drawerCategories, drawerBrands, drawerRefresh)
+        onChat, onDirectory, drawerCategories, drawerBrands, drawerRefresh, onSettings)
     val surface = if (inHomeFeed) Modifier else Modifier.background(colors.surface).statusBarsPadding()
     Column(Modifier.fillMaxWidth().then(surface)) {
         Row(Modifier.fillMaxWidth().heightIn(min = if (inHomeFeed) 68.dp else 60.dp)
@@ -342,50 +342,6 @@ internal fun ManagedBrandRail(title: String, brands: List<HomeCategory>, reposit
                         }
                         Text(brand.title(ar), fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
                             maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                }
-            }
-        }
-    }
-}
-
-private data class HomeBenefit(val icon: Int, val title: String, val detail: String, val light: Long, val dark: Long)
-
-@Composable
-internal fun HomeBenefits(ar: Boolean, dark: Boolean) {
-    fun l(en: String, arabic: String) = if (ar) arabic else en
-    val benefits = listOf(
-        HomeBenefit(R.drawable.ic_store_bike, l("Fast delivery", "توصيل سريع"),
-            l("Across Lebanon", "إلى مختلف المناطق اللبنانية"), 0xff2563eb, 0xff38bdf8),
-        HomeBenefit(R.drawable.ic_store_warranty, l("Official warranty", "ضمان رسمي"),
-            l("Authentic, sourced products", "منتجات أصلية معتمدة"), 0xff7c3aed, 0xffa78bfa),
-        HomeBenefit(R.drawable.ic_store_returns, l("Easy returns", "إرجاع سهل"),
-            l("Per our published policy", "وفق سياستنا المعلنة"), 0xff0e7490, 0xff22d3ee),
-        HomeBenefit(R.drawable.ic_store_payment, l("Secure payment", "دفع آمن"),
-            l("Protected direct checkout", "إتمام دفع مباشر ومحمي"), 0xff047857, 0xff34d399),
-    )
-    val colors = MaterialTheme.colorScheme
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val cardWidth = (maxWidth - 8.dp) / 2
-        LazyRow(contentPadding = PaddingValues(vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(benefits, key = { it.icon }) { benefit ->
-                val ink = Color(if (dark) benefit.dark else benefit.light)
-                val iconShape = RoundedCornerShape(11.dp)
-                Surface(Modifier.width(cardWidth).height(66.dp), shape = RoundedCornerShape(20.dp),
-                    color = colors.surface, shadowElevation = 1.dp,
-                    border = BorderStroke(1.dp, colors.outline.copy(alpha = .65f))) {
-                    Row(Modifier.padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(34.dp).clip(iconShape).background(ink.copy(alpha = .1f))
-                            .border(1.dp, ink.copy(alpha = .2f), iconShape), contentAlignment = Alignment.Center) {
-                            Icon(painterResource(benefit.icon), null, Modifier.size(17.dp), tint = ink)
-                        }
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(benefit.title, fontSize = 12.sp, lineHeight = 15.sp, fontWeight = FontWeight.ExtraBold,
-                                maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(benefit.detail, fontSize = 10.sp, lineHeight = 12.5.sp, color = colors.onSurfaceVariant,
-                                maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
                     }
                 }
             }

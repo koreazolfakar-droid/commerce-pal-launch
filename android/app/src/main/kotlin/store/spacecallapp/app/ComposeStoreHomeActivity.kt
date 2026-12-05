@@ -133,6 +133,7 @@ class ComposeStoreHomeActivity : ComponentActivity() {
             DisposableEffect(preference) {
                 val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
                     if (key == "arabic") arabic = preference.getBoolean("arabic", initial)
+                    if (key == "theme") darkOverride = preference.getString("theme", null)
                 }
                 preference.registerOnSharedPreferenceChangeListener(listener)
                 onDispose { preference.unregisterOnSharedPreferenceChangeListener(listener) }
@@ -265,17 +266,14 @@ internal fun StorefrontHome(state: HomeUiState, repository: HomeRepository, arab
                                 DrawerLink(item.title(arabic), R.drawable.ic_store_warranty) {
                                     onBrowse("cmsBrand", item.id, item.title(arabic))
                                 }
-                            }, onChat = openChat)
+                            }, onChat = openChat, onSettings = links::settings)
                         StoreSearchRows(arabic, onLocation = openLocation, onSearch = { searchOpen = true }, inHomeFeed = true)
                     }
                 }
                 for (key in chrome.orderedSections()) {
                     when (key) {
                         "hero" -> item(key = "hero") {
-                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                CampaignRail(chrome.campaigns, repository, arabic, ::action)
-                                HomeBenefits(arabic, dark)
-                            }
+                            CampaignRail(chrome.campaigns, repository, arabic, ::action)
                         }
                         "categories" -> {
                             val managed = chrome.categories
@@ -346,55 +344,13 @@ internal fun StorefrontHome(state: HomeUiState, repository: HomeRepository, arab
                                 }
                             }
                         }
-                        "trust" -> item(key = "trust") {
-                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text(title(key, l("Why shop with Space Call", "لماذا تتسوق من Space Call")),
-                                    style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                                for (name in listOf(l("Fast delivery", "توصيل سريع"), l("Official warranty", "كفالة رسمية"),
-                                    l("Easy returns", "إرجاع سهل"), l("Secure payment", "دفع آمن"))) {
-                                    Text(name, style = MaterialTheme.typography.bodyMedium)
-                                }
-                                TextButton(onClick = { onWeb("/help") }) { Text(l("Help & support", "المساعدة والدعم")) }
-                            }
-                        }
+
                     }
                 }
-                item(key = "store-footer") { HomeStoreFooter(arabic, openDirectory, onWeb) }
             }
         }
     }
     if (searchOpen) StoreSearchOverlay(arabic, links, { searchOpen = false })
-}
-
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-@Composable
-private fun HomeStoreFooter(ar: Boolean, directory: (Directory) -> Unit, open: (String) -> Unit) {
-    val colors = MaterialTheme.colorScheme
-    fun l(en: String, arabic: String) = if (ar) arabic else en
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        HorizontalDivider(color = colors.outlineVariant)
-        Text(l("Shop", "المتجر"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-        androidx.compose.foundation.layout.FlowRow {
-            TextButton(onClick = { open("/shop") }) { Text(l("All products", "كل المنتجات")) }
-            TextButton(onClick = { directory(Directory.Categories) }) { Text(l("Categories", "التصنيفات")) }
-            TextButton(onClick = { directory(Directory.Brands) }) { Text(l("Brands", "العلامات التجارية")) }
-            TextButton(onClick = { directory(Directory.Collections) }) { Text(l("Collections", "المجموعات")) }
-        }
-        Text(l("Support", "الدعم"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-        val support = listOf("help" to l("Help & Support", "المساعدة والدعم"),
-            "contact" to l("Contact us", "تواصل معنا"), "shipping" to l("Shipping", "الشحن"),
-            "returns" to l("Returns", "الإرجاع"), "warranty" to l("Warranty", "الضمان"),
-            "faq" to l("FAQ", "الأسئلة الشائعة"))
-        androidx.compose.foundation.layout.FlowRow {
-            support.forEach { (path, title) -> TextButton(onClick = { open("/$path") }) { Text(title) } }
-        }
-        Text(l("Company", "الشركة"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-        androidx.compose.foundation.layout.FlowRow {
-            TextButton(onClick = { open("/about") }) { Text(l("About", "من نحن")) }
-            TextButton(onClick = { open("/privacy") }) { Text(l("Privacy", "الخصوصية")) }
-            TextButton(onClick = { open("/terms") }) { Text(l("Terms", "الشروط")) }
-        }
-    }
 }
 
 @Composable
