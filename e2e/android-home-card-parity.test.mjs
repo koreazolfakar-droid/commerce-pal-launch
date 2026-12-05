@@ -28,8 +28,8 @@ test("Home market cards mirror the site footer, separate image actions and same-
   assert.match(market, /ic_store_heart_filled/);
   assert.match(market, /ic_store_eye/);
   assert.match(market, /SOLD OUT/);
-  assert.match(market, /product\.variantSummary/);
-  assert.match(market, /color = colors\.onSurface, style = type\.bodyMedium/);
+  assert.match(market, /product\.variantSummary[\s\S]*?HomePriceLine\(product, ar\)/);
+  assert.match(market, /private fun HomePriceLine[\s\S]*?FlowRow[\s\S]*?fontWeight = FontWeight\.Bold/);
   assert.match(market, /ic_store_plus/);
   assert.match(market, /diameter = 38/);
   assert.match(source, /The latest additions to Space Call/);

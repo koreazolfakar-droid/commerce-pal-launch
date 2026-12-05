@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -35,8 +37,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -233,7 +237,8 @@ internal fun StorefrontHome(state: HomeUiState, repository: HomeRepository, arab
         else onBrowse(value.mode, value.value, "")
     }
     preview?.let { product ->
-        HomeQuickPreview(product, repository, arabic, dark, dismiss = { preview = null },
+        HomeQuickPreview(product, repository, arabic, dark, canAdd = pendingQuickAdd == null,
+            dismiss = { preview = null },
             open = { preview = null; onBrowse("product", product.handle, "") },
             add = { preview = null; quickAdd(product) })
     }
@@ -488,18 +493,11 @@ private fun ProductRail(title: String?, products: List<NativeProduct>, repositor
                         Column(Modifier.padding(start = 10.dp, end = 7.dp, top = 9.dp, bottom = 3.dp)) {
                             HomeMarketCardCopy(product, arabic, onSelect = { onSelect(product.handle) })
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                val stockColor = if (product.available) colors.tertiary else colors.error
-                                val stock = if (product.available) { if (arabic) "متوفر" else "In stock" }
-                                    else { if (arabic) "نفد المخزون" else "Out of stock" }
-                                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                    Box(Modifier.size(6.dp).background(stockColor, CircleShape))
-                                    Text(stock, style = MaterialTheme.typography.labelSmall, color = stockColor,
-                                        maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                }
+                                HomeStockLabel(product.available, arabic, Modifier.weight(1f))
                                 HomeCardAction(R.drawable.ic_store_plus,
                                     if (arabic) "أضف $name إلى السلة" else "Add $name to cart",
-                                    diameter = 38, iconSize = 16, tint = colors.primary,
+                                    diameter = 38, iconSize = 16, tint = colors.onPrimaryContainer,
+                                    containerColor = colors.primaryContainer,
                                     enabled = purchasable && pendingQuickAdd == null, busy = adding,
                                     onClick = { onQuickAdd(product) })
                             }
@@ -513,13 +511,14 @@ private fun ProductRail(title: String?, products: List<NativeProduct>, repositor
 
 @Composable
 private fun HomeCardAction(icon: Int, label: String, modifier: Modifier = Modifier, diameter: Int, iconSize: Int,
-    tint: Color, enabled: Boolean = true, busy: Boolean = false, onClick: () -> Unit) {
+    tint: Color, containerColor: Color = MaterialTheme.colorScheme.background,
+    enabled: Boolean = true, busy: Boolean = false, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     Box(modifier.size(48.dp).clip(CircleShape).clickable(enabled = enabled,
         role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
         .semantics { contentDescription = label }, contentAlignment = Alignment.Center) {
         Box(Modifier.size(diameter.dp).alpha(if (enabled || busy) 1f else .42f)
-            .background(colors.background, CircleShape).border(1.dp, colors.outline.copy(alpha = .7f), CircleShape),
+            .background(containerColor, CircleShape).border(1.dp, colors.outline.copy(alpha = .7f), CircleShape),
             contentAlignment = Alignment.Center) {
             if (busy) CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
             else Icon(painterResource(icon), null, Modifier.size(iconSize.dp), tint = tint)
@@ -531,7 +530,6 @@ private fun HomeCardAction(icon: Int, label: String, modifier: Modifier = Modifi
 private fun HomeMarketCardCopy(product: NativeProduct, ar: Boolean, onSelect: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val type = MaterialTheme.typography
-    val oldPrice = product.compare?.takeIf { product.discountPercent() != null }
     Column(Modifier.fillMaxWidth().clickable(onClick = onSelect), verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Text(product.brand.ifBlank { " " }, style = type.labelSmall,
             color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -539,34 +537,79 @@ private fun HomeMarketCardCopy(product: NativeProduct, ar: Boolean, onSelect: ()
             minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
         Text(product.variantSummary.ifBlank { " " }, style = type.labelSmall,
             color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(product.price?.let { productMoney(it, product.currency, ar) }
-                ?: if (ar) "السعر غير متاح" else "Price unavailable",
-                color = colors.onSurface, style = type.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 1)
-            if (oldPrice != null) Text(productMoney(oldPrice, product.currency, ar), style = type.labelSmall,
-                color = colors.onSurfaceVariant, textDecoration = TextDecoration.LineThrough, maxLines = 1)
+        HomePriceLine(product, ar)
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun HomePriceLine(product: NativeProduct, ar: Boolean) {
+    val colors = MaterialTheme.colorScheme
+    val oldPrice = product.compare?.takeIf { product.discountPercent() != null }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(product.price?.let { productMoney(it, product.currency, ar) }
+            ?: if (ar) "السعر غير متاح" else "Price unavailable",
+            color = if (product.price != null) colors.onSurface else colors.onSurfaceVariant,
+            style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+        if (oldPrice != null) {
+            Text(productMoney(oldPrice, product.currency, ar), style = MaterialTheme.typography.labelMedium,
+                color = colors.onSurfaceVariant, textDecoration = TextDecoration.LineThrough,
+                modifier = Modifier.padding(top = 2.dp))
         }
     }
 }
 
 @Composable
-private fun HomeQuickPreview(product: NativeProduct, repository: HomeRepository, ar: Boolean, dark: Boolean,
+private fun HomeStockLabel(available: Boolean, ar: Boolean, modifier: Modifier = Modifier) {
+    val colors = MaterialTheme.colorScheme
+    val color = if (available) colors.tertiary else colors.error
+    val label = if (available) {
+        if (ar) "متوفر" else "In stock"
+    } else {
+        if (ar) "نفد المخزون" else "Out of stock"
+    }
+    Row(modifier, verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        Box(Modifier.size(6.dp).background(color, CircleShape))
+        Text(label, style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun HomeQuickPreview(product: NativeProduct, repository: HomeRepository, ar: Boolean, dark: Boolean, canAdd: Boolean,
     dismiss: () -> Unit, open: () -> Unit, add: () -> Unit) {
-    AlertDialog(onDismissRequest = dismiss,
-        title = { Text(product.displayTitle(ar), maxLines = 3, overflow = TextOverflow.Ellipsis) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                ShopPhoto(product.photos.firstOrNull(), repository, Modifier.fillMaxWidth().height(156.dp),
-                    stageColor = Color(if (dark) StorefrontColors.darkImageStage else StorefrontColors.lightImageStage))
-                if (product.variantSummary.isNotBlank()) Text(product.variantSummary)
-                product.price?.let { Text(productMoney(it, product.currency, ar), fontWeight = FontWeight.Bold) }
+    val colors = MaterialTheme.colorScheme
+    val purchasable = product.available && (product.price?.signum() ?: 0) > 0
+    AlertDialog(onDismissRequest = dismiss, containerColor = colors.surface,
+        title = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(product.displayTitle(ar), Modifier.weight(1f).semantics { heading() },
+                    style = MaterialTheme.typography.titleLarge, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                IconButton(onClick = dismiss) {
+                    Icon(painterResource(R.drawable.ic_store_close), if (ar) "إغلاق المعاينة" else "Close preview")
+                }
             }
         },
-        confirmButton = { TextButton(onClick = open) { Text(if (ar) "التفاصيل" else "Full details") } },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                ShopPhoto(product.photos.firstOrNull(), repository, Modifier.fillMaxWidth().height(152.dp),
+                    stageColor = Color(if (dark) StorefrontColors.darkImageStage else StorefrontColors.lightImageStage))
+                if (product.variantSummary.isNotBlank()) {
+                    Text(product.variantSummary, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+                }
+                HomePriceLine(product, ar)
+                HomeStockLabel(product.available, ar)
+            }
+        },
+        confirmButton = {
+            if (purchasable) Button(onClick = add, enabled = canAdd) {
+                Text(if (ar) "أضف إلى السلة" else "Add to cart")
+            } else Button(onClick = open) {
+                Text(if (ar) "التفاصيل" else "Full details")
+            }
+        },
         dismissButton = {
-            if (product.available && (product.price?.signum() ?: 0) > 0)
-                TextButton(onClick = add) { Text(if (ar) "أضف إلى السلة" else "Add to cart") }
-            else TextButton(onClick = dismiss) { Text(if (ar) "إغلاق" else "Close") }
+            if (purchasable) TextButton(onClick = open) { Text(if (ar) "التفاصيل" else "Full details") }
         })
 }
 

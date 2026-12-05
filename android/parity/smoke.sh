@@ -386,7 +386,9 @@ if [[ ${SPACE_CALL_QA_HOME_QUICK_ADD:-0} == 1 ]]; then
     IFS=$'	' read -r x y _ <<< "$button"
     adb shell input tap "$x" "$y"
     capture_visible /home-quick-preview home-quick-preview 'text="Full details"'
-    adb shell input keyevent KEYCODE_BACK
+    grep -Fq 'text="In stock"' "$output/home-quick-preview-ui.xml"
+    grep -Fq 'text="Add to cart"' "$output/home-quick-preview-ui.xml"
+    tap_owned_node "$output/home-quick-preview-ui.xml" 'Close preview'
     capture_native_destination ComposeStoreHomeActivity home-quick-preview-closed "home-product:$single"
     button=$(python3 "$quick_target" "$output/home-quick-preview-closed-ui.xml" "$package" "$single" save)
     IFS=$'	' read -r x y _ <<< "$button"
