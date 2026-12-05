@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.foundation.text.BasicTextField
@@ -221,69 +222,22 @@ internal fun CheckoutScreen(
     val scroll = rememberScrollState()
     val remoteMessage = failure?.let { checkoutFailure(it.code, ar) }.orEmpty()
     Column(modifier.fillMaxSize().imePadding()) {
-    Column(
-        Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll)
-            .padding(start = 12.dp, end = 12.dp, top = 20.dp, bottom = 24.dp),
-    ) {
-        TextButton(onClick = back, enabled = !sending) { Text(l("Back to bag", "العودة إلى السلة")) }
-        FlowRow(verticalArrangement = Arrangement.spacedBy(4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(l("Checkout", "إتمام الطلب"), style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Black, fontSize = 28.sp, letterSpacing = (-.98).sp)
-            Surface(shape = RoundedCornerShape(50), color = colors.primary.copy(alpha = .07f),
-                border = BorderStroke(1.dp, colors.primary.copy(alpha = .20f))) {
-                Text(l(if (quantity == 1) "1 product" else "$quantity products", "$quantity منتج"),
-                    Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                    style = MaterialTheme.typography.labelSmall, color = colors.primary)
-            }
-        }
-        Text(l("Add delivery and payment details to confirm your order.", "أضف بيانات التوصيل والدفع لتأكيد طلبك."),
-            color = colors.onSurfaceVariant, fontSize = 14.sp)
-        Spacer(Modifier.height(16.dp))
-        Surface(shape = RoundedCornerShape(8.dp), color = colors.surface,
-            border = BorderStroke(1.dp, colors.outlineVariant)) {
-            Column {
-                Surface(color = colors.surfaceVariant.copy(alpha = .5f)) {
-                    Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Surface(Modifier.size(36.dp), shape = RoundedCornerShape(6.dp), color = colors.background,
-                                border = BorderStroke(1.dp, colors.tertiary.copy(alpha = .15f))) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(painterResource(R.drawable.ic_store_chat), null, Modifier.size(18.dp), tint = colors.tertiary)
-                                }
-                            }
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Surface(shape = CircleShape, color = colors.tertiary.copy(alpha = .08f)) {
-                                    Text(l("STEP 2 OF 3", "الخطوة 2 من 3"), Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                        fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, color = colors.tertiary)
-                                }
-                                Text(l("Delivery & checkout", "بيانات التوصيل وإتمام الطلب"), fontWeight = FontWeight.ExtraBold, fontSize = 17.sp)
-                                Text(l("Enter your delivery details and choose how to pay.", "أدخل تفاصيل التوصيل واختر طريقة الدفع."),
-                                    color = colors.onSurfaceVariant, fontSize = 11.sp, lineHeight = 20.sp)
-                            }
-                        }
-                        Surface(shape = RoundedCornerShape(12.dp), color = colors.background,
-                            border = BorderStroke(1.dp, colors.tertiary.copy(alpha = .15f))) {
-                            Row(Modifier.fillMaxWidth().padding(10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text("✓", color = colors.tertiary, fontWeight = FontWeight.Bold)
-                                Text(l("Your order is saved securely before confirmation is shown.", "يُحفظ طلبك بأمان قبل عرض التأكيد."),
-                                    fontSize = 11.sp, color = colors.onSurfaceVariant, lineHeight = 16.sp)
-                            }
-                        }
-                    }
-                }
-                HorizontalDivider(color = colors.outlineVariant)
-                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                        Text(l("Delivery details", "بيانات التوصيل"), fontWeight = FontWeight.ExtraBold)
-                        if (summary != null && !waitingForRetry) {
-                            Surface(shape = CircleShape, color = colors.surfaceVariant) {
-                                Text(productMoney(summary.total, summary.currency, ar), Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                    fontSize = 10.sp, color = colors.onSurfaceVariant, fontWeight = FontWeight.Bold)
-                            }
-                        }
-                    }
+        Column(
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll)
+                .padding(start = 12.dp, end = 12.dp, top = 20.dp, bottom = 24.dp),
+        ) {
+            TextButton(onClick = back, enabled = !sending) { Text(l("Back to bag", "العودة إلى السلة")) }
+            Text(l("Checkout", "إتمام الطلب"), Modifier.semantics { heading() },
+                style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold)
+            Text(l(if (quantity == 1) "1 item" else "$quantity items", "$quantity منتج"),
+                style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+            Spacer(Modifier.height(16.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                CheckoutSection {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        itemVerticalAlignment = Alignment.CenterVertically) {
+                        CheckoutSectionTitle(l("Delivery details", "بيانات التوصيل"), R.drawable.ic_store_pin,
+                            Modifier.weight(1f))
                         TextButton(enabled = !formLocked, onClick = {
                             if (account == null) signIn() else choosingAddress = true
                         }) { Text(l("Saved addresses", "العناوين المحفوظة")) }
@@ -338,7 +292,9 @@ internal fun CheckoutScreen(
                             if (location != null) Text(l("Location attached to this order", "تم إرفاق الموقع بهذا الطلب"), color = colors.tertiary)
                         }
                     }
-                    Text(l("Payment method", "طريقة الدفع"), fontWeight = FontWeight.ExtraBold)
+                }
+                CheckoutSection {
+                    CheckoutSectionTitle(l("Payment method", "طريقة الدفع"), R.drawable.ic_store_receipt)
                     Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         CheckoutPaymentOption(l("Cash on delivery", "الدفع عند الاستلام"),
                             l("Pay in cash when you receive your order.", "ادفع نقدًا عند استلام طلبك."),
@@ -360,7 +316,9 @@ internal fun CheckoutScreen(
                     CheckoutField(l("Order notes (optional)", "ملاحظات الطلب (اختياري)"),
                         l("Preferred colour, delivery time, or any request", "لون مفضل، وقت التوصيل، أو أي ملاحظة"),
                         notes, 300, enabled = !formLocked, update = { notes = it }, multiline = true, icon = R.drawable.ic_store_receipt)
-                    HorizontalDivider(color = colors.outlineVariant)
+                }
+                CheckoutSection {
+                    CheckoutSectionTitle(l("Order summary", "ملخّص الطلب"), R.drawable.ic_store_bag)
                     if (summary != null) {
                         CheckoutTotalRow(l("Items subtotal", "مجموع المنتجات"), productMoney(summary.subtotal, summary.currency, ar))
                         CheckoutTotalRow(l("Delivery fee", "رسوم التوصيل"), productMoney(summary.delivery, summary.currency, ar))
@@ -372,70 +330,67 @@ internal fun CheckoutScreen(
                             "تعذّر التحقق من الإجمالي. راجع السلة وحاول من جديد."), color = colors.error)
                         TextButton(onClick = { recheck() }) { Text(l("Try again", "إعادة المحاولة")) }
                     }
-                    Text(l("Your delivery details are used only to process your order.",
-                        "تُستخدم بيانات التوصيل فقط لمعالجة طلبك."), fontSize = 11.sp, lineHeight = 18.sp,
-                        color = colors.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
                 }
             }
         }
-    }
-    // Keep the mobile checkout action in reach above the storefront navigation.
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val roomy = maxWidth >= 390.dp
-        val actionTotal = summary?.takeUnless { waitingForRetry }?.let {
-            productMoney(it.total, it.currency, ar)
-        }
-        Surface(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
-            shape = RoundedCornerShape(8.dp), color = colors.background, shadowElevation = 2.dp,
-            border = BorderStroke(1.dp, colors.tertiary.copy(alpha = .20f)),
-        ) {
-            Column(Modifier.fillMaxWidth().padding(4.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (message.isNotBlank() || remoteMessage.isNotBlank()) {
-                    Text(message.ifBlank { remoteMessage }, color = colors.error, fontSize = 12.sp,
-                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-                }
-                Button(onClick = {
-                    message = ""
-                    if (account == null) {
-                        signIn()
-                    } else if (waitingForRetry) {
-                        model.retry(account)
-                    } else if (summary != null) {
-                        val fullAddress = if (landmark.isBlank()) address else "$address\n${l("Landmark", "نقطة دالة")}: ${landmark.trim()}"
-                        val customer = CheckoutCustomer(name, phone, city, fullAddress)
-                        if (!customer.valid()) {
-                            message = l("Check your name, phone number, area and address.",
-                                "تحقّق من الاسم ورقم الهاتف والمنطقة والعنوان.")
-                        } else {
-                            model.submit(account, CheckoutRequest(customer, items, lines, payment, summary, notes, location))
-                        }
+        // Keep the mobile checkout action in reach above the storefront navigation.
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val roomy = maxWidth >= 390.dp
+            val actionTotal = summary?.takeUnless { waitingForRetry }?.let {
+                productMoney(it.total, it.currency, ar)
+            }
+            Surface(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+                shape = MaterialTheme.shapes.large, color = colors.surface, shadowElevation = 2.dp,
+                border = BorderStroke(1.dp, colors.tertiary.copy(alpha = .20f)),
+            ) {
+                Column(Modifier.fillMaxWidth().padding(4.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (message.isNotBlank() || remoteMessage.isNotBlank()) {
+                        Text(message.ifBlank { remoteMessage }, color = colors.error, fontSize = 12.sp,
+                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                     }
-                }, enabled = !sending && !locating && (waitingForRetry || (summary != null && items.size == lines.size && canPay)),
-                    modifier = Modifier.fillMaxWidth().heightIn(min = if (roomy) 56.dp else 52.dp)
-                        .semantics {
-                            if (!roomy && actionTotal != null) {
-                                stateDescription = l("Order total: $actionTotal", "الإجمالي: $actionTotal")
+                    Button(onClick = {
+                        message = ""
+                        if (account == null) {
+                            signIn()
+                        } else if (waitingForRetry) {
+                            model.retry(account)
+                        } else if (summary != null) {
+                            val fullAddress = if (landmark.isBlank()) address else "$address\n${l("Landmark", "نقطة دالة")}: ${landmark.trim()}"
+                            val customer = CheckoutCustomer(name, phone, city, fullAddress)
+                            if (!customer.valid()) {
+                                message = l("Check your name, phone number, area and address.",
+                                    "تحقّق من الاسم ورقم الهاتف والمنطقة والعنوان.")
+                            } else {
+                                model.submit(account, CheckoutRequest(customer, items, lines, payment, summary, notes, location))
                             }
-                        },
-                    shape = RoundedCornerShape(8.dp),
-                    contentPadding = PaddingValues(horizontal = if (roomy) 16.dp else 14.dp, vertical = 10.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = colors.tertiary, contentColor = colors.onTertiary)) {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (sending) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = colors.onTertiary)
-                        else Icon(painterResource(if (account == null) R.drawable.ic_store_user else R.drawable.ic_store_chat), null, Modifier.size(18.dp))
-                        Text(when {
-                            sending -> l("Confirming order…", "جارٍ تأكيد الطلب…")
-                            waitingForRetry -> l("Retry order confirmation", "إعادة محاولة تأكيد الطلب")
-                            account == null -> l("Sign in to confirm order", "سجّل الدخول لتأكيد الطلب")
-                            else -> l("Confirm order", "تأكيد الطلب")
-                        }, modifier = Modifier.weight(1f), fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
-                        if (roomy && actionTotal != null) {
-                            Surface(shape = CircleShape, color = colors.onTertiary.copy(alpha = .15f),
-                                contentColor = colors.onTertiary) {
-                                Text(actionTotal, Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                                    fontSize = 12.sp, fontWeight = FontWeight.Black)
+                        }
+                    }, enabled = !sending && !locating && (waitingForRetry || (summary != null && items.size == lines.size && canPay)),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = if (roomy) 56.dp else 52.dp)
+                            .semantics {
+                                if (!roomy && actionTotal != null) {
+                                    stateDescription = l("Order total: $actionTotal", "الإجمالي: $actionTotal")
+                                }
+                            },
+                        shape = MaterialTheme.shapes.medium,
+                        contentPadding = PaddingValues(horizontal = if (roomy) 16.dp else 14.dp, vertical = 10.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = colors.tertiary, contentColor = colors.onTertiary)) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            if (sending) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = colors.onTertiary)
+                            else Icon(painterResource(if (account == null) R.drawable.ic_store_user else R.drawable.ic_store_chat), null, Modifier.size(18.dp))
+                            Text(when {
+                                sending -> l("Confirming order…", "جارٍ تأكيد الطلب…")
+                                waitingForRetry -> l("Retry order confirmation", "إعادة محاولة تأكيد الطلب")
+                                account == null -> l("Sign in to confirm order", "سجّل الدخول لتأكيد الطلب")
+                                else -> l("Confirm order", "تأكيد الطلب")
+                            }, modifier = Modifier.weight(1f), fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
+                            if (roomy && actionTotal != null) {
+                                Surface(shape = CircleShape, color = colors.onTertiary.copy(alpha = .15f),
+                                    contentColor = colors.onTertiary) {
+                                    Text(actionTotal, Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                        fontSize = 12.sp, fontWeight = FontWeight.Black)
+                                }
                             }
                         }
                     }
@@ -443,6 +398,25 @@ internal fun CheckoutScreen(
             }
         }
     }
+}
+
+@Composable
+private fun CheckoutSection(content: @Composable ColumnScope.() -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = colors.surface,
+        border = BorderStroke(1.dp, colors.outlineVariant)) {
+        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
+            content = content)
+    }
+}
+
+@Composable
+private fun CheckoutSectionTitle(title: String, icon: Int, modifier: Modifier = Modifier) {
+    val colors = MaterialTheme.colorScheme
+    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Icon(painterResource(icon), null, Modifier.size(20.dp), tint = colors.primary)
+        Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold)
     }
 }
 

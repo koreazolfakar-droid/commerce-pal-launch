@@ -20,7 +20,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -103,7 +102,7 @@ class AndroidCartActivity : ComponentActivity() {
                     val retry = { refresh++; Unit }
                     val checkingOut = checkout
                     StorefrontScreenChrome(arabic, dark, links, if (checkingOut) null else 2,
-                        lines.sumOf { it.quantity }, onCart = ::leaveCheckout) { storefrontInsets ->
+                        lines.sumOf { it.quantity }, showSearch = false, onCart = ::leaveCheckout) { storefrontInsets ->
                         val content = Modifier.padding(storefrontInsets)
                         when {
                             checkingOut && lines.isEmpty() && submission !is CheckoutSubmission.Confirmed &&
@@ -149,11 +148,11 @@ private fun CartContent(lines: List<CartLine>, lookups: Map<String, CartLookup>?
     val colors = MaterialTheme.colorScheme
     Column(modifier.fillMaxSize()) {
         LazyColumn(Modifier.fillMaxWidth().weight(1f),
-            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 20.dp, bottom = 16.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item {
                 Text(l("Shopping bag", "سلة التسوق"), Modifier.semantics { heading() },
-                    fontSize = 28.sp, lineHeight = 35.sp, fontWeight = FontWeight.Black, letterSpacing = (-.98).sp)
+                    style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold)
             }
             if (lines.isEmpty()) item { EmptyCart(ar, shop) }
             if (lines.isNotEmpty()) item {
@@ -188,7 +187,7 @@ private fun CartContent(lines: List<CartLine>, lookups: Map<String, CartLookup>?
                 val variant = detail?.variants?.firstOrNull { it.id == line.variantId }
                 val product = detail?.product
                 val max = variant?.takeIf { it.available }?.maxQuantity ?: 0
-                OutlinedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp),
+                OutlinedCard(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large,
                     colors = CardDefaults.outlinedCardColors(containerColor = colors.surface)) {
                     Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -217,21 +216,10 @@ private fun CartContent(lines: List<CartLine>, lookups: Map<String, CartLookup>?
                         }
                         HorizontalDivider(color = colors.outlineVariant)
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Surface(shape = RoundedCornerShape(10.dp), color = colors.surfaceVariant) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    IconButton(onClick = { change(line.variantId, line.quantity - 1, max) },
-                                        enabled = line.quantity > 1 && max > 0,
-                                        modifier = Modifier.semantics { contentDescription = l("Decrease quantity", "خفّض الكمية") }) {
-                                        Text("−", style = MaterialTheme.typography.titleMedium)
-                                    }
-                                    Text(line.quantity.toString(), fontWeight = FontWeight.Bold)
-                                    IconButton(onClick = { change(line.variantId, line.quantity + 1, max) },
-                                        enabled = line.quantity < max,
-                                        modifier = Modifier.semantics { contentDescription = l("Increase quantity", "زِد الكمية") }) {
-                                        Text("+", style = MaterialTheme.typography.titleMedium)
-                                    }
-                                }
-                            }
+                            StorefrontQuantity(line.quantity, ar, canDecrease = line.quantity > 1 && max > 0,
+                                canIncrease = line.quantity < max,
+                                decrease = { change(line.variantId, line.quantity - 1, max) },
+                                increase = { change(line.variantId, line.quantity + 1, max) })
                             Spacer(Modifier.weight(1f))
                             TextButton(onClick = { change(line.variantId, 0, 0) }) { Text(l("Remove", "حذف")) }
                         }
@@ -243,20 +231,20 @@ private fun CartContent(lines: List<CartLine>, lookups: Map<String, CartLookup>?
             }
         }
         if (lines.isNotEmpty()) {
-            Surface(color = colors.background, shadowElevation = 3.dp) {
-                Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    if (subtotal != null) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            verticalAlignment = Alignment.CenterVertically) {
-                            Text(l("Items subtotal", "مجموع المنتجات"), Modifier.weight(1f), color = colors.onSurfaceVariant)
-                            Text(productMoney(subtotal.amount, subtotal.currency, ar), fontWeight = FontWeight.ExtraBold)
-                        }
+            StorefrontActionPanel {
+                if (subtotal != null) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Text(l("Items subtotal", "مجموع المنتجات"), Modifier.weight(1f), color = colors.onSurfaceVariant)
+                        Text(productMoney(subtotal.amount, subtotal.currency, ar),
+                            style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
                     }
-                    Button(onClick = checkout, enabled = subtotal != null,
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), shape = RoundedCornerShape(12.dp)) {
-                        Text(l("Continue to checkout", "المتابعة لإتمام الطلب"), fontWeight = FontWeight.Bold)
-                    }
+                }
+                Button(onClick = checkout, enabled = subtotal != null,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), shape = MaterialTheme.shapes.medium) {
+                    Text(l("Continue to checkout", "المتابعة لإتمام الطلب"), fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.width(8.dp))
+                    Icon(painterResource(R.drawable.ic_store_arrow), null, Modifier.size(16.dp))
                 }
             }
         }
@@ -268,14 +256,13 @@ private fun CartContent(lines: List<CartLine>, lookups: Map<String, CartLookup>?
 private fun EmptyCart(ar: Boolean, shop: () -> Unit) {
     fun l(en: String, arabic: String) = if (ar) arabic else en
     val colors = MaterialTheme.colorScheme
-    Surface(Modifier.fillMaxWidth().heightIn(min = 384.dp), shape = RoundedCornerShape(20.dp),
-        color = colors.surface, border = BorderStroke(1.dp, colors.outline), shadowElevation = 1.dp) {
-        Column(Modifier.padding(horizontal = 24.dp, vertical = 40.dp),
+    Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large,
+        color = colors.surface, border = BorderStroke(1.dp, colors.outlineVariant)) {
+        Column(Modifier.padding(horizontal = 24.dp, vertical = 28.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-            Surface(Modifier.size(80.dp), shape = CircleShape, color = colors.surfaceVariant,
-                border = BorderStroke(1.dp, colors.outline)) {
+            Surface(Modifier.size(80.dp), shape = CircleShape, color = colors.primaryContainer) {
                 Box(contentAlignment = Alignment.Center) {
-                    Icon(painterResource(R.drawable.ic_store_bag), null, Modifier.size(32.dp), tint = colors.onSurfaceVariant)
+                    Icon(painterResource(R.drawable.ic_store_bag), null, Modifier.size(32.dp), tint = colors.onPrimaryContainer)
                 }
             }
             Spacer(Modifier.height(24.dp))

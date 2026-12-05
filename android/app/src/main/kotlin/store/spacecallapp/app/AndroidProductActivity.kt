@@ -32,6 +32,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -158,7 +160,7 @@ class AndroidProductActivity : ComponentActivity() {
             }
             CompositionLocalProvider(LocalLayoutDirection provides if (arabic) LayoutDirection.Rtl else LayoutDirection.Ltr) {
                 SpaceCallTheme(arabic, dark) {
-                    StorefrontScreenChrome(arabic, dark, links, 0, cartCount, showChat = true, chatLift = 64.dp) { insets ->
+                    StorefrontScreenChrome(arabic, dark, links, null, cartCount, showSearch = false) { insets ->
                         var columns by remember { mutableStateOf(ShopColumnMode.fromKey(viewPrefs.getString("shop-catalog-columns", ""))) }
                         LifecycleResumeEffect(Unit) {
                             columns = ShopColumnMode.fromKey(viewPrefs.getString("shop-catalog-columns", ""))
@@ -176,6 +178,7 @@ class AndroidProductActivity : ComponentActivity() {
                             },
                             inCart = { variant -> cart.read().any { it.variantId == variant.id && it.quantity >= variant.maxQuantity } },
                             openCart = links::cart, openCheckout = links::checkout, openHome = links::home,
+                            openChat = links::chat,
                             askProduct = { detail, variant ->
                                 startActivity(Intent(this@AndroidProductActivity, AndroidSupportChatActivity::class.java)
                                     .putExtra("inquiryProductId", detail.id).putExtra("inquiryVariantId", variant?.id)
@@ -199,29 +202,45 @@ class AndroidProductActivity : ComponentActivity() {
 private fun ProductDetailScreen(state: DetailState, catalog: NativeCatalog, images: HomeRepository, ar: Boolean, dark: Boolean,
     retry: () -> Unit, add: (String, ProductVariant, Int) -> Boolean, inCart: (ProductVariant) -> Boolean,
     openCart: () -> Unit, openCheckout: () -> Unit, openHome: () -> Unit, openShop: () -> Unit,
+    openChat: () -> Unit,
     columns: ShopColumnMode, setColumns: (ShopColumnMode) -> Unit,
     openProduct: (String) -> Unit, openBrand: (String, String) -> Unit,
     openCategory: (String, String) -> Unit, saved: Boolean, toggleSaved: () -> Unit,
     askProduct: (AndroidProductDetail, ProductVariant?) -> Unit,
     modifier: Modifier = Modifier, share: () -> Unit) {
     fun l(en: String, arabic: String) = if (ar) arabic else en
-    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)
-        .padding(top = if (state is DetailState.Ready) 0.dp else 12.dp, bottom = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        when (state) {
-            DetailState.Loading -> StorefrontLoading(l("Loading product…", "عم نحمّل المنتج…"))
-            DetailState.Missing -> StorefrontFeedback(R.drawable.ic_store_bag,
-                l("This product is unavailable.", "المنتج غير متوفّر."),
-                actionLabel = l("Browse products", "تصفّح المنتجات"), action = openShop)
-            DetailState.Failure -> StorefrontFeedback(R.drawable.ic_store_bag,
-                l("Could not load the product.", "تعذّر تحميل المنتج."),
-                actionLabel = l("Try again", "جرّب من جديد"), action = retry)
-            is DetailState.Ready -> {
-                val detail = state.detail
-                val product = detail.product
-                var id by rememberSaveable(product.handle) { mutableStateOf(VariantPicker.primary(detail.variants)?.id) }
-                val selected = detail.variants.firstOrNull { it.id == id } ?: VariantPicker.primary(detail.variants)
-                val photos = (listOfNotNull(selected?.image?.takeIf(String::isNotBlank)) + product.photos).distinct()
+    if (state !is DetailState.Ready) {
+        Column(modifier.fillMaxSize().padding(16.dp).verticalScroll(rememberScrollState())) {
+            when (state) {
+                DetailState.Loading -> StorefrontLoading(l("Loading product…", "عم نحمّل المنتج…"))
+                DetailState.Missing -> StorefrontFeedback(R.drawable.ic_store_bag,
+                    l("This product is unavailable.", "المنتج غير متوفّر."),
+                    actionLabel = l("Browse products", "تصفّح المنتجات"), action = openShop)
+                DetailState.Failure -> StorefrontFeedback(R.drawable.ic_store_bag,
+                    l("Could not load the product.", "تعذّر تحميل المنتج."),
+                    actionLabel = l("Try again", "جرّب من جديد"), action = retry)
+                is DetailState.Ready -> Unit
+            }
+        }
+        return
+    }
+    val detail = state.detail
+    val product = detail.product
+    var id by rememberSaveable(product.handle) { mutableStateOf(VariantPicker.primary(detail.variants)?.id) }
+    val selected = detail.variants.firstOrNull { it.id == id } ?: VariantPicker.primary(detail.variants)
+    val photos = (listOfNotNull(selected?.image?.takeIf(String::isNotBlank)) + product.photos).distinct()
+    val max = selected?.maxQuantity ?: 0
+    var quantity by rememberSaveable(product.handle, selected?.id) { mutableIntStateOf(1) }
+    var added by rememberSaveable(product.handle, selected?.id) { mutableStateOf<Boolean?>(null) }
+    val effectiveQuantity = quantity.coerceIn(1, max.coerceAtLeast(1))
+    val purchaseOptions = remember(product.handle) { BringIntoViewRequester() }
+    val purchaseScope = rememberCoroutineScope()
+    val optionSummary = selected?.options.orEmpty().values.filter(VariantPicker::visibleOption).joinToString(" · ")
+
+    Column(modifier.fillMaxSize()) {
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)
+                .padding(bottom = 76.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Column {
                     ProductBreadcrumb(product.displayTitle(ar), detail.category, ar, openHome, openShop, openCategory)
                     key(product.handle, selected?.image) { ProductGallery(photos, images, ar, dark) }
@@ -244,8 +263,9 @@ private fun ProductDetailScreen(state: DetailState, catalog: NativeCatalog, imag
                 val specsRequester = remember(product.handle) { BringIntoViewRequester() }
                 var specsOpen by rememberSaveable(product.handle) { mutableStateOf(description.isBlank()) }
                 val scope = rememberCoroutineScope()
-                ProductPurchaseCard(detail, selected, ar, saved, toggleSaved, { id = it.id }, add, inCart,
-                    openCart, openCheckout, share, catalog, if (specs.isEmpty()) null else {
+                ProductPurchaseCard(detail, selected, ar, saved, toggleSaved, { id = it.id }, effectiveQuantity,
+                    { quantity = it }, share, catalog, Modifier.bringIntoViewRequester(purchaseOptions),
+                    if (specs.isEmpty()) null else {
                         {
                             specsOpen = true
                             scope.launch { specsRequester.bringIntoView() }
@@ -255,6 +275,66 @@ private fun ProductDetailScreen(state: DetailState, catalog: NativeCatalog, imag
                 ProductInformationCard(product.handle, description, specs, ar, specsOpen, { specsOpen = it }, specsRequester)
                 ProductSuggestionsContent(detail, catalog, images, ar, dark, columns, setColumns,
                     openCategory, openBrand, openProduct)
+            }
+            SupportChatLauncher(ar, openChat, Modifier.align(Alignment.BottomEnd).padding(12.dp))
+        }
+        ProductPurchaseBar(ar, selected, effectiveQuantity, product.currency, optionSummary, added, openCart,
+            showOptions = { purchaseScope.launch { purchaseOptions.bringIntoView() } },
+            onAdd = { variant ->
+            added = add(product.handle, variant, effectiveQuantity)
+        }, onBuy = { variant ->
+            if (inCart(variant) || add(product.handle, variant, effectiveQuantity)) openCheckout()
+            else added = false
+        })
+    }
+}
+
+@Composable
+private fun ProductPurchaseBar(ar: Boolean, variant: ProductVariant?, quantity: Int, currency: String,
+    optionSummary: String, added: Boolean?, openCart: () -> Unit, showOptions: () -> Unit, onAdd: (ProductVariant) -> Unit, onBuy: (ProductVariant) -> Unit) {
+    fun l(en: String, arabic: String) = if (ar) arabic else en
+    val ready = variant != null && variant.maxQuantity >= quantity
+    val colors = MaterialTheme.colorScheme
+    StorefrontActionPanel {
+        if (ready && variant != null) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(productMoney(variant.price, currency, ar), Modifier.weight(1f),
+                    color = colors.onSurface, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
+                if (optionSummary.isNotEmpty() || quantity > 1) {
+                    TextButton(onClick = showOptions, modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                        contentPadding = PaddingValues(horizontal = 8.dp)) {
+                        Text(listOf(optionSummary, "×$quantity".takeIf { quantity > 1 }.orEmpty())
+                            .filter(String::isNotEmpty).joinToString(" · "),
+                            maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+            }
+        }
+        if (added != null) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(if (added) l("Added to your bag", "انضاف إلى سلّتك")
+                    else l("Could not add more of this option.", "ما أمكن إضافة كمية أكبر لهيدا الخيار."),
+                    Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
+                    color = if (added) colors.tertiary else colors.error, style = MaterialTheme.typography.bodySmall)
+                if (added) TextButton(onClick = openCart) { Text(l("View bag", "عرض السلة")) }
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = { variant?.let(onAdd) }, enabled = ready,
+                shape = MaterialTheme.shapes.medium,
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                Icon(painterResource(R.drawable.ic_store_bag), null, Modifier.size(16.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(if (ready) l("Add to cart", "أضف إلى السلة") else l("Sold out", "نفد المخزون"))
+            }
+            OutlinedButton(onClick = { variant?.let(onBuy) }, enabled = ready,
+                shape = MaterialTheme.shapes.medium,
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                Icon(painterResource(R.drawable.ic_store_bolt), null, Modifier.size(16.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(l("Buy now", "اشترِ الآن"))
             }
         }
     }
@@ -379,9 +459,8 @@ private fun ProductGallery(photos: List<String>, images: HomeRepository, ar: Boo
 @Composable
 private fun ProductPurchaseCard(detail: AndroidProductDetail, selected: ProductVariant?, ar: Boolean, saved: Boolean,
     toggleSaved: () -> Unit, changeVariant: (ProductVariant) -> Unit,
-    add: (String, ProductVariant, Int) -> Boolean, inCart: (ProductVariant) -> Boolean,
-    openCart: () -> Unit, openCheckout: () -> Unit, share: () -> Unit, catalog: NativeCatalog,
-    openSpecs: (() -> Unit)?, openNativeInquiry: () -> Unit) {
+    quantity: Int, setQuantity: (Int) -> Unit, share: () -> Unit, catalog: NativeCatalog,
+    optionsModifier: Modifier, openSpecs: (() -> Unit)?, openNativeInquiry: () -> Unit) {
     fun l(en: String, arabic: String) = if (ar) arabic else en
     val colors = MaterialTheme.colorScheme
     val product = detail.product
@@ -389,8 +468,6 @@ private fun ProductPurchaseCard(detail: AndroidProductDetail, selected: ProductV
     val was = if (selected != null) selected.compare else product.compare
     val max = selected?.maxQuantity ?: 0
     val ready = selected != null && max > 0
-    var quantity by rememberSaveable(product.handle, selected?.id) { mutableIntStateOf(1) }
-    var added by rememberSaveable(product.handle, selected?.id) { mutableStateOf<Boolean?>(null) }
     val context = LocalContext.current
     val coroutine = rememberCoroutineScope()
     var openingWhatsApp by remember { mutableStateOf(false) }
@@ -454,54 +531,24 @@ private fun ProductPurchaseCard(detail: AndroidProductDetail, selected: ProductV
                 }
             }
             HorizontalDivider(color = colors.outlineVariant)
-            for ((name, values) in VariantPicker.visibleOptions(detail.variants)) {
-                Text(name, fontWeight = FontWeight.SemiBold)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    for (value in values) {
-                        val next = VariantPicker.select(detail.variants, selected, name, value)
-                        FilterChip(selected = selected?.options?.get(name) == value, enabled = next != null,
-                            onClick = { next?.let(changeVariant) }, label = { Text(value) })
+            Column(optionsModifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                for ((name, values) in VariantPicker.visibleOptions(detail.variants)) {
+                    Text(name, fontWeight = FontWeight.SemiBold)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        for (value in values) {
+                            val next = VariantPicker.select(detail.variants, selected, name, value)
+                            FilterChip(selected = selected?.options?.get(name) == value, enabled = next != null,
+                                onClick = { next?.let(changeVariant) }, label = { Text(value) })
+                        }
                     }
                 }
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically) {
-                Text(l("Quantity", "الكمية"), color = colors.onSurfaceVariant)
-                Surface(shape = RoundedCornerShape(14.dp), color = colors.surfaceVariant,
-                    border = BorderStroke(1.dp, colors.outlineVariant)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        TextButton(onClick = { quantity-- }, enabled = ready && quantity > 1) { Text("−") }
-                        Text(quantity.coerceIn(1, max.coerceAtLeast(1)).toString(), fontWeight = FontWeight.Bold)
-                        TextButton(onClick = { quantity++ }, enabled = ready && quantity < max) { Text("+") }
-                    }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Text(l("Quantity", "الكمية"), Modifier.weight(1f), color = colors.onSurfaceVariant)
+                    StorefrontQuantity(quantity, ar, canDecrease = ready && quantity > 1, canIncrease = ready && quantity < max,
+                        decrease = { setQuantity(quantity - 1) }, increase = { setQuantity(quantity + 1) })
                 }
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = {
-                    selected?.takeIf { ready }?.let { added = add(product.handle, it, quantity.coerceIn(1, max)) }
-                }, enabled = ready, shape = RoundedCornerShape(13.dp),
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
-                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
-                    Icon(painterResource(R.drawable.ic_store_bag), null, Modifier.size(16.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(if (ready) l("Add to cart", "أضف إلى السلة") else l("Sold out", "نفد المخزون"),
-                        maxLines = 2)
-                }
-                OutlinedButton(onClick = {
-                    selected?.takeIf { ready }?.let {
-                        if (inCart(it) || add(product.handle, it, quantity.coerceIn(1, max))) openCheckout()
-                        else added = false
-                    }
-                }, enabled = ready, shape = RoundedCornerShape(13.dp),
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
-                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
-                    Icon(painterResource(R.drawable.ic_store_bolt), null, Modifier.size(16.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(l("Buy now", "اشترِ الآن"))
-                }
-            }
-            if (added != null) Text(if (added == true) l("Added to your bag", "انضاف إلى سلّتك")
-                else l("Could not add more of this option.", "ما أمكن إضافة كمية أكبر لهيدا الخيار."))
             if (openSpecs != null) TextButton(onClick = openSpecs) {
                 Text(l("View all specifications", "عرض جميع المواصفات"))
             }
@@ -527,7 +574,6 @@ private fun ProductPurchaseCard(detail: AndroidProductDetail, selected: ProductV
                     }
                 }
                 TextButton(onClick = openNativeInquiry) { Text(l("Ask in Space Call chat", "اسألنا في محادثة Space Call")) }
-                TextButton(onClick = openCart) { Text(l("View bag", "عرض السلة")) }
             }
         }
     }

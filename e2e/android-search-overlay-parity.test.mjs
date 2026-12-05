@@ -35,11 +35,12 @@ test("search field and result separators follow the mobile overlay without reduc
   assert.match(web, /className="divide-y"/);
   assert.match(native, /Arrangement.spacedBy[(]8.dp[)]/);
   assert.match(native, /BasicTextField[(]value = text/);
-  assert.match(native, /weight[(]1f[)].height[(]44.dp[)].focusRequester/);
+  assert.match(native, /weight[(]1f[)].heightIn[(]min = 48.dp[)].focusRequester/);
   assert.match(native, /decorationBox = [{] inner ->/);
-  assert.match(native, /padding[(]horizontal = 12.dp[)]/);
+  assert.match(native, /padding[(]start = 12.dp[)]/);
   assert.match(native, /if [(]index > 0[)] HorizontalDivider/);
-  assert.match(native, /IconButton[(]onClick = ::submit/);
+  assert.match(native, /Button[(]onClick = ::submit.*heightIn[(]min = 48.dp[)]/);
+  assert.match(native, /Text[(]l[(]"Clear", "مسح"[)]/);
   assert.match(native, /IconButton[(]onClick = dismiss/);
 });
 

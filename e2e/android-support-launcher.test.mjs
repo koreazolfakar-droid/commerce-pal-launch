@@ -14,6 +14,7 @@ test("the storefront Home and public browse chrome use a localized native floati
   assert.match(src("StorefrontScreenChrome"), /if \(showChat\) SupportChatLauncher\(ar, links::chat/);
   assert.match(src("StorefrontScreenChrome"), /fun chat\(\) = start\(AndroidSupportChatActivity::class.java\)/);
   assert.match(src("ShopChrome"), /showChat = !searching/);
-  assert.match(src("AndroidProductActivity"), /showChat = true, chatLift = 64.dp/);
+  assert.match(src("AndroidProductActivity"),
+    /SupportChatLauncher\(ar, openChat, Modifier.align\(Alignment.BottomEnd\)[\s\S]*?\n        \}\n        ProductPurchaseBar\(/);
   assert.doesNotMatch(src("AndroidCartActivity"), /showChat\s*=\s*true|SupportChatLauncher\(/);
 });

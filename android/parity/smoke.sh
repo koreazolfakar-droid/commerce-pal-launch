@@ -164,6 +164,17 @@ capture_visible() {
           printf 'Checkout form swipe: %s\n' "$gesture" >> "$dump_log"
           adb shell input swipe "$x1" "$y1" "$x2" "$y2" 400
         fi
+      elif [[ "$name" == native-inquiry-entry || "$name" == native-inquiry-return ]]; then
+        # The sticky purchase rail leaves a smaller body above it.
+        # Do not swipe the rail or the nested horizontal gallery.
+        local gesture
+        if [[ -s "$xml.tmp" ]] && gesture=$(python3 "$(dirname "${BASH_SOURCE[0]}")/product-body-scroll.py" \
+            "$package" "$xml.tmp" 2>> "$dump_log"); then
+          local x1 y1 x2 y2
+          read -r x1 y1 x2 y2 <<< "$gesture"
+          printf 'Product body swipe: %s\n' "$gesture" >> "$dump_log"
+          adb shell input swipe "$x1" "$y1" "$x2" "$y2" 400
+        fi
       # Other pages still use the fixed 1080 x 2340 A56 profile above.
       elif [[ ${5:-down} == up ]]; then
         adb shell input swipe 540 870 540 1870 400

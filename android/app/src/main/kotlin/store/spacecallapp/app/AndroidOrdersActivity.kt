@@ -261,8 +261,8 @@ private fun CustomerOrdersScreen(ar: Boolean, signIn: () -> Unit, modifier: Modi
                     item {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                Text(l("My orders", "طلباتي"), Modifier.semantics { heading() }, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
-                                Text(l("Track your orders and view their details.", "تابع طلباتك واطّلع على تفاصيلها."), color = colors.onSurfaceVariant, fontSize = 13.sp)
+                                Text(l("My orders", "طلباتي"), Modifier.semantics { heading() },
+                                    style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold)
                             }
                             TextButton(onClick = { refresh++ }, enabled = !refreshing) { Text(l("Refresh", "تحديث")) }
                         }
@@ -280,7 +280,10 @@ private fun CustomerOrdersScreen(ar: Boolean, signIn: () -> Unit, modifier: Modi
                         StorefrontFeedback(R.drawable.ic_store_orders, empty)
                     }
                     groups.filter { it.second.isNotEmpty() }.forEach { (label, group) ->
-                        item { Text(label, fontSize = 18.sp, fontWeight = FontWeight.SemiBold) }
+                        item {
+                            Text(label, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold)
+                        }
                         items(group, key = CustomerOrder::id) { order ->
                             OrderPanel(onClick = { selectedId = order.id }) {
                                 OrderHeader(order, ar)
@@ -365,7 +368,7 @@ private fun OrderHeader(order: CustomerOrder, ar: Boolean, detailed: Boolean = f
     Column {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text((if (ar) "طلب" else "Order") + " #${order.number}", fontWeight = FontWeight.Bold,
-                fontSize = if (detailed) 18.sp else 14.sp)
+                style = if (detailed) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium)
             val tone = orderTone(order.status)
             Surface(shape = CircleShape, color = tone.copy(alpha = .12f)) {
                 Text(statusTitle(order.status, ar), Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
