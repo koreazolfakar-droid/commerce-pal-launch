@@ -1024,8 +1024,8 @@ public final class NativeStoreActivity extends ComponentActivity {
         tile.setFocusable(true);
         String description = (product.brand.isEmpty() ? "" : product.brand + ", ")
                 + product.displayTitle(arabic) + ", " + price(product) + ", " + stockText;
-        if (!product.variantSummary.isBlank()) description += ", " + product.variantSummary;
         if (discounted) description += ", " + l("Was ", "السعر السابق ") + formatPrice(product.compare, product.currency);
+        if (!product.variantSummary.isBlank()) description += ", " + product.variantSummary;
         if (BuildConfig.DEBUG && product.available) description += ", catalog-product:" + product.handle;
         tile.setContentDescription(description);
         tile.setOnClickListener(v -> {
