@@ -780,6 +780,20 @@ if grep -Eq 'text="Default Title"|text="عنوان افتراضي"' "$output/pro
 fi
 smoke_support_launcher product product AndroidProductActivity 'Add to cart|أضف إلى السلة|Sold out|نفد المخزون'
 capture /product/honor-watch-4 AndroidProductActivity honor-watch-product 'Add to cart|أضف إلى السلة|Sold out|نفد المخزون' true
+if [[ ${SPACE_CALL_QA_PRODUCT_DOCK_SCALE:-0} == 1 ]]; then
+  system_font=$(adb shell settings get system font_scale | tr -d '\r')
+  adb shell settings put system font_scale 1.3
+  capture_native_destination AndroidProductActivity product-dock-large-font 'text="(Edit options|تعديل الخيارات)"'
+  python3 "$(dirname "${BASH_SOURCE[0]}")/check-product-support-dock.py" "$package" "$output/product-dock-large-font-ui.xml"
+  tap_owned_node "$output/product-dock-large-font-ui.xml" 'Edit options' 'تعديل الخيارات'
+  capture_native_destination AndroidProductActivity product-dock-large-options 'text="(Quantity|الكمية)"'
+  if [[ -z "$system_font" || "$system_font" == null ]]; then
+    adb shell settings delete system font_scale
+  else
+    adb shell settings put system font_scale "$system_font"
+  fi
+  capture_native_destination AndroidProductActivity product-dock-normal-font 'text="(Add to cart|أضف إلى السلة)"'
+fi
 capture_visible /product/honor-watch-4 honor-watch-suggestions 'text="(You may also like|منتجات قد تعجبك)"' true
 capture_visible /product/honor-watch-4 honor-watch-suggestion-card 'suggested-product:[a-z0-9][a-z0-9-]*' true short
 python3 "$(dirname "${BASH_SOURCE[0]}")/check-suggestion-actions.py" "$output/honor-watch-suggestion-card-ui.xml" "$package" 2
