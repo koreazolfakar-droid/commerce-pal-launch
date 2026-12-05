@@ -9,6 +9,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,6 +23,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -31,6 +33,13 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -67,6 +76,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
@@ -82,6 +92,8 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 class ComposeStoreHomeActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -122,6 +134,14 @@ class ComposeStoreHomeActivity : ComponentActivity() {
                 val state by model.state.collectAsStateWithLifecycle()
                 SpaceCallTheme(arabic = arabic, dark = dark, brandColor = state.chrome.brandColor) {
                     StorefrontHome(state, model.repository, arabic, dark, cartCount,
+                        loadQuickAdd = { handle -> withContext(Dispatchers.IO) {
+                            AndroidProductDetail.load(NativeCatalog(), handle)
+                        } },
+                        addQuickItem = { product, variant ->
+                            cart.add(product.handle, variant, 1).also { added ->
+                                if (added) cartCount = cart.read().sumOf { it.quantity }
+                            }
+                        },
                         openCart = { startActivity(Intent(this, AndroidCartActivity::class.java)) },
                         openDirectory = links::directory, openChat = links::chat, links = links,
                         openOrders = { startActivity(Intent(this, AndroidOrdersActivity::class.java)) },
@@ -153,12 +173,43 @@ class ComposeStoreHomeActivity : ComponentActivity() {
 @Composable
 internal fun StorefrontHome(state: HomeUiState, repository: HomeRepository, arabic: Boolean, dark: Boolean,
     cartCount: Int, openCart: () -> Unit, openAccount: () -> Unit, openOrders: () -> Unit, openLocation: () -> Unit, onTheme: () -> Unit, onLocale: () -> Unit, onRefresh: () -> Unit, onBrowse: (String, String, String) -> Unit,
-    onWeb: (String) -> Unit, openDirectory: (Directory) -> Unit, openChat: () -> Unit, links: StorefrontScreenLinks) {
+    onWeb: (String) -> Unit, openDirectory: (Directory) -> Unit, openChat: () -> Unit, links: StorefrontScreenLinks,
+    loadQuickAdd: suspend (String) -> AndroidProductDetail?, addQuickItem: (NativeProduct, ProductVariant) -> Boolean) {
     fun l(en: String, ar: String) = if (arabic) ar else en
     var menu by rememberSaveable { mutableStateOf(false) }
     var searchOpen by rememberSaveable { mutableStateOf(false) }
     val scroll = rememberLazyListState()
     val scope = rememberCoroutineScope()
+    val snackbars = remember { SnackbarHostState() }
+    var pendingQuickAdd by remember { mutableStateOf<String?>(null) }
+    fun quickAdd(product: NativeProduct) {
+        if (pendingQuickAdd != null || !product.available || (product.price?.signum() ?: 0) <= 0) return
+        pendingQuickAdd = product.handle
+        scope.launch {
+            val outcome = try {
+                val detail = loadQuickAdd(product.handle)
+                val variant = resolveHomeQuickAdd(product, detail)
+                when {
+                    detail == null -> l("Product unavailable. Refresh and try again.", "المنتج غير متاح. حدّث الصفحة وحاول مجددًا.")
+                    variant == null -> {
+                        onBrowse("product", product.handle, "")
+                        null
+                    }
+                    !addQuickItem(product, variant) -> l("Could not add more. Check your cart.", "تعذّرت إضافة المزيد. راجع السلّة.")
+                    else -> ""
+                }
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) { l("Could not check the product. Try again.", "تعذّر التحقّق من المنتج. حاول مجددًا.") }
+            finally { pendingQuickAdd = null }
+            when {
+                outcome == "" -> if (snackbars.showSnackbar(
+                        l("Added to cart", "تمّت الإضافة إلى السلّة"), l("View cart", "عرض السلّة"),
+                        duration = SnackbarDuration.Short,
+                    ) == SnackbarResult.ActionPerformed) openCart()
+                outcome != null -> snackbars.showSnackbar(outcome, duration = SnackbarDuration.Short)
+            }
+        }
+    }
     val chrome = state.chrome
     val reserved = remember(state.sections) {
         (state.sections.bestSellers + state.sections.deals + state.sections.newArrivals).map { it.handle }.toSet()
@@ -188,6 +239,7 @@ internal fun StorefrontHome(state: HomeUiState, repository: HomeRepository, arab
                     }
                 }, onChat = openChat)
         },
+        snackbarHost = { SnackbarHost(snackbars) },
         floatingActionButton = { SupportChatLauncher(ar = arabic, open = openChat) },
         bottomBar = {
             StoreBottomNav(arabic, cartCount, { scope.launch { scroll.scrollToItem(0) } },
@@ -241,19 +293,25 @@ internal fun StorefrontHome(state: HomeUiState, repository: HomeRepository, arab
                             }
                             if (state.sections.bestSellers.isNotEmpty()) item(key = "best") {
                                 ProductRail(title(key, l("Best sellers", "الأكثر مبيعًا")), state.sections.bestSellers,
-                                    repository, arabic, dark) { onBrowse("product", it, "") }
+                                    repository, arabic, dark, pendingQuickAdd = pendingQuickAdd, onQuickAdd = ::quickAdd) {
+                                    onBrowse("product", it, "")
+                                }
                             }
                             if (state.sections.deals.isNotEmpty()) item(key = "deals") {
                                 ProductRail(l("Today's Deals", "عروض اليوم"), state.sections.deals,
-                                    repository, arabic, dark) { onBrowse("product", it, "") }
+                                    repository, arabic, dark, pendingQuickAdd = pendingQuickAdd, onQuickAdd = ::quickAdd) {
+                                    onBrowse("product", it, "")
+                                }
                             }
                             if (state.sections.newArrivals.isNotEmpty()) item(key = "recent") {
                                 ProductRail(l("New arrivals", "وصل حديثًا"), state.sections.newArrivals,
-                                    repository, arabic, dark) { onBrowse("product", it, "") }
+                                    repository, arabic, dark, pendingQuickAdd = pendingQuickAdd, onQuickAdd = ::quickAdd) {
+                                    onBrowse("product", it, "")
+                                }
                             }
                             if (!state.refreshing || state.sections.newArrivals.isNotEmpty()) {
                                 items(chrome.brandShowcases, key = { "brand-showcase-" + it.brand.id }) { showcase ->
-                                    BrandShowcaseRail(showcase, repository, arabic, dark, reserved,
+                                    BrandShowcaseRail(showcase, repository, arabic, dark, reserved, pendingQuickAdd, ::quickAdd,
                                         { onBrowse("cmsBrand", showcase.brand.id, showcase.brand.title(arabic)) }) {
                                         onBrowse("product", it, "")
                                     }
@@ -325,7 +383,8 @@ private fun ChipRail(title: String, labels: List<String>, onClick: (String) -> U
 
 @Composable
 private fun BrandShowcaseRail(showcase: HomeBrandShowcase, repository: HomeRepository, ar: Boolean, dark: Boolean,
-    reserved: Set<String>, browse: () -> Unit, openProduct: (String) -> Unit) {
+    reserved: Set<String>, pendingQuickAdd: String?, onQuickAdd: (NativeProduct) -> Unit,
+    browse: () -> Unit, openProduct: (String) -> Unit) {
     var retry by rememberSaveable(showcase.brand.id) { mutableIntStateOf(0) }
     val result by produceState<Result<List<NativeProduct>>?>(null, repository, showcase.brand.id, retry, reserved) {
         value = null
@@ -355,7 +414,7 @@ private fun BrandShowcaseRail(showcase: HomeBrandShowcase, repository: HomeRepos
             }
             Text(subtitle, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 2, overflow = TextOverflow.Ellipsis)
-            if (products != null) ProductRail(null, products, repository, ar, dark, showcase.brand.slug, openProduct)
+            if (products != null) ProductRail(null, products, repository, ar, dark, showcase.brand.slug, pendingQuickAdd, onQuickAdd, openProduct)
             else OutlinedButton(onClick = { retry++ }) {
                 Text(if (ar) "أعد تحميل المنتجات" else "Retry products")
             }
@@ -365,7 +424,8 @@ private fun BrandShowcaseRail(showcase: HomeBrandShowcase, repository: HomeRepos
 
 @Composable
 private fun ProductRail(title: String?, products: List<NativeProduct>, repository: HomeRepository,
-    arabic: Boolean, dark: Boolean, showcaseSlug: String? = null, onSelect: (String) -> Unit) {
+    arabic: Boolean, dark: Boolean, showcaseSlug: String? = null,
+    pendingQuickAdd: String?, onQuickAdd: (NativeProduct) -> Unit, onSelect: (String) -> Unit) {
     val hasDiscounts = remember(products) { products.any { it.discountPercent() != null } }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (title != null) Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
@@ -380,13 +440,12 @@ private fun ProductRail(title: String?, products: List<NativeProduct>, repositor
                         else "home-brand-product:$showcaseSlug:${product.handle}"
                     } else Modifier
                     Card(
-                        onClick = { onSelect(product.handle) },
-                        modifier = Modifier.width(cardWidth).then(marker),
+                        modifier = Modifier.width(cardWidth),
                         shape = RoundedCornerShape(14.dp),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                     ) {
-                        Column(Modifier.padding(1.dp)) {
+                        Column(Modifier.padding(1.dp).then(marker).clickable { onSelect(product.handle) }) {
                             val stage = Color(if (dark) StorefrontColors.darkImageStage else StorefrontColors.lightImageStage)
                             ShopPhoto(product.photos.firstOrNull(), repository,
                                 Modifier.fillMaxWidth().aspectRatio(1f), crop = false,
@@ -394,6 +453,29 @@ private fun ProductRail(title: String?, products: List<NativeProduct>, repositor
                                 stageColor = stage)
                             HorizontalDivider(color = MaterialTheme.colorScheme.outline)
                             HomeProductCopy(product, arabic, hasDiscounts)
+                        }
+                        val adding = pendingQuickAdd == product.handle
+                        val purchasable = product.available && (product.price?.signum() ?: 0) > 0
+                        val label = when {
+                            adding -> if (arabic) "جارٍ التحقّق…" else "Checking…"
+                            !product.available -> if (arabic) "نفد المخزون" else "Out of stock"
+                            !purchasable -> if (arabic) "السعر غير متاح" else "Price unavailable"
+                            else -> if (arabic) "أضف إلى السلة" else "Add to cart"
+                        }
+                        Button(onClick = { onQuickAdd(product) }, enabled = purchasable && pendingQuickAdd == null,
+                            modifier = Modifier.padding(start = 9.dp, end = 9.dp, bottom = 9.dp)
+                                .fillMaxWidth().heightIn(min = 48.dp).semantics {
+                                    if (purchasable) contentDescription =
+                                        if (arabic) "أضف ${product.displayTitle(true)} إلى السلة"
+                                        else "Add ${product.displayTitle(false)} to cart"
+                                },
+                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp),
+                            shape = RoundedCornerShape(10.dp),
+                        ) {
+                            if (adding) CircularProgressIndicator(Modifier.size(15.dp), strokeWidth = 2.dp)
+                            else Icon(painterResource(R.drawable.ic_store_bag), null, Modifier.size(15.dp))
+                            Spacer(Modifier.width(5.dp))
+                            Text(label, style = MaterialTheme.typography.labelMedium)
                         }
                     }
                 }
@@ -421,7 +503,8 @@ internal fun HomeProductCopy(product: NativeProduct, ar: Boolean, hasDiscounts: 
             style = type.titleSmall, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
         // A genuine compare-at quote gets a slot on every card in this rail so stock labels line up.
         if (hasDiscounts) Text(oldPrice?.let { productMoney(it, product.currency, ar) } ?: "\u00A0",
-            style = type.labelSmall, color = colors.onSurfaceVariant, textDecoration = TextDecoration.LineThrough)
+            style = type.labelSmall, color = colors.onSurfaceVariant,
+            textDecoration = if (oldPrice != null) TextDecoration.LineThrough else TextDecoration.None)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             Box(Modifier.size(6.dp).background(stockColor, CircleShape))
             Text(stock, style = type.labelSmall, color = colors.onSurfaceVariant)
