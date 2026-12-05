@@ -52,20 +52,33 @@ internal fun StoreHeader(brand: String, arabic: Boolean, dark: Boolean, onTheme:
     onHome: () -> Unit, onDirectory: (Directory) -> Unit, showSearch: Boolean = true,
     onChat: (() -> Unit)? = null, onOrders: () -> Unit,
     drawerCategories: List<DrawerLink> = emptyList(), drawerBrands: List<DrawerLink> = emptyList(),
-    drawerRefresh: (() -> Unit)? = null, categoryNav: (@Composable () -> Unit)? = null) {
+    drawerRefresh: (() -> Unit)? = null, inHomeFeed: Boolean = false,
+    categoryNav: (@Composable () -> Unit)? = null) {
     fun l(en: String, ar: String) = if (arabic) ar else en
     val colors = MaterialTheme.colorScheme
     if (menuOpen) StorefrontDrawer(brand, arabic, dark, { onMenu(false) }, onHome, onAccount,
         onOrders, onLocation, onWishlist, onBrowse, onDeals, onSupport, onTheme, onLocale,
         onChat, onDirectory, drawerCategories, drawerBrands, drawerRefresh)
-    Column(Modifier.fillMaxWidth().background(colors.surface).statusBarsPadding()) {
-        Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(horizontal = 8.dp),
+    val surface = if (inHomeFeed) Modifier else Modifier.background(colors.surface).statusBarsPadding()
+    Column(Modifier.fillMaxWidth().then(surface)) {
+        Row(Modifier.fillMaxWidth().heightIn(min = if (inHomeFeed) 68.dp else 60.dp)
+            .padding(horizontal = if (inHomeFeed) 0.dp else 8.dp),
             verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = { onMenu(true) }, modifier = Modifier.size(48.dp)) {
                 Icon(painterResource(R.drawable.ic_store_menu), l("Open menu", "افتح القائمة"), Modifier.size(21.dp))
             }
-            Row(Modifier.weight(1f).heightIn(min = 48.dp).clip(MaterialTheme.shapes.medium)
-                .clickable(role = Role.Button, onClick = onHome).padding(horizontal = 6.dp),
+            val brandLink = Modifier.weight(1f).heightIn(min = 48.dp).clip(MaterialTheme.shapes.medium)
+                .clickable(role = Role.Button, onClick = onHome).padding(horizontal = 4.dp)
+            if (inHomeFeed) {
+                Spacer(Modifier.width(48.dp)) // centre the brand between equal leading/trailing action areas
+                Column(brandLink, horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center) {
+                    Image(painterResource(R.drawable.storefront_web_logo), null, Modifier.size(40.dp, 29.dp),
+                        contentScale = ContentScale.Fit)
+                    Text(brand, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            } else Row(brandLink.padding(horizontal = 2.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 Image(painterResource(R.drawable.storefront_web_logo), null, Modifier.size(32.dp),
                     contentScale = ContentScale.Fit)
@@ -81,30 +94,46 @@ internal fun StoreHeader(brand: String, arabic: Boolean, dark: Boolean, onTheme:
                 Icon(painterResource(R.drawable.ic_store_user), l("Account", "الحساب"), Modifier.size(20.dp))
             }
         }
-        if (showSearch) {
-            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 10.dp)) {
-                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button, onClick = onLocation)
-                    .padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Icon(painterResource(R.drawable.ic_store_pin), null, Modifier.size(16.dp), tint = colors.primary)
-                    Text(l("Choose delivery location", "اختر موقع التوصيل"), Modifier.weight(1f),
-                        fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                    Icon(painterResource(R.drawable.ic_store_chevron), null, Modifier.size(14.dp), tint = colors.onSurfaceVariant)
-                }
-                val searchShape = MaterialTheme.shapes.large
-                Row(Modifier.heightIn(min = 50.dp).fillMaxWidth().clip(searchShape)
-                    .background(colors.surfaceVariant).border(1.dp, colors.outline, searchShape)
-                    .clickable(role = Role.Button, onClick = onSearch).padding(horizontal = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Icon(painterResource(R.drawable.ic_store_search), null, Modifier.size(17.dp), tint = colors.onSurfaceVariant)
-                    Text(l("Search phones, tablets, audio, accessories…", "ابحث عن الهواتف والأجهزة اللوحية والصوتيات والإكسسوارات…"),
-                        color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-            }
-        }
+        if (showSearch) StoreSearchRows(arabic, onLocation, onSearch)
         categoryNav?.invoke()
         HorizontalDivider(color = colors.outlineVariant)
+    }
+}
+
+/** Home keeps this in the scrolling feed; legacy shared headers can still pin it. */
+@Composable
+internal fun StoreSearchRows(arabic: Boolean, onLocation: () -> Unit, onSearch: () -> Unit,
+    inHomeFeed: Boolean = false) {
+    fun l(en: String, ar: String) = if (arabic) ar else en
+    val colors = MaterialTheme.colorScheme
+    val width = if (inHomeFeed) Modifier.widthIn(max = 448.dp).fillMaxWidth()
+        else Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        Column(width.padding(top = if (inHomeFeed) 6.dp else 0.dp, bottom = 10.dp)) {
+            Row(Modifier.fillMaxWidth().heightIn(min = if (inHomeFeed) 44.dp else 48.dp)
+                .clickable(role = Role.Button, onClick = onLocation)
+                .padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Icon(painterResource(R.drawable.ic_store_pin), null, Modifier.size(16.dp), tint = colors.primary)
+                Text(l("Choose delivery location", "اختر موقع التوصيل"), Modifier.weight(1f),
+                    fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+                    overflow = TextOverflow.Ellipsis)
+                Icon(painterResource(R.drawable.ic_store_chevron), null, Modifier.size(14.dp), tint = colors.onSurfaceVariant)
+            }
+            if (inHomeFeed) Spacer(Modifier.height(3.dp))
+            val searchShape = if (inHomeFeed) RoundedCornerShape(12.dp) else MaterialTheme.shapes.large
+            Row(Modifier.heightIn(min = if (inHomeFeed) 44.dp else 50.dp).fillMaxWidth().clip(searchShape)
+                .background(if (inHomeFeed) colors.surface else colors.surfaceVariant)
+                .border(1.dp, colors.outline, searchShape)
+                .clickable(role = Role.Button, onClick = onSearch).padding(horizontal = 14.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Icon(painterResource(R.drawable.ic_store_search), null, Modifier.size(17.dp), tint = colors.onSurfaceVariant)
+                Text(l("Search phones, tablets, audio, accessories…", "ابحث عن الهواتف والأجهزة اللوحية والصوتيات والإكسسوارات…"),
+                    color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium,
+                    fontSize = if (inHomeFeed) 12.5.sp else MaterialTheme.typography.bodyMedium.fontSize,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
     }
 }
 
@@ -146,10 +175,11 @@ internal fun StoreBottomNav(ar: Boolean, cartCount: Int, onHome: () -> Unit, onS
                     .selectable(active, role = Role.Tab, onClick = action).padding(vertical = 6.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)) {
-                    val iconShape = CircleShape
+                    val iconShape = RoundedCornerShape(12.dp)
                     val activeStyle = if (active) Modifier.background(scheme.primaryContainer, iconShape)
+                        .border(1.dp, scheme.primary.copy(alpha = .22f), iconShape)
                         else Modifier
-                    Box(Modifier.size(58.dp, 30.dp).then(activeStyle),
+                    Box(Modifier.size(50.dp, 32.dp).then(activeStyle),
                         contentAlignment = Alignment.Center) {
                         Icon(painterResource(icon), null, Modifier.size(22.dp), tint = ink)
                         if (item.tab == StoreNavTab.Bag && cartCount > 0) {

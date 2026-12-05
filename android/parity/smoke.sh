@@ -314,6 +314,9 @@ if [[ ${SPACE_CALL_QA_PERF_BASELINE:-0} == 1 ]]; then
   done
 fi
 capture / ComposeStoreHomeActivity home 'Shop by Category|تسوّق حسب الفئة'
+if [[ ${SPACE_CALL_QA_HOME_SCROLL_CHROME:-0} == 1 ]]; then
+  python3 "$(dirname "${BASH_SOURCE[0]}")/check-home-scroll-chrome.py" "$output/home-ui.xml" "$package" top en
+fi
 # The launcher resumes its task; exercise the banner before opening any child screen.
 capture_visible /home-campaign home-campaign 'content-desc="(Shop products|تصفّح المنتجات)"'
 tap_owned_node "$output/home-campaign-ui.xml" 'Shop products' 'تصفّح المنتجات'
@@ -353,6 +356,15 @@ if [[ ${SPACE_CALL_QA_HOME_QUICK_ADD:-0} == 1 ]]; then
     local_home_title='text="The latest additions to Space Call"'
     capture_visible /home-new-arrivals home-new-arrivals-heading "$local_home_title" true short-up
     grep -Fq 'text="View all"' "$output/home-new-arrivals-heading-ui.xml"
+    if [[ ${SPACE_CALL_QA_HOME_SCROLL_CHROME:-0} == 1 ]]; then
+      chrome_check="$(dirname "${BASH_SOURCE[0]}")/check-home-scroll-chrome.py"
+      python3 "$chrome_check" "$output/home-new-arrivals-heading-ui.xml" "$package" shelf en
+      tap_owned_node "$output/home-new-arrivals-heading-ui.xml" 'Search'
+      capture_visible /home-shelf-search home-shelf-search 'content-desc="Close search"'
+      tap_owned_node "$output/home-shelf-search-ui.xml" 'Close search'
+      capture_native_destination ComposeStoreHomeActivity home-shelf-search-closed "$local_home_title"
+      python3 "$chrome_check" "$output/home-shelf-search-closed-ui.xml" "$package" shelf en
+    fi
     capture_visible /home-new-arrivals home-quick-add 'content-desc="Add Apple MagSafe Battery Pack[^"]* to cart"' true short
     button=$(python3 "$quick_target" "$output/home-quick-add-ui.xml" "$package" "$single" preview)
     IFS=$'	' read -r x y _ <<< "$button"
@@ -429,6 +441,12 @@ PYCODE
     capture_native_destination ComposeStoreHomeActivity home-quick-finished 'text="Cart"'
     echo "Home quick-add added one matching item; multi-variant Home button opened native details without adding."
   fi
+fi
+if [[ ${SPACE_CALL_QA_HOME_SCROLL_CHROME:-0} == 1 ]]; then
+  capture_visible /home-reset-to-top home-reset-to-top 'text="Home"'
+  tap_owned_node "$output/home-reset-to-top-ui.xml" 'Home'
+  capture_native_destination ComposeStoreHomeActivity home-top-restored 'text="Choose delivery location"'
+  python3 "$(dirname "${BASH_SOURCE[0]}")/check-home-scroll-chrome.py" "$output/home-top-restored-ui.xml" "$package" top en
 fi
 smoke_guest_chat
 capture /shop NativeStoreActivity shop 'catalog-product:[a-z0-9][a-z0-9-]*'
@@ -859,6 +877,21 @@ if not any(n.get("package") == owner and n.get("enabled") == "true" and n.get("c
            for n in ET.parse(file).iter("node")):
     sys.exit("The same card did not refresh its wishlist state after removal")
 PYCODE
+fi
+
+if [[ ${SPACE_CALL_QA_HOME_SCROLL_CHROME:-0} == 1 && ${SPACE_CALL_QA_CATEGORY_RTL:-0} == 1 ]]; then
+  capture / ComposeStoreHomeActivity home-ar-dark-top 'اختر موقع التوصيل'
+  chrome_check="$(dirname "${BASH_SOURCE[0]}")/check-home-scroll-chrome.py"
+  python3 "$chrome_check" "$output/home-ar-dark-top-ui.xml" "$package" top ar
+  capture_visible /home-ar-dark home-ar-dark-shelf 'home-brand-product:[a-z0-9-]+:[a-z0-9-]+' true
+  python3 "$chrome_check" "$output/home-ar-dark-shelf-ui.xml" "$package" shelf ar
+  tap_owned_node "$output/home-ar-dark-shelf-ui.xml" 'بحث' 'البحث'
+  capture_visible /home-ar-shelf-search home-ar-shelf-search 'content-desc="إغلاق البحث"'
+  tap_owned_node "$output/home-ar-shelf-search-ui.xml" 'إغلاق البحث'
+  capture_native_destination ComposeStoreHomeActivity home-ar-shelf-search-closed 'text="الرئيسية"'
+  tap_owned_node "$output/home-ar-shelf-search-closed-ui.xml" 'الرئيسية'
+  capture_native_destination ComposeStoreHomeActivity home-ar-dark-restored 'text="اختر موقع التوصيل"'
+  python3 "$chrome_check" "$output/home-ar-dark-restored-ui.xml" "$package" top ar
 fi
 
 read_device logcat -b crash -d > "$output/crash.log"
