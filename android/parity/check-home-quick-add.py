@@ -13,9 +13,13 @@ for node in owned:
     while action is not None and action.get("clickable") != "true":
         action = parents.get(action)
     if action is not None and action.get("enabled") == "true":
-        label = action.get("content-desc", "")
-        if (label.startswith("Add ") and label.endswith(" to cart")) or (
-                label.startswith("أضف ") and label.endswith(" إلى السلة")):
-            print("Home shelf contains an enabled, product-labelled Add to cart button.")
-            sys.exit(0)
+        # Compose can expose a merged button's description and text as sibling nodes.
+        labels = [action.get("content-desc", "")]
+        labels.extend(child.get("content-desc", "") for child in action
+                      if child.get("package") == package and child.get("clickable") == "false")
+        for label in labels:
+            if (label.startswith("Add ") and label.endswith(" to cart")) or (
+                    label.startswith("أضف ") and label.endswith(" إلى السلة")):
+                print("Home shelf contains an enabled, product-labelled Add to cart button.")
+                sys.exit(0)
 sys.exit("No actionable product-labelled Add to cart button in native Home shelf")
