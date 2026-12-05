@@ -14,6 +14,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextDirection
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -272,7 +274,15 @@ internal fun CheckoutScreen(
                 Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
                         Text(l("Delivery details", "بيانات التوصيل"), fontWeight = FontWeight.ExtraBold)
+                        if (summary != null && !waitingForRetry) {
+                            Surface(shape = CircleShape, color = colors.surfaceVariant) {
+                                Text(productMoney(summary.total, summary.currency, ar), Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                    fontSize = 10.sp, color = colors.onSurfaceVariant, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
                         TextButton(enabled = !formLocked, onClick = {
                             if (account == null) signIn() else choosingAddress = true
                         }) { Text(l("Saved addresses", "العناوين المحفوظة")) }
@@ -295,17 +305,17 @@ internal fun CheckoutScreen(
                         }
                     }
                     CheckoutField(l("Full name *", "الاسم الكامل *"), l("e.g. Hussein Ali", "مثال: حسين علي"), name, 80,
-                        enabled = !formLocked, update = { name = it })
+                        enabled = !formLocked, update = { name = it }, icon = R.drawable.ic_store_user)
                     CheckoutField(l("Phone number *", "رقم الهاتف *"), "+961 71 000 000", phone, 30,
                         enabled = !formLocked, update = { phone = it }, type = KeyboardType.Phone)
                     CheckoutField(l("Area / city *", "المنطقة / المدينة *"), l("e.g. Saida", "مثال: صيدا"), city, 80,
-                        enabled = !formLocked, update = { city = it })
+                        enabled = !formLocked, update = { city = it }, icon = R.drawable.ic_store_pin)
                     CheckoutField(l("Full delivery address *", "العنوان بالتفصيل *"),
                         l("District, street, building and floor", "الحي، الشارع، المبنى والطابق"), address, 380,
-                        enabled = !formLocked, update = { address = it }, multiline = true)
+                        enabled = !formLocked, update = { address = it }, multiline = true, icon = R.drawable.ic_store_pin)
                     CheckoutField(l("Nearby landmark (optional)", "أقرب نقطة دالة (اختياري)"),
                         l("e.g. Near the main square", "مثال: قرب الساحة الرئيسية"), landmark, 100,
-                        enabled = !formLocked, update = { landmark = it })
+                        enabled = !formLocked, update = { landmark = it }, icon = R.drawable.ic_store_pin)
                     Surface(shape = RoundedCornerShape(12.dp), color = colors.surfaceVariant.copy(alpha = .5f),
                         border = BorderStroke(1.dp, colors.outlineVariant)) {
                         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -348,7 +358,7 @@ internal fun CheckoutScreen(
                     }
                     CheckoutField(l("Order notes (optional)", "ملاحظات الطلب (اختياري)"),
                         l("Preferred colour, delivery time, or any request", "لون مفضل، وقت التوصيل، أو أي ملاحظة"),
-                        notes, 300, enabled = !formLocked, update = { notes = it }, multiline = true)
+                        notes, 300, enabled = !formLocked, update = { notes = it }, multiline = true, icon = R.drawable.ic_store_receipt)
                     HorizontalDivider(color = colors.outlineVariant)
                     if (summary != null) {
                         CheckoutTotalRow(l("Items subtotal", "مجموع المنتجات"), productMoney(summary.subtotal, summary.currency, ar))
@@ -409,7 +419,7 @@ internal fun CheckoutScreen(
                         account == null -> l("Sign in to confirm order", "سجّل الدخول لتأكيد الطلب")
                         else -> l("Confirm order", "تأكيد الطلب")
                     }, modifier = Modifier.weight(1f), fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
-                    summary?.let {
+                    summary?.takeUnless { waitingForRetry }?.let {
                         Surface(shape = CircleShape, color = colors.onTertiary.copy(alpha = .15f),
                             contentColor = colors.onTertiary) {
                             Text(productMoney(it.total, it.currency, ar), Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
@@ -438,20 +448,26 @@ private fun checkoutFailure(code: String, ar: Boolean): String {
 
 @Composable
 private fun CheckoutField(label: String, placeholder: String, value: String, limit: Int, enabled: Boolean,
-    update: (String) -> Unit, multiline: Boolean = false, type: KeyboardType = KeyboardType.Text) {
+    update: (String) -> Unit, multiline: Boolean = false, type: KeyboardType = KeyboardType.Text, icon: Int? = null) {
     val colors = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(6.dp)
+    var focused by remember { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(label, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            icon?.let { Icon(painterResource(it), null, Modifier.size(16.dp), tint = colors.onSurfaceVariant) }
+            Text(label.removeSuffix(" *"), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            if (label.endsWith(" *")) Text("*", color = colors.error, fontWeight = FontWeight.Bold)
+        }
         val style = MaterialTheme.typography.bodyMedium.copy(color = colors.onBackground,
             textDirection = if (type == KeyboardType.Phone) TextDirection.Ltr else TextDirection.Content)
-        BasicTextField(value, { update(it.take(limit)) }, Modifier.fillMaxWidth(), enabled = enabled,
+        BasicTextField(value, { update(it.take(limit)) }, Modifier.fillMaxWidth()
+            .onFocusChanged { focused = it.isFocused }.semantics { contentDescription = label }, enabled = enabled,
             textStyle = style, cursorBrush = SolidColor(colors.primary), singleLine = !multiline,
             minLines = if (multiline) 2 else 1, maxLines = if (multiline) 4 else 1,
             keyboardOptions = KeyboardOptions(keyboardType = type),
             decorationBox = { input ->
-                Box(Modifier.fillMaxWidth().heightIn(min = 44.dp).background(colors.background, shape)
-                    .border(1.dp, colors.outline.copy(alpha = .8f), shape).padding(horizontal = 12.dp, vertical = 10.dp),
+                Box(Modifier.fillMaxWidth().heightIn(min = 48.dp).background(colors.background, shape)
+                    .border(if (focused) 2.dp else 1.dp, if (focused) colors.primary else colors.outline.copy(alpha = .8f), shape).padding(horizontal = 12.dp, vertical = 10.dp),
                     contentAlignment = Alignment.CenterStart) {
                     if (value.isEmpty()) Text(placeholder, style = style, color = colors.onSurfaceVariant)
                     input()
@@ -472,7 +488,10 @@ private fun CheckoutPaymentOption(title: String, description: String, selected: 
             horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             RadioButton(selected, onClick = null)
             Column(Modifier.weight(1f)) {
-                Text(title, fontWeight = FontWeight.Bold)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(painterResource(R.drawable.ic_store_payment), null, Modifier.size(16.dp), tint = colors.onSurfaceVariant)
+                    Text(title, fontWeight = FontWeight.Bold)
+                }
                 Text(description, color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
             }
         }
