@@ -64,6 +64,7 @@ jobs:
         env:
           SPACE_CALL_QA_CATEGORY_RTL: "1"
           SPACE_CALL_QA_STOREFRONT_PARITY: "1"
+          SPACE_CALL_QA_FILLED_CHECKOUT: "1"
         with:
           api-level: 35
           arch: x86_64

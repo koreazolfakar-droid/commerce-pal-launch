@@ -135,6 +135,12 @@ capture_visible() {
         cp "$xml.tmp" "$output/product-top-ui.xml"
         adb exec-out screencap -p > "$output/product-top.png"
       fi
+      if [[ "$name" == checkout-filled-top ]] &&
+         ! python3 "$(dirname "${BASH_SOURCE[0]}")/check-filled-checkout.py" "$package" "$xml.tmp" >> "$dump_log" 2>&1; then
+        # The guest action exists while fees load, but its total and clickability do not.
+        sleep 1
+        continue
+      fi
       if [[ -z "$content_pattern" ]] || grep -Eq "$content_pattern" "$xml.tmp"; then
         mv "$xml.tmp" "$xml"
         adb exec-out screencap -p > "$output/$name.png"
@@ -147,8 +153,19 @@ capture_visible() {
     fi
     if [[ "$scroll_for_content" == true && "$attempt" -lt 8 ]] &&
       { [[ "$name" != product ]] || { [[ -s "$xml.tmp" ]] && grep -q 'scrollable="true"' "$xml.tmp"; }; }; then
-      # The workstation uses the fixed 1080 x 2340 A56 profile above.
-      if [[ ${5:-down} == up ]]; then
+      # Checkout's sticky action rail can move above the generic swipe start.
+      # Only swipe in the native form bounds found in this frame's hierarchy.
+      if [[ "$name" == checkout-filled-delivery ]]; then
+        local gesture
+        if [[ -s "$xml.tmp" ]] && gesture=$(python3 "$(dirname "${BASH_SOURCE[0]}")/check-filled-checkout.py" \
+            --scroll "$package" "$xml.tmp" 2>> "$dump_log"); then
+          local x1 y1 x2 y2
+          read -r x1 y1 x2 y2 <<< "$gesture"
+          printf 'Checkout form swipe: %s\n' "$gesture" >> "$dump_log"
+          adb shell input swipe "$x1" "$y1" "$x2" "$y2" 400
+        fi
+      # Other pages still use the fixed 1080 x 2340 A56 profile above.
+      elif [[ ${5:-down} == up ]]; then
         adb shell input swipe 540 870 540 1870 400
       elif [[ ${5:-down} == short ]]; then
         adb shell input swipe 540 1870 540 1570 400
@@ -612,6 +629,19 @@ capture /cart AndroidCartActivity cart 'Your bag is empty|سلتك فارغة'
 capture /checkout AndroidCartActivity checkout 'There is nothing to check out|لا توجد منتجات لإتمام الطلب'
 if grep -Eq 'content-desc="(Customer support chat|محادثة دعم العملاء)"' "$output/cart-ui.xml" "$output/checkout-ui.xml"; then
   echo "Floating support must not cover the cart or checkout." >&2; exit 1
+fi
+if [[ ${SPACE_CALL_QA_FILLED_CHECKOUT:-0} == 1 ]]; then
+  # Exercise the guest's real native cart. This button changes only the local
+  # cart; never tap Buy Now, a sign-in action, or Confirm order in this phase.
+  capture /product/honor-watch-4 AndroidProductActivity checkout-fill-product 'text="(Add to cart|أضف إلى السلة)"' true
+  tap_owned_node "$output/checkout-fill-product-ui.xml" 'Add to cart' 'أضف إلى السلة'
+  capture /cart AndroidCartActivity checkout-fill-cart 'text="(Continue to checkout|المتابعة لإتمام الطلب)"' true
+  grep -Eiq 'HONOR Watch 4' "$output/checkout-fill-cart-ui.xml"
+  tap_owned_node "$output/checkout-fill-cart-ui.xml" 'Continue to checkout' 'المتابعة لإتمام الطلب'
+  capture_native_destination AndroidCartActivity checkout-filled-top 'text="(Sign in to confirm order|سجّل الدخول لتأكيد الطلب)"'
+  capture_visible /checkout checkout-filled-delivery 'text="(Delivery fee|رسوم التوصيل)"' true
+  python3 "$(dirname "${BASH_SOURCE[0]}")/check-filled-checkout.py" "$package" \
+    "$output/checkout-filled-top-ui.xml" "$output/checkout-filled-delivery-ui.xml"
 fi
 capture /my-orders AndroidOrdersActivity orders
 capture /wishlist AndroidWishlistActivity wishlist 'Your wishlist is empty|قائمتك المفضلة فارغة'
