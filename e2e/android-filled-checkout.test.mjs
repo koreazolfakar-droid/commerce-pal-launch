@@ -10,8 +10,10 @@ const owner = "store.spacecallapp.app.debug";
 const node = (text, props = "") => `<node package="${owner}" text="${text}" ${props}/>`;
 const xml = ({ delivery = false, total = "$97.00", enabled = "true", guest = "Sign in to confirm order", outside = false, empty = false }) =>
   `<hierarchy>${delivery ? node("Delivery fee") : ""}${empty ? node("There is nothing to check out") : ""}
-  <node package="${owner}" clickable="true" enabled="${enabled}">
-  ${node(guest)}${outside ? "" : node(total)}</node>${outside ? node(total) : ""}</hierarchy>`;
+  ${node("Total to pay", 'bounds="[32,1770][700,1820]"')}
+  ${outside ? "" : node(total, 'bounds="[780,1770][1048,1820]"')}
+  <node package="${owner}" clickable="true" enabled="${enabled}" bounds="[32,1865][1048,2010]">
+  ${node(guest)}${outside ? node(total, 'bounds="[780,1880][1048,1930]"') : ""}</node></hierarchy>`;
 
 test("filled checkout requires an enabled guest button with the same total after scrolling", () => {
   const dir = mkdtempSync(join(tmpdir(), "sc-checkout-"));
