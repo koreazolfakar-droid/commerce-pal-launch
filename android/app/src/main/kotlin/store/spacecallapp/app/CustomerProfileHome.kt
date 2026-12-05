@@ -28,7 +28,7 @@ internal fun CustomerProfileHome(ar: Boolean, email: String, profile: Result<Cus
     onProfileReload: () -> Unit,
     onProfileSave: suspend (CustomerProfileSummary?, CustomerProfileFields) -> Unit,
     onOrders: () -> Unit, onWishlist: () -> Unit, onAddresses: () -> Unit, onSupport: () -> Unit,
-    onLanguage: () -> Unit, onTheme: () -> Unit, onSignOut: () -> Unit) {
+    onSettings: () -> Unit, onSignOut: () -> Unit) {
     fun l(en: String, arabic: String) = if (ar) arabic else en
     val colors = MaterialTheme.colorScheme
     val details = profile?.getOrNull()
@@ -57,8 +57,7 @@ internal fun CustomerProfileHome(ar: Boolean, email: String, profile: Result<Cus
         showDetails = false
     }
     ProfileSectionTitle(l("Preferences", "التفضيلات"))
-    ProfileRow(l("Language", "اللغة"), R.drawable.ic_store_user, onLanguage)
-    ProfileRow(l("Appearance", "المظهر"), R.drawable.ic_store_moon, onTheme)
+    ProfileRow(l("Settings", "الإعدادات"), R.drawable.ic_store_settings, onSettings)
     ProfileSectionTitle(l("Help", "المساعدة"))
     ProfileRow(l("Contact support", "محادثة الدعم"), R.drawable.ic_store_chat, onSupport)
     TextButton(onClick = onSignOut, enabled = !busy, modifier = Modifier.fillMaxWidth()) {

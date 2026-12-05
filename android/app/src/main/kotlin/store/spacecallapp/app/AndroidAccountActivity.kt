@@ -279,8 +279,7 @@ class AndroidAccountActivity : ComponentActivity() {
                                     onWishlist = { startActivity(Intent(this@AndroidAccountActivity, AndroidWishlistActivity::class.java)) },
                                     onAddresses = { showAddresses = true },
                                     onSupport = { startActivity(Intent(this@AndroidAccountActivity, AndroidSupportChatActivity::class.java)) },
-                                    onLanguage = { StorefrontScreenLinks(this@AndroidAccountActivity, preference).language(ar) },
-                                    onTheme = { StorefrontScreenLinks(this@AndroidAccountActivity, preference).theme(dark) },
+                                    onSettings = StorefrontScreenLinks(this@AndroidAccountActivity, preference)::settings,
                                     onSignOut = signOut@{
                                     if (busy) return@signOut
                                     busy = true

@@ -6,19 +6,19 @@ const web = readFileSync("src/components/SearchOverlay.tsx", "utf8");
 const native = readFileSync("android/app/src/main/kotlin/store/spacecallapp/app/StoreSearchOverlay.kt", "utf8");
 const smoke = readFileSync("android/parity/smoke.sh", "utf8");
 
-test("the native search panel matches mobile action placement and localized entry points", () => {
+test("the full-screen native search keeps localized actions above the keyboard", () => {
   for (const copy of ["Search products", "Close search", "View all results", "البحث عن المنتجات", "إغلاق البحث", "عرض كل النتائج"]) {
     assert.ok(native.includes(copy) && web.includes(copy), copy);
   }
-  const listStart = native.indexOf("LazyColumn(Modifier.fillMaxWidth().weight(1f, fill = false)");
+  const listStart = native.indexOf("LazyColumn(Modifier.fillMaxWidth().weight(1f)");
   const footer = native.indexOf("Button(onClick = ::submit, modifier", listStart);
   assert.ok(listStart > 0 && footer > listStart);
   const list = native.slice(listStart, footer);
-  for (const state of ["popular", "loading", "retry", "empty", "collections", "products"]) {
+  for (const state of ["recent", "popular", "loading", "retry", "empty", "collections", "products"]) {
     assert.ok(list.includes('item("' + state + '")'));
   }
   assert.match(native, /statusBarsPadding\(\)\.imePadding\(\)\.navigationBarsPadding\(\)/);
-  assert.match(native.slice(footer), /heightIn\(min = 44.dp\)/);
+  assert.match(native.slice(footer), /heightIn\(min = 48.dp\)/);
 });
 
 test("real emulator search requires a live card and opens that same product natively", () => {

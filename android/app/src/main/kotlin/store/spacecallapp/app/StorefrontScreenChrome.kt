@@ -5,10 +5,6 @@ import android.content.SharedPreferences
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.padding
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
@@ -88,10 +84,10 @@ internal class StorefrontScreenLinks(private val activity: ComponentActivity, pr
 
 @Composable
 internal fun StorefrontScreenChrome(
-    ar: Boolean, dark: Boolean, links: StorefrontScreenLinks, tab: Int?, cartCount: Int,
+    ar: Boolean, dark: Boolean, links: StorefrontScreenLinks, tab: StoreNavTab?, cartCount: Int,
     showSearch: Boolean = true, onCart: () -> Unit = links::cart,
     onBrowse: () -> Unit = links::shop,
-    showChat: Boolean = false, chatLift: Dp = 0.dp,
+    showChat: Boolean = false,
     showCategoryNav: Boolean = false, activeCategoryId: String = "",
     content: @Composable (PaddingValues) -> Unit,
 ) {
@@ -106,16 +102,13 @@ internal fun StorefrontScreenChrome(
                 onSupport = links::support, menuOpen = menu, onMenu = { menu = it }, onLocation = links::location,
                 showSearch = showSearch, onHome = links::home,
                 onDirectory = links::directory, onChat = links::chat, onOrders = links::orders,
-                onSettings = links::settings,
+                onSettings = links::settings, showChatShortcut = showChat,
                 categoryNav = if (showCategoryNav) {{
                     HeaderCategoryNav(ar, dark, activeCategoryId, onBrowse, links::category)
                 }} else null)
         },
-        floatingActionButton = {
-            if (showChat) SupportChatLauncher(ar, links::chat, Modifier.padding(bottom = chatLift))
-        },
         bottomBar = {
-            StoreBottomNav(ar, cartCount, links::home, onSearch, onCart, links::orders, selectedTab = tab, prefetchCms = true)
+            StoreBottomNav(ar, cartCount, links::home, onSearch, onCart, onBrowse, links::account, selectedTab = if (searchOpen) StoreNavTab.Search else tab, prefetchCms = true)
         },
         content = content)
     if (searchOpen) StoreSearchOverlay(ar, links, { searchOpen = false })

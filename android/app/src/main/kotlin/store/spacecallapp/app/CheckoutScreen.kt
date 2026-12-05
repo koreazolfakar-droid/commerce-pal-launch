@@ -37,6 +37,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -335,14 +336,14 @@ internal fun CheckoutScreen(
         }
         // Keep the mobile checkout action in reach above the storefront navigation.
         BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val roomy = maxWidth >= 390.dp
+            val roomy = maxWidth >= 390.dp && LocalDensity.current.fontScale <= 1.2f
             val actionTotal = summary?.takeUnless { waitingForRetry }?.let {
                 productMoney(it.total, it.currency, ar)
             }
             Surface(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
                 shape = MaterialTheme.shapes.large, color = colors.surface, shadowElevation = 2.dp,
-                border = BorderStroke(1.dp, colors.tertiary.copy(alpha = .20f)),
+                border = BorderStroke(1.dp, colors.primary.copy(alpha = .20f)),
             ) {
                 Column(Modifier.fillMaxWidth().padding(4.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -375,19 +376,19 @@ internal fun CheckoutScreen(
                             },
                         shape = MaterialTheme.shapes.medium,
                         contentPadding = PaddingValues(horizontal = if (roomy) 16.dp else 14.dp, vertical = 10.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = colors.tertiary, contentColor = colors.onTertiary)) {
+                        colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary)) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            if (sending) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = colors.onTertiary)
+                            if (sending) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = colors.onPrimary)
                             else Icon(painterResource(if (account == null) R.drawable.ic_store_user else R.drawable.ic_store_chat), null, Modifier.size(18.dp))
                             Text(when {
                                 sending -> l("Confirming order…", "جارٍ تأكيد الطلب…")
                                 waitingForRetry -> l("Retry order confirmation", "إعادة محاولة تأكيد الطلب")
                                 account == null -> l("Sign in to confirm order", "سجّل الدخول لتأكيد الطلب")
                                 else -> l("Confirm order", "تأكيد الطلب")
-                            }, modifier = Modifier.weight(1f), fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
+                            }, modifier = Modifier.weight(1f), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge)
                             if (roomy && actionTotal != null) {
-                                Surface(shape = CircleShape, color = colors.onTertiary.copy(alpha = .15f),
-                                    contentColor = colors.onTertiary) {
+                                Surface(shape = CircleShape, color = colors.onPrimary.copy(alpha = .15f),
+                                    contentColor = colors.onPrimary) {
                                     Text(actionTotal, Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                                         fontSize = 12.sp, fontWeight = FontWeight.Black)
                                 }

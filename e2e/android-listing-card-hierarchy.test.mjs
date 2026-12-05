@@ -14,7 +14,7 @@ test("Shop and Search match the website listing information order without discar
   assert.match(listing, /product.price == null \? muted : text/);
   assert.match(listing, /product.discountPercent\(\) != null[\s\S]+Paint.STRIKE_THRU_TEXT_FLAG/);
   assert.match(listing, /product.variantSummary.isBlank\(\)\) summary.setVisibility\(View.INVISIBLE\)/);
-  assert.match(listing, /name.setMinLines\(2\)[\s\S]+name.setMaxLines\(2\)/);
+  assert.match(listing, /name.setMinLines\(2\)[\s\S]+name.setMaxLines\(dense \? 2 : 3\)/);
 });
 
 test("listing stays borderless while preserving square images, stock, wishlist and native navigation", () => {

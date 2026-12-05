@@ -55,7 +55,8 @@ test("profile hub replaces the placeholder and routes its quick actions natively
   assert.match(account, /onAddresses = \{ showAddresses = true \}/);
   assert.doesNotMatch(account, /Text\(l\("Signed in"/);
   assert.match(profile, /ProfileShortcut\(l\("My orders"/);
-  assert.match(profile, /ProfileRow\(l\("Appearance"/);
+  assert.match(profile, /ProfileRow\(l\("Settings"/);
+  assert.match(account, /onSettings = StorefrontScreenLinks\(this@AndroidAccountActivity, preference\)::settings/);
 });
 
 test("profile reads only its own contact fields, separately from sign-in identity", () => {

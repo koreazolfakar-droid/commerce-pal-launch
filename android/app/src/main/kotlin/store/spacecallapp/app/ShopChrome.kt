@@ -46,7 +46,7 @@ internal object ShopChrome {
             }
             CompositionLocalProvider(LocalLayoutDirection provides if (ar) LayoutDirection.Rtl else LayoutDirection.Ltr) {
                 SpaceCallTheme(ar, dark) {
-                    StorefrontScreenChrome(ar, dark, links, if (searching) 1 else null, cartCount,
+                    StorefrontScreenChrome(ar, dark, links, if (searching) StoreNavTab.Search else StoreNavTab.Shop, cartCount,
                         showSearch = !searching, showChat = !searching,
                         showCategoryNav = showCategoryNav, activeCategoryId = activeCategoryId,
                         onBrowse = { browseAll.run() }) { insets ->

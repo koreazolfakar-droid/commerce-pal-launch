@@ -125,7 +125,7 @@ class AndroidOrdersActivity : ComponentActivity() {
                         cartCount = cart.read().sumOf(CartLine::quantity)
                         onPauseOrDispose { }
                     }
-                    StorefrontScreenChrome(ar, dark, links, 3, cartCount, showSearch = false) { insets ->
+                    StorefrontScreenChrome(ar, dark, links, StoreNavTab.Account, cartCount, showSearch = false) { insets ->
                         CustomerOrdersScreen(ar, links::account, Modifier.padding(insets))
                     }
                 }

@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -241,16 +242,16 @@ internal fun StorefrontHome(state: HomeUiState, repository: HomeRepository, arab
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
         snackbarHost = { SnackbarHost(snackbars) },
-        floatingActionButton = { SupportChatLauncher(ar = arabic, open = openChat) },
         bottomBar = {
             StoreBottomNav(arabic, cartCount, { scope.launch { scroll.scrollToItem(0) } },
-                { searchOpen = true }, openCart, openOrders)
+                { searchOpen = true }, openCart, links::shop, openAccount,
+                selectedTab = if (searchOpen) StoreNavTab.Search else StoreNavTab.Home)
         }
     ) { padding ->
         PullToRefreshBox(isRefreshing = state.refreshing, onRefresh = onRefresh,
             modifier = Modifier.padding(padding).statusBarsPadding().fillMaxSize()) {
             LazyColumn(state = scroll, contentPadding = PaddingValues(start = 14.dp, end = 14.dp, bottom = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(28.dp)) {
+                verticalArrangement = Arrangement.spacedBy(24.dp)) {
                 item(key = "home-header-and-search") {
                     Column {
                         StoreHeader(brand = chrome.storeName, arabic = arabic, dark = dark, onTheme = onTheme,
@@ -266,7 +267,7 @@ internal fun StorefrontHome(state: HomeUiState, repository: HomeRepository, arab
                                 DrawerLink(item.title(arabic), R.drawable.ic_store_warranty) {
                                     onBrowse("cmsBrand", item.id, item.title(arabic))
                                 }
-                            }, onChat = openChat, onSettings = links::settings)
+                            }, onChat = openChat, onSettings = links::settings, showChatShortcut = true)
                         StoreSearchRows(arabic, onLocation = openLocation, onSearch = { searchOpen = true }, inHomeFeed = true)
                     }
                 }
@@ -326,7 +327,7 @@ internal fun StorefrontHome(state: HomeUiState, repository: HomeRepository, arab
                                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                     HomeRailHeader(l("New arrivals", "وصل حديثًا"),
                                         l("The latest additions to Space Call", "أحدث الإضافات إلى Space Call"),
-                                        arabic, actionAtEnd = true, browse = { onWeb("/shop?sort=newest") })
+                                        arabic, browse = { onWeb("/shop?sort=newest") })
                                     ProductRail(null, state.sections.newArrivals,
                                         repository, arabic, dark, pendingQuickAdd = pendingQuickAdd, onQuickAdd = ::quickAdd,
                                         savedHandles = savedHandles, toggleSaved = toggleSaved, onPreview = { preview = it }) {
@@ -393,7 +394,7 @@ private fun BrandShowcaseRail(showcase: HomeBrandShowcase, repository: HomeRepos
         }
     } else {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            HomeRailHeader(title, subtitle, ar, actionAtEnd = false, browse = browse)
+            HomeRailHeader(title, subtitle, ar, browse = browse)
             if (products != null) ProductRail(null, products, repository, ar, dark, showcase.brand.slug,
                 pendingQuickAdd, onQuickAdd, savedHandles, toggleSaved, onPreview, openProduct)
             else OutlinedButton(onClick = { retry++ }) {
@@ -404,14 +405,14 @@ private fun BrandShowcaseRail(showcase: HomeBrandShowcase, repository: HomeRepos
 }
 
 @Composable
-private fun HomeRailHeader(title: String, subtitle: String, ar: Boolean, actionAtEnd: Boolean, browse: () -> Unit) {
+private fun HomeRailHeader(title: String, subtitle: String, ar: Boolean, browse: () -> Unit) {
     Column {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(title, if (actionAtEnd) Modifier.weight(1f).semantics { heading() } else
-                Modifier.weight(1f, fill = false).semantics { heading() },
+            Text(title, Modifier.weight(1f).semantics { heading() },
                 style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
                 maxLines = 2, overflow = TextOverflow.Ellipsis)
-            TextButton(onClick = browse, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 3.dp)) {
+            TextButton(onClick = browse, modifier = Modifier.heightIn(min = 48.dp),
+                contentPadding = PaddingValues(horizontal = 6.dp)) {
                 Text(if (ar) "عرض الكل" else "View all", fontWeight = FontWeight.Bold,
                     style = MaterialTheme.typography.labelMedium)
                 Spacer(Modifier.width(4.dp))
@@ -449,8 +450,7 @@ private fun ProductRail(title: String?, products: List<NativeProduct>, repositor
                     val purchasable = product.available && (product.price?.signum() ?: 0) > 0
                     Card(modifier = Modifier.width(cardWidth), shape = RoundedCornerShape(14.dp),
                         colors = CardDefaults.cardColors(containerColor = colors.surface),
-                        border = BorderStroke(1.dp, colors.outline.copy(alpha = .75f)),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)) {
+                        border = BorderStroke(1.dp, colors.outlineVariant)) {
                         // Keep the image/title link, favourite, preview and cart as distinct targets.
                         Box(Modifier.fillMaxWidth().aspectRatio(1f)) {
                             val stage = Color(if (dark) StorefrontColors.darkImageStage else StorefrontColors.lightImageStage)
@@ -486,7 +486,7 @@ private fun ProductRail(title: String?, products: List<NativeProduct>, repositor
                         }
                         HorizontalDivider(color = colors.outline)
                         Column(Modifier.padding(start = 10.dp, end = 7.dp, top = 9.dp, bottom = 3.dp)) {
-                            HomeMarketCardCopy(product, arabic, onSelect = { onSelect(product.handle) })
+                            StoreProductCardCopy(product, arabic, onSelect = { onSelect(product.handle) })
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                 val stockColor = if (product.available) colors.tertiary else colors.error
                                 val stock = if (product.available) { if (arabic) "متوفر" else "In stock" }
@@ -495,7 +495,7 @@ private fun ProductRail(title: String?, products: List<NativeProduct>, repositor
                                     horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                                     Box(Modifier.size(6.dp).background(stockColor, CircleShape))
                                     Text(stock, style = MaterialTheme.typography.labelSmall, color = stockColor,
-                                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        maxLines = 2, overflow = TextOverflow.Ellipsis)
                                 }
                                 HomeCardAction(R.drawable.ic_store_plus,
                                     if (arabic) "أضف $name إلى السلة" else "Add $name to cart",
@@ -528,24 +528,24 @@ private fun HomeCardAction(icon: Int, label: String, modifier: Modifier = Modifi
 }
 
 @Composable
-private fun HomeMarketCardCopy(product: NativeProduct, ar: Boolean, onSelect: () -> Unit) {
+internal fun StoreProductCardCopy(product: NativeProduct, ar: Boolean, onSelect: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val type = MaterialTheme.typography
     val oldPrice = product.compare?.takeIf { product.discountPercent() != null }
     Column(Modifier.fillMaxWidth().clickable(onClick = onSelect), verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Text(product.brand.ifBlank { " " }, style = type.labelSmall,
             color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(product.displayTitle(ar), style = type.bodyMedium, lineHeight = 18.sp,
-            minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
-        Text(product.variantSummary.ifBlank { " " }, style = type.labelSmall,
-            color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(product.price?.let { productMoney(it, product.currency, ar) }
                 ?: if (ar) "السعر غير متاح" else "Price unavailable",
-                color = colors.onSurface, style = type.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 1)
+                color = colors.onSurface, style = type.bodyLarge, fontWeight = FontWeight.Bold)
             if (oldPrice != null) Text(productMoney(oldPrice, product.currency, ar), style = type.labelSmall,
-                color = colors.onSurfaceVariant, textDecoration = TextDecoration.LineThrough, maxLines = 1)
+                color = colors.onSurfaceVariant, textDecoration = TextDecoration.LineThrough)
         }
+        Text(product.displayTitle(ar), style = type.bodyMedium, lineHeight = if (ar) 23.sp else 20.sp,
+            minLines = 2, maxLines = 3, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
+        Text(product.variantSummary.ifBlank { " " }, style = type.labelSmall,
+            color = colors.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -581,7 +581,7 @@ internal fun HomeProductCopy(product: NativeProduct, ar: Boolean, hasDiscounts: 
     Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(product.brand.ifBlank { "\u00A0" }, style = type.labelSmall,
             color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(product.displayTitle(ar), style = type.bodyMedium, lineHeight = 18.sp,
+        Text(product.displayTitle(ar), style = type.bodyMedium, lineHeight = if (ar) 23.sp else 20.sp,
             minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
         Text(product.price?.let { productMoney(it, product.currency, ar) }
             ?: if (ar) "السعر غير متاح" else "Price unavailable",

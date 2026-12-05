@@ -1,7 +1,7 @@
 package store.spacecallapp.app
 
+import android.content.Context
 import android.os.SystemClock
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -20,6 +20,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -40,6 +41,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
 import java.util.Locale
 
 private data class SearchCollection(val id: String, val name: String, val arabic: String, val handle: String) {
@@ -98,6 +100,14 @@ private object SearchPreviewRepository {
 internal fun StoreSearchOverlay(ar: Boolean, links: StorefrontScreenLinks, dismiss: () -> Unit) {
     fun l(en: String, arabic: String) = if (ar) arabic else en
     var text by rememberSaveable { mutableStateOf("") }
+    val context = LocalContext.current
+    val preferences = remember(context) { context.getSharedPreferences("space-call-search", Context.MODE_PRIVATE) }
+    var recent by remember(preferences) {
+        mutableStateOf(runCatching {
+            val data = JSONArray(preferences.getString("recent", "[]"))
+            (0 until minOf(data.length(), 6)).map { data.getString(it) }
+        }.getOrDefault(emptyList()))
+    }
     val query = text.trim()
     var retry by remember { mutableIntStateOf(0) }
     val result by key(query) {
@@ -119,6 +129,10 @@ internal fun StoreSearchOverlay(ar: Boolean, links: StorefrontScreenLinks, dismi
         val focus = remember { FocusRequester() }
         val keyboard = LocalSoftwareKeyboardController.current
         fun open(action: () -> Unit) {
+            if (query.isNotBlank()) {
+                recent = (listOf(query) + recent.filterNot { it.equals(query, ignoreCase = true) }).take(6)
+                preferences.edit().putString("recent", JSONArray(recent).toString()).apply()
+            }
             keyboard?.hide()
             dismiss()
             action()
@@ -130,15 +144,10 @@ internal fun StoreSearchOverlay(ar: Boolean, links: StorefrontScreenLinks, dismi
             focus.requestFocus()
             keyboard?.show()
         }
-        BoxWithConstraints(Modifier.fillMaxSize().statusBarsPadding().imePadding().navigationBarsPadding()) {
-            val width = (maxWidth - 24.dp).coerceIn(0.dp, 768.dp)
-            val height = (maxHeight - 24.dp).coerceAtLeast(0.dp)
-            Box(Modifier.matchParentSize().clickable(onClick = dismiss))
-            Surface(Modifier.align(Alignment.TopCenter).padding(top = 12.dp).width(width)
-                .heightIn(max = height).semantics { paneTitle = title },
-                shape = MaterialTheme.shapes.extraLarge, color = colors.surface,
-                border = BorderStroke(1.dp, colors.outlineVariant), shadowElevation = 8.dp) {
-                Column(Modifier.padding(12.dp)) {
+        Surface(Modifier.fillMaxSize().semantics { paneTitle = title }, color = colors.surface) {
+            Box(Modifier.fillMaxSize().statusBarsPadding().imePadding().navigationBarsPadding(),
+                contentAlignment = Alignment.TopCenter) {
+                Column(Modifier.widthIn(max = 768.dp).fillMaxSize().padding(16.dp)) {
                     Row(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(colors.surfaceVariant)
                         .padding(start = 12.dp),
                         verticalAlignment = Alignment.CenterVertically) {
@@ -174,9 +183,28 @@ internal fun StoreSearchOverlay(ar: Boolean, links: StorefrontScreenLinks, dismi
                     HorizontalDivider(Modifier.padding(top = 12.dp), color = colors.outlineVariant)
                     // The website scrolls the entire results area, including empty, loading and error states.
                     // Search actions stay outside this list, so shrinking for the IME cannot scroll them away.
-                    LazyColumn(Modifier.fillMaxWidth().weight(1f, fill = false),
+                    LazyColumn(Modifier.fillMaxWidth().weight(1f),
                         contentPadding = PaddingValues(top = 16.dp)) {
+                        if (query.isEmpty() && recent.isNotEmpty()) item("recent") {
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Text(l("Recent searches", "عمليات البحث الأخيرة"), Modifier.weight(1f),
+                                    style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                                TextButton(onClick = {
+                                    recent = emptyList()
+                                    preferences.edit().remove("recent").apply()
+                                }, modifier = Modifier.heightIn(min = 48.dp)) {
+                                    Text(l("Clear history", "مسح السجل"))
+                                }
+                            }
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                recent.forEach { term -> SearchPill(term) { text = term } }
+                            }
+                            Spacer(Modifier.height(20.dp))
+                        }
                         if (query.isEmpty()) item("popular") {
+                            Text(l("Popular searches", "عمليات البحث الشائعة"), Modifier.padding(bottom = 8.dp),
+                                style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                             val terms = if (ar) listOf("آيفون", "سامسونج", "شاومي", "سماعات", "شاحن", "باور بانك")
                                 else listOf("iPhone", "Samsung", "Xiaomi", "Earbuds", "Charger", "Power bank")
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -240,7 +268,7 @@ internal fun StoreSearchOverlay(ar: Boolean, links: StorefrontScreenLinks, dismi
 @Composable
 private fun SearchPill(title: String, open: () -> Unit) {
     Surface(onClick = open, shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surfaceVariant) {
-        Box(Modifier.heightIn(min = 44.dp).padding(horizontal = 14.dp, vertical = 8.dp),
+        Box(Modifier.heightIn(min = 48.dp).padding(horizontal = 14.dp, vertical = 8.dp),
             contentAlignment = Alignment.Center) {
             Text(title, style = MaterialTheme.typography.labelMedium)
         }
@@ -270,9 +298,9 @@ private fun SearchProduct(product: NativeProduct, images: HomeRepository, ar: Bo
                 style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
             if (product.brand.isNotBlank()) Text(product.brand, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (price != null) Text(productMoney(price, product.currency, ar),
+                style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary)
         }
-        if (price != null) Text(productMoney(price, product.currency, ar),
-            style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold,
-            color = MaterialTheme.colorScheme.primary)
     }
 }
