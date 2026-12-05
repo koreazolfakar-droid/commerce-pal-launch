@@ -71,7 +71,7 @@ jobs:
           profile: pixel_6
           disable-animations: true
           script: |
-            bash android/parity/address-wizard-instrumentation.sh && bash android/parity/smoke.sh android/app/build/outputs/apk/debug/app-debug.apk android-qa
+            wizard_status=0; bash android/parity/address-wizard-instrumentation.sh || wizard_status=$?; smoke_status=0; bash android/parity/smoke.sh android/app/build/outputs/apk/debug/app-debug.apk android-qa || smoke_status=$?; test "$wizard_status" -eq 0 && test "$smoke_status" -eq 0
       - name: Upload APK and Android QA reports
         if: always()
         uses: actions/upload-artifact@v7
