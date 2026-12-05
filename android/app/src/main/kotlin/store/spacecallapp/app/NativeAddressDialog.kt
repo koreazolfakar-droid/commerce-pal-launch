@@ -12,11 +12,14 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -81,6 +84,7 @@ internal fun NativeAddressDialog(session: CustomerAppSession, ar: Boolean, onDis
         onInvalidSession = { AppCustomerSession.invalidate(session) })
 }
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 internal fun NativeAddressWizard(ar: Boolean, onDismiss: () -> Unit,
     save: suspend (String, NativeAddressDraft) -> Unit, onSaved: () -> Unit,
@@ -143,7 +147,8 @@ internal fun NativeAddressWizard(ar: Boolean, onDismiss: () -> Unit,
             error = ""
         }
     }
-    AlertDialog(onDismissRequest = ::back, properties = DialogProperties(dismissOnClickOutside = false),
+    AlertDialog(onDismissRequest = ::back,
+        modifier = Modifier.semantics { testTagsAsResourceId = true }, properties = DialogProperties(dismissOnClickOutside = false),
         title = {
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Text(when (step) {
@@ -182,9 +187,9 @@ internal fun NativeAddressWizard(ar: Boolean, onDismiss: () -> Unit,
                             }
                             if (showCoordinates) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 AddressField(latitude, { latitude = it.take(24); error = "" }, l("Latitude", "خط العرض"),
-                                    editable && !locating, Modifier.weight(1f))
+                                    editable && !locating, Modifier.weight(1f), fieldId = "address_latitude")
                                 AddressField(longitude, { longitude = it.take(24); error = "" }, l("Longitude", "خط الطول"),
-                                    editable && !locating, Modifier.weight(1f))
+                                    editable && !locating, Modifier.weight(1f), fieldId = "address_longitude")
                             }
                         }
                         AddressStep.TYPE -> NativeAddressDraft.TYPES.forEachIndexed { index, value ->
@@ -219,14 +224,14 @@ internal fun NativeAddressWizard(ar: Boolean, onDismiss: () -> Unit,
                                     TextButton(onClick = { step = AddressStep.TYPE }, enabled = editable) { Text(l("Change", "تغيير")) }
                                 }
                             }
-                            AddressField(nickname, { nickname = it.take(80) }, l("Address nickname", "اسم مختصر للعنوان"), editable)
-                            AddressField(street, { street = it.take(240) }, l("Area / street", "المنطقة / الشارع"), editable)
+                            AddressField(nickname, { nickname = it.take(80) }, l("Address nickname", "اسم مختصر للعنوان"), editable, fieldId = "address_nickname")
+                            AddressField(street, { street = it.take(240) }, l("Area / street", "المنطقة / الشارع"), editable, fieldId = "address_street")
                             if (fields.building) AddressField(building, { building = it.take(120) }, l("Building / compound", "اسم المبنى / المجمع"), editable)
                             if (fields.floorAndUnit) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 AddressField(floor, { floor = it.take(40) }, l("Floor", "الطابق"), editable, Modifier.weight(1f))
                                 AddressField(unit, { unit = it.take(40) }, l("Unit / room", "الشقة / الغرفة"), editable, Modifier.weight(1f))
                             }
-                            AddressField(phone, { phone = it.take(30) }, l("Phone number", "رقم الهاتف"), editable, keyboardType = KeyboardType.Phone)
+                            AddressField(phone, { phone = it.take(30) }, l("Phone number", "رقم الهاتف"), editable, keyboardType = KeyboardType.Phone, fieldId = "address_phone")
                             AddressField(instructions, { instructions = it.take(500) }, l("Delivery instructions (optional)", "تعليمات التوصيل (اختياري)"),
                                 editable, singleLine = false)
                         }
@@ -267,8 +272,10 @@ internal fun NativeAddressWizard(ar: Boolean, onDismiss: () -> Unit,
 
 @Composable
 private fun AddressField(value: String, change: (String) -> Unit, label: String, enabled: Boolean,
-    modifier: Modifier = Modifier, keyboardType: KeyboardType = KeyboardType.Text, singleLine: Boolean = true) {
+    modifier: Modifier = Modifier, keyboardType: KeyboardType = KeyboardType.Text, singleLine: Boolean = true,
+    fieldId: String? = null) {
     OutlinedTextField(value = value, onValueChange = change, label = { Text(label) }, enabled = enabled,
-        modifier = modifier.fillMaxWidth().semantics { contentDescription = label }, shape = RoundedCornerShape(16.dp), singleLine = singleLine,
+        modifier = (fieldId?.let { modifier.testTag(it) } ?: modifier)
+            .fillMaxWidth().semantics { contentDescription = label }, shape = RoundedCornerShape(16.dp), singleLine = singleLine,
         keyboardOptions = KeyboardOptions(keyboardType = keyboardType))
 }

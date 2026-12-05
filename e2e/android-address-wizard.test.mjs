@@ -31,3 +31,15 @@ test("wizard instrumentation is a required separate test APK with no network mut
   assert.match(runner, /ACTION_SET_TEXT/);
   assert.doesNotMatch(runner, /NativeAddressApi|CustomerStoreApi|https?:/);
 });
+
+test("wizard text entry uses stable input-node IDs, not painted labels", () => {
+  const runner = readFileSync("android/app/src/androidTest/kotlin/store/spacecallapp/app/AddressWizardInstrumentation.kt", "utf8");
+  assert.match(native, /testTagsAsResourceId = true/);
+  assert.match(native, /modifier[.]testTag[(]it[)]/);
+  assert.match(runner, /FLAG_REPORT_VIEW_IDS/);
+  assert.match(runner, /it[.]viewIdResourceName == id && it[.]isEditable && it[.]isEnabled/);
+  for (const id of ["latitude", "longitude", "nickname", "street", "phone"]) {
+    assert.ok(native.includes(`fieldId = "address_${id}"`));
+    assert.ok(runner.includes(`edit("address_${id}",`));
+  }
+});

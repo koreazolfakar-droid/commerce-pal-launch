@@ -27,7 +27,8 @@ class AddressWizardInstrumentation : Instrumentation() {
         try {
             check(AppCustomerSession.state.value == null)
             uiAutomation.serviceInfo = uiAutomation.serviceInfo.apply {
-                flags = flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
+                flags = flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS or
+                    AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS
             }
             val host = startActivitySync(Intent(targetContext, AndroidAccountActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as AndroidAccountActivity
@@ -58,9 +59,9 @@ class AddressWizardInstrumentation : Instrumentation() {
             stage = "open manual coordinates"
             click("Enter coordinates manually")
             stage = "edit latitude"
-            edit("Latitude", "33.89")
+            edit("address_latitude", "33.89")
             stage = "edit longitude"
-            edit("Longitude", "35.50")
+            edit("address_longitude", "35.50")
             stage = "confirm valid coordinates"
             click("Confirm location")
 
@@ -82,14 +83,15 @@ class AddressWizardInstrumentation : Instrumentation() {
 
             stage = "explicit save into test-only callback"
             check(received.get() == null)
-            edit("Address nickname", "Fixture")
-            edit("Area / street", "Fixture street")
-            edit("Phone number", "70123456")
+            edit("address_nickname", "Fixture")
+            edit("address_street", "Fixture street")
+            edit("address_phone", "70123456")
             click("Save address")
             val end = SystemClock.elapsedRealtime() + 5_000
             while (successfulSaves.get() == 0 && SystemClock.elapsedRealtime() < end) SystemClock.sleep(75)
             val saved = checkNotNull(received.get())
             check(saved.type == "other" && saved.point == DeliveryPoint(33.89, 35.5) && saved.valid())
+            check(saved.nickname == "Fixture" && saved.street == "Fixture street" && saved.phone == "70123456")
             check(successfulSaves.get() == 1 && AppCustomerSession.state.value == null)
             status = Activity.RESULT_OK
             result.putString("address_wizard", "PASS: location, type, back, details and explicit isolated save")
@@ -130,12 +132,15 @@ class AddressWizardInstrumentation : Instrumentation() {
     private fun matches(node: AccessibilityNodeInfo, label: String) =
         node.text?.toString() == label || node.contentDescription?.toString() == label
 
-    private fun find(label: String, predicate: (AccessibilityNodeInfo) -> Boolean = { true }): AccessibilityNodeInfo {
+    private fun find(label: String): AccessibilityNodeInfo =
+        awaitNode { matches(it, label) }
+
+    private fun awaitNode(predicate: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo {
         val end = SystemClock.elapsedRealtime() + 8_000
         var attempts = 0
         while (SystemClock.elapsedRealtime() < end) {
             val current = nodes()
-            current.firstOrNull { matches(it, label) && predicate(it) }?.let { return it }
+            current.firstOrNull(predicate)?.let { return it }
             if (++attempts % 6 == 0) {
                 current.firstOrNull { it.isScrollable }?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
             }
@@ -160,9 +165,10 @@ class AddressWizardInstrumentation : Instrumentation() {
         waitForIdleSync()
     }
 
-    private fun edit(label: String, value: String) {
-        val target = find(label) {
-            it.isEnabled && it.actionList.any { action -> action.id == AccessibilityNodeInfo.ACTION_SET_TEXT }
+    private fun edit(id: String, value: String) {
+        val target = awaitNode {
+            it.viewIdResourceName == id && it.isEditable && it.isEnabled &&
+                it.actionList.any { action -> action.id == AccessibilityNodeInfo.ACTION_SET_TEXT }
         }
         check(target.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply {
             putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value)
