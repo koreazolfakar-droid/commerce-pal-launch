@@ -20,6 +20,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -112,7 +114,7 @@ private fun DirectoryScreen(type: Directory, catalog: NativeCatalog, repository:
         catch (e: CancellationException) { throw e }
         catch (e: Exception) { Result.failure(e) }
     }
-    val heading = when (type) {
+    val pageTitle = when (type) {
         Directory.Categories -> l("All Categories", "كل التصنيفات")
         Directory.Brands -> l("All Brands", "كل البراندات")
         Directory.Collections -> l("All collections", "كل المجموعات")
@@ -131,20 +133,20 @@ private fun DirectoryScreen(type: Directory, catalog: NativeCatalog, repository:
         verticalArrangement = Arrangement.spacedBy(14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         item(span = { GridItemSpan(maxLineSpan) }) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(heading, fontSize = if (type == Directory.Brands) 32.sp else 24.sp, fontWeight = FontWeight.Bold)
+                Text(pageTitle, Modifier.semantics { heading() }, fontSize = if (type == Directory.Brands) 32.sp else 24.sp, fontWeight = FontWeight.Bold)
                 Text(description, fontSize = 14.sp, lineHeight = 24.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         when {
-            response == null -> item(span = { GridItemSpan(maxLineSpan) }) { CircularProgressIndicator(Modifier.size(24.dp)) }
+            response == null -> item(span = { GridItemSpan(maxLineSpan) }) {
+                StorefrontLoading(l("Loading…", "جارٍ التحميل…"))
+            }
             response?.isFailure == true -> item(span = { GridItemSpan(maxLineSpan) }) {
-                Column {
-                    Text(l("Could not load this list.", "تعذّر تحميل القائمة."))
-                    TextButton(onClick = { refresh++ }) { Text(l("Try again", "أعد المحاولة")) }
-                }
+                StorefrontFeedback(R.drawable.ic_store_bag, l("Could not load this list.", "تعذّر تحميل القائمة."),
+                    actionLabel = l("Try again", "أعد المحاولة")) { refresh++ }
             }
             response?.getOrNull().isNullOrEmpty() -> item(span = { GridItemSpan(maxLineSpan) }) {
-                Text(l("No results to show.", "لا توجد نتائج لعرضها."))
+                StorefrontFeedback(R.drawable.ic_store_bag, l("No results to show.", "لا توجد نتائج لعرضها."))
             }
             else -> items(response?.getOrNull().orEmpty(), key = DirectoryItem::id) {
                 DirectoryCard(it, type, repository, ar) { open(it) }

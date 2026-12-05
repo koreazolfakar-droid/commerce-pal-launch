@@ -169,7 +169,9 @@ private fun WishlistScreen(ar: Boolean, catalog: NativeCatalog, repository: Home
             }
         }
         if (products.values.any { it == WishlistProduct.Failed }) item(span = { GridItemSpan(maxLineSpan) }) {
-            TextButton(onClick = { attempt++ }) { Text(l("Could not load some products. Try again.", "تعذّر تحميل بعض المنتجات. أعد المحاولة.")) }
+            StorefrontFeedback(R.drawable.ic_store_heart,
+                l("Could not load some products.", "تعذّر تحميل بعض المنتجات."),
+                actionLabel = l("Try again", "أعد المحاولة")) { attempt++ }
         }
         items(handles.toList(), key = { it }) { handle ->
             val product = (products[handle] as? WishlistProduct.Ready)?.product

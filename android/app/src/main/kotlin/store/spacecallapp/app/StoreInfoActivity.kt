@@ -134,7 +134,7 @@ private fun InfoContent(page: InfoPage, content: JSONObject, settings: Result<JS
         InfoCard {
             InfoBadge(page.icon, primary = true)
             InfoHeading(title(page), large = true)
-            InfoBody(guide.localized("intro"))
+            Text(guide.localized("intro"), color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
         }
         guide.optJSONArray("cards")?.let { cards ->
             for (index in 0 until cards.length()) {

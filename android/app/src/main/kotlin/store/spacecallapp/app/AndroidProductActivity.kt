@@ -209,15 +209,13 @@ private fun ProductDetailScreen(state: DetailState, catalog: NativeCatalog, imag
         .padding(top = if (state is DetailState.Ready) 0.dp else 12.dp, bottom = 12.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)) {
         when (state) {
-            DetailState.Loading -> {
-                CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
-                Text(l("Loading product…", "عم نحمّل المنتج…"))
-            }
-            DetailState.Missing -> Text(l("This product is unavailable.", "المنتج غير متوفّر."))
-            DetailState.Failure -> {
-                Text(l("Could not load the product.", "تعذّر تحميل المنتج."))
-                OutlinedButton(onClick = retry) { Text(l("Try again", "جرّب من جديد")) }
-            }
+            DetailState.Loading -> StorefrontLoading(l("Loading product…", "عم نحمّل المنتج…"))
+            DetailState.Missing -> StorefrontFeedback(R.drawable.ic_store_bag,
+                l("This product is unavailable.", "المنتج غير متوفّر."),
+                actionLabel = l("Browse products", "تصفّح المنتجات"), action = openShop)
+            DetailState.Failure -> StorefrontFeedback(R.drawable.ic_store_bag,
+                l("Could not load the product.", "تعذّر تحميل المنتج."),
+                actionLabel = l("Try again", "جرّب من جديد"), action = retry)
             is DetailState.Ready -> {
                 val detail = state.detail
                 val product = detail.product
@@ -445,10 +443,12 @@ private fun ProductPurchaseCard(detail: AndroidProductDetail, selected: ProductV
                     if (price != null && was != null && was > price) Text(productMoney(was, product.currency, ar),
                         color = colors.onSurfaceVariant, textDecoration = TextDecoration.LineThrough)
                 }
-                Surface(shape = RoundedCornerShape(50), color = colors.surfaceVariant) {
+                val stockColor = if (ready) colors.tertiary else colors.onSurfaceVariant
+                Surface(shape = RoundedCornerShape(50),
+                    color = if (ready) stockColor.copy(alpha = .12f) else colors.surfaceVariant) {
                     Text(if (ready) l("In stock", "متوفّر") else l("Out of stock", "نفد المخزون"),
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                        color = colors.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
+                        color = stockColor, style = MaterialTheme.typography.labelMedium)
                 }
             }
             HorizontalDivider(color = colors.outlineVariant)
