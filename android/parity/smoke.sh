@@ -533,9 +533,15 @@ verify_grid_columns "$output/shop-filters-cleared-ui.xml" 2
 tap_owned_node "$output/shop-filters-cleared-ui.xml" '3-column view' 'عرض 3 أعمدة'
 capture_native_destination NativeStoreActivity shop-three-columns 'content-desc="(3-column view|عرض 3 أعمدة)"[^>]*selected="true"'
 verify_grid_columns "$output/shop-three-columns-ui.xml" 3
+if [[ ${SPACE_CALL_QA_LISTING_CARD:-0} == 1 ]]; then
+  python3 android/parity/check-listing-card.py "$output/shop-three-columns-ui.xml" "$package"
+fi
 tap_owned_node "$output/shop-three-columns-ui.xml" '2-column view' 'عرض عمودين'
 capture_native_destination NativeStoreActivity shop-two-columns 'content-desc="(2-column view|عرض عمودين)"[^>]*selected="true"'
 verify_grid_columns "$output/shop-two-columns-ui.xml" 2
+if [[ ${SPACE_CALL_QA_LISTING_CARD:-0} == 1 ]]; then
+  python3 android/parity/check-listing-card.py "$output/shop-two-columns-ui.xml" "$package"
+fi
 tap_owned_node "$output/shop-two-columns-ui.xml" 'Sort: Featured' 'ترتيب: مميزة'
 capture_visible /shop-sort-menu shop-sort-menu 'text="(Newest|الأحدث)"'
 tap_owned_node "$output/shop-sort-menu-ui.xml" 'Newest' 'الأحدث'
