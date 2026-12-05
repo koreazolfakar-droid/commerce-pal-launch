@@ -582,7 +582,7 @@ test("closing the native sign-in sheet cannot substitute a browser for guest cha
   assert.equal(existsSync(join(result.out, "chat-after-cancel-ui.xml")), false);
 });
 
-test("the floating launcher must enter native support and return to its originating screen", (t) => {
+test("the support shortcut must enter native support and return to its originating screen", (t) => {
   const result = run(t, "recover");
   assert.equal(result.status, 0, result.stderr);
   for (const [surface, activity] of Object.entries({home:"ComposeStoreHomeActivity",shop:"NativeStoreActivity",product:"AndroidProductActivity"})) {
@@ -591,7 +591,7 @@ test("the floating launcher must enter native support and return to its originat
   }
 });
 
-test("the smoke fails for missing floating support, browser fallback, or checkout overlap", (t) => {
+test("the smoke fails for a missing support shortcut, browser fallback, or checkout overlap", (t) => {
   for (const [scenario, message] of [
     ["missing-floating", /Could not locate native label/],
     ["floating-opens-browser", /Guest navigation did not open native AndroidSupportChatActivity/],

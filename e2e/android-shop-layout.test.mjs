@@ -4,7 +4,7 @@ import {test} from 'node:test';
 const java = name => readFileSync(new URL(`../android/app/src/main/java/store/spacecallapp/app/${name}.java`,import.meta.url),'utf8');
 const web = readFileSync(new URL('../src/components/ProductViewToggle.tsx',import.meta.url),'utf8');
 
-test('Shop toggles between the same two and three columns as the website, preserving its catalogue', () => {
+test('Shop preserves its catalogue when switching density and keeps readable cards at larger text sizes', () => {
   assert.match(web, /onChange\("dense"\)[\s\S]*onChange\("grid"\)/);
   const shop = java('NativeStoreActivity');
   assert.ok(shop.includes('R.drawable.ic_shop_three_columns'), 'missing the native three-column control');
@@ -13,8 +13,10 @@ test('Shop toggles between the same two and three columns as the website, preser
   const handler = shop.split('private void selectShopColumns')[1].split('private void loadShopCategories')[0];
   assert.match(handler, /showResults\(\)/);
   assert.doesNotMatch(handler, /fetchPage|resetFeed/);
-  assert.match(shop, /int columns = SHOP.equals\(screen\) \? shopColumns.columns : 2/);
+  assert.match(shop, /int columns = SHOP.equals\(screen\) && canShowDenseGrid\(\) \? shopColumns.columns : 2/);
   assert.match(shop, /i \+= columns/);
+  assert.match(shop, /config.screenWidthDp >= 360 && config.fontScale <= 1.15f/);
+  assert.match(shop, /threeColumnButton.setVisibility\(dense \? View.VISIBLE : View.GONE\)/);
 });
 
 test('square catalog image preserves AppCompat support for native drawable tinting', () => {
