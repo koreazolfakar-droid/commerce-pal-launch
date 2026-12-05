@@ -11,6 +11,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -72,7 +73,7 @@ internal fun StoreHeader(brand: String, arabic: Boolean, dark: Boolean, onTheme:
                     letterSpacing = size * -.03f, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Box(Modifier.align(Alignment.CenterStart)) {
-                IconButton(onClick = { onMenu(true) }, modifier = Modifier.size(44.dp)) {
+                IconButton(onClick = { onMenu(true) }, modifier = Modifier.size(48.dp)) {
                     Icon(painterResource(R.drawable.ic_store_menu), l("Open menu", "افتح القائمة"),
                         tint = colors.onBackground, modifier = Modifier.size(18.dp))
                 }
@@ -92,12 +93,12 @@ internal fun StoreHeader(brand: String, arabic: Boolean, dark: Boolean, onTheme:
                 }
             }
             Row(Modifier.align(Alignment.CenterEnd), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                IconButton(onClick = onTheme, modifier = Modifier.size(44.dp)) {
+                IconButton(onClick = onTheme, modifier = Modifier.size(48.dp)) {
                     Icon(painterResource(if (dark) R.drawable.ic_store_moon else R.drawable.ic_store_sun),
                         if (dark) l("Light mode", "الوضع الفاتح") else l("Dark mode", "الوضع الداكن"),
                         tint = colors.onBackground, modifier = Modifier.size(18.dp))
                 }
-                IconButton(onClick = onAccount, modifier = Modifier.size(44.dp)) {
+                IconButton(onClick = onAccount, modifier = Modifier.size(48.dp)) {
                     Icon(painterResource(R.drawable.ic_store_user), l("Account", "الحساب"),
                         tint = colors.onBackground, modifier = Modifier.size(18.dp))
                 }
@@ -107,7 +108,7 @@ internal fun StoreHeader(brand: String, arabic: Boolean, dark: Boolean, onTheme:
         if (showSearch) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp).padding(top = 6.dp, bottom = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Row(Modifier.fillMaxWidth().height(36.dp).clickable(role = Role.Button, onClick = onLocation)
+                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button, onClick = onLocation)
                     .padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Icon(painterResource(R.drawable.ic_store_pin), null, Modifier.size(16.dp), tint = colors.primary)
@@ -116,7 +117,7 @@ internal fun StoreHeader(brand: String, arabic: Boolean, dark: Boolean, onTheme:
                     Icon(painterResource(R.drawable.ic_store_chevron), null, Modifier.size(14.dp), tint = colors.onSurfaceVariant)
                 }
                 val searchShape = RoundedCornerShape(12.dp)
-                Row(Modifier.height(44.dp).fillMaxWidth().clip(searchShape)
+                Row(Modifier.heightIn(min = 48.dp).fillMaxWidth().clip(searchShape)
                     .background(colors.surfaceVariant).border(1.dp, colors.outline, searchShape)
                     .clickable(role = Role.Button, onClick = onSearch).padding(horizontal = 14.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -142,7 +143,7 @@ internal fun StoreBottomNav(ar: Boolean, cartCount: Int, onHome: () -> Unit, onS
     if (items.isEmpty()) return
     Column(Modifier.fillMaxWidth().background(scheme.background).navigationBarsPadding()) {
         HorizontalDivider(color = scheme.outline.copy(alpha = .65f))
-        Row(Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 4.dp)) {
+        Row(Modifier.fillMaxWidth().selectableGroup().height(IntrinsicSize.Min).padding(horizontal = 4.dp)) {
             items.forEach { item ->
                 val active = item.tab.ordinal == selectedTab
                 val action = when (item.tab) {
@@ -166,7 +167,8 @@ internal fun StoreBottomNav(ar: Boolean, cartCount: Int, onHome: () -> Unit, onS
                     }
                 }
                 val ink = if (active) scheme.primary else scheme.onSurfaceVariant
-                Column(Modifier.weight(1f).fillMaxHeight().selectable(active, role = Role.Tab, onClick = action),
+                Column(Modifier.weight(1f).fillMaxHeight().heightIn(min = 64.dp)
+                    .selectable(active, role = Role.Tab, onClick = action).padding(vertical = 6.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)) {
                     val iconShape = RoundedCornerShape(12.dp)
@@ -183,7 +185,7 @@ internal fun StoreBottomNav(ar: Boolean, cartCount: Int, onHome: () -> Unit, onS
                         }
                     }
                     Text(item.title, style = MaterialTheme.typography.labelSmall, color = ink,
-                        fontSize = 10.sp, lineHeight = 10.sp, fontWeight = FontWeight.Medium,
+                        fontSize = 11.sp, lineHeight = 15.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }

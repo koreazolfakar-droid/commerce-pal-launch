@@ -33,8 +33,8 @@ import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
@@ -108,21 +108,25 @@ private fun WishlistScreen(ar: Boolean, catalog: NativeCatalog, repository: Home
     modifier: Modifier, shop: () -> Unit, remove: (String) -> Unit, view: (String) -> Unit) {
     fun l(en: String, arabic: String) = if (ar) arabic else en
     var attempt by remember { mutableIntStateOf(0) }
-    val products by produceState<Map<String, WishlistProduct>?>(null, handles, attempt) {
-        value = null
+    val products = remember { mutableStateMapOf<String, WishlistProduct>() }
+    LaunchedEffect(handles, attempt) {
+        products.keys.toList().filterNot(handles::contains).forEach(products::remove)
+        val pending = handles.filter { products[it] == null || products[it] == WishlistProduct.Failed }
         val limit = Semaphore(4)
-        value = coroutineScope {
-            handles.map { handle ->
-                async(Dispatchers.IO) {
-                    handle to limit.withPermit {
-                        try {
-                            catalog.productDetail(handle)?.let(NativeCatalog::parse)?.let(WishlistProduct::Ready)
-                                ?: WishlistProduct.Unavailable
-                        } catch (e: CancellationException) { throw e }
-                        catch (_: Exception) { WishlistProduct.Failed }
+        coroutineScope {
+            pending.forEach { handle ->
+                launch {
+                    products[handle] = limit.withPermit {
+                        withContext(Dispatchers.IO) {
+                            try {
+                                catalog.productDetail(handle)?.let(NativeCatalog::parse)?.let(WishlistProduct::Ready)
+                                    ?: WishlistProduct.Unavailable
+                            } catch (e: CancellationException) { throw e }
+                            catch (_: Exception) { WishlistProduct.Failed }
+                        }
                     }
                 }
-            }.awaitAll().toMap()
+            }
         }
     }
     val colors = MaterialTheme.colorScheme
@@ -163,14 +167,12 @@ private fun WishlistScreen(ar: Boolean, catalog: NativeCatalog, repository: Home
                     }
                 }
             }
-        } else if (products == null) item(span = { GridItemSpan(maxLineSpan) }) {
-            CircularProgressIndicator(Modifier.size(24.dp))
         }
-        if (products?.values?.any { it == WishlistProduct.Failed } == true) item(span = { GridItemSpan(maxLineSpan) }) {
+        if (products.values.any { it == WishlistProduct.Failed }) item(span = { GridItemSpan(maxLineSpan) }) {
             TextButton(onClick = { attempt++ }) { Text(l("Could not load some products. Try again.", "تعذّر تحميل بعض المنتجات. أعد المحاولة.")) }
         }
         items(handles.toList(), key = { it }) { handle ->
-            val product = (products?.get(handle) as? WishlistProduct.Ready)?.product
+            val product = (products[handle] as? WishlistProduct.Ready)?.product
             OutlinedCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     if (product != null) {
@@ -180,8 +182,9 @@ private fun WishlistScreen(ar: Boolean, catalog: NativeCatalog, repository: Home
                         }
                         product.price?.let { Text(productMoney(it, product.currency, ar), color = colors.primary) }
                     } else {
+                        if (products[handle] == null) LinearProgressIndicator(Modifier.fillMaxWidth())
                         Text(l("Saved product", "منتج محفوظ"))
-                        if (products?.get(handle) == WishlistProduct.Unavailable) Text(l("Unavailable", "غير متوفّر"))
+                        if (products[handle] == WishlistProduct.Unavailable) Text(l("Unavailable", "غير متوفّر"))
                     }
                     TextButton(onClick = { remove(handle) }) { Text(l("Remove", "إزالة")) }
                 }

@@ -25,6 +25,13 @@ internal fun SpaceCallTheme(arabic: Boolean, dark: Boolean, brandColor: String =
         })
         val base = Typography()
         base.copy(
+            displayLarge = base.displayLarge.copy(fontFamily = family),
+            displayMedium = base.displayMedium.copy(fontFamily = family),
+            displaySmall = base.displaySmall.copy(fontFamily = family),
+            headlineLarge = base.headlineLarge.copy(fontFamily = family),
+            headlineMedium = base.headlineMedium.copy(fontFamily = family),
+            titleMedium = base.titleMedium.copy(fontFamily = family),
+            titleSmall = base.titleSmall.copy(fontFamily = family),
             headlineSmall = base.headlineSmall.copy(fontFamily = family, fontWeight = FontWeight.Bold),
             titleLarge = base.titleLarge.copy(fontFamily = family, fontSize = 20.sp, lineHeight = 24.sp),
             bodyLarge = base.bodyLarge.copy(fontFamily = family),
