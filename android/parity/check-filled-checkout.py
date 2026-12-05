@@ -10,6 +10,26 @@ DELIVERY = {"Delivery fee", "رسوم التوصيل"}
 CURRENCY = re.compile(r"(?:\$|USD|US\$|د\.\s*أ)")
 
 
+def scroll_coordinates(filename, package):
+    root = ET.parse(filename).getroot()
+    containers = []
+    for node in root.iter("node"):
+        if node.get("package") != package or node.get("scrollable") != "true":
+            continue
+        match = re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", node.get("bounds", ""))
+        if not match:
+            continue
+        left, top, right, bottom = map(int, match.groups())
+        if right - left >= 80 and bottom - top >= 120:
+            containers.append((left, top, right, bottom))
+    if len(containers) != 1:
+        raise ValueError("Expected one visible native checkout scroll container")
+    left, top, right, bottom = containers[0]
+    x = (left + right) // 2
+    height = bottom - top
+    return x, top + height * 4 // 5, x, top + height // 5
+
+
 def inspect(filename, package, require_delivery=False):
     root = ET.parse(filename).getroot()
     owned = [node for node in root.iter("node") if node.get("package") == package]
@@ -37,8 +57,12 @@ def inspect(filename, package, require_delivery=False):
 
 
 if __name__ == "__main__":
-    package, top, *additional = sys.argv[1:]
     try:
+        if sys.argv[1] == "--scroll":
+            _, package, snapshot = sys.argv[1:]
+            print(*scroll_coordinates(snapshot, package))
+            sys.exit(0)
+        package, top, *additional = sys.argv[1:]
         amount = inspect(top, package)
         if additional and amount != inspect(additional[0], package, require_delivery=True):
             raise ValueError("Visible checkout total changed while only scrolling")

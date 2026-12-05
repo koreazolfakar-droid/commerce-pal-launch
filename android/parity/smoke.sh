@@ -153,8 +153,19 @@ capture_visible() {
     fi
     if [[ "$scroll_for_content" == true && "$attempt" -lt 8 ]] &&
       { [[ "$name" != product ]] || { [[ -s "$xml.tmp" ]] && grep -q 'scrollable="true"' "$xml.tmp"; }; }; then
-      # The workstation uses the fixed 1080 x 2340 A56 profile above.
-      if [[ ${5:-down} == up ]]; then
+      # Checkout's sticky action rail can move above the generic swipe start.
+      # Only swipe in the native form bounds found in this frame's hierarchy.
+      if [[ "$name" == checkout-filled-delivery ]]; then
+        local gesture
+        if [[ -s "$xml.tmp" ]] && gesture=$(python3 "$(dirname "${BASH_SOURCE[0]}")/check-filled-checkout.py" \
+            --scroll "$package" "$xml.tmp" 2>> "$dump_log"); then
+          local x1 y1 x2 y2
+          read -r x1 y1 x2 y2 <<< "$gesture"
+          printf 'Checkout form swipe: %s\n' "$gesture" >> "$dump_log"
+          adb shell input swipe "$x1" "$y1" "$x2" "$y2" 400
+        fi
+      # Other pages still use the fixed 1080 x 2340 A56 profile above.
+      elif [[ ${5:-down} == up ]]; then
         adb shell input swipe 540 870 540 1870 400
       elif [[ ${5:-down} == short ]]; then
         adb shell input swipe 540 1870 540 1570 400

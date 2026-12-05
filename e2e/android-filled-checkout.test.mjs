@@ -42,3 +42,22 @@ test("production-facing CI only taps local cart actions and never taps submit or
   assert.match(phase, /checkout-filled-top/);
   assert.match(phase, /checkout-filled-delivery/);
 });
+
+test("checkout swipe starts and ends inside the native form, above the sticky action", () => {
+  const dir = mkdtempSync(join(tmpdir(), "sc-checkout-scroll-"));
+  try {
+    const captured = join(dir, "checkout.xml");
+    const form = node("", 'scrollable="true" bounds="[0,626][1080,1864]"');
+    const rail = node("Sign in to confirm order", 'clickable="true" bounds="[32,1865][1048,2010]"');
+    const foreign = '<node package="android" scrollable="true" bounds="[0,0][1080,2340]"/>';
+    const run = () => spawnSync("python3", [script, "--scroll", owner, captured], { encoding: "utf8" });
+    writeFileSync(captured, `<hierarchy>${form}${rail}${foreign}</hierarchy>`);
+    const pass = run();
+    assert.equal(pass.status, 0);
+    assert.deepEqual(pass.stdout.trim().split(" ").map(Number), [540, 1616, 540, 873]);
+    for (const invalid of [rail + foreign, form + form]) {
+      writeFileSync(captured, `<hierarchy>${invalid}</hierarchy>`);
+      assert.equal(run().status, 1);
+    }
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
