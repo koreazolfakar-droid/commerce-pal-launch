@@ -46,6 +46,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.produceState
@@ -416,14 +417,14 @@ internal fun HomeProductCopy(product: NativeProduct, ar: Boolean, hasDiscounts: 
             minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
         Text(product.price?.let { productMoney(it, product.currency, ar) }
             ?: if (ar) "السعر غير متاح" else "Price unavailable",
-            color = colors.onSurface, style = type.bodyMedium, fontSize = 14.sp,
-            fontWeight = FontWeight.Medium)
+            color = if (product.price != null) colors.primary else colors.onSurfaceVariant,
+            style = type.titleSmall, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
         // A genuine compare-at quote gets a slot on every card in this rail so stock labels line up.
         if (hasDiscounts) Text(oldPrice?.let { productMoney(it, product.currency, ar) } ?: "\u00A0",
             style = type.labelSmall, color = colors.onSurfaceVariant, textDecoration = TextDecoration.LineThrough)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             Box(Modifier.size(6.dp).background(stockColor, CircleShape))
-            Text(stock, style = type.labelSmall, color = stockColor)
+            Text(stock, style = type.labelSmall, color = colors.onSurfaceVariant)
         }
     }
 }
@@ -433,15 +434,17 @@ internal fun ShopPhoto(url: String?, repository: HomeRepository, modifier: Modif
     crop: Boolean = false, shape: Shape = RoundedCornerShape(12.dp),
     alignment: Alignment = Alignment.Center, artwork: Modifier = Modifier,
     stageColor: Color = MaterialTheme.colorScheme.surfaceVariant) {
-    val bitmap by produceState<ImageBitmap?>(null, url, repository) {
-        value = null
-        if (!url.isNullOrEmpty()) {
-            try { value = repository.image(url)?.asImageBitmap() }
-            catch (cancelled: CancellationException) { throw cancelled }
-            catch (_: Exception) { /* Keep placeholder. */ }
+    val image = key(url, repository) {
+        val cached = remember { url?.let(repository::cachedImage)?.asImageBitmap() }
+        val bitmap by produceState<ImageBitmap?>(cached) {
+            if (value == null && !url.isNullOrEmpty()) {
+                try { value = repository.image(url)?.asImageBitmap() }
+                catch (cancelled: CancellationException) { throw cancelled }
+                catch (_: Exception) { /* Keep placeholder. */ }
+            }
         }
+        bitmap
     }
-    val image = bitmap
     Box(modifier.clip(shape).background(stageColor)) {
         if (image != null) Image(image, null, Modifier.matchParentSize().then(artwork),
             alignment = alignment, contentScale = if (crop) ContentScale.Crop else ContentScale.Fit)

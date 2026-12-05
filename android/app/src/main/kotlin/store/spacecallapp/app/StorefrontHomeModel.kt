@@ -65,16 +65,12 @@ internal interface HomeRepository {
     suspend fun chrome(): HomeChrome
     suspend fun brandProducts(id: String): List<NativeProduct> = emptyList()
     suspend fun categories(): List<HomeCategory>?
+    fun cachedImage(url: String): Bitmap? = null
     suspend fun image(url: String): Bitmap?
 }
 
 internal class PublicHomeRepository(private val catalog: NativeCatalog = NativeCatalog()) : HomeRepository {
-    // All storefront activities share this bounded public-image cache. No authenticated
-    // response, customer data or bearer token is stored here.
     private companion object {
-        val images = object : LruCache<String, Bitmap>(12 * 1024 * 1024) {
-            override fun sizeOf(key: String, value: Bitmap) = value.byteCount
-        }
         val imageRequests = Semaphore(4)
     }
 
@@ -108,10 +104,10 @@ internal class PublicHomeRepository(private val catalog: NativeCatalog = NativeC
     override suspend fun bestsellers(count: Int) = withContext(Dispatchers.IO) { catalog.homeBestsellers(count).toList() }
     override suspend fun newest() = withContext(Dispatchers.IO) { catalog.homeNewest().toList() }
     override suspend fun selected(ids: List<String>) = withContext(Dispatchers.IO) { catalog.homeMerchandise(ids).toList() }
-    override suspend fun image(url: String): Bitmap? = withContext(Dispatchers.IO) {
-        images.get(url) ?: imageRequests.withPermit {
-            images.get(url) ?: catalog.image(url)?.also { images.put(url, it) }
-        }
+    override fun cachedImage(url: String): Bitmap? = NativeCatalog.cachedImage(url)
+
+    override suspend fun image(url: String): Bitmap? = cachedImage(url) ?: imageRequests.withPermit {
+        withContext(Dispatchers.IO) { catalog.image(url) }
     }
 }
 
