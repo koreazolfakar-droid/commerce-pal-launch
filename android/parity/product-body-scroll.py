@@ -4,7 +4,7 @@ import sys
 import xml.etree.ElementTree as ET
 
 
-def gesture(root, package):
+def gesture(root, package, direction="down"):
     def outer_scrollables(node):
         if node.get("package") == package and node.get("scrollable") == "true":
             yield node
@@ -27,12 +27,20 @@ def gesture(root, package):
     # both sides, and the support button floats on the opposite side in LTR.
     # A vertical drag can go through the surrounding scroll container.
     x = left + min(24, width // 12)
-    return x, top + height * 5 // 6, x, top + height // 5
+    start = top + height * 5 // 6
+    end = top + height // 5
+    if direction == "short":
+        end = start - height // 4
+    elif direction == "up":
+        start, end = end, start
+    elif direction != "down":
+        raise ValueError("Unexpected product scroll direction")
+    return x, start, x, end
 
 
 if __name__ == "__main__":
     try:
-        _, owner, snapshot = sys.argv
-        print(*gesture(ET.parse(snapshot).getroot(), owner))
+        _, owner, snapshot, *directions = sys.argv
+        print(*gesture(ET.parse(snapshot).getroot(), owner, *directions))
     except (ET.ParseError, OSError, ValueError) as error:
         sys.exit(str(error))
