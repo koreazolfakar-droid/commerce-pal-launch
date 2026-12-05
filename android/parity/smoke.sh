@@ -568,10 +568,15 @@ fi
 tap_owned_node "$output/shop-three-columns-ui.xml" '2-column view' 'عرض عمودين'
 capture_native_destination NativeStoreActivity shop-two-columns 'content-desc="(2-column view|عرض عمودين)"[^>]*selected="true"'
 verify_grid_columns "$output/shop-two-columns-ui.xml" 2
+sort_ui="$output/shop-two-columns-ui.xml"
 if [[ ${SPACE_CALL_QA_LISTING_CARD:-0} == 1 ]]; then
-  python3 android/parity/check-listing-card.py "$output/shop-two-columns-ui.xml" "$package"
+  # Larger card copy can place the stock label just below the first viewport.
+  capture_visible /shop shop-two-columns-card 'text="(In stock|متوفر)"' true short
+  python3 android/parity/check-listing-card.py "$output/shop-two-columns-card-ui.xml" "$package"
+  capture_visible /shop shop-two-columns-sort 'content-desc="(Sort: Featured|ترتيب: مميزة)"' true short-up
+  sort_ui="$output/shop-two-columns-sort-ui.xml"
 fi
-tap_owned_node "$output/shop-two-columns-ui.xml" 'Sort: Featured' 'ترتيب: مميزة'
+tap_owned_node "$sort_ui" 'Sort: Featured' 'ترتيب: مميزة'
 capture_visible /shop-sort-menu shop-sort-menu 'text="(Newest|الأحدث)"'
 tap_owned_node "$output/shop-sort-menu-ui.xml" 'Newest' 'الأحدث'
 capture_native_destination NativeStoreActivity shop-newest 'catalog-product:[a-z0-9][a-z0-9-]*'
