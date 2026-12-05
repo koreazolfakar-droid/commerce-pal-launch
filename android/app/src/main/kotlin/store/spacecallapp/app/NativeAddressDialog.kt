@@ -12,11 +12,14 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -72,6 +75,20 @@ private val labelsAr = listOf(
 
 @Composable
 internal fun NativeAddressDialog(session: CustomerAppSession, ar: Boolean, onDismiss: () -> Unit, onSaved: () -> Unit) {
+    NativeAddressWizard(ar, onDismiss,
+        save = { id, pending ->
+            if (AppCustomerSession.state.value !== session) throw StoreApiError("invalid_session")
+            withContext(Dispatchers.IO) { NativeAddressApi.saveNew(session, id, pending) }
+        },
+        onSaved = { if (AppCustomerSession.state.value === session) onSaved() },
+        onInvalidSession = { AppCustomerSession.invalidate(session) })
+}
+
+@OptIn(ExperimentalComposeUiApi::class)
+@Composable
+internal fun NativeAddressWizard(ar: Boolean, onDismiss: () -> Unit,
+    save: suspend (String, NativeAddressDraft) -> Unit, onSaved: () -> Unit,
+    onInvalidSession: () -> Unit) {
     fun l(en: String, arabic: String) = if (ar) arabic else en
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -130,7 +147,8 @@ internal fun NativeAddressDialog(session: CustomerAppSession, ar: Boolean, onDis
             error = ""
         }
     }
-    AlertDialog(onDismissRequest = ::back, properties = DialogProperties(dismissOnClickOutside = false),
+    AlertDialog(onDismissRequest = ::back,
+        modifier = Modifier.semantics { testTagsAsResourceId = true }, properties = DialogProperties(dismissOnClickOutside = false),
         title = {
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Text(when (step) {
@@ -169,9 +187,9 @@ internal fun NativeAddressDialog(session: CustomerAppSession, ar: Boolean, onDis
                             }
                             if (showCoordinates) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 AddressField(latitude, { latitude = it.take(24); error = "" }, l("Latitude", "خط العرض"),
-                                    editable && !locating, Modifier.weight(1f))
+                                    editable && !locating, Modifier.weight(1f), fieldId = "address_latitude")
                                 AddressField(longitude, { longitude = it.take(24); error = "" }, l("Longitude", "خط الطول"),
-                                    editable && !locating, Modifier.weight(1f))
+                                    editable && !locating, Modifier.weight(1f), fieldId = "address_longitude")
                             }
                         }
                         AddressStep.TYPE -> NativeAddressDraft.TYPES.forEachIndexed { index, value ->
@@ -206,14 +224,14 @@ internal fun NativeAddressDialog(session: CustomerAppSession, ar: Boolean, onDis
                                     TextButton(onClick = { step = AddressStep.TYPE }, enabled = editable) { Text(l("Change", "تغيير")) }
                                 }
                             }
-                            AddressField(nickname, { nickname = it.take(80) }, l("Address nickname", "اسم مختصر للعنوان"), editable)
-                            AddressField(street, { street = it.take(240) }, l("Area / street", "المنطقة / الشارع"), editable)
+                            AddressField(nickname, { nickname = it.take(80) }, l("Address nickname", "اسم مختصر للعنوان"), editable, fieldId = "address_nickname")
+                            AddressField(street, { street = it.take(240) }, l("Area / street", "المنطقة / الشارع"), editable, fieldId = "address_street")
                             if (fields.building) AddressField(building, { building = it.take(120) }, l("Building / compound", "اسم المبنى / المجمع"), editable)
                             if (fields.floorAndUnit) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 AddressField(floor, { floor = it.take(40) }, l("Floor", "الطابق"), editable, Modifier.weight(1f))
                                 AddressField(unit, { unit = it.take(40) }, l("Unit / room", "الشقة / الغرفة"), editable, Modifier.weight(1f))
                             }
-                            AddressField(phone, { phone = it.take(30) }, l("Phone number", "رقم الهاتف"), editable, keyboardType = KeyboardType.Phone)
+                            AddressField(phone, { phone = it.take(30) }, l("Phone number", "رقم الهاتف"), editable, keyboardType = KeyboardType.Phone, fieldId = "address_phone")
                             AddressField(instructions, { instructions = it.take(500) }, l("Delivery instructions (optional)", "تعليمات التوصيل (اختياري)"),
                                 editable, singleLine = false)
                         }
@@ -229,16 +247,16 @@ internal fun NativeAddressDialog(session: CustomerAppSession, ar: Boolean, onDis
                 Text(l("Confirm location", "تأكيد الموقع"))
             }
             if (step == AddressStep.DETAILS) Button(enabled = !busy && (submitted?.valid() ?: draft.valid()), onClick = {
-                if (busy || AppCustomerSession.state.value !== session) return@Button
+                if (busy) return@Button
                 val pending = submitted ?: draft.also { submitted = it }
                 busy = true; error = ""
                 scope.launch {
                     try {
-                        withContext(Dispatchers.IO) { NativeAddressApi.saveNew(session, id, pending) }
-                        if (AppCustomerSession.state.value === session) onSaved()
+                        save(id, pending)
+                        onSaved()
                     } catch (e: CancellationException) { throw e }
                     catch (e: Exception) {
-                        if ((e as? StoreApiError)?.code == "invalid_session") AppCustomerSession.invalidate(session)
+                        if ((e as? StoreApiError)?.code == "invalid_session") onInvalidSession()
                         else error = l("Save not confirmed. Retry the same address. An existing website draft may need to be completed there.",
                             "لم يتأكد الحفظ. أعد محاولة العنوان نفسه. قد يلزم إكمال مسودة موجودة في الموقع.")
                     } finally { busy = false }
@@ -254,8 +272,10 @@ internal fun NativeAddressDialog(session: CustomerAppSession, ar: Boolean, onDis
 
 @Composable
 private fun AddressField(value: String, change: (String) -> Unit, label: String, enabled: Boolean,
-    modifier: Modifier = Modifier, keyboardType: KeyboardType = KeyboardType.Text, singleLine: Boolean = true) {
+    modifier: Modifier = Modifier, keyboardType: KeyboardType = KeyboardType.Text, singleLine: Boolean = true,
+    fieldId: String? = null) {
     OutlinedTextField(value = value, onValueChange = change, label = { Text(label) }, enabled = enabled,
-        modifier = modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), singleLine = singleLine,
+        modifier = (fieldId?.let { modifier.testTag(it) } ?: modifier)
+            .fillMaxWidth().semantics { contentDescription = label }, shape = RoundedCornerShape(16.dp), singleLine = singleLine,
         keyboardOptions = KeyboardOptions(keyboardType = keyboardType))
 }

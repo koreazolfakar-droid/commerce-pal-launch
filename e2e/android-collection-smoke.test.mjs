@@ -50,7 +50,7 @@ test('both expected library-owned collection checkboxes must actually be checked
 test('the actual CI smoke requires the collection phase and captures results and the reset', () => {
   const workflow = readFileSync('.github/workflows/android-storefront-ci.yml','utf8');
   const script = readFileSync('android/parity/smoke.sh','utf8');
-  assert.match(workflow, /script: bash android\/parity\/smoke\.sh/);
+  assert.match(workflow, /; bash android\/parity\/smoke\.sh/);
   assert.match(script, /SPACE_CALL_QA_COLLECTIONS:-1/);
   assert.match(script, /shop-collections-selected/);
   assert.match(script, /shop-collections-cleared/);

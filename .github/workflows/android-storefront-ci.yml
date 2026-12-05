@@ -47,7 +47,7 @@ jobs:
           node scripts/generate-android-storefront-colors.mjs --check
           node --test e2e/android-*.test.mjs
       - name: Android unit tests, lint, and installable debug APK
-        run: gradle --project-dir android :app:testDebugUnitTest :app:lintDebug :app:assembleDebug --console=plain
+        run: gradle --project-dir android :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest --console=plain
       - name: Verify APK signature and package
         run: |
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs android/app/build/outputs/apk/debug/app-debug.apk > android-signing.txt
@@ -70,7 +70,8 @@ jobs:
           target: default
           profile: pixel_6
           disable-animations: true
-          script: bash android/parity/smoke.sh android/app/build/outputs/apk/debug/app-debug.apk android-qa
+          script: |
+            wizard_status=0; bash android/parity/address-wizard-instrumentation.sh || wizard_status=$?; smoke_status=0; bash android/parity/smoke.sh android/app/build/outputs/apk/debug/app-debug.apk android-qa || smoke_status=$?; test "$wizard_status" -eq 0 && test "$smoke_status" -eq 0
       - name: Upload APK and Android QA reports
         if: always()
         uses: actions/upload-artifact@v7
@@ -83,4 +84,5 @@ jobs:
             android/app/build/reports/lint-results-debug.*
             android-package.txt
             android-signing.txt
+            android-address-wizard.txt
             android-qa/
