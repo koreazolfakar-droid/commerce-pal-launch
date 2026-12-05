@@ -53,3 +53,14 @@ test("isolated address runner wakes its emulator before requiring the native win
   assert.match(runner, /applicationRoots \+ listOfNotNull\(uiAutomation\.rootInActiveWindow\)/);
   assert.doesNotMatch(runner, /window\.title|address_wizard.*\.text/);
 });
+
+test("isolated address test distinguishes form entry, enabled Save and callback completion", () => {
+  const runner = readFileSync("android/app/src/androidTest/kotlin/store/spacecallapp/app/AddressWizardInstrumentation.kt", "utf8");
+  for (const stage of ["enter address nickname", "enter address street", "enter address phone",
+    "wait for enabled save", "tap save", "wait for isolated callback", "verify isolated callback values"]) {
+    assert.ok(runner.includes(`stage = "${stage}"`));
+  }
+  assert.match(runner, /check\(!unfilled\.isEnabled \|\| !unfilled\.isClickable\)/);
+  assert.match(runner, /if \(verify\) awaitNode\(scroll = false\)/);
+  assert.match(runner, /successfulSaves\.get\(\) == 1 && AppCustomerSession\.state\.value == null/);
+});

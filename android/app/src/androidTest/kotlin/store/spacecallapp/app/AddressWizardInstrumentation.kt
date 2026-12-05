@@ -72,11 +72,12 @@ class AddressWizardInstrumentation : Instrumentation() {
             stage = "confirm valid coordinates"
             click("Confirm location")
 
-            stage = "type and back navigation"
+            stage = "apartment and conditional fields"
             find("Choose your address type")
             click("Apartment")
             find("Complete your address details")
             find("Floor")
+            stage = "house and back navigation"
             click("Change")
             find("Choose your address type")
             click("House/Villa")
@@ -86,17 +87,31 @@ class AddressWizardInstrumentation : Instrumentation() {
             click("Previous")
             find("Delivery coordinates set")
             click("Confirm location")
+            stage = "other address details"
             click("Other")
-
-            stage = "explicit save into test-only callback"
+            find("Complete your address details")
             check(received.get() == null)
-            edit("address_nickname", "Fixture")
-            edit("address_street", "Fixture street")
-            edit("address_phone", "70123456")
-            click("Save address")
+            val unfilled = actionTarget(find("Save address"), AccessibilityNodeInfo.ACTION_CLICK)
+            check(!unfilled.isEnabled || !unfilled.isClickable)
+            stage = "enter address nickname"
+            edit("address_nickname", "Fixture", verify = true)
+            stage = "enter address street"
+            edit("address_street", "Fixture street", verify = true)
+            stage = "enter address phone"
+            edit("address_phone", "70123456", verify = true)
+            stage = "wait for enabled save"
+            val saveAction = awaitNode { node ->
+                matches(node, "Save address") && actionTarget(node, AccessibilityNodeInfo.ACTION_CLICK)
+                    .let { it.isEnabled && it.isClickable && it.packageName?.toString() == targetContext.packageName }
+            }
+            stage = "tap save"
+            check(actionTarget(saveAction, AccessibilityNodeInfo.ACTION_CLICK)
+                .performAction(AccessibilityNodeInfo.ACTION_CLICK))
+            stage = "wait for isolated callback"
             val end = SystemClock.elapsedRealtime() + 5_000
             while (successfulSaves.get() == 0 && SystemClock.elapsedRealtime() < end) SystemClock.sleep(75)
             val saved = checkNotNull(received.get())
+            stage = "verify isolated callback values"
             check(saved.type == "other" && saved.point == DeliveryPoint(33.89, 35.5) && saved.valid())
             check(saved.nickname == "Fixture" && saved.street == "Fixture street" && saved.phone == "70123456")
             check(successfulSaves.get() == 1 && AppCustomerSession.state.value == null)
@@ -157,13 +172,13 @@ class AddressWizardInstrumentation : Instrumentation() {
     private fun find(label: String): AccessibilityNodeInfo =
         awaitNode { matches(it, label) }
 
-    private fun awaitNode(predicate: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo {
+    private fun awaitNode(scroll: Boolean = true, predicate: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo {
         val end = SystemClock.elapsedRealtime() + 8_000
         var attempts = 0
         while (SystemClock.elapsedRealtime() < end) {
             val current = nodes()
             current.firstOrNull(predicate)?.let { return it }
-            if (++attempts % 6 == 0) {
+            if (scroll && ++attempts % 6 == 0) {
                 current.firstOrNull { it.isScrollable }?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
             }
             SystemClock.sleep(160)
@@ -187,7 +202,7 @@ class AddressWizardInstrumentation : Instrumentation() {
         waitForIdleSync()
     }
 
-    private fun edit(id: String, value: String) {
+    private fun edit(id: String, value: String, verify: Boolean = false) {
         val target = awaitNode {
             it.viewIdResourceName == id && it.isEditable && it.isEnabled &&
                 it.actionList.any { action -> action.id == AccessibilityNodeInfo.ACTION_SET_TEXT }
@@ -196,5 +211,8 @@ class AddressWizardInstrumentation : Instrumentation() {
             putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value)
         }))
         waitForIdleSync()
+        if (verify) awaitNode(scroll = false) {
+            it.viewIdResourceName == id && it.isEditable && it.text?.toString() == value
+        }
     }
 }
