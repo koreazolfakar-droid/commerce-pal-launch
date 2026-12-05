@@ -608,6 +608,10 @@ if [[ ${SPACE_CALL_QA_STOREFRONT_PARITY:-0} == 1 ]]; then
     "$output/native-search-live-result-insets.txt" "$package"
   tap_owned_node "$output/native-search-live-result-ui.xml" 'search-suggestion:honor-watch-4'
   capture_native_destination AndroidProductActivity native-search-opened-product 'content-desc="product-detail:honor-watch-4"' true
+  if [[ ${SPACE_CALL_QA_PRODUCT_SUPPORT_DOCK:-0} == 1 ]]; then
+    python3 "$(dirname "${BASH_SOURCE[0]}")/check-product-support-dock.py" "$package" \
+      "$output/native-search-opened-product-ui.xml"
+  fi
   capture_visible /product/honor-watch-4 native-inquiry-entry 'text="(Ask in Space Call chat|اسألنا في محادثة Space Call)"' true short
   tap_owned_node "$output/native-inquiry-entry-ui.xml" 'Ask in Space Call chat' 'اسألنا في محادثة Space Call'
   capture_native_destination AndroidSupportChatActivity native-inquiry-chat 'text="(Sign in|تسجيل الدخول)"'
