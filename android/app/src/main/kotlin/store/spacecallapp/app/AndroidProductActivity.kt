@@ -443,12 +443,14 @@ private fun ProductPurchaseCard(detail: AndroidProductDetail, selected: ProductV
                     if (price != null && was != null && was > price) Text(productMoney(was, product.currency, ar),
                         color = colors.onSurfaceVariant, textDecoration = TextDecoration.LineThrough)
                 }
-                val stockColor = if (ready) colors.tertiary else colors.onSurfaceVariant
                 Surface(shape = RoundedCornerShape(50),
-                    color = if (ready) stockColor.copy(alpha = .12f) else colors.surfaceVariant) {
-                    Text(if (ready) l("In stock", "متوفّر") else l("Out of stock", "نفد المخزون"),
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                        color = stockColor, style = MaterialTheme.typography.labelMedium)
+                    color = if (ready) colors.tertiary.copy(alpha = .12f) else colors.surfaceVariant) {
+                    Row(Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        if (ready) Surface(Modifier.size(6.dp), shape = RoundedCornerShape(50), color = colors.tertiary) {}
+                        Text(if (ready) l("In stock", "متوفّر") else l("Out of stock", "نفد المخزون"),
+                            color = colors.onSurface, style = MaterialTheme.typography.labelMedium)
+                    }
                 }
             }
             HorizontalDivider(color = colors.outlineVariant)
