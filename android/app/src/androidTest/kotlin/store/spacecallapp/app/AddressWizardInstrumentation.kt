@@ -3,8 +3,10 @@ package store.spacecallapp.app
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.app.Activity
 import android.app.Instrumentation
+import android.app.KeyguardManager
 import android.content.Intent
 import android.os.Bundle
+import android.os.PowerManager
 import android.os.SystemClock
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
@@ -48,6 +50,11 @@ class AddressWizardInstrumentation : Instrumentation() {
                 })
             }
 
+            stage = "wake and dialog readiness"
+            waitForIdleSync()
+            val keyguard = checkNotNull(host.getSystemService(KeyguardManager::class.java))
+            val power = checkNotNull(host.getSystemService(PowerManager::class.java))
+            check(power.isInteractive && !keyguard.isKeyguardLocked)
             stage = "initial location heading"
             find("Confirm delivery location")
             stage = "missing coordinates cannot advance"
@@ -98,6 +105,20 @@ class AddressWizardInstrumentation : Instrumentation() {
         } catch (t: Throwable) {
             result.putString("address_wizard", "FAIL: $stage (${t.javaClass.simpleName})")
             runCatching {
+                val host = activity
+                val keyguard = targetContext.getSystemService(KeyguardManager::class.java)
+                val power = targetContext.getSystemService(PowerManager::class.java)
+                result.putString("address_wizard_device", "interactive=${power?.isInteractive},locked=${keyguard?.isKeyguardLocked}")
+                if (host != null) runOnMainSync {
+                    result.putString("address_wizard_host",
+                        "hasFocus=${host.hasWindowFocus()},attached=${host.window.decorView.isAttachedToWindow},finishing=${host.isFinishing}")
+                }
+                // Boolean ownership and window types only: no titles, account text or form values.
+                result.putString("address_wizard_windows", uiAutomation.windows.joinToString(";") { window ->
+                    val root = window.root
+                    "type=${window.type},active=${window.isActive},focused=${window.isFocused}," +
+                        "root=${root != null},owned=${root?.packageName?.toString() == targetContext.packageName}"
+                })
                 val appNodes = nodes()
                 // Keep the evidence structural: never print form values or any account text.
                 val summary = appNodes.groupingBy { it.className?.toString()?.substringAfterLast('.') ?: "unknown" }
@@ -116,8 +137,9 @@ class AddressWizardInstrumentation : Instrumentation() {
 
     private fun nodes(): List<AccessibilityNodeInfo> {
         // A dialog or the IME may own focus. Use all application windows belonging to this app.
-        val roots = uiAutomation.windows.filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }
-            .mapNotNull { it.root }.ifEmpty { listOfNotNull(uiAutomation.rootInActiveWindow) }
+        val applicationRoots = uiAutomation.windows.filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }
+            .mapNotNull { it.root }
+        val roots = (applicationRoots + listOfNotNull(uiAutomation.rootInActiveWindow)).distinct()
         val result = ArrayList<AccessibilityNodeInfo>()
         val queue = ArrayDeque<AccessibilityNodeInfo>()
         queue.addAll(roots)

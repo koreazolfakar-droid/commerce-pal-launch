@@ -43,3 +43,13 @@ test("wizard text entry uses stable input-node IDs, not painted labels", () => {
     assert.ok(runner.includes(`edit("address_${id}",`));
   }
 });
+
+test("isolated address runner wakes its emulator before requiring the native window", () => {
+  const script = readFileSync("android/parity/address-wizard-instrumentation.sh", "utf8");
+  const runner = readFileSync("android/app/src/androidTest/kotlin/store/spacecallapp/app/AddressWizardInstrumentation.kt", "utf8");
+  assert.match(script, /KEYCODE_WAKEUP\nadb shell wm dismiss-keyguard\ntimeout 100s adb shell am instrument/);
+  assert.match(runner, /check\(power\.isInteractive && !keyguard\.isKeyguardLocked\)/);
+  assert.match(runner, /address_wizard_windows/);
+  assert.match(runner, /applicationRoots \+ listOfNotNull\(uiAutomation\.rootInActiveWindow\)/);
+  assert.doesNotMatch(runner, /window\.title|address_wizard.*\.text/);
+});
