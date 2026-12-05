@@ -123,6 +123,28 @@ class AndroidSupportChatActivity : ComponentActivity() {
                             var lifecycleError by remember { mutableStateOf("") }
                             var confirmClose by remember { mutableStateOf(false) }
                             var rating by remember { mutableIntStateOf(0) }
+                            var additionProduct by remember { mutableStateOf<SupportProductSnapshot?>(null) }
+                            var additions by remember { mutableStateOf<List<SupportAdditionStatus>>(emptyList()) }
+                            // An empty list is not evidence that a product message has no linked request.
+                            var additionsReady by remember { mutableStateOf(false) }
+                            var additionsRevision by remember { mutableIntStateOf(0) }
+                            LaunchedEffect(account, additionsRevision) {
+                                lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                                    additionsReady = false
+                                    while (isActive) {
+                                        try {
+                                            val result = withContext(Dispatchers.IO) { SupportAdditionApi.list(account) }
+                                            if (AppCustomerSession.state.value !== account) return@repeatOnLifecycle
+                                            additions = result; additionsReady = true
+                                        } catch (e: CancellationException) { throw e }
+                                        catch (e: Exception) {
+                                            additionsReady = false
+                                            if ((e as? StoreApiError)?.code == "invalid_session") { AppCustomerSession.invalidate(account); return@repeatOnLifecycle }
+                                        }
+                                        delay(if (additionsReady) 5_000L else 15_000L)
+                                    }
+                                }
+                            }
                             val canSend = conversation?.canSend == true && !lifecycleFailed && !lifecycleBusy
                             LaunchedEffect(account, lifecycleRevision) {
                                 lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
@@ -216,6 +238,11 @@ class AndroidSupportChatActivity : ComponentActivity() {
                             }
                             Column(content.imePadding()) {
                                 val ready = readState.history
+                                additionProduct?.let { selected ->
+                                    if (canSend) SupportAdditionDialog(account, selected, ar, onDismiss = { additionProduct = null }, onSubmitted = {
+                                        additionProduct = null; additionsRevision++; cursor = null; refresh.trySend(Unit)
+                                    })
+                                }
                                 Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).heightIn(min = 46.dp).padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Text(l("Conversation", "المحادثة"), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
                                     if (canSend && !sending && (ready?.messages?.any { it.own } == true)) {
@@ -286,6 +313,16 @@ class AndroidSupportChatActivity : ComponentActivity() {
                                                             message.product?.let { product ->
                                                                 SupportSnapshotCard(product, ar, productImages) {
                                                                     startActivity(Intent(this@AndroidSupportChatActivity, AndroidProductActivity::class.java).putExtra("productHandle", product.handle))
+                                                                }
+                                                            }
+                                                            val linked = additions.filter { it.requestMessageId == message.id || it.decisionMessageId == message.id }
+                                                            for (addition in linked) SupportAdditionStatusCard(addition, ar)
+                                                            message.product?.let { snapshot ->
+                                                                if (linked.isEmpty() && additionsReady && snapshot.productId != null && snapshot.variantId != null) {
+                                                                    OutlinedButton(onClick = { additionProduct = snapshot }, enabled = canSend && !sending,
+                                                                        modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
+                                                                        Text(l("Add item to order", "إضافة إلى طلبية"), style = MaterialTheme.typography.bodySmall)
+                                                                    }
                                                                 }
                                                             }
                                                             message.quote?.let { quote ->
