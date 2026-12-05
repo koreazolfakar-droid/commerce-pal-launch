@@ -11,7 +11,6 @@ import android.os.Bundle;
 import android.text.Editable;
 import android.text.InputType;
 import android.text.TextWatcher;
-import android.util.LruCache;
 import android.view.Gravity;
 import android.view.View;
 import android.view.inputmethod.EditorInfo;
@@ -59,9 +58,6 @@ public final class NativeStoreActivity extends ComponentActivity {
     private NativeWishlist wishlist;
     private final ExecutorService requestWorker = Executors.newSingleThreadExecutor();
     private final ExecutorService imageWorkers = Executors.newFixedThreadPool(3);
-    private final LruCache<String, Bitmap> imageCache = new LruCache<String, Bitmap>(16 * 1024 * 1024) {
-        @Override protected int sizeOf(String key, Bitmap value) { return value.getByteCount(); }
-    };
 
     private boolean arabic, dark, loading, failed, hasMore = true;
     private Future<?> catalogTask;
@@ -1127,7 +1123,7 @@ public final class NativeStoreActivity extends ComponentActivity {
             view.setPadding(pad, pad, pad, pad);
         } else view.setBackground(shape(surface, border, 12));
         if (url.isEmpty()) return view;
-        Bitmap cached = imageCache.get(url);
+        Bitmap cached = NativeCatalog.cachedImage(url);
         if (cached != null) view.setImageBitmap(cached);
         else {
             view.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
@@ -1136,12 +1132,7 @@ public final class NativeStoreActivity extends ComponentActivity {
                     imageWorkers.execute(() -> {
                         if (!view.isAttachedToWindow()) return;
                         try {
-                            Bitmap result = imageCache.get(url);
-                            if (result == null) {
-                                result = catalog.image(url);
-                                if (result != null) imageCache.put(url, result);
-                            }
-                            Bitmap bitmap = result;
+                            Bitmap bitmap = catalog.image(url);
                             runOnUiThread(() -> {
                                 if (!isDestroyed() && view.isAttachedToWindow() && bitmap != null) {
                                     view.setImageBitmap(bitmap);

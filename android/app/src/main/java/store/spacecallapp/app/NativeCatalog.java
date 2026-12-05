@@ -4,6 +4,7 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.net.Uri;
 import android.util.Log;
+import android.util.LruCache;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -31,6 +32,15 @@ final class NativeCatalog {
     private static final String PUBLISHABLE_KEY = BuildConfig.STOREFRONT_PUBLIC_KEY;
     static final String HERO = ORIGIN + "/storage/v1/object/public/cms-media/hero/current-mobile";
     static final int PAGE_SIZE = 72;
+
+    private static final LruCache<String, Bitmap> PHOTO_CACHE = new LruCache<String, Bitmap>(24 * 1024 * 1024) {
+        @Override protected int sizeOf(String key, Bitmap bitmap) { return bitmap.getAllocationByteCount(); }
+    };
+    // Keep the same public image from being downloaded twice when screens overlap.
+    private static final Object[] PHOTO_LOCKS = new Object[32];
+    static {
+        for (int i = 0; i < PHOTO_LOCKS.length; i++) PHOTO_LOCKS[i] = new Object();
+    }
 
     private static final String FIELDS =
             "id,handle,title,title_ar,description,description_ar,product_type,currency,base_price,"
@@ -401,8 +411,25 @@ final class NativeCatalog {
         return "cdn.shopify.com".equals(host) || "www.spacecallapp.store".equals(host);
     }
 
+    static Bitmap cachedImage(String url) {
+        return url == null ? null : PHOTO_CACHE.get(url);
+    }
+
     Bitmap image(String url) throws IOException {
         if (!allowedPhoto(url)) return null;
+        Bitmap cached = cachedImage(url);
+        if (cached != null) return cached;
+        Object lock = PHOTO_LOCKS[Math.floorMod(url.hashCode(), PHOTO_LOCKS.length)];
+        synchronized (lock) {
+            cached = cachedImage(url);
+            if (cached != null) return cached;
+            Bitmap downloaded = downloadImage(url);
+            if (downloaded != null) PHOTO_CACHE.put(url, downloaded);
+            return downloaded;
+        }
+    }
+
+    private Bitmap downloadImage(String url) throws IOException {
         byte[] bytes = fetch(url, "image/*", null, 6_000_000);
         BitmapFactory.Options options = new BitmapFactory.Options();
         options.inJustDecodeBounds = true;
