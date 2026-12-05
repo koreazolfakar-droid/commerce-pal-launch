@@ -441,7 +441,23 @@ if (button.get("enabled") != "false" or stepper is None or
         not any(n.get("text") == "1" and n.get("package") == owner for n in stepper)):
     sys.exit("Expected quantity one with Decrease disabled")
 PYCODE
-    tap_owned_node "$output/home-quick-cart-after-ui.xml" 'Remove'
+    cart_ui="$output/home-quick-cart-after-ui.xml"
+    if [[ ${SPACE_CALL_QA_CART_TITLE:-0} == 1 ]]; then
+      cart_title_check="$(dirname "${BASH_SOURCE[0]}")/check-cart-title.py"
+      python3 "$cart_title_check" "$cart_ui" "$package" "$title" 2
+      system_font=$(adb shell settings get system font_scale | tr -d '\r')
+      adb shell settings put system font_scale 1.3
+      capture_native_destination AndroidCartActivity home-quick-cart-large-font 'resource-id="[^"]*cart-title-fits-[2-9][0-9]*"'
+      python3 "$cart_title_check" "$output/home-quick-cart-large-font-ui.xml" "$package" "$title" 2
+      if [[ -z "$system_font" || "$system_font" == null ]]; then
+        adb shell settings delete system font_scale
+      else
+        adb shell settings put system font_scale "$system_font"
+      fi
+      capture_native_destination AndroidCartActivity home-quick-cart-restored 'resource-id="[^"]*cart-title-fits-[2-9][0-9]*"'
+      cart_ui="$output/home-quick-cart-restored-ui.xml"
+    fi
+    tap_owned_node "$cart_ui" 'Remove'
     capture_native_destination AndroidCartActivity home-quick-cart-removed 'Your bag is empty'
     adb shell input keyevent KEYCODE_BACK
     capture_native_destination ComposeStoreHomeActivity home-quick-variant "home-product:$multiple"
