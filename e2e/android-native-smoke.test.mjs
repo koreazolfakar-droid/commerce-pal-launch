@@ -397,7 +397,7 @@ case "$*" in
         shared+='<node package="store.spacecallapp.app.debug" text="Shop all products"/>'
       fi
     fi
-    printf '<?xml version="1.0"?><hierarchy><node package="%s" text="%s" scrollable="true"/>%s</hierarchy>\n' "$app" "$label" "$shared" > "$3"
+    printf '<?xml version="1.0"?><hierarchy><node package="%s" text="%s" scrollable="true" bounds="[0,224][1080,1730]"/>%s</hierarchy>\n' "$app" "$label" "$shared" > "$3"
     ;;
   "exec-out screencap -p") printf '\211PNG\r\n\032\nmock' ;;
 esac

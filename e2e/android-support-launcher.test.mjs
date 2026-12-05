@@ -14,7 +14,14 @@ test("the storefront Home and public browse chrome use a localized native floati
   assert.match(src("StorefrontScreenChrome"), /if \(showChat\) SupportChatLauncher\(ar, links::chat/);
   assert.match(src("StorefrontScreenChrome"), /fun chat\(\) = start\(AndroidSupportChatActivity::class.java\)/);
   assert.match(src("ShopChrome"), /showChat = !searching/);
-  assert.match(src("AndroidProductActivity"),
-    /SupportChatLauncher\(ar, openChat, Modifier.align\(Alignment.BottomEnd\)[\s\S]*?\n        \}\n        ProductPurchaseBar\(/);
+
   assert.doesNotMatch(src("AndroidCartActivity"), /showChat\s*=\s*true|SupportChatLauncher\(/);
+});
+
+test("product support is a 48dp native action in the purchase bar, not over the product body", () => {
+  const product = src("AndroidProductActivity");
+  assert.doesNotMatch(product, /SupportChatLauncher\(/);
+  assert.match(product, /ProductPurchaseBar\(ar,[^\n]+openChat,/);
+  assert.match(product, /private fun ProductPurchaseBar[\s\S]+?FilledTonalIconButton\(onClick = openChat, modifier = Modifier.size\(48.dp\)\)/);
+  assert.match(product, /l\("Customer support chat", "محادثة دعم العملاء"\)/);
 });

@@ -164,12 +164,12 @@ capture_visible() {
           printf 'Checkout form swipe: %s\n' "$gesture" >> "$dump_log"
           adb shell input swipe "$x1" "$y1" "$x2" "$y2" 400
         fi
-      elif [[ "$name" == native-inquiry-entry || "$name" == native-inquiry-return ]]; then
+      elif [[ "$route" == /product/* ]]; then
         # The sticky purchase rail leaves a smaller body above it.
         # Do not swipe the rail or the nested horizontal gallery.
         local gesture
         if [[ -s "$xml.tmp" ]] && gesture=$(python3 "$(dirname "${BASH_SOURCE[0]}")/product-body-scroll.py" \
-            "$package" "$xml.tmp" 2>> "$dump_log"); then
+            "$package" "$xml.tmp" "${5:-down}" 2>> "$dump_log"); then
           local x1 y1 x2 y2
           read -r x1 y1 x2 y2 <<< "$gesture"
           printf 'Product body swipe: %s\n' "$gesture" >> "$dump_log"
@@ -230,7 +230,11 @@ capture_native_destination() {
   for attempt in {1..20}; do
     read_device shell dumpsys activity activities > "$output/$name-activity.txt"
     if grep -E 'mResumedActivity|topResumedActivity' "$output/$name-activity.txt" | grep -Fq "$package/store.spacecallapp.app.$activity"; then
-      capture_visible "/$name" "$name" "$pattern" "$scroll_for_content"
+      if [[ "$activity" == AndroidProductActivity ]]; then
+        capture_visible "/product/$name" "$name" "$pattern" "$scroll_for_content"
+      else
+        capture_visible "/$name" "$name" "$pattern" "$scroll_for_content"
+      fi
       return
     fi
     sleep 1
@@ -608,6 +612,10 @@ if [[ ${SPACE_CALL_QA_STOREFRONT_PARITY:-0} == 1 ]]; then
     "$output/native-search-live-result-insets.txt" "$package"
   tap_owned_node "$output/native-search-live-result-ui.xml" 'search-suggestion:honor-watch-4'
   capture_native_destination AndroidProductActivity native-search-opened-product 'content-desc="product-detail:honor-watch-4"' true
+  if [[ ${SPACE_CALL_QA_PRODUCT_SUPPORT_DOCK:-0} == 1 ]]; then
+    python3 "$(dirname "${BASH_SOURCE[0]}")/check-product-support-dock.py" "$package" \
+      "$output/native-search-opened-product-ui.xml"
+  fi
   capture_visible /product/honor-watch-4 native-inquiry-entry 'text="(Ask in Space Call chat|اسألنا في محادثة Space Call)"' true short
   tap_owned_node "$output/native-inquiry-entry-ui.xml" 'Ask in Space Call chat' 'اسألنا في محادثة Space Call'
   capture_native_destination AndroidSupportChatActivity native-inquiry-chat 'text="(Sign in|تسجيل الدخول)"'

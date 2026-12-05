@@ -6,12 +6,12 @@ import { join } from "node:path";
 import test from "node:test";
 
 const owner = "store.spacecallapp.app.debug";
-function run(t, xml) {
+function run(t, xml, ...directions) {
   const directory = mkdtempSync(join(tmpdir(), "spacecall-product-body-"));
   t.after(() => rmSync(directory, { recursive: true, force: true }));
   const snapshot = join(directory, "product.xml");
   writeFileSync(snapshot, `<hierarchy>${xml}</hierarchy>`);
-  return spawnSync("python3", ["android/parity/product-body-scroll.py", owner, snapshot], { encoding: "utf8" });
+  return spawnSync("python3", ["android/parity/product-body-scroll.py", owner, snapshot, ...directions], { encoding: "utf8" });
 }
 
 test("the sticky purchase rail and horizontal gallery are excluded from the product swipe", (t) => {
@@ -31,4 +31,14 @@ test("foreign and ambiguous hierarchies cannot be swiped as a product", (t) => {
   assert.equal(run(t, '<node package="com.android.chrome" bounds="[0,286][1080,1730]" scrollable="true"/>').status, 1);
   const scroll = `<node package="${owner}" bounds="[0,286][1080,1730]" scrollable="true"/>`;
   assert.equal(run(t, scroll.repeat(2)).status, 1);
+});
+
+test("short product swipes stay inside the same body without skipping a shelf", (t) => {
+  const node = `<node package="${owner}" bounds="[0,286][1080,1730]" scrollable="true"/>`;
+  const norm = run(t, node);
+  const short = run(t, node, "short");
+  assert.equal(short.status, 0, short.stderr);
+  const [,, , normalEnd] = norm.stdout.trim().split(" ").map(Number);
+  const [, start,, shortEnd] = short.stdout.trim().split(" ").map(Number);
+  assert.ok(start < 1730 && normalEnd < shortEnd && shortEnd < start);
 });

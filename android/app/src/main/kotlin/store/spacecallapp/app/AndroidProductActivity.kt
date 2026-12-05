@@ -238,47 +238,44 @@ private fun ProductDetailScreen(state: DetailState, catalog: NativeCatalog, imag
     val optionSummary = selected?.options.orEmpty().values.filter(VariantPicker::visibleOption).joinToString(" · ")
 
     Column(modifier.fillMaxSize()) {
-        Box(Modifier.weight(1f).fillMaxWidth()) {
-            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)
-                .padding(bottom = 76.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Column {
-                    ProductBreadcrumb(product.displayTitle(ar), detail.category, ar, openHome, openShop, openCategory)
-                    key(product.handle, selected?.image) { ProductGallery(photos, images, ar, dark) }
-                }
-                val description = product.displayDescription(ar).trim()
-                val specs = linkedMapOf<String, String>().apply {
-                    putAll(detail.specifications)
-                    selected?.options?.forEach { (name, value) ->
-                        if (VariantPicker.visibleOption(value)) putIfAbsent(name, value)
-                    }
-                    if (product.type.isNotBlank()) putIfAbsent(l("Product type", "نوع المنتج"), product.type)
-                    if (product.brand.isNotBlank()) putIfAbsent(l("Brand", "العلامة التجارية"), product.brand)
-                }
-                val optionNames = detail.variants.asSequence().flatMap { variant ->
-                    variant.options.asSequence().filter { VariantPicker.visibleOption(it.value) }.map { it.key }
-                }.toSet()
-                val highlights = remember(specs, product.title, optionNames) {
-                    ProductHighlights.from(specs, product.title, optionNames)
-                }
-                val specsRequester = remember(product.handle) { BringIntoViewRequester() }
-                var specsOpen by rememberSaveable(product.handle) { mutableStateOf(description.isBlank()) }
-                val scope = rememberCoroutineScope()
-                ProductPurchaseCard(detail, selected, ar, saved, toggleSaved, { id = it.id }, effectiveQuantity,
-                    { quantity = it }, share, catalog, Modifier.bringIntoViewRequester(purchaseOptions),
-                    if (specs.isEmpty()) null else {
-                        {
-                            specsOpen = true
-                            scope.launch { specsRequester.bringIntoView() }
-                        }
-                    }, openNativeInquiry = { askProduct(detail, selected) })
-                ProductKeyFeatures(highlights, ar)
-                ProductInformationCard(product.handle, description, specs, ar, specsOpen, { specsOpen = it }, specsRequester)
-                ProductSuggestionsContent(detail, catalog, images, ar, dark, columns, setColumns,
-                    openCategory, openBrand, openProduct)
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)
+            .padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Column {
+                ProductBreadcrumb(product.displayTitle(ar), detail.category, ar, openHome, openShop, openCategory)
+                key(product.handle, selected?.image) { ProductGallery(photos, images, ar, dark) }
             }
-            SupportChatLauncher(ar, openChat, Modifier.align(Alignment.BottomEnd).padding(12.dp))
+            val description = product.displayDescription(ar).trim()
+            val specs = linkedMapOf<String, String>().apply {
+                putAll(detail.specifications)
+                selected?.options?.forEach { (name, value) ->
+                    if (VariantPicker.visibleOption(value)) putIfAbsent(name, value)
+                }
+                if (product.type.isNotBlank()) putIfAbsent(l("Product type", "نوع المنتج"), product.type)
+                if (product.brand.isNotBlank()) putIfAbsent(l("Brand", "العلامة التجارية"), product.brand)
+            }
+            val optionNames = detail.variants.asSequence().flatMap { variant ->
+                variant.options.asSequence().filter { VariantPicker.visibleOption(it.value) }.map { it.key }
+            }.toSet()
+            val highlights = remember(specs, product.title, optionNames) {
+                ProductHighlights.from(specs, product.title, optionNames)
+            }
+            val specsRequester = remember(product.handle) { BringIntoViewRequester() }
+            var specsOpen by rememberSaveable(product.handle) { mutableStateOf(description.isBlank()) }
+            val scope = rememberCoroutineScope()
+            ProductPurchaseCard(detail, selected, ar, saved, toggleSaved, { id = it.id }, effectiveQuantity,
+                { quantity = it }, share, catalog, Modifier.bringIntoViewRequester(purchaseOptions),
+                if (specs.isEmpty()) null else {
+                    {
+                        specsOpen = true
+                        scope.launch { specsRequester.bringIntoView() }
+                    }
+                }, openNativeInquiry = { askProduct(detail, selected) })
+            ProductKeyFeatures(highlights, ar)
+            ProductInformationCard(product.handle, description, specs, ar, specsOpen, { specsOpen = it }, specsRequester)
+            ProductSuggestionsContent(detail, catalog, images, ar, dark, columns, setColumns,
+                openCategory, openBrand, openProduct)
         }
-        ProductPurchaseBar(ar, selected, effectiveQuantity, product.currency, optionSummary, added, openCart,
+        ProductPurchaseBar(ar, selected, effectiveQuantity, product.currency, optionSummary, added, openCart, openChat,
             showOptions = { purchaseScope.launch { purchaseOptions.bringIntoView() } },
             onAdd = { variant ->
             added = add(product.handle, variant, effectiveQuantity)
@@ -291,13 +288,14 @@ private fun ProductDetailScreen(state: DetailState, catalog: NativeCatalog, imag
 
 @Composable
 private fun ProductPurchaseBar(ar: Boolean, variant: ProductVariant?, quantity: Int, currency: String,
-    optionSummary: String, added: Boolean?, openCart: () -> Unit, showOptions: () -> Unit, onAdd: (ProductVariant) -> Unit, onBuy: (ProductVariant) -> Unit) {
+    optionSummary: String, added: Boolean?, openCart: () -> Unit, openChat: () -> Unit, showOptions: () -> Unit, onAdd: (ProductVariant) -> Unit, onBuy: (ProductVariant) -> Unit) {
     fun l(en: String, arabic: String) = if (ar) arabic else en
     val ready = variant != null && variant.maxQuantity >= quantity
     val colors = MaterialTheme.colorScheme
     StorefrontActionPanel {
-        if (ready && variant != null) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (ready && variant != null) {
                 Text(productMoney(variant.price, currency, ar), Modifier.weight(1f),
                     color = colors.onSurface, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
                 if (optionSummary.isNotEmpty() || quantity > 1) {
@@ -308,6 +306,12 @@ private fun ProductPurchaseBar(ar: Boolean, variant: ProductVariant?, quantity: 
                             maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
                 }
+            } else {
+                Spacer(Modifier.weight(1f))
+            }
+            FilledTonalIconButton(onClick = openChat, modifier = Modifier.size(48.dp)) {
+                Icon(painterResource(R.drawable.ic_store_chat), l("Customer support chat", "محادثة دعم العملاء"),
+                    Modifier.size(22.dp))
             }
         }
         if (added != null) {
