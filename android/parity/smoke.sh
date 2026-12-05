@@ -849,6 +849,7 @@ if [[ ${SPACE_CALL_QA_FILLED_CHECKOUT:-0} == 1 ]]; then
     adb shell settings put system font_scale 1.3
     capture_native_destination AndroidCartActivity checkout-filled-large-font 'text="(Total to pay|المبلغ المطلوب)"'
     python3 "$(dirname "${BASH_SOURCE[0]}")/check-filled-checkout.py" "$package" "$output/checkout-filled-large-font-ui.xml"
+    python3 "$(dirname "${BASH_SOURCE[0]}")/check-bottom-nav-layout.py" "$package" "$output/checkout-filled-large-font-ui.xml" ltr
     if [[ -z "$system_font" || "$system_font" == null ]]; then
       adb shell settings delete system font_scale
     else
@@ -934,6 +935,7 @@ if [[ ${SPACE_CALL_QA_CATEGORY_RTL:-0} == 1 ]]; then
   tap_owned_node "$output/card-wishlist-ready-ui.xml" "حفظ في المفضلة: $saved_title"
   capture_native_destination NativeStoreActivity card-wishlist-saved 'content-desc="إزالة من المفضلة: [^"]+"'
   capture /wishlist AndroidWishlistActivity card-wishlist-list 'content-desc="إزالة من المفضلة"'
+  python3 "$(dirname "${BASH_SOURCE[0]}")/check-bottom-nav-layout.py" "$package" "$output/card-wishlist-list-ui.xml" rtl
   tap_owned_node "$output/card-wishlist-list-ui.xml" 'إزالة من المفضلة'
   capture_native_destination AndroidWishlistActivity card-wishlist-list-empty 'text="قائمتك المفضلة فارغة"'
   adb shell input keyevent 4

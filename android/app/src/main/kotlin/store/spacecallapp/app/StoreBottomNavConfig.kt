@@ -25,7 +25,12 @@ internal data class StoreNavRow(
     val sort: Int, val icon: String,
 )
 
-internal data class ResolvedStoreNav(val tab: StoreNavTab, val title: String, val icon: String = "")
+internal data class ResolvedStoreNav(val tab: StoreNavTab, val title: String, val icon: String = "") {
+    // Compact the standard English tab without changing custom merchandising labels.
+    val tabLabel: String
+        get() = if (tab == StoreNavTab.Account && title.equals("My account", ignoreCase = true))
+            "Account" else title
+}
 
 internal data class StoreBottomNavConfig(
     val rows: List<StoreNavRow> = emptyList(),
