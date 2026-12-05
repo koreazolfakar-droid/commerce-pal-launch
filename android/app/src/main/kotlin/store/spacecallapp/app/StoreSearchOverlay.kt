@@ -147,24 +147,25 @@ internal fun StoreSearchOverlay(ar: Boolean, links: StorefrontScreenLinks, dismi
         Surface(Modifier.fillMaxSize().semantics { paneTitle = title }, color = colors.surface) {
             Box(Modifier.fillMaxSize().statusBarsPadding().imePadding().navigationBarsPadding(),
                 contentAlignment = Alignment.TopCenter) {
-                Column(Modifier.widthIn(max = 768.dp).fillMaxSize().padding(16.dp)) {
+                Column(Modifier.widthIn(max = 768.dp).fillMaxSize().padding(StorefrontLayout.gutter)) {
                     Row(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(colors.surfaceVariant)
                         .padding(start = 12.dp),
                         verticalAlignment = Alignment.CenterVertically) {
                         Icon(painterResource(R.drawable.ic_store_search), null,
                             Modifier.size(16.dp), tint = colors.onSurfaceVariant)
                         BasicTextField(value = text, onValueChange = { text = it.take(200) },
-                            modifier = Modifier.weight(1f).heightIn(min = 48.dp).focusRequester(focus)
+                            modifier = Modifier.weight(1f).heightIn(min = StorefrontLayout.minTouch).focusRequester(focus)
                                 .semantics { contentDescription = title },
-                            textStyle = MaterialTheme.typography.bodyMedium.copy(color = colors.onBackground),
+                            textStyle = MaterialTheme.typography.bodyLarge.copy(color = colors.onSurface),
                             cursorBrush = SolidColor(colors.primary),
                             singleLine = true, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                             keyboardActions = KeyboardActions(onSearch = { submit() }),
                             decorationBox = { inner ->
-                                Box(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 8.dp, vertical = 8.dp),
+                                Box(Modifier.fillMaxWidth().heightIn(min = StorefrontLayout.minTouch)
+                                    .padding(horizontal = StorefrontLayout.inlineGap, vertical = StorefrontLayout.inlineGap),
                                     contentAlignment = Alignment.CenterStart) {
                                     if (text.isEmpty()) Text(l("Search for products...", "ابحث عن منتج أو علامة تجارية…"),
-                                        color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium,
+                                        color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge,
                                         maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     inner()
                                 }
@@ -252,12 +253,9 @@ internal fun StoreSearchOverlay(ar: Boolean, links: StorefrontScreenLinks, dismi
                         }
                     }
                     if (query.isNotEmpty()) {
-                        Button(onClick = ::submit, modifier = Modifier.fillMaxWidth().padding(top = 12.dp).heightIn(min = 48.dp),
-                            shape = MaterialTheme.shapes.medium) {
-                            Text(l("View all results", "عرض كل النتائج"))
-                            Spacer(Modifier.width(8.dp))
-                            Icon(painterResource(R.drawable.ic_store_arrow), null, Modifier.size(16.dp))
-                        }
+                        StorefrontPrimaryAction(l("View all results", "عرض كل النتائج"), onClick = ::submit,
+                            modifier = Modifier.fillMaxWidth().padding(top = StorefrontLayout.inlineGap),
+                            icon = R.drawable.ic_store_arrow, trailingIcon = true)
                     }
                 }
             }
