@@ -4,6 +4,8 @@ import { test } from "node:test";
 
 const web = readFileSync("src/components/SearchOverlay.tsx", "utf8");
 const native = readFileSync("android/app/src/main/kotlin/store/spacecallapp/app/StoreSearchOverlay.kt", "utf8");
+const shared = readFileSync("android/app/src/main/kotlin/store/spacecallapp/app/StorefrontControls.kt", "utf8");
+const shop = readFileSync("android/app/src/main/java/store/spacecallapp/app/NativeStoreActivity.java", "utf8");
 const smoke = readFileSync("android/parity/smoke.sh", "utf8");
 
 test("the full-screen native search keeps localized actions above the keyboard", () => {
@@ -11,14 +13,15 @@ test("the full-screen native search keeps localized actions above the keyboard",
     assert.ok(native.includes(copy) && web.includes(copy), copy);
   }
   const listStart = native.indexOf("LazyColumn(Modifier.fillMaxWidth().weight(1f)");
-  const footer = native.indexOf("Button(onClick = ::submit, modifier", listStart);
+  const footer = native.indexOf('StorefrontPrimaryAction(l("View all results"', listStart);
   assert.ok(listStart > 0 && footer > listStart);
   const list = native.slice(listStart, footer);
   for (const state of ["recent", "popular", "loading", "retry", "empty", "collections", "products"]) {
     assert.ok(list.includes('item("' + state + '")'));
   }
   assert.match(native, /statusBarsPadding\(\)\.imePadding\(\)\.navigationBarsPadding\(\)/);
-  assert.match(native.slice(footer), /heightIn\(min = 48.dp\)/);
+  assert.match(shared, /val minTouch = 48\.dp/);
+  assert.match(shared, /modifier = modifier\.heightIn\(min = StorefrontLayout\.minTouch\)/);
 });
 
 test("real emulator search requires a live card and opens that same product natively", () => {
@@ -35,11 +38,11 @@ test("search field and result separators follow the mobile overlay without reduc
   assert.match(web, /className="divide-y"/);
   assert.match(native, /Arrangement.spacedBy[(]8.dp[)]/);
   assert.match(native, /BasicTextField[(]value = text/);
-  assert.match(native, /weight[(]1f[)].heightIn[(]min = 48.dp[)].focusRequester/);
+  assert.match(native, /weight[(]1f[)].heightIn[(]min = StorefrontLayout\.minTouch[)].focusRequester/);
   assert.match(native, /decorationBox = [{] inner ->/);
   assert.match(native, /padding[(]start = 12.dp[)]/);
   assert.match(native, /if [(]index > 0[)] HorizontalDivider/);
-  assert.match(native, /Button[(]onClick = ::submit.*heightIn[(]min = 48.dp[)]/);
+  assert.match(native, /StorefrontPrimaryAction\(l\("View all results", "عرض كل النتائج"\), onClick = ::submit/);
   assert.match(native, /Text[(]l[(]"Clear", "مسح"[)]/);
   assert.match(native, /IconButton[(]onClick = dismiss/);
 });
@@ -49,4 +52,13 @@ test("emulator captures the actual keyboard boundary before tapping the product"
   const capture = smoke.indexOf("native-search-live-result 'content-desc=");
   const tap = smoke.indexOf('tap_owned_node "$output/native-search-live-result-ui.xml"');
   assert.ok(capture >= 0 && capture < guard && guard < tap);
+});
+
+
+test("large type gets a full-width sort row and a second keyboard geometry check", () => {
+  assert.match(shop, /cfg\.fontScale >= 1\.25f \|\| cfg\.screenWidthDp < 360/);
+  assert.match(shop, /if \(roomySort\) \{[\s\S]*?new LinearLayout\.LayoutParams\(-1, -2\)[\s\S]*?body\.addView\(sort, sortRow\)/);
+  const enlarged = smoke.slice(smoke.indexOf("search_font="));
+  assert.match(enlarged, /font_scale 1\.3[\s\S]*?check-search-overlay-ime\.py.*native-search-large-result-ui\.xml/);
+  assert.match(enlarged, /capture_native_destination AndroidProductActivity native-search-large-opened.*product-detail:honor-watch-4/);
 });

@@ -308,14 +308,14 @@ public final class NativeStoreActivity extends ComponentActivity {
                 boolean allProducts = !scopedCatalog() && category.isEmpty();
                 TextView heading = label(cmsCategoryName.isEmpty()
                         ? (allProducts ? l("Shop all products", "تصفّح كل المنتجات") : l("Shop", "المتجر"))
-                        : cmsCategoryName, 28, text, true);
+                        : cmsCategoryName, 24, text, true);
                 if (android.os.Build.VERSION.SDK_INT >= 28) heading.setAccessibilityHeading(true);
                 body.addView(heading);
                 if (allProducts) {
                     TextView subtitle = label(l(
                             "Browse Space Call phones, tablets, audio, wearables and accessories available for shoppers in Lebanon.",
                             "تصفّح الهواتف والأجهزة اللوحية والسماعات والساعات والإكسسوارات المتوفّرة في Space Call في لبنان."),
-                            14, muted, false);
+                            16, muted, false);
                     subtitle.setPadding(0, dp(4), 0, dp(12));
                     body.addView(subtitle);
                     shopCategoryRail = column();
@@ -375,7 +375,10 @@ public final class NativeStoreActivity extends ComponentActivity {
     private void addShopSort() {
         LinearLayout controls = row();
         controls.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
-        controls.setPadding(0, 0, 0, dp(10));
+        controls.setPadding(0, 0, 0, dp(8));
+        // Sort needs the whole row when the user enlarges text or the layout is narrow.
+        android.content.res.Configuration cfg = getResources().getConfiguration();
+        boolean roomySort = cfg.fontScale >= 1.25f || cfg.screenWidthDp < 360;
         String filterLabel = l("Filters", "الفلاتر");
         int filterCount = shopFacets.count() + shopCategoryIds.size() + shopBrandIds.size() + shopCollectionIds.size();
         Button filter = button(filterLabel + (filterCount > 0 ? " (" + filterCount + ")" : ""),
@@ -408,16 +411,17 @@ public final class NativeStoreActivity extends ComponentActivity {
                     });
                 });
         filter.setMinHeight(dp(48));
-        filter.setTextSize(12);
+        filter.setTextSize(14);
         LinearLayout.LayoutParams filterSize = new LinearLayout.LayoutParams(-2, -2);
         filterSize.setMarginEnd(dp(8));
         controls.addView(filter, filterSize);
         Button sort = button(sortTitle(sortMode) + "  ▾", false, () -> {});
         sort.setContentDescription(l("Sort: ", "ترتيب: ") + sortTitle(sortMode));
-        sort.setSingleLine(true);
+        sort.setSingleLine(!roomySort);
+        if (roomySort) sort.setMaxLines(2);
         sort.setEllipsize(android.text.TextUtils.TruncateAt.END);
         sort.setMinHeight(dp(48));
-        sort.setTextSize(12);
+        sort.setTextSize(14);
         sort.setOnClickListener(anchor -> ShopSortControl.show(anchor, sortMode, this::sortTitle, chosen -> {
             if (chosen == sortMode) return;
             sortMode = chosen;
@@ -426,7 +430,7 @@ public final class NativeStoreActivity extends ComponentActivity {
             sort.setContentDescription(l("Sort: ", "ترتيب: ") + sortTitle(sortMode));
             fetchPage();
         }));
-        controls.addView(sort, new LinearLayout.LayoutParams(0, -2, 1f));
+        if (!roomySort) controls.addView(sort, new LinearLayout.LayoutParams(0, -2, 1f));
         LinearLayout chooser = row();
         chooser.setGravity(Gravity.CENTER_VERTICAL);
         chooser.setBackground(shape(surface, border, 26));
@@ -434,13 +438,18 @@ public final class NativeStoreActivity extends ComponentActivity {
                 l("3-column view", "عرض 3 أعمدة"));
         twoColumnButton = columnButton(ShopColumnMode.Grid, R.drawable.ic_shop_two_columns,
                 l("2-column view", "عرض عمودين"));
-        chooser.addView(threeColumnButton, new LinearLayout.LayoutParams(dp(46), dp(48)));
-        chooser.addView(twoColumnButton, new LinearLayout.LayoutParams(dp(46), dp(48)));
+        chooser.addView(threeColumnButton, new LinearLayout.LayoutParams(dp(48), dp(48)));
+        chooser.addView(twoColumnButton, new LinearLayout.LayoutParams(dp(48), dp(48)));
         LinearLayout.LayoutParams chooserSize = new LinearLayout.LayoutParams(-2, -2);
         chooserSize.setMarginStart(dp(7));
         controls.addView(chooser, chooserSize);
         updateShopColumnControls();
         body.addView(controls);
+        if (roomySort) {
+            LinearLayout.LayoutParams sortRow = new LinearLayout.LayoutParams(-1, -2);
+            sortRow.bottomMargin = dp(8);
+            body.addView(sort, sortRow);
+        }
     }
 
     private void addShopChips() {

@@ -764,6 +764,24 @@ if [[ ${SPACE_CALL_QA_STOREFRONT_PARITY:-0} == 1 ]]; then
     python3 "$(dirname "${BASH_SOURCE[0]}")/check-product-support-dock.py" "$package" \
       "$output/native-search-opened-product-ui.xml"
   fi
+  # Re-run the keyboard geometry at enlarged system type; restore the scale for later checks.
+  search_font=$(adb shell settings get system font_scale | tr -d '\r')
+  adb shell settings put system font_scale 1.3
+  capture /category/smartphone NativeStoreActivity native-shop-large-font 'catalog-product:[a-z0-9][a-z0-9-]*'
+  capture_visible /category/smartphone native-search-large-entry 'text="(Search products and brands|ابحث عن منتج أو علامة تجارية)"'
+  tap_owned_node "$output/native-search-large-entry-ui.xml" 'Search products and brands' 'ابحث عن منتج أو علامة تجارية'
+  capture_visible /category/smartphone native-search-large-before 'content-desc="(Close search|إغلاق البحث)"'
+  adb shell input text Honor%sWatch%s4
+  capture_visible /category/smartphone native-search-large-result 'content-desc="search-suggestion:honor-watch-4"'
+  python3 "$(dirname "${BASH_SOURCE[0]}")/check-search-overlay-ime.py" "$output/native-search-large-result-ui.xml" \
+    "$output/native-search-large-result-insets.txt" "$package"
+  tap_owned_node "$output/native-search-large-result-ui.xml" 'search-suggestion:honor-watch-4'
+  capture_native_destination AndroidProductActivity native-search-large-opened 'content-desc="product-detail:honor-watch-4"' true
+  if [[ -z "$search_font" || "$search_font" == null ]]; then
+    adb shell settings delete system font_scale
+  else
+    adb shell settings put system font_scale "$search_font"
+  fi
   capture_visible /product/honor-watch-4 native-inquiry-entry 'text="(Ask in Space Call chat|اسألنا في محادثة Space Call)"' true short
   tap_owned_node "$output/native-inquiry-entry-ui.xml" 'Ask in Space Call chat' 'اسألنا في محادثة Space Call'
   capture_native_destination AndroidSupportChatActivity native-inquiry-chat 'text="(Sign in|تسجيل الدخول)"'
