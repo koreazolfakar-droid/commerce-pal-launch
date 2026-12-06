@@ -32,15 +32,16 @@ test("filled checkout requires an enabled guest button with the same total after
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
-test("production-facing CI only taps local cart actions and never taps submit or sign-in in the filled-cart phase", () => {
+test("production-facing CI only taps local cart and form actions, never submit or sign-in in the filled-cart phase", () => {
   const workflow = readFileSync(".github/workflows/android-storefront-ci.yml", "utf8");
   const smoke = readFileSync("android/parity/smoke.sh", "utf8");
   assert.match(workflow, /SPACE_CALL_QA_FILLED_CHECKOUT: "1"/);
   const phase = smoke.split('if [[ ${SPACE_CALL_QA_FILLED_CHECKOUT:-0} == 1 ]]; then')[1].split("\nfi")[0];
   const taps = phase.split("\n").filter(line => line.includes("tap_owned_node"));
-  assert.equal(taps.length, 2);
+  assert.equal(taps.length, 3);
   assert.match(taps[0], /'Add to cart'/);
   assert.match(taps[1], /'Continue to checkout'/);
+  assert.match(taps[2], /'Full name \*'/);
   assert.match(phase, /checkout-filled-top/);
   assert.match(phase, /checkout-filled-delivery/);
 });
@@ -61,5 +62,27 @@ test("checkout swipe starts and ends inside the native form, above the sticky ac
       writeFileSync(captured, `<hierarchy>${invalid}</hierarchy>`);
       assert.equal(run().status, 1);
     }
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("checkout keyboard check requires a focused visible field and unchanged amount", () => {
+  const dir = mkdtempSync(join(tmpdir(), "sc-checkout-ime-"));
+  try {
+    const a = join(dir, "top.xml"), b = join(dir, "ime.xml"), i = join(dir, "insets.txt");
+    const run = () => spawnSync("python3", [script, "--ime", owner, b, i, a], { encoding: "utf8" }).status;
+    writeFileSync(a, xml({}));
+    const snapshot = (focused, total = "$97.00") => xml({ total })
+      .replace(node("Sign in to confirm order"), node("Sign in to confirm order", 'bounds="[200,1870][700,1900]"'))
+      .replace("</hierarchy>", node("", `content-desc="Full name *" focused="${focused}" bounds="[50,400][900,520]"`) + "</hierarchy>");
+    writeFileSync(i, "type=ime frame=[0,1930][1080,2340] visible=true");
+    writeFileSync(b, snapshot(true));
+    assert.equal(run(), 0);
+    writeFileSync(b, snapshot(false));
+    assert.equal(run(), 1);
+    writeFileSync(b, snapshot(true, "$95.00"));
+    assert.equal(run(), 1);
+    writeFileSync(b, snapshot(true));
+    writeFileSync(i, "type=ime frame=[0,1880][1080,2340] visible=true");
+    assert.equal(run(), 1);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });

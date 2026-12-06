@@ -75,11 +75,47 @@ def inspect(filename, package, require_delivery=False):
     raise ValueError("Enabled guest checkout did not show a labelled, separate total")
 
 
+def inspect_ime(filename, insets_file, package):
+    with open(insets_file, encoding="utf-8") as insets:
+        tops = {int(top) for top in re.findall(
+            r"type=ime frame=\[\d+,(\d+)\]\[\d+,\d+\][^\n]*?\bvisible=true\b", insets.read())}
+    if len(tops) != 1 or not next(iter(tops)):
+        raise ValueError("Checkout keyboard is not visible")
+    ime_top = next(iter(tops))
+    owned = [n for n in ET.parse(filename).iter("node") if n.get("package") == package]
+    def one(labels, attribute):
+        candidates = [n for n in owned if n.get(attribute) in labels]
+        if len(candidates) != 1:
+            raise ValueError(f"Expected visible checkout control {labels}")
+        return candidates[0]
+    field_node = one({"Full name *", "الاسم الكامل *"}, "content-desc")
+    field = bounds(field_node)
+    def overlaps_field(node):
+        l, t, r, b = bounds(node)
+        return l < field[2] and r > field[0] and t < field[3] and b > field[1]
+    if field_node.get("focused") != "true" and not any(
+        n.get("class") == "android.widget.EditText" and n.get("focused") == "true" and overlaps_field(n)
+        for n in owned
+    ):
+        raise ValueError("Checkout did not focus the name field")
+    total = bounds(one(TOTAL, "text"))
+    action = bounds(one(GUEST, "text"))
+    if not field[1] < field[3] <= total[1] < action[1] < action[3] <= ime_top:
+        raise ValueError("Checkout field or action overlaps the total or keyboard")
+    return inspect(filename, package)
+
+
 if __name__ == "__main__":
     try:
         if sys.argv[1] == "--scroll":
             _, package, snapshot = sys.argv[1:]
             print(*scroll_coordinates(snapshot, package))
+            sys.exit(0)
+        if sys.argv[1] == "--ime":
+            _, package, snapshot, insets, baseline = sys.argv[1:]
+            if inspect_ime(snapshot, insets, package) != inspect(baseline, package):
+                raise ValueError("Checkout total changed after opening the keyboard")
+            print("Filled native checkout: focused field and unchanged total remain above keyboard")
             sys.exit(0)
         package, top, *additional = sys.argv[1:]
         amount = inspect(top, package)

@@ -194,7 +194,7 @@ internal fun CheckoutScreen(
 
     val confirmation = submission as? CheckoutSubmission.Confirmed
     if (confirmation != null) {
-        Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(StorefrontLayout.gutter),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Surface(shape = RoundedCornerShape(16.dp), color = colors.surface, border = BorderStroke(1.dp, colors.outlineVariant)) {
                 Column(Modifier.fillMaxWidth().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally,
@@ -210,8 +210,8 @@ internal fun CheckoutScreen(
                         productMoney(confirmation.order.amount, confirmation.order.currency, ar), true)
                     if (!confirmation.cartSynced) Text(l("The order was received. Check your bag before ordering again.",
                         "تم استلام الطلب. راجع سلتك قبل الطلب مرة أخرى."))
-                    Button(onClick = seeOrders, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                        shape = RoundedCornerShape(8.dp)) { Text(l("Track my order", "تتبّع طلبي")) }
+                    StorefrontPrimaryAction(l("Track my order", "تتبّع طلبي"), onClick = seeOrders,
+                        modifier = Modifier.fillMaxWidth())
                     TextButton(onClick = back) { Text(l("Back to bag", "العودة إلى السلة")) }
                 }
             }
@@ -226,7 +226,8 @@ internal fun CheckoutScreen(
     Column(modifier.fillMaxSize().imePadding()) {
         Column(
             Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll)
-                .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 24.dp),
+                .padding(start = StorefrontLayout.gutter, end = StorefrontLayout.gutter,
+                    top = StorefrontLayout.gutter, bottom = StorefrontLayout.sectionGap),
         ) {
             TextButton(onClick = back, enabled = !sending) { Text(l("Back to bag", "العودة إلى السلة")) }
             Text(l("Checkout", "إتمام الطلب"), Modifier.semantics { heading() },
@@ -348,7 +349,12 @@ internal fun CheckoutScreen(
                     style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
             }
-            Button(onClick = {
+            StorefrontPrimaryAction(label = when {
+                sending -> l("Confirming order…", "جارٍ تأكيد الطلب…")
+                waitingForRetry -> l("Retry order confirmation", "إعادة محاولة تأكيد الطلب")
+                account == null -> l("Sign in to confirm order", "سجّل الدخول لتأكيد الطلب")
+                else -> l("Confirm order", "تأكيد الطلب")
+            }, onClick = {
                 message = ""
                 if (account == null) {
                     signIn()
@@ -365,20 +371,8 @@ internal fun CheckoutScreen(
                     }
                 }
             }, enabled = !sending && !locating && (waitingForRetry || (summary != null && items.size == lines.size && canPay)),
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                shape = MaterialTheme.shapes.medium,
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp)) {
-                if (sending) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = colors.onPrimary)
-                else Icon(painterResource(if (account == null) R.drawable.ic_store_user else R.drawable.ic_store_bag),
-                    null, Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text(when {
-                    sending -> l("Confirming order…", "جارٍ تأكيد الطلب…")
-                    waitingForRetry -> l("Retry order confirmation", "إعادة محاولة تأكيد الطلب")
-                    account == null -> l("Sign in to confirm order", "سجّل الدخول لتأكيد الطلب")
-                    else -> l("Confirm order", "تأكيد الطلب")
-                }, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-            }
+                modifier = Modifier.fillMaxWidth(), busy = sending,
+                icon = if (account == null) R.drawable.ic_store_user else R.drawable.ic_store_bag)
         }
     }
 }
@@ -388,7 +382,7 @@ private fun CheckoutSection(content: @Composable ColumnScope.() -> Unit) {
     val colors = MaterialTheme.colorScheme
     Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = colors.surface,
         border = BorderStroke(1.dp, colors.outlineVariant)) {
-        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
+        Column(Modifier.fillMaxWidth().padding(StorefrontLayout.gutter), verticalArrangement = Arrangement.spacedBy(12.dp),
             content = content)
     }
 }
@@ -398,7 +392,7 @@ private fun CheckoutSectionTitle(title: String, icon: Int, modifier: Modifier = 
     val colors = MaterialTheme.colorScheme
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Icon(painterResource(icon), null, Modifier.size(20.dp), tint = colors.primary)
-        Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium,
+        Text(title, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Bold)
     }
 }
@@ -427,7 +421,7 @@ private fun CheckoutField(label: String, placeholder: String, value: String, lim
             append(label.removeSuffix(" *"))
             if (label.endsWith(" *")) withStyle(SpanStyle(color = colors.error)) { append("\u00a0*") }
         }, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-        val style = MaterialTheme.typography.bodyMedium.copy(color = colors.onBackground,
+        val style = MaterialTheme.typography.bodyLarge.copy(color = colors.onSurface,
             textDirection = if (type == KeyboardType.Phone) TextDirection.Ltr else TextDirection.Content)
         BasicTextField(value, { update(it.take(limit)) }, Modifier.fillMaxWidth()
             .onFocusChanged { focused = it.isFocused }.semantics { contentDescription = label }, enabled = enabled,
@@ -435,7 +429,7 @@ private fun CheckoutField(label: String, placeholder: String, value: String, lim
             minLines = if (multiline) 2 else 1, maxLines = if (multiline) 4 else 1,
             keyboardOptions = KeyboardOptions(keyboardType = type),
             decorationBox = { input ->
-                Box(Modifier.fillMaxWidth().heightIn(min = 48.dp).background(colors.background, shape)
+                Box(Modifier.fillMaxWidth().heightIn(min = StorefrontLayout.minTouch).background(colors.background, shape)
                     .border(if (focused) 2.dp else 1.dp, if (focused) colors.primary else colors.outline.copy(alpha = .8f), shape).padding(horizontal = 12.dp, vertical = 10.dp),
                     contentAlignment = Alignment.CenterStart) {
                     if (value.isEmpty()) Text(placeholder, style = style, color = colors.onSurfaceVariant)
@@ -449,10 +443,11 @@ private fun CheckoutField(label: String, placeholder: String, value: String, lim
 private fun CheckoutPaymentOption(title: String, description: String, selected: Boolean,
     enabled: Boolean, select: () -> Unit) {
     val colors = MaterialTheme.colorScheme
-    Surface(shape = RoundedCornerShape(6.dp),
+    Surface(shape = MaterialTheme.shapes.medium,
         color = if (selected) colors.primary.copy(alpha = .07f) else colors.background,
         border = BorderStroke(1.dp, if (selected) colors.primary.copy(alpha = .35f) else colors.outlineVariant)) {
-        Row(Modifier.fillMaxWidth().selectable(selected, enabled = enabled, onClick = select, role = Role.RadioButton)
+        Row(Modifier.fillMaxWidth().heightIn(min = StorefrontLayout.minTouch)
+            .selectable(selected, enabled = enabled, onClick = select, role = Role.RadioButton)
             .padding(horizontal = 12.dp, vertical = 10.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             RadioButton(selected, onClick = null)
@@ -461,7 +456,7 @@ private fun CheckoutPaymentOption(title: String, description: String, selected: 
                     Icon(painterResource(R.drawable.ic_store_payment), null, Modifier.size(16.dp), tint = colors.onSurfaceVariant)
                     Text(title, fontWeight = FontWeight.Bold)
                 }
-                Text(description, color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                Text(description, color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
             }
         }
     }
@@ -482,14 +477,14 @@ private fun CheckoutTotalRow(label: String, amount: String, total: Boolean = fal
 internal fun EmptyCheckout(ar: Boolean, back: () -> Unit, shop: () -> Unit, modifier: Modifier = Modifier) {
     fun l(en: String, arabic: String) = if (ar) arabic else en
     val colors = MaterialTheme.colorScheme
-    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp)) {
+    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(StorefrontLayout.gutter)) {
         TextButton(onClick = back, contentPadding = PaddingValues(horizontal = 8.dp)) {
             Text(l("Back to bag", "العودة إلى السلة"))
         }
-        Text(l("Checkout", "إتمام الطلب"), fontSize = 28.sp, lineHeight = 36.sp, fontWeight = FontWeight.Black,
-            letterSpacing = (-.98).sp)
+        Text(l("Checkout", "إتمام الطلب"), Modifier.semantics { heading() },
+            style = MaterialTheme.typography.headlineSmall)
         Text(l("Add delivery and payment details to confirm your order.", "أضف بيانات التوصيل والدفع لتأكيد طلبك."),
-            color = colors.onSurfaceVariant, fontSize = 14.sp)
+            color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
         Spacer(Modifier.height(16.dp))
         Surface(Modifier.fillMaxWidth().heightIn(min = 352.dp), color = colors.surface,
             shape = RoundedCornerShape(20.dp), border = BorderStroke(1.dp, colors.outline), shadowElevation = 1.dp) {
@@ -508,7 +503,8 @@ internal fun EmptyCheckout(ar: Boolean, back: () -> Unit, shop: () -> Unit, modi
                 Text(l("Add products to your bag first, then continue to checkout.", "أضف منتجات إلى السلة أولاً ثم تابع إلى إتمام الطلب."),
                     fontSize = 14.sp, lineHeight = 24.sp, color = colors.onSurfaceVariant, textAlign = TextAlign.Center)
                 Spacer(Modifier.height(24.dp))
-                Button(onClick = shop, shape = RoundedCornerShape(12.dp)) { Text(l("Start shopping", "ابدأ التسوّق")) }
+                StorefrontPrimaryAction(l("Start shopping", "ابدأ التسوّق"), onClick = shop,
+                    icon = R.drawable.ic_store_arrow, trailingIcon = true)
             }
         }
     }
