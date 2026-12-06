@@ -34,9 +34,9 @@ function ChatAlerts({ viewerId }: { viewerId: string }) {
     .sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
   if (!selected && !incoming) return null;
   const closeLabel = ar ? "إغلاق" : "Close";
-  const position = "fixed z-40 end-2 bottom-[calc(5rem+env(safe-area-inset-bottom))] w-[min(24rem,calc(100%-1rem))] rounded-2xl border border-border bg-card text-card-foreground shadow-xl md:end-5 md:bottom-5";
+  const position = "fixed z-[45] end-2 w-[min(24rem,calc(100%-1rem))] rounded-2xl border border-border bg-card text-card-foreground shadow-xl md:end-5";
   if (selected) return (
-    <section role="dialog" aria-label={ar ? "رد سريع" : "Quick reply"} className={position + " flex h-[min(32rem,calc(100dvh-6rem))] flex-col overflow-hidden"}>
+    <section role="dialog" aria-label={ar ? "رد سريع" : "Quick reply"} className={position + " bottom-[calc(5rem+env(safe-area-inset-bottom))] md:bottom-5 flex h-[min(32rem,calc(100dvh-6rem))] flex-col overflow-hidden"}>
       <header className="flex shrink-0 items-center justify-between border-b px-3">
         <strong className="text-sm">{ar ? "رد سريع" : "Quick reply"}</strong>
         <button className="min-h-11 px-2 text-sm text-primary" onClick={() => navigate("/dashboard/messages?customer=" + encodeURIComponent(selected))}>{ar ? "فتح المحادثة" : "Open full chat"}</button>
@@ -50,7 +50,7 @@ function ChatAlerts({ viewerId }: { viewerId: string }) {
   if (!incoming) return null;
   const dismiss = () => setDismissed(previous => ({ ...previous, [incoming.customer_id]: incoming.created_at }));
   return (
-    <aside className={position + " flex items-center gap-2 px-3 py-1"}>
+    <aside className={position + " top-[calc(4.5rem+env(safe-area-inset-top))] md:top-auto md:bottom-5 flex items-center gap-2 px-3 py-1"}>
       <MessageCircle className="size-5 shrink-0 text-primary" />
       <p role="status" className="flex-1 text-sm font-semibold">{ar ? "رسالة جديدة من زبون" : "New customer message"}</p>
       <button className="min-h-11 px-2 font-semibold text-primary" onClick={() => { dismiss(); setSelected(incoming.customer_id); }}>{ar ? "ردّ" : "Reply"}</button>
