@@ -1420,6 +1420,11 @@
   .dashboard-theme-scope .dashboard-header-actions {
     gap: .125rem;
   }
+  .dashboard-theme-scope .dashboard-header :is(.dashboard-theme-toggle, .dashboard-lang-switch, .dashboard-account-trigger) {
+    min-inline-size: 2.75rem;
+    min-block-size: 2.75rem;
+    justify-content: center;
+  }
   .dashboard-theme-scope .dashboard-lang-switch {
     padding-inline: .375rem;
   }
@@ -2018,9 +2023,7 @@
     gap: 0;
   }
 
-  .dashboard-theme-scope .dashboard-header-actions .dashboard-toolbar-button {
-    display: none;
-  }
+
 
   .dashboard-theme-scope .dashboard-account-trigger {
     padding-inline-end: 0.25rem;
