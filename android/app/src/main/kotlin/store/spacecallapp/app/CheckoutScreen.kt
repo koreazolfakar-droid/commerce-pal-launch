@@ -344,18 +344,16 @@ internal fun CheckoutScreen(
                         l("Preferred colour, delivery time, or any request", "لون مفضل، وقت التوصيل، أو أي ملاحظة"),
                         notes, 300, enabled = !formLocked, update = { notes = it }, multiline = true)
                 }
-                CheckoutSection {
-                    CheckoutSectionTitle(l("Order summary", "ملخّص الطلب"), R.drawable.ic_store_bag)
-                    if (summary != null) {
-                        CheckoutTotalRow(l("Items subtotal", "مجموع المنتجات"), productMoney(summary.subtotal, summary.currency, ar))
-                        CheckoutTotalRow(l("Delivery fee", "رسوم التوصيل"), productMoney(summary.delivery, summary.currency, ar))
-                        CheckoutTotalRow(l("Order total", "الإجمالي"), productMoney(summary.total, summary.currency, ar), true)
-                    } else if (setting == DeliverySetting.Loading) {
-                        StorefrontLoading(l("Checking delivery fee…", "جارٍ التحقق من رسوم التوصيل…"))
-                    } else {
-                        Text(l("The total could not be verified. Check your bag and try again.",
-                            "تعذّر التحقق من الإجمالي. راجع السلة وحاول من جديد."), color = colors.error)
-                        TextButton(onClick = { recheck() }) { Text(l("Try again", "إعادة المحاولة")) }
+                if (summary == null) {
+                    CheckoutSection {
+                        CheckoutSectionTitle(l("Order summary", "ملخّص الطلب"), R.drawable.ic_store_bag)
+                        if (setting == DeliverySetting.Loading) {
+                            StorefrontLoading(l("Checking delivery fee…", "جارٍ التحقق من رسوم التوصيل…"))
+                        } else {
+                            Text(l("The total could not be verified. Check your bag and try again.",
+                                "تعذّر التحقق من الإجمالي. راجع السلة وحاول من جديد."), color = colors.error)
+                            TextButton(onClick = { recheck() }) { Text(l("Try again", "إعادة المحاولة")) }
+                        }
                     }
                 }
             }
