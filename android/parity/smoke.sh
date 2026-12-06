@@ -155,7 +155,7 @@ capture_visible() {
       { [[ "$name" != product ]] || { [[ -s "$xml.tmp" ]] && grep -q 'scrollable="true"' "$xml.tmp"; }; }; then
       # Checkout's sticky action rail can move above the generic swipe start.
       # Only swipe in the native form bounds found in this frame's hierarchy.
-      if [[ "$name" == checkout-filled-delivery ]]; then
+      if [[ "$name" == checkout-filled-delivery || "$name" == checkout-filled-name ]]; then
         local gesture
         if [[ -s "$xml.tmp" ]] && gesture=$(python3 "$(dirname "${BASH_SOURCE[0]}")/check-filled-checkout.py" \
             --scroll "$package" "$xml.tmp" 2>> "$dump_log"); then
@@ -869,7 +869,8 @@ if [[ ${SPACE_CALL_QA_FILLED_CHECKOUT:-0} == 1 ]]; then
   tap_owned_node "$output/checkout-fill-cart-ui.xml" 'Continue to checkout' 'المتابعة لإتمام الطلب'
   capture_native_destination AndroidCartActivity checkout-filled-top 'text="(Sign in to confirm order|سجّل الدخول لتأكيد الطلب)"'
   # Focus only a local field; never tap checkout confirmation or sign-in in guest QA.
-  tap_owned_node "$output/checkout-filled-top-ui.xml" 'Full name *' 'الاسم الكامل *'
+  capture_visible /checkout checkout-filled-name 'content-desc="(Full name \*|الاسم الكامل \*)"' true
+  tap_owned_node "$output/checkout-filled-name-ui.xml" 'Full name *' 'الاسم الكامل *'
   sleep 1
   capture_native_destination AndroidCartActivity checkout-filled-ime 'content-desc="(Full name \*|الاسم الكامل \*)"'
   python3 "$(dirname "${BASH_SOURCE[0]}")/check-filled-checkout.py" --ime "$package" \
@@ -878,14 +879,14 @@ if [[ ${SPACE_CALL_QA_FILLED_CHECKOUT:-0} == 1 ]]; then
   if [[ ${SPACE_CALL_QA_PERF_BASELINE:-0} == 1 ]]; then
     read_device shell dumpsys gfxinfo "$package" reset > "$output/performance/checkout-reset.txt"
   fi
-  capture_visible /checkout checkout-filled-delivery 'text="(Delivery fee|رسوم التوصيل)"' true
+  capture_visible /checkout checkout-filled-delivery 'text="(Total to pay|المبلغ المطلوب)"' true
   if [[ ${SPACE_CALL_QA_PERF_BASELINE:-0} == 1 ]]; then
     read_device shell dumpsys gfxinfo "$package" framestats > "$output/performance/checkout-framestats.txt"
     python3 "$(dirname "${BASH_SOURCE[0]}")/summarize-storefront-perf.py" "$package" "$output/performance" \
       | tee "$output/performance/baseline.json"
   fi
   python3 "$(dirname "${BASH_SOURCE[0]}")/check-filled-checkout.py" "$package" \
-    "$output/checkout-filled-top-ui.xml" "$output/checkout-filled-delivery-ui.xml"
+    "$output/checkout-filled-delivery-ui.xml" "$output/checkout-filled-top-ui.xml"
   if [[ ${SPACE_CALL_QA_CHECKOUT_TOTAL_SCALE:-0} == 1 ]]; then
     system_font=$(adb shell settings get system font_scale | tr -d '\r')
     adb shell settings put system font_scale 1.3
