@@ -1,3 +1,6 @@
+import { useQuery } from "@tanstack/react-query";
+import { useCustomerAuth } from "@/components/customer-auth/CustomerAuthProvider";
+import { loadSupportUnreadCount } from "@/lib/supportChat";
 import { unavailableDashboardRoutes } from "@/dashboard/config/capabilities";
 import { useDashboardIdentity } from "@/dashboard/contexts/DashboardIdentityContext";
 import { useDashboardDialogFocus } from "@/dashboard/hooks/useDashboardDialogFocus";
@@ -67,6 +70,18 @@ const iconMap: Record<string, typeof LayoutDashboard> = {
   LockKeyhole,
 };
 
+const dailyRoutes = ["/dashboard", "/dashboard/orders", "/dashboard/messages", "/dashboard/inventory"];
+const dailyItems = dailyRoutes.flatMap((href) =>
+  navSections.flatMap((section) => section.items.filter((item) => item.href === href)),
+);
+const mobileSections = [
+  { label: "Daily shortcuts", items: dailyItems },
+  ...navSections.map((section) => ({
+    ...section,
+    items: section.items.filter((item) => !dailyRoutes.includes(item.href)),
+  })).filter((section) => section.items.some((item) => !unavailableDashboardRoutes.has(item.href))),
+];
+
 function Logo() {
   return (
     <div className="dashboard-brand flex min-w-0 items-center gap-3">
@@ -84,7 +99,7 @@ function Logo() {
 export default function Sidebar({
   mobileOpen,
   setMobileOpen,
-  collapsed,
+  collapsed: desktopCollapsed,
   onToggleCollapsed,
 }: {
   mobileOpen: boolean;
@@ -95,9 +110,19 @@ export default function Sidebar({
   const { t, lang } = useLanguage();
   const [location, navigate] = useLocation();
   const identity = useDashboardIdentity();
+  const { user } = useCustomerAuth();
+  const unread = useQuery({
+    queryKey: ["support-unread", user?.id],
+    queryFn: loadSupportUnreadCount,
+    enabled: mobileOpen && Boolean(user?.id),
+    staleTime: 5000,
+    retry: false,
+    gcTime: 0,
+  });
   const sidebarRef = useRef<HTMLElement>(null);
   useDashboardDialogFocus(mobileOpen, sidebarRef, () => setMobileOpen(false));
   const [smallSidebar, setSmallSidebar] = useState(false);
+  const collapsed = desktopCollapsed && !smallSidebar;
   const [closedSections, setClosedSections] = useState<string[]>([]);
   useEffect(() => {
     try {
@@ -196,7 +221,7 @@ export default function Sidebar({
           </button>
         </div>
         <nav aria-label={t("Workspace navigation")} className="dashboard-sidebar-scroll flex-1 overflow-y-auto overscroll-contain px-3 py-4 scrollbar-none lg:py-5">
-          {navSections.map((section) => (
+          {(smallSidebar ? mobileSections : navSections).map((section) => (
             <section key={section.label} className="dashboard-sidebar-group mb-5"
               data-active-section={section.items.some((item) => isActive(item.href)) ? "true" : undefined}>
               <button
@@ -205,7 +230,7 @@ export default function Sidebar({
                   aria-expanded={!closedSections.includes(section.label)}
                   className="dashboard-sidebar-section dashboard-sidebar-group-heading mb-2 flex min-h-9 w-full items-center justify-between rounded-lg px-3 py-2 text-[11px] font-semibold text-slate-400 hover:text-white"
                 >
-                  <span>{t(section.label)}</span>
+                  <span>{section.label === "Daily shortcuts" && lang === "ar" ? "اختصارات يومية" : t(section.label)}</span>
                   <ChevronDown
                     aria-hidden="true"
                     className={`size-3.5 transition-transform duration-150 ${closedSections.includes(section.label) ? "-rotate-90" : ""}`}
@@ -241,6 +266,11 @@ export default function Sidebar({
                         />
                         <>
                           <span className="dashboard-sidebar-label min-w-0 flex-1 truncate">{t(item.label)}</span>
+                            {smallSidebar && item.href === "/dashboard/messages" && !unread.isError && (unread.data ?? 0) > 0 && (
+                              <span className="rounded-full bg-primary px-2 py-0.5 text-xs font-bold text-primary-foreground">
+                                {(unread.data ?? 0) > 99 ? "99+" : unread.data}
+                              </span>
+                            )}
                             {[
                               "/dashboard/marketing",
                               "/dashboard/coupons",

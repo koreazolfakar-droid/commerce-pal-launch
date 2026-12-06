@@ -316,3 +316,67 @@
 @media (max-width: 767px) {
   .dashboard-theme-scope .sidebar-polished .dashboard-sidebar-collapse { display: none; }
 }
+
+@media (max-width: 767px) {
+  .dashboard-theme-scope .dashboard-sidebar.sidebar-polished {
+    --sc-side-text: var(--color-foreground);
+    --sc-side-subtle: var(--color-muted-foreground);
+    --sc-side-line: var(--color-border);
+    --sc-side-hover: var(--color-muted);
+    --sc-side-focus: var(--color-ring);
+    inset-block: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-bottom));
+    padding-block: 0;
+    height: auto;
+    border: 1px solid var(--sc-side-line);
+    border-radius: 20px;
+    overflow: hidden;
+    background: var(--color-card);
+    box-shadow: 0 16px 48px rgb(8 19 38 / 22%);
+  }
+  .dashboard-theme-scope .dashboard-sidebar.sidebar-polished[role="dialog"] {
+    inset-inline-start: 8px;
+  }
+  .dashboard-theme-scope .sidebar-polished .dashboard-sidebar-brand {
+    min-height: 64px;
+    background: transparent;
+  }
+  .dashboard-theme-scope .sidebar-polished .dashboard-brand-caption,
+  .dashboard-theme-scope .sidebar-polished .dashboard-sidebar-store .dashboard-sidebar-label {
+    display: none;
+  }
+  .dashboard-theme-scope .sidebar-polished .dashboard-brand-name,
+  .dashboard-theme-scope .sidebar-polished .dashboard-sidebar-action:not([aria-current]):is(:hover, :focus-visible) {
+    color: var(--sc-side-text);
+  }
+  .dashboard-theme-scope .sidebar-polished .dashboard-sidebar-group .dashboard-sidebar-section,
+  .dashboard-theme-scope .sidebar-polished .dashboard-sidebar-close,
+  .dashboard-theme-scope .sidebar-polished .dashboard-sidebar-action .dashboard-sidebar-item-icon,
+  .dashboard-theme-scope .sidebar-polished .dashboard-sidebar-store {
+    color: var(--sc-side-subtle);
+  }
+  .dashboard-theme-scope .sidebar-polished .dashboard-sidebar-group .dashboard-sidebar-section,
+  .dashboard-theme-scope .sidebar-polished .dashboard-sidebar-close {
+    min-height: 44px;
+  }
+  .dashboard-theme-scope .sidebar-polished .dashboard-sidebar-action[aria-current="page"] {
+    background: color-mix(in srgb, var(--color-primary) 12%, var(--color-card));
+    border-color: transparent;
+    border-inline-start: 3px solid var(--color-primary);
+    box-shadow: none;
+    color: var(--color-primary);
+  }
+  .dashboard-theme-scope .sidebar-polished .dashboard-sidebar-action[aria-current="page"] .dashboard-sidebar-item-icon {
+    color: inherit;
+  }
+  .dashboard-theme-scope .sidebar-polished .dashboard-sidebar-footer {
+    background: var(--color-card);
+    padding: 10px;
+  }
+  .dashboard-theme-scope .sidebar-polished .dashboard-sidebar-shortcuts {
+    grid-template-columns: minmax(0, 1fr) 44px;
+  }
+  .dashboard-theme-scope .sidebar-polished .dashboard-sidebar-store {
+    justify-content: center;
+    background: var(--color-muted);
+  }
+}
