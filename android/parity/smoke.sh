@@ -495,7 +495,17 @@ if ! grep -Eq 'Choose delivery location|اختر موقع التوصيل' "$outp
   exit 1
 fi
 capture_visible /shop-quick-categories shop-quick-categories 'text="(All|الكل)"'
-tap_owned_node "$output/shop-quick-categories-ui.xml" 'Filters' 'الفلاتر'
+shop_entry="$output/shop-quick-categories-ui.xml"
+if [[ ${SPACE_CALL_QA_LISTING_CARD:-0} == 1 ]]; then
+  tap_owned_node "$shop_entry" 'Laptops'
+  capture_native_destination NativeStoreActivity shop-quick-category-active 'catalog-product:[a-z0-9][a-z0-9-]*'
+  grep -Fq 'text="Filters (1)"' "$output/shop-quick-category-active-ui.xml"
+  tap_owned_node "$output/shop-quick-category-active-ui.xml" 'Remove filter: Laptops'
+  capture_native_destination NativeStoreActivity shop-quick-category-cleared 'catalog-product:[a-z0-9][a-z0-9-]*'
+  shop_entry="$output/shop-quick-category-cleared-ui.xml"
+  grep -Fq 'text="Filters"' "$shop_entry"
+fi
+tap_owned_node "$shop_entry" 'Filters' 'الفلاتر'
 capture_visible /shop-filter-drawer-top shop-filter-drawer-top 'content-desc="(Close filters|إغلاق الفلاتر)"'
 grep -Eq 'text="(All categories|كل التصنيفات)"' "$output/shop-filter-drawer-top-ui.xml" || {
   echo "Filter drawer did not expose catalog categories"; exit 1;
@@ -771,6 +781,10 @@ if [[ ${SPACE_CALL_QA_STOREFRONT_PARITY:-0} == 1 ]]; then
   search_font=$(adb shell settings get system font_scale | tr -d '\r')
   adb shell settings put system font_scale 1.3
   capture /category/smartphone NativeStoreActivity native-shop-large-font 'catalog-product:[a-z0-9][a-z0-9-]*'
+  grep -Eq 'content-desc="(Sort: Featured|ترتيب: مميزة)"' "$output/native-shop-large-font-ui.xml"
+  if grep -Eq 'content-desc="(2-column view|3-column view|عرض عمودين|عرض 3 أعمدة)"' "$output/native-shop-large-font-ui.xml"; then
+    echo "Shop showed a grid selector when only one layout was available." >&2; exit 1
+  fi
   capture_visible /category/smartphone native-search-large-entry 'text="(Search products and brands|ابحث عن منتج أو علامة تجارية)"'
   tap_owned_node "$output/native-search-large-entry-ui.xml" 'Search products and brands' 'ابحث عن منتج أو علامة تجارية'
   capture_visible /category/smartphone native-search-large-before 'content-desc="(Close search|إغلاق البحث)"'

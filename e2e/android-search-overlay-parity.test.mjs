@@ -55,9 +55,11 @@ test("emulator captures the actual keyboard boundary before tapping the product"
 });
 
 
-test("large type gets a full-width sort row and a second keyboard geometry check", () => {
-  assert.match(shop, /cfg\.fontScale >= 1\.25f \|\| cfg\.screenWidthDp < 360/);
-  assert.match(shop, /if \(roomySort\) \{[\s\S]*?new LinearLayout\.LayoutParams\(-1, -2\)[\s\S]*?body\.addView\(sort, sortRow\)/);
+test("large type gives the sort label the remaining toolbar width and rechecks keyboard geometry", () => {
+  const toolbar = shop.split("private void addShopSort()")[1].split("private void addShopChips()")[0];
+  assert.match(toolbar, /controls\.addView\(sort, new LinearLayout\.LayoutParams\(0, -2, 1f\)\)/);
+  assert.doesNotMatch(toolbar, /sort\.set(?:SingleLine|MaxLines|Ellipsize)/);
+  assert.match(toolbar, /if \(canShowDenseGrid\(\)\) \{[\s\S]*?controls\.addView\(chooser, chooserSize\)/);
   const enlarged = smoke.slice(smoke.indexOf("search_font="));
   assert.match(enlarged, /font_scale 1\.3[\s\S]*?check-search-overlay-ime\.py.*native-search-large-result-ui\.xml/);
   assert.match(enlarged, /capture_native_destination AndroidProductActivity native-search-large-opened.*product-detail:honor-watch-4/);

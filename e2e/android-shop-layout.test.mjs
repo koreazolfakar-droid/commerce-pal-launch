@@ -16,7 +16,8 @@ test('Shop preserves its catalogue when switching density and keeps readable car
   assert.match(shop, /int columns = SHOP.equals\(screen\) && canShowDenseGrid\(\) \? shopColumns.columns : 2/);
   assert.match(shop, /i \+= columns/);
   assert.match(shop, /config.screenWidthDp >= 360 && config.fontScale <= 1.15f/);
-  assert.match(shop, /threeColumnButton.setVisibility\(dense \? View.VISIBLE : View.GONE\)/);
+  const toolbar = shop.split('private void addShopSort()')[1].split('private void addShopChips()')[0];
+  assert.match(toolbar, /if \(canShowDenseGrid\(\)\) \{[\s\S]*?twoColumnButton = [\s\S]*?controls\.addView\(chooser, chooserSize\)/);
 });
 
 test('square catalog image preserves AppCompat support for native drawable tinting', () => {
