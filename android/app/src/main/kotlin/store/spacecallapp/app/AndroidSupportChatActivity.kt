@@ -93,16 +93,16 @@ class AndroidSupportChatActivity : ComponentActivity() {
                     }) { insets ->
                         val content = Modifier.fillMaxSize().padding(insets).consumeWindowInsets(insets)
                         if (account == null) {
-                            Column(content.padding(24.dp), verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically),
+                            Column(content.padding(StorefrontLayout.sectionGap),
+                                verticalArrangement = Arrangement.spacedBy(StorefrontLayout.gutter, Alignment.CenterVertically),
                                 horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text(l("How can we help?", "كيف يمكننا مساعدتك؟"), style = MaterialTheme.typography.titleLarge)
-                                Text(l("Sign in to message Space Call support.", "سجّل الدخول لتراسل دعم Space Call."))
-                                Button(onClick = {
+                                Text(l("Sign in to message Space Call support.", "سجّل الدخول لتراسل دعم Space Call."),
+                                    style = MaterialTheme.typography.bodyLarge, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                                StorefrontPrimaryAction(l("Sign in", "تسجيل الدخول"), onClick = {
                                     startActivity(Intent(this@AndroidSupportChatActivity, AndroidAccountActivity::class.java)
                                         .putExtra("returnToSupportChat", true))
-                                }) {
-                                    Text(l("Sign in", "تسجيل الدخول"))
-                                }
+                                })
                             }
                         } else key(account) {
                             var cursor by remember { mutableStateOf<SupportHistoryCursor?>(null) }

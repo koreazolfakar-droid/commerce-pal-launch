@@ -289,7 +289,10 @@ smoke_guest_chat() {
   tap_owned_node "$output/home-support-drawer-ui.xml" 'Customer support chat' 'محادثة دعم العملاء'
   capture_native_destination AndroidSupportChatActivity chat-guest 'How can we help\?|كيف يمكننا مساعدتك؟'
   tap_owned_node "$output/chat-guest-ui.xml" 'Sign in' 'تسجيل الدخول'
-  capture_native_destination AndroidAccountActivity chat-account-guest 'Welcome to Space Call|مرحبًا بك في Space Call'
+  capture_native_destination AndroidAccountActivity chat-account-guest 'Sign in to contact support|سجّل الدخول للتواصل مع الدعم'
+  if grep -Eq 'Welcome to Space Call|follow your orders|متابعة طلباتك' "$output/chat-account-guest-ui.xml"; then
+    echo "Support entry unexpectedly showed account-only sign-in copy." >&2; return 1
+  fi
   # Cancel using the app-owned close button; never call external Google sign-in.
   assert_google_sign_in_ready "$output/chat-account-guest-ui.xml"
   tap_owned_node "$output/chat-account-guest-ui.xml" 'Close sign-in' 'إغلاق تسجيل الدخول'
@@ -999,6 +1002,17 @@ if [[ ${SPACE_CALL_QA_HOME_SCROLL_CHROME:-0} == 1 && ${SPACE_CALL_QA_CATEGORY_RT
     grep -Fq 'text="التفضيلات"' "$output/store-settings-ar-dark-ui.xml"
     grep -Fq 'text="داكن"' "$output/store-settings-ar-dark-ui.xml"
     adb shell input keyevent KEYCODE_BACK
+    capture_native_destination ComposeStoreHomeActivity home-ar-support-trigger 'content-desc="محادثة دعم العملاء"'
+    tap_owned_node "$output/home-ar-support-trigger-ui.xml" 'محادثة دعم العملاء'
+    capture_native_destination AndroidSupportChatActivity chat-ar-guest 'كيف يمكننا مساعدتك؟'
+    tap_owned_node "$output/chat-ar-guest-ui.xml" 'تسجيل الدخول'
+    capture_native_destination AndroidAccountActivity chat-ar-account-guest 'سجّل الدخول للتواصل مع الدعم'
+    grep -Fq 'سجّل الدخول لتراسل فريق دعم Space Call.' "$output/chat-ar-account-guest-ui.xml"
+    assert_google_sign_in_ready "$output/chat-ar-account-guest-ui.xml"
+    tap_owned_node "$output/chat-ar-account-guest-ui.xml" 'إغلاق تسجيل الدخول'
+    capture_native_destination AndroidSupportChatActivity chat-ar-after-cancel 'كيف يمكننا مساعدتك؟'
+    adb shell input keyevent KEYCODE_BACK
+    capture_native_destination ComposeStoreHomeActivity home-ar-after-support-cancel 'اختر موقع التوصيل'
   fi
 fi
 
