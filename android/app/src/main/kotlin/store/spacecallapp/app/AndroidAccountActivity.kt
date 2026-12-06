@@ -135,6 +135,7 @@ class AndroidAccountActivity : ComponentActivity() {
                     if (account == null) {
                         GuestSignInSheet(ar, enabled, busy || browserStatus == GoogleBrowserAuth.Status.Verifying,
                             notice = if (enabled) message else signInMessage(AndroidAuthPolicy.SignInIssue.CONFIGURATION),
+                            fromSupport = intent.getBooleanExtra("returnToSupportChat", false),
                             onClose = {
                                 GoogleBrowserAuth.clearPending(this@AndroidAccountActivity)
                                 finish()

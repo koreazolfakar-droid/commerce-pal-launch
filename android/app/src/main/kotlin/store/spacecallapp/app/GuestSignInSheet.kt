@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -23,8 +24,15 @@ import androidx.compose.ui.unit.sp
 @Composable
 internal fun GuestSignInSheet(ar: Boolean, enabled: Boolean, busy: Boolean, notice: String,
     onClose: () -> Unit, onGoogle: () -> Unit, onBrowserGoogle: (() -> Unit)? = null,
-    onCopyDiagnostics: (() -> Unit)? = null) {
+    onCopyDiagnostics: (() -> Unit)? = null, fromSupport: Boolean = false) {
     fun l(en: String, arabic: String) = if (ar) arabic else en
+    val title = if (fromSupport) l("Sign in to contact support", "سجّل الدخول للتواصل مع الدعم")
+        else l("Welcome to Space Call", "مرحبًا بك في Space Call")
+    val explanation = if (fromSupport) l(
+        "Sign in to message the Space Call support team.",
+        "سجّل الدخول لتراسل فريق دعم Space Call.",
+    ) else l("Sign in to save your details and follow your orders more easily.",
+        "سجّل دخولك لحفظ معلوماتك ومتابعة طلباتك بسهولة.")
     val colors = MaterialTheme.colorScheme
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true,
         confirmValueChange = { it != SheetValue.Hidden || !busy })
@@ -38,13 +46,14 @@ internal fun GuestSignInSheet(ar: Boolean, enabled: Boolean, busy: Boolean, noti
                 .background(colors.surfaceVariant, RoundedCornerShape(6.dp)))
         }) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
-            .padding(start = 20.dp, end = 20.dp, bottom = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            .padding(start = StorefrontLayout.gutter, end = StorefrontLayout.gutter, bottom = StorefrontLayout.sectionGap),
+            verticalArrangement = Arrangement.spacedBy(StorefrontLayout.gutter)) {
             Box(Modifier.fillMaxWidth().heightIn(min = 70.dp)) {
                 Box(Modifier.align(Alignment.BottomStart).size(48.dp)
                     .background(colors.primary.copy(alpha = .10f), RoundedCornerShape(17.dp)),
                     contentAlignment = Alignment.Center) {
-                    Icon(painterResource(R.drawable.ic_store_user), null, Modifier.size(24.dp), tint = colors.primary)
+                    Icon(painterResource(if (fromSupport) R.drawable.ic_store_chat else R.drawable.ic_store_user),
+                        null, Modifier.size(24.dp), tint = colors.primary)
                 }
                 IconButton(enabled = !busy, onClick = onClose, modifier = Modifier.align(Alignment.TopEnd)) {
                     Icon(painterResource(R.drawable.ic_store_close), l("Close sign-in", "إغلاق تسجيل الدخول"),
@@ -52,15 +61,12 @@ internal fun GuestSignInSheet(ar: Boolean, enabled: Boolean, busy: Boolean, noti
                 }
             }
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(l("Welcome to Space Call", "مرحبًا بك في Space Call"),
-                    style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                Text(l("Sign in to save your details and follow your orders more easily.",
-                    "سجّل دخولك لحفظ معلوماتك ومتابعة طلباتك بسهولة."),
-                    fontSize = 14.sp, lineHeight = 24.sp, color = colors.onSurfaceVariant)
+                Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall)
+                Text(explanation, style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant)
             }
             OutlinedButton(enabled = enabled && !busy, onClick = onGoogle,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                shape = RoundedCornerShape(20.dp), colors = ButtonDefaults.outlinedButtonColors(
+                modifier = Modifier.fillMaxWidth().heightIn(min = StorefrontLayout.minTouch),
+                shape = MaterialTheme.shapes.medium, colors = ButtonDefaults.outlinedButtonColors(
                     containerColor = colors.surface, contentColor = colors.onSurface)) {
                 Image(painterResource(R.drawable.ic_store_google), null, Modifier.size(16.dp))
                 Spacer(Modifier.width(12.dp))

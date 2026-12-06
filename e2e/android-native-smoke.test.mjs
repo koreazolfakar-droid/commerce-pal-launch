@@ -124,7 +124,7 @@ case "$*" in
   "shell input tap 540 1100")
     [[ "$(cat "$STATE/activity")" == AndroidSupportChatActivity ]] || exit 1
     echo AndroidAccountActivity > "$STATE/activity"
-    echo 'Welcome to Space Call' > "$STATE/label" ;;
+    echo 'Sign in to contact support' > "$STATE/label" ;;
   "shell pm list packages com.google.android.gms") ;;
   "shell input tap 540 1250")
     [[ "$(cat "$STATE/activity")" == AndroidAccountActivity ]] || exit 1
@@ -555,7 +555,7 @@ test("guest chat opens a native sign-in sheet and closing returns to guest chat"
   assert.equal(result.status,0,result.stderr);
   assert.match(readFileSync(join(result.out,"chat-guest-activity.txt"),"utf8"),/AndroidSupportChatActivity/);
   assert.match(readFileSync(join(result.out,"chat-account-guest-activity.txt"),"utf8"),/AndroidAccountActivity/);
-  assert.match(readFileSync(join(result.out,"chat-account-guest-ui.xml"),"utf8"),/Welcome to Space Call/);
+  assert.match(readFileSync(join(result.out,"chat-account-guest-ui.xml"),"utf8"),/Sign in to contact support/);
   assert.match(readFileSync(join(result.out,"chat-after-cancel-activity.txt"),"utf8"),/AndroidSupportChatActivity/);
 });
 
