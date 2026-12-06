@@ -1,3 +1,4 @@
+import { PageHeader } from "@/dashboard/components/layout/PageTitle";
 import { useDashboardFormGuard } from "@/dashboard/hooks/useDashboardFormGuard";
 import DashboardLoadError from "@/dashboard/components/DashboardLoadError";
 import { useDashboardQueryState } from "@/dashboard/hooks/useDashboardQueryState";
@@ -251,43 +252,34 @@ export default function SuppliersPage() {
       {loadError && (
         <DashboardLoadError message={loadError} busy={loading || saving} onRetry={() => { if (!saveLock.current) void load(); }} />
       )}
-      <div className="mb-6 flex flex-col justify-between gap-4 md:flex-row md:items-end">
-        <div>
-          <div className="text-[10px] font-bold uppercase tracking-[.18em] text-indigo-600">
-            {t("Commerce / Procurement")}
-          </div>
-          <h1 className="mt-2 text-[30px] font-bold tracking-[-.05em] text-[#14203a]">
-            {t("Suppliers & Locations")}
-          </h1>
-          <p className="mt-1 text-sm text-slate-500">
-            {t("Manage supplier contacts, purchasing history and receiving destinations.")}
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            disabled={loading || saving}
-            onClick={() => { if (!saveLock.current) void load(); }}
-            className="flex h-10 items-center gap-2 rounded-xl border border-border bg-card px-4 text-[11px] font-bold text-foreground disabled:opacity-50"
-          >
-            <RefreshCw className={`size-3.5 ${loading ? "animate-spin" : ""}`} /> {t("Refresh")}
-          </button>
-          <button
-            disabled={loading || saving}
-            onClick={() => openLocation({ ...blankLocation })}
-            className="flex h-10 items-center gap-2 rounded-xl border border-border bg-card px-4 text-[11px] font-bold text-slate-700"
-          >
-            <MapPin className="size-3.5" /> {t("New location")}
-          </button>
-          <button
-            disabled={loading || saving}
-            onClick={() => openSupplier({ ...blankSupplier })}
-            className="flex h-10 items-center gap-2 rounded-xl bg-[#14203a] px-4 text-[11px] font-bold text-white"
-          >
-            <Plus className="size-3.5" /> {t("New supplier")}
-          </button>
-        </div>
-      </div>
+      <PageHeader
+        eyebrow="Commerce / Procurement"
+        title="Suppliers & Locations"
+        description="Manage supplier contacts, purchasing history and receiving destinations."
+      >
+        <button
+          type="button"
+          disabled={loading || saving}
+          onClick={() => { if (!saveLock.current) void load(); }}
+          className="dashboard-button"
+        >
+          <RefreshCw className={`size-3.5 ${loading ? "animate-spin" : ""}`} /> {t("Refresh")}
+        </button>
+        <button
+          disabled={loading || saving}
+          onClick={() => openLocation({ ...blankLocation })}
+          className="dashboard-button"
+        >
+          <MapPin className="size-3.5" /> {t("New location")}
+        </button>
+        <button
+          disabled={loading || saving}
+          onClick={() => openSupplier({ ...blankSupplier })}
+          className="dashboard-button dashboard-button-primary"
+        >
+          <Plus className="size-3.5" /> {t("New supplier")}
+        </button>
+      </PageHeader>
 
       {supplierDraft ? (
         <div className="mb-5 rounded-2xl border border-border bg-card p-5 shadow-[0_8px_24px_rgba(33,47,82,.05)]">

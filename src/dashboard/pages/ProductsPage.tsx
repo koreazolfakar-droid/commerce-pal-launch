@@ -2,7 +2,7 @@ import DashboardListViews from "@/dashboard/components/layout/DashboardListViews
 import DashboardConfirmDialog from "@/dashboard/components/DashboardConfirmDialog";
 import { useDashboardQueryState } from "@/dashboard/hooks/useDashboardQueryState";
 import { downloadCsv } from "@/dashboard/lib/exportCsv";
-import { PageTitle } from "@/dashboard/components/layout/PageTitle";
+import { PageHeader } from "@/dashboard/components/layout/PageTitle";
 import { useLanguage } from "@/dashboard/i18n";
 import {
   Archive,
@@ -289,39 +289,34 @@ export default function ProductsPage() {
         }}
         onConfirm={() => void bulkStatus()}
       />
-      <div className="dashboard-page-header mb-7 flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
-        <div>
-          <PageTitle
-            eyebrow="Commerce / Product management"
-            title="Products"
-            description="Manage live products, variants, stock state and merchandising without leaving the Space Call dashboard."
-          />
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <button
-            onClick={() => void load()}
-            disabled={loading || working}
-            className="dashboard-button"
-          >
-            <RefreshCw className={`size-4 ${loading ? "animate-spin" : ""}`} /> {t("Refresh")}
-          </button>
-          <button
-            type="button"
-            onClick={exportResults}
-            disabled={loading || Boolean(error) || !filtered.length}
-            className="dashboard-button"
-          >
-            <Download className="size-4" />
-            {t("Export results")}
-          </button>
-          <button
-            onClick={() => navigate("/dashboard/products/new")}
-            className="dashboard-button dashboard-button-primary flex min-h-11 items-center gap-2 rounded-lg px-4 text-sm font-semibold"
-          >
-            <Plus className="size-4" /> {t("Add product")}
-          </button>
-        </div>
-      </div>
+      <PageHeader
+        eyebrow="Commerce / Product management"
+        title="Products"
+        description="Manage live products, variants, stock state and merchandising without leaving the Space Call dashboard."
+      >
+        <button
+          onClick={() => void load()}
+          disabled={loading || working}
+          className="dashboard-button"
+        >
+          <RefreshCw className={`size-4 ${loading ? "animate-spin" : ""}`} /> {t("Refresh")}
+        </button>
+        <button
+          type="button"
+          onClick={exportResults}
+          disabled={loading || Boolean(error) || !filtered.length}
+          className="dashboard-button"
+        >
+          <Download className="size-4" />
+          {t("Export results")}
+        </button>
+        <button
+          onClick={() => navigate("/dashboard/products/new")}
+          className="dashboard-button dashboard-button-primary"
+        >
+          <Plus className="size-4" /> {t("Add product")}
+        </button>
+      </PageHeader>
 
       <button
         onClick={() => navigate("/dashboard/products/new")}

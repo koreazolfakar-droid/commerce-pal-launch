@@ -3,7 +3,7 @@ import DashboardLoadError from "@/dashboard/components/DashboardLoadError";
 import DashboardListViews from "@/dashboard/components/layout/DashboardListViews";
 import { useDashboardQueryState } from "@/dashboard/hooks/useDashboardQueryState";
 import { useSearch } from "wouter";
-import { PageTitle } from "@/dashboard/components/layout/PageTitle";
+import { PageHeader } from "@/dashboard/components/layout/PageTitle";
 import { useLanguage } from "@/dashboard/i18n";
 import { useDashboardUnsavedChanges } from "@/dashboard/hooks/useDashboardUnsavedChanges";
 import {
@@ -355,23 +355,20 @@ export default function InventoryManagerPage() {
       {error && (
         <DashboardLoadError message={error} busy={refreshing} onRetry={() => void load(true)} />
       )}
-      <div className="dashboard-page-header mb-5 flex flex-col justify-between gap-4 md:flex-row md:items-end">
-        <div>
-          <PageTitle
-            eyebrow="Commerce / Operations"
-            title="Inventory control"
-            description="Live variant inventory from Supabase. Every stock change is recorded as an inventory movement."
-          />
-        </div>
+      <PageHeader
+        eyebrow="Commerce / Operations"
+        title="Inventory control"
+        description="Live variant inventory from Supabase. Every stock change is recorded as an inventory movement."
+      >
         <button
           onClick={() => void load(true)}
           disabled={refreshing}
-          className="dashboard-button flex min-h-11 items-center gap-2 rounded-lg px-4 text-sm font-semibold disabled:opacity-60"
+          className="dashboard-button"
         >
           <RefreshCw className={`size-3.5 ${refreshing ? "animate-spin" : ""}`} />
           {t("Refresh inventory")}
         </button>
-      </div>
+      </PageHeader>
 
       <DashboardListViews
         scope="inventory"

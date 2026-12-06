@@ -1,3 +1,4 @@
+import { PageHeader } from "@/dashboard/components/layout/PageTitle";
 import { useLocation } from "wouter";
 import { confirmDashboardDiscard } from "@/dashboard/lib/unsavedChanges";
 import { useLanguage } from "@/dashboard/i18n";
@@ -1669,66 +1670,55 @@ export default function HomepageBuilderPage({ initialDeals = false }: { initialD
 
   return (
     <fieldset disabled={saving} aria-busy={saving} className="m-0 min-w-0 border-0 p-0">
-      <div className="mb-7 flex flex-col justify-between gap-4 xl:flex-row xl:items-end">
-        <div>
-          <div className="mb-2 flex items-center gap-2 text-[10px] font-bold uppercase tracking-[.18em] text-[#6a70e7]">
-            <span className="size-1.5 rounded-full bg-[#6a70e7]" />
-            {t("Store content / Live CMS")}
-          </div>
-          <h1 className="text-[30px] font-bold tracking-[-.05em] text-[#14203a]">
-            {t("Homepage section builder")}
-          </h1>
-          <p className="mt-1.5 max-w-2xl text-sm text-slate-500">
-            {t("Manage homepage order, visibility and section content from the Supabase CMS.")}
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <span
-            className={`rounded-full px-3 py-2 text-[10px] font-bold ${
-              dirty ? "bg-amber-50 text-amber-700" : "bg-emerald-50 text-emerald-700"
-            }`}
-          >
-            {saving ? t("Saving…") : dirty ? t("Unsaved changes") : t("Synced to Supabase")}
-          </span>
-          <button
-            onClick={() => void saveChanges()}
-            disabled={!dirty || saving}
-            className="flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-[11px] font-bold text-slate-700 disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            {saving ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}{" "}
-            {t("Save changes")}
-          </button>
-          <button
-            onClick={() => void publishAll()}
-            disabled={!sections.length || saving}
-            className="flex h-10 items-center gap-2 rounded-xl bg-[#5968ea] px-4 text-[11px] font-bold text-white shadow-[0_8px_18px_rgba(89,104,234,.22)] disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            {saving ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />}{" "}
-            {t("Publish all")}
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              const featured = sections.find((item) => item.sectionId === "featured_products");
-              if (!featured) {
-                toast.error(lang === "ar" ? "قسم المنتجات المميزة غير موجود." : "Featured products section is missing.");
-                return;
-              }
-              setDealsOpen(true);
-            }}
-            className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-border bg-card px-4 text-sm font-semibold text-foreground"
-          >
-            <Zap className="size-4" /> {lang === "ar" ? "إدارة العروض" : "Deals manager"}
-          </button>
-          <button
-            onClick={() => setShowAdd(true)}
-            className="flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-[11px] font-bold text-slate-700"
-          >
-            <Plus className="size-4" /> {t("Add section")}
-          </button>
-        </div>
-      </div>
+      <PageHeader
+        eyebrow="Store content / Live CMS"
+        title="Homepage section builder"
+        description="Manage homepage order, visibility and section content from the Supabase CMS."
+      >
+        <span
+          className={`rounded-full px-3 py-2 text-[10px] font-bold ${
+            dirty ? "bg-amber-50 text-amber-700" : "bg-emerald-50 text-emerald-700"
+          }`}
+        >
+          {saving ? t("Saving…") : dirty ? t("Unsaved changes") : t("Synced to Supabase")}
+        </span>
+        <button
+          onClick={() => void saveChanges()}
+          disabled={!dirty || saving}
+          className="dashboard-button"
+        >
+          {saving ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}{" "}
+          {t("Save changes")}
+        </button>
+        <button
+          onClick={() => void publishAll()}
+          disabled={!sections.length || saving}
+          className="dashboard-button dashboard-button-primary"
+        >
+          {saving ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />}{" "}
+          {t("Publish all")}
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            const featured = sections.find((item) => item.sectionId === "featured_products");
+            if (!featured) {
+              toast.error(lang === "ar" ? "قسم المنتجات المميزة غير موجود." : "Featured products section is missing.");
+              return;
+            }
+            setDealsOpen(true);
+          }}
+          className="dashboard-button"
+        >
+          <Zap className="size-4" /> {lang === "ar" ? "إدارة العروض" : "Deals manager"}
+        </button>
+        <button
+          onClick={() => setShowAdd(true)}
+          className="dashboard-button"
+        >
+          <Plus className="size-4" /> {t("Add section")}
+        </button>
+      </PageHeader>
 
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#dfe2ff] bg-[#f5f6ff] px-4 py-3">
         <div className="flex items-center gap-2 text-[11px] font-semibold text-[#5962b8]">

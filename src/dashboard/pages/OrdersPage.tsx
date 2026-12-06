@@ -1,6 +1,6 @@
 import { StatusBadge, StatCard, OrdersSkeleton } from "@/dashboard/components/orders/OrderListPresentation";
 import { money, formatDate } from "@/dashboard/lib/orderWorkspace";
-import { PageTitle } from "@/dashboard/components/layout/PageTitle";
+import { PageHeader } from "@/dashboard/components/layout/PageTitle";
 import DashboardListViews from "@/dashboard/components/layout/DashboardListViews";
 import { useDashboardQueryState } from "@/dashboard/hooks/useDashboardQueryState";
 import { useLanguage } from "@/dashboard/i18n";
@@ -227,30 +227,26 @@ export default function OrdersPage() {
 
   return (
     <div className="pb-4 sm:pb-8">
-      <div className="mb-5 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-        <div className="min-w-0">
-          <PageTitle
-            eyebrow="Commerce / Orders"
-            title="Orders"
-            description="Operational order queue from Supabase with server-side filtering and pagination."
-            badge={
-              <span className="rounded-full border border-border bg-card px-3 py-1 text-xs font-semibold text-muted-foreground">
-                {stats?.all ?? 0} {t("total")}
-              </span>
-            }
-          />
-        </div>
-
+      <PageHeader
+        eyebrow="Commerce / Orders"
+        title="Orders"
+        description="Operational order queue from Supabase with server-side filtering and pagination."
+        badge={
+          <span className="rounded-full border border-border bg-card px-3 py-1 text-xs font-semibold text-muted-foreground">
+            {stats?.all ?? 0} {t("total")}
+          </span>
+        }
+      >
         <button
           type="button"
           onClick={() => void load(true)}
           disabled={loading || refreshing}
-          className="dashboard-button flex min-h-11 w-full items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold disabled:opacity-60 sm:w-auto"
+          className="dashboard-button"
         >
           <RefreshCw className={`size-3.5 ${refreshing ? "animate-spin" : ""}`} />
           {refreshing ? t("Refreshing…") : t("Refresh")}
         </button>
-      </div>
+      </PageHeader>
 
       <DashboardListViews
         scope="orders"

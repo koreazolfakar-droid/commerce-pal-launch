@@ -4,7 +4,7 @@ import { useDashboardFormGuard } from "@/dashboard/hooks/useDashboardFormGuard";
 import { useDashboardModal } from "@/dashboard/hooks/useDashboardModal";
 import { useDashboardQueryState } from "@/dashboard/hooks/useDashboardQueryState";
 import ContentAiAssist from "@/dashboard/components/ai/ContentAiAssist";
-import { PageTitle } from "@/dashboard/components/layout/PageTitle";
+import { PageHeader } from "@/dashboard/components/layout/PageTitle";
 import { useLanguage } from "@/dashboard/i18n";
 import {
   ArrowDown,
@@ -170,31 +170,26 @@ export default function CollectionsPage() {
       {loadError && (
         <DashboardLoadError message={loadError} busy={loading} onRetry={() => void load()} />
       )}
-      <div className="mb-7 flex flex-col justify-between gap-4 md:flex-row md:items-end">
-        <div>
-          <PageTitle
-            eyebrow="Catalog / Collections"
-            title="Collections"
-            description={lang === "ar" ? "نظّم مجموعات المنتجات وترتيب ظهورها في المتجر." : "Organize product collections and their storefront order."}
-          />
-        </div>
-        <div className="flex gap-2">
-          <button
-            onClick={() => void load()}
-            disabled={loading || busy}
-            className="flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-[11px] font-bold text-slate-600"
-          >
-            <RefreshCw className={`size-3.5 ${loading ? "animate-spin" : ""}`} /> {t("Refresh")}
-          </button>
-          <button
-            onClick={() => setShowCreate(true)}
-            disabled={busy || loading}
-            className="flex h-10 items-center gap-2 rounded-xl bg-[#5968ea] px-4 text-[11px] font-bold text-white"
-          >
-            <FolderPlus className="size-4" /> {t("New collection")}
-          </button>
-        </div>
-      </div>
+      <PageHeader
+        eyebrow="Catalog / Collections"
+        title="Collections"
+        description={lang === "ar" ? "نظّم مجموعات المنتجات وترتيب ظهورها في المتجر." : "Organize product collections and their storefront order."}
+      >
+        <button
+          onClick={() => void load()}
+          disabled={loading || busy}
+          className="dashboard-button"
+        >
+          <RefreshCw className={`size-3.5 ${loading ? "animate-spin" : ""}`} /> {t("Refresh")}
+        </button>
+        <button
+          onClick={() => setShowCreate(true)}
+          disabled={busy || loading}
+          className="dashboard-button dashboard-button-primary"
+        >
+          <FolderPlus className="size-4" /> {t("New collection")}
+        </button>
+      </PageHeader>
 
       <div className="dashboard-summary-grid mb-4 grid gap-4 sm:grid-cols-4">
         {[

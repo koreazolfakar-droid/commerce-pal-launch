@@ -1,3 +1,4 @@
+import { PageHeader } from "@/dashboard/components/layout/PageTitle";
 import { useLanguage } from "@/dashboard/i18n";
 import { confirmDashboardDiscard } from "@/dashboard/lib/unsavedChanges";
 import { useDashboardUnsavedChanges } from "@/dashboard/hooks/useDashboardUnsavedChanges";
@@ -252,43 +253,33 @@ export default function SettingsPage() {
   return (
     <div aria-busy={busy}>
       {imageEditor.dialog}
-      <div className="mb-7 flex flex-col justify-between gap-4 md:flex-row md:items-end">
-        <div>
-          <div className="mb-2 flex items-center gap-2 text-[10px] font-bold uppercase tracking-[.18em] text-[#6a70e7]">
-            <span className="size-1.5 rounded-full bg-[#6a70e7]" />
-            {t("System / Live configuration")}
-          </div>
-          <h1 className="text-[30px] font-bold tracking-[-.05em] text-[#14203a]">
-            {t("Settings")}
-          </h1>
-          <p className="mt-1.5 max-w-2xl text-sm text-slate-500">
-            {t("Edit the public Space Call identity and contact details stored in Supabase.")}
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <button
-            onClick={() => void load(true)}
-            disabled={busy}
-            className="flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-[11px] font-bold text-slate-600 disabled:opacity-50"
-          >
-            <RefreshCw className="size-3.5" /> {t("Refresh")}
-          </button>
-          <button
-            onClick={() => window.open(SITE_URL, "_blank", "noopener,noreferrer")}
-            className="flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-[11px] font-bold text-slate-600"
-          >
-            <ExternalLink className="size-3.5" /> {t("View store")}
-          </button>
-          <button
-            onClick={() => void save()}
-            disabled={!settingsDirty || Boolean(pendingLogo) || busy}
-            className="flex h-10 items-center gap-2 rounded-xl bg-[#5968ea] px-4 text-[11px] font-bold text-white shadow-[0_8px_18px_rgba(89,104,234,.22)] disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            {saving ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}{" "}
-            {t("Save changes")}
-          </button>
-        </div>
-      </div>
+      <PageHeader
+        eyebrow="System / Live configuration"
+        title="Settings"
+        description="Edit the public Space Call identity and contact details stored in Supabase."
+      >
+        <button
+          onClick={() => void load(true)}
+          disabled={busy}
+          className="dashboard-button"
+        >
+          <RefreshCw className="size-3.5" /> {t("Refresh")}
+        </button>
+        <button
+          onClick={() => window.open(SITE_URL, "_blank", "noopener,noreferrer")}
+          className="dashboard-button"
+        >
+          <ExternalLink className="size-3.5" /> {t("View store")}
+        </button>
+        <button
+          onClick={() => void save()}
+          disabled={!settingsDirty || Boolean(pendingLogo) || busy}
+          className="dashboard-button dashboard-button-primary"
+        >
+          {saving ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}{" "}
+          {t("Save changes")}
+        </button>
+      </PageHeader>
 
       {loadError && (
         <div role="alert" className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200">

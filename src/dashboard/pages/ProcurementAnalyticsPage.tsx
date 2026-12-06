@@ -1,3 +1,4 @@
+import { PageHeader } from "@/dashboard/components/layout/PageTitle";
 import { useLanguage } from "@/dashboard/i18n";
 import DashboardResponsiveTable from "@/dashboard/components/DashboardResponsiveTable";
 import { AlertTriangle, BarChart3, Boxes, Loader2, RefreshCw, ShoppingCart, Truck } from "lucide-react";
@@ -91,34 +92,23 @@ export default function ProcurementAnalyticsPage() {
 
   return (
     <div aria-busy={loading}>
-      <div className="mb-6 flex flex-col justify-between gap-4 md:flex-row md:items-end">
-        <div>
-          <div className="text-[10px] font-bold uppercase tracking-[.18em] text-primary">
-            {t("Commerce / Procurement")}
-          </div>
-          <h1 className="mt-2 text-[30px] font-bold tracking-[-.05em] text-foreground">
-            {t("Procurement Analytics")}
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {t(
-              "Spend in USD at each PO’s saved exchange rate, delivery risk, supplier activity and reorder suggestions.",
-            )}
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={() => void load()} disabled={loading} className="dashboard-button">
-            <RefreshCw aria-hidden="true" className={`size-4 ${loading ? "animate-spin" : ""}`} />
-            {t("Refresh")}
-          </button>
-          <button
-            type="button"
-            onClick={() => navigate("/dashboard/purchase-orders/new")}
-            className="dashboard-button dashboard-button-primary"
-          >
-            {t("Create Purchase Order")}
-          </button>
-        </div>
-      </div>
+      <PageHeader
+        eyebrow="Commerce / Procurement"
+        title="Procurement Analytics"
+        description="Spend in USD at each PO’s saved exchange rate, delivery risk, supplier activity and reorder suggestions."
+      >
+        <button type="button" onClick={() => void load()} disabled={loading} className="dashboard-button">
+          <RefreshCw aria-hidden="true" className={`size-4 ${loading ? "animate-spin" : ""}`} />
+          {t("Refresh")}
+        </button>
+        <button
+          type="button"
+          onClick={() => navigate("/dashboard/purchase-orders/new")}
+          className="dashboard-button dashboard-button-primary"
+        >
+          {t("Create Purchase Order")}
+        </button>
+      </PageHeader>
 
       {error && (
         <div role="alert" className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200">

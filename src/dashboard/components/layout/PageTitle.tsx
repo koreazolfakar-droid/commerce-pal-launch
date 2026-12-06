@@ -1,18 +1,20 @@
 import type { ReactNode } from "react";
 import { useLanguage } from "@/dashboard/i18n";
 
+type PageTitleProps = {
+  eyebrow: string;
+  title: string;
+  description?: string;
+  badge?: ReactNode;
+};
+
 /** One consistent, theme-aware page heading across dashboard workspaces. */
 export function PageTitle({
   eyebrow,
   title,
   description,
   badge,
-}: {
-  eyebrow: string;
-  title: string;
-  description?: string;
-  badge?: ReactNode;
-}) {
+}: PageTitleProps) {
   const { t } = useLanguage();
   return (
     <div className="dashboard-page-heading min-w-0">
@@ -30,5 +32,15 @@ export function PageTitle({
         <p className="dashboard-page-description mt-2">{t(description)}</p>
       ) : null}
     </div>
+  );
+}
+
+/** Keep the actions in reading order when the heading and controls wrap. */
+export function PageHeader({ children, ...heading }: PageTitleProps & { children: ReactNode }) {
+  return (
+    <header className="dashboard-page-header">
+      <PageTitle {...heading} />
+      <div className="dashboard-page-actions">{children}</div>
+    </header>
   );
 }

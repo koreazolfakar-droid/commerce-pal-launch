@@ -1,3 +1,4 @@
+import { PageHeader } from "@/dashboard/components/layout/PageTitle";
 import { useLanguage } from "@/dashboard/i18n";
 import { ChevronLeft, ChevronRight, Loader2, RefreshCw, Search, ShoppingBag } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
@@ -90,26 +91,20 @@ export default function SalesPage() {
 
   return (
     <div aria-busy={loading}>
-      <div className="mb-7 flex flex-col justify-between gap-4 md:flex-row md:items-end">
-        <div>
-          <div className="mb-2 flex items-center gap-2 text-[10px] font-bold uppercase tracking-[.18em] text-[#6a70e7]">
-            <span className="size-1.5 rounded-full bg-[#6a70e7]" />
-            {t("Commerce / Completed orders")}
-          </div>
-          <h1 className="text-[30px] font-bold tracking-[-.05em] text-[#14203a]">{t("Sales")}</h1>
-          <p className="mt-1.5 max-w-2xl text-sm text-slate-500">
-            {t("Read-only sales ledger created when an order reaches DONE.")}
-          </p>
-        </div>
+      <PageHeader
+        eyebrow="Commerce / Completed orders"
+        title="Sales"
+        description="Read-only sales ledger created when an order reaches DONE."
+      >
         <button
           onClick={() => void load(true)}
           disabled={loading}
-          className="flex h-10 items-center gap-2 self-start rounded-xl border border-slate-200 bg-white px-4 text-[11px] font-bold text-slate-600 disabled:opacity-50 md:self-auto"
+          className="dashboard-button"
         >
           <RefreshCw className={`size-3.5 ${loading ? "animate-spin" : ""}`} />
           {t("Refresh")}
         </button>
-      </div>
+      </PageHeader>
 
       <div className="mb-4 grid gap-3 sm:grid-cols-2">
         <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-[0_8px_24px_rgba(33,47,82,.04)]">
