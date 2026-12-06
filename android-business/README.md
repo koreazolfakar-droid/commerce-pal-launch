@@ -1,0 +1,4 @@
+# Space Call Business — shared Messages app
+Separate Android package, verified Trusted Web Activity (TWA), full-screen /dashboard/business-chat. Reuses SupportMessagesPage and existing staff authentication, MFA and backend. No token handoff or copied database. Experimental native pairing remains disabled and non-exported.
+
+Release blockers: deploy and test shared Messages route on staging, including MFA, Auth0 login/logout (allowlist dedicated return URL), IME, message actions and profiles. Sign store.spacecallapp.business with an approved release key, add the verified SHA-256 certificate to assetlinks.json while preserving existing associations, and verify on a real Android device. Do not publish debug fingerprints. No background push notifications in this revision. Run Gradle :app:testDebugUnitTest :app:assembleDebug before release.

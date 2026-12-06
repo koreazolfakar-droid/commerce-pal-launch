@@ -1,0 +1,5 @@
+{
+  "enabled": false,
+  "protocol": 1,
+  "connectPath": "/dashboard/business-connect"
+}

@@ -1,3 +1,4 @@
+import { consumeBusinessDestination } from "@/dashboard/lib/businessNavigation";
 import {
   ArrowLeft,
   ArrowRight,
@@ -315,7 +316,7 @@ export default function LoginPage() {
       .then((status) => {
         if (cancelled || !status) return;
         if (status.ready) {
-          navigate("/dashboard");
+          navigate(consumeBusinessDestination());
           return;
         }
         setView("mfa");
@@ -415,7 +416,7 @@ export default function LoginPage() {
 
       if (mfaStatus.ready) {
         toast.success(copy.signedIn);
-        navigate("/dashboard");
+        navigate(consumeBusinessDestination());
       } else {
         setPassword("");
         // The server-validated MFA state is reused by the next screen.
@@ -514,7 +515,7 @@ export default function LoginPage() {
     }
 
     window.history.replaceState({}, "", "/dashboard/login");
-    navigate("/dashboard");
+    navigate(consumeBusinessDestination());
   }, [copy.verified, navigate, recoveryMode]);
 
   const handleMfaCancel = useCallback(() => {
