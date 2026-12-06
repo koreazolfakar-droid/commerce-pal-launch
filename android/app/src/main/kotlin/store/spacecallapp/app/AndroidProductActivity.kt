@@ -407,7 +407,7 @@ private fun ProductGallery(photos: List<String>, images: HomeRepository, ar: Boo
     var enlarged by rememberSaveable { mutableStateOf(false) }
     val frame = RoundedCornerShape(16.dp)
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Surface(Modifier.fillMaxWidth().aspectRatio(4f / 3f), shape = frame, color = imageStage,
+        Surface(Modifier.fillMaxWidth().heightIn(max = 240.dp).aspectRatio(4f / 3f), shape = frame, color = imageStage,
             border = BorderStroke(1.dp, colors.outlineVariant)) {
             Box {
                 HorizontalPager(pager, Modifier.matchParentSize(), userScrollEnabled = photos.size > 1) { index ->

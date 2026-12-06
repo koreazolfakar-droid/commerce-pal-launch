@@ -1020,7 +1020,7 @@ public final class NativeStoreActivity extends ComponentActivity {
 
         TextView name = label(product.displayTitle(arabic), dense ? 11 : 13, text, false);
         name.setMinLines(2);
-        name.setMaxLines(dense ? 2 : 3);
+        name.setMaxLines(3);
         name.setIncludeFontPadding(true);
         name.setPadding(0, dp(4), 0, 0);
         name.setEllipsize(android.text.TextUtils.TruncateAt.END);

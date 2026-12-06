@@ -133,7 +133,7 @@ private fun DirectoryScreen(type: Directory, catalog: NativeCatalog, repository:
         verticalArrangement = Arrangement.spacedBy(14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         item(span = { GridItemSpan(maxLineSpan) }) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(pageTitle, Modifier.semantics { heading() }, fontSize = if (type == Directory.Brands) 32.sp else 24.sp, fontWeight = FontWeight.Bold)
+                Text(pageTitle, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                 Text(description, fontSize = 14.sp, lineHeight = 24.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
@@ -162,7 +162,7 @@ private fun DirectoryCard(item: DirectoryItem, type: Directory, repository: Home
     val shape = RoundedCornerShape(if (compact) 8.dp else 24.dp)
     Surface(onClick = open, shape = shape, border = if (compact) null else BorderStroke(1.dp, colors.outline),
         color = if (compact) colors.background else colors.surface) {
-        Column(Modifier.padding(if (compact) 6.dp else 14.dp),
+        Column(Modifier.heightIn(min = 48.dp).padding(if (compact) 6.dp else 14.dp),
             horizontalAlignment = if (compact) Alignment.CenterHorizontally else Alignment.Start,
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (item.image.isNotBlank()) {
@@ -174,7 +174,7 @@ private fun DirectoryCard(item: DirectoryItem, type: Directory, repository: Home
                 }
             }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(item.title(ar), Modifier.weight(1f), fontSize = if (compact) 11.sp else 15.sp,
+                Text(item.title(ar), Modifier.weight(1f), fontSize = if (compact) 13.sp else 15.sp,
                     fontWeight = FontWeight.SemiBold, textAlign = if (compact) TextAlign.Center else TextAlign.Start,
                     maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (!compact) Icon(painterResource(R.drawable.ic_store_arrow), null, Modifier.size(17.dp), tint = colors.primary)
