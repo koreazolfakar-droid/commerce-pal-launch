@@ -218,6 +218,7 @@ const mediaPage = lazyPage(() => import("@/dashboard/pages/MediaLibraryPage"));
 const securityPage = lazyPage(() => import("@/dashboard/pages/SecurityPage"));
 const settingsPage = lazyPage(() => import("@/dashboard/pages/SettingsPage"));
 const productFeedbackPage = lazyPage(() => import("@/dashboard/pages/ProductFeedbackPage"));
+const registeredUsersPage = lazyPage(() => import("@/dashboard/pages/RegisteredUsersPage"));
 const workspacePage = lazyPage(() => import("@/dashboard/pages/WorkspacePage"));
 const supportMessagesPage = lazyPage(() => import("@/dashboard/pages/SupportMessagesPage"));
 const loginPage = lazyPage(() => import("@/dashboard/pages/LoginPage"));
@@ -710,11 +711,11 @@ const routes: DashboardRouteDefinition[] = [
   staticRoute({
     id: "users",
     path: "/dashboard/users",
-    page: workspacePage,
+    page: registeredUsersPage,
     meta: {
       eyebrow: "System / Access",
       title: "Users",
-      description: "Manage admin team members and access roles.",
+      description: "Browse registered accounts and manage team access.",
     },
     navigation: {
       section: "System",
