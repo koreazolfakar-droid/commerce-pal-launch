@@ -123,7 +123,7 @@
   },
   "packageManager": "pnpm@11.19.0",
   "overrides": {
-    "cross-spawn": "7.1.0",
+    "cross-spawn": "7.1.1",
     "picomatch": "file:./vendor/picomatch",
     "ws": "8.23.0",
     "@esbuild-kit/core-utils": {
