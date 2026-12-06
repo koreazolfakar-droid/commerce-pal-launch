@@ -24,18 +24,22 @@ internal object StorefrontLayout {
 @Composable
 internal fun StorefrontPrimaryAction(label: String, onClick: () -> Unit,
     modifier: Modifier = Modifier, enabled: Boolean = true, icon: Int? = null,
-    trailingIcon: Boolean = false, compact: Boolean = false) {
+    trailingIcon: Boolean = false, compact: Boolean = false, busy: Boolean = false) {
     Button(onClick = onClick, enabled = enabled, shape = MaterialTheme.shapes.medium,
         modifier = modifier.heightIn(min = StorefrontLayout.minTouch),
         contentPadding = PaddingValues(horizontal = if (compact) 10.dp else StorefrontLayout.gutter,
             vertical = StorefrontLayout.inlineGap)) {
-        if (icon != null && !trailingIcon) {
+        if (busy) {
+            CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp,
+                color = MaterialTheme.colorScheme.onPrimaryContainer)
+            Spacer(Modifier.width(StorefrontLayout.inlineGap))
+        } else if (icon != null && !trailingIcon) {
             Icon(painterResource(icon), null, Modifier.size(16.dp))
             Spacer(Modifier.width(StorefrontLayout.inlineGap))
         }
         Text(label, style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-        if (icon != null && trailingIcon) {
+        if (!busy && icon != null && trailingIcon) {
             Spacer(Modifier.width(StorefrontLayout.inlineGap))
             Icon(painterResource(icon), null, Modifier.size(16.dp))
         }

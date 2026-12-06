@@ -851,6 +851,13 @@ if [[ ${SPACE_CALL_QA_FILLED_CHECKOUT:-0} == 1 ]]; then
   grep -Eiq 'HONOR Watch 4' "$output/checkout-fill-cart-ui.xml"
   tap_owned_node "$output/checkout-fill-cart-ui.xml" 'Continue to checkout' 'المتابعة لإتمام الطلب'
   capture_native_destination AndroidCartActivity checkout-filled-top 'text="(Sign in to confirm order|سجّل الدخول لتأكيد الطلب)"'
+  # Focus only a local field; never tap checkout confirmation or sign-in in guest QA.
+  tap_owned_node "$output/checkout-filled-top-ui.xml" 'Full name *' 'الاسم الكامل *'
+  sleep 1
+  capture_native_destination AndroidCartActivity checkout-filled-ime 'content-desc="(Full name \*|الاسم الكامل \*)"'
+  python3 "$(dirname "${BASH_SOURCE[0]}")/check-filled-checkout.py" --ime "$package" \
+    "$output/checkout-filled-ime-ui.xml" "$output/checkout-filled-ime-insets.txt" "$output/checkout-filled-top-ui.xml"
+  adb shell input keyevent KEYCODE_BACK
   if [[ ${SPACE_CALL_QA_PERF_BASELINE:-0} == 1 ]]; then
     read_device shell dumpsys gfxinfo "$package" reset > "$output/performance/checkout-reset.txt"
   fi

@@ -30,6 +30,10 @@ class CheckoutCustomerTest {
     fun onlyServerValidDeliveryDetailsAreAccepted() {
         val valid = CheckoutCustomer("Sample Customer", "+961 70 100 001", "Saida", "Example address")
         assertTrue(valid.valid())
+        assertFalse(valid.copy(name = " ").valid())
+        assertFalse(valid.copy(phone = "").valid())
+        assertFalse(valid.copy(city = "").valid())
+        assertFalse(valid.copy(address = "").valid())
         assertFalse(valid.copy(phone = "+961 1").valid())
         assertFalse(valid.copy(phone = "١٢٣٤٥٦٧٨").valid())
         assertFalse(valid.copy(address = " x ").valid())
