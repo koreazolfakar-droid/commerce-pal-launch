@@ -18,6 +18,8 @@ export async function listRegisteredAccounts(search: string, page: number) {
     p_search: search.trim().slice(0, 100),
     p_offset: Math.max(0, Math.trunc(page)) * 25,
   });
-  if (error) throw new Error("Unable to load registered accounts.");
+  if (error || !data || !Array.isArray(data.accounts) || !Number.isSafeInteger(data.total) || data.total < 0) {
+    throw new Error("Unable to load registered accounts.");
+  }
   return data as { accounts: RegisteredAccount[]; total: number };
 }
