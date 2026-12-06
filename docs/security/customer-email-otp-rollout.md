@@ -1,0 +1,5 @@
+# Customer email OTP rollout
+Keep VITE_CUSTOMER_EMAIL_OTP unset until all prerequisites pass. This flag is UI-only, not a security boundary.
+Inspect existing Auth hooks and compose the provided SQL policy with them; never replace an existing hook blindly. Apply and activate in staging first. The initial strict allowlist intentionally excludes custom domains; review false positives before production. Existing users and other auth providers are unaffected by the hook; email changes need separate controls.
+Configure custom SMTP, email templates containing {{ .Token }} for six-digit OTP, five-minute expiry, server-side Auth CAPTCHA with Turnstile, and Auth rate limits. Verify existing phone and Google flows.
+Test direct Auth API signup with disposable email, supported iCloud email, mixed-case domains, suffix spoofing, invalid CAPTCHA, repeated sends, wrong and expired OTP. Verify real email delivery and existing account behavior before enabling the flag. Android native integration and fraud dashboard are separate follow-up work.
