@@ -103,6 +103,12 @@ try {
     await groups.first().click();
     assert.notEqual(await groups.first().getAttribute("aria-expanded"), expanded);
     await groups.first().click();
+    const messages = sidebar.getByRole("button", { name: "Messages", exact: true });
+    assert.equal(await messages.count(), 1, "drawer contains one inbox destination");
+    await messages.click();
+    await page.waitForURL(url => url.pathname === "/dashboard/messages");
+    await page.goto(origin + "/dashboard");
+    await page.getByRole("button", { name: "More", exact: true }).click();
     await sidebar.getByRole("button", { name: "Products", exact: true }).click();
     await page.waitForURL(url => url.pathname === "/dashboard/products");
     assert.equal(await sidebar.getAttribute("role"), null, "drawer should close");
