@@ -1025,8 +1025,9 @@ public final class NativeStoreActivity extends ComponentActivity {
         name.setPadding(0, dp(4), 0, 0);
         name.setEllipsize(android.text.TextUtils.TruncateAt.END);
         tile.addView(name, new LinearLayout.LayoutParams(-1, -2));
-        TextView summary = cardLine(product.variantSummary, dense ? 9 : 10, muted, false);
-        if (product.variantSummary.isBlank()) summary.setVisibility(View.INVISIBLE);
+        String optionSummary = "Default".equalsIgnoreCase(product.variantSummary.trim()) ? "" : product.variantSummary;
+        TextView summary = cardLine(optionSummary, dense ? 9 : 10, muted, false);
+        if (optionSummary.isBlank()) summary.setVisibility(View.INVISIBLE);
         tile.addView(summary, new LinearLayout.LayoutParams(-1, -2));
 
         String stockText = product.available ? l("In stock", "متوفر") : l("Out of stock", "نفد المخزون");
@@ -1048,7 +1049,7 @@ public final class NativeStoreActivity extends ComponentActivity {
         String description = (product.brand.isEmpty() ? "" : product.brand + ", ")
                 + product.displayTitle(arabic) + ", " + price(product) + ", " + stockText;
         if (discounted) description += ", " + l("Was ", "السعر السابق ") + formatPrice(product.compare, product.currency);
-        if (!product.variantSummary.isBlank()) description += ", " + product.variantSummary;
+        if (!optionSummary.isBlank()) description += ", " + optionSummary;
         if (BuildConfig.DEBUG && product.available) description += ", catalog-product:" + product.handle;
         tile.setContentDescription(description);
         tile.setOnClickListener(v -> {
