@@ -9,3 +9,7 @@ internal fun orderStageIndex(status: String): Int = when (status) {
     "delivered", "done" -> 4
     else -> -1
 }
+
+/** Use readable vertical details when five stages or two amounts would compete for space. */
+internal fun useStackedOrderLayout(contentWidthDp: Float, fontScale: Float): Boolean =
+    contentWidthDp < 360f || fontScale >= 1.25f

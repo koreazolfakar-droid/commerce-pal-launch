@@ -7,8 +7,6 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -28,6 +26,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
@@ -126,7 +125,7 @@ class AndroidOrdersActivity : ComponentActivity() {
                         onPauseOrDispose { }
                     }
                     StorefrontScreenChrome(ar, dark, links, StoreNavTab.Account, cartCount, showSearch = false) { insets ->
-                        CustomerOrdersScreen(ar, links::account, Modifier.padding(insets))
+                        CustomerOrdersScreen(ar, links::account, links::shop, Modifier.padding(insets))
                     }
                 }
             }
@@ -136,7 +135,7 @@ class AndroidOrdersActivity : ComponentActivity() {
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-private fun CustomerOrdersScreen(ar: Boolean, signIn: () -> Unit, modifier: Modifier = Modifier) {
+private fun CustomerOrdersScreen(ar: Boolean, signIn: () -> Unit, browse: () -> Unit, modifier: Modifier = Modifier) {
     fun l(en: String, arabic: String) = if (ar) arabic else en
     val session by AppCustomerSession.state.collectAsStateWithLifecycle()
     val account = session?.takeIf { it.accessToken() != null }
@@ -179,7 +178,7 @@ private fun CustomerOrdersScreen(ar: Boolean, signIn: () -> Unit, modifier: Modi
     BackHandler(selectedId != null) { selectedId = null }
     val colors = MaterialTheme.colorScheme
     LazyColumn(modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = if (account == null) 40.dp else 28.dp, bottom = 24.dp),
+        contentPadding = PaddingValues(start = StorefrontLayout.gutter, end = StorefrontLayout.gutter, top = if (account == null) 40.dp else 28.dp, bottom = StorefrontLayout.sectionGap),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         when {
             account == null -> item { OrdersSignIn(ar, signIn) }
@@ -226,13 +225,13 @@ private fun CustomerOrdersScreen(ar: Boolean, signIn: () -> Unit, modifier: Modi
                                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                                         OrderPhoto(line.image, images, 64)
                                         Column(Modifier.weight(1f)) {
-                                            Text(line.title, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                            Text(line.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
                                             if (line.variant.isNotBlank() && !line.variant.equals("Default Title", true))
                                                 Text(line.variant, color = colors.onSurfaceVariant, fontSize = 12.sp)
                                             Text("×${line.quantity}" + (line.unitPrice?.let { " · " + orderMoney(it, chosen.currency) } ?: ""),
-                                                color = colors.primary, fontSize = 12.sp)
+                                                color = colors.primary, style = MaterialTheme.typography.bodyMedium)
+                                            Text(orderMoney(line.amount, chosen.currency), fontWeight = FontWeight.SemiBold)
                                         }
-                                        Text(orderMoney(line.amount, chosen.currency), fontWeight = FontWeight.SemiBold)
                                     }
                                 }
                             }
@@ -266,10 +265,11 @@ private fun CustomerOrdersScreen(ar: Boolean, signIn: () -> Unit, modifier: Modi
                             }
                             TextButton(onClick = { refresh++ }, enabled = !refreshing) { Text(l("Refresh", "تحديث")) }
                         }
-                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(StorefrontLayout.inlineGap)) {
                             val labels = listOf(l("All", "الكل"), l("Active", "الحالية"), l("Delivered", "المسلّمة"), l("Cancelled", "الملغاة"))
                             OrdersFilter.entries.forEachIndexed { index, option ->
                                 FilterChip(selected = filter == option, onClick = { filter = option },
+                                    modifier = Modifier.heightIn(min = StorefrontLayout.minTouch),
                                     label = { Text(labels[index]) }, shape = CircleShape)
                             }
                         }
@@ -277,7 +277,9 @@ private fun CustomerOrdersScreen(ar: Boolean, signIn: () -> Unit, modifier: Modi
                     if (groups.all { it.second.isEmpty() }) item {
                         val empty = if (all.isEmpty()) l("You haven't placed any orders yet.", "ما عندك طلبات بعد.")
                             else l("No orders with this status", "لا توجد طلبات بهذه الحالة")
-                        StorefrontFeedback(R.drawable.ic_store_orders, empty)
+                        StorefrontFeedback(R.drawable.ic_store_orders, empty,
+                            actionLabel = if (all.isEmpty()) l("Browse products", "تصفّح المنتجات") else "",
+                            action = browse.takeIf { all.isEmpty() })
                     }
                     groups.filter { it.second.isNotEmpty() }.forEach { (label, group) ->
                         item {
@@ -347,10 +349,20 @@ private fun OrderInfo(icon: Int, label: String, title: String, detail: String) {
 
 @Composable
 private fun OrderPrice(label: String, value: BigDecimal, currency: String, strong: Boolean = false) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
         val color = if (strong) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
-        Text(label, color = color, fontWeight = if (strong) FontWeight.Bold else FontWeight.Normal)
-        Text(orderMoney(value, currency), color = color, fontWeight = if (strong) FontWeight.Bold else FontWeight.Normal)
+        val weight = if (strong) FontWeight.Bold else FontWeight.Normal
+        if (useStackedOrderLayout(maxWidth.value, LocalDensity.current.fontScale)) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(label, color = color, fontWeight = weight)
+                Text(orderMoney(value, currency), color = color, fontWeight = weight)
+            }
+        } else {
+            Row(horizontalArrangement = Arrangement.spacedBy(StorefrontLayout.inlineGap)) {
+                Text(label, Modifier.weight(1f), color = color, fontWeight = weight)
+                Text(orderMoney(value, currency), color = color, fontWeight = weight)
+            }
+        }
     }
 }
 
@@ -398,9 +410,9 @@ private fun OrderProgress(order: CustomerOrder, ar: Boolean, detailed: Boolean) 
     val current = orderStageIndex(order.status)
     if (order.status == "cancelled") {
         Surface(shape = RoundedCornerShape(12.dp), color = colors.error.copy(alpha = .10f)) {
-            Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+            Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(if (ar) "تم إلغاء الطلب" else "Order cancelled", color = colors.error, fontWeight = FontWeight.SemiBold)
-                order.history.firstOrNull { it.status == "cancelled" }?.let { Text(orderTime(it.date, ar), color = colors.error, fontSize = 11.sp) }
+                order.history.firstOrNull { it.status == "cancelled" }?.let { Text(orderTime(it.date, ar), color = colors.error, style = MaterialTheme.typography.bodyMedium) }
             }
         }
         return
@@ -411,7 +423,31 @@ private fun OrderProgress(order: CustomerOrder, ar: Boolean, detailed: Boolean) 
         else listOf("Received", "Preparing", "Ready", "On the way", "Delivered")
     val icons = listOf(R.drawable.ic_store_receipt, R.drawable.ic_header_category_package,
         R.drawable.ic_header_category_package, R.drawable.ic_store_bike, R.drawable.ic_store_bag)
-    Box(Modifier.fillMaxWidth()) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        if (detailed && useStackedOrderLayout(maxWidth.value, LocalDensity.current.fontScale)) {
+            Column(verticalArrangement = Arrangement.spacedBy(StorefrontLayout.inlineGap)) {
+                labels.forEachIndexed { i, label ->
+                    val complete = current > i || current == 4
+                    val active = current == i && !complete
+                    val state = when {
+                        complete -> if (ar) "مكتمل" else "Complete"
+                        active -> if (ar) "المرحلة الحالية" else "Current stage"
+                        else -> if (ar) "بانتظار التحديث" else "Pending"
+                    }
+                    val tone = if (complete) colors.tertiary else if (active) orderTone(order.status) else colors.onSurfaceVariant
+                    val time = orderStageTime(order, i, ar)
+                    Row(horizontalArrangement = Arrangement.spacedBy(StorefrontLayout.inlineGap)) {
+                        Icon(painterResource(icons[i]), null, Modifier.size(22.dp), tint = tone)
+                        Column(Modifier.weight(1f)) {
+                            Text(label, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+                            Text(listOfNotNull(state, time.takeIf(String::isNotBlank)).joinToString(" · "),
+                                style = MaterialTheme.typography.bodyMedium, color = tone)
+                        }
+                    }
+                }
+            }
+            return@BoxWithConstraints
+        }
         Canvas(Modifier.fillMaxWidth().height(dot)) {
             val start = size.width * .1f
             val end = size.width * .9f
@@ -442,14 +478,18 @@ private fun OrderProgress(order: CustomerOrder, ar: Boolean, detailed: Boolean) 
                         lineHeight = 12.sp, fontWeight = FontWeight.SemiBold,
                         color = if (complete || active) tone else colors.onSurfaceVariant)
                     if (detailed) {
-                        val time = order.history.firstOrNull { orderStageIndex(it.status) == i }?.date
-                            ?: when (i) { 0 -> order.date; 4 -> order.completed; else -> "" }
-                        Text(orderTime(time, ar).ifBlank { "—" }, fontSize = 9.sp, color = colors.onSurfaceVariant)
+                        Text(orderStageTime(order, i, ar).ifBlank { "—" }, fontSize = 11.sp, color = colors.onSurfaceVariant)
                     }
                 }
             }
         }
     }
+}
+
+private fun orderStageTime(order: CustomerOrder, stage: Int, ar: Boolean): String {
+    val date = order.history.firstOrNull { orderStageIndex(it.status) == stage }?.date
+        ?: when (stage) { 0 -> order.date; 4 -> order.completed; else -> "" }
+    return orderTime(date, ar)
 }
 
 private fun orderTime(value: String, ar: Boolean): String {
@@ -473,10 +513,8 @@ private fun OrdersSignIn(ar: Boolean, signIn: () -> Unit) {
             Text(title, fontSize = 20.sp, lineHeight = 28.sp, fontWeight = FontWeight.SemiBold,
                 letterSpacing = (-.5).sp, textAlign = TextAlign.Center)
             Text(if (ar) "اطّلع على طلباتك السابقة وحالتها وتفاصيلها." else "See your past orders, their status, and details.",
-                fontSize = 14.sp, lineHeight = 20.sp, color = colors.onSurfaceVariant, textAlign = TextAlign.Center)
-            Button(onClick = signIn, shape = RoundedCornerShape(12.dp)) {
-                Text(title, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-            }
+                style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant, textAlign = TextAlign.Center)
+            StorefrontPrimaryAction(title, signIn)
         }
     }
 }
