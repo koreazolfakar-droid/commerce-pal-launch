@@ -10,6 +10,12 @@ class OrderProgressRulesTest {
             assertEquals(status, index, orderStageIndex(status))
         }
     }
+    @Test fun trackingAndPricesStackWhenSpaceIsConstrained() {
+        assertEquals(false, useStackedOrderLayout(360f, 1f))
+        assertEquals(true, useStackedOrderLayout(359f, 1f))
+        assertEquals(true, useStackedOrderLayout(400f, 1.3f))
+        assertEquals(false, useStackedOrderLayout(400f, 1.24f))
+    }
     @Test fun cancelledAndUnknownNeverAppearDelivered() {
         assertEquals(-1, orderStageIndex("cancelled"))
         assertEquals(-1, orderStageIndex("unrecognized"))
