@@ -1,3 +1,4 @@
+import { PageHeader } from "@/dashboard/components/layout/PageTitle";
 import { useDashboardUnsavedChanges } from "@/dashboard/hooks/useDashboardUnsavedChanges";
 import { useDashboardQueryState } from "@/dashboard/hooks/useDashboardQueryState";
 import { useLanguage } from "@/dashboard/i18n";
@@ -669,82 +670,62 @@ export default function ReceivingPage({
   return (
     <fieldset disabled={saving || loading || refreshing} aria-busy={saving || loading || refreshing} className="min-w-0">
       {saving ? <p role="status" className="mb-3 text-sm text-muted-foreground">{lang === "ar" ? "جارٍ الحفظ… انتظر اكتمال العملية." : "Saving… Wait for the operation to complete."}</p> : null}
-      <div className="mb-7 flex flex-col justify-between gap-4 md:flex-row md:items-end">
-        <div>
-          <div className="mb-2 flex items-center gap-2 text-[10px] font-bold uppercase tracking-[.18em] text-[#6a70e7]">
-            <span className="size-1.5 rounded-full bg-[#6a70e7]" />
-            {t("Commerce / Operations")}
-          </div>
-          <h1 className="text-[30px] font-bold tracking-[-.05em] text-[#14203a]">
-            {purchaseOrderCreateMode
-              ? t("Create Purchase Order")
-              : purchaseOrdersMode
-                ? t("Purchase Orders")
-                : t("Receiving")}
-          </h1>
-          <p className="mt-1.5 max-w-3xl text-sm text-slate-500">
-            {purchaseOrderCreateMode
-              ? t(
-                  "Create a supplier purchase order with products, ordered quantities and unit costs.",
-                )
-              : purchaseOrdersMode
-                ? t(
-                    "Create, submit, filter and track supplier purchase orders before stock intake.",
-                  )
-                : t(
-                    "Receive supplier invoices against issued POs. Stock changes only after explicit approval.",
-                  )}
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {!purchaseOrderCreateMode ? (
-            <button
-              onClick={() => void load(true)}
-              disabled={refreshing}
-              className="flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 text-[11px] font-bold text-slate-600 disabled:opacity-50"
-            >
-              <RefreshCw className={`size-3.5 ${refreshing ? "animate-spin" : ""}`} />
-              {t("Refresh")}
-            </button>
-          ) : null}
+      <PageHeader
+        eyebrow="Commerce / Operations"
+        title={purchaseOrderCreateMode ? "Create Purchase Order" : purchaseOrdersMode ? "Purchase Orders" : "Receiving"}
+        description={purchaseOrderCreateMode
+          ? "Create a supplier purchase order with products, ordered quantities and unit costs."
+          : purchaseOrdersMode
+            ? "Create, submit, filter and track supplier purchase orders before stock intake."
+            : "Receive supplier invoices against issued POs. Stock changes only after explicit approval."}
+      >
+        {!purchaseOrderCreateMode ? (
+          <button
+            onClick={() => void load(true)}
+            disabled={refreshing}
+            className="dashboard-button"
+          >
+            <RefreshCw className={`size-3.5 ${refreshing ? "animate-spin" : ""}`} />
+            {t("Refresh")}
+          </button>
+        ) : null}
 
-          {purchaseOrderCreateMode ? (
+        {purchaseOrderCreateMode ? (
+          <button
+            onClick={() => navigate("/dashboard/purchase-orders")}
+            className="dashboard-button"
+          >
+            {t("Back to Purchase Orders")}
+          </button>
+        ) : purchaseOrdersMode ? (
+          <>
             <button
-              onClick={() => navigate("/dashboard/purchase-orders")}
-              className="flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-[11px] font-bold text-slate-700"
+              onClick={() => openPanel("supplier")}
+              className="dashboard-button"
             >
-              {t("Back to Purchase Orders")}
+              <Truck className="size-3.5" />
+              {t("Supplier")}
             </button>
-          ) : purchaseOrdersMode ? (
-            <>
-              <button
-                onClick={() => openPanel("supplier")}
-                className="flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 text-[11px] font-bold text-slate-700"
-              >
-                <Truck className="size-3.5" />
-                {t("Supplier")}
-              </button>
-              <button
-                onClick={() => navigate("/dashboard/purchase-orders/new")}
-                disabled={loading || refreshing || saving || !suppliers.length}
-                className="flex h-10 items-center gap-2 rounded-xl bg-[#14203a] px-3.5 text-[11px] font-bold text-white disabled:opacity-40"
-              >
-                <ClipboardList className="size-3.5" />
-                {t("New PO")}
-              </button>
-            </>
-          ) : (
             <button
-              onClick={() => openPanel("receive")}
-              disabled={!openPurchaseOrders.length}
-              className="flex h-10 items-center gap-2 rounded-xl bg-[#5968ea] px-3.5 text-[11px] font-bold text-white disabled:opacity-40"
+              onClick={() => navigate("/dashboard/purchase-orders/new")}
+              disabled={loading || refreshing || saving || !suppliers.length}
+              className="dashboard-button dashboard-button-primary"
             >
-              <PackageCheck className="size-3.5" />
-              {t("Receive PO")}
+              <ClipboardList className="size-3.5" />
+              {t("New PO")}
             </button>
-          )}
-        </div>
-      </div>
+          </>
+        ) : (
+          <button
+            onClick={() => openPanel("receive")}
+            disabled={!openPurchaseOrders.length}
+            className="dashboard-button dashboard-button-primary"
+          >
+            <PackageCheck className="size-3.5" />
+            {t("Receive PO")}
+          </button>
+        )}
+      </PageHeader>
 
       {!purchaseOrderCreateMode ? (
         <div className="dashboard-summary-grid mb-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">

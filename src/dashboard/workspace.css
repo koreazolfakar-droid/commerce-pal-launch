@@ -294,6 +294,9 @@
   font-weight: 700;
   color: var(--dashboard-accent);
 }
+.dashboard-theme-scope .dashboard-page-heading:dir(rtl) :is(.dashboard-page-eyebrow, .dashboard-page-title) {
+  letter-spacing: normal;
+}
 .dashboard-theme-scope .dashboard-page-description {
   font-size: 0.875rem;
   line-height: 1.7;
@@ -870,6 +873,40 @@
 .dashboard-theme-scope .dashboard-header .dashboard-compact-control {
   border-radius: var(--dashboard-control-radius);
 }
+.dashboard-theme-scope .dashboard-page-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem 1.5rem;
+  margin-block-end: clamp(1.25rem, 2vw, 1.75rem);
+}
+
+.dashboard-theme-scope .dashboard-page-header > .dashboard-page-heading {
+  flex: 1 1 22rem;
+}
+
+.dashboard-theme-scope .dashboard-page-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  max-inline-size: 100%;
+}
+
+.dashboard-theme-scope .dashboard-page-actions .dashboard-button {
+  max-inline-size: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+
+.dashboard-theme-scope .dashboard-page-actions .dashboard-button svg {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+}
+
 .dashboard-theme-scope .dashboard-page-heading {
   max-width: 72ch;
 }
@@ -1057,6 +1094,12 @@
 @media (max-width: 767px) {
   .dashboard-theme-scope .dashboard-page-title {
     font-size: 1.625rem;
+  }
+  .dashboard-theme-scope .dashboard-page-actions {
+    flex-basis: 100%;
+  }
+  .dashboard-theme-scope .dashboard-page-actions .dashboard-button {
+    flex: 1 1 auto;
   }
   .dashboard-theme-scope .dashboard-page-header,
   .dashboard-theme-scope .dashboard-editor-header {

@@ -1,3 +1,4 @@
+import { PageHeader } from "@/dashboard/components/layout/PageTitle";
 import DashboardLoadError from "@/dashboard/components/DashboardLoadError";
 import { useDashboardFormGuard } from "@/dashboard/hooks/useDashboardFormGuard";
 import { useDashboardModal } from "@/dashboard/hooks/useDashboardModal";
@@ -263,56 +264,47 @@ export default function MediaLibraryPage() {
         <DashboardLoadError message={loadError} busy={loading} onRetry={() => void load()} />
       )}
       {imageEditor.dialog}
-      <div className="mb-7 flex flex-col justify-between gap-4 md:flex-row md:items-end">
-        <div>
-          <div className="mb-2 text-[10px] font-bold uppercase tracking-[.18em] text-indigo-500">
-            {lang === "ar" ? "الإدارة / الصور" : "Management / Media"}
-          </div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">
-            {t("Media library")}
-          </h1>
-          <p className="mt-1.5 max-w-2xl text-sm text-muted-foreground">
-            {lang === "ar"
-              ? "ارفع صور المتجر، عدّل وصفها البديل وانسخ روابطها لاستخدامها في المحتوى."
-              : "Upload store images, edit their alt text and copy links for your content."}
-          </p>
-        </div>
-        <div className="flex gap-2">
-          <button
-            type="button"
-            onClick={() => void load()}
-            disabled={loading || busy}
-            className="flex h-10 items-center gap-2 rounded-xl border border-border bg-card px-4 text-[11px] font-bold text-foreground disabled:opacity-50"
-          >
-            <RefreshCw className={`size-3.5 ${loading ? "animate-spin" : ""}`} /> {t("Refresh")}
-          </button>
-          <input
-            ref={fileRef}
-            type="file"
-            accept="image/jpeg,image/png,image/webp,image/avif"
-            className="hidden"
-            onChange={(event) => {
-              const file = event.target.files?.[0] ?? null;
-              event.currentTarget.value = "";
-              if (!file) return;
-              void prepareFile(file);
-            }}
-          />
-          <button
-            type="button"
-            onClick={() => fileRef.current?.click()}
-            disabled={interactionsDisabled || Boolean(pendingFile)}
-            className="flex h-10 items-center gap-2 rounded-xl bg-[#5968ea] px-4 text-[11px] font-bold text-white disabled:opacity-50"
-          >
-            {uploading || preparingFile ? (
-              <Loader2 className="size-4 animate-spin" />
-            ) : (
-              <UploadCloud className="size-4" />
-            )}{" "}
-            {t("Upload image")}
-          </button>
-        </div>
-      </div>
+      <PageHeader
+        eyebrow={lang === "ar" ? "الإدارة / الصور" : "Management / Media"}
+        title="Media library"
+        description={lang === "ar"
+          ? "ارفع صور المتجر، عدّل وصفها البديل وانسخ روابطها لاستخدامها في المحتوى."
+          : "Upload store images, edit their alt text and copy links for your content."}
+      >
+        <button
+          type="button"
+          onClick={() => void load()}
+          disabled={loading || busy}
+          className="dashboard-button"
+        >
+          <RefreshCw className={`size-3.5 ${loading ? "animate-spin" : ""}`} /> {t("Refresh")}
+        </button>
+        <input
+          ref={fileRef}
+          type="file"
+          accept="image/jpeg,image/png,image/webp,image/avif"
+          className="hidden"
+          onChange={(event) => {
+            const file = event.target.files?.[0] ?? null;
+            event.currentTarget.value = "";
+            if (!file) return;
+            void prepareFile(file);
+          }}
+        />
+        <button
+          type="button"
+          onClick={() => fileRef.current?.click()}
+          disabled={interactionsDisabled || Boolean(pendingFile)}
+          className="dashboard-button dashboard-button-primary"
+        >
+          {uploading || preparingFile ? (
+            <Loader2 className="size-4 animate-spin" />
+          ) : (
+            <UploadCloud className="size-4" />
+          )}{" "}
+          {t("Upload image")}
+        </button>
+      </PageHeader>
 
       {!loading ? <GlobalLegacyImageOptimizer enabled={canDelete} /> : null}
 

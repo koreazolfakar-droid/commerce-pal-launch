@@ -1,3 +1,4 @@
+import { PageHeader } from "@/dashboard/components/layout/PageTitle";
 import { useLanguage } from "@/dashboard/i18n";
 import {
   AlertTriangle,
@@ -314,27 +315,18 @@ export default function SecurityPage() {
 
   return (
     <div>
-      <div className="mb-7 flex flex-col justify-between gap-4 md:flex-row md:items-end">
-        <div>
-          <div className="mb-2 text-[10px] font-bold uppercase tracking-[.18em] text-[#6a70e7]">
-            {t("System / Security")}
-          </div>
-          <h1 className="text-[30px] font-bold tracking-[-.05em] text-[#14203a]">
-            {t("Security Center")}
-          </h1>
-          <p className="mt-1.5 text-sm text-slate-500">
-            {t(
-              "MFA, passkeys, bot protection, session controls and security activity in one place.",
-            )}
-          </p>
-        </div>
+      <PageHeader
+        eyebrow="System / Security"
+        title="Security Center"
+        description="MFA, passkeys, bot protection, session controls and security activity in one place."
+      >
         <button
           onClick={() => void load()}
-          className="flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-[11px] font-bold text-slate-600"
+          className="dashboard-button"
         >
           <RefreshCw className="size-3.5" /> {t("Refresh")}
         </button>
-      </div>
+      </PageHeader>
 
       <div className="mb-4 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         <div className="rounded-2xl border border-emerald-100 bg-white p-5">

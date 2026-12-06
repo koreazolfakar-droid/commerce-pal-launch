@@ -1,3 +1,4 @@
+import { PageHeader } from "@/dashboard/components/layout/PageTitle";
 import { useLanguage } from "@/dashboard/i18n";
 import { useDashboardUnsavedChanges } from "@/dashboard/hooks/useDashboardUnsavedChanges";
 import { HeroVisualEditor } from "@/dashboard/components/HeroVisualEditor";
@@ -769,43 +770,32 @@ export default function HeroBannersPage() {
         </div>
       ) : null}
       <fieldset disabled={loading || saving || uploading !== null || Boolean(loadError)} aria-busy={loading || saving || uploading !== null} className="m-0 min-w-0 border-0 p-0">
-      <div className="mb-4 flex flex-col justify-between gap-3 sm:mb-7 sm:gap-4 xl:flex-row xl:items-end">
-        <div>
-          <div className="mb-2 text-[10px] font-bold uppercase tracking-[.18em] text-[#6a70e7]">
-            {t("Store content / CMS")}
-          </div>
-          <h1 className="text-[24px] font-bold tracking-[-.04em] text-[#14203a] sm:text-[30px] sm:tracking-[-.05em]">
-            {t("Hero banners")}
-          </h1>
-          <p className="mt-1 text-[11px] leading-5 text-slate-500 sm:mt-1.5 sm:text-sm">
-            {t(
-              "Control the storefront hero, scheduling, links, responsive images and bilingual content from Supabase.",
-            )}
-          </p>
-        </div>
-        <div className="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap">
-          <button
-            onClick={() => window.open("/", "_blank", "noopener,noreferrer")}
-            className="flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-[11px] font-bold text-slate-600"
-          >
-            <ExternalLink className="size-3.5" /> {t("View storefront")}
-          </button>
-          <button
-            onClick={() => void refresh()}
-            disabled={busy}
-            className="flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-[11px] font-bold text-slate-600 disabled:opacity-50"
-          >
-            <RefreshCw className={`size-3.5 ${loading ? "animate-spin" : ""}`} /> {t("Refresh")}
-          </button>
-          <button
-            onClick={newSlide}
-            disabled={busy}
-            className="flex h-10 items-center gap-2 rounded-xl bg-[#14203a] px-4 text-[11px] font-bold text-white disabled:opacity-50"
-          >
-            <Plus className="size-4" /> {t("New slide")}
-          </button>
-        </div>
-      </div>
+      <PageHeader
+        eyebrow="Store content / CMS"
+        title="Hero banners"
+        description="Control the storefront hero, scheduling, links, responsive images and bilingual content from Supabase."
+      >
+        <button
+          onClick={() => window.open("/", "_blank", "noopener,noreferrer")}
+          className="dashboard-button"
+        >
+          <ExternalLink className="size-3.5" /> {t("View storefront")}
+        </button>
+        <button
+          onClick={() => void refresh()}
+          disabled={busy}
+          className="dashboard-button"
+        >
+          <RefreshCw className={`size-3.5 ${loading ? "animate-spin" : ""}`} /> {t("Refresh")}
+        </button>
+        <button
+          onClick={newSlide}
+          disabled={busy}
+          className="dashboard-button dashboard-button-primary"
+        >
+          <Plus className="size-4" /> {t("New slide")}
+        </button>
+      </PageHeader>
 
       <div className="mb-4 flex gap-2 overflow-x-auto pb-1 sm:grid sm:grid-cols-2 sm:gap-3 sm:overflow-visible sm:pb-0 lg:grid-cols-4">
         {[

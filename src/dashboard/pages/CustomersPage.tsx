@@ -1,6 +1,6 @@
 import DashboardListViews from "@/dashboard/components/layout/DashboardListViews";
 import { useDashboardQueryState } from "@/dashboard/hooks/useDashboardQueryState";
-import { PageTitle } from "@/dashboard/components/layout/PageTitle";
+import { PageHeader } from "@/dashboard/components/layout/PageTitle";
 import { useLanguage } from "@/dashboard/i18n";
 import DashboardResponsiveTable from "@/dashboard/components/DashboardResponsiveTable";
 import { useDashboardModal } from "@/dashboard/hooks/useDashboardModal";
@@ -204,31 +204,26 @@ export default function CustomersPage() {
 
   return (
     <div>
-      <div className="dashboard-page-header mb-7 flex flex-col justify-between gap-4 md:flex-row md:items-end">
-        <div>
-          <PageTitle
-            eyebrow="Commerce / Customers"
-            title="Customers"
-            description="Commerce CRM backed by real Supabase customer and order data."
-          />
-        </div>
-        <div className="flex gap-2">
-          <button
-            onClick={() => void load(true)}
-            disabled={pending}
-            className="dashboard-button flex min-h-11 items-center gap-2 rounded-lg px-4 text-sm font-semibold"
-          >
-            <RefreshCw className={`size-3.5 ${refreshing ? "animate-spin" : ""}`} />
-            {t("Refresh")}
-          </button>
-          <button
-            onClick={() => setShowCreate(true)}
-            className="dashboard-button dashboard-button-primary flex min-h-11 items-center gap-2 rounded-lg px-4 text-sm font-semibold"
-          >
-            <Plus className="size-4" /> {t("Add customer")}
-          </button>
-        </div>
-      </div>
+      <PageHeader
+        eyebrow="Commerce / Customers"
+        title="Customers"
+        description="Commerce CRM backed by real Supabase customer and order data."
+      >
+        <button
+          onClick={() => void load(true)}
+          disabled={pending}
+          className="dashboard-button"
+        >
+          <RefreshCw className={`size-3.5 ${refreshing ? "animate-spin" : ""}`} />
+          {t("Refresh")}
+        </button>
+        <button
+          onClick={() => setShowCreate(true)}
+          className="dashboard-button dashboard-button-primary"
+        >
+          <Plus className="size-4" /> {t("Add customer")}
+        </button>
+      </PageHeader>
 
       <DashboardListViews
         scope="customers"

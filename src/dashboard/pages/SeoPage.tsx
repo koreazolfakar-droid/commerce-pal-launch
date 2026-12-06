@@ -1,3 +1,4 @@
+import { PageHeader } from "@/dashboard/components/layout/PageTitle";
 import DashboardLoadError from "@/dashboard/components/DashboardLoadError";
 import { useDashboardFormGuard } from "@/dashboard/hooks/useDashboardFormGuard";
 import { useDashboardModal } from "@/dashboard/hooks/useDashboardModal";
@@ -191,35 +192,26 @@ export default function SeoPage() {
       {loadError && (
         <DashboardLoadError message={loadError} busy={loading} onRetry={() => void load()} />
       )}
-      <div className="mb-7 flex flex-col justify-between gap-4 md:flex-row md:items-end">
-        <div>
-          <div className="mb-2 text-[10px] font-bold uppercase tracking-[.18em] text-indigo-500">
-            {t("Marketing / Live CMS")}
-          </div>
-          <h1 className="text-[30px] font-bold tracking-[-.05em] text-[#14203a]">{t("SEO")}</h1>
-          <p className="mt-1.5 max-w-2xl text-sm text-slate-500">
-            {t(
-              "Manage bilingual metadata, canonical URLs, robots and JSON-LD stored in cms_seo_pages.",
-            )}
-          </p>
-        </div>
-        <div className="flex gap-2">
-          <button
-            onClick={() => void load()}
-            disabled={loading || saving}
-            className="flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-[11px] font-bold text-slate-600"
-          >
-            <RefreshCw className="size-3.5" /> {t("Refresh")}
-          </button>
-          <button
-            onClick={openCreate}
-            disabled={loading || saving || Boolean(loadError)}
-            className="flex h-10 items-center gap-2 rounded-xl bg-[#5968ea] px-4 text-[11px] font-bold text-white"
-          >
-            <Plus className="size-4" /> {t("Add SEO page")}
-          </button>
-        </div>
-      </div>
+      <PageHeader
+        eyebrow="Marketing / Live CMS"
+        title="SEO"
+        description="Manage bilingual metadata, canonical URLs, robots and JSON-LD stored in cms_seo_pages."
+      >
+        <button
+          onClick={() => void load()}
+          disabled={loading || saving}
+          className="dashboard-button"
+        >
+          <RefreshCw className="size-3.5" /> {t("Refresh")}
+        </button>
+        <button
+          onClick={openCreate}
+          disabled={loading || saving || Boolean(loadError)}
+          className="dashboard-button dashboard-button-primary"
+        >
+          <Plus className="size-4" /> {t("Add SEO page")}
+        </button>
+      </PageHeader>
 
       <div className="mb-4 rounded-2xl border border-[#dfe2ff] bg-[#f5f6ff] p-4 text-[11px] leading-5 text-[#5962b8]">
         <strong>{t("Live now:")}</strong>{" "}
