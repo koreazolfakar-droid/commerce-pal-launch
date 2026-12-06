@@ -26,7 +26,7 @@ case "$*" in
       */product/*) echo AndroidProductActivity > "$STATE/activity"; echo "Add to cart" > "$STATE/label" ;;
       */cart*) echo AndroidCartActivity > "$STATE/activity"; echo "Your bag is empty" > "$STATE/label" ;;
       */checkout*) echo AndroidCartActivity > "$STATE/activity"; echo "There is nothing to check out" > "$STATE/label" ;;
-      */my-orders*) echo AndroidOrdersActivity > "$STATE/activity" ;;
+      */my-orders*) echo AndroidOrdersActivity > "$STATE/activity"; echo "Sign in to view your orders" > "$STATE/label" ;;
       */wishlist*) echo AndroidWishlistActivity > "$STATE/activity"; echo "Your wishlist is empty" > "$STATE/label" ;;
       */brands*) echo StoreDirectoryActivity > "$STATE/activity"; touch "$STATE/brands-launched" ;;
       */categories*|*/collections*) echo StoreDirectoryActivity > "$STATE/activity" ;;

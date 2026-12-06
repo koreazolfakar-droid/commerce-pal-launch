@@ -900,7 +900,7 @@ if [[ ${SPACE_CALL_QA_FILLED_CHECKOUT:-0} == 1 ]]; then
     capture_native_destination AndroidCartActivity checkout-filled-normal-font 'text="(Total to pay|المبلغ المطلوب)"'
   fi
 fi
-capture /my-orders AndroidOrdersActivity orders
+capture /my-orders AndroidOrdersActivity orders "Sign in to view your orders|سجّل الدخول لعرض طلباتك"
 capture /wishlist AndroidWishlistActivity wishlist 'Your wishlist is empty|قائمتك المفضلة فارغة'
 grep -Eq 'content-desc="(Customer support chat|محادثة دعم العملاء)"' "$output/wishlist-ui.xml" || {
   echo "Native wishlist is missing the Support shortcut." >&2; exit 1;
