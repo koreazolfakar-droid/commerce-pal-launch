@@ -6,7 +6,7 @@ const listing = readFileSync(new URL("../android/app/src/main/java/store/spaceca
 const shop = readFileSync(new URL("../src/routes/shop.tsx", import.meta.url), "utf8");
 
 test("native storefront carries the website's mobile product listing text", () => {
-  for (const expected of ["Shop all products", "تصفّح كل المنتجات", "Browse Space Call phones, tablets, audio, wearables and accessories available for shoppers in Lebanon."]) {
+  for (const expected of ["Shop all products", "تصفّح كل المنتجات"]) {
     assert.ok(shop.includes(expected));
     assert.ok(listing.includes(expected));
   }

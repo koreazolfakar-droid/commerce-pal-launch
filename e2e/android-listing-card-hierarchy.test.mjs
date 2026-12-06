@@ -20,7 +20,7 @@ test("Shop and Search match the website listing information order without discar
 test("listing stays borderless while preserving square images, stock, wishlist and native navigation", () => {
   assert.match(listing, /boolean listing = SHOP.equals\(screen\) \|\| SEARCH.equals\(screen\);\s*if \(!listing\)/);
   assert.match(listing, /SEARCH.equals\(screen\) \? -1 : 130/);
-  assert.match(listing, /dp\(6\), dp\(6\)[\s\S]+availability.addView\(cardLine\(stockText/);
+  assert.match(listing, /dp\(6\), dp\(6\)[\s\S]+TextView stock = label\(stockText[\s\S]+availability\.addView\(stock, new LinearLayout\.LayoutParams\(0, -2, 1f\)\)/);
   assert.match(listing, /save.setOnClickListener[\s\S]+tile.setOnClickListener[\s\S]+AndroidProductActivity.class/);
 });
 

@@ -71,6 +71,7 @@ public final class NativeStoreActivity extends ComponentActivity {
     private String catalogLink = "";
     private String cmsCategory = "", cmsCategoryName = "", cmsBrand = "", cmsCollection = "";
     private LinearLayout root, body, results;
+    private Button shopFilterButton;
     private ComposeView shopChips;
     private EditText search;
     private final Set<String> shopCategoryIds = new LinkedHashSet<>();
@@ -258,13 +259,21 @@ public final class NativeStoreActivity extends ComponentActivity {
 
     private boolean clearCatalogFilters() {
         boolean reload = clearCmsCategory();
-        if (shopCategoryIds.isEmpty() && shopBrandIds.isEmpty() && shopCollectionIds.isEmpty() && !shopFacets.active()) return reload;
+        if (!hasShopFilters()) return reload;
+        clearShopFilters();
+        resetFeed();
+        return true;
+    }
+
+    private boolean hasShopFilters() {
+        return !shopCategoryIds.isEmpty() || !shopBrandIds.isEmpty() || !shopCollectionIds.isEmpty() || shopFacets.active();
+    }
+
+    private void clearShopFilters() {
         shopCategoryIds.clear();
         shopBrandIds.clear();
         shopCollectionIds.clear();
         shopFacets = ShopFacets.NONE;
-        resetFeed();
-        return true;
     }
 
     private void resetFeed() {
@@ -287,6 +296,7 @@ public final class NativeStoreActivity extends ComponentActivity {
         wishlistButtons.clear();
         search = null;
         results = null;
+        shopFilterButton = null;
         shopChips = null;
         shopCategoryRail = null;
         shopCategoryScroller = null;
@@ -310,14 +320,9 @@ public final class NativeStoreActivity extends ComponentActivity {
                         ? (allProducts ? l("Shop all products", "تصفّح كل المنتجات") : l("Shop", "المتجر"))
                         : cmsCategoryName, 24, text, true);
                 if (android.os.Build.VERSION.SDK_INT >= 28) heading.setAccessibilityHeading(true);
+                heading.setPadding(0, 0, 0, dp(10));
                 body.addView(heading);
                 if (allProducts) {
-                    TextView subtitle = label(l(
-                            "Browse Space Call phones, tablets, audio, wearables and accessories available for shoppers in Lebanon.",
-                            "تصفّح الهواتف والأجهزة اللوحية والسماعات والساعات والإكسسوارات المتوفّرة في Space Call في لبنان."),
-                            16, muted, false);
-                    subtitle.setPadding(0, dp(4), 0, dp(12));
-                    body.addView(subtitle);
                     shopCategoryRail = column();
                     body.addView(shopCategoryRail);
                     showShopCategories();
@@ -374,15 +379,10 @@ public final class NativeStoreActivity extends ComponentActivity {
 
     private void addShopSort() {
         LinearLayout controls = row();
-        controls.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+        controls.setBaselineAligned(false);
+        controls.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
         controls.setPadding(0, 0, 0, dp(8));
-        // Sort needs the whole row when the user enlarges text or the layout is narrow.
-        android.content.res.Configuration cfg = getResources().getConfiguration();
-        boolean roomySort = cfg.fontScale >= 1.25f || cfg.screenWidthDp < 360;
-        String filterLabel = l("Filters", "الفلاتر");
-        int filterCount = shopFacets.count() + shopCategoryIds.size() + shopBrandIds.size() + shopCollectionIds.size();
-        Button filter = button(filterLabel + (filterCount > 0 ? " (" + filterCount + ")" : ""),
-                false, () -> {
+        shopFilterButton = button(l("Filters", "الفلاتر"), false, () -> {
                     boolean showBrands = cmsBrand.isEmpty();
                     String brandStatus = !showBrands || shopBrands != null ? ""
                             : l(shopBrandError ? "Brands unavailable. Reopen filters to retry." : "Loading brands. Reopen filters to view.",
@@ -410,18 +410,19 @@ public final class NativeStoreActivity extends ComponentActivity {
                         reloadShopSelection();
                     });
                 });
-        filter.setMinHeight(dp(48));
-        filter.setTextSize(14);
+        shopFilterButton.setTypeface(catalogueFont, Typeface.BOLD);
+        shopFilterButton.setTextSize(14);
+        shopFilterButton.setMinimumWidth(0);
+        shopFilterButton.setMinWidth(0);
         LinearLayout.LayoutParams filterSize = new LinearLayout.LayoutParams(-2, -2);
         filterSize.setMarginEnd(dp(8));
-        controls.addView(filter, filterSize);
+        controls.addView(shopFilterButton, filterSize);
         Button sort = button(sortTitle(sortMode) + "  ▾", false, () -> {});
         sort.setContentDescription(l("Sort: ", "ترتيب: ") + sortTitle(sortMode));
-        sort.setSingleLine(!roomySort);
-        if (roomySort) sort.setMaxLines(2);
-        sort.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        sort.setMinHeight(dp(48));
+        sort.setTypeface(catalogueFont, Typeface.BOLD);
         sort.setTextSize(14);
+        sort.setMinimumWidth(0);
+        sort.setMinWidth(0);
         sort.setOnClickListener(anchor -> ShopSortControl.show(anchor, sortMode, this::sortTitle, chosen -> {
             if (chosen == sortMode) return;
             sortMode = chosen;
@@ -430,31 +431,26 @@ public final class NativeStoreActivity extends ComponentActivity {
             sort.setContentDescription(l("Sort: ", "ترتيب: ") + sortTitle(sortMode));
             fetchPage();
         }));
-        if (!roomySort) controls.addView(sort, new LinearLayout.LayoutParams(0, -2, 1f));
-        LinearLayout chooser = row();
-        chooser.setGravity(Gravity.CENTER_VERTICAL);
-        chooser.setBackground(shape(surface, border, 26));
-        threeColumnButton = columnButton(ShopColumnMode.Dense, R.drawable.ic_shop_three_columns,
-                l("3-column view", "عرض 3 أعمدة"));
-        twoColumnButton = columnButton(ShopColumnMode.Grid, R.drawable.ic_shop_two_columns,
-                l("2-column view", "عرض عمودين"));
-        chooser.addView(threeColumnButton, new LinearLayout.LayoutParams(dp(48), dp(48)));
-        chooser.addView(twoColumnButton, new LinearLayout.LayoutParams(dp(48), dp(48)));
-        LinearLayout.LayoutParams chooserSize = new LinearLayout.LayoutParams(-2, -2);
-        chooserSize.setMarginStart(dp(7));
-        controls.addView(chooser, chooserSize);
-        updateShopColumnControls();
-        body.addView(controls);
-        if (roomySort) {
-            LinearLayout.LayoutParams sortRow = new LinearLayout.LayoutParams(-1, -2);
-            sortRow.bottomMargin = dp(8);
-            body.addView(sort, sortRow);
+        controls.addView(sort, new LinearLayout.LayoutParams(0, -2, 1f));
+        if (canShowDenseGrid()) {
+            LinearLayout chooser = row();
+            chooser.setGravity(Gravity.CENTER_VERTICAL);
+            chooser.setBackground(shape(surface, border, 26));
+            threeColumnButton = columnButton(ShopColumnMode.Dense, R.drawable.ic_shop_three_columns,
+                    l("3-column view", "عرض 3 أعمدة"));
+            twoColumnButton = columnButton(ShopColumnMode.Grid, R.drawable.ic_shop_two_columns,
+                    l("2-column view", "عرض عمودين"));
+            chooser.addView(threeColumnButton, new LinearLayout.LayoutParams(dp(48), dp(48)));
+            chooser.addView(twoColumnButton, new LinearLayout.LayoutParams(dp(48), dp(48)));
+            LinearLayout.LayoutParams chooserSize = new LinearLayout.LayoutParams(-2, -2);
+            chooserSize.setMarginStart(dp(8));
+            controls.addView(chooser, chooserSize);
+            updateShopColumnControls();
         }
+        body.addView(controls);
     }
 
     private void addShopChips() {
-        if (shopCategoryIds.isEmpty() && shopBrandIds.isEmpty() &&
-                shopCollectionIds.isEmpty() && !shopFacets.active()) return;
         shopChips = new ComposeView(this);
         body.addView(shopChips, new LinearLayout.LayoutParams(-1, -2));
         showShopChips();
@@ -504,7 +500,10 @@ public final class NativeStoreActivity extends ComponentActivity {
                 reloadShopSelection();
             }));
         }
-        ActiveShopChips.render(shopChips, arabic, dark, chips);
+        String filterLabel = l("Filters", "الفلاتر");
+        shopFilterButton.setText(chips.isEmpty() ? filterLabel : filterLabel + " (" + chips.size() + ")");
+        shopChips.setVisibility(chips.isEmpty() ? View.GONE : View.VISIBLE);
+        if (!chips.isEmpty()) ActiveShopChips.render(shopChips, arabic, dark, chips);
     }
 
     private void reloadShopSelection() {
@@ -537,10 +536,8 @@ public final class NativeStoreActivity extends ComponentActivity {
     }
 
     private void updateShopColumnControls() {
-        boolean dense = canShowDenseGrid();
-        threeColumnButton.setVisibility(dense ? View.VISIBLE : View.GONE);
-        updateShopColumnButton(twoColumnButton, !dense || shopColumns == ShopColumnMode.Grid);
-        updateShopColumnButton(threeColumnButton, dense && shopColumns == ShopColumnMode.Dense);
+        updateShopColumnButton(twoColumnButton, shopColumns == ShopColumnMode.Grid);
+        updateShopColumnButton(threeColumnButton, shopColumns == ShopColumnMode.Dense);
     }
 
     private void updateShopColumnButton(ImageButton button, boolean active) {
@@ -665,6 +662,7 @@ public final class NativeStoreActivity extends ComponentActivity {
         }
         resetFeed();
         showShopCategories();
+        showShopChips();
         fetchPage();
     }
 
@@ -789,14 +787,20 @@ public final class NativeStoreActivity extends ComponentActivity {
         for (NativeProduct item : products.values()) {
             if ((category.isEmpty() || item.type.equals(category)) && item.matches(query)) found.add(item);
         }
-        if (found.isEmpty()) {
-            if (loading || failed) addLoadState();
-            else catalogueFeedback(l("No products found", "ما لَقينا منتجات"), null);
-        } else {
-            cards(results, found.subList(0, Math.min(visible, found.size())));
+        if (!found.isEmpty()) cards(results, found.subList(0, Math.min(visible, found.size())));
+        if (loading || failed) {
+            addLoadState();
+        } else if (found.isEmpty() && !hasMore) {
+            if (SHOP.equals(screen) && hasShopFilters()) {
+                catalogueFeedback(l("No products match your filters", "ما في منتجات بتطابق هالفلاتر"),
+                        l("Clear filters", "امسح الفلاتر"), () -> {
+                            clearShopFilters();
+                            reloadShopSelection();
+                        });
+            } else {
+                catalogueFeedback(l("No products found", "ما لَقينا منتجات"), null, null);
+            }
         }
-        if (loading && !found.isEmpty()) addLoadState();
-        if (failed && !found.isEmpty()) addLoadState();
         if (!loading && !failed && (found.size() > visible || hasMore)) {
             results.addView(button(l("Show more", "عرض المزيد"), false, () -> {
                 visible += VISIBLE_PAGE;
@@ -806,7 +810,7 @@ public final class NativeStoreActivity extends ComponentActivity {
         }
     }
 
-    private void catalogueFeedback(String message, Runnable retry) {
+    private void catalogueFeedback(String message, String actionLabel, Runnable action) {
         LinearLayout panel = column();
         panel.setGravity(Gravity.CENTER_HORIZONTAL);
         panel.setBackground(shape(surface, border, 16));
@@ -824,12 +828,13 @@ public final class NativeStoreActivity extends ComponentActivity {
         status.setPadding(0, dp(8), 0, dp(4));
         status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         panel.addView(status);
-        if (retry != null) panel.addView(button(l("Try again", "جرّب من جديد"), false, retry));
+        if (action != null) panel.addView(button(actionLabel, false, action));
     }
 
     private void addLoadState() {
         if (failed) {
-            catalogueFeedback(l("Could not load the catalogue.", "ما قدرنا نحمّل المنتجات."), this::fetchPage);
+            catalogueFeedback(l("Could not load the catalogue.", "ما قدرنا نحمّل المنتجات."),
+                    l("Try again", "جرّب من جديد"), this::fetchPage);
         } else if (loading || products.isEmpty() && hasMore) {
             LinearLayout pending = row();
             pending.setGravity(Gravity.CENTER);
@@ -971,7 +976,7 @@ public final class NativeStoreActivity extends ComponentActivity {
         }
         ImageView artwork = image(product.photos.isEmpty() ? "" : product.photos.get(0),
                 SHOP.equals(screen) || SEARCH.equals(screen) ? -1 : 130, ImageView.ScaleType.FIT_CENTER);
-        if ((SHOP.equals(screen) || SEARCH.equals(screen)) && NativeProduct.safeHandle(product.handle)) {
+        if (listing && NativeProduct.safeHandle(product.handle)) {
             FrameLayout stage = new FrameLayout(this);
             stage.addView(artwork, new FrameLayout.LayoutParams(-1, artwork.getLayoutParams().height));
             ImageButton save = new ImageButton(this);
@@ -997,7 +1002,7 @@ public final class NativeStoreActivity extends ComponentActivity {
         tile.addView(brand);
 
         LinearLayout prices = column();
-        TextView currentPrice = cardLine(price(product), dense ? 13 : 14,
+        TextView currentPrice = cardLine(price(product), dense ? 13 : 15,
                 product.price == null ? muted : text, true);
         currentPrice.setTextDirection(View.TEXT_DIRECTION_LTR);
         prices.addView(currentPrice, new LinearLayout.LayoutParams(-1, -2));
@@ -1011,7 +1016,7 @@ public final class NativeStoreActivity extends ComponentActivity {
         }
         tile.addView(prices, new LinearLayout.LayoutParams(-1, -2));
 
-        TextView name = label(product.displayTitle(arabic), dense ? 11 : 12, text, false);
+        TextView name = label(product.displayTitle(arabic), dense ? 11 : 13, text, false);
         name.setMinLines(2);
         name.setMaxLines(dense ? 2 : 3);
         name.setIncludeFontPadding(true);
@@ -1033,7 +1038,8 @@ public final class NativeStoreActivity extends ComponentActivity {
         LinearLayout.LayoutParams dotParams = new LinearLayout.LayoutParams(dp(6), dp(6));
         dotParams.setMarginEnd(dp(5));
         availability.addView(dot, dotParams);
-        availability.addView(cardLine(stockText, dense ? 10 : 11, statusColor, false));
+        TextView stock = label(stockText, dense ? 10 : 11, statusColor, false);
+        availability.addView(stock, new LinearLayout.LayoutParams(0, -2, 1f));
         availability.setPadding(0, dp(5), 0, 0);
         tile.addView(availability, new LinearLayout.LayoutParams(-1, -2));
         tile.setFocusable(true);

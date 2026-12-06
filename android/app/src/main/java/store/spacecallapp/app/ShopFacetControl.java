@@ -3,6 +3,7 @@ package store.spacecallapp.app;
 import android.app.Dialog;
 import android.content.Context;
 import android.content.res.ColorStateList;
+import android.content.res.Configuration;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.ColorDrawable;
@@ -101,6 +102,17 @@ final class ShopFacetControl {
         fields.setPadding(dp(themed, 24), dp(themed, 12), dp(themed, 24), dp(themed, 20));
         scroller.addView(fields, new ScrollView.LayoutParams(MATCH_PARENT, WRAP_CONTENT));
         panel.addView(scroller, new LinearLayout.LayoutParams(MATCH_PARENT, 0, 1));
+        fields.addView(label(themed, font, ar ? "التوفّر" : "Availability", 12, muted));
+        CheckBox inStock = option(themed, font, ar ? "متوفر فقط" : "In stock only", foreground, primary);
+        CheckBox onSale = option(themed, font, ar ? "عليه عرض" : "On sale", foreground, primary);
+        inStock.setChecked(current.inStockOnly);
+        onSale.setChecked(current.onSaleOnly);
+        fields.addView(inStock);
+        fields.addView(onSale);
+        inStock.setOnCheckedChangeListener((view, checked) -> { if (checked) onSale.setChecked(false); });
+        onSale.setOnCheckedChangeListener((view, checked) -> { if (checked) inStock.setChecked(false); });
+        line(themed, fields, border);
+
         Set<String> chosenCategories = new LinkedHashSet<>(currentCategories);
         if (!categories.isEmpty()) {
             fields.addView(label(themed, font, ar ? "كل التصنيفات" : "All categories", 12, muted));
@@ -110,8 +122,9 @@ final class ShopFacetControl {
                 CheckBox choice = option(themed, font, category.title(ar), foreground, primary);
                 choice.setChecked(chosenCategories.contains(category.id()));
                 choice.setOnCheckedChangeListener((v, checked) -> {
-                    if (checked) chosenCategories.add(category.id());
-                    else chosenCategories.remove(category.id());
+                    if (!checked) chosenCategories.remove(category.id());
+                    else if (chosenCategories.size() < ShopCategoryFacets.MAX_SELECTED) chosenCategories.add(category.id());
+                    else choice.setChecked(false);
                 });
                 row.addView(choice, new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1));
                 TextView count = label(themed, font, Integer.toString(category.count), 12, muted);
@@ -182,27 +195,22 @@ final class ShopFacetControl {
             fields.addView(label(themed, font, collectionStatus, 12, muted));
         }
 
-        fields.addView(label(themed, font, ar ? "التوفّر" : "Availability", 12, muted));
-        CheckBox inStock = option(themed, font, ar ? "متوفر فقط" : "In stock only", foreground, primary);
-        CheckBox onSale = option(themed, font, ar ? "عليه عرض" : "On sale", foreground, primary);
-        inStock.setChecked(current.inStockOnly);
-        onSale.setChecked(current.onSaleOnly);
-        fields.addView(inStock);
-        fields.addView(onSale);
-        inStock.setOnCheckedChangeListener((view, checked) -> { if (checked) onSale.setChecked(false); });
-        onSale.setOnCheckedChangeListener((view, checked) -> { if (checked) inStock.setChecked(false); });
-        line(themed, fields, border);
-
         fields.addView(label(themed, font, ar ? "السعر (USD)" : "Price (USD)", 12, muted));
         LinearLayout range = new LinearLayout(themed);
-        range.setGravity(Gravity.CENTER_VERTICAL);
-        EditText low = field(themed, font, ar ? "الحد الأدنى" : "Minimum", current.minText(), foreground, muted, border);
-        EditText high = field(themed, font, ar ? "الحد الأقصى" : "Maximum", current.maxText(), foreground, muted, border);
-        range.addView(low, new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1));
-        TextView dash = label(themed, font, "–", 14, muted);
-        dash.setPadding(dp(themed, 8), 0, dp(themed, 8), 0);
-        range.addView(dash);
-        range.addView(high, new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1));
+        Configuration config = themed.getResources().getConfiguration();
+        boolean stackPrices = config.screenWidthDp < 360 || config.fontScale >= 1.25f;
+        if (stackPrices) range.setOrientation(LinearLayout.VERTICAL);
+        String minimumLabel = ar ? "الحد الأدنى" : "Minimum";
+        String maximumLabel = ar ? "الحد الأقصى" : "Maximum";
+        EditText low = field(themed, font, current.minText(), foreground, border);
+        EditText high = field(themed, font, current.maxText(), foreground, border);
+        LinearLayout.LayoutParams lowSize = new LinearLayout.LayoutParams(
+                stackPrices ? MATCH_PARENT : 0, WRAP_CONTENT, stackPrices ? 0 : 1);
+        if (stackPrices) lowSize.bottomMargin = dp(themed, 8);
+        else lowSize.setMarginEnd(dp(themed, 8));
+        range.addView(priceField(themed, font, minimumLabel, low, foreground), lowSize);
+        range.addView(priceField(themed, font, maximumLabel, high, foreground),
+                new LinearLayout.LayoutParams(stackPrices ? MATCH_PARENT : 0, WRAP_CONTENT, stackPrices ? 0 : 1));
         fields.addView(range);
         TextView priceError = label(themed, font, ar ? "أدخل نطاق أسعار صالح. الحد الأدنى لا يمكن أن يتجاوز الحد الأقصى."
                 : "Enter a valid range. The minimum cannot exceed the maximum.", 12, error);
@@ -216,7 +224,9 @@ final class ShopFacetControl {
         footer.setPadding(dp(themed, 14), 0, dp(themed, 14), dp(themed, 10));
         Button clear = action(themed, font, ar ? "مسح الكل" : "Clear all", primary, Color.TRANSPARENT);
         Button confirm = action(themed, font, ar ? "تطبيق" : "Apply filters", onPrimary, primary);
-        footer.addView(clear, new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1));
+        LinearLayout.LayoutParams clearSize = new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1);
+        clearSize.setMarginEnd(dp(themed, 8));
+        footer.addView(clear, clearSize);
         footer.addView(confirm, new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1));
         panel.addView(footer);
         clear.setOnClickListener(v -> {
@@ -279,7 +289,7 @@ final class ShopFacetControl {
         view.setTextColor(text);
         view.setTextSize(14);
         view.setTypeface(font);
-        view.setMinimumHeight(dp(context, 44));
+        view.setMinimumHeight(dp(context, 48));
         view.setButtonTintList(ColorStateList.valueOf(primary));
         return view;
     }
@@ -299,19 +309,26 @@ final class ShopFacetControl {
     private static GradientDrawable shape(Context context, int fill, Integer stroke) {
         GradientDrawable shape = new GradientDrawable();
         shape.setColor(fill);
-        shape.setCornerRadius(dp(context, 8));
+        shape.setCornerRadius(dp(context, 12));
         if (stroke != null) shape.setStroke(dp(context, 1), stroke);
         return shape;
     }
 
-    private static EditText field(Context context, Typeface font, String label, String value,
-                                  int text, int hint, int border) {
+    private static LinearLayout priceField(Context context, Typeface font, String title, EditText input, int color) {
+        LinearLayout field = column(context);
+        TextView caption = label(context, font, title, 13, color);
+        caption.setLabelFor(input.getId());
+        caption.setPadding(0, dp(context, 4), 0, dp(context, 4));
+        field.addView(caption);
+        field.addView(input, new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT));
+        return field;
+    }
+
+    private static EditText field(Context context, Typeface font, String value, int text, int border) {
         EditText input = new EditText(context);
         input.setTypeface(font);
-        input.setHint(label);
-        input.setContentDescription(label);
+        input.setId(View.generateViewId());
         input.setTextColor(text);
-        input.setHintTextColor(hint);
         input.setTextSize(14);
         input.setMinHeight(dp(context, 48));
         input.setPadding(dp(context, 9), 0, dp(context, 9), 0);
