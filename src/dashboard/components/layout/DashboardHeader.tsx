@@ -63,7 +63,7 @@ export default function Header({ onMenu }: { onMenu: () => void }) {
   };
   return (
     <header className="dashboard-header dashboard-commandbar sticky top-0 z-30 flex min-h-[68px] items-center justify-between gap-3 border-b border-border/80 bg-background/95 px-3 py-2 backdrop-blur-md sm:h-[74px] sm:px-6 sm:py-0 lg:px-8">
-      <div className="flex min-w-0 flex-1 items-center gap-3">
+      <div className="flex min-w-0 flex-1 items-center gap-1 sm:gap-3">
         <button
           type="button"
           onClick={onMenu}
@@ -91,7 +91,7 @@ export default function Header({ onMenu }: { onMenu: () => void }) {
         <button
           type="button"
           onClick={toggleTheme}
-          className="dashboard-icon-button dashboard-toolbar-button grid size-10 place-items-center rounded-lg border border-transparent text-muted-foreground transition hover:border-border hover:bg-card hover:text-foreground active:scale-95"
+          className="dashboard-icon-button dashboard-theme-toggle grid size-10 place-items-center rounded-lg border border-transparent text-muted-foreground transition hover:border-border hover:bg-card hover:text-foreground active:scale-95"
           aria-label={theme === "dark" ? t("Switch to light mode") : t("Switch to dark mode")}
           aria-pressed={theme === "dark"}
           title={theme === "dark" ? t("Switch to light mode") : t("Switch to dark mode")}

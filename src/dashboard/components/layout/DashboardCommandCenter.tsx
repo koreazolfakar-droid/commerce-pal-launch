@@ -179,7 +179,8 @@ export default function DashboardCommandCenter() {
       >
         <Search className="size-4 shrink-0" />
         <span className="min-w-0 flex-1 truncate text-start text-xs sm:text-sm">
-          {t("Search sections, products, orders…")}
+          <span className="sm:hidden">{lang === "ar" ? "بحث" : "Search"}</span>
+          <span className="hidden sm:inline">{t("Search sections, products, orders…")}</span>
         </span>
         <kbd className="hidden items-center gap-1 rounded-md border border-border px-1.5 py-0.5 text-[10px] sm:flex">
           <Command className="size-3" />K
