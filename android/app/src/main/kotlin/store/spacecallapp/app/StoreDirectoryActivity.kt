@@ -116,14 +116,14 @@ private fun DirectoryScreen(type: Directory, catalog: NativeCatalog, repository:
     }
     val pageTitle = when (type) {
         Directory.Categories -> l("All Categories", "كل التصنيفات")
-        Directory.Brands -> l("All Brands", "كل البراندات")
+        Directory.Brands -> l("All Brands", "كل العلامات التجارية")
         Directory.Collections -> l("All collections", "كل المجموعات")
     }
     val description = when (type) {
         Directory.Categories -> l("Choose a category and jump straight to the products you need.",
             "اختر الفئة للوصول إلى المنتجات بسرعة.")
         Directory.Brands -> l("Browse every brand available at Space Call and jump directly to its products.",
-            "تصفح جميع البراندات المتوفرة في Space Call وانتقل مباشرة إلى منتجات كل علامة.")
+            "تصفح جميع العلامات التجارية المتوفرة في Space Call وانتقل مباشرة إلى منتجات كل علامة.")
         Directory.Collections -> l("Every active collection published in the Space Call store.",
             "جميع المجموعات النشطة المنشورة في متجر Space Call.")
     }
@@ -165,13 +165,12 @@ private fun DirectoryCard(item: DirectoryItem, type: Directory, repository: Home
         Column(Modifier.padding(if (compact) 6.dp else 14.dp),
             horizontalAlignment = if (compact) Alignment.CenterHorizontally else Alignment.Start,
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            val imageArea = if (compact) Modifier.size(74.dp) else Modifier.fillMaxWidth().height(100.dp)
-            Surface(imageArea, shape = RoundedCornerShape(if (compact) 8.dp else 19.dp),
-                border = BorderStroke(1.dp, colors.outline),
-                color = if (type == Directory.Brands) Color.White else colors.surface) {
-                if (item.image.isNotBlank()) ShopPhoto(item.image, repository, Modifier.fillMaxSize().padding(8.dp))
-                else if (type == Directory.Brands) Box(contentAlignment = Alignment.Center) {
-                    Text(item.title, color = Color(0xff101010), fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, maxLines = 2)
+            if (item.image.isNotBlank()) {
+                val imageArea = if (compact) Modifier.size(74.dp) else Modifier.fillMaxWidth().height(100.dp)
+                Surface(imageArea, shape = RoundedCornerShape(if (compact) 8.dp else 19.dp),
+                    border = BorderStroke(1.dp, colors.outline),
+                    color = if (type == Directory.Brands) Color.White else colors.surface) {
+                    ShopPhoto(item.image, repository, Modifier.fillMaxSize().padding(8.dp))
                 }
             }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

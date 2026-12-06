@@ -236,6 +236,26 @@ internal fun CheckoutScreen(
                 style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
             Spacer(Modifier.height(16.dp))
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (account == null) {
+                    CheckoutSection {
+                        Text(l("Sign in to confirm your order", "سجّل الدخول لتأكيد طلبك"),
+                            style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text(l("You can review delivery details before signing in.",
+                            "يمكنك مراجعة بيانات التوصيل قبل تسجيل الدخول."),
+                            style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+                        OutlinedButton(onClick = signIn, enabled = !sending) {
+                            Text(l("Sign in", "تسجيل الدخول"))
+                        }
+                    }
+                }
+                if (summary != null) {
+                    CheckoutSection {
+                        CheckoutSectionTitle(l("Order summary", "ملخّص الطلب"), R.drawable.ic_store_bag)
+                        CheckoutTotalRow(l("Items subtotal", "مجموع المنتجات"), productMoney(summary.subtotal, summary.currency, ar))
+                        CheckoutTotalRow(l("Delivery fee", "رسوم التوصيل"), productMoney(summary.delivery, summary.currency, ar))
+                        CheckoutTotalRow(l("Order total", "الإجمالي"), productMoney(summary.total, summary.currency, ar), true)
+                    }
+                }
                 CheckoutSection {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp),
                         itemVerticalAlignment = Alignment.CenterVertically) {
@@ -303,8 +323,12 @@ internal fun CheckoutScreen(
                             l("Pay in cash when you receive your order.", "ادفع نقدًا عند استلام طلبك."),
                             payment == CheckoutPayment.Cash, !formLocked) { payment = CheckoutPayment.Cash }
                         CheckoutPaymentOption("Whish Money",
-                            l("Transfer the order total to the store account.", "حوّل قيمة الطلب إلى حساب المتجر."),
-                            payment == CheckoutPayment.Whish, !formLocked) { payment = CheckoutPayment.Whish }
+                            if (BuildConfig.WHISH_ACCOUNT.isBlank())
+                                l("Currently unavailable", "غير متاح حاليًا")
+                            else l("Transfer the order total to the store account.", "حوّل قيمة الطلب إلى حساب المتجر."),
+                            payment == CheckoutPayment.Whish, !formLocked && BuildConfig.WHISH_ACCOUNT.isNotBlank()) {
+                            payment = CheckoutPayment.Whish
+                        }
                     }
                     if (payment == CheckoutPayment.Whish) {
                         if (BuildConfig.WHISH_ACCOUNT.isBlank()) {
@@ -320,18 +344,16 @@ internal fun CheckoutScreen(
                         l("Preferred colour, delivery time, or any request", "لون مفضل، وقت التوصيل، أو أي ملاحظة"),
                         notes, 300, enabled = !formLocked, update = { notes = it }, multiline = true)
                 }
-                CheckoutSection {
-                    CheckoutSectionTitle(l("Order summary", "ملخّص الطلب"), R.drawable.ic_store_bag)
-                    if (summary != null) {
-                        CheckoutTotalRow(l("Items subtotal", "مجموع المنتجات"), productMoney(summary.subtotal, summary.currency, ar))
-                        CheckoutTotalRow(l("Delivery fee", "رسوم التوصيل"), productMoney(summary.delivery, summary.currency, ar))
-                        CheckoutTotalRow(l("Order total", "الإجمالي"), productMoney(summary.total, summary.currency, ar), true)
-                    } else if (setting == DeliverySetting.Loading) {
-                        StorefrontLoading(l("Checking delivery fee…", "جارٍ التحقق من رسوم التوصيل…"))
-                    } else {
-                        Text(l("The total could not be verified. Check your bag and try again.",
-                            "تعذّر التحقق من الإجمالي. راجع السلة وحاول من جديد."), color = colors.error)
-                        TextButton(onClick = { recheck() }) { Text(l("Try again", "إعادة المحاولة")) }
+                if (summary == null) {
+                    CheckoutSection {
+                        CheckoutSectionTitle(l("Order summary", "ملخّص الطلب"), R.drawable.ic_store_bag)
+                        if (setting == DeliverySetting.Loading) {
+                            StorefrontLoading(l("Checking delivery fee…", "جارٍ التحقق من رسوم التوصيل…"))
+                        } else {
+                            Text(l("The total could not be verified. Check your bag and try again.",
+                                "تعذّر التحقق من الإجمالي. راجع السلة وحاول من جديد."), color = colors.error)
+                            TextButton(onClick = { recheck() }) { Text(l("Try again", "إعادة المحاولة")) }
+                        }
                     }
                 }
             }

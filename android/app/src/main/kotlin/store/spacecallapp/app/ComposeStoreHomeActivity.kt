@@ -553,7 +553,7 @@ internal fun StoreProductCardCopy(product: NativeProduct, ar: Boolean, onSelect:
 private fun HomeQuickPreview(product: NativeProduct, repository: HomeRepository, ar: Boolean, dark: Boolean,
     dismiss: () -> Unit, open: () -> Unit, add: () -> Unit) {
     AlertDialog(onDismissRequest = dismiss,
-        title = { Text(product.displayTitle(ar), maxLines = 3, overflow = TextOverflow.Ellipsis) },
+        title = { Text(product.displayTitle(ar), maxLines = 5, overflow = TextOverflow.Ellipsis) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 ShopPhoto(product.photos.firstOrNull(), repository, Modifier.fillMaxWidth().height(156.dp),
