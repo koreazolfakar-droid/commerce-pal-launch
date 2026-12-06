@@ -8,7 +8,8 @@ const web = readFileSync('src/components/CompactProductCard.tsx', 'utf8');
 
 test('native shop and search cards expose independent, mirrored wishlist actions', () => {
   assert.match(web, /aria-pressed=\{wishlisted\}/);
-  assert.match(ui, /if \(\(SHOP\.equals\(screen\) \|\| SEARCH\.equals\(screen\)\) && NativeProduct\.safeHandle\(product\.handle\)\)/);
+  assert.match(ui, /boolean listing = SHOP\.equals\(screen\) \|\| SEARCH\.equals\(screen\);/);
+  assert.match(ui, /if \(listing && NativeProduct\.safeHandle\(product\.handle\)\)/);
   assert.match(ui, /FrameLayout\.LayoutParams\(dp\(48\), dp\(48\), Gravity\.TOP \| Gravity\.END\)/);
   assert.match(ui, /save\.setOnClickListener/);
   assert.match(ui, /tile\.setOnClickListener[\s\S]*?AndroidProductActivity\.class/);

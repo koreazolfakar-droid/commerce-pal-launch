@@ -639,7 +639,9 @@ public final class NativeStoreActivity extends ComponentActivity {
 
     private Button categoryChip(String label, boolean selected, boolean all, Runnable click) {
         Button chip = button(label, selected && all, click);
-        chip.setMinHeight(dp(44));
+        chip.setMinHeight(dp(48));
+        chip.setMinWidth(0);
+        chip.setMinimumWidth(0);
         chip.setTextSize(12);
         chip.setTypeface(catalogueFont, Typeface.BOLD);
         chip.setSingleLine(true);
