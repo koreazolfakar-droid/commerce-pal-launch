@@ -20,9 +20,10 @@ test("guest messaging is impossible until approval and valid session proof", () 
   assert.match(migration, /if auth\.uid\(\) is not null/);
 });
 
-test("moderation requires dashboard staff and AAL2", () => {
-  assert.match(migration, /private\.is_dashboard_staff\(\)/);
-  assert.match(migration, /auth\.jwt\(\)->>'aal','aal1'\)<>'aal2'/);
+test("moderation uses the canonical MFA-aware staff gate without bypassing passkey step-up", () => {
+  assert.match(migration, /not private\.is_dashboard_staff\(\)/);
+  assert.match(migration, /session-bound passkey step-up/);
+  assert.doesNotMatch(migration, /auth\.jwt\(\)->>'aal','aal1'\)<>\s*'aal2'/);
 });
 
 test("public intake validates Turnstile server-side and applies IP throttling", () => {
