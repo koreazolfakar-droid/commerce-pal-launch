@@ -35,7 +35,7 @@ export default function RegisteredUsersPage() {
     </div>
     {team ? <WorkspacePage path="/dashboard/users" /> : <>
       <div className="dashboard-panel space-y-3 p-4">
-        <h2 className="text-xl font-semibold">{t("Registered accounts","الحسابات المسجلة")}</h2>
+        <h1 className="text-xl font-semibold">{t("Registered accounts","الحسابات المسجلة")}</h1>
         <p className="text-sm text-muted-foreground">{t("All registered accounts, including those without orders.","جميع الحسابات المسجلة، بما فيها الحسابات دون طلبيات.")}</p>
         <p className="text-2xl font-semibold">{result?.total ?? "—"}</p>
         <div className="flex flex-wrap gap-2">
