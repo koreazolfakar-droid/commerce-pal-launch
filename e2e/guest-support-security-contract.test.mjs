@@ -29,6 +29,7 @@ test("moderation uses the canonical MFA-aware staff gate without bypassing passk
 test("public intake validates Turnstile server-side and applies IP throttling", () => {
   assert.match(intake, /challenges\.cloudflare\.com\/turnstile\/v0\/siteverify/);
   assert.match(intake, /consume_edge_rate_limit/);
+  assert.match(intake, /Access-Control-Allow-Headers":"authorization, apikey, x-client-info, content-type"/);
   assert.match(intake, /guest-support:intake:/);
   assert.match(intake, /crypto\.getRandomValues/);
   assert.match(intake, /sessionToken/);
