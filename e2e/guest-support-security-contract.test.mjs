@@ -35,3 +35,21 @@ test("public intake validates Turnstile server-side and applies IP throttling", 
   assert.match(intake, /sessionToken/);
   assert.match(config, /\[functions\.guest-support-intake\][\s\S]*?verify_jwt = false/);
 });
+
+const sessionAndInbox = await readFile(new URL("../supabase/migrations/20261208001500_guest_support_session_and_staff_inbox.sql", import.meta.url), "utf8");
+
+test("guest session reads require the unexpired independent secret and never expose pending/rejected/blocked cases", () => {
+  assert.match(sessionAndInbox, /p_session_token is null or length\(p_session_token\)<40/);
+  assert.match(sessionAndInbox, /c\.session_expires_at<=now\(\)/);
+  assert.match(sessionAndInbox, /c\.status in \('rejected','blocked','expired'\)/);
+  assert.match(sessionAndInbox, /grant execute on function public\.get_guest_support_session\(text,text\) to anon/);
+});
+
+test("staff inbox and replies are restricted to the canonical step-up gate", () => {
+  assert.match(sessionAndInbox, /public\.list_guest_support_cases/);
+  assert.match(sessionAndInbox, /public\.reply_guest_support_case/);
+  assert.equal((sessionAndInbox.match(/not private\.is_dashboard_staff\(\)/g) || []).length, 2);
+  assert.match(sessionAndInbox, /where id=p_case_id and status='approved'/);
+  assert.match(sessionAndInbox, /grant execute on function public\.list_guest_support_cases\(integer\) to authenticated/);
+  assert.match(sessionAndInbox, /grant execute on function public\.reply_guest_support_case\(uuid,text\) to authenticated/);
+});
