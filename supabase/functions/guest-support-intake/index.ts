@@ -33,7 +33,8 @@ Deno.serve(async req=>{
  const captcha=typeof body.captchaToken==="string"?body.captchaToken:"";
  if(name.length<2||name.length>100||!/^\+?[0-9 ()-]{7,24}$/.test(phone)||email.length>254||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||captcha.length<10||captcha.length>4096)
   return reply(req,400,{error:"invalid_payload"});
- const ip=req.headers.get("cf-connecting-ip")??req.headers.get("x-forwarded-for")?.split(",")[0]?.trim()??"unknown";
+ const ip=req.headers.get("cf-connecting-ip")?.trim()??"";
+ if(!ip||ip.length>64)return reply(req,503,{error:"client_ip_unavailable"});
  const db=createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false}});
  const {data:rateRows,error:rateError}=await db.rpc("consume_edge_rate_limit",{_key:"guest-support:intake:"+ip,_window_seconds:3600,_limit:5});
  if(rateError)return reply(req,503,{error:"temporarily_unavailable"});
