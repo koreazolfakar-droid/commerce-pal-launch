@@ -66,8 +66,10 @@ create or replace function public.moderate_guest_support_case(p_case_id uuid,p_a
 returns jsonb language plpgsql security definer set search_path=pg_catalog,pg_temp as $$
 declare actor uuid:=auth.uid(); new_status text;
 begin
+ -- private.is_dashboard_staff() is the canonical staff step-up gate. It
+ -- accepts enforced TOTP AAL2 and the project's session-bound passkey step-up.
+ -- A second raw JWT AAL check here would incorrectly reject valid passkey sessions.
  if actor is null or not private.is_dashboard_staff()
-   or coalesce(auth.jwt()->>'aal','aal1')<>'aal2'
    or p_action not in ('approve','reject','block') then
    raise exception 'staff step-up required' using errcode='42501';
  end if;
