@@ -6,7 +6,7 @@ const origins = new Set(["https://spacecallapp.store","https://www.spacecallapp.
 const headers = (req: Request) => {
   const origin=req.headers.get("origin") ?? "";
   return {"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store","Pragma":"no-cache","X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer",
-    "Access-Control-Allow-Methods":"POST, OPTIONS","Access-Control-Allow-Headers":"content-type, apikey, x-client-info",
+    "Access-Control-Allow-Methods":"POST, OPTIONS","Access-Control-Allow-Headers":"authorization, apikey, x-client-info, content-type",
     ...(origins.has(origin)?{"Access-Control-Allow-Origin":origin,"Vary":"Origin"}:{})};
 };
 const reply=(req:Request,status:number,data:Record<string,unknown>)=>new Response(JSON.stringify(data),{status,headers:headers(req)});
