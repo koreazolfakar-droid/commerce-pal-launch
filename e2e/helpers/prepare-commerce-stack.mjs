@@ -25,14 +25,24 @@ if (process.argv.includes("--stop")) {
   cli(["init", "--force"]);
   const configPath = join(stackDir, "supabase/config.toml");
   let config = readFileSync(configPath, "utf8");
-  // GitHub can run multiple Supabase-backed workflows on the same runner.
-  // Give each workflow run a deterministic, isolated local port range rather
-  // than racing for the CLI defaults (notably PostgreSQL 54322).
+  // Concurrent Supabase-backed workflows must not contend for the CLI's
+  // default host ports (especially PostgreSQL 54322).
   const portBase = 55000 + (Number(process.env.GITHUB_RUN_ID || process.pid) % 1000) * 6;
   const setPort = (section, key, value) => {
-    const pattern = new RegExp(`(\\\\[${section}\\\\][\\\\s\\\\S]*?\\\\b${key}\\\\s*=\\\\s*)\\\\d+`);
-    if (!pattern.test(config)) throw new Error(`Missing Supabase [${section}].${key} setting`);
-    config = config.replace(pattern, `$1${value}`);
+    const lines = config.split("\n");
+    let inSection = false;
+    let updated = false;
+    for (let index = 0; index < lines.length; index++) {
+      const line = lines[index];
+      if (/^\\s*\\[/.test(line)) inSection = line.trim() === `[${section}]`;
+      else if (inSection && new RegExp(`^\\s*${key}\\s*=`).test(line)) {
+        lines[index] = line.replace(/=\\s*\\d+/, `= ${value}`);
+        updated = true;
+        break;
+      }
+    }
+    if (!updated) throw new Error(`Missing Supabase [${section}].${key} setting`);
+    config = lines.join("\n");
   };
   setPort("api", "port", portBase);
   setPort("db", "port", portBase + 1);
@@ -41,8 +51,8 @@ if (process.argv.includes("--stop")) {
   setPort("inbucket", "port", portBase + 4);
   setPort("analytics", "port", portBase + 5);
   config = config.replace(
-    "[auth.mfa.totp]\\nenroll_enabled = false\\nverify_enabled = false",
-    "[auth.mfa.totp]\\nenroll_enabled = true\\nverify_enabled = true",
+    "[auth.mfa.totp]\nenroll_enabled = false\nverify_enabled = false",
+    "[auth.mfa.totp]\nenroll_enabled = true\nverify_enabled = true",
   );
   writeFileSync(configPath, config);
   const migrationDir = join(stackDir, "supabase/migrations");
