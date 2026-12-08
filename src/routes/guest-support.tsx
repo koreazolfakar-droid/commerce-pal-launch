@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { createEphemeralPasskeyClient } from "@/integrations/supabase/client";
+import { createEphemeralPasskeyClient, supabase } from "@/integrations/supabase/client";
 import { StoreLayout } from "@/components/StoreLayout";
 
 export const Route = createFileRoute("/guest-support")({ component: GuestSupportPage });
@@ -42,6 +42,8 @@ function GuestSupportPage() {
   const [sessionToken, setSessionToken] = useState("");
   const [captchaToken, setCaptchaToken] = useState("");
   const [status, setStatus] = useState("");
+  const [verifiedAccountEmail, setVerifiedAccountEmail] = useState("");
+  const [claimed, setClaimed] = useState(false);
   const [messages, setMessages] = useState<GuestMessage[]>([]);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
@@ -151,6 +153,23 @@ function GuestSupportPage() {
     finally { setBusy(false); }
   };
 
+  const claimApprovedCase = async () => {
+    if (!supportId || !sessionToken || !verifiedAccountEmail || status !== "approved") return;
+    setBusy(true); setError("");
+    try {
+      const { data: userData, error: userError } = await supabase.auth.getUser();
+      if (userError || !userData.user?.email_confirmed_at) throw new Error("سجّل الدخول بحساب Google موثّق أولاً.");
+      const { error: claimError } = await supabase.rpc("claim_guest_support_case", {
+        p_support_id: supportId,
+        p_session_token: sessionToken,
+      });
+      if (claimError) throw claimError;
+      setClaimed(true);
+    } catch {
+      setError("تعذّر ربط المحادثة. تأكد من تسجيل الدخول ببريد موثّق مطابق لطلب الدعم ومن امتلاك مفتاح الجلسة.");
+    } finally { setBusy(false); }
+  };
+
   const disconnect = () => {
     sessionStorage.removeItem(STORAGE_KEY); setSupportId(""); setSessionToken(""); setStatus(""); setMessages([]); setError("");
   };
@@ -179,6 +198,12 @@ function GuestSupportPage() {
       </div> : <section className="space-y-4 rounded-2xl border bg-card p-4 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-2"><div><p className="text-xs text-muted-foreground">Support ID</p><p className="font-mono font-bold" dir="ltr">{supportId}</p></div><button type="button" onClick={disconnect} className="min-h-10 rounded-lg border px-3 text-xs">إنهاء الجلسة على هذا الجهاز</button></div>
         <div className="space-y-2 rounded-xl border border-amber-500/30 bg-amber-500/5 p-3"><p className="text-xs font-semibold">مفتاح الجلسة السري — احتفظ به لاستعادة المحادثة على جهاز آخر</p><code className="block break-all text-xs" dir="ltr">{sessionToken}</code><button type="button" onClick={() => void navigator.clipboard.writeText(sessionToken).then(() => setError("تم نسخ مفتاح الجلسة. احتفظ به في مكان آمن."), () => setError("تعذّر النسخ؛ احتفظ بالجلسة مفتوحة على هذا الجهاز."))} className="min-h-10 rounded-lg border px-3 text-xs font-semibold">نسخ مفتاح الجلسة</button></div>
+        {status === "approved" && verifiedAccountEmail && <div className="rounded-xl border p-3 text-sm">
+          <p className="font-semibold">ربط محادثة الدعم بحسابك</p>
+          <p className="mt-1 text-xs text-muted-foreground" dir="ltr">{verifiedAccountEmail}</p>
+          <button type="button" disabled={busy || claimed} onClick={() => void claimApprovedCase()} className="mt-3 min-h-10 rounded-lg border px-3 text-xs font-semibold disabled:opacity-50">{claimed ? "تم ربط المحادثة بالحساب" : "ربط المحادثة بحساب Google"}</button>
+          <p className="mt-2 text-[11px] text-muted-foreground">يتطلب مفتاح الجلسة السري وبريداً موثّقاً مطابقاً. لا تُنقل الطلبيات أو عناوين التوصيل بهذه العملية.</p>
+        </div>}
         <div className="rounded-xl bg-muted/50 p-3 text-sm"><strong>حالة الطلب: </strong>{status === "pending" ? "بانتظار موافقة فريق الدعم" : status === "approved" ? "تمت الموافقة — يمكنك المحادثة" : status === "rejected" ? "تم رفض الطلب" : status === "blocked" ? "تم حظر الطلب" : status || "جارٍ التحقق"}</div>
         {status === "approved" ? <><div className="max-h-[50vh] space-y-3 overflow-y-auto" aria-live="polite">{messages.map(message=><article key={message.id} className={"max-w-[88%] rounded-xl p-3 text-sm " + (message.sender === "guest" ? "ms-auto bg-primary text-primary-foreground" : "me-auto bg-muted")}><p className="whitespace-pre-wrap break-words">{message.body}</p><time className="mt-1 block text-[10px] opacity-70">{new Date(message.created_at).toLocaleString("ar-LB")}</time></article>)}</div><form onSubmit={send} className="flex gap-2"><textarea required maxLength={2000} value={draft} onChange={e=>setDraft(e.target.value)} rows={2} placeholder="اكتب رسالتك…" className="min-h-12 min-w-0 flex-1 resize-y rounded-lg border bg-background p-3"/><button disabled={busy || !draft.trim()} className="min-h-12 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-50">إرسال</button></form></> : status === "pending" ? <p className="text-sm text-muted-foreground">ستظهر المحادثة هنا بعد الموافقة. لا يمكن إرسال رسائل قبل ذلك.</p> : null}
       </section>}
