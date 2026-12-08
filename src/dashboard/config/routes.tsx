@@ -220,6 +220,7 @@ const settingsPage = lazyPage(() => import("@/dashboard/pages/SettingsPage"));
 const productFeedbackPage = lazyPage(() => import("@/dashboard/pages/ProductFeedbackPage"));
 const workspacePage = lazyPage(() => import("@/dashboard/pages/WorkspacePage"));
 const supportMessagesPage = lazyPage(() => import("@/dashboard/pages/SupportMessagesPage"));
+const guestSupportInboxPage = lazyPage(() => import("@/dashboard/pages/GuestSupportInboxPage"));
 const loginPage = lazyPage(() => import("@/dashboard/pages/LoginPage"));
 
 function staticRoute(
@@ -674,6 +675,22 @@ const routes: DashboardRouteDefinition[] = [
       order: 1,
     },
     render: (Page, _match, path) => createElement(Page, { path, key: path }),
+  }),
+  staticRoute({
+    id: "guest-support",
+    path: "/dashboard/guest-support",
+    page: guestSupportInboxPage,
+    meta: {
+      eyebrow: "Management / Customer care",
+      title: "Guest Support",
+      description: "Review guest requests, moderate access and reply after approval.",
+    },
+    navigation: {
+      section: "Management",
+      label: "Guest Support",
+      icon: "Headset",
+      order: 2,
+    },
   }),
   staticRoute({
     id: "reviews",
