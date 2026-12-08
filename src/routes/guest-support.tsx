@@ -15,6 +15,10 @@ type GuestTurnstileApi = {
 };
 const getGuestTurnstile = () => (window as unknown as { turnstile?: GuestTurnstileApi }).turnstile;
 
+type GuestRpcResult = { data: unknown; error: { message: string } | null };
+type GuestRpcClient = { rpc: (name: string, args: Record<string, unknown>) => PromiseLike<GuestRpcResult> };
+const guestRpc = (): GuestRpcClient => client.current as unknown as GuestRpcClient;
+
 const STORAGE_KEY = "space-call-guest-support-session-v1";
 const SITE_KEY = import.meta.env.VITE_TURNSTILE_SITE_KEY ?? "";
 
@@ -91,7 +95,7 @@ function GuestSupportPage() {
 
   const refresh = useCallback(async (id = supportId, token = sessionToken) => {
     if (!id || !token || !client.current) return;
-    const { data, error: rpcError } = await (client.current as any).rpc("get_guest_support_session", { p_support_id: id.trim().toUpperCase(), p_session_token: token });
+    const { data, error: rpcError } = await guestRpc().rpc("get_guest_support_session", { p_support_id: id.trim().toUpperCase(), p_session_token: token });
     if (rpcError) throw rpcError;
     const result = data as { support_id: string; status: string; expires_at: string; messages: GuestMessage[] };
     setStatus(result.status);
