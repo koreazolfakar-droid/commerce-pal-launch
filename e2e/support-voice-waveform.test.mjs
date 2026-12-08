@@ -8,7 +8,9 @@ test("support voice player derives a bounded waveform from decoded audio samples
   assert.match(player, /const WAVEFORM_BUCKETS = 48/);
   assert.match(player, /context\.decodeAudioData\(bytes\)/);
   assert.match(player, /declaredLength > SUPPORT_ATTACHMENT_MAX_BYTES/);
-  assert.match(player, /bytes\.byteLength > SUPPORT_ATTACHMENT_MAX_BYTES/);
+  assert.match(player, /total > SUPPORT_ATTACHMENT_MAX_BYTES/);
+  assert.match(player, /response\.body\.getReader\(\)/);
+  assert.match(player, /await reader\.cancel\(/);
   assert.match(player, /decoded\.getChannelData\(0\)/);
   assert.match(player, /Math\.max\(peak, Math\.abs\(samples\[cursor\]\)\)/);
   assert.match(player, /data-testid="support-voice-waveform"/);
@@ -19,7 +21,7 @@ test("waveform decoding failure leaves native playback available and never store
   assert.match(player, /catch \{\s*if \(!cancelled\) setWaveform\(null\);\s*\}/);
   assert.match(player, /<audio ref=\{audio\} controls src=\{url\}/);
   assert.match(player, /preload="metadata"/);
-  assert.match(player, /return \(\) => \{\s*cancelled = true/);
+  assert.match(player, /controller\.abort\(\)/);
   assert.match(player, /context\.close\(\)/);
 });
 
