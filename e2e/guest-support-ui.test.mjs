@@ -46,3 +46,12 @@ test("guest UI offers a verified signed-in account to claim only the approved su
   assert.match(claimMigration, /email_confirmed_at/);
   assert.match(claimMigration, /session_token_hash <> extensions\.digest/);
 });
+
+test("guest verified-email refresh is deferred outside Supabase auth callbacks", () => {
+  const callback = route.match(/onAuthStateChange\(\(\) => \{([\s\S]*?)\n    \}\);/);
+  assert.ok(callback, "auth state listener must remain registered");
+  assert.match(callback[1], /window\.setTimeout\(/);
+  assert.match(callback[1], /void syncVerifiedEmail\(\)/);
+  assert.doesNotMatch(callback[1], /getUser\(\)/);
+  assert.match(route, /authSyncTimer !== undefined\) window\.clearTimeout\(authSyncTimer\)/);
+});
