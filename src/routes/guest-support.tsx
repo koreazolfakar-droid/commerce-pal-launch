@@ -177,7 +177,7 @@ function GuestSupportPage() {
         p_session_token: sessionToken,
       });
       if (claimError) throw claimError;
-      const { data: ownerData, error: ownerReadError } = await supabase.rpc("get_my_claimed_guest_support_case", { p_support_id: supportId });
+      const { data: ownerData, error: ownerReadError } = await accountRpc.rpc("get_my_claimed_guest_support_case", { p_support_id: supportId });
       if (ownerReadError) throw ownerReadError;
       const ownerCase = ownerData as { messages?: GuestMessage[] };
       setMessages(Array.isArray(ownerCase?.messages) ? ownerCase.messages : []);
