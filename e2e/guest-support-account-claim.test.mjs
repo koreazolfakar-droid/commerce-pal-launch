@@ -36,3 +36,16 @@ test("claim RPC is unavailable to anonymous and public roles", () => {
   assert.match(claim, /revoke all on function public\.claim_guest_support_case\(text, text\) from public, anon/);
   assert.match(claim, /grant execute on function public\.claim_guest_support_case\(text, text\) to authenticated/);
 });
+
+const ownerAccess = await readFile(new URL("../supabase/migrations/20261208170000_guest_support_claimed_owner_access.sql", import.meta.url), "utf8");
+const ownerReply = await readFile(new URL("../supabase/migrations/20261208180000_guest_support_claimed_owner_reply.sql", import.meta.url), "utf8");
+
+test("claim revokes the old guest credential path and exposes messages only to the linked owner", () => {
+  assert.match(ownerAccess, /c\.linked_user_id is not null/);
+  assert.match(ownerAccess, /c\.linked_user_id=auth\.uid\(\)/);
+  assert.match(ownerAccess, /get_my_claimed_guest_support_case/);
+  assert.match(ownerAccess, /grant execute on function public\.get_my_claimed_guest_support_case\(text\) to authenticated/);
+  assert.match(ownerReply, /c\.linked_user_id=auth\.uid\(\)/);
+  assert.match(ownerReply, /grant execute on function public\.send_my_claimed_guest_support_message\(text,text\) to authenticated/);
+  assert.match(ownerAccess, /revoke all on function public\.send_guest_support_message\(text,text,text\) from public,authenticated/);
+});
