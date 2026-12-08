@@ -26,3 +26,13 @@ test("voice recording pause, resume and cancel retain the hard timeout and scan 
   assert.match(composer,/queued\.data!=="approved"/);
   assert.match(composer,/window\.clearInterval\(id\)/);
 });
+
+test("voice recording releases microphone tracks and timers on cancel and unmount", async () => {
+  const composer = await read("src/components/support/SupportMediaComposer.tsx");
+  assert.match(composer,/function stopRecording\(cancel = false\)/);
+  assert.match(composer,/if \(cancel\) current\.onstop = \(\) =>/);
+  assert.match(composer,/stream\.current\?\.getTracks\(\)\.forEach\(track=>track\.stop\(\)\)/);
+  assert.match(composer,/window\.clearTimeout\(timer\.current\)/);
+  assert.match(composer,/recorder\.current\.onstop=null; recorder\.current\.stop\(\)/);
+  assert.match(composer,/return \(\)=>URL\.revokeObjectURL\(url\)/);
+});
