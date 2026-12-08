@@ -34,3 +34,15 @@ test("guest Turnstile uses a local structural type and does not redeclare the sh
   assert.match(route, /getGuestTurnstile/);
   assert.doesNotMatch(route, /declare global\\s*\\{\\s*interface Window/);
 });
+
+const claimMigration = await readFile(new URL("../supabase/migrations/20261208160000_guest_support_verified_case_claim.sql", import.meta.url), "utf8");
+
+test("guest UI offers a verified signed-in account to claim only the approved support conversation", () => {
+  assert.match(route, /supabase\.auth\.getUser\(\)/);
+  assert.match(route, /user\?\.email_confirmed_at/);
+  assert.match(route, /claim_guest_support_case/);
+  assert.match(route, /status === "approved" && verifiedAccountEmail/);
+  assert.match(route, /لا تُنقل الطلبيات أو عناوين التوصيل/);
+  assert.match(claimMigration, /email_confirmed_at/);
+  assert.match(claimMigration, /session_token_hash <> extensions\.digest/);
+});
