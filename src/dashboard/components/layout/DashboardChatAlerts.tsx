@@ -1,0 +1,60 @@
+import { lazy, Suspense, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { MessageCircle, X } from "lucide-react";
+import { useLocation } from "wouter";
+import { useCustomerAuth } from "@/components/customer-auth/CustomerAuthProvider";
+import { useSupportInboxSignals } from "@/components/support/useSupportInboxSignals";
+import { useLanguage } from "@/dashboard/i18n";
+import { loadSupportInbox, SUPPORT_ERROR_REFRESH_MS } from "@/lib/supportChat";
+
+const Thread = lazy(() => import("@/components/support/SupportThread").then(module => ({ default: module.SupportThread })));
+
+export default function DashboardChatAlerts() {
+  const { user } = useCustomerAuth();
+  return user ? <ChatAlerts key={user.id} viewerId={user.id} /> : null;
+}
+
+function ChatAlerts({ viewerId }: { viewerId: string }) {
+  const { lang } = useLanguage();
+  const ar = lang === "ar";
+  const [, navigate] = useLocation();
+  const [selected, setSelected] = useState("");
+  const [dismissed, setDismissed] = useState<Record<string, string>>({});
+  const connected = useSupportInboxSignals(viewerId);
+  const inbox = useQuery({
+    queryKey: ["support-inbox", viewerId, 0, "unread", ""],
+    queryFn: ({ signal }) => loadSupportInbox(0, "unread", "", signal),
+    refetchInterval: query => query.state.status === "error" ? SUPPORT_ERROR_REFRESH_MS : connected ? 15000 : 5000,
+    refetchOnReconnect: "always", refetchOnWindowFocus: "always", gcTime: 0, retry: false,
+  });
+  const incoming = !inbox.isError && inbox.data?.conversations
+    .filter(row => row.sender === "customer" && !row.blocked && !row.archived && !row.closed &&
+      (inbox.data?.enhanced ? (row.unread_count ?? 0) > 0 : row.read_at === null) &&
+      dismissed[row.customer_id] !== row.created_at)
+    .sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
+  if (!selected && !incoming) return null;
+  const closeLabel = ar ? "إغلاق" : "Close";
+  const position = "fixed z-[45] end-2 w-[min(24rem,calc(100%-1rem))] rounded-2xl border border-border bg-card text-card-foreground shadow-xl md:end-5";
+  if (selected) return (
+    <section role="dialog" aria-label={ar ? "رد سريع" : "Quick reply"} className={position + " bottom-[calc(5rem+env(safe-area-inset-bottom))] md:bottom-5 flex h-[min(32rem,calc(100dvh-6rem))] flex-col overflow-hidden"}>
+      <header className="flex shrink-0 items-center justify-between border-b px-3">
+        <strong className="text-sm">{ar ? "رد سريع" : "Quick reply"}</strong>
+        <button className="min-h-11 px-2 text-sm text-primary" onClick={() => navigate("/dashboard/messages?customer=" + encodeURIComponent(selected))}>{ar ? "فتح المحادثة" : "Open full chat"}</button>
+        <button className="grid size-11 place-items-center" aria-label={closeLabel} onClick={() => setSelected("")}><X size={18} /></button>
+      </header>
+      <Suspense fallback={<p role="status" className="p-3">{ar ? "جارٍ التحميل…" : "Loading…"}</p>}>
+        <Thread key={selected} viewerId={viewerId} customerId={selected} sender="support" ar={ar} />
+      </Suspense>
+    </section>
+  );
+  if (!incoming) return null;
+  const dismiss = () => setDismissed(previous => ({ ...previous, [incoming.customer_id]: incoming.created_at }));
+  return (
+    <aside className={position + " top-[calc(4.5rem+env(safe-area-inset-top))] md:top-auto md:bottom-5 flex items-center gap-2 px-3 py-1"}>
+      <MessageCircle className="size-5 shrink-0 text-primary" />
+      <p role="status" className="flex-1 text-sm font-semibold">{ar ? "رسالة جديدة من زبون" : "New customer message"}</p>
+      <button className="min-h-11 px-2 font-semibold text-primary" onClick={() => { dismiss(); setSelected(incoming.customer_id); }}>{ar ? "ردّ" : "Reply"}</button>
+      <button className="grid size-11 place-items-center" aria-label={closeLabel} onClick={dismiss}><X size={18} /></button>
+    </aside>
+  );
+}
