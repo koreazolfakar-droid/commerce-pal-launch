@@ -41,7 +41,7 @@ Deno.serve(async req=>{
  const rate=Array.isArray(rateRows)?rateRows[0]:rateRows;
  if(!rate?.allowed)return reply(req,429,{error:"rate_limited"});
  let captchaResult:Response;
- try{captchaResult=await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams({secret:captcha,response:captcha,remoteip:ip})});}
+ try{captchaResult=await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams({secret:captchaSecret,response:captcha,remoteip:ip})});}
  catch{return reply(req,503,{error:"captcha_unavailable"});}
  if(!captchaResult.ok)return reply(req,503,{error:"captcha_unavailable"});
  const verification=await captchaResult.json() as {success?:boolean;hostname?:string};
