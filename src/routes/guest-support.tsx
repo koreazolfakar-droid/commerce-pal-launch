@@ -98,6 +98,7 @@ function GuestSupportPage() {
     sessionStorage.setItem(STORAGE_KEY, JSON.stringify(value));
     setSupportId(value.supportId);
     setSessionToken(value.sessionToken);
+    setClaimed(value.claimed === true);
   };
 
   const refresh = useCallback(async (id = supportId, token = sessionToken) => {
@@ -190,7 +191,7 @@ function GuestSupportPage() {
   };
 
   const disconnect = () => {
-    sessionStorage.removeItem(STORAGE_KEY); setSupportId(""); setSessionToken(""); setStatus(""); setMessages([]); setError("");
+    sessionStorage.removeItem(STORAGE_KEY); setSupportId(""); setSessionToken(""); setClaimed(false); setStatus(""); setMessages([]); setError("");
   };
 
   return <StoreLayout>
