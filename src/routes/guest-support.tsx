@@ -6,7 +6,7 @@ import { StoreLayout } from "@/components/StoreLayout";
 export const Route = createFileRoute("/guest-support")({ component: GuestSupportPage });
 
 type GuestMessage = { id: string; sender: "guest" | "support"; body: string; created_at: string };
-type GuestSession = { supportId: string; sessionToken: string; expiresAt: string };
+type GuestSession = { supportId: string; sessionToken: string; expiresAt: string; claimed?: boolean };
 
 type GuestTurnstileApi = {
   render: (container: HTMLElement, options: { sitekey: string; callback: (token: string) => void; "expired-callback"?: () => void; "error-callback"?: () => void }) => string;
@@ -30,7 +30,7 @@ function readSavedSession(): GuestSession | null {
     const raw = sessionStorage.getItem(STORAGE_KEY);
     if (!raw) return null;
     const value = JSON.parse(raw) as GuestSession;
-    return typeof value.supportId === "string" && typeof value.sessionToken === "string" && value.sessionToken.length >= 40 ? value : null;
+    return typeof value.supportId === "string" && typeof value.sessionToken === "string" && (value.sessionToken.length >= 40 || value.claimed === true) ? value : null;
   } catch { return null; }
 }
 
@@ -59,6 +59,7 @@ function GuestSupportPage() {
     if (saved) {
       setSupportId(saved.supportId);
       setSessionToken(saved.sessionToken);
+      setClaimed(saved.claimed === true);
     }
   }, []);
 
@@ -99,13 +100,22 @@ function GuestSupportPage() {
   };
 
   const refresh = useCallback(async (id = supportId, token = sessionToken) => {
-    if (!id || !token || !client.current) return;
-    const { data, error: rpcError } = await guestRpc(client.current).rpc("get_guest_support_session", { p_support_id: id.trim().toUpperCase(), p_session_token: token });
-    if (rpcError) throw rpcError;
-    const result = data as { support_id: string; status: string; expires_at: string; messages: GuestMessage[] };
+    if (!id) return;
+    let data: unknown;
+    if (claimed) {
+      const { data: ownerData, error: ownerError } = await supabase.rpc("get_my_claimed_guest_support_case", { p_support_id: id.trim().toUpperCase() });
+      if (ownerError) throw ownerError;
+      data = ownerData;
+    } else {
+      if (!token || !client.current) return;
+      const { data: guestData, error: guestError } = await guestRpc(client.current).rpc("get_guest_support_session", { p_support_id: id.trim().toUpperCase(), p_session_token: token });
+      if (guestError) throw guestError;
+      data = guestData;
+    }
+    const result = data as { support_id: string; status: string; expires_at?: string; messages: GuestMessage[] };
     setStatus(result.status);
     setMessages(Array.isArray(result.messages) ? result.messages : []);
-  }, [supportId, sessionToken]);
+  }, [supportId, sessionToken, claimed]);
 
   useEffect(() => {
     if (!supportId || !sessionToken) return;
@@ -145,7 +155,9 @@ function GuestSupportPage() {
   const send = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault(); setBusy(true); setError("");
     try {
-      const { error: rpcError } = await guestRpc(client.current).rpc("send_guest_support_message", { p_support_id: supportId, p_session_token: sessionToken, p_body: draft });
+      const { error: rpcError } = claimed
+        ? await supabase.rpc("send_my_claimed_guest_support_message", { p_support_id: supportId, p_body: draft })
+        : await guestRpc(client.current).rpc("send_guest_support_message", { p_support_id: supportId, p_session_token: sessionToken, p_body: draft });
       if (rpcError) throw rpcError;
       setDraft("");
       await refresh();
@@ -164,7 +176,13 @@ function GuestSupportPage() {
         p_session_token: sessionToken,
       });
       if (claimError) throw claimError;
+      const { data: ownerData, error: ownerReadError } = await supabase.rpc("get_my_claimed_guest_support_case", { p_support_id: supportId });
+      if (ownerReadError) throw ownerReadError;
+      const ownerCase = ownerData as { messages?: GuestMessage[] };
+      setMessages(Array.isArray(ownerCase?.messages) ? ownerCase.messages : []);
       setClaimed(true);
+      saveSession({ supportId, sessionToken: "", expiresAt: "", claimed: true });
+      setSessionToken("");
     } catch {
       setError("تعذّر ربط المحادثة. تأكد من تسجيل الدخول ببريد موثّق مطابق لطلب الدعم ومن امتلاك مفتاح الجلسة.");
     } finally { setBusy(false); }
@@ -177,7 +195,7 @@ function GuestSupportPage() {
   return <StoreLayout>
     <main dir="rtl" className="mx-auto w-full max-w-2xl space-y-5 px-4 py-8">
       <header className="space-y-2"><p className="text-xs font-semibold text-primary">SPACE CALL · SUPPORT</p><h1 className="text-2xl font-bold tracking-tight">الدعم بدون تسجيل دخول</h1><p className="text-sm leading-6 text-muted-foreground">أرسل طلبك كضيف. لن تبدأ المحادثة قبل موافقة فريق الدعم. احتفظ بمفتاح الجلسة السري؛ Support ID وحده لا يمنح الوصول.</p></header>
-      {!supportId || !sessionToken ? <div className="grid gap-5 rounded-2xl border bg-card p-4 sm:p-6">
+      {!supportId || (!sessionToken && !claimed) ? <div className="grid gap-5 rounded-2xl border bg-card p-4 sm:p-6">
         <form onSubmit={createRequest} className="space-y-3">
           <h2 className="font-semibold">طلب دعم جديد</h2>
           <label className="block space-y-1 text-sm">الاسم<input required minLength={2} maxLength={100} value={name} onChange={e=>setName(e.target.value)} autoComplete="name" className="min-h-11 w-full rounded-lg border bg-background px-3"/></label>
