@@ -10,6 +10,8 @@ test("guest UI keeps the secret in tab-scoped storage and requires both identifi
   assert.doesNotMatch(route, /localStorage/);
   assert.match(route, /sessionToken\.length >= 40/);
   assert.match(route, /get_guest_support_session/);
+  assert.match(route, /نسخ مفتاح الجلسة/);
+  assert.match(route, /navigator\.clipboard\.writeText\(sessionToken\)/);
 });
 
 test("guest UI requires a server-verified Turnstile token before intake", () => {
