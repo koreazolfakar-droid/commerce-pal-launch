@@ -34,9 +34,10 @@ if (process.argv.includes("--stop")) {
     let updated = false;
     for (let index = 0; index < lines.length; index++) {
       const line = lines[index];
-      if (/^\\s*\\[/.test(line)) inSection = line.trim() === `[${section}]`;
-      else if (inSection && new RegExp(`^\\s*${key}\\s*=`).test(line)) {
-        lines[index] = line.replace(/=\\s*\\d+/, `= ${value}`);
+      if (line.trimStart().startsWith("[") && line.trim().endsWith("]")) {
+        inSection = line.trim() === `[${section}]`;
+      } else if (inSection && line.trimStart().startsWith(`${key} =`)) {
+        lines[index] = `${line.slice(0, line.indexOf("=") + 1)} ${value}`;
         updated = true;
         break;
       }
