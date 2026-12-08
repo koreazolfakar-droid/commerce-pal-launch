@@ -18,6 +18,14 @@ test("support voice player derives a bounded waveform from decoded audio samples
   assert.match(player, /waveform\.map\(\(height, index\)/);
 });
 
+test("compressed voice data is rejected when decoded duration or PCM shape exceeds limits", () => {
+  assert.match(player, /decoded\.duration \* 1000 > SUPPORT_VOICE_MAX_MS/);
+  assert.match(player, /decoded\.sampleRate > MAX_DECODED_SAMPLE_RATE/);
+  assert.match(player, /decoded\.numberOfChannels > MAX_DECODED_CHANNELS/);
+  assert.match(player, /decoded\.length > MAX_DECODED_SAMPLE_RATE \* SUPPORT_VOICE_MAX_MS \/ 1000/);
+  assert.match(player, /Decoded voice preview exceeds resource limits/);
+});
+
 test("waveform decoding failure leaves native playback available and never stores audio bytes", () => {
   assert.match(player, /catch \{\s*if \(!cancelled\) setWaveform\(null\);\s*\}/);
   assert.match(player, /<audio ref=\{audio\} controls src=\{url\}/);
