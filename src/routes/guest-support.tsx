@@ -75,10 +75,21 @@ function GuestSupportPage() {
       setVerifiedAccountEmail(!error && data.user?.email_confirmed_at ? (data.user.email ?? "").toLowerCase() : "");
     };
     void syncVerifiedEmail();
+    // Supabase holds its auth lock while invoking onAuthStateChange callbacks.
+    // Defer getUser() to a macrotask so it cannot re-enter the locked auth client.
+    let authSyncTimer: number | undefined;
     const { data: listener } = supabase.auth.onAuthStateChange(() => {
-      void syncVerifiedEmail();
+      if (authSyncTimer !== undefined) window.clearTimeout(authSyncTimer);
+      authSyncTimer = window.setTimeout(() => {
+        authSyncTimer = undefined;
+        void syncVerifiedEmail();
+      }, 0);
     });
-    return () => { active = false; listener.subscription.unsubscribe(); };
+    return () => {
+      active = false;
+      if (authSyncTimer !== undefined) window.clearTimeout(authSyncTimer);
+      listener.subscription.unsubscribe();
+    };
   }, []);
 
   useEffect(() => {
