@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { SUPPORT_ATTACHMENT_MAX_BYTES } from "@/lib/supportAttachments";
 
 // Never persist or transmit the local playback position or attachment URL.
 let activeVoice: HTMLAudioElement | null = null;
@@ -16,8 +17,11 @@ export function SupportVoicePlayer({url, ar}: {url:string; ar:boolean}) {
       try {
         const response = await fetch(url);
         if (!response.ok) throw new Error("Voice preview unavailable");
+        const declaredLength = Number(response.headers.get("content-length"));
+        if (Number.isFinite(declaredLength) && declaredLength > SUPPORT_ATTACHMENT_MAX_BYTES) throw new Error("Voice preview exceeds attachment limit");
         const bytes = await response.arrayBuffer();
         if (cancelled) return;
+        if (bytes.byteLength === 0 || bytes.byteLength > SUPPORT_ATTACHMENT_MAX_BYTES) throw new Error("Voice preview exceeds attachment limit");
         const AudioContextConstructor = window.AudioContext;
         if (!AudioContextConstructor) throw new Error("Audio decoding unavailable");
         context = new AudioContextConstructor();
