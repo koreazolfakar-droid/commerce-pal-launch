@@ -17,6 +17,7 @@ const getGuestTurnstile = () => (window as unknown as { turnstile?: GuestTurnsti
 
 type GuestRpcResult = { data: unknown; error: { message: string } | null };
 type GuestRpcClient = { rpc: (name: string, args: Record<string, unknown>) => PromiseLike<GuestRpcResult> };
+const accountRpc = supabase as unknown as GuestRpcClient;
 const guestRpc = (client: ReturnType<typeof createEphemeralPasskeyClient> | null): GuestRpcClient => {
   if (!client) throw new Error("Guest support client is not initialized.");
   return client as unknown as GuestRpcClient;
@@ -103,7 +104,7 @@ function GuestSupportPage() {
     if (!id) return;
     let data: unknown;
     if (claimed) {
-      const { data: ownerData, error: ownerError } = await supabase.rpc("get_my_claimed_guest_support_case", { p_support_id: id.trim().toUpperCase() });
+      const { data: ownerData, error: ownerError } = await accountRpc.rpc("get_my_claimed_guest_support_case", { p_support_id: id.trim().toUpperCase() });
       if (ownerError) throw ownerError;
       data = ownerData;
     } else {
@@ -156,7 +157,7 @@ function GuestSupportPage() {
     event.preventDefault(); setBusy(true); setError("");
     try {
       const { error: rpcError } = claimed
-        ? await supabase.rpc("send_my_claimed_guest_support_message", { p_support_id: supportId, p_body: draft })
+        ? await accountRpc.rpc("send_my_claimed_guest_support_message", { p_support_id: supportId, p_body: draft })
         : await guestRpc(client.current).rpc("send_guest_support_message", { p_support_id: supportId, p_session_token: sessionToken, p_body: draft });
       if (rpcError) throw rpcError;
       setDraft("");
@@ -171,7 +172,7 @@ function GuestSupportPage() {
     try {
       const { data: userData, error: userError } = await supabase.auth.getUser();
       if (userError || !userData.user?.email_confirmed_at) throw new Error("سجّل الدخول بحساب Google موثّق أولاً.");
-      const { error: claimError } = await supabase.rpc("claim_guest_support_case", {
+      const { error: claimError } = await accountRpc.rpc("claim_guest_support_case", {
         p_support_id: supportId,
         p_session_token: sessionToken,
       });
