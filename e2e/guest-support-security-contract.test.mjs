@@ -43,6 +43,7 @@ test("guest session reads require the unexpired independent secret and never exp
   assert.match(sessionAndInbox, /c\.session_expires_at<=now\(\)/);
   assert.match(sessionAndInbox, /c\.status in \('rejected','blocked','expired'\)/);
   assert.match(sessionAndInbox, /grant execute on function public\.get_guest_support_session\(text,text\) to anon/);
+  assert.match(sessionAndInbox, /order by created_at desc,id desc\s+limit 100/);
 });
 
 test("staff inbox and replies are restricted to the canonical step-up gate", () => {
