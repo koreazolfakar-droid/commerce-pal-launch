@@ -303,7 +303,7 @@ test("support messages expose an accessible copy action and never log copied mes
   const thread = await read("src/components/support/SupportThread.tsx");
   assert.match(thread, /data-testid="support-copy-message"/);
   assert.match(thread, /aria-label=\{ar \? "نسخ نص الرسالة" : "Copy message text"\}/);
-  assert.match(thread, /if \(!navigator\.clipboard?.writeText\) throw new Error\("Clipboard unavailable"\)/);
+  assert.match(thread, /if \(!navigator\.clipboard\?\.writeText\) throw new Error\("Clipboard unavailable"\)/);
   assert.match(thread, /await navigator\.clipboard\.writeText\(message\.body\)/);
   assert.match(thread, /setCopyError\(true\)/);
   assert.doesNotMatch(thread, /console\.(log|info|debug)\([^\n]*message\.body/);
