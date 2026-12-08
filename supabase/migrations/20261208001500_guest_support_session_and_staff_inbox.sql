@@ -54,7 +54,7 @@ begin
  ) order by q.created_at desc),'[]'::jsonb)
  into result
  from (select * from private.guest_support_cases
-       where status in ('pending','approved')
+       -- Include rejected/blocked/expired cases for staff audit and follow-up.
        order by created_at desc limit greatest(1,least(coalesce(p_limit,30),50))) q;
  return result;
 end $$;
