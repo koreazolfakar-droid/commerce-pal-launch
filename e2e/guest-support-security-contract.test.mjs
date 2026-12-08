@@ -41,7 +41,7 @@ const sessionAndInbox = await readFile(new URL("../supabase/migrations/202612080
 test("guest session reads require the unexpired independent secret and never expose pending/rejected/blocked cases", () => {
   assert.match(sessionAndInbox, /p_session_token is null or length\(p_session_token\)<40/);
   assert.match(sessionAndInbox, /c\.session_expires_at<=now\(\)/);
-  assert.match(sessionAndInbox, /c\.status in \('rejected','blocked','expired'\)/);
+  assert.match(sessionAndInbox, /c\.status<>'approved'/);
   assert.match(sessionAndInbox, /grant execute on function public\.get_guest_support_session\(text,text\) to anon/);
   assert.match(sessionAndInbox, /order by created_at desc,id desc\s+limit 100/);
 });
