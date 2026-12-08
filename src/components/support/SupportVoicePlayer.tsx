@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { SUPPORT_ATTACHMENT_MAX_BYTES } from "@/lib/supportAttachments";
+import { SUPPORT_ATTACHMENT_MAX_BYTES, SUPPORT_VOICE_MAX_MS } from "@/lib/supportAttachments";
 
 // Never persist or transmit the local playback position or attachment URL.
 let activeVoice: HTMLAudioElement | null = null;
 const speeds = [1, 1.5, 2] as const;
 const WAVEFORM_BUCKETS = 48;
+const MAX_DECODED_SAMPLE_RATE = 48_000;
+const MAX_DECODED_CHANNELS = 2;
 
 async function readBoundedAudio(response: Response, signal: AbortSignal): Promise<ArrayBuffer> {
   const declaredLength = Number(response.headers.get("content-length"));
@@ -60,6 +62,15 @@ export function SupportVoicePlayer({url, ar}: {url:string; ar:boolean}) {
         if (!AudioContextConstructor) throw new Error("Audio decoding unavailable");
         context = new AudioContextConstructor();
         const decoded = await context.decodeAudioData(bytes);
+        // A small compressed file can expand into a very large PCM buffer.
+        // Voice recordings are capped at 60 seconds; reject unexpected media
+        // before allocating waveform buckets or retaining decoded samples.
+        if (decoded.duration * 1000 > SUPPORT_VOICE_MAX_MS
+          || decoded.sampleRate > MAX_DECODED_SAMPLE_RATE
+          || decoded.numberOfChannels > MAX_DECODED_CHANNELS
+          || decoded.length > MAX_DECODED_SAMPLE_RATE * SUPPORT_VOICE_MAX_MS / 1000) {
+          throw new Error("Decoded voice preview exceeds resource limits");
+        }
         const samples = decoded.getChannelData(0);
         const peaks = Array.from({length: WAVEFORM_BUCKETS}, (_, index) => {
           const start = Math.floor(index * samples.length / WAVEFORM_BUCKETS);
