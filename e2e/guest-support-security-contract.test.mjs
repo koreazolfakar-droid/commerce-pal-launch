@@ -59,3 +59,13 @@ test("staff inbox retains rejected, blocked and expired cases for audit", () => 
   assert.match(sessionAndInbox, /Include rejected\/blocked\/expired cases for staff audit/);
   assert.doesNotMatch(sessionAndInbox, /where status in \('pending','approved'\)/);
 });
+
+
+const statusOnlyMigration = await readFile(new URL("../supabase/migrations/20261208110000_guest_support_status_without_chat.sql", import.meta.url), "utf8");
+test("guest can poll moderation status with session proof but cannot read message bodies before approval", () => {
+  assert.match(statusOnlyMigration, /c\.session_token_hash<>extensions\.digest\(p_session_token,'sha256'\)/);
+  assert.match(statusOnlyMigration, /visible_status := case[\s\S]*when c\.session_expires_at<=now\(\) then 'expired'/);
+  assert.match(statusOnlyMigration, /if visible_status='approved' then[\s\S]*pgp_sym_decrypt/);
+  assert.match(statusOnlyMigration, /'messages',msgs/);
+  assert.match(statusOnlyMigration, /grant execute on function public\.get_guest_support_session\(text,text\) to anon/);
+});
