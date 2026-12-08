@@ -8,15 +8,12 @@ export const Route = createFileRoute("/guest-support")({ component: GuestSupport
 type GuestMessage = { id: string; sender: "guest" | "support"; body: string; created_at: string };
 type GuestSession = { supportId: string; sessionToken: string; expiresAt: string };
 
-declare global {
-  interface Window {
-    turnstile?: {
-      render: (container: HTMLElement, options: { sitekey: string; callback: (token: string) => void; "expired-callback"?: () => void; "error-callback"?: () => void }) => string;
-      reset: (widgetId?: string) => void;
-      remove: (widgetId?: string) => void;
-    };
-  }
-}
+type GuestTurnstileApi = {
+  render: (container: HTMLElement, options: { sitekey: string; callback: (token: string) => void; "expired-callback"?: () => void; "error-callback"?: () => void }) => string;
+  reset: (widgetId?: string) => void;
+  remove: (widgetId?: string) => void;
+};
+const getGuestTurnstile = () => (window as unknown as { turnstile?: GuestTurnstileApi }).turnstile;
 
 const STORAGE_KEY = "space-call-guest-support-session-v1";
 const SITE_KEY = import.meta.env.VITE_TURNSTILE_SITE_KEY ?? "";
@@ -60,15 +57,16 @@ function GuestSupportPage() {
     if (!SITE_KEY || !captchaHost.current) return;
     let cancelled = false;
     const render = () => {
-      if (cancelled || !captchaHost.current || !window.turnstile || widgetId.current) return;
-      widgetId.current = window.turnstile.render(captchaHost.current, {
+      const api = getGuestTurnstile();
+      if (cancelled || !captchaHost.current || !api || widgetId.current) return;
+      widgetId.current = api.render(captchaHost.current, {
         sitekey: SITE_KEY,
         callback: setCaptchaToken,
         "expired-callback": () => setCaptchaToken(""),
         "error-callback": () => setCaptchaToken(""),
       });
     };
-    if (window.turnstile) render();
+    if (getGuestTurnstile()) render();
     else {
       const existing = document.querySelector<HTMLScriptElement>('script[data-guest-turnstile="true"]');
       if (existing) existing.addEventListener("load", render, { once: true });
@@ -82,7 +80,7 @@ function GuestSupportPage() {
         document.head.appendChild(script);
       }
     }
-    return () => { cancelled = true; if (widgetId.current) window.turnstile?.remove(widgetId.current); widgetId.current = null; };
+    return () => { cancelled = true; if (widgetId.current) getGuestTurnstile()?.remove(widgetId.current); widgetId.current = null; };
   }, []);
 
   const saveSession = (value: GuestSession) => {
@@ -120,7 +118,7 @@ function GuestSupportPage() {
       setStatus(data.status); setMessages([]);
       setName(""); setPhone(""); setEmail("");
       setCaptchaToken("");
-      if (widgetId.current) window.turnstile?.reset(widgetId.current);
+      if (widgetId.current) getGuestTurnstile()?.reset(widgetId.current);
     } catch (e) { setError(e instanceof Error ? e.message : "تعذّر إرسال الطلب."); }
     finally { setBusy(false); }
   };
