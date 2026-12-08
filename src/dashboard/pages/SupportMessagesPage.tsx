@@ -94,7 +94,10 @@ function SupportInboxWorkspace({ viewerId }: { viewerId: string }) {
   const ar = lang === "ar";
   const [page, setPage] = useState(0);
   const openedConversation = useRef<HTMLButtonElement | null>(null);
-  const [selected, setSelected] = useState("");
+  const [selected, setSelected] = useState(() => {
+    const customer = new URLSearchParams(window.location.search).get("customer") ?? "";
+    return /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(customer) ? customer : "";
+  });
   const [search, setSearch] = useState("");
   const [inboxFilter, setInboxFilter] = useState<SupportInboxFilter>("all");
   const [submittedSearch, setSubmittedSearch] = useState("");

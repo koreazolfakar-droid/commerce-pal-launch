@@ -1,3 +1,4 @@
+import DashboardChatAlerts from "@/dashboard/components/layout/DashboardChatAlerts";
 import DashboardConnectivity from "@/dashboard/components/layout/DashboardConnectivity";
 import DashboardErrorBoundary from "@/dashboard/components/ErrorBoundary";
 import DashboardSectionLinks from "@/dashboard/components/layout/DashboardSectionLinks";
@@ -236,6 +237,7 @@ function DashboardLayout() {
       >
         <Header onMenu={() => setMobileOpen(true)} />
         <DashboardConnectivity />
+        {route !== "/dashboard/messages" && <DashboardChatAlerts />}
         <main
           id="dashboard-main"
           tabIndex={-1}
