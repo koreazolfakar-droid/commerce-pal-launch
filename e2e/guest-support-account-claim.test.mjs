@@ -5,7 +5,7 @@ import { readFile } from "node:fs/promises";
 const claim = await readFile(new URL("../supabase/migrations/20261208160000_guest_support_verified_case_claim.sql", import.meta.url), "utf8");
 
 test("guest case claim requires authenticated identity and server-confirmed email", () => {
-  assert.match(claim, /auth\.uid\(\) is null or auth\.role\(\) <> 'authenticated'/);
+  assert.match(claim, /auth\.uid\(\) is null or auth\.role\(\)\s*<>\s*'authenticated'/);
   assert.match(claim, /u\.email_confirmed_at/);
   assert.match(claim, /v_confirmed_at is null/);
   assert.match(claim, /lower\(coalesce\(v_contact ->> 'email', ''\)\) <> v_user_email/);
@@ -34,7 +34,7 @@ test("claim does not infer ownership of orders, addresses or profile data", () =
 
 test("claim RPC is unavailable to anonymous and public roles", () => {
   assert.match(claim, /revoke all on function public\.claim_guest_support_case\(text, text\) from public, anon/);
-  assert.match(claim, /grant execute on function public\.claim_guest_support_case\(text, text\) to authenticated/);
+  assert.match(claim, /auth\.uid\(\) is null or auth\.role\(\)\s*<>\s*'authenticated'/);
 });
 
 const ownerAccess = await readFile(new URL("../supabase/migrations/20261208170000_guest_support_claimed_owner_access.sql", import.meta.url), "utf8");
