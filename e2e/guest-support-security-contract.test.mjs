@@ -54,3 +54,8 @@ test("staff inbox and replies are restricted to the canonical step-up gate", () 
   assert.match(sessionAndInbox, /grant execute on function public\.list_guest_support_cases\(integer\) to authenticated/);
   assert.match(sessionAndInbox, /grant execute on function public\.reply_guest_support_case\(uuid,text\) to authenticated/);
 });
+
+test("staff inbox retains rejected, blocked and expired cases for audit", () => {
+  assert.match(sessionAndInbox, /Include rejected\/blocked\/expired cases for staff audit/);
+  assert.doesNotMatch(sessionAndInbox, /where status in \('pending','approved'\)/);
+});
