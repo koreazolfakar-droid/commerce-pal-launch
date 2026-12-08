@@ -14,7 +14,7 @@ begin
  end if;
  select * into c from private.guest_support_cases where support_id=p_support_id;
  if not found or c.session_expires_at<=now()
-    or c.status in ('rejected','blocked','expired')
+    or c.status<>'approved'
     or c.session_token_hash<>extensions.digest(p_session_token,'sha256') then
    raise exception 'guest support access denied' using errcode='42501';
  end if;
