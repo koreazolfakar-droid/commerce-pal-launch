@@ -9,7 +9,13 @@ test("voice messages support local speed changes and exclusive playback", async 
   assert.match(player,/element\?\.pause\(\)/);
   assert.match(composer,/<SupportVoicePlayer url=\{preview\}/);
   assert.match(viewer,/<SupportVoicePlayer url=\{url\}/);
-  assert.doesNotMatch(player,/localStorage|sessionStorage|fetch\(/);
+  // Waveform decoding may fetch the already-authorized attachment URL in memory.
+  // It must never persist the URL or audio bytes in browser storage.
+  assert.match(player,/fetch\(url,\s*\{signal:\s*controller\.signal\}\)/);
+  assert.match(player,/response\.body\.getReader\(\)/);
+  assert.match(player,/reader\.cancel\(/);
+  assert.match(player,/controller\.abort\(\)/);
+  assert.doesNotMatch(player,/localStorage|sessionStorage/);
 });
 test("voice recording pause, resume and cancel retain the hard timeout and scan gate", async () => {
   const composer = await read("src/components/support/SupportMediaComposer.tsx");
