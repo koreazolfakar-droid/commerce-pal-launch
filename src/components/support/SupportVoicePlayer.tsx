@@ -6,6 +6,41 @@ let activeVoice: HTMLAudioElement | null = null;
 const speeds = [1, 1.5, 2] as const;
 const WAVEFORM_BUCKETS = 48;
 
+async function readBoundedAudio(response: Response, signal: AbortSignal): Promise<ArrayBuffer> {
+  const declaredLength = Number(response.headers.get("content-length"));
+  if (Number.isFinite(declaredLength) && declaredLength > SUPPORT_ATTACHMENT_MAX_BYTES) {
+    throw new Error("Voice preview exceeds attachment limit");
+  }
+  if (!response.body) throw new Error("Streaming voice preview unavailable");
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      if (signal.aborted) throw new DOMException("Aborted", "AbortError");
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!value) continue;
+      total += value.byteLength;
+      if (total > SUPPORT_ATTACHMENT_MAX_BYTES) {
+        await reader.cancel("Voice preview exceeds attachment limit").catch(() => undefined);
+        throw new Error("Voice preview exceeds attachment limit");
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  if (total === 0) throw new Error("Empty voice preview");
+  const bounded = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bounded.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return bounded.buffer;
+}
+
 export function SupportVoicePlayer({url, ar}: {url:string; ar:boolean}) {
   const audio = useRef<HTMLAudioElement>(null);
   const [speed, setSpeed] = useState<(typeof speeds)[number]>(1);
@@ -13,15 +48,13 @@ export function SupportVoicePlayer({url, ar}: {url:string; ar:boolean}) {
   useEffect(() => {
     let cancelled = false;
     let context: AudioContext | null = null;
+    const controller = new AbortController();
     async function buildWaveform() {
       try {
-        const response = await fetch(url);
+        const response = await fetch(url, {signal: controller.signal});
         if (!response.ok) throw new Error("Voice preview unavailable");
-        const declaredLength = Number(response.headers.get("content-length"));
-        if (Number.isFinite(declaredLength) && declaredLength > SUPPORT_ATTACHMENT_MAX_BYTES) throw new Error("Voice preview exceeds attachment limit");
-        const bytes = await response.arrayBuffer();
+        const bytes = await readBoundedAudio(response, controller.signal);
         if (cancelled) return;
-        if (bytes.byteLength === 0 || bytes.byteLength > SUPPORT_ATTACHMENT_MAX_BYTES) throw new Error("Voice preview exceeds attachment limit");
         const AudioContextConstructor = window.AudioContext;
         if (!AudioContextConstructor) throw new Error("Audio decoding unavailable");
         context = new AudioContextConstructor();
@@ -46,6 +79,7 @@ export function SupportVoicePlayer({url, ar}: {url:string; ar:boolean}) {
     void buildWaveform();
     return () => {
       cancelled = true;
+      controller.abort();
       if (context && context.state !== "closed") void context.close().catch(() => undefined);
     };
   }, [url]);
