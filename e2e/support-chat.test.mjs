@@ -297,3 +297,13 @@ test("customer camera uses native rear-camera capture, shared preview and secure
  assert.match(composer,/support-camera-unavailable/);
  assert.match(composer,/queued.data!=="approved"/);
 });
+
+
+test("support messages expose an accessible copy action and never log copied message text", async () => {
+  const thread = await read("src/components/support/SupportThread.tsx");
+  assert.match(thread, /data-testid="support-copy-message"/);
+  assert.match(thread, /aria-label=\{ar \? "نسخ نص الرسالة" : "Copy message text"\}/);
+  assert.match(thread, /navigator\.clipboard\?\.writeText\(message\.body\)/);
+  assert.match(thread, /setCopyError\(true\)/);
+  assert.doesNotMatch(thread, /console\.(log|info|debug)\([^\n]*message\.body/);
+});
