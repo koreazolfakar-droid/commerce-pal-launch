@@ -9,6 +9,7 @@ const WAVEFORM_BUCKETS = 48;
 async function readBoundedAudio(response: Response, signal: AbortSignal): Promise<ArrayBuffer> {
   const declaredLength = Number(response.headers.get("content-length"));
   if (Number.isFinite(declaredLength) && declaredLength > SUPPORT_ATTACHMENT_MAX_BYTES) {
+    await response.body?.cancel("Voice preview exceeds attachment limit").catch(() => undefined);
     throw new Error("Voice preview exceeds attachment limit");
   }
   if (!response.body) throw new Error("Streaming voice preview unavailable");
