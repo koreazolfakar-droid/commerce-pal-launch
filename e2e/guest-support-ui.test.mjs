@@ -27,3 +27,10 @@ test("guest UI does not render composer until server reports approved", () => {
   assert.match(migration, /c\.status<>'approved'/);
   assert.match(migration, /where id=p_case_id and status='approved'/);
 });
+
+
+test("guest Turnstile uses a local structural type and does not redeclare the shared Window API", () => {
+  assert.match(route, /type GuestTurnstileApi/);
+  assert.match(route, /getGuestTurnstile/);
+  assert.doesNotMatch(route, /declare global\\s*\\{\\s*interface Window/);
+});
