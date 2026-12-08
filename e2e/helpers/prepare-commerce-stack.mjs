@@ -49,7 +49,6 @@ if (process.argv.includes("--stop")) {
   setPort("db", "port", portBase + 1);
   setPort("db", "shadow_port", portBase + 2);
   setPort("studio", "port", portBase + 3);
-  setPort("inbucket", "port", portBase + 4);
   setPort("analytics", "port", portBase + 5);
   config = config.replace(
     "[auth.mfa.totp]\nenroll_enabled = false\nverify_enabled = false",
