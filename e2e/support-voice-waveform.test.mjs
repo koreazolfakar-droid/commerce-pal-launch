@@ -8,6 +8,7 @@ test("support voice player derives a bounded waveform from decoded audio samples
   assert.match(player, /const WAVEFORM_BUCKETS = 48/);
   assert.match(player, /context\.decodeAudioData\(bytes\)/);
   assert.match(player, /declaredLength > SUPPORT_ATTACHMENT_MAX_BYTES/);
+  assert.match(player, /response\.body\?\.cancel\(/);
   assert.match(player, /total > SUPPORT_ATTACHMENT_MAX_BYTES/);
   assert.match(player, /response\.body\.getReader\(\)/);
   assert.match(player, /await reader\.cancel\(/);
