@@ -35,7 +35,7 @@ test("storefront support is private and dashboard messages resolve to a live inb
 test("the operational support inbox is available in the sales and customers route registry", async () => {
   const [capabilities, routes] = await Promise.all([read("src/dashboard/config/capabilities.ts"), read("src/dashboard/config/routes.tsx")]);
   assert.doesNotMatch(capabilities, /"\/dashboard\/messages"/);
-  assert.match(routes, /label: "Sales & customers",\s*items: \["Orders", "Customers", "Messages", "Sales"\]/);
+  assert.match(routes, /label: "Sales & customers",\s*items: \["Orders", "Customers", "Messages", "Guest Support", "Sales"\]/);
 });
 
 test("chat and inbox refresh without a full page reload and recover after reconnect", async () => {
