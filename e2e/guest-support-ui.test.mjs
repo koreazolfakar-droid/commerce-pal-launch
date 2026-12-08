@@ -1,0 +1,27 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+const route = await readFile(new URL("../src/routes/guest-support.tsx", import.meta.url), "utf8");
+const migration = await readFile(new URL("../supabase/migrations/20261208001500_guest_support_session_and_staff_inbox.sql", import.meta.url), "utf8");
+
+test("guest UI keeps the secret in tab-scoped storage and requires both identifiers for restore", () => {
+  assert.match(route, /sessionStorage/);
+  assert.doesNotMatch(route, /localStorage/);
+  assert.match(route, /sessionToken\.length >= 40/);
+  assert.match(route, /get_guest_support_session/);
+});
+
+test("guest UI requires a server-verified Turnstile token before intake", () => {
+  assert.match(route, /VITE_TURNSTILE_SITE_KEY/);
+  assert.match(route, /!captchaToken/);
+  assert.match(route, /guest-support-intake/);
+  assert.match(route, /turnstile\/v0\/api\.js/);
+});
+
+test("guest UI does not render composer until server reports approved", () => {
+  assert.match(route, /status === "approved" \?/);
+  assert.match(route, /send_guest_support_message/);
+  assert.match(migration, /c\.status<>'approved'/);
+  assert.match(migration, /where id=p_case_id and status='approved'/);
+});

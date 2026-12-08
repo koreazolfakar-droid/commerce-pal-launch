@@ -1,0 +1,183 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { createFileRoute } from "@tanstack/react-router";
+import { createEphemeralPasskeyClient } from "@/integrations/supabase/client";
+import { StoreLayout } from "@/components/StoreLayout";
+
+export const Route = createFileRoute("/guest-support")({ component: GuestSupportPage });
+
+type GuestMessage = { id: string; sender: "guest" | "support"; body: string; created_at: string };
+type GuestSession = { supportId: string; sessionToken: string; expiresAt: string };
+
+declare global {
+  interface Window {
+    turnstile?: {
+      render: (container: HTMLElement, options: { sitekey: string; callback: (token: string) => void; "expired-callback"?: () => void; "error-callback"?: () => void }) => string;
+      reset: (widgetId?: string) => void;
+      remove: (widgetId?: string) => void;
+    };
+  }
+}
+
+const STORAGE_KEY = "space-call-guest-support-session-v1";
+const SITE_KEY = import.meta.env.VITE_TURNSTILE_SITE_KEY ?? "";
+
+function readSavedSession(): GuestSession | null {
+  try {
+    const raw = sessionStorage.getItem(STORAGE_KEY);
+    if (!raw) return null;
+    const value = JSON.parse(raw) as GuestSession;
+    return typeof value.supportId === "string" && typeof value.sessionToken === "string" && value.sessionToken.length >= 40 ? value : null;
+  } catch { return null; }
+}
+
+function GuestSupportPage() {
+  const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [email, setEmail] = useState("");
+  const [supportId, setSupportId] = useState("");
+  const [sessionToken, setSessionToken] = useState("");
+  const [captchaToken, setCaptchaToken] = useState("");
+  const [status, setStatus] = useState("");
+  const [messages, setMessages] = useState<GuestMessage[]>([]);
+  const [draft, setDraft] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const captchaHost = useRef<HTMLDivElement>(null);
+  const widgetId = useRef<string | null>(null);
+  const client = useRef<ReturnType<typeof createEphemeralPasskeyClient> | null>(null);
+
+  if (!client.current && typeof window !== "undefined") client.current = createEphemeralPasskeyClient();
+
+  useEffect(() => {
+    const saved = readSavedSession();
+    if (saved) {
+      setSupportId(saved.supportId);
+      setSessionToken(saved.sessionToken);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!SITE_KEY || !captchaHost.current) return;
+    let cancelled = false;
+    const render = () => {
+      if (cancelled || !captchaHost.current || !window.turnstile || widgetId.current) return;
+      widgetId.current = window.turnstile.render(captchaHost.current, {
+        sitekey: SITE_KEY,
+        callback: setCaptchaToken,
+        "expired-callback": () => setCaptchaToken(""),
+        "error-callback": () => setCaptchaToken(""),
+      });
+    };
+    if (window.turnstile) render();
+    else {
+      const existing = document.querySelector<HTMLScriptElement>('script[data-guest-turnstile="true"]');
+      if (existing) existing.addEventListener("load", render, { once: true });
+      else {
+        const script = document.createElement("script");
+        script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+        script.async = true;
+        script.defer = true;
+        script.dataset.guestTurnstile = "true";
+        script.addEventListener("load", render, { once: true });
+        document.head.appendChild(script);
+      }
+    }
+    return () => { cancelled = true; if (widgetId.current) window.turnstile?.remove(widgetId.current); widgetId.current = null; };
+  }, []);
+
+  const saveSession = (value: GuestSession) => {
+    sessionStorage.setItem(STORAGE_KEY, JSON.stringify(value));
+    setSupportId(value.supportId);
+    setSessionToken(value.sessionToken);
+  };
+
+  const refresh = useCallback(async (id = supportId, token = sessionToken) => {
+    if (!id || !token || !client.current) return;
+    const { data, error: rpcError } = await (client.current as any).rpc("get_guest_support_session", { p_support_id: id.trim().toUpperCase(), p_session_token: token });
+    if (rpcError) throw rpcError;
+    const result = data as { support_id: string; status: string; expires_at: string; messages: GuestMessage[] };
+    setStatus(result.status);
+    setMessages(Array.isArray(result.messages) ? result.messages : []);
+  }, [supportId, sessionToken]);
+
+  useEffect(() => {
+    if (!supportId || !sessionToken) return;
+    let active = true;
+    const tick = async () => { try { await refresh(); if (!active) return; setError(""); } catch { if (active) setError("تعذّر التحقق من الجلسة. أدخل Support ID ومفتاح الجلسة الصحيحين."); } };
+    void tick();
+    const timer = window.setInterval(() => void tick(), 15000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [supportId, sessionToken, refresh]);
+
+  const createRequest = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault(); setBusy(true); setError("");
+    try {
+      if (!captchaToken) throw new Error("أكمل اختبار التحقق أولاً.");
+      const { data, error: invokeError } = await client.current!.functions.invoke("guest-support-intake", { body: { name, phone, email, captchaToken } });
+      if (invokeError) throw invokeError;
+      if (!data?.supportId || !data?.sessionToken) throw new Error("تعذّر إنشاء جلسة الدعم.");
+      saveSession({ supportId: data.supportId, sessionToken: data.sessionToken, expiresAt: data.expiresAt });
+      setStatus(data.status); setMessages([]);
+      setName(""); setPhone(""); setEmail("");
+      setCaptchaToken("");
+      if (widgetId.current) window.turnstile?.reset(widgetId.current);
+    } catch (e) { setError(e instanceof Error ? e.message : "تعذّر إرسال الطلب."); }
+    finally { setBusy(false); }
+  };
+
+  const restore = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault(); setBusy(true); setError("");
+    try {
+      const id = supportId.trim().toUpperCase();
+      await refresh(id, sessionToken);
+      saveSession({ supportId: id, sessionToken, expiresAt: "" });
+    } catch (e) { setError(e instanceof Error ? e.message : "بيانات الاستعادة غير صحيحة."); }
+    finally { setBusy(false); }
+  };
+
+  const send = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault(); setBusy(true); setError("");
+    try {
+      const { error: rpcError } = await (client.current as any).rpc("send_guest_support_message", { p_support_id: supportId, p_session_token: sessionToken, p_body: draft });
+      if (rpcError) throw rpcError;
+      setDraft("");
+      await refresh();
+    } catch (e) { setError(e instanceof Error ? e.message : "تعذّر إرسال الرسالة."); }
+    finally { setBusy(false); }
+  };
+
+  const disconnect = () => {
+    sessionStorage.removeItem(STORAGE_KEY); setSupportId(""); setSessionToken(""); setStatus(""); setMessages([]); setError("");
+  };
+
+  return <StoreLayout>
+    <main dir="rtl" className="mx-auto w-full max-w-2xl space-y-5 px-4 py-8">
+      <header className="space-y-2"><p className="text-xs font-semibold text-primary">SPACE CALL · SUPPORT</p><h1 className="text-2xl font-bold tracking-tight">الدعم بدون تسجيل دخول</h1><p className="text-sm leading-6 text-muted-foreground">أرسل طلبك كضيف. لن تبدأ المحادثة قبل موافقة فريق الدعم. احتفظ بمفتاح الجلسة السري؛ Support ID وحده لا يمنح الوصول.</p></header>
+      {!supportId || !sessionToken ? <div className="grid gap-5 rounded-2xl border bg-card p-4 sm:p-6">
+        <form onSubmit={createRequest} className="space-y-3">
+          <h2 className="font-semibold">طلب دعم جديد</h2>
+          <label className="block space-y-1 text-sm">الاسم<input required minLength={2} maxLength={100} value={name} onChange={e=>setName(e.target.value)} autoComplete="name" className="min-h-11 w-full rounded-lg border bg-background px-3"/></label>
+          <label className="block space-y-1 text-sm">رقم الهاتف<input required maxLength={24} value={phone} onChange={e=>setPhone(e.target.value)} autoComplete="tel" className="min-h-11 w-full rounded-lg border bg-background px-3" dir="ltr"/></label>
+          <label className="block space-y-1 text-sm">البريد الإلكتروني<input required type="email" maxLength={254} value={email} onChange={e=>setEmail(e.target.value)} autoComplete="email" className="min-h-11 w-full rounded-lg border bg-background px-3" dir="ltr"/></label>
+          <div ref={captchaHost} className="min-h-[65px]"/>
+          {!SITE_KEY && <p role="alert" className="text-xs text-destructive">التحقق غير مهيأ في هذه البيئة؛ لا يمكن إرسال طلب ضيف حالياً.</p>}
+          <button disabled={busy || !captchaToken || !SITE_KEY} className="min-h-11 w-full rounded-lg bg-primary px-4 font-semibold text-primary-foreground disabled:opacity-50">{busy ? "جارٍ الإرسال…" : "إرسال طلب الدعم"}</button>
+        </form>
+        <div className="border-t pt-4">
+          <h2 className="mb-2 font-semibold">استعادة طلب سابق</h2>
+          <form onSubmit={restore} className="space-y-2">
+            <input required value={supportId} onChange={e=>setSupportId(e.target.value)} placeholder="Support ID — SC-XXXXXXXXXX" className="min-h-11 w-full rounded-lg border bg-background px-3" dir="ltr"/>
+            <input required minLength={40} value={sessionToken} onChange={e=>setSessionToken(e.target.value)} placeholder="مفتاح الجلسة السري" className="min-h-11 w-full rounded-lg border bg-background px-3" dir="ltr" autoComplete="off"/>
+            <button disabled={busy} className="min-h-11 rounded-lg border px-4 font-semibold disabled:opacity-50">استعادة الجلسة</button>
+          </form>
+        </div>
+      </div> : <section className="space-y-4 rounded-2xl border bg-card p-4 sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-2"><div><p className="text-xs text-muted-foreground">Support ID</p><p className="font-mono font-bold" dir="ltr">{supportId}</p></div><button type="button" onClick={disconnect} className="min-h-10 rounded-lg border px-3 text-xs">إنهاء الجلسة على هذا الجهاز</button></div>
+        <div className="rounded-xl bg-muted/50 p-3 text-sm"><strong>حالة الطلب: </strong>{status === "pending" ? "بانتظار موافقة فريق الدعم" : status === "approved" ? "تمت الموافقة — يمكنك المحادثة" : status === "rejected" ? "تم رفض الطلب" : status === "blocked" ? "تم حظر الطلب" : status || "جارٍ التحقق"}</div>
+        {status === "approved" ? <><div className="max-h-[50vh] space-y-3 overflow-y-auto" aria-live="polite">{messages.map(message=><article key={message.id} className={"max-w-[88%] rounded-xl p-3 text-sm " + (message.sender === "guest" ? "ms-auto bg-primary text-primary-foreground" : "me-auto bg-muted")}><p className="whitespace-pre-wrap break-words">{message.body}</p><time className="mt-1 block text-[10px] opacity-70">{new Date(message.created_at).toLocaleString("ar-LB")}</time></article>)}</div><form onSubmit={send} className="flex gap-2"><textarea required maxLength={2000} value={draft} onChange={e=>setDraft(e.target.value)} rows={2} placeholder="اكتب رسالتك…" className="min-h-12 min-w-0 flex-1 resize-y rounded-lg border bg-background p-3"/><button disabled={busy || !draft.trim()} className="min-h-12 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-50">إرسال</button></form></> : status === "pending" ? <p className="text-sm text-muted-foreground">ستظهر المحادثة هنا بعد الموافقة. لا يمكن إرسال رسائل قبل ذلك.</p> : null}
+      </section>}
+      {error && <p role="alert" className="rounded-lg bg-destructive/10 p-3 text-sm text-destructive">{error}</p>}
+      <p className="text-xs leading-5 text-muted-foreground">مفتاح الجلسة يُحفظ في sessionStorage لهذا التبويب فقط. لا تشاركه مع أي شخص. انتهاء الجلسة أو حظر الطلب يلغي الوصول.</p>
+    </main>
+  </StoreLayout>;
+}
