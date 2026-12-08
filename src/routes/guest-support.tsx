@@ -64,6 +64,23 @@ function GuestSupportPage() {
     }
   }, []);
 
+  // Reflect only the authenticated Supabase user's server-returned verified email.
+  // This does not change the Google OAuth flow; it only enables the claim UI after
+  // an existing sign-in session is restored or changes.
+  useEffect(() => {
+    let active = true;
+    const syncVerifiedEmail = async () => {
+      const { data, error } = await supabase.auth.getUser();
+      if (!active) return;
+      setVerifiedAccountEmail(!error && data.user?.email_confirmed_at ? (data.user.email ?? "").toLowerCase() : "");
+    };
+    void syncVerifiedEmail();
+    const { data: listener } = supabase.auth.onAuthStateChange(() => {
+      void syncVerifiedEmail();
+    });
+    return () => { active = false; listener.subscription.unsubscribe(); };
+  }, []);
+
   useEffect(() => {
     if (!SITE_KEY || !captchaHost.current) return;
     let cancelled = false;
