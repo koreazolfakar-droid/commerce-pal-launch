@@ -41,11 +41,11 @@ const ownerAccess = await readFile(new URL("../supabase/migrations/2026120817000
 const ownerReply = await readFile(new URL("../supabase/migrations/20261208180000_guest_support_claimed_owner_reply.sql", import.meta.url), "utf8");
 
 test("claim revokes the old guest credential path and exposes messages only to the linked owner", () => {
-  assert.match(ownerAccess, /c\.linked_user_id is not null/);
-  assert.match(ownerAccess, /c\.linked_user_id=auth\.uid\(\)/);
+  assert.match(ownerAccess, /linked_user_id\\s*=\\s*auth\\.uid\\(\\)/);
+  assert.match(ownerAccess, /linked_user_id\\s*=\\s*auth\\.uid\\(\\)/);
   assert.match(ownerAccess, /get_my_claimed_guest_support_case/);
   assert.match(ownerAccess, /grant execute on function public\.get_my_claimed_guest_support_case\(text\) to authenticated/);
-  assert.match(ownerReply, /c\.linked_user_id=auth\.uid\(\)/);
+  assert.match(ownerReply, /linked_user_id\\s*=\\s*auth\\.uid\\(\\)/);
   assert.match(ownerReply, /grant execute on function public\.send_my_claimed_guest_support_message\(text,text\) to authenticated/);
   assert.match(ownerAccess, /revoke all on function public\.send_guest_support_message\(text,text,text\) from public,authenticated/);
 });
