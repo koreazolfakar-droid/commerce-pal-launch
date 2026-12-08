@@ -24,13 +24,37 @@ if (process.argv.includes("--stop")) {
   mkdirSync(stackDir, { recursive: true, mode: 0o700 });
   cli(["init", "--force"]);
   const configPath = join(stackDir, "supabase/config.toml");
-  writeFileSync(
-    configPath,
-    readFileSync(configPath, "utf8").replace(
-      "[auth.mfa.totp]\nenroll_enabled = false\nverify_enabled = false",
-      "[auth.mfa.totp]\nenroll_enabled = true\nverify_enabled = true",
-    ),
+  let config = readFileSync(configPath, "utf8");
+  // Concurrent Supabase-backed workflows must not contend for the CLI's
+  // default host ports (especially PostgreSQL 54322).
+  const portBase = 55000 + (Number(process.env.GITHUB_RUN_ID || process.pid) % 1000) * 6;
+  const setPort = (section, key, value) => {
+    const lines = config.split("\n");
+    let inSection = false;
+    let updated = false;
+    for (let index = 0; index < lines.length; index++) {
+      const line = lines[index];
+      if (line.trimStart().startsWith("[") && line.trim().endsWith("]")) {
+        inSection = line.trim() === `[${section}]`;
+      } else if (inSection && line.trimStart().startsWith(`${key} =`)) {
+        lines[index] = `${line.slice(0, line.indexOf("=") + 1)} ${value}`;
+        updated = true;
+        break;
+      }
+    }
+    if (!updated) throw new Error(`Missing Supabase [${section}].${key} setting`);
+    config = lines.join("\n");
+  };
+  setPort("api", "port", portBase);
+  setPort("db", "port", portBase + 1);
+  setPort("db", "shadow_port", portBase + 2);
+  setPort("studio", "port", portBase + 3);
+  setPort("analytics", "port", portBase + 5);
+  config = config.replace(
+    "[auth.mfa.totp]\nenroll_enabled = false\nverify_enabled = false",
+    "[auth.mfa.totp]\nenroll_enabled = true\nverify_enabled = true",
   );
+  writeFileSync(configPath, config);
   const migrationDir = join(stackDir, "supabase/migrations");
   rmSync(migrationDir, { recursive: true, force: true });
   mkdirSync(migrationDir);
