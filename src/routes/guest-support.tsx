@@ -118,13 +118,13 @@ function GuestSupportPage() {
   }, [supportId, sessionToken, claimed]);
 
   useEffect(() => {
-    if (!supportId || !sessionToken) return;
+    if (!supportId || (!sessionToken && !claimed)) return;
     let active = true;
     const tick = async () => { try { await refresh(); if (!active) return; setError(""); } catch { if (active) setError("تعذّر التحقق من الجلسة. أدخل Support ID ومفتاح الجلسة الصحيحين."); } };
     void tick();
     const timer = window.setInterval(() => void tick(), 15000);
     return () => { active = false; window.clearInterval(timer); };
-  }, [supportId, sessionToken, refresh]);
+  }, [supportId, sessionToken, claimed, refresh]);
 
   const createRequest = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault(); setBusy(true); setError("");
