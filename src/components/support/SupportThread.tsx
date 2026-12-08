@@ -15,7 +15,7 @@ import { PurchasedItemPreview, SupportPurchasedPicker, type PurchasedSelection }
 import { fetchProductRecommendations, searchStorefront } from "@/lib/storefrontData";
 import { productPrimaryVariant } from "@/lib/productPricing";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowDown, Ban, Bell, Check, CheckCheck, ChevronUp, LogOut, Headphones, Loader2, LockKeyhole, MessageSquareText, MoreHorizontal, Plus, Reply, Search, Send, ShoppingBag, Star, X } from "lucide-react";
+import { ArrowDown, Ban, Bell, Check, CheckCheck, ChevronUp, Copy, LogOut, Headphones, Loader2, LockKeyhole, MessageSquareText, MoreHorizontal, Plus, Reply, Search, Send, ShoppingBag, Star, X } from "lucide-react";
 import { supportInboxAction, loadSupportThread, supportLifecycle, type SupportLifecycleAction, sendSupportMessage, SUPPORT_MAX_LENGTH, SUPPORT_THREAD_REFRESH_MS, SUPPORT_ERROR_REFRESH_MS, supportProductPreview, purchasedInquiryPrefix, sendSupportPurchasedInquiry, sendSupportOrderStatus, EMPTY_SUPPORT_MESSAGES, type SupportHistoryCursor, type SupportProductContext, type SupportMessage } from "@/lib/supportChat";
 
 import { dayKey, dayLabel, displayMessage } from "./supportThreadPresentation";
@@ -31,6 +31,19 @@ export function SupportThread({ customerId, viewerId, sender, ar, product, custo
   const replyGesture = useRef<{ id: string; x: number; y: number; active: boolean } | null>(null);
   useEffect(() => { setReplyTo(null); replyGesture.current = null; }, [customerId, viewerId, sender]);
   const [expandedMessages, setExpandedMessages] = useState<Set<string>>(() => new Set());
+  const [copiedMessageId, setCopiedMessageId] = useState<string | null>(null);
+  const [copyError, setCopyError] = useState(false);
+  async function copyMessage(message: SupportMessage) {
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error("Clipboard unavailable");
+      await navigator.clipboard.writeText(message.body);
+      setCopiedMessageId(message.id);
+      setCopyError(false);
+    } catch {
+      setCopiedMessageId(null);
+      setCopyError(true);
+    }
+  }
   const [pickedProduct, setPickedProduct] = useState<SupportProductContext | null>(null);
   const [picker, setPicker] = useState(false);
   const [toolsOpen, setToolsOpen] = useState(false);
@@ -451,6 +464,7 @@ export function SupportThread({ customerId, viewerId, sender, ar, product, custo
     {confirmAction && <div role="group" aria-label={ar ? "تأكيد الإجراء" : "Confirm action"} className="shrink-0 space-y-2 border-b border-border bg-card p-3 text-xs"><p>{confirmAction === "close" ? (ar ? "إنهاء المحادثة الحالية؟ يمكنك فتحها مجدداً لاحقاً." : "End this conversation? You can reopen it later.") : confirmAction === "block" ? (ar ? "حظر المراسلة فقط لهذا الحساب؟" : "Block support messages for this account only?") : (ar ? "السماح بالمراسلة مجدداً؟" : "Allow support messaging again?")}</p><div className="flex gap-2"><button type="button" data-testid="support-confirm-action" onClick={() => void changeLifecycle(confirmAction)} className="min-h-9 rounded-lg bg-primary px-3 text-primary-foreground">{ar ? "تأكيد" : "Confirm"}</button><button type="button" onClick={() => setConfirmAction(null)} className="min-h-9 rounded-lg border border-border px-3">{ar ? "إلغاء" : "Cancel"}</button></div></div>}
     {lifecycleError && <p role="alert" className="shrink-0 px-3 py-1 text-xs text-destructive">{lifecycleError}</p>}
     {notificationStatus && <p role="status" className="bg-muted/40 px-3 py-1 text-xs text-muted-foreground">{notificationStatus}</p>}
+    {copyError && <p role="status" data-testid="support-copy-error" className="px-3 py-1 text-xs text-muted-foreground">{ar ? "تعذر النسخ. تحقق من إذن الحافظة في المتصفح." : "Could not copy. Check your browser clipboard permission."}</p>}
     {historySearchOpen && <div className="shrink-0 space-y-1 border-b border-border bg-card p-2"><div className="flex gap-2"><input autoFocus value={historyTerm} onKeyDown={event => { if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); closeHistorySearch(); } }} onChange={event => { setHistoryTerm(event.target.value); setArchiveSearchTerm(""); }} maxLength={100} placeholder={ar ? "ابحث في هذه الصفحة…" : "Search this page…"} aria-label={ar ? "البحث في صفحة الرسائل" : "Search this message page"} className="min-h-10 min-w-0 flex-1 rounded-lg border border-input bg-background px-3 text-sm"/><button type="button" aria-label={ar ? "إغلاق البحث" : "Close search"} onClick={closeHistorySearch} className="grid size-10 place-items-center rounded-lg hover:bg-muted"><X className="size-4"/></button></div><button type="button" disabled={historyTerm.trim().length < 2 || archiveLoading} onClick={() => {setArchiveStarts([firstArchiveStart]);setArchiveSearchTerm(historyTerm.trim());}} className="min-h-10 rounded-lg border border-border px-3 text-xs font-medium text-primary disabled:opacity-50">{ar ? "ابحث في آخر 500 رسالة" : "Search last 500 messages"}</button>{archiveLoading && <p role="status" className="text-xs text-muted-foreground">{ar ? "جارٍ البحث في السجل…" : "Searching history…"}</p>}{archiveError && archiveActive && <p role="alert" className="text-xs text-destructive">{ar ? "تعذر البحث في السجل." : "History search failed."}</p>}<p role="status" className="text-xs text-muted-foreground">{archiveActive && archiveResults ? (ar ? "نتائج البحث في السجل:" : "History matches:") : (ar ? "النتائج في الصفحة الحالية:" : "Results on this page:")} {visibleMessages.length} · {ar ? "الدفعة" : "Batch"} {archiveActive?archiveStarts.length:1}</p>{archiveActive && <div className="flex items-center gap-2">{archiveStarts.length>1 && <button type="button" disabled={archiveLoading} onClick={()=>setArchiveStarts(starts=>starts.slice(0,-1))} className="min-h-9 text-xs text-primary underline">{ar?"نتائج أحدث":"Newer results"}</button>}{archiveResults?.next && <button type="button" disabled={archiveLoading} onClick={()=>{const next=archiveResults.next;if(next)setArchiveStarts(starts=>[...starts,next]);}} className="min-h-9 text-xs text-primary underline">{ar?"البحث في 500 رسالة أقدم":"Search 500 older messages"}</button>}</div>}</div>}
     <div className="relative flex min-h-0 flex-1 flex-col">
       <div ref={scroller} role="log" data-compact-history={page === 0 && !historySearchOpen && messages.length > 0 ? "true" : undefined} aria-label={ar ? "المحادثة" : "Conversation"} onScroll={event => {
@@ -545,6 +559,7 @@ export function SupportThread({ customerId, viewerId, sender, ar, product, custo
                 {display.folded && <details className="mt-1 text-[11px] opacity-90" onToggle={event => { const open = event.currentTarget.open; setExpandedMessages(current => { if (current.has(message.id) === open) return current; const next = new Set(current); if (open) next.add(message.id); else next.delete(message.id); return next; }); }}><summary className="cursor-pointer">{ar ? "النص الكامل" : "Full message"}</summary>{expandedMessages.has(message.id) && <p dir="auto" className="mt-1 whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{message.body}</p>}</details>}
                 {mediaMetadata.filter(meta=>meta.message_id===message.id).map(meta=><SupportMediaMessage key={meta.message_id} meta={meta} customerId={customerId} sender={sender} ar={ar}/>)}
                 <div className="mt-0.5 flex items-center justify-end gap-1 text-[10px] leading-tight tabular-nums text-muted-foreground">
+                  <button type="button" data-testid="support-copy-message" aria-label={ar ? "نسخ نص الرسالة" : "Copy message text"} title={copiedMessageId === message.id ? (ar ? "تم النسخ" : "Copied") : (ar ? "نسخ الرسالة" : "Copy message")} onClick={() => void copyMessage(message)} className="grid size-7 place-items-center rounded-md hover:bg-muted focus-visible:outline-2 focus-visible:outline-primary"><Copy className="size-3.5" aria-hidden="true"/></button>
                   <time dateTime={message.created_at}>{new Date(message.created_at).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" })}</time>
                   {mine && <span title={receipt} className={"flex items-center gap-0.5 " + (read ? "text-primary" : "")}>{delivered || read ? <CheckCheck className="size-3.5" aria-hidden="true"/> : <Check className="size-3.5" aria-hidden="true"/>}<span className={read ? "" : "sr-only"}>{receipt}</span></span>}
                 </div>
