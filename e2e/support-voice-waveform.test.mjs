@@ -7,6 +7,8 @@ const player = await readFile(new URL("../src/components/support/SupportVoicePla
 test("support voice player derives a bounded waveform from decoded audio samples", () => {
   assert.match(player, /const WAVEFORM_BUCKETS = 48/);
   assert.match(player, /context\.decodeAudioData\(bytes\)/);
+  assert.match(player, /declaredLength > SUPPORT_ATTACHMENT_MAX_BYTES/);
+  assert.match(player, /bytes\.byteLength > SUPPORT_ATTACHMENT_MAX_BYTES/);
   assert.match(player, /decoded\.getChannelData\(0\)/);
   assert.match(player, /Math\.max\(peak, Math\.abs\(samples\[cursor\]\)\)/);
   assert.match(player, /data-testid="support-voice-waveform"/);
