@@ -18,12 +18,18 @@ begin
     or c.session_token_hash<>extensions.digest(p_session_token,'sha256') then
    raise exception 'guest support access denied' using errcode='42501';
  end if;
+ -- Bound decryption and response size even if a case accumulated a long history.
  select coalesce(jsonb_agg(jsonb_build_object(
    'id',m.id,'sender',m.sender,
    'body',extensions.pgp_sym_decrypt(m.body_ciphertext,private.guest_support_key()),
    'created_at',m.created_at
  ) order by m.created_at,m.id),'[]'::jsonb)
- into msgs from private.guest_support_messages m where m.case_id=c.id;
+ into msgs
+ from (select id,sender,body_ciphertext,created_at
+       from private.guest_support_messages
+       where case_id=c.id
+       order by created_at desc,id desc
+       limit 100) m;
  return jsonb_build_object('support_id',c.support_id,'status',c.status,
    'expires_at',c.session_expires_at,'messages',msgs);
 end $$;
