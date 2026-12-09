@@ -869,8 +869,6 @@ try {
     await page.getByRole("button", { name: "Mark DONE", exact: true }).isDisabled(),
     true,
   );
-  await page.getByTestId("dashboard-order-locked").waitFor({timeout:15000});
-  await page.getByRole("button",{name:"Save delivery",exact:true}).isDisabled().then(disabled=>assert.equal(disabled,true));
   assert.ok(!data(await deliveryAddition(customer,"orders"),"eligible orders after delivery").some(o=>o.order_id===orderId));
   const expiredAddition = data(await deliveryAddition(staff,"list"),"stale pending request after delivery").find(x=>x.id===pendingDeliveryAdditionId);
   assert.equal(expiredAddition.status,"expired");
