@@ -31,6 +31,7 @@ test("guest claim and post-claim moderation execute against isolated PostgreSQL"
       email text,
       email_confirmed_at timestamptz
     );
+    create unique index auth_users_email_lower_unique on auth.users(lower(email)) where email is not null;
     create table private.guest_support_cases (
       id uuid primary key,
       support_id text unique not null,
@@ -118,6 +119,9 @@ test("guest claim and post-claim moderation execute against isolated PostgreSQL"
   // A second verified account with the same email and a valid replayed guest
   // secret must receive the same generic denial, not learn that the case is
   // already linked to another user. The row lock serializes this claim path.
+  // Model a legitimate email change by the original owner, after which a
+  // different verified account may acquire the released address.
+  await db.query("update auth.users set email=$2 where id=$1", [userId, "changed@example.com"]);
   const secondUserId = "99999999-9999-4999-8999-999999999999";
   await db.query(
     "insert into auth.users(id,email,email_confirmed_at) values ($1,$2,now())",
