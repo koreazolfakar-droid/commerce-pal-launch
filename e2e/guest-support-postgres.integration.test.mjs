@@ -5,6 +5,7 @@ import { readFile } from "node:fs/promises";
 
 const migrationRoot = new URL("../supabase/migrations/", import.meta.url);
 const migrationNames = [
+  "20261207200000_guest_support_isolated_cases.sql",
   "20261208160000_guest_support_verified_case_claim.sql",
   "20261208170000_guest_support_claimed_owner_access.sql",
   "20261208180000_guest_support_claimed_owner_reply.sql",
@@ -70,6 +71,14 @@ test("guest claim and post-claim moderation execute against isolated PostgreSQL"
 
   for (const name of migrationNames) {
     const sql = await readFile(new URL(name, migrationRoot), "utf8");
+    if (name === "20261207200000_guest_support_isolated_cases.sql") {
+      // Execute the production moderation RPC definition against the isolated fixture;
+      // the migration itself also provisions Vault, which is intentionally not emulated here.
+      const moderation = sql.match(/create or replace function public\\.moderate_guest_support_case\\([\\s\\S]*?\\$\\$;/i);
+      assert.ok(moderation, "production moderation RPC definition must exist");
+      await db.exec(moderation[0]);
+      continue;
+    }
     await db.exec(sql);
   }
 
