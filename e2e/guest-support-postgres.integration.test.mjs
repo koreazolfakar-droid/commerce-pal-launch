@@ -135,7 +135,7 @@ test("guest claim and post-claim moderation execute against isolated PostgreSQL"
   );
 });
 
-test("claim rejects unverified or mismatched account email", async (t) => {
+test("claim rejects an unverified account email", async (t) => {
   const db = new PGlite();
   t.after(async () => db.close());
   await db.exec(`
@@ -169,4 +169,50 @@ test("claim rejects unverified or mismatched account email", async (t) => {
     db.query("select public.claim_guest_support_case($1,$2)", ["SC-ZYXWVUT987","S".repeat(64)]),
     /verified account email required/,
   );
+});
+
+
+test("claim rejects wrong session secrets, expired sessions, and verified-email mismatches", async (t) => {
+  const db = new PGlite();
+  t.after(async () => db.close());
+  await db.exec(`
+    create schema auth; create schema private; create schema extensions;
+    create role anon; create role authenticated; create role service_role;
+    create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz);
+    create table private.guest_support_cases(
+      id uuid primary key,support_id text unique not null,session_token_hash bytea not null,
+      session_expires_at timestamptz not null,status text not null,contact_ciphertext bytea not null,
+      linked_user_id uuid,linked_at timestamptz
+    );
+    create function auth.uid() returns uuid language sql stable as
+      $$ select nullif(current_setting('test.user_id',true),'')::uuid $$;
+    create function auth.role() returns text language sql stable as
+      $$ select coalesce(nullif(current_setting('test.role',true),''),'anon') $$;
+    create function private.guest_support_key() returns text language sql immutable as $$ select 'test' $$;
+    create function extensions.digest(text,text) returns bytea language sql immutable as $$ select convert_to($1,'UTF8') $$;
+    create function extensions.pgp_sym_decrypt(bytea,text) returns text language sql immutable as $$ select convert_from($1,'UTF8') $$;
+  `);
+  const sql = await readFile(new URL(migrationNames[1], migrationRoot), "utf8");
+  const claimSql = sql.slice(sql.indexOf("create or replace function public.claim_guest_support_case"));
+  await db.exec(claimSql);
+  const userId = "55555555-5555-4555-8555-555555555555";
+  await db.query("insert into auth.users(id,email,email_confirmed_at) values($1,$2,now())", [userId,"verified@example.com"]);
+  const cases = [
+    ["66666666-6666-4666-8666-666666666666","SC-WRONGKEY01","correct-secret","verified@example.com", "now()+interval '1 hour'"],
+    ["77777777-7777-4777-8777-777777777777","SC-EXPIRED01","expired-secret","verified@example.com", "now()-interval '1 hour'"],
+    ["88888888-8888-4888-8888-888888888888","SC-MISMATCH1","mismatch-secret","other@example.com", "now()+interval '1 hour'"],
+  ];
+  for (const [id,supportId,token,email,expiry] of cases) {
+    await db.query(
+      `insert into private.guest_support_cases
+        (id,support_id,session_token_hash,session_expires_at,status,contact_ciphertext)
+       values($1,$2,convert_to($3,'UTF8'),${expiry},'approved',convert_to($4,'UTF8'))`,
+      [id,supportId,token,JSON.stringify({email})],
+    );
+  }
+  await db.query("select set_config('test.user_id',$1,false)", [userId]);
+  await db.query("select set_config('test.role','authenticated',false)");
+  await assert.rejects(db.query("select public.claim_guest_support_case($1,$2)", ["SC-WRONGKEY01","wrong-secret"]));
+  await assert.rejects(db.query("select public.claim_guest_support_case($1,$2)", ["SC-EXPIRED01","expired-secret"]), /guest claim denied/);
+  await assert.rejects(db.query("select public.claim_guest_support_case($1,$2)", ["SC-MISMATCH1","mismatch-secret"]), /verified email does not match guest contact/);
 });
