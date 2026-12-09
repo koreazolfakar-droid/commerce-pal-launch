@@ -199,8 +199,8 @@ test("claim rejects wrong session secrets, expired sessions, and verified-email 
   await db.query("insert into auth.users(id,email,email_confirmed_at) values($1,$2,now())", [userId,"verified@example.com"]);
   const cases = [
     ["66666666-6666-4666-8666-666666666666","SC-WRONGKEY01","correct-secret","verified@example.com", "now()+interval '1 hour'"],
-    ["77777777-7777-4777-8777-777777777777","SC-EXPIRED01","expired-secret","verified@example.com", "now()-interval '1 hour'"],
-    ["88888888-8888-4888-8888-888888888888","SC-MISMATCH1","mismatch-secret","other@example.com", "now()+interval '1 hour'"],
+    ["77777777-7777-4777-8777-777777777777","SC-EXPIRED001","expired-secret","verified@example.com", "now()-interval '1 hour'"],
+    ["88888888-8888-4888-8888-888888888888","SC-MISMATCH01","mismatch-secret","other@example.com", "now()+interval '1 hour'"],
   ];
   for (const [id,supportId,token,email,expiry] of cases) {
     await db.query(
@@ -213,6 +213,6 @@ test("claim rejects wrong session secrets, expired sessions, and verified-email 
   await db.query("select set_config('test.user_id',$1,false)", [userId]);
   await db.query("select set_config('test.role','authenticated',false)");
   await assert.rejects(db.query("select public.claim_guest_support_case($1,$2)", ["SC-WRONGKEY01","wrong-secret"]));
-  await assert.rejects(db.query("select public.claim_guest_support_case($1,$2)", ["SC-EXPIRED01","expired-secret"]), /guest claim denied/);
-  await assert.rejects(db.query("select public.claim_guest_support_case($1,$2)", ["SC-MISMATCH1","mismatch-secret"]), /verified email does not match guest contact/);
+  await assert.rejects(db.query("select public.claim_guest_support_case($1,$2)", ["SC-EXPIRED001","expired-secret"]), /guest claim denied/);
+  await assert.rejects(db.query("select public.claim_guest_support_case($1,$2)", ["SC-MISMATCH01","mismatch-secret"]), /verified email does not match guest contact/);
 });
