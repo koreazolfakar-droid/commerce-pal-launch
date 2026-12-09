@@ -10,6 +10,7 @@ const migrationNames = [
   "20261208170000_guest_support_claimed_owner_access.sql",
   "20261208180000_guest_support_claimed_owner_reply.sql",
   "20261209024700_guest_support_moderation_after_claim.sql",
+  "20261209140000_guest_support_claim_generic_cross_account_denial.sql",
 ];
 
 test("guest claim and post-claim moderation execute against isolated PostgreSQL", async (t) => {
@@ -113,6 +114,21 @@ test("guest claim and post-claim moderation execute against isolated PostgreSQL"
   );
   assert.equal(linked.rows[0].linked_user_id, userId);
   assert.ok(linked.rows[0].linked_at);
+
+  // A second verified account with the same email and a valid replayed guest
+  // secret must receive the same generic denial, not learn that the case is
+  // already linked to another user. The row lock serializes this claim path.
+  const secondUserId = "99999999-9999-4999-8999-999999999999";
+  await db.query(
+    "insert into auth.users(id,email,email_confirmed_at) values ($1,$2,now())",
+    [secondUserId, "verified@example.com"],
+  );
+  await db.query("select set_config('test.user_id',$1,false)", [secondUserId]);
+  await assert.rejects(
+    db.query("select public.claim_guest_support_case($1,$2)", [supportId, token]),
+    /guest claim denied/,
+  );
+  await db.query("select set_config('test.user_id',$1,false)", [userId]);
 
   // Moderation after claim must commit, retain the ownership audit link,
   // and revoke the former owner's message access.
