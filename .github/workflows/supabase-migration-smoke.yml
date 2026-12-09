@@ -1,0 +1,39 @@
+name: Supabase Migration Smoke
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "supabase/**"
+      - ".github/workflows/supabase-migration-smoke.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: supabase-migration-smoke-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  migrations:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6.1.0
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Start isolated local Supabase stack
+        run: supabase start -x studio,imgproxy,inbucket,logflare,vector
+      - name: Apply every repository migration to a fresh local database
+        run: supabase db reset --local
+      - name: Verify local database and migration state
+        run: |
+          supabase status
+          supabase migration list --local
+      - name: Stop isolated local Supabase stack
+        if: always()
+        run: supabase stop --no-backup
