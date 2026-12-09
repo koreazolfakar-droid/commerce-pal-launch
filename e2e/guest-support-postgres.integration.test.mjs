@@ -198,9 +198,9 @@ test("claim rejects wrong session secrets, expired sessions, and verified-email 
   const userId = "55555555-5555-4555-8555-555555555555";
   await db.query("insert into auth.users(id,email,email_confirmed_at) values($1,$2,now())", [userId,"verified@example.com"]);
   const cases = [
-    ["66666666-6666-4666-8666-666666666666","SC-WRONGKEY01","correct-secret","verified@example.com", "false],
-    ["77777777-7777-4777-8777-777777777777","SC-EXPIRED001","expired-secret","verified@example.com", "true],
-    ["88888888-8888-4888-8888-888888888888","SC-MISMATCH01","mismatch-secret","other@example.com", "false],
+    ["66666666-6666-4666-8666-666666666666","SC-WRONGKEY01","correct-secret","verified@example.com", false],
+    ["77777777-7777-4777-8777-777777777777","SC-EXPIRED001","expired-secret","verified@example.com", true],
+    ["88888888-8888-4888-8888-888888888888","SC-MISMATCH01","mismatch-secret","other@example.com", false],
   ];
   for (const [id,supportId,token,email,expired] of cases) {
     await db.query(
