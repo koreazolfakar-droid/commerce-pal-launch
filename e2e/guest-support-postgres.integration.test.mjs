@@ -74,7 +74,7 @@ test("guest claim and post-claim moderation execute against isolated PostgreSQL"
     if (name === "20261207200000_guest_support_isolated_cases.sql") {
       // Execute the production moderation RPC definition against the isolated fixture;
       // the migration itself also provisions Vault, which is intentionally not emulated here.
-      const moderation = sql.match(/create or replace function public\\.moderate_guest_support_case\\([\\s\\S]*?\\$\\$;/i);
+      const moderation = sql.match(/create or replace function public\.moderate_guest_support_case\([\s\S]*?\$\$;/i);
       assert.ok(moderation, "production moderation RPC definition must exist");
       await db.exec(moderation[0]);
       continue;
