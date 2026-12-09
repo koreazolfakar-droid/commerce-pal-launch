@@ -56,7 +56,7 @@ begin
   )::jsonb;
 
   if lower(coalesce(v_contact ->> 'email', '')) <> v_user_email then
-    raise exception 'verified email does not match guest contact' using errcode = '42501';
+    raise exception 'guest claim denied' using errcode = '42501';
   end if;
 
   if v_case.linked_user_id is not null then
