@@ -87,7 +87,7 @@ begin
  result_total:=ord.subtotal+delta+ord.shipping_total-ord.discount_total;
  if ord.total is distinct from ord.subtotal+ord.shipping_total-ord.discount_total or result_total<0 then raise exception 'Order totals require manual review'; end if;
  if p_action='request' then
-   if (select count(*) from private.support_order_additions where customer_id=p_customer_id and status='pending')>=10 then raise exception 'Too many pending additions'; end if;
+   if (select count(*) from private.support_order_additions a join public.store_orders o on o.id=a.order_id and o.customer_user_id=a.customer_id where a.customer_id=p_customer_id and a.status='pending' and o.status in ('new','confirmed') and o.payment_status='unpaid' and o.version=a.order_version and o.total=a.previous_total)>=10 then raise exception 'Too many pending additions'; end if;
    insert into private.support_order_additions(id,customer_id,order_id,product_id,variant_id,title,variant_title,currency,unit_price,quantity,order_version,previous_total)
    values(p_id,p_customer_id,ord.id,catalog.product_id,p_variant_id,catalog.title,catalog.variant_title,catalog.currency,catalog.price,p_quantity,ord.version,ord.total);
    linked_message := (private.write_support_thread_message(p_customer_id,'customer','Add item request · Order #' || ord.public_order_number || ' · Qty ' || p_quantity::text || ' · ' || catalog.currency || ' ' || delta::text,catalog.product_id,p_variant_id,null,null,null)->>'id')::uuid;
