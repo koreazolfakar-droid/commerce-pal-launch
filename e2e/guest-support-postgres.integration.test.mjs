@@ -214,5 +214,5 @@ test("claim rejects wrong session secrets, expired sessions, and verified-email 
   await db.query("select set_config('test.role','authenticated',false)");
   await assert.rejects(db.query("select public.claim_guest_support_case($1,$2)", ["SC-WRONGKEY01","W".repeat(64)]));
   await assert.rejects(db.query("select public.claim_guest_support_case($1,$2)", ["SC-EXPIRED001","E".repeat(64)]), /guest claim denied/);
-  await assert.rejects(db.query("select public.claim_guest_support_case($1,$2)", ["SC-MISMATCH01","M".repeat(64)]), /verified email does not match guest contact/);
+  await assert.rejects(db.query("select public.claim_guest_support_case($1,$2)", ["SC-MISMATCH01","M".repeat(64)]), /guest claim denied/);
 });
