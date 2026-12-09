@@ -1510,10 +1510,19 @@ try {
       await v2Customer.auth.signOut();
     }
 
-    // Use a fresh eligible order: the order used by the lifecycle scenario above
-    // has already been delivered, so cloning its row would correctly project every
-    // addition as expired and leave no pending cards for this independent pagination check.
-    const trayOrderResult = await order(payload);
+    // Use a separate customer identity for tray pagination. The primary buyer has
+    // already exhausted the real create-order rate limit during lifecycle/idempotency
+    // coverage above; do not weaken that production limit just to seed a UI fixture.
+    const trayCustomer = createClient(api.href, status.ANON_KEY, options);
+    const trayBuyer = await user(trayCustomer, "support-tray-pagination");
+    data(await sendChat(trayCustomer, trayBuyer.id, "customer", prefix + " tray pagination conversation"), "tray customer conversation");
+    const traySession = data(await trayCustomer.auth.getSession(), "tray customer session").session;
+    const trayPayload = {
+      ...payload,
+      idempotency_key: randomUUID(),
+      customer: { ...payload.customer, name: prefix + " Tray Customer", email: trayBuyer.email, phone: "+96172" + String(parseInt(randomUUID().slice(0, 6), 16) % 1_000_000).padStart(6, "0") },
+    };
+    const trayOrderResult = await order(trayPayload, traySession.access_token);
     assert.equal(trayOrderResult.status, 201, JSON.stringify(trayOrderResult.body));
     const trayOrderId = trayOrderResult.body.order.order_id;
     const trayOrderRow = await row("store_orders", trayOrderId);
@@ -1521,11 +1530,11 @@ try {
     try {
       for (const id of fixtureIds) await sql`
         insert into private.support_order_additions(id,customer_id,order_id,product_id,variant_id,title,variant_title,currency,unit_price,quantity,order_version,previous_total)
-        select ${id},customer_id,${trayOrderId},product_id,variant_id,title,variant_title,currency,unit_price,quantity,${trayOrderRow.version},${trayOrderRow.total}
+        select ${id},${trayBuyer.id},${trayOrderId},product_id,variant_id,title,variant_title,currency,unit_price,quantity,${trayOrderRow.version},${trayOrderRow.total}
         from private.support_order_additions where id=${addId}
       `;
       await page.goto("http://localhost:5173/dashboard/messages");
-      await page.getByRole("button",{name:new RegExp(buyer.id.slice(0,8))}).click({timeout:60000});
+      await page.getByRole("button",{name:new RegExp(trayBuyer.id.slice(0,8))}).click({timeout:60000});
       await page.getByRole("button",{name:"Pending additions",exact:true}).click();
       const tray = page.getByTestId("support-order-additions");
       await tray.waitFor({timeout:20000});
