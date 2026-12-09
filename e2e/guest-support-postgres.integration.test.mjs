@@ -101,6 +101,12 @@ test("guest claim and post-claim moderation execute against isolated PostgreSQL"
   );
 
   await db.query("select set_config('test.user_id',$1,false)", [userId]);
+  // A UUID alone must never authorize a claim; the PostgREST role must be authenticated.
+  await db.query("select set_config('test.role','anon',false)");
+  await assert.rejects(
+    db.query("select public.claim_guest_support_case($1,$2)", [supportId, token]),
+    /guest claim denied/,
+  );
   await db.query("select set_config('test.role','authenticated',false)");
 
   const claimed = await db.query(
