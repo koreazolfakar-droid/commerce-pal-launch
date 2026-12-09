@@ -198,16 +198,16 @@ test("claim rejects wrong session secrets, expired sessions, and verified-email 
   const userId = "55555555-5555-4555-8555-555555555555";
   await db.query("insert into auth.users(id,email,email_confirmed_at) values($1,$2,now())", [userId,"verified@example.com"]);
   const cases = [
-    ["66666666-6666-4666-8666-666666666666","SC-WRONGKEY01","correct-secret","verified@example.com", "now()+interval '1 hour'"],
-    ["77777777-7777-4777-8777-777777777777","SC-EXPIRED001","expired-secret","verified@example.com", "now()-interval '1 hour'"],
-    ["88888888-8888-4888-8888-888888888888","SC-MISMATCH01","mismatch-secret","other@example.com", "now()+interval '1 hour'"],
+    ["66666666-6666-4666-8666-666666666666","SC-WRONGKEY01","correct-secret","verified@example.com", "false],
+    ["77777777-7777-4777-8777-777777777777","SC-EXPIRED001","expired-secret","verified@example.com", "true],
+    ["88888888-8888-4888-8888-888888888888","SC-MISMATCH01","mismatch-secret","other@example.com", "false],
   ];
-  for (const [id,supportId,token,email,expiry] of cases) {
+  for (const [id,supportId,token,email,expired] of cases) {
     await db.query(
       `insert into private.guest_support_cases
         (id,support_id,session_token_hash,session_expires_at,status,contact_ciphertext)
-       values($1,$2,convert_to($3,'UTF8'),${expiry},'approved',convert_to($4,'UTF8'))`,
-      [id,supportId,token,JSON.stringify({email})],
+       values($1,$2,convert_to($3,'UTF8'),case when $5 then now()-interval '1 hour' else now()+interval '1 hour' end,'approved',convert_to($4,'UTF8'))`,
+      [id,supportId,token,JSON.stringify({email}),expired],
     );
   }
   await db.query("select set_config('test.user_id',$1,false)", [userId]);
