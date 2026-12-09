@@ -155,7 +155,7 @@ test("claim rejects unverified or mismatched account email", async (t) => {
     create function extensions.digest(text,text) returns bytea language sql immutable as $$ select convert_to($1,'UTF8') $$;
     create function extensions.pgp_sym_decrypt(bytea,text) returns text language sql immutable as $$ select convert_from($1,'UTF8') $$;
   `);
-  const sql = await readFile(new URL(migrationNames[0], migrationRoot), "utf8");
+  const sql = await readFile(new URL(migrationNames[1], migrationRoot), "utf8");
   // Execute only the claim RPC portion: the first test exercises the complete migration set.
   const claimSql = sql.slice(sql.indexOf("create or replace function public.claim_guest_support_case"));
   await db.exec(claimSql);
