@@ -6,6 +6,11 @@ on:
     paths:
       - "supabase/**"
       - ".github/workflows/supabase-migration-smoke.yml"
+  push:
+    branches: [feat/guest-support-access]
+    paths:
+      - "supabase/**"
+      - ".github/workflows/supabase-migration-smoke.yml"
   workflow_dispatch:
 
 permissions:
