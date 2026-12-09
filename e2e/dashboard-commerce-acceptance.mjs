@@ -1510,13 +1510,18 @@ try {
       await v2Customer.auth.signOut();
     }
 
-    // Seed only disposable test rows so the existing server's ten-pending
-    // quota is preserved. The browser reads them through the real staff RPC.
+    // Use a fresh eligible order: the order used by the lifecycle scenario above
+    // has already been delivered, so cloning its row would correctly project every
+    // addition as expired and leave no pending cards for this independent pagination check.
+    const trayOrderResult = await order(payload);
+    assert.equal(trayOrderResult.status, 201, JSON.stringify(trayOrderResult.body));
+    const trayOrderId = trayOrderResult.body.order.order_id;
+    const trayOrderRow = await row("store_orders", trayOrderId);
     const fixtureIds = Array.from({length:6}, () => randomUUID());
     try {
       for (const id of fixtureIds) await sql`
         insert into private.support_order_additions(id,customer_id,order_id,product_id,variant_id,title,variant_title,currency,unit_price,quantity,order_version,previous_total)
-        select ${id},customer_id,order_id,product_id,variant_id,title,variant_title,currency,unit_price,quantity,order_version,previous_total
+        select ${id},customer_id,${trayOrderId},product_id,variant_id,title,variant_title,currency,unit_price,quantity,${trayOrderRow.version},${trayOrderRow.total}
         from private.support_order_additions where id=${addId}
       `;
       await page.goto("http://localhost:5173/dashboard/messages");
@@ -1531,7 +1536,7 @@ try {
       assert.equal(await tray.getByTestId("support-order-addition-card").filter({hasText:"Pending approval"}).count(),6);
       assert.equal(await tray.getByTestId("support-order-addition-card").filter({hasText:"Approved ✓"}).count(),0);
       assert.equal(await tray.getByTestId("support-additions-show-more").count(),0);
-      checked("order addition tray browser pagination uses real authorized database rows and preserves the server quota");
+      checked("order addition tray pagination uses a separate eligible order and real authorized database rows");
     } finally {
       for (const id of fixtureIds) await sql`delete from private.support_order_additions where id=${id}`;
     }
