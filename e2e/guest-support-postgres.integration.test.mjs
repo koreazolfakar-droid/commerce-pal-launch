@@ -116,6 +116,21 @@ test("guest claim and post-claim moderation execute against isolated PostgreSQL"
   assert.equal(linked.rows[0].linked_user_id, userId);
   assert.ok(linked.rows[0].linked_at);
 
+  // The rightful owner may safely retry after a lost response; the RPC must
+  // return an idempotent success without creating a second ownership transition.
+  const ownerRetry = await db.query(
+    "select public.claim_guest_support_case($1,$2) as result",
+    [supportId, token],
+  );
+  assert.equal(ownerRetry.rows[0].result.claimed, true);
+  assert.equal(ownerRetry.rows[0].result.already_linked, true);
+
+  // Unknown identifiers and cross-account replays must expose the same denial.
+  await assert.rejects(
+    db.query("select public.claim_guest_support_case($1,$2)", ["SC-UNKNOWN123", token]),
+    /guest claim denied/,
+  );
+
   // A second verified account with the same email and a valid replayed guest
   // secret must receive the same generic denial, not learn that the case is
   // already linked to another user. The row lock serializes this claim path.
