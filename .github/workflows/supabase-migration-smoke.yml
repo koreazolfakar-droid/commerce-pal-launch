@@ -9,11 +9,16 @@ on:
       - "scripts/ci/supabase-migration-smoke.sh"
       - "e2e/fixtures/legacy-cms-baseline.sql"
       - "e2e/fixtures/local-canonical-categories.sql"
+      - "e2e/fixtures/preexisting-category-spec-rpc.sql"
   push:
     branches: [feat/guest-support-access]
     paths:
       - "supabase/**"
       - ".github/workflows/supabase-migration-smoke.yml"
+      - "scripts/ci/supabase-migration-smoke.sh"
+      - "e2e/fixtures/legacy-cms-baseline.sql"
+      - "e2e/fixtures/local-canonical-categories.sql"
+      - "e2e/fixtures/preexisting-category-spec-rpc.sql"
   workflow_dispatch:
 
 permissions:
@@ -52,7 +57,7 @@ jobs:
           supabase start -x studio,imgproxy,mailpit,logflare,vector
           restore_migrations
           trap - EXIT
-      - name: Apply full migration chain with the production legacy CMS baseline
+      - name: Apply full migration chain with verified production baselines
         run: bash scripts/ci/supabase-migration-smoke.sh
       - name: Verify local database and migration state
         run: |
