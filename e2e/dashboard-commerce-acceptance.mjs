@@ -602,7 +602,14 @@ try {
   assert.equal(await page.evaluate(() => navigator.clipboard.readText()), chatBody,
     "Clipboard must contain exactly the text presented by the message renderer");
 
+  // Playwright grantPermissions installs a context-wide override. Clear it before
+  // applying the CDP denial, otherwise the earlier grant can keep writes allowed.
+  await context.clearPermissions();
   await setClipboardPermission("clipboard-write", "denied");
+  const deniedClipboardState = await page.evaluate(async () =>
+    (await navigator.permissions.query({ name: "clipboard-write" })).state,
+  );
+  assert.equal(deniedClipboardState, "denied", "Chromium must actually deny clipboard writes");
   await copyButton.click();
   await page.getByRole("status").filter({ hasText: /This browser could not copy the message\.|تعذر نسخ الرسالة من هذا المتصفح\./ }).waitFor({ timeout: 10000 });
 
