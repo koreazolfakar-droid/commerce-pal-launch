@@ -597,13 +597,13 @@ try {
   const copyButton = copyTarget.getByTestId("support-copy-message");
   await copyButton.waitFor({ state: "visible", timeout: 15000 });
   await copyButton.click();
-  await page.getByRole("status").filter({ hasText: "Visible message text copied." }).waitFor({ timeout: 10000 });
+  await page.getByRole("status").filter({ hasText: /Visible message text copied\.|تم نسخ نص الرسالة الظاهر\./ }).waitFor({ timeout: 10000 });
   assert.equal(await page.evaluate(() => navigator.clipboard.readText()), chatBody,
     "Clipboard must contain exactly the text presented by the message renderer");
 
   await setClipboardPermission("clipboard-write", "denied");
   await copyButton.click();
-  await page.getByRole("status").filter({ hasText: "This browser could not copy the message." }).waitFor({ timeout: 10000 });
+  await page.getByRole("status").filter({ hasText: /This browser could not copy the message\.|تعذر نسخ الرسالة من هذا المتصفح\./ }).waitFor({ timeout: 10000 });
 
   await setClipboardPermission("clipboard-write", "granted");
   await copyButton.focus();
