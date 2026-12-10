@@ -36,8 +36,19 @@ jobs:
         id: setup-supabase
         with:
           version: 3.5.0
-      - name: Start isolated local Supabase stack
-        run: supabase start -x studio,imgproxy,mailpit,logflare,vector
+      - name: Start isolated local Supabase stack without auto-applying migrations
+        run: |
+          set -euo pipefail
+          mv supabase/migrations supabase/migrations.ci-pending
+          mkdir supabase/migrations
+          restore_migrations() {
+            rmdir supabase/migrations
+            mv supabase/migrations.ci-pending supabase/migrations
+          }
+          trap restore_migrations EXIT
+          supabase start -x studio,imgproxy,mailpit,logflare,vector
+          restore_migrations
+          trap - EXIT
       - name: Apply full migration chain with the production legacy CMS baseline
         run: bash scripts/ci/supabase-migration-smoke.sh
       - name: Verify local database and migration state
