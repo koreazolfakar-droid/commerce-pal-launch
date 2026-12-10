@@ -583,7 +583,7 @@ try {
 
   // Exercise the real Chromium Clipboard API and permission model against the
   // isolated local acceptance stack. No clipboard data leaves this browser.
-  const clipboardOrigin = "http://localhost:5173";
+  const clipboardOrigin = await page.evaluate(() => window.location.origin);
   const clipboardCdp = await context.newCDPSession(page);
   const setClipboardPermission = (name, setting) =>
     clipboardCdp.send("Browser.setPermission", {
@@ -591,6 +591,7 @@ try {
       setting,
       origin: clipboardOrigin,
     });
+  await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: clipboardOrigin });
   await setClipboardPermission("clipboard-read", "granted");
   await setClipboardPermission("clipboard-write", "granted");
   const copyTarget = page.locator("[data-support-message-id]").filter({ hasText: chatBody }).first();
@@ -608,12 +609,12 @@ try {
   await setClipboardPermission("clipboard-write", "granted");
   await copyButton.focus();
   await page.keyboard.press("Enter");
-  await page.getByRole("status").filter({ hasText: "Visible message text copied." }).waitFor({ timeout: 10000 });
+  await page.getByRole("status").filter({ hasText: /Visible message text copied\\.|تم نسخ نص الرسالة الظاهر\\./ }).waitFor({ timeout: 10000 });
   assert.equal(await page.evaluate(() => navigator.clipboard.readText()), chatBody,
     "Keyboard activation must invoke the same visible-text clipboard action");
 
   await page.getByRole("button", { name: new RegExp(otherBuyer.id.slice(0, 8)) }).click({ timeout: 15000 });
-  assert.equal(await page.getByRole("status").filter({ hasText: "Visible message text copied." }).count(), 0,
+  assert.equal(await page.getByRole("status").filter({ hasText: /Visible message text copied\\.|تم نسخ نص الرسالة الظاهر\\./ }).count(), 0,
     "Copy success state must not leak into another customer's conversation");
   await page.getByRole("button", { name: new RegExp(buyer.id.slice(0, 8)) }).click({ timeout: 15000 });
   assert.equal(await page.getByRole("status").filter({ hasText: "Visible message text copied." }).count(), 0,
