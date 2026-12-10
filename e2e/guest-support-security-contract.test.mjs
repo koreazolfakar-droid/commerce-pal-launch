@@ -69,3 +69,11 @@ test("guest can poll moderation status with session proof but cannot read messag
   assert.match(statusOnlyMigration, /'messages',msgs/);
   assert.match(statusOnlyMigration, /grant execute on function public\.get_guest_support_session\(text,text\) to anon/);
 });
+
+const guestRoute = await readFile(new URL("../src/routes/guest-support.tsx", import.meta.url), "utf8");
+test("guest bearer session secrets are memory-only and never restored from Web Storage", () => {
+  assert.match(guestRoute, /sessionStorage\.setItem\(STORAGE_KEY, JSON\.stringify\(\{ supportId: value\.supportId, expiresAt: value\.expiresAt, claimed: value\.claimed === true \}\)\)/);
+  assert.doesNotMatch(guestRoute, /sessionStorage\.setItem\(STORAGE_KEY, JSON\.stringify\(value\)\)/);
+  assert.match(guestRoute, /setSessionToken\(""\)/);
+  assert.match(guestRoute, /Never restore a bearer credential from browser storage/);
+});
