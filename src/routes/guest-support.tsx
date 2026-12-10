@@ -6,7 +6,7 @@ import { StoreLayout } from "@/components/StoreLayout";
 export const Route = createFileRoute("/guest-support")({ component: GuestSupportPage });
 
 type GuestMessage = { id: string; sender: "guest" | "support"; body: string; created_at: string };
-type GuestSession = { supportId: string; expiresAt: string; claimed?: boolean };
+type GuestSession = { supportId: string; sessionToken?: string; expiresAt: string; claimed?: boolean };
 
 type GuestTurnstileApi = {
   render: (container: HTMLElement, options: { sitekey: string; callback: (token: string) => void; "expired-callback"?: () => void; "error-callback"?: () => void }) => string;
