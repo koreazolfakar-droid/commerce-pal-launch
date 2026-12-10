@@ -607,6 +607,9 @@ try {
   // API even after CDP denial. Assert the real user-triggered write failure and
   // the localized UI fallback instead of treating that descriptor as authority.
   await context.clearPermissions();
+  // Keep read permission independently granted so the post-denial assertion can
+  // inspect the unchanged clipboard without accidentally testing read denial.
+  await context.grantPermissions(["clipboard-read"], { origin: clipboardOrigin });
   await setClipboardPermission("clipboard-write", "denied");
   const clipboardPermissionState = await page.evaluate(async () =>
     (await navigator.permissions.query({ name: "clipboard-write" })).state,
