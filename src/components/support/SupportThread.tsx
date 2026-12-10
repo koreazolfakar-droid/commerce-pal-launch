@@ -557,6 +557,23 @@ export function SupportThread({ customerId, viewerId, sender, ar, product, custo
                 {display.folded && <details className="mt-1 text-[11px] opacity-90" onToggle={event => { const open = event.currentTarget.open; setExpandedMessages(current => { if (current.has(message.id) === open) return current; const next = new Set(current); if (open) next.add(message.id); else next.delete(message.id); return next; }); }}><summary className="cursor-pointer">{ar ? "النص الكامل" : "Full message"}</summary>{expandedMessages.has(message.id) && <p dir="auto" className="mt-1 whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{message.body}</p>}</details>}
                 {mediaMetadata.filter(meta=>meta.message_id===message.id).map(meta=><SupportMediaMessage key={meta.message_id} meta={meta} customerId={customerId} sender={sender} ar={ar}/>)}
                 <div className="mt-0.5 flex items-center justify-end gap-1 text-[10px] leading-tight tabular-nums text-muted-foreground">
+                  {!linkedAddition && <ThreadMenu.Root dir={ar ? "rtl" : "ltr"} modal={false}>
+                    <ThreadMenu.Trigger asChild>
+                      <button type="button" data-testid="support-message-actions" aria-label={ar ? "إجراءات الرسالة" : "Message actions"} className="grid size-8 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-primary">
+                        <MoreHorizontal className="size-3.5" aria-hidden="true"/>
+                      </button>
+                    </ThreadMenu.Trigger>
+                    <ThreadMenu.Portal>
+                      <ThreadMenu.Content align="end" sideOffset={4} collisionPadding={8} className="z-50 min-w-44 rounded-xl border border-border bg-popover p-1 text-sm text-popover-foreground shadow-md">
+                        <ThreadMenu.Item data-testid="support-message-menu-reply" disabled={!canSend || sending || outbox.full} onSelect={() => quoteMessage(message)} className="flex min-h-10 items-center gap-2 rounded-lg px-3 outline-none data-[disabled]:opacity-50 data-[highlighted]:bg-muted">
+                          <Reply className="size-4" aria-hidden="true"/>{ar ? "الرد على الرسالة" : "Reply to message"}
+                        </ThreadMenu.Item>
+                        {copyText.trim() && <ThreadMenu.Item data-testid="support-message-menu-copy" onSelect={() => void copyMessageText(copyText)} className="flex min-h-10 items-center gap-2 rounded-lg px-3 outline-none data-[highlighted]:bg-muted">
+                          <Copy className="size-4" aria-hidden="true"/>{ar ? "نسخ نص الرسالة" : "Copy message text"}
+                        </ThreadMenu.Item>}
+                      </ThreadMenu.Content>
+                    </ThreadMenu.Portal>
+                  </ThreadMenu.Root>}
                   {!linkedAddition && copyText.trim() && <button type="button" data-testid="support-copy-message" aria-label={ar ? "نسخ نص الرسالة" : "Copy message text"} title={ar ? "نسخ نص الرسالة" : "Copy message text"} onClick={() => void copyMessageText(copyText)} className="grid size-8 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-primary"><Copy className="size-3.5" aria-hidden="true"/></button>}
                   <time dateTime={message.created_at}>{new Date(message.created_at).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" })}</time>
                   {mine && <span title={receipt} className={"flex items-center gap-0.5 " + (read ? "text-primary" : "")}>{delivered || read ? <CheckCheck className="size-3.5" aria-hidden="true"/> : <Check className="size-3.5" aria-hidden="true"/>}<span className={read ? "" : "sr-only"}>{receipt}</span></span>}
