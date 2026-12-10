@@ -982,6 +982,11 @@ export async function fetchCatalogPreviewProducts(first = 24): Promise<StoreProd
   return fetchSupabaseCatalogPreview(first);
 }
 
+/** Compatibility checks require a fresh public snapshot, not the stale-while-revalidate cache. */
+export async function fetchFreshSmartBundleCatalog(): Promise<StoreProduct[]> {
+  return publicProducts(await fetchSnapshot());
+}
+
 export async function fetchCatalogProducts(first = 500): Promise<StoreProduct[]> {
   if (first <= 0) return [];
 

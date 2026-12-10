@@ -1,3 +1,4 @@
+import SmartBundlesPanel from "@/dashboard/components/SmartBundlesPanel";
 import DashboardListViews from "@/dashboard/components/layout/DashboardListViews";
 import DashboardConfirmDialog from "@/dashboard/components/DashboardConfirmDialog";
 import { useDashboardQueryState } from "@/dashboard/hooks/useDashboardQueryState";
@@ -325,6 +326,8 @@ export default function ProductsPage() {
       >
         <Plus className="size-4" /> {t("Add product")}
       </button>
+
+      <SmartBundlesPanel />
 
       <DashboardListViews
         scope="products"

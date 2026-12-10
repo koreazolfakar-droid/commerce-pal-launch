@@ -1,3 +1,5 @@
+import SmartBundleAccessories from "@/components/product/SmartBundleAccessories";
+import { isSmartBundleDevice } from "@/lib/smartBundles";
 import { ProductGrid } from "@/components/ProductGrid";
 import { ProductViewToggle } from "@/components/ProductViewToggle";
 import { useProductViewMode } from "@/hooks/useProductViewMode";
@@ -26,8 +28,8 @@ export default function ProductSuggestions({
   const recommended = useQuery(recommendationsQueryOptions(product.node.handle));
   const vendorProducts = useQuery(vendorProductsQueryOptions(vendor));
 
-  if (recommended.isPending || (vendor.trim() && vendorProducts.isPending)) return null;
 
+  const suggestionsPending = recommended.isPending || (vendor.trim() && vendorProducts.isPending);
   const { similar, sameVendor } = buildProductSuggestions({
     current: product,
     recommendations: recommended.data,
@@ -36,7 +38,8 @@ export default function ProductSuggestions({
 
   return (
     <>
-      {similar.length > 0 && (
+      {isSmartBundleDevice(product) && <SmartBundleAccessories product={product} />}
+      {!suggestionsPending && similar.length > 0 && (
         <section className="product-suggestions-section" aria-labelledby="similar-products">
           <div className="product-suggestions-heading">
             <h2 id="similar-products" className="product-suggestions-title">
@@ -76,7 +79,7 @@ export default function ProductSuggestions({
         </section>
       )}
 
-      {sameVendor.length > 0 && (
+      {!suggestionsPending && sameVendor.length > 0 && (
         <section className="product-suggestions-section" aria-labelledby="more-from-brand">
           <div className="product-suggestions-heading">
             <h2 id="more-from-brand" className="product-suggestions-title">
