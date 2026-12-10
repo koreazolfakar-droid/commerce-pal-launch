@@ -41,6 +41,7 @@ function GuestSupportPage() {
   const [email, setEmail] = useState("");
   const [supportId, setSupportId] = useState("");
   const [sessionToken, setSessionToken] = useState("");
+  const [showSessionSecret, setShowSessionSecret] = useState(false);
   const [captchaToken, setCaptchaToken] = useState("");
   const [status, setStatus] = useState("");
   const [verifiedAccountEmail, setVerifiedAccountEmail] = useState("");
@@ -245,7 +246,7 @@ function GuestSupportPage() {
         </div>
       </div> : <section className="space-y-4 rounded-2xl border bg-card p-4 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-2"><div><p className="text-xs text-muted-foreground">Support ID</p><p className="font-mono font-bold" dir="ltr">{supportId}</p></div><button type="button" onClick={disconnect} className="min-h-10 rounded-lg border px-3 text-xs">إنهاء الجلسة على هذا الجهاز</button></div>
-        <div className="space-y-2 rounded-xl border border-amber-500/30 bg-amber-500/5 p-3"><p className="text-xs font-semibold">مفتاح الجلسة السري — احتفظ به لاستعادة المحادثة على جهاز آخر</p><code className="block break-all text-xs" dir="ltr">{sessionToken}</code><button type="button" onClick={() => void navigator.clipboard.writeText(sessionToken).then(() => setError("تم نسخ مفتاح الجلسة. احتفظ به في مكان آمن."), () => setError("تعذّر النسخ؛ احتفظ بالجلسة مفتوحة على هذا الجهاز."))} className="min-h-10 rounded-lg border px-3 text-xs font-semibold">نسخ مفتاح الجلسة</button></div>
+        <div className="space-y-2 rounded-xl border border-amber-500/30 bg-amber-500/5 p-3"><p className="text-xs font-semibold">مفتاح الجلسة السري — لا تشاركه مع أحد</p>{showSessionSecret ? <code className="block break-all text-xs" dir="ltr">{sessionToken}</code> : <p className="font-mono text-xs" dir="ltr">••••••••••••••••••••••••••••••••••••••••</p>}<div className="flex flex-wrap gap-2"><button type="button" onClick={() => setShowSessionSecret(value => !value)} className="min-h-10 rounded-lg border px-3 text-xs font-semibold">{showSessionSecret ? "إخفاء المفتاح" : "إظهار المفتاح"}</button>{showSessionSecret && <button type="button" onClick={() => void navigator.clipboard.writeText(sessionToken).then(() => setError("تم نسخ مفتاح الجلسة. احتفظ به في مكان آمن."), () => setError("تعذّر النسخ؛ احتفظ بالجلسة مفتوحة على هذا الجهاز."))} className="min-h-10 rounded-lg border px-3 text-xs font-semibold">نسخ مفتاح الجلسة</button>}</div></div>
         {status === "approved" && verifiedAccountEmail && <div className="rounded-xl border p-3 text-sm">
           <p className="font-semibold">ربط محادثة الدعم بحسابك</p>
           <p className="mt-1 text-xs text-muted-foreground" dir="ltr">{verifiedAccountEmail}</p>
