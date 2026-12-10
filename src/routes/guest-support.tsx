@@ -125,7 +125,7 @@ function GuestSupportPage() {
   const saveSession = (value: GuestSession) => {
     // Persist only the public case identifier and non-secret UI state.\n    // The 256-bit bearer token must never be written to Web Storage.\n    sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ supportId: value.supportId, expiresAt: value.expiresAt, claimed: value.claimed === true }));
     setSupportId(value.supportId);
-    setSessionToken(value.sessionToken);
+    setSessionToken(value.sessionToken ?? "");
     setClaimed(value.claimed === true);
   };
 
