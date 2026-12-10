@@ -7,11 +7,13 @@ set -euo pipefail
 # first references those objects. No remote database is contacted.
 migration_dir="supabase/migrations"
 legacy_fixture="e2e/fixtures/legacy-cms-baseline.sql"
-target_version="20260914035830"
+category_fixture="e2e/fixtures/local-canonical-categories.sql"
+cms_target_version="20260914035830"
+category_target_version="20260921112000"
 db_url="${DB_URL:-postgresql://postgres:postgres@127.0.0.1:54322/postgres}"
 
-if [[ ! -f "$legacy_fixture" ]]; then
-  echo "Missing legacy schema fixture: $legacy_fixture" >&2
+if [[ ! -f "$legacy_fixture" || ! -f "$category_fixture" ]]; then
+  echo "Missing isolated legacy schema/category fixture(s)." >&2
   exit 1
 fi
 
@@ -24,7 +26,8 @@ create table if not exists supabase_migrations.schema_migrations (
 );
 SQL
 
-fixture_applied=0
+cms_fixture_applied=0
+category_fixture_applied=0
 migration_count=0
 shopt -s nullglob
 migrations=("$migration_dir"/*.sql)
@@ -39,10 +42,16 @@ for migration in "${migrations[@]}"; do
   name="${filename#*_}"
   name="${name%.sql}"
 
-  if [[ "$version" == "$target_version" && "$fixture_applied" == "0" ]]; then
+  if [[ "$version" == "$cms_target_version" && "$cms_fixture_applied" == "0" ]]; then
     echo "Applying isolated production legacy-CMS baseline before $filename"
     psql "$db_url" -v ON_ERROR_STOP=1 --single-transaction -f "$legacy_fixture"
-    fixture_applied=1
+    cms_fixture_applied=1
+  fi
+
+  if [[ "$version" == "$category_target_version" && "$category_fixture_applied" == "0" ]]; then
+    echo "Applying empty-database canonical category baseline before $filename"
+    psql "$db_url" -v ON_ERROR_STOP=1 --single-transaction -f "$category_fixture"
+    category_fixture_applied=1
   fi
 
   echo "Applying migration $version ($name)"
@@ -55,8 +64,8 @@ SQL
   migration_count=$((migration_count + 1))
 done
 
-if [[ "$fixture_applied" != "1" ]]; then
-  echo "Expected legacy CMS migration boundary $target_version was not found" >&2
+if [[ "$cms_fixture_applied" != "1" || "$category_fixture_applied" != "1" ]]; then
+  echo "Expected historical baseline migration boundary was not found" >&2
   exit 1
 fi
 
