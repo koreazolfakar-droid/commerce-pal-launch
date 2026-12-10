@@ -6,7 +6,7 @@ import { StoreLayout } from "@/components/StoreLayout";
 export const Route = createFileRoute("/guest-support")({ component: GuestSupportPage });
 
 type GuestMessage = { id: string; sender: "guest" | "support"; body: string; created_at: string };
-type GuestSession = { supportId: string; sessionToken: string; expiresAt: string; claimed?: boolean };
+type GuestSession = { supportId: string; expiresAt: string; claimed?: boolean };
 
 type GuestTurnstileApi = {
   render: (container: HTMLElement, options: { sitekey: string; callback: (token: string) => void; "expired-callback"?: () => void; "error-callback"?: () => void }) => string;
@@ -31,7 +31,7 @@ function readSavedSession(): GuestSession | null {
     const raw = sessionStorage.getItem(STORAGE_KEY);
     if (!raw) return null;
     const value = JSON.parse(raw) as GuestSession;
-    return typeof value.supportId === "string" && typeof value.sessionToken === "string" && (value.sessionToken.length >= 40 || value.claimed === true) ? value : null;
+    return typeof value.supportId === "string" && (value.claimed === true || value.supportId.length >= 8) ? value : null;
   } catch { return null; }
 }
 
@@ -59,7 +59,7 @@ function GuestSupportPage() {
     const saved = readSavedSession();
     if (saved) {
       setSupportId(saved.supportId);
-      setSessionToken(saved.sessionToken);
+      // Never restore a bearer credential from browser storage. Guests must re-enter\n      // the secret manually after a reload; the raw token remains memory-only.\n      setSessionToken("");
       setClaimed(saved.claimed === true);
     }
   }, []);
@@ -123,7 +123,7 @@ function GuestSupportPage() {
   }, []);
 
   const saveSession = (value: GuestSession) => {
-    sessionStorage.setItem(STORAGE_KEY, JSON.stringify(value));
+    // Persist only the public case identifier and non-secret UI state.\n    // The 256-bit bearer token must never be written to Web Storage.\n    sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ supportId: value.supportId, expiresAt: value.expiresAt, claimed: value.claimed === true }));
     setSupportId(value.supportId);
     setSessionToken(value.sessionToken);
     setClaimed(value.claimed === true);
@@ -256,7 +256,7 @@ function GuestSupportPage() {
         {status === "approved" ? <><div className="max-h-[50vh] space-y-3 overflow-y-auto" aria-live="polite">{messages.map(message=><article key={message.id} className={"max-w-[88%] rounded-xl p-3 text-sm " + (message.sender === "guest" ? "ms-auto bg-primary text-primary-foreground" : "me-auto bg-muted")}><p className="whitespace-pre-wrap break-words">{message.body}</p><time className="mt-1 block text-[10px] opacity-70">{new Date(message.created_at).toLocaleString("ar-LB")}</time></article>)}</div><form onSubmit={send} className="flex gap-2"><textarea required maxLength={2000} value={draft} onChange={e=>setDraft(e.target.value)} rows={2} placeholder="اكتب رسالتك…" className="min-h-12 min-w-0 flex-1 resize-y rounded-lg border bg-background p-3"/><button disabled={busy || !draft.trim()} className="min-h-12 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-50">إرسال</button></form></> : status === "pending" ? <p className="text-sm text-muted-foreground">ستظهر المحادثة هنا بعد الموافقة. لا يمكن إرسال رسائل قبل ذلك.</p> : null}
       </section>}
       {error && <p role="alert" className="rounded-lg bg-destructive/10 p-3 text-sm text-destructive">{error}</p>}
-      <p className="text-xs leading-5 text-muted-foreground">مفتاح الجلسة يُحفظ في sessionStorage لهذا التبويب فقط. لا تشاركه مع أي شخص. انتهاء الجلسة أو حظر الطلب يلغي الوصول.</p>
+      <p className="text-xs leading-5 text-muted-foreground">مفتاح الجلسة يبقى في ذاكرة الصفحة فقط ولا يُحفظ في تخزين المتصفح. بعد إعادة تحميل الصفحة، أدخل المفتاح يدوياً لاستعادة الطلب. لا تشاركه مع أي شخص.</p>
     </main>
   </StoreLayout>;
 }
