@@ -8,7 +8,7 @@ const migration = await readFile(new URL("../supabase/migrations/20261208001500_
 test("guest UI stores only the public case ID and requires manual secret re-entry", () => {
   assert.match(route, /sessionStorage/);
   assert.doesNotMatch(route, /localStorage/);
-  assert.match(route, /minLength=\\{?40\\}?/);
+  assert.match(route, /minLength=\{40\}/);
   assert.match(route, /if \(!token \|\| !client\.current\) return/);
   assert.match(route, /get_guest_support_session/);
   assert.match(route, /نسخ مفتاح الجلسة/);
@@ -29,11 +29,10 @@ test("guest UI does not render composer until server reports approved", () => {
   assert.match(migration, /where id=p_case_id and status='approved'/);
 });
 
-
 test("guest Turnstile uses a local structural type and does not redeclare the shared Window API", () => {
   assert.match(route, /type GuestTurnstileApi/);
   assert.match(route, /getGuestTurnstile/);
-  assert.doesNotMatch(route, /declare global\\s*\\{\\s*interface Window/);
+  assert.doesNotMatch(route, /declare global\s*\{\s*interface Window/);
 });
 
 const claimMigration = await readFile(new URL("../supabase/migrations/20261208160000_guest_support_verified_case_claim.sql", import.meta.url), "utf8");
