@@ -602,16 +602,22 @@ try {
   assert.equal(await page.evaluate(() => navigator.clipboard.readText()), chatBody,
     "Clipboard must contain exactly the text presented by the message renderer");
 
-  // Playwright grantPermissions installs a context-wide override. Clear it before
-  // applying the CDP denial, otherwise the earlier grant can keep writes allowed.
+  // Clear Playwright's context-wide grant, then ask Chromium to deny writes.
+  // Some Chromium builds expose clipboard-write as "prompt" in the Permissions
+  // API even after CDP denial. Assert the real user-triggered write failure and
+  // the localized UI fallback instead of treating that descriptor as authority.
   await context.clearPermissions();
   await setClipboardPermission("clipboard-write", "denied");
-  const deniedClipboardState = await page.evaluate(async () =>
+  const clipboardPermissionState = await page.evaluate(async () =>
     (await navigator.permissions.query({ name: "clipboard-write" })).state,
   );
-  assert.equal(deniedClipboardState, "denied", "Chromium must actually deny clipboard writes");
+  assert.ok(["denied", "prompt"].includes(clipboardPermissionState),
+    "Clipboard permission must not be granted during the denial exercise");
   await copyButton.click();
-  await page.getByRole("status").filter({ hasText: /This browser could not copy the message\.|تعذر نسخ الرسالة من هذا المتصفح\./ }).waitFor({ timeout: 10000 });
+  await page.getByRole("status").filter({ hasText: /This browser could not copy the message\\.|تعذر نسخ الرسالة من هذا المتصفح\\./ }).waitFor({ timeout: 10000 });
+  await setClipboardPermission("clipboard-read", "granted");
+  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), chatBody,
+    "A rejected clipboard write must not replace the previously copied message");
 
   await setClipboardPermission("clipboard-write", "granted");
   await copyButton.focus();
