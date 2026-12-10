@@ -225,11 +225,14 @@ try {
   // The section rail scrolls within its own container, never the document.
   for (const width of [360, 390, 768, 1024, 1280, 1440]) {
     await page.setViewportSize({ width, height: 900 });
-    await page.locator('.dashboard-product-editor [data-product-field="title"]').waitFor();
-    const measured = await page.evaluate(() => ({
+    const visibleEditor = page.locator(".dashboard-product-editor:visible").first();
+    await visibleEditor.locator('[data-product-field="title"]').waitFor();
+    const measured = await visibleEditor.evaluate((editor) => ({
       viewport: document.documentElement.clientWidth,
       document: document.documentElement.scrollWidth,
-      editor: document.querySelector(".dashboard-product-editor")?.getBoundingClientRect().width ?? 0,
+      editor: editor.getBoundingClientRect().width,
+      display: getComputedStyle(editor).display,
+      visibility: getComputedStyle(editor).visibility,
     }));
     assert.ok(
       measured.document <= measured.viewport + 1,
