@@ -33,6 +33,9 @@ test("surfaces clipboard failures to the caller", async () => {
 test("support thread exposes an accessible copy action and local status only", async () => {
   const source = await readFile(new URL("../src/components/support/SupportThread.tsx", import.meta.url), "utf8");
   assert.match(source, /data-testid="support-copy-message"/);
+  assert.match(source, /data-testid="support-message-actions"/);
+  assert.match(source, /data-testid="support-message-menu-reply"/);
+  assert.match(source, /data-testid="support-message-menu-copy"/);
   assert.match(source, /aria-label=\{ar \? "نسخ نص الرسالة" : "Copy message text"\}/);
   assert.match(source, /copyVisibleSupportMessageText\(value\)/);
   assert.match(source, /role="status" aria-live="polite"/);
