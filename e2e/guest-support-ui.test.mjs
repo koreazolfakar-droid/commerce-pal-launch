@@ -8,7 +8,7 @@ const migration = await readFile(new URL("../supabase/migrations/20261208001500_
 test("guest UI stores only the public case ID and requires manual secret re-entry", () => {
   assert.match(route, /sessionStorage/);
   assert.doesNotMatch(route, /localStorage/);
-  assert.match(route, /minLength={40}/);
+  assert.match(route, /minLength=\\{40\\}/);
   assert.match(route, /if \(!token \|\| !client\.current\) return/);
   assert.match(route, /get_guest_support_session/);
   assert.match(route, /نسخ مفتاح الجلسة/);
