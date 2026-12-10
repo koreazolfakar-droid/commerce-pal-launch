@@ -559,7 +559,7 @@ export function SupportThread({ customerId, viewerId, sender, ar, product, custo
                 <div className="mt-0.5 flex items-center justify-end gap-1 text-[10px] leading-tight tabular-nums text-muted-foreground">
                   {!linkedAddition && <ThreadMenu.Root dir={ar ? "rtl" : "ltr"} modal={false}>
                     <ThreadMenu.Trigger asChild>
-                      <button type="button" data-testid="support-message-actions" aria-label={ar ? "إجراءات الرسالة" : "Message actions"} className="grid size-8 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-primary">
+                      <button type="button" data-testid="support-message-actions" aria-label={ar ? "إجراءات الرسالة" : "Message actions"} className="grid size-11 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-primary">
                         <MoreHorizontal className="size-3.5" aria-hidden="true"/>
                       </button>
                     </ThreadMenu.Trigger>
