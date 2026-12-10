@@ -19,7 +19,7 @@ import { ArrowDown, Ban, Bell, Check, CheckCheck, ChevronUp, Copy, LogOut, Headp
 import { supportInboxAction, loadSupportThread, supportLifecycle, type SupportLifecycleAction, sendSupportMessage, SUPPORT_MAX_LENGTH, SUPPORT_THREAD_REFRESH_MS, SUPPORT_ERROR_REFRESH_MS, supportProductPreview, purchasedInquiryPrefix, sendSupportPurchasedInquiry, sendSupportOrderStatus, EMPTY_SUPPORT_MESSAGES, type SupportHistoryCursor, type SupportProductContext, type SupportMessage } from "@/lib/supportChat";
 
 import { dayKey, dayLabel, displayMessage } from "./supportThreadPresentation";
-import { copyVisibleSupportMessageText } from "./supportMessageActions.mjs";
+import { copyVisibleSupportMessageText } from "./supportMessageActions.js";
 import { firstArchiveStart, searchSupportArchive, type ArchiveStart, type ArchiveResult } from "./supportArchiveSearch";
 import { SupportOutboxMessages } from "./SupportOutboxMessages";
 
