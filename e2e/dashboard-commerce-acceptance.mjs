@@ -614,7 +614,7 @@ try {
   assert.ok(["denied", "prompt"].includes(clipboardPermissionState),
     "Clipboard permission must not be granted during the denial exercise");
   await copyButton.click();
-  await page.getByRole("status").filter({ hasText: /This browser could not copy the message\\.|تعذر نسخ الرسالة من هذا المتصفح\\./ }).waitFor({ timeout: 10000 });
+  await page.getByRole("status").filter({ hasText: /This browser could not copy the message\.|تعذر نسخ الرسالة من هذا المتصفح\./ }).waitFor({ timeout: 10000 });
   await setClipboardPermission("clipboard-read", "granted");
   assert.equal(await page.evaluate(() => navigator.clipboard.readText()), chatBody,
     "A rejected clipboard write must not replace the previously copied message");
