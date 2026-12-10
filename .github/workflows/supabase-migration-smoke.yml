@@ -33,8 +33,8 @@ jobs:
           version: latest
       - name: Start isolated local Supabase stack
         run: supabase start -x studio,imgproxy,mailpit,logflare,vector
-      - name: Apply every repository migration to a fresh local database
-        run: supabase db reset --local
+      - name: Apply full migration chain with the production legacy CMS baseline
+        run: bash scripts/ci/supabase-migration-smoke.sh
       - name: Verify local database and migration state
         run: |
           supabase status
