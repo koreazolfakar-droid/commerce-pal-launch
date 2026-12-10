@@ -6,6 +6,9 @@ on:
     paths:
       - "supabase/**"
       - ".github/workflows/supabase-migration-smoke.yml"
+      - "scripts/ci/supabase-migration-smoke.sh"
+      - "e2e/fixtures/legacy-cms-baseline.sql"
+      - "e2e/fixtures/local-canonical-categories.sql"
   push:
     branches: [feat/guest-support-access]
     paths:
