@@ -622,8 +622,18 @@ try {
   assert.equal(await page.evaluate(() => navigator.clipboard.readText()), chatBody,
     "A rejected clipboard write must not replace the previously copied message");
 
+  // Re-grant through Playwright after clearPermissions(); a CDP-only reset
+  // does not reliably restore the permission override used by this context.
+  await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: clipboardOrigin });
+  await setClipboardPermission("clipboard-read", "granted");
   await setClipboardPermission("clipboard-write", "granted");
+  await copyButton.waitFor({ state: "visible" });
   await copyButton.focus();
+  assert.equal(
+    await copyButton.evaluate((button) => document.activeElement === button),
+    true,
+    "Copy action must retain keyboard focus before Enter activation",
+  );
   await page.keyboard.press("Enter");
   await page.getByRole("status").filter({ hasText: /Visible message text copied\.|تم نسخ نص الرسالة الظاهر\./ }).waitFor({ timeout: 10000 });
   assert.equal(await page.evaluate(() => navigator.clipboard.readText()), chatBody,
