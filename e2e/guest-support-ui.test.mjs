@@ -5,7 +5,7 @@ import { readFile } from "node:fs/promises";
 const route = await readFile(new URL("../src/routes/guest-support.tsx", import.meta.url), "utf8");
 const migration = await readFile(new URL("../supabase/migrations/20261208001500_guest_support_session_and_staff_inbox.sql", import.meta.url), "utf8");
 
-test("guest UI keeps the secret in tab-scoped storage and requires both identifiers for restore", () => {
+test("guest UI stores only the public case ID and requires manual secret re-entry", () => {
   assert.match(route, /sessionStorage/);
   assert.doesNotMatch(route, /localStorage/);
   assert.match(route, /sessionToken\.length >= 40/);
