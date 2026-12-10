@@ -609,7 +609,7 @@ try {
   await setClipboardPermission("clipboard-write", "granted");
   await copyButton.focus();
   await page.keyboard.press("Enter");
-  await page.getByRole("status").filter({ hasText: /Visible message text copied\\.|تم نسخ نص الرسالة الظاهر\\./ }).waitFor({ timeout: 10000 });
+  await page.getByRole("status").filter({ hasText: /Visible message text copied\.|تم نسخ نص الرسالة الظاهر\./ }).waitFor({ timeout: 10000 });
   assert.equal(await page.evaluate(() => navigator.clipboard.readText()), chatBody,
     "Keyboard activation must invoke the same visible-text clipboard action");
 
