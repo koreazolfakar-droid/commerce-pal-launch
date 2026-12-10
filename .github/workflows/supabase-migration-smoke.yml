@@ -33,8 +33,9 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y postgresql-client
       - uses: supabase/setup-cli@v1
+        id: setup-supabase
         with:
-          version: latest
+          version: 3.5.0
       - name: Start isolated local Supabase stack
         run: supabase start -x studio,imgproxy,mailpit,logflare,vector
       - name: Apply full migration chain with the production legacy CMS baseline
@@ -44,5 +45,5 @@ jobs:
           supabase status
           supabase migration list --local
       - name: Stop isolated local Supabase stack
-        if: always()
+        if: always() && steps.setup-supabase.outcome == 'success'
         run: supabase stop --no-backup
