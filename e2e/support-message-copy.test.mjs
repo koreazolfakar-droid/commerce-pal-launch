@@ -36,4 +36,5 @@ test("support thread exposes an accessible copy action and local status only", a
   assert.match(source, /aria-label=\{ar \? "نسخ نص الرسالة" : "Copy message text"\}/);
   assert.match(source, /copyVisibleSupportMessageText\(value\)/);
   assert.match(source, /role="status" aria-live="polite"/);
+  assert.match(source, /setCopyMessageStatus\(""\).*\[customerId, viewerId, sender\]/);
 });
