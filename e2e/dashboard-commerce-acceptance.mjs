@@ -580,6 +580,74 @@ try {
   await page.waitForURL("**/dashboard/messages");
   await page.getByRole("button", { name: new RegExp(buyer.id.slice(0, 8)) }).click({ timeout: 60000 });
   await page.getByTestId("support-customer-profile").waitFor({ state: "hidden" });
+
+  // Exercise the real Chromium Clipboard API and permission model against the
+  // isolated local acceptance stack. No clipboard data leaves this browser.
+  const clipboardOrigin = await page.evaluate(() => window.location.origin);
+  const clipboardCdp = await context.newCDPSession(page);
+  const setClipboardPermission = (name, setting) =>
+    clipboardCdp.send("Browser.setPermission", {
+      permission: { name },
+      setting,
+      origin: clipboardOrigin,
+    });
+  await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: clipboardOrigin });
+  await setClipboardPermission("clipboard-read", "granted");
+  await setClipboardPermission("clipboard-write", "granted");
+  const copyTarget = page.locator("[data-support-message-id]").filter({ hasText: chatBody }).first();
+  const copyButton = copyTarget.getByTestId("support-copy-message");
+  await copyButton.waitFor({ state: "visible", timeout: 15000 });
+  await copyButton.click();
+  await page.getByRole("status").filter({ hasText: /Visible message text copied\.|تم نسخ نص الرسالة الظاهر\./ }).waitFor({ timeout: 10000 });
+  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), chatBody,
+    "Clipboard must contain exactly the text presented by the message renderer");
+
+  // Clear Playwright's context-wide grant, then ask Chromium to deny writes.
+  // Some Chromium builds expose clipboard-write as "prompt" in the Permissions
+  // API even after CDP denial. Assert the real user-triggered write failure and
+  // the localized UI fallback instead of treating that descriptor as authority.
+  await context.clearPermissions();
+  // Keep read permission independently granted so the post-denial assertion can
+  // inspect the unchanged clipboard without accidentally testing read denial.
+  await context.grantPermissions(["clipboard-read"], { origin: clipboardOrigin });
+  await setClipboardPermission("clipboard-write", "denied");
+  const clipboardPermissionState = await page.evaluate(async () =>
+    (await navigator.permissions.query({ name: "clipboard-write" })).state,
+  );
+  assert.ok(["denied", "prompt"].includes(clipboardPermissionState),
+    "Clipboard permission must not be granted during the denial exercise");
+  await copyButton.click();
+  await page.getByRole("status").filter({ hasText: /This browser could not copy the message\.|تعذر نسخ الرسالة من هذا المتصفح\./ }).waitFor({ timeout: 10000 });
+  await setClipboardPermission("clipboard-read", "granted");
+  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), chatBody,
+    "A rejected clipboard write must not replace the previously copied message");
+
+  // Re-grant through Playwright after clearPermissions(); a CDP-only reset
+  // does not reliably restore the permission override used by this context.
+  await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: clipboardOrigin });
+  await setClipboardPermission("clipboard-read", "granted");
+  await setClipboardPermission("clipboard-write", "granted");
+  await copyButton.waitFor({ state: "visible" });
+  await copyButton.focus();
+  assert.equal(
+    await copyButton.evaluate((button) => document.activeElement === button),
+    true,
+    "Copy action must retain keyboard focus before Enter activation",
+  );
+  await page.keyboard.press("Enter");
+  await page.getByRole("status").filter({ hasText: /Visible message text copied\.|تم نسخ نص الرسالة الظاهر\./ }).waitFor({ timeout: 10000 });
+  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), chatBody,
+    "Keyboard activation must invoke the same visible-text clipboard action");
+
+  await page.getByRole("button", { name: new RegExp(otherBuyer.id.slice(0, 8)) }).click({ timeout: 15000 });
+  assert.equal(await page.getByRole("status").filter({ hasText: /Visible message text copied\\.|تم نسخ نص الرسالة الظاهر\\./ }).count(), 0,
+    "Copy success state must not leak into another customer's conversation");
+  await page.getByRole("button", { name: new RegExp(buyer.id.slice(0, 8)) }).click({ timeout: 15000 });
+  assert.equal(await page.getByRole("status").filter({ hasText: "Visible message text copied." }).count(), 0,
+    "Returning to the original conversation must not restore stale copy status");
+  await clipboardCdp.detach();
+  checked("real Chromium clipboard: exact visible text, granted/denied permissions, keyboard activation and customer isolation");
+
   await page.getByTestId("support-profile-toggle").click();
   await page.getByTestId("support-customer-profile").getByText("+96170123456", { exact: true }).waitFor({ timeout: 15000 });
   await page.getByTestId("support-customer-profile").getByText("Unverified", { exact: true }).waitFor({ timeout: 15000 });

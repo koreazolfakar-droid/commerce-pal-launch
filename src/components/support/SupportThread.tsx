@@ -15,10 +15,11 @@ import { PurchasedItemPreview, SupportPurchasedPicker, type PurchasedSelection }
 import { fetchProductRecommendations, searchStorefront } from "@/lib/storefrontData";
 import { productPrimaryVariant } from "@/lib/productPricing";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowDown, Ban, Bell, Check, CheckCheck, ChevronUp, LogOut, Headphones, Loader2, LockKeyhole, MessageSquareText, MoreHorizontal, Plus, Reply, Search, Send, ShoppingBag, Star, X } from "lucide-react";
+import { ArrowDown, Ban, Bell, Check, CheckCheck, ChevronUp, Copy, LogOut, Headphones, Loader2, LockKeyhole, MessageSquareText, MoreHorizontal, Plus, Reply, Search, Send, ShoppingBag, Star, X } from "lucide-react";
 import { supportInboxAction, loadSupportThread, supportLifecycle, type SupportLifecycleAction, sendSupportMessage, SUPPORT_MAX_LENGTH, SUPPORT_THREAD_REFRESH_MS, SUPPORT_ERROR_REFRESH_MS, supportProductPreview, purchasedInquiryPrefix, sendSupportPurchasedInquiry, sendSupportOrderStatus, EMPTY_SUPPORT_MESSAGES, type SupportHistoryCursor, type SupportProductContext, type SupportMessage } from "@/lib/supportChat";
 
 import { dayKey, dayLabel, displayMessage } from "./supportThreadPresentation";
+import { copyVisibleSupportMessageText } from "./supportMessageActions.js";
 import { firstArchiveStart, searchSupportArchive, type ArchiveStart, type ArchiveResult } from "./supportArchiveSearch";
 import { SupportOutboxMessages } from "./SupportOutboxMessages";
 
@@ -28,8 +29,9 @@ export function SupportThread({ customerId, viewerId, sender, ar, product, custo
     writeSupportDraft(viewerId, customerId, draft);
   }, [sender, viewerId, customerId, draft]);
   const [replyTo, setReplyTo] = useState<{ id: string; sender: SupportMessage["sender"]; excerpt: string; truncated: boolean } | null>(null);
+  const [copyMessageStatus, setCopyMessageStatus] = useState("");
   const replyGesture = useRef<{ id: string; x: number; y: number; active: boolean } | null>(null);
-  useEffect(() => { setReplyTo(null); replyGesture.current = null; }, [customerId, viewerId, sender]);
+  useEffect(() => { setReplyTo(null); replyGesture.current = null; setCopyMessageStatus(""); }, [customerId, viewerId, sender]);
   const [expandedMessages, setExpandedMessages] = useState<Set<string>>(() => new Set());
   const [pickedProduct, setPickedProduct] = useState<SupportProductContext | null>(null);
   const [picker, setPicker] = useState(false);
@@ -387,6 +389,15 @@ export function SupportThread({ customerId, viewerId, sender, ar, product, custo
     setSendError("");
     composer.current?.focus();
   }
+  async function copyMessageText(value: string) {
+    try {
+      const copied = await copyVisibleSupportMessageText(value);
+      if (!copied) throw new Error("Clipboard unavailable");
+      setCopyMessageStatus(ar ? "تم نسخ نص الرسالة الظاهر." : "Visible message text copied.");
+    } catch {
+      setCopyMessageStatus(ar ? "تعذر نسخ الرسالة من هذا المتصفح." : "This browser could not copy the message.");
+    }
+  }
   function replyAuthor(value: SupportMessage["sender"]) {
     if (value === sender) return ar ? "أنت" : "You";
     return value === "customer" ? customerName || (ar ? "الزبون" : "Customer") : (ar ? "دعم Space Call" : "Space Call Support");
@@ -496,6 +507,7 @@ export function SupportThread({ customerId, viewerId, sender, ar, product, custo
           const read = wasRead(message);
           const delivered = Boolean(message.delivered_at);
           const receipt = read ? (ar ? "تمت القراءة" : "Read") : delivered ? (ar ? "تم التسليم" : "Delivered") : (ar ? "حُفظت الرسالة" : "Sent");
+          const copyText = linkedDecision && ar ? (linkedDecision.status==="approved" ? "تمت إضافة المنتج إلى الطلبية #" + linkedDecision.public_order_number + " · الحساب الجديد: " + linkedDecision.currency + " " + linkedDecision.new_total : "تم رفض طلب إضافة المنتج: " + linkedDecision.title) : quote?.[2] ?? display.body;
           return <div key={message.id} data-support-message-id={message.id} data-support-highlight={highlighted === message.id ? "true" : undefined} tabIndex={-1} className={grouped ? "space-y-0.5 rounded-lg" : "space-y-1 rounded-lg pt-2"}>
             {newDay && <div data-testid="support-date-divider" className="flex justify-center py-2"><span className="rounded-full border border-border/50 bg-card/90 px-3 py-1 text-[11px] font-medium text-muted-foreground">{dayLabel(message.created_at, ar)}</span></div>}
             {unreadDivider === message.id && <div className="py-1 text-center text-xs font-medium text-primary">{ar ? "رسائل جديدة" : "New messages"}</div>}
@@ -545,6 +557,7 @@ export function SupportThread({ customerId, viewerId, sender, ar, product, custo
                 {display.folded && <details className="mt-1 text-[11px] opacity-90" onToggle={event => { const open = event.currentTarget.open; setExpandedMessages(current => { if (current.has(message.id) === open) return current; const next = new Set(current); if (open) next.add(message.id); else next.delete(message.id); return next; }); }}><summary className="cursor-pointer">{ar ? "النص الكامل" : "Full message"}</summary>{expandedMessages.has(message.id) && <p dir="auto" className="mt-1 whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{message.body}</p>}</details>}
                 {mediaMetadata.filter(meta=>meta.message_id===message.id).map(meta=><SupportMediaMessage key={meta.message_id} meta={meta} customerId={customerId} sender={sender} ar={ar}/>)}
                 <div className="mt-0.5 flex items-center justify-end gap-1 text-[10px] leading-tight tabular-nums text-muted-foreground">
+                  {!linkedAddition && copyText.trim() && <button type="button" data-testid="support-copy-message" aria-label={ar ? "نسخ نص الرسالة" : "Copy message text"} title={ar ? "نسخ نص الرسالة" : "Copy message text"} onClick={() => void copyMessageText(copyText)} className="grid size-8 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-primary"><Copy className="size-3.5" aria-hidden="true"/></button>}
                   <time dateTime={message.created_at}>{new Date(message.created_at).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" })}</time>
                   {mine && <span title={receipt} className={"flex items-center gap-0.5 " + (read ? "text-primary" : "")}>{delivered || read ? <CheckCheck className="size-3.5" aria-hidden="true"/> : <Check className="size-3.5" aria-hidden="true"/>}<span className={read ? "" : "sr-only"}>{receipt}</span></span>}
                 </div>
@@ -558,6 +571,7 @@ export function SupportThread({ customerId, viewerId, sender, ar, product, custo
       {(page > 0 || !nearBottom || newIncoming > 0) && <button type="button" data-testid="support-jump-latest" onClick={latest} className="absolute bottom-3 end-3 flex min-h-10 items-center gap-2 rounded-full border border-border bg-card px-3 text-xs font-semibold text-foreground shadow-md"><ArrowDown className="size-4"/>{newIncoming > 0 ? (ar ? "رسائل جديدة: " : "New messages: ") + newIncoming : (ar ? "أحدث الرسائل" : "Latest messages")}</button>}
     </div>
 
+    {copyMessageStatus && <p role="status" aria-live="polite" className="shrink-0 px-3 py-1 text-xs text-muted-foreground">{copyMessageStatus}</p>}
     {closed && !blocked && lifecycle && <div data-testid="support-conversation-closed" className="shrink-0 space-y-2 border-t border-border bg-card p-3 text-center"><p className="text-xs text-muted-foreground">{lifecycle.closed_by === "customer" ? (sender === "customer" ? (ar ? "لقد غادرت المحادثة" : "You left the conversation") : (ar ? "غادر الزبون المحادثة" : "Customer left the conversation")) : (ar ? "أنهى فريق الدعم المحادثة" : "Support ended the conversation")}</p>{sender === "customer" && lifecycle.rating === null && <div data-testid="support-post-chat-rating" className="space-y-1"><p className="text-sm font-medium">{ar ? "كيف كانت تجربتك مع الدعم؟" : "How was your support experience?"}</p><div className="flex justify-center gap-1" role="group" aria-label={ar ? "التقييم من خمس نجوم" : "Rating out of five stars"}>{[1,2,3,4,5].map(value => <button key={value} type="button" disabled={lifecycleBusy} aria-label={String(value) + (ar ? " من 5" : " out of 5")} aria-pressed={rating === value} onClick={() => setRating(value)} className="grid size-11 place-items-center rounded-lg hover:bg-muted"><Star className={"size-6 " + (value <= rating ? "fill-amber-400 text-amber-500" : "text-muted-foreground")} aria-hidden="true"/></button>)}</div><button type="button" disabled={!rating || lifecycleBusy || lifecycleFailed} onClick={() => void changeLifecycle("rate", rating)} className="min-h-10 rounded-lg bg-primary px-4 text-xs font-medium text-primary-foreground disabled:opacity-50">{ar ? "إرسال التقييم" : "Submit rating"}</button></div>}{lifecycle.rating !== null && <p className="text-sm font-medium">{ar ? "التقييم" : "Rating"}: {lifecycle.rating}/5 ★</p>}<button type="button" data-testid="support-reopen-chat" disabled={lifecycleBusy || lifecycleFailed} onClick={() => void changeLifecycle("reopen")} className="min-h-10 rounded-lg border border-border px-3 text-xs font-medium text-primary">{ar ? "إعادة فتح المحادثة" : "Reopen conversation"}</button></div>}
     {blocked && <p data-testid="support-conversation-blocked" role="status" className="shrink-0 border-t border-border bg-card p-3 text-center text-sm text-destructive">{ar ? "المراسلة محظورة لهذا الحساب." : "Support messaging is blocked for this account."}</p>}
     {lifecycleFailed && <p role="alert" className="shrink-0 p-3 text-xs text-destructive">{ar ? "تعذر التحقق من حالة المحادثة." : "Could not verify conversation status."} <button type="button" onClick={() => void refreshLifecycle()} className="underline">{ar ? "إعادة المحاولة" : "Retry"}</button></p>}
