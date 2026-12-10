@@ -842,6 +842,12 @@ try {
   await chatContext.close();
   checked("mobile storefront and staff dashboard exchange real chat messages with automatic refresh, closure, rating and chat-only moderation");
 
+  const pendingDeliveryAdditionId = randomUUID();
+  const beforeDelivery = await row("store_orders", orderId);
+  const deliveryAddition = (actor, action, extra = {}) => actor.rpc("support_order_additions", {p_customer_id:buyer.id,p_action:action,...extra});
+  const deliveryQuote = {p_id:pendingDeliveryAdditionId,p_order_id:orderId,p_variant_id:variantId,p_quantity:1,p_expected_price:100,p_expected_total:Number(beforeDelivery.total)};
+  assert.equal(data(await deliveryAddition(customer,"request",deliveryQuote),"pending addition before delivery").status,"pending");
+
   await page.goto(`http://localhost:5173/dashboard/orders/${orderId}`);
   await page
     .getByRole("button", { name: "Start processing", exact: true })
@@ -863,6 +869,13 @@ try {
     await page.getByRole("button", { name: "Mark DONE", exact: true }).isDisabled(),
     true,
   );
+  assert.ok(!data(await deliveryAddition(customer,"orders"),"eligible orders after delivery").some(o=>o.order_id===orderId));
+  const expiredAddition = data(await deliveryAddition(staff,"list"),"stale pending request after delivery").find(x=>x.id===pendingDeliveryAdditionId);
+  assert.equal(expiredAddition.status,"expired");
+  assert.equal(expiredAddition.order_status,"delivered");
+  assert.match((await deliveryAddition(staff,"approve",{p_id:pendingDeliveryAdditionId})).error?.message??"",/Only new or confirmed unpaid orders can be amended/);
+  assert.match((await deliveryAddition(customer,"request",{...deliveryQuote,p_id:randomUUID()})).error?.message??"",/Only new or confirmed unpaid orders can be amended/);
+  assert.equal(Number((await row("store_orders",orderId)).total),Number(beforeDelivery.total));
   const current = await row("store_orders", orderId);
   assert.ok(
     (
@@ -1497,17 +1510,31 @@ try {
       await v2Customer.auth.signOut();
     }
 
-    // Seed only disposable test rows so the existing server's ten-pending
-    // quota is preserved. The browser reads them through the real staff RPC.
+    // Use a separate customer identity for tray pagination. The primary buyer has
+    // already exhausted the real create-order rate limit during lifecycle/idempotency
+    // coverage above; do not weaken that production limit just to seed a UI fixture.
+    const trayCustomer = createClient(api.href, status.ANON_KEY, options);
+    const trayBuyer = await user(trayCustomer, "support-tray-pagination");
+    data(await sendChat(trayCustomer, trayBuyer.id, "customer", prefix + " tray pagination conversation"), "tray customer conversation");
+    const traySession = data(await trayCustomer.auth.getSession(), "tray customer session").session;
+    const trayPayload = {
+      ...payload,
+      idempotency_key: randomUUID(),
+      customer: { ...payload.customer, name: prefix + " Tray Customer", email: trayBuyer.email, phone: "+96172" + String(parseInt(randomUUID().slice(0, 6), 16) % 1_000_000).padStart(6, "0") },
+    };
+    const trayOrderResult = await order(trayPayload, traySession.access_token);
+    assert.equal(trayOrderResult.status, 201, JSON.stringify(trayOrderResult.body));
+    const trayOrderId = trayOrderResult.body.order.order_id;
+    const trayOrderRow = await row("store_orders", trayOrderId);
     const fixtureIds = Array.from({length:6}, () => randomUUID());
     try {
       for (const id of fixtureIds) await sql`
         insert into private.support_order_additions(id,customer_id,order_id,product_id,variant_id,title,variant_title,currency,unit_price,quantity,order_version,previous_total)
-        select ${id},customer_id,order_id,product_id,variant_id,title,variant_title,currency,unit_price,quantity,order_version,previous_total
+        select ${id},${trayBuyer.id},${trayOrderId},product_id,variant_id,title,variant_title,currency,unit_price,quantity,${trayOrderRow.version},${trayOrderRow.total}
         from private.support_order_additions where id=${addId}
       `;
       await page.goto("http://localhost:5173/dashboard/messages");
-      await page.getByRole("button",{name:new RegExp(buyer.id.slice(0,8))}).click({timeout:60000});
+      await page.getByRole("button",{name:new RegExp(trayBuyer.id.slice(0,8))}).click({timeout:60000});
       await page.getByRole("button",{name:"Pending additions",exact:true}).click();
       const tray = page.getByTestId("support-order-additions");
       await tray.waitFor({timeout:20000});
@@ -1518,7 +1545,7 @@ try {
       assert.equal(await tray.getByTestId("support-order-addition-card").filter({hasText:"Pending approval"}).count(),6);
       assert.equal(await tray.getByTestId("support-order-addition-card").filter({hasText:"Approved ✓"}).count(),0);
       assert.equal(await tray.getByTestId("support-additions-show-more").count(),0);
-      checked("order addition tray browser pagination uses real authorized database rows and preserves the server quota");
+      checked("order addition tray pagination uses a separate eligible order and real authorized database rows");
     } finally {
       for (const id of fixtureIds) await sql`delete from private.support_order_additions where id=${id}`;
     }
