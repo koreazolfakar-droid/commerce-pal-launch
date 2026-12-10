@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { copyVisibleSupportMessageText } from "../src/components/support/supportMessageActions.mjs";
+import { copyVisibleSupportMessageText } from "../src/components/support/supportMessageActions.js";
 
 test("copies the exact visible text without transforming it", async () => {
   let copied;
