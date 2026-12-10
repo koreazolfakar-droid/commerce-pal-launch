@@ -31,7 +31,7 @@ export function SupportThread({ customerId, viewerId, sender, ar, product, custo
   const [replyTo, setReplyTo] = useState<{ id: string; sender: SupportMessage["sender"]; excerpt: string; truncated: boolean } | null>(null);
   const [copyMessageStatus, setCopyMessageStatus] = useState("");
   const replyGesture = useRef<{ id: string; x: number; y: number; active: boolean } | null>(null);
-  useEffect(() => { setReplyTo(null); replyGesture.current = null; }, [customerId, viewerId, sender]);
+  useEffect(() => { setReplyTo(null); replyGesture.current = null; setCopyMessageStatus(""); }, [customerId, viewerId, sender]);
   const [expandedMessages, setExpandedMessages] = useState<Set<string>>(() => new Set());
   const [pickedProduct, setPickedProduct] = useState<SupportProductContext | null>(null);
   const [picker, setPicker] = useState(false);
