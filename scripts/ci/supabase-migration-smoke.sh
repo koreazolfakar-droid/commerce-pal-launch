@@ -47,11 +47,11 @@ for migration in "${migrations[@]}"; do
 
   echo "Applying migration $version ($name)"
   psql "$db_url" -v ON_ERROR_STOP=1 --single-transaction -f "$migration"
-  psql "$db_url" -v ON_ERROR_STOP=1 \
-    --set=version="$version" --set=name="$name" \
-    -c "insert into supabase_migrations.schema_migrations(version, name)
-        values (:'version', :'name')
-        on conflict (version) do nothing"
+  psql "$db_url" -v ON_ERROR_STOP=1 <<SQL
+insert into supabase_migrations.schema_migrations(version, name)
+values ('$version', '$name')
+on conflict (version) do nothing;
+SQL
   migration_count=$((migration_count + 1))
 done
 
