@@ -8,7 +8,7 @@ const intake = await readFile(new URL("../supabase/functions/guest-support-intak
 test("guest bearer secret is never persisted and is cleared when the guest session is disconnected", () => {
   assert.match(route, /sessionStorage\.setItem\(STORAGE_KEY, JSON\.stringify\(\{\s*supportId: value\.supportId,\s*expiresAt: value\.expiresAt,\s*claimed: value\.claimed === true\s*\}\)\)/);
   assert.doesNotMatch(route, /sessionStorage\.setItem\(STORAGE_KEY,[^\n]*sessionToken/);
-  assert.match(route, /const disconnect = \\(\\) => \\{[\\s\\S]*setSessionToken\\(""\\)/);
+  assert.match(route, /const disconnect = \(\) => \{[\s\S]*setSessionToken\(""\)/);
   assert.match(route, /setSessionToken\(""\)/);
 });
 
