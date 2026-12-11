@@ -665,7 +665,7 @@ try {
   const menuCopy = page.getByTestId("support-message-menu-copy");
   await menuCopy.waitFor({ state: "visible", timeout: 10000 });
   await menuCopy.click();
-  await page.getByRole("status").filter({ hasText: /Visible message text copied\\.|تم نسخ نص الرسالة الظاهر\\./ }).waitFor({ timeout: 10000 });
+  await page.getByRole("status").filter({ hasText: /Visible message text copied\.|تم نسخ نص الرسالة الظاهر\./ }).waitFor({ timeout: 10000 });
   assert.equal(await page.evaluate(() => navigator.clipboard.readText()), chatBody,
     "Menu Copy must use the same visible message text as the direct copy action");
 
