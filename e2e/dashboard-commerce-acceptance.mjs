@@ -674,6 +674,10 @@ try {
   await menuReply.waitFor({ state: "visible", timeout: 10000 });
   await page.keyboard.press("Escape");
   await menuReply.waitFor({ state: "hidden", timeout: 10000 });
+  await page.waitForFunction(() => {
+    const trigger = document.querySelector('[data-testid="support-message-actions"]');
+    return Boolean(trigger && document.activeElement === trigger);
+  }, null, { timeout: 5000 });
   assert.equal(
     await messageActions.evaluate((button) => document.activeElement === button),
     true,
