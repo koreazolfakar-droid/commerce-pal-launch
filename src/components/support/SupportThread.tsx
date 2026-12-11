@@ -29,6 +29,7 @@ export function SupportThread({ customerId, viewerId, sender, ar, product, custo
     writeSupportDraft(viewerId, customerId, draft);
   }, [sender, viewerId, customerId, draft]);
   const [replyTo, setReplyTo] = useState<{ id: string; sender: SupportMessage["sender"]; excerpt: string; truncated: boolean } | null>(null);
+  const [contextMenuMessageId, setContextMenuMessageId] = useState<string | null>(null);
   const [copyMessageStatus, setCopyMessageStatus] = useState("");
   const replyGesture = useRef<{ id: string; x: number; y: number; active: boolean } | null>(null);
   useEffect(() => { setReplyTo(null); replyGesture.current = null; setCopyMessageStatus(""); }, [customerId, viewerId, sender]);
@@ -445,7 +446,7 @@ export function SupportThread({ customerId, viewerId, sender, ar, product, custo
         <span className={pendingAdditions.length ? "absolute end-0 top-0 grid min-w-4 place-items-center rounded-full bg-primary px-1 text-[10px] tabular-nums text-primary-foreground" : "sr-only"}>{pendingAdditions.length}</span>
       </button>
       <button ref={searchTrigger} type="button" aria-expanded={historySearchOpen} aria-label={ar ? "البحث في الرسائل" : "Search messages"} onClick={() => { setHistorySearchOpen(value => !value); setHistoryTerm(""); setArchiveSearchTerm(""); stickToEnd.current = false; }} className="support-thread-action focus-visible:ring-2 focus-visible:ring-ring"><Search className="size-4" aria-hidden="true"/></button>
-      <ThreadMenu.Root dir={ar ? "rtl" : "ltr"} modal={false}>
+      <ThreadMenu.Root dir={ar ? "rtl" : "ltr"} modal={false} open={contextMenuMessageId === message.id} onOpenChange={open => setContextMenuMessageId(open ? message.id : null)}>
         <ThreadMenu.Trigger data-testid="support-conversation-options" className="support-thread-action focus-visible:ring-2 focus-visible:ring-ring" aria-label={ar ? "خيارات المحادثة" : "Conversation options"}>
           <MoreHorizontal className="size-5" aria-hidden="true"/>
         </ThreadMenu.Trigger>
@@ -515,10 +516,8 @@ export function SupportThread({ customerId, viewerId, sender, ar, product, custo
               onContextMenu={event => {
                 const target = event.target;
                 if (target instanceof Element && target.closest("button, a, input, textarea, summary, video, audio, [role=button]")) return;
-                const trigger = event.currentTarget.querySelector<HTMLButtonElement>('[data-testid="support-message-actions"]');
-                if (!trigger) return;
                 event.preventDefault();
-                trigger.click();
+                setContextMenuMessageId(message.id);
               }}
               onTouchStart={event => {
                 const target = event.target;
