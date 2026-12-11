@@ -51,8 +51,7 @@ export const dashboardUiArabic: Record<string, string> = {
   "Inspect date": "استعراض تاريخ",
   "Choose a date": "اختر تاريخًا",
   Value: "القيمة",
-  "Try another date range to explore your store performance.":
-    "جرّب فترة أخرى لاستعراض أداء متجرك.",
+  "Try another date range to explore your store performance.": "جرّب فترة أخرى لاستعراض أداء متجرك.",
   "Inventory alert center": "مركز تنبيهات المخزون",
   "Current tracked variants · low ≤10, critical ≤3, out ≤0":
     "المتغيرات المتتبعة حاليًا · منخفض ≤١٠، حرج ≤٣، نافد ≤٠",
@@ -419,8 +418,7 @@ export const dashboardUiArabic: Record<string, string> = {
   "Add another product": "إضافة منتج آخر",
   "View product": "عرض المنتج",
   "Enter a brand name between 2 and 120 characters.": "أدخل اسم براند من حرفين إلى 120 حرفاً.",
-  "Enter a collection name between 2 and 180 characters.":
-    "أدخل اسم مجموعة من حرفين إلى 180 حرفاً.",
+  "Enter a collection name between 2 and 180 characters.": "أدخل اسم مجموعة من حرفين إلى 180 حرفاً.",
   "Brand created and selected.": "تم إنشاء البراند واختياره.",
   "Collection created and selected.": "تم إنشاء المجموعة واختيارها.",
   "Search collections...": "ابحث عن مجموعة...",
@@ -1840,4 +1838,18 @@ export const dashboardUiArabic: Record<string, string> = {
   "Coordinates copied.": "تم نسخ الإحداثيات.",
   "Could not copy coordinates.": "تعذّر نسخ الإحداثيات.",
   "Delivery map": "خريطة موقع التوصيل",
+  "7 days": "7 أيام",
+  "30 days": "30 يومًا",
+  "90 days": "90 يومًا",
+  "Chart metric": "مقياس الرسم البياني",
+  "Period total": "إجمالي الفترة",
+  "Daily average": "المتوسط اليومي",
+  "Best day": "أفضل يوم",
+  Confirmed: "مؤكد",
+  Done: "مكتمل",
+  Refunded: "مسترد",
+  "Partially refunded": "مسترد جزئيًا",
+  "Completed paid sales · full refunds excluded":
+    "مبيعات مدفوعة مكتملة · باستثناء الاسترداد الكامل",
+  "Tracked variants with 1–10 units": "متغيرات متتبعة لديها 1–10 وحدات",
 };

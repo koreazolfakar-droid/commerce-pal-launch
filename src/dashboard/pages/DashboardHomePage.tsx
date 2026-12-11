@@ -4,13 +4,16 @@ import { downloadCsv } from "@/dashboard/lib/exportCsv";
 import { useLanguage } from "@/dashboard/i18n";
 import {
   Activity,
-  ChevronDown,
-  Download,
-  Inbox,
+  AlertTriangle,
+  ArrowUpRight,
   BarChart3,
   Boxes,
+  ChevronDown,
+  CircleCheck,
+  Download,
+  Inbox,
   Package,
-  AlertTriangle,
+  PackageX,
   RefreshCw,
   ShoppingBag,
   Tags,
@@ -32,28 +35,104 @@ import { toast } from "sonner";
 import { useLocation } from "wouter";
 import { loadDashboardHomeSnapshot, type DashboardHomeSnapshot } from "@/dashboard/data/home";
 
+type ReportPeriod = 7 | 30 | 90;
+type ChartMetric = "revenue" | "orders";
+type Tone = "success" | "warning" | "danger" | "info" | "neutral";
+
+const REPORT_PERIODS: ReportPeriod[] = [7, 30, 90];
+
+const ORDER_STATUS_TONES: Record<string, Tone> = {
+  new: "info",
+  pending: "warning",
+  confirmed: "info",
+  processing: "warning",
+  ready: "warning",
+  out_for_delivery: "info",
+  delivered: "success",
+  done: "success",
+  cancelled: "danger",
+};
+
+const PAYMENT_STATUS_TONES: Record<string, Tone> = {
+  paid: "success",
+  unpaid: "warning",
+  refunded: "neutral",
+  partially_refunded: "neutral",
+};
+
+/** "out_for_delivery" → "Out for delivery"; matches the dashboard's translation keys. */
+function statusLabel(value: string) {
+  const text = value.replace(/_/g, " ").trim();
+  return text ? text.charAt(0).toUpperCase() + text.slice(1).toLowerCase() : "—";
+}
+
+function StatusPill({ value, tones }: { value: string; tones: Record<string, Tone> }) {
+  const { t } = useLanguage();
+  const key = value.toLowerCase();
+  return (
+    <span className="sc-ov-pill" data-tone={tones[key] ?? "neutral"}>
+      <span aria-hidden="true" className="sc-ov-pill-dot" />
+      {t(statusLabel(key))}
+    </span>
+  );
+}
+
+function Sparkline({ id, values }: { id: string; values: number[] }) {
+  if (values.length < 2 || !values.some((value) => value > 0)) return null;
+  const data = values.map((value, index) => ({ index, value }));
+  return (
+    <div className="sc-ov-spark" aria-hidden="true" dir="ltr">
+      <ResponsiveContainer width="100%" height="100%">
+        <AreaChart data={data} margin={{ top: 2, right: 0, left: 0, bottom: 0 }}>
+          <defs>
+            <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="var(--dashboard-accent)" stopOpacity={0.28} />
+              <stop offset="100%" stopColor="var(--dashboard-accent)" stopOpacity={0} />
+            </linearGradient>
+          </defs>
+          <Area
+            type="monotone"
+            dataKey="value"
+            stroke="var(--dashboard-accent)"
+            strokeWidth={1.75}
+            fill={`url(#${id})`}
+            isAnimationActive={false}
+          />
+        </AreaChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}
+
 function KpiCard({
   icon: Icon,
   label,
   value,
   detail,
+  trend,
+  sparkId,
+  featured = false,
 }: {
   icon: typeof BarChart3;
   label: string;
   value: string;
   detail: string;
+  trend?: number[];
+  sparkId?: string;
+  featured?: boolean;
 }) {
   const { t } = useLanguage();
   return (
-    <div className="dashboard-panel dashboard-kpi">
+    <div className="dashboard-panel dashboard-kpi sc-ov-kpi" data-featured={featured || undefined}>
       <div className="dashboard-kpi-top">
         <span className="dashboard-kpi-label">{t(label)}</span>
-        <span className="dashboard-kpi-icon">
+        <span className="dashboard-kpi-icon" aria-hidden="true">
           <Icon className="size-5" />
         </span>
       </div>
       <div className="dashboard-kpi-value">{value}</div>
       <div className="dashboard-kpi-detail">{t(detail)}</div>
+      {trend && sparkId ? <Sparkline id={sparkId} values={trend} /> : null}
     </div>
   );
 }
@@ -62,22 +141,27 @@ function Panel({
   title,
   subtitle,
   className = "",
+  action,
   children,
 }: {
   title: string;
   subtitle?: string;
   className?: string;
+  action?: React.ReactNode;
   children: React.ReactNode;
 }) {
   const { t } = useLanguage();
   return (
-    <div className={`dashboard-panel ${className}`}>
-      <div className="dashboard-panel-heading">
-        <h2>{t(title)}</h2>
-        {subtitle ? <p>{t(subtitle)}</p> : null}
+    <section className={`dashboard-panel sc-ov-panel ${className}`}>
+      <div className="dashboard-panel-heading sc-ov-panel-heading">
+        <div className="min-w-0">
+          <h2>{t(title)}</h2>
+          {subtitle ? <p>{t(subtitle)}</p> : null}
+        </div>
+        {action ? <div className="sc-ov-panel-action">{action}</div> : null}
       </div>
       {children}
-    </div>
+    </section>
   );
 }
 
@@ -92,10 +176,10 @@ function EmptyState({ children }: { children: React.ReactNode }) {
 
 export default function DashboardHomePage({ analyticsView = false }: { analyticsView?: boolean }) {
   return (
-    <div className="dashboard-home-page space-y-5">
+    <div className="dashboard-home-page sc-ov-page">
       <PageTitle eyebrow="Space Call" title={analyticsView ? "Analytics" : "Dashboard"} />
-      {!analyticsView && <DashboardWorkTools />}
       <DashboardReport analyticsView={analyticsView} />
+      {!analyticsView && <DashboardWorkTools />}
     </div>
   );
 }
@@ -108,9 +192,9 @@ export function DashboardReport({ analyticsView = false }: { analyticsView?: boo
       value,
     );
   const integer = (value: number) => value.toLocaleString(locale);
-  const [period, setPeriod] = useState<7 | 30 | 90>(30);
+  const [period, setPeriod] = useState<ReportPeriod>(30);
   // Keep report labels tied to the data that actually loaded, including after a failed range change.
-  const [snapshotPeriod, setSnapshotPeriod] = useState<7 | 30 | 90>(30);
+  const [snapshotPeriod, setSnapshotPeriod] = useState<ReportPeriod>(30);
   const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
   const requestId = useRef(0);
   const periodLabel = t(
@@ -121,6 +205,7 @@ export function DashboardReport({ analyticsView = false }: { analyticsView?: boo
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
+  const [chartMetric, setChartMetric] = useState<ChartMetric>("revenue");
 
   const load = useCallback(
     async (manual = false) => {
@@ -171,16 +256,26 @@ export function DashboardReport({ analyticsView = false }: { analyticsView?: boo
     return `${start} – ${end}`;
   }, [snapshot, locale]);
 
+  // Chart summary derived only from the loaded trend points; nothing is estimated.
+  const trendSummary = useMemo(() => {
+    const points = snapshot?.trend ?? [];
+    const total = points.reduce((sum, point) => sum + point[chartMetric], 0);
+    const best = points.reduce<(typeof points)[number] | null>(
+      (top, point) => (point[chartMetric] > (top ? top[chartMetric] : 0) ? point : top),
+      null,
+    );
+    return { total, average: points.length ? total / points.length : 0, best };
+  }, [snapshot, chartMetric]);
+
   if (loading && !snapshot) {
     return (
-      <div className="space-y-5" aria-busy="true">
+      <div className="sc-ov space-y-5" aria-busy="true">
         <div role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
           <RefreshCw className="size-4 animate-spin text-primary" />
           {t("Loading live dashboard data…")}
         </div>
-        <div aria-hidden="true" className="animate-pulse space-y-5">
-          <div className="h-9 w-48 max-w-full rounded-lg bg-muted" />
-          <div className="dashboard-overview-metrics grid grid-cols-2 gap-3 xl:grid-cols-4">
+        <div aria-hidden="true" className="animate-pulse space-y-4">
+          <div className="sc-ov-kpis">
             {Array.from({ length: 4 }, (_, index) => (
               <div key={index} className="dashboard-panel space-y-5 p-5">
                 <div className="h-3 w-24 max-w-full rounded bg-muted" />
@@ -189,9 +284,9 @@ export function DashboardReport({ analyticsView = false }: { analyticsView?: boo
               </div>
             ))}
           </div>
-          <div className="grid gap-4 xl:grid-cols-2">
-            <div className="dashboard-panel h-64 bg-card" />
-            <div className="dashboard-panel h-64 bg-card" />
+          <div className="sc-ov-skeleton-grid">
+            <div className="dashboard-panel h-80 bg-card" />
+            <div className="dashboard-panel h-80 bg-card" />
           </div>
         </div>
       </div>
@@ -200,20 +295,18 @@ export function DashboardReport({ analyticsView = false }: { analyticsView?: boo
 
   if (error && !snapshot) {
     return (
-      <div
-        role="alert"
-        className="rounded-2xl border border-rose-100 bg-rose-50 p-6 dark:border-rose-900 dark:bg-rose-950/30"
-      >
-        <div className="text-sm font-bold text-rose-700">
-          {t("Dashboard data could not be loaded.")}
+      <div role="alert" className="sc-ov-alert" data-tone="danger">
+        <AlertTriangle className="size-5 shrink-0" aria-hidden="true" />
+        <div className="min-w-0 flex-1 break-words">
+          <p className="font-semibold">{t("Dashboard data could not be loaded.")}</p>
+          <p className="mt-1">{error}</p>
         </div>
-        <div className="mt-1 text-xs text-rose-600">{error}</div>
         <button
           type="button"
           onClick={() => void load(true)}
           disabled={refreshing}
           aria-busy={refreshing}
-          className="mt-4 rounded-xl bg-rose-600 px-4 py-2 text-[11px] font-bold text-white disabled:opacity-50"
+          className="dashboard-button shrink-0"
         >
           {refreshing ? t("Loading live dashboard data…") : t("Retry")}
         </button>
@@ -223,35 +316,75 @@ export function DashboardReport({ analyticsView = false }: { analyticsView?: boo
 
   if (!snapshot) return null;
 
+  const stockIssues = [
+    {
+      key: "out",
+      label: "Out of stock",
+      detail: "Tracked active variants at zero",
+      value: snapshot.outOfStockVariants,
+      tone: "danger" as Tone,
+      icon: PackageX,
+    },
+    {
+      key: "low",
+      label: "Low stock",
+      detail: "Tracked variants with 1–10 units",
+      value: snapshot.lowStockVariants,
+      tone: "warning" as Tone,
+      icon: AlertTriangle,
+    },
+  ].filter((row) => row.value > 0);
+  const topProductRevenue = Math.max(0, ...snapshot.topProducts.map((product) => product.revenue));
+  const hasChartData = snapshot.trend.some((point) => point[chartMetric] > 0);
+  const formatMetric = (value: number) =>
+    chartMetric === "revenue" ? money(value) : integer(Math.round(value * 10) / 10);
+
   return (
-    <div aria-busy={loading || refreshing}>
-      <div className="dashboard-overview-header dashboard-home-header">
-        <h2 className="text-lg font-semibold text-foreground">{t("Store performance")}</h2>
-        <div className="dashboard-overview-tools">
-          <label>
-            <span className="sr-only">{t("Report period")}</span>
-            <select
-              aria-label={t("Report period")}
-              value={period}
-              onChange={(event) => setPeriod(Number(event.target.value) as 7 | 30 | 90)}
-              disabled={refreshing}
-            >
-              <option value={7}>{t("Last 7 days")}</option>
-              <option value={30}>{t("Last 30 days")}</option>
-              <option value={90}>{t("Last 90 days")}</option>
-            </select>
-          </label>
+    <div className="sc-ov" aria-busy={loading || refreshing}>
+      <div className="dashboard-overview-header sc-ov-toolbar">
+        <div className="sc-ov-toolbar-copy">
+          <h2>{t("Store performance")}</h2>
+          <p className="sc-ov-range">
+            <span>{rangeLabel}</span>
+            {updatedAt && (
+              <>
+                <span aria-hidden="true">·</span>
+                <time dateTime={updatedAt.toISOString()}>
+                  {t(error ? "Last successful update" : "Updated")}{" "}
+                  {updatedAt.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" })}
+                </time>
+              </>
+            )}
+          </p>
+        </div>
+        <div className="dashboard-overview-tools sc-ov-tools">
+          <div role="group" aria-label={t("Report period")} className="sc-ov-segment">
+            {REPORT_PERIODS.map((days) => (
+              <button
+                key={days}
+                type="button"
+                data-period={days}
+                aria-pressed={period === days}
+                aria-label={t(`Last ${days} days`)}
+                disabled={refreshing}
+                onClick={() => setPeriod(days)}
+              >
+                {t(`${days} days`)}
+              </button>
+            ))}
+          </div>
           <button
             type="button"
             onClick={() => void load(true)}
             disabled={loading || refreshing}
-            className="dashboard-button"
+            className="dashboard-button sc-ov-icon-button"
+            aria-label={t("Refresh")}
+            title={t("Refresh")}
           >
             <RefreshCw
               aria-hidden="true"
               className={`size-4 ${loading || refreshing ? "animate-spin" : ""}`}
             />
-            {t("Refresh")}
           </button>
           <button
             type="button"
@@ -280,26 +413,25 @@ export function DashboardReport({ analyticsView = false }: { analyticsView?: boo
               ])
             }
           >
-            <Download className="size-4" />
+            <Download className="size-4" aria-hidden="true" />
             {t("Export report")}
           </button>
         </div>
       </div>
+
       {loading || refreshing ? (
-        <div
-          role="status"
-          className="mb-3 rounded-xl border border-border bg-muted/50 px-4 py-3 text-xs text-muted-foreground"
-        >
-          {lang === "ar"
-            ? "جارٍ تحديث التقرير… الأرقام المعروضة من آخر تحديث ناجح."
-            : "Updating report… Showing the last successfully loaded figures."}
+        <div role="status" className="sc-ov-alert" data-tone="neutral">
+          <RefreshCw className="size-4 shrink-0 animate-spin" aria-hidden="true" />
+          <p>
+            {lang === "ar"
+              ? "جارٍ تحديث التقرير… الأرقام المعروضة من آخر تحديث ناجح."
+              : "Updating report… Showing the last successfully loaded figures."}
+          </p>
         </div>
       ) : null}
       {error ? (
-        <div
-          role="alert"
-          className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-800 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200"
-        >
+        <div role="alert" className="sc-ov-alert" data-tone="warning">
+          <AlertTriangle className="size-5 shrink-0" aria-hidden="true" />
           <div className="min-w-0 flex-1 break-words">
             <p className="font-semibold">
               {lang === "ar"
@@ -318,290 +450,338 @@ export function DashboardReport({ analyticsView = false }: { analyticsView?: boo
           </button>
         </div>
       ) : null}
-      <div className="dashboard-report-caption">
-        <span>{rangeLabel}</span>
-        <span aria-hidden="true">·</span>
-        <span>
-          {t("Sales and orders follow the selected period; catalog and stock show current totals.")}
-        </span>
-        {updatedAt && (
-          <time dateTime={updatedAt.toISOString()}>
-            {t(error ? "Last successful update" : "Updated")}{" "}
-            {updatedAt.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" })}
-          </time>
-        )}
-      </div>
 
-      <div className="dashboard-overview-metrics dashboard-home-primary-metrics grid grid-cols-2 gap-4 xl:grid-cols-4">
+      <div className="sc-ov-kpis dashboard-overview-metrics dashboard-home-primary-metrics">
         <KpiCard
           icon={BarChart3}
-          label={t("Gross sales")}
+          label="Gross sales"
           value={money(snapshot.totalSales)}
           detail="Completed paid sales · full refunds excluded"
+          trend={snapshot.trend.map((point) => point.revenue)}
+          sparkId="sc-ov-spark-revenue"
+          featured
         />
         <KpiCard
           icon={ShoppingBag}
-          label={t("Orders")}
+          label="Orders"
           value={integer(snapshot.ordersLast30Days)}
           detail={periodLabel}
+          trend={snapshot.trend.map((point) => point.orders)}
+          sparkId="sc-ov-spark-orders"
         />
         <KpiCard
           icon={Users}
-          label={t("Customers")}
+          label="Customers"
           value={integer(snapshot.customerCount)}
           detail="Registered customers"
         />
         <KpiCard
           icon={Package}
-          label={t("Products")}
+          label="Products"
           value={integer(snapshot.productCount)}
           detail={`${integer(snapshot.activeProductCount)} ${t("Active")}`}
         />
       </div>
+      <p className="sc-ov-footnote">
+        {t("Sales and orders follow the selected period; catalog and stock show current totals.")}
+      </p>
 
-      <div className="mt-4 grid items-start gap-4 xl:grid-cols-2">
-        {!analyticsView && (
-          <Panel title="Stock alerts" className="dashboard-attention-panel">
-            {snapshot.lowStockVariants || snapshot.outOfStockVariants ? (
-              <div className="dashboard-attention-list divide-y divide-slate-100">
-                {[
-                  {
-                    label: "Out of stock",
-                    value: snapshot.outOfStockVariants,
-                    tone: "text-rose-600 bg-rose-50",
-                  },
-                  {
-                    label: "Low stock",
-                    value: snapshot.lowStockVariants,
-                    tone: "text-amber-600 bg-amber-50",
-                  },
-                ]
-                  .filter((row) => row.value > 0)
-                  .map((row) => (
+      <div className="sc-ov-layout">
+        <div className="sc-ov-main">
+          <Panel
+            title={chartMetric === "revenue" ? "Revenue trend" : "Orders trend"}
+            subtitle={`${t(chartMetric === "revenue" ? "Completed sales" : "Orders")} · ${periodLabel}`}
+            className="sc-ov-area-chart"
+            action={
+              <div role="group" aria-label={t("Chart metric")} className="sc-ov-segment">
+                {(["revenue", "orders"] as ChartMetric[]).map((metric) => (
+                  <button
+                    key={metric}
+                    type="button"
+                    aria-pressed={chartMetric === metric}
+                    onClick={() => setChartMetric(metric)}
+                  >
+                    {t(metric === "revenue" ? "Revenue" : "Orders")}
+                  </button>
+                ))}
+              </div>
+            }
+          >
+            <dl className="sc-ov-chart-stats">
+              <div>
+                <dt>{t("Period total")}</dt>
+                <dd>{formatMetric(trendSummary.total)}</dd>
+              </div>
+              <div>
+                <dt>{t("Daily average")}</dt>
+                <dd>{formatMetric(trendSummary.average)}</dd>
+              </div>
+              <div>
+                <dt>{t("Best day")}</dt>
+                <dd>
+                  {trendSummary.best
+                    ? `${trendSummary.best.label} · ${formatMetric(trendSummary.best[chartMetric])}`
+                    : "—"}
+                </dd>
+              </div>
+            </dl>
+            <div className="dashboard-chart sc-ov-chart" dir="ltr">
+              {!hasChartData ? (
+                <EmptyState>
+                  {t(
+                    chartMetric === "revenue"
+                      ? "No sales in this period."
+                      : "No orders in this period.",
+                  )}
+                </EmptyState>
+              ) : chartMetric === "revenue" ? (
+                <ResponsiveContainer width="100%" height="100%">
+                  <AreaChart
+                    data={snapshot.trend}
+                    margin={{ top: 10, right: 8, left: -6, bottom: 0 }}
+                  >
+                    <defs>
+                      <linearGradient id="dashboardRevenueFill" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor="var(--dashboard-accent)" stopOpacity={0.22} />
+                        <stop
+                          offset="100%"
+                          stopColor="var(--dashboard-accent)"
+                          stopOpacity={0.02}
+                        />
+                      </linearGradient>
+                    </defs>
+                    <CartesianGrid vertical={false} strokeDasharray="3 3" />
+                    <XAxis
+                      dataKey="label"
+                      tickLine={false}
+                      axisLine={false}
+                      fontSize={11}
+                      minTickGap={28}
+                    />
+                    <YAxis tickLine={false} axisLine={false} fontSize={11} width={48} />
+                    <Tooltip formatter={(value) => money(Number(value))} />
+                    <Area
+                      type="monotone"
+                      dataKey="revenue"
+                      name={t("Revenue")}
+                      stroke="var(--dashboard-accent)"
+                      fill="url(#dashboardRevenueFill)"
+                      strokeWidth={2}
+                      isAnimationActive={false}
+                    />
+                  </AreaChart>
+                </ResponsiveContainer>
+              ) : (
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart
+                    data={snapshot.trend}
+                    margin={{ top: 10, right: 8, left: -6, bottom: 0 }}
+                  >
+                    <CartesianGrid vertical={false} strokeDasharray="3 3" />
+                    <XAxis
+                      dataKey="label"
+                      tickLine={false}
+                      axisLine={false}
+                      fontSize={11}
+                      minTickGap={28}
+                    />
+                    <YAxis
+                      allowDecimals={false}
+                      tickLine={false}
+                      axisLine={false}
+                      fontSize={11}
+                      width={48}
+                    />
+                    <Tooltip cursor={{ fillOpacity: 0.08 }} />
+                    <Bar
+                      dataKey="orders"
+                      name={t("Orders")}
+                      fill="var(--dashboard-accent)"
+                      radius={[4, 4, 0, 0]}
+                      maxBarSize={28}
+                      isAnimationActive={false}
+                    />
+                  </BarChart>
+                </ResponsiveContainer>
+              )}
+            </div>
+          </Panel>
+
+          <Panel
+            title="Recent orders"
+            className="sc-ov-area-orders"
+            action={
+              <button
+                type="button"
+                className="sc-ov-link"
+                onClick={() => navigate("/dashboard/orders")}
+              >
+                {t("View all")}
+                <ArrowUpRight className="size-4 dashboard-directional" aria-hidden="true" />
+              </button>
+            }
+          >
+            {snapshot.recentOrders.length ? (
+              <ul className="sc-ov-list">
+                {snapshot.recentOrders.map((order) => (
+                  <li key={order.id}>
                     <button
-                      key={row.label}
                       type="button"
-                      onClick={() =>
-                        navigate(
-                          `/dashboard/inventory?attention=${row.label === "Out of stock" ? "out" : "low"}`,
-                        )
-                      }
-                      className="dashboard-attention-row flex w-full items-center gap-3 px-5 py-3.5 text-start hover:bg-slate-50"
+                      onClick={() => navigate(`/dashboard/orders/${order.id}`)}
+                      className="dashboard-recent-order-row sc-ov-order"
                     >
-                      <span className={`grid size-8 place-items-center rounded-lg ${row.tone}`}>
-                        <AlertTriangle className="size-4" />
+                      <span className="sc-ov-order-main">
+                        <span className="sc-ov-order-title">
+                          <bdi>#{order.orderNumber}</bdi> · <bdi>{order.customer}</bdi>
+                        </span>
+                        <time className="sc-ov-muted" dateTime={order.createdAt}>
+                          {new Date(order.createdAt).toLocaleString(locale, {
+                            month: "short",
+                            day: "numeric",
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          })}
+                        </time>
                       </span>
-                      <span className="dashboard-attention-label flex-1 text-[12px] font-semibold text-slate-700">
-                        {t(row.label)}
+                      <span className="sc-ov-order-status">
+                        <StatusPill value={order.status} tones={ORDER_STATUS_TONES} />
+                        <StatusPill value={order.paymentStatus} tones={PAYMENT_STATUS_TONES} />
                       </span>
-                      <span className="dashboard-attention-value text-[13px] font-bold text-[#14203a]">
-                        {integer(row.value)}
+                      <span className="sc-ov-order-total">
+                        {money(order.total, order.currency || "USD")}
                       </span>
                     </button>
-                  ))}
-              </div>
+                  </li>
+                ))}
+              </ul>
             ) : (
-              <EmptyState>{t("No low-stock or out-of-stock variants.")}</EmptyState>
+              <EmptyState>{t("No orders exist yet. New orders will appear here.")}</EmptyState>
             )}
           </Panel>
-        )}
-        <Panel title={t("Recent orders")}>
-          {snapshot.recentOrders.length ? (
-            <div className="dashboard-recent-orders divide-y divide-slate-100">
-              {snapshot.recentOrders.map((order) => (
-                <button
-                  key={order.id}
-                  type="button"
-                  onClick={() => navigate(`/dashboard/orders/${order.id}`)}
-                  className="dashboard-recent-order-row grid w-full grid-cols-[minmax(0,1fr)_auto] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary items-center gap-4 px-5 py-4 text-start hover:bg-slate-50"
-                >
-                  <div className="min-w-0">
-                    <div className="dashboard-recent-order-title break-words text-[12px] font-bold text-slate-700">
-                      #{order.orderNumber} · {order.customer}
-                    </div>
-                    <div className="mt-1 break-words text-[10px] text-slate-400">
-                      {new Date(order.createdAt).toLocaleString(locale)} · {order.status} ·{" "}
-                      {order.paymentStatus}
-                    </div>
-                  </div>
-                  <div className="text-[12px] font-bold text-[#14203a]">
-                    {money(order.total, order.currency || "USD")}
-                  </div>
-                </button>
-              ))}
-            </div>
-          ) : (
-            <EmptyState>{t("No orders exist yet. New orders will appear here.")}</EmptyState>
-          )}
-        </Panel>
-      </div>
-
-      <details className="dashboard-panel dashboard-stock-summary mt-4">
-        <summary>
-          {t("Stock and catalog totals")}
-          <ChevronDown size={18} aria-hidden="true" />
-        </summary>
-        <div className="dashboard-overview-metrics dashboard-overview-secondary dashboard-home-secondary-metrics grid grid-cols-2 gap-4 xl:grid-cols-4">
-          <KpiCard
-            icon={Boxes}
-            label={t("Units on hand")}
-            value={integer(snapshot.totalUnits)}
-            detail="Tracked active variants"
-          />
-          <KpiCard
-            icon={Activity}
-            label={t("Low stock")}
-            value={integer(snapshot.lowStockVariants)}
-            detail="Tracked variants with 1–10 units"
-          />
-          <KpiCard
-            icon={Package}
-            label={t("Out of stock")}
-            value={integer(snapshot.outOfStockVariants)}
-            detail="Tracked active variants at zero"
-          />
-          <KpiCard
-            icon={Tags}
-            label={t("Visible brands")}
-            value={integer(snapshot.visibleBrandCount)}
-            detail="Brands currently visible"
-          />
         </div>
-      </details>
 
-      <div className="mt-4 grid gap-4 xl:grid-cols-2">
-        <Panel title={t("Revenue trend")} subtitle={`${t("Completed sales")} · ${periodLabel}`}>
-          <div className="dashboard-chart h-[280px] p-4" dir="ltr">
-            {snapshot.trend.some((point) => point.revenue > 0) ? (
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart
-                  data={snapshot.trend}
-                  margin={{ top: 10, right: 8, left: -10, bottom: 0 }}
-                >
-                  <defs>
-                    <linearGradient id="dashboardRevenueFill" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="var(--dashboard-accent)" stopOpacity={0.2} />
-                      <stop offset="100%" stopColor="var(--dashboard-accent)" stopOpacity={0.02} />
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid vertical={false} strokeDasharray="3 3" stroke="#eef1f6" />
-                  <XAxis
-                    dataKey="label"
-                    tickLine={false}
-                    axisLine={false}
-                    fontSize={10}
-                    minTickGap={28}
-                  />
-                  <YAxis tickLine={false} axisLine={false} fontSize={10} />
-                  <Tooltip formatter={(value) => money(Number(value))} />
-                  <Area
-                    type="monotone"
-                    dataKey="revenue"
-                    stroke="var(--dashboard-accent)"
-                    fill="url(#dashboardRevenueFill)"
-                    className="text-[#5968ea]"
-                    strokeWidth={2}
-                  />
-                </AreaChart>
-              </ResponsiveContainer>
+        <div className="sc-ov-aside">
+          {!analyticsView && (
+            <Panel
+              title="Stock alerts"
+              subtitle="Needs attention"
+              className="dashboard-attention-panel sc-ov-area-attention"
+            >
+              {stockIssues.length ? (
+                <ul className="sc-ov-list">
+                  {stockIssues.map((row) => (
+                    <li key={row.key}>
+                      <button
+                        type="button"
+                        onClick={() => navigate(`/dashboard/inventory?attention=${row.key}`)}
+                        className="dashboard-attention-row sc-ov-alert-row"
+                      >
+                        <span className="sc-ov-badge-icon" data-tone={row.tone} aria-hidden="true">
+                          <row.icon className="size-4" />
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="sc-ov-row-title">{t(row.label)}</span>
+                          <span className="sc-ov-muted">{t(row.detail)}</span>
+                        </span>
+                        <span className="sc-ov-count" data-tone={row.tone}>
+                          {integer(row.value)}
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <div className="sc-ov-all-clear">
+                  <CircleCheck className="size-5" aria-hidden="true" />
+                  <p>{t("No low-stock or out-of-stock variants.")}</p>
+                </div>
+              )}
+            </Panel>
+          )}
+
+          <Panel
+            title="Top selling products"
+            subtitle={`${t("Completed sales")} · ${periodLabel}`}
+            className="sc-ov-area-products"
+          >
+            {snapshot.topProducts.length ? (
+              <ol className="sc-ov-list sc-ov-ranked">
+                {snapshot.topProducts.map((product, index) => (
+                  <li key={product.productId ?? product.title} className="sc-ov-rank-row">
+                    <span className="sc-ov-rank" aria-hidden="true">
+                      {index + 1}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="sc-ov-rank-line">
+                        <span className="sc-ov-row-title truncate">{product.title}</span>
+                        <span className="sc-ov-rank-value">{money(product.revenue)}</span>
+                      </span>
+                      <span className="sc-ov-meter" aria-hidden="true">
+                        <span
+                          style={{
+                            width: `${topProductRevenue ? Math.max(4, (product.revenue / topProductRevenue) * 100) : 0}%`,
+                          }}
+                        />
+                      </span>
+                      <span className="sc-ov-muted">
+                        {integer(product.quantity)} {t("sold")}
+                      </span>
+                    </span>
+                  </li>
+                ))}
+              </ol>
             ) : (
-              <EmptyState>{t("No sales in this period.")}</EmptyState>
+              <EmptyState>{t("No sales data yet.")}</EmptyState>
             )}
-          </div>
-        </Panel>
+          </Panel>
 
-        <Panel title={t("Orders trend")} subtitle={periodLabel}>
-          <div className="dashboard-chart h-[280px] p-4" dir="ltr">
-            {snapshot.trend.some((point) => point.orders > 0) ? (
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart
-                  data={snapshot.trend}
-                  margin={{ top: 10, right: 8, left: -10, bottom: 0 }}
-                >
-                  <CartesianGrid vertical={false} strokeDasharray="3 3" stroke="#eef1f6" />
-                  <XAxis
-                    dataKey="label"
-                    tickLine={false}
-                    axisLine={false}
-                    fontSize={10}
-                    minTickGap={28}
-                  />
-                  <YAxis allowDecimals={false} tickLine={false} axisLine={false} fontSize={10} />
-                  <Tooltip />
-                  <Bar
-                    dataKey="orders"
-                    fill="var(--dashboard-accent)"
-                    className="text-[#7c6ee6]"
-                    radius={[4, 4, 0, 0]}
-                  />
-                </BarChart>
-              </ResponsiveContainer>
+          <Panel
+            title="Top brands"
+            subtitle={`${t("By completed sale value")} · ${periodLabel}`}
+            className="sc-ov-area-brands"
+          >
+            {snapshot.topBrands.length ? (
+              <ul className="sc-ov-brands">
+                {snapshot.topBrands.map((brand) => (
+                  <li key={brand.brandId}>
+                    <span className="sc-ov-rank-line">
+                      <span className="sc-ov-row-title truncate">{brand.name}</span>
+                      <span className="sc-ov-rank-value">{brand.share}%</span>
+                    </span>
+                    <span className="sc-ov-meter" aria-hidden="true">
+                      <span style={{ width: `${Math.min(100, Math.max(0, brand.share))}%` }} />
+                    </span>
+                  </li>
+                ))}
+              </ul>
             ) : (
-              <EmptyState>{t("No orders in this period.")}</EmptyState>
+              <EmptyState>{t("No brand sales data yet.")}</EmptyState>
             )}
-          </div>
-        </Panel>
-      </div>
+          </Panel>
 
-      <div className="mt-4 grid gap-4 xl:grid-cols-2">
-        <Panel
-          title={t("Top selling products")}
-          subtitle={`${t("Completed sales")} · ${periodLabel}`}
-        >
-          {snapshot.topProducts.length ? (
-            <div className="divide-y divide-slate-100 px-5">
-              {snapshot.topProducts.map((product, index) => (
-                <div
-                  key={product.productId ?? product.title}
-                  className="flex items-center gap-3 py-3"
-                >
-                  <span className="w-4 text-center text-[11px] font-bold text-slate-400">
-                    {index + 1}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <div className="truncate text-[11px] font-bold text-slate-700">
-                      {product.title}
-                    </div>
-                    <div className="mt-0.5 text-[10px] text-slate-400">
-                      {product.quantity} {t("sold")}
-                    </div>
-                  </div>
-                  <div className="text-[11px] font-bold text-slate-600">
-                    {money(product.revenue)}
-                  </div>
+          <details className="dashboard-panel dashboard-stock-summary sc-ov-area-totals">
+            <summary>
+              {t("Stock and catalog totals")}
+              <ChevronDown size={18} aria-hidden="true" />
+            </summary>
+            <dl className="sc-ov-totals dashboard-home-secondary-metrics">
+              {[
+                { icon: Boxes, label: "Units on hand", value: snapshot.totalUnits },
+                { icon: Activity, label: "Low stock", value: snapshot.lowStockVariants },
+                { icon: Package, label: "Out of stock", value: snapshot.outOfStockVariants },
+                { icon: Tags, label: "Visible brands", value: snapshot.visibleBrandCount },
+              ].map((item) => (
+                <div key={item.label}>
+                  <dt>
+                    <item.icon className="size-4" aria-hidden="true" />
+                    {t(item.label)}
+                  </dt>
+                  <dd>{integer(item.value)}</dd>
                 </div>
               ))}
-            </div>
-          ) : (
-            <EmptyState>{t("No sales data yet.")}</EmptyState>
-          )}
-        </Panel>
-
-        <Panel
-          title={t("Top brands")}
-          subtitle={`${t("By completed sale value")} · ${periodLabel}`}
-        >
-          {snapshot.topBrands.length ? (
-            <div className="space-y-3 px-5 py-4">
-              {snapshot.topBrands.map((brand) => (
-                <div key={brand.brandId}>
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="text-[11px] font-semibold text-slate-600">{brand.name}</span>
-                    <span className="text-[10px] font-bold text-slate-500">{brand.share}%</span>
-                  </div>
-                  <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-slate-100">
-                    <div
-                      className="h-full rounded-full bg-[#5968ea]"
-                      style={{ width: `${brand.share}%` }}
-                    />
-                  </div>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <EmptyState>{t("No brand sales data yet.")}</EmptyState>
-          )}
-        </Panel>
+            </dl>
+          </details>
+        </div>
       </div>
     </div>
   );
