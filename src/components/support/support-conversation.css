@@ -122,3 +122,219 @@
 .support-transcript[data-compact-history="true"] > :first-child {
   margin-block-start: auto;
 }
+
+/* ---------------------------------------------------------------------------
+ * Support chat refresh (storefront + dashboard)
+ * ------------------------------------------------------------------------- */
+
+/* Message bubbles: calmer surfaces, tighter grouping, quiet metadata. */
+.support-message-bubble {
+  padding: 0.5rem 0.75rem 0.375rem;
+  border-color: color-mix(in oklab, var(--color-border) 65%, transparent);
+  box-shadow: 0 1px 2px color-mix(in oklab, var(--color-foreground) 6%, transparent);
+}
+
+.support-message-bubble[data-side="outgoing"] {
+  background: color-mix(in oklab, var(--color-primary) 15%, var(--color-card));
+  border-color: transparent;
+}
+
+.support-message-meta {
+  gap: 0.125rem;
+  margin-block-start: 0.125rem;
+  min-height: 1.5rem;
+}
+
+/* Negative block margins keep the tools reachable without stretching the bubble. */
+.support-message-meta .support-message-tool {
+  width: 2rem;
+  height: 2rem;
+  margin-block: -0.375rem;
+  border-radius: 0.5rem;
+}
+
+/* Pointer devices: tools appear on hover or keyboard focus and stay clickable. */
+@media (hover: hover) and (pointer: fine) {
+  .support-message-meta .support-message-tool {
+    width: 1.75rem;
+    height: 1.75rem;
+    margin-block: -0.25rem;
+    opacity: 0;
+    transition: opacity 120ms ease;
+  }
+
+  .group:hover .support-message-meta .support-message-tool,
+  .group:focus-within .support-message-meta .support-message-tool,
+  .support-message-meta .support-message-tool[aria-expanded="true"],
+  .support-message-meta .support-message-tool[data-state="open"] {
+    opacity: 1;
+  }
+}
+
+/* Typing indicator */
+.support-typing-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 0.375rem 0.5rem;
+  border-radius: 999px;
+  background: var(--color-muted);
+}
+
+.support-typing-dots > span {
+  width: 5px;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--color-muted-foreground);
+  opacity: 0.4;
+  animation: support-typing 1.2s infinite ease-in-out;
+}
+
+.support-typing-dots > span:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.support-typing-dots > span:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+@keyframes support-typing {
+  0%,
+  60%,
+  100% {
+    opacity: 0.35;
+    transform: translateY(0);
+  }
+  30% {
+    opacity: 1;
+    transform: translateY(-2px);
+  }
+}
+
+/* Welcome and topics */
+.support-welcome-mark,
+.support-topic-icon {
+  background: color-mix(in oklab, var(--color-primary) 12%, var(--color-card));
+}
+
+.support-welcome {
+  box-shadow: 0 8px 24px color-mix(in oklab, var(--color-foreground) 6%, transparent);
+}
+
+.support-topic {
+  background: var(--color-card);
+  transition:
+    border-color 150ms,
+    background-color 150ms;
+}
+
+.support-topic:hover:not(:disabled) {
+  border-color: color-mix(in oklab, var(--color-primary) 45%, var(--color-border));
+  background: color-mix(in oklab, var(--color-primary) 5%, var(--color-card));
+}
+
+/* Storefront launcher and window header */
+.support-launcher {
+  background: linear-gradient(
+    135deg,
+    var(--color-primary),
+    color-mix(in oklab, var(--color-primary) 72%, #000)
+  );
+  box-shadow:
+    0 10px 24px color-mix(in oklab, var(--color-primary) 35%, transparent),
+    0 2px 6px color-mix(in oklab, var(--color-foreground) 12%, transparent);
+  transition:
+    transform 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.support-launcher:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow:
+    0 14px 30px color-mix(in oklab, var(--color-primary) 42%, transparent),
+    0 3px 8px color-mix(in oklab, var(--color-foreground) 14%, transparent);
+}
+
+.support-launch-header {
+  background: linear-gradient(
+    180deg,
+    color-mix(in oklab, var(--color-primary) 9%, var(--color-card)),
+    var(--color-card)
+  );
+}
+
+.support-launch-mark {
+  background: linear-gradient(
+    135deg,
+    var(--color-primary),
+    color-mix(in oklab, var(--color-primary) 70%, #000)
+  );
+  box-shadow: 0 6px 14px color-mix(in oklab, var(--color-primary) 30%, transparent);
+}
+
+/* Dashboard inbox: avatars, waiting time, shortcuts */
+.support-avatar {
+  background: oklch(0.93 0.045 var(--support-avatar-hue, 260));
+  color: oklch(0.4 0.12 var(--support-avatar-hue, 260));
+}
+
+.dark .support-avatar {
+  background: oklch(0.36 0.07 var(--support-avatar-hue, 260));
+  color: oklch(0.92 0.05 var(--support-avatar-hue, 260));
+}
+
+.support-wait,
+.support-header-status[data-tone] {
+  --support-tone: oklch(0.58 0.13 155);
+  background: color-mix(in oklab, var(--support-tone) 14%, var(--color-card));
+  color: color-mix(in oklab, var(--support-tone) 78%, var(--color-foreground));
+}
+
+.support-wait[data-tone="due"],
+.support-header-status[data-tone="due"] {
+  --support-tone: oklch(0.7 0.15 70);
+}
+
+.support-wait[data-tone="late"],
+.support-header-status[data-tone="late"] {
+  --support-tone: oklch(0.6 0.2 25);
+}
+
+.dark .support-wait,
+.dark .support-header-status[data-tone] {
+  color: color-mix(in oklab, var(--support-tone) 60%, #fff);
+}
+
+.support-shortcuts kbd {
+  display: inline-flex;
+  min-width: 1.75rem;
+  justify-content: center;
+  padding: 0.125rem 0.375rem;
+  border: 1px solid var(--color-border);
+  border-block-end-width: 2px;
+  border-radius: 0.375rem;
+  background: var(--color-card);
+  font-family: inherit;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.support-inbox-row[aria-pressed="true"] .support-avatar {
+  box-shadow:
+    0 0 0 2px var(--color-card),
+    0 0 0 4px color-mix(in oklab, var(--color-primary) 45%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .support-typing-dots > span {
+    animation: none;
+    opacity: 0.7;
+  }
+
+  .support-launcher,
+  .support-launcher:hover:not(:disabled) {
+    transform: none;
+    transition: none;
+  }
+}
