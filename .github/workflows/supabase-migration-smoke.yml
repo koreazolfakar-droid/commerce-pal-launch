@@ -1,0 +1,68 @@
+name: Supabase Migration Smoke
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "supabase/**"
+      - ".github/workflows/supabase-migration-smoke.yml"
+      - "scripts/ci/supabase-migration-smoke.sh"
+      - "e2e/fixtures/legacy-cms-baseline.sql"
+      - "e2e/fixtures/local-canonical-categories.sql"
+      - "e2e/fixtures/preexisting-category-spec-rpc.sql"
+  push:
+    branches: [feat/guest-support-access]
+    paths:
+      - "supabase/**"
+      - ".github/workflows/supabase-migration-smoke.yml"
+      - "scripts/ci/supabase-migration-smoke.sh"
+      - "e2e/fixtures/legacy-cms-baseline.sql"
+      - "e2e/fixtures/local-canonical-categories.sql"
+      - "e2e/fixtures/preexisting-category-spec-rpc.sql"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: supabase-migration-smoke-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  migrations:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6.1.0
+        with:
+          persist-credentials: false
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+      - uses: supabase/setup-cli@v1
+        id: setup-supabase
+        with:
+          version: 3.5.0
+      - name: Start isolated local Supabase stack without auto-applying migrations
+        run: |
+          set -euo pipefail
+          mv supabase/migrations supabase/migrations.ci-pending
+          mkdir supabase/migrations
+          restore_migrations() {
+            rmdir supabase/migrations
+            mv supabase/migrations.ci-pending supabase/migrations
+          }
+          trap restore_migrations EXIT
+          supabase start -x studio,imgproxy,mailpit,logflare,vector
+          restore_migrations
+          trap - EXIT
+      - name: Apply full migration chain with verified production baselines
+        run: bash scripts/ci/supabase-migration-smoke.sh
+      - name: Verify local database and migration state
+        run: |
+          supabase status
+          supabase migration list --local
+      - name: Stop isolated local Supabase stack
+        if: always() && steps.setup-supabase.outcome == 'success'
+        run: supabase stop --no-backup

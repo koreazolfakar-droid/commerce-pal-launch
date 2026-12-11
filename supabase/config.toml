@@ -39,3 +39,7 @@ verify_jwt = true
 
 [functions.space-call-cms-admin]
 verify_jwt = true
+
+[functions.guest-support-intake]
+# Public endpoint; performs Turnstile verification and server-side throttling before issuing a guest session.
+verify_jwt = false
