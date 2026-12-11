@@ -640,7 +640,7 @@ try {
     "Keyboard activation must invoke the same visible-text clipboard action");
 
   await page.getByRole("button", { name: new RegExp(otherBuyer.id.slice(0, 8)) }).click({ timeout: 15000 });
-  assert.equal(await page.getByRole("status").filter({ hasText: /Visible message text copied\\.|تم نسخ نص الرسالة الظاهر\\./ }).count(), 0,
+  assert.equal(await page.getByRole("status").filter({ hasText: /Visible message text copied\.|تم نسخ نص الرسالة الظاهر\./ }).count(), 0,
     "Copy success state must not leak into another customer's conversation");
   await page.getByRole("button", { name: new RegExp(buyer.id.slice(0, 8)) }).click({ timeout: 15000 });
   assert.equal(await page.getByRole("status").filter({ hasText: "Visible message text copied." }).count(), 0,
