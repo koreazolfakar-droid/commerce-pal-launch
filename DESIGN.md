@@ -75,3 +75,15 @@ Design inspiration: Linear's restrained focus and Shopify's transactional inform
 ### Validation
 - CI on navigation PR: TypeScript, ESLint, security/unit suites, desktop/mobile/Arabic responsive browser suites, commerce acceptance, Cloudflare non-deploying build.
 - Production publish depends on successful PR merge and separate Cloudflare build verification. Do not claim visual review or published status without evidence.
+
+
+## Overview dashboard layout — implemented 2026-12-11
+Styles live in `src/dashboard/overview.css` (`sc-ov-*`), markup in `src/dashboard/pages/DashboardHomePage.tsx`.
+
+- Order of reading: page title → toolbar (range, 7/30/90-day segmented period, refresh, export) → four KPI cards → two-column workspace → Work tools.
+- KPI cards: Gross sales (featured) and Orders carry a sparkline drawn from the loaded trend; Customers and Products show current totals only.
+- Main column (≥1280px): one trend panel with a Revenue/Orders switch and derived period total, daily average and best day; Recent orders with text + colour status pills and a "View all" link.
+- Aside (≥1280px, 19–23rem): Stock alerts, Top selling products (relative revenue meters), Top brands, collapsible Stock and catalog totals.
+- Below 1280px the columns dissolve (`display: contents`) into one ordered flow: stock alerts first, then trend, orders, products and brands side by side, totals. Below 768px everything is a single column; order rows wrap status pills onto a second line.
+- Status pills never rely on colour alone; customer names are isolated with `<bdi>` for RTL. Main chart animation is disabled so charts render reliably after theme/language changes.
+- No invented metrics: every number comes from `get_dashboard_home_snapshot`.

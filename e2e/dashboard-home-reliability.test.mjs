@@ -111,7 +111,12 @@ const button = (tree, label) => find(tree, (node) =>
   node.type === "button" &&
   (Array.isArray(node.props.children) ? node.props.children : [node.props.children]).includes(label),
 );
-const select = (tree) => find(tree, (node) => node.type === "select");
+// The report period is a segmented control: one pressed button per supported range.
+const choosePeriod = (tree, days) =>
+  find(
+    tree,
+    (node) => node.type === "button" && node.props["data-period"] === days,
+  ).props.onClick();
 const reportPeriod = (tree) => find(tree, (node) => node.props.label === "Orders")?.props.detail;
 const settle = async () => { await Promise.resolve(); await Promise.resolve(); };
 
@@ -142,7 +147,7 @@ test("failed range change keeps successful report period and prevents exporting 
   assert.equal(reportPeriod(tree), "Last 30 days");
   assert.equal(button(tree, "Export report").props.disabled, false);
 
-  select(tree).props.onChange({ target: { value: "7" } });
+  choosePeriod(tree, 7);
   tree = h.render();
   assert.equal(h.requests[1].period, 7);
   assert.equal(reportPeriod(tree), "Last 30 days");
@@ -177,9 +182,9 @@ test("failed range change keeps successful report period and prevents exporting 
 test("an older range response cannot overwrite a newer successful report", async () => {
   const h = await loadedHarness();
   let tree = h.render();
-  select(tree).props.onChange({ target: { value: "7" } });
+  choosePeriod(tree, 7);
   tree = h.render();
-  select(tree).props.onChange({ target: { value: "90" } });
+  choosePeriod(tree, 90);
   h.render();
   assert.deepEqual(h.requests.map((request) => request.period), [30, 7, 90]);
 
