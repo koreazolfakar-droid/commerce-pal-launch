@@ -116,10 +116,12 @@ try {
   }
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto(`${origin}/dashboard`);
-  await page.getByLabel("Report period", { exact: true }).waitFor();
-  await page.getByLabel("Report period", { exact: true }).selectOption("7");
-  await page.getByLabel("Report period", { exact: true }).waitFor();
-  assert.equal(await page.getByLabel("Report period", { exact: true }).inputValue(), "7");
+  await page.getByRole("button", { name: "Last 7 days", exact: true }).click();
+  await page.getByRole("button", { name: "Last 7 days", exact: true }).waitFor();
+  assert.equal(
+    await page.getByRole("button", { name: "Last 7 days", exact: true }).getAttribute("aria-pressed"),
+    "true",
+  );
   assert.ok(new Date(periods.at(-1).p_end) - new Date(periods.at(-1).p_start) < 7 * 86400000);
   const attention = page.waitForURL(/attention=out/);
   await page.getByRole("button", { name: "Out of stock", exact: false }).click();
