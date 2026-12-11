@@ -42,6 +42,27 @@ export function productWhatsAppUrl({
   return whatsappUrl(lines.join("\n"), whatsappNumber);
 }
 
+/** Out-of-stock products: ask the store when the selected option is back. */
+export function productAvailabilityWhatsAppUrl({
+  title,
+  url,
+  options = [],
+  whatsappNumber,
+  storeName = STORE_NAME,
+}: WhatsAppOrder) {
+  const variant = options
+    .filter((option) => option.value && option.value !== "Default Title")
+    .map((option) => `${option.name}: ${option.value}`)
+    .join(", ");
+  const lines = [
+    `Hello ${storeName}, is this product available again?`,
+    title,
+    variant ? `Selected options: ${variant}` : "",
+    url,
+  ].filter(Boolean);
+  return whatsappUrl(lines.join("\n"), whatsappNumber);
+}
+
 export const generalWhatsAppUrl = (
   whatsappNumber?: string,
   storeName = STORE_NAME,

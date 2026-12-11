@@ -20,6 +20,7 @@ import {
   Heart,
   Loader2,
   MessageCircle,
+  PackageX,
   Minus,
   Plus,
   ShoppingBag,
@@ -53,7 +54,7 @@ import type { StoreProduct } from "@/lib/storeTypes";
 import { PURCHASE_ASSURANCES } from "@/lib/storeAssurances";
 import { primaryCategory, resolveBrand } from "@/lib/taxonomy";
 import { cn } from "@/lib/utils";
-import { productWhatsAppUrl } from "@/lib/whatsapp";
+import { productAvailabilityWhatsAppUrl, productWhatsAppUrl } from "@/lib/whatsapp";
 import {
   absoluteUrl,
   breadcrumbJsonLd,
@@ -410,6 +411,14 @@ function ProductDetails({ product }: { product: StoreProduct }) {
     storeName,
   });
 
+  const availabilityUrl = productAvailabilityWhatsAppUrl({
+    title: displayTitle,
+    url: absoluteUrl(`/product/${node.handle}`),
+    options: selectedVariant?.selectedOptions ?? [],
+    whatsappNumber,
+    storeName,
+  });
+
   const content = useMemo(
     () =>
       splitSections(
@@ -506,6 +515,12 @@ function ProductDetails({ product }: { product: StoreProduct }) {
   useEffect(() => {
     setQuantity((current) => Math.max(1, Math.min(current, Math.max(1, maxQuantity))));
   }, [maxQuantity, selectedVariant?.id]);
+  const lowStock =
+    inStock &&
+    Boolean(selectedVariant?.trackInventory) &&
+    !selectedVariant?.allowBackorder &&
+    maxQuantity > 0 &&
+    maxQuantity <= 5;
 
   return (
     <>
@@ -597,19 +612,31 @@ function ProductDetails({ product }: { product: StoreProduct }) {
                 )}
               </div>
               <p
+                data-testid="product-stock-status"
+                data-stock={!inStock ? "out" : lowStock ? "low" : "in"}
                 className={cn(
-                  "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium",
-                  inStock ? "bg-success/10 text-success" : "bg-surface text-muted-foreground",
+                  "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold",
+                  !inStock
+                    ? "bg-amber-500/12 text-amber-700 dark:text-amber-400"
+                    : lowStock
+                      ? "bg-amber-500/12 text-amber-700 dark:text-amber-400"
+                      : "bg-success/10 text-success",
                 )}
               >
                 <span
                   aria-hidden
                   className={cn(
                     "size-1.5 shrink-0 rounded-full",
-                    inStock ? "bg-success" : "bg-muted-foreground",
+                    inStock && !lowStock ? "bg-success" : "bg-amber-500",
                   )}
                 />
-                {t(inStock ? "inStock" : "outOfStock")}
+                {!inStock
+                  ? t("outOfStock")
+                  : lowStock
+                    ? language === "ar"
+                      ? `متبقٍ ${maxQuantity} فقط`
+                      : `Only ${maxQuantity} left`
+                    : t("inStock")}
               </p>
             </div>
 
@@ -623,6 +650,7 @@ function ProductDetails({ product }: { product: StoreProduct }) {
                 onSelect={handleOptionSelect}
               />
 
+              {inStock && (
               <div className="flex shrink-0 flex-col gap-1.5 max-[350px]:w-full max-[350px]:flex-row max-[350px]:items-center max-[350px]:justify-between only:w-full only:flex-row only:items-center only:justify-between">
                 <span className="text-xs font-medium text-muted-foreground">
                   {language === "ar" ? "الكمية" : "Quantity"}
@@ -661,50 +689,91 @@ function ProductDetails({ product }: { product: StoreProduct }) {
                   </Button>
                 </div>
               </div>
+              )}
             </div>
 
             <div data-testid="product-purchase-actions" className="grid grid-cols-2 gap-2.5">
-              <Button
-                size="lg"
-                onClick={() => handleAddToCart()}
-                disabled={busy || !inStock || inCartQuantity >= maxQuantity}
-                className="press h-auto min-h-12 gap-1.5 whitespace-normal rounded-xl px-2 py-2 text-center leading-tight sm:gap-2 sm:px-3"
-              >
-                {pending === "cart" ? (
-                  <Loader2 aria-hidden className="h-4 w-4 animate-spin" />
-                ) : (
-                  inCartQuantity > 0 ? (
-                    inCartQuantity >= maxQuantity ? (
-                      <Check aria-hidden className="h-4 w-4" />
+              {inStock ? (
+                <>
+                  <Button
+                    size="lg"
+                    onClick={() => handleAddToCart()}
+                    disabled={busy || !inStock || inCartQuantity >= maxQuantity}
+                    className="press h-auto min-h-12 gap-1.5 whitespace-normal rounded-xl px-2 py-2 text-center leading-tight sm:gap-2 sm:px-3"
+                  >
+                    {pending === "cart" ? (
+                      <Loader2 aria-hidden className="h-4 w-4 animate-spin" />
                     ) : (
-                      <Plus aria-hidden className="h-4 w-4" />
-                    )
-                  ) : (
-                    <ShoppingBag aria-hidden className="h-4 w-4" />
-                  )
-                )}
-                {!inStock
-                  ? t("soldOut")
-                  : inCartQuantity >= maxQuantity
-                    ? language === "ar" ? "تمت الإضافة" : "Added"
-                    : inCartQuantity > 0
-                      ? language === "ar" ? "أضف المزيد" : "Add more"
-                      : t("addToCart")}
-              </Button>
-              <Button
-                size="lg"
-                variant="outline"
-                onClick={() => handleAddToCart(true)}
-                disabled={busy || !inStock}
-                className="press h-auto min-h-12 gap-1.5 whitespace-normal rounded-xl border-border bg-card px-2 py-2 text-center leading-tight sm:gap-2 sm:px-3"
-              >
-                {pending === "buy" ? (
-                  <Loader2 aria-hidden className="h-4 w-4 animate-spin" />
-                ) : (
-                  <Zap aria-hidden className="h-4 w-4" />
-                )}
-                {language === "ar" ? "اشترِ الآن" : "Buy now"}
-              </Button>
+                      inCartQuantity > 0 ? (
+                        inCartQuantity >= maxQuantity ? (
+                          <Check aria-hidden className="h-4 w-4" />
+                        ) : (
+                          <Plus aria-hidden className="h-4 w-4" />
+                        )
+                      ) : (
+                        <ShoppingBag aria-hidden className="h-4 w-4" />
+                      )
+                    )}
+                    {!inStock
+                      ? t("soldOut")
+                      : inCartQuantity >= maxQuantity
+                        ? language === "ar" ? "تمت الإضافة" : "Added"
+                        : inCartQuantity > 0
+                          ? language === "ar" ? "أضف المزيد" : "Add more"
+                          : t("addToCart")}
+                  </Button>
+                  <Button
+                    size="lg"
+                    variant="outline"
+                    onClick={() => handleAddToCart(true)}
+                    disabled={busy || !inStock}
+                    className="press h-auto min-h-12 gap-1.5 whitespace-normal rounded-xl border-border bg-card px-2 py-2 text-center leading-tight sm:gap-2 sm:px-3"
+                  >
+                    {pending === "buy" ? (
+                      <Loader2 aria-hidden className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <Zap aria-hidden className="h-4 w-4" />
+                    )}
+                    {language === "ar" ? "اشترِ الآن" : "Buy now"}
+                  </Button>
+                </>
+              ) : (
+                <>
+                  <div
+                    data-testid="product-unavailable"
+                    className="col-span-2 flex items-start gap-3 rounded-xl border border-amber-500/25 bg-amber-500/[0.07] p-3.5"
+                  >
+                    <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-amber-500/15 text-amber-700 dark:text-amber-400">
+                      <PackageX aria-hidden className="h-[18px] w-[18px]" />
+                    </span>
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-foreground">
+                        {language === "ar" ? "هذا المنتج غير متوفر حاليًا" : "Currently out of stock"}
+                      </p>
+                      <p className="mt-0.5 text-xs leading-5 text-muted-foreground">
+                        {language === "ar"
+                          ? "راسلنا لنخبرك عند توفره أو نقترح عليك بديلًا مناسبًا."
+                          : "Message us and we'll let you know when it's back or suggest a similar option."}
+                      </p>
+                    </div>
+                  </div>
+                  <Button
+                    asChild
+                    size="lg"
+                    className="press col-span-2 h-auto min-h-12 gap-2 rounded-xl bg-success px-3 py-2 text-success-foreground hover:bg-success/90"
+                  >
+                    <a
+                      href={availabilityUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      data-testid="product-availability-whatsapp"
+                    >
+                      <MessageCircle aria-hidden className="h-4 w-4" />
+                      {language === "ar" ? "اسأل عن التوفر عبر واتساب" : "Ask about availability on WhatsApp"}
+                    </a>
+                  </Button>
+                </>
+              )}
             </div>
 
             <div role="status" aria-live="polite" aria-atomic="true" className={inCartQuantity > 0 ? undefined : "sr-only"}>
@@ -796,7 +865,8 @@ function ProductDetails({ product }: { product: StoreProduct }) {
             )}
 
             <div
-              className="grid grid-cols-3 divide-x divide-border/60 rounded-xl border border-border/70 bg-surface/35"
+              data-testid="product-secondary-actions"
+              className="grid grid-cols-3 gap-2"
               role="group"
               aria-label={language === "ar" ? "إجراءات المنتج" : "Product actions"}
             >
@@ -806,7 +876,7 @@ function ProductDetails({ product }: { product: StoreProduct }) {
                 onClick={() => toggleWishlist(node.handle)}
                 aria-pressed={wishlisted}
                 aria-label={wishlisted ? t("removeWishlist") : t("saveWishlist")}
-                className="h-11 min-w-0 rounded-lg px-2 text-xs sm:text-sm"
+                className="h-11 min-w-0 rounded-xl border border-border/70 bg-card px-2 text-xs hover:border-primary/30 hover:bg-primary/[0.04] sm:text-sm"
               >
                 <Heart
                   className={cn("h-4 w-4 shrink-0", wishlisted && "fill-primary text-primary")}
@@ -823,7 +893,7 @@ function ProductDetails({ product }: { product: StoreProduct }) {
                 size="sm"
                 onClick={handleShare}
                 aria-label={t("shareProduct")}
-                className="h-11 min-w-0 rounded-lg px-2 text-xs sm:text-sm"
+                className="h-11 min-w-0 rounded-xl border border-border/70 bg-card px-2 text-xs hover:border-primary/30 hover:bg-primary/[0.04] sm:text-sm"
               >
                 <Share2 aria-hidden className="h-4 w-4 shrink-0" />
                 <span className="truncate sm:hidden">{t("shareShort")}</span>
@@ -833,7 +903,7 @@ function ProductDetails({ product }: { product: StoreProduct }) {
                 asChild
                 variant="ghost"
                 size="sm"
-                className="h-11 min-w-0 rounded-lg px-2 text-xs text-success hover:bg-success/10 hover:text-success sm:text-sm"
+                className="h-11 min-w-0 rounded-xl border border-success/25 bg-success/[0.06] px-2 text-xs text-success hover:bg-success/10 hover:text-success sm:text-sm"
               >
                 <a
                   href={whatsappOrderUrl}
@@ -856,14 +926,29 @@ function ProductDetails({ product }: { product: StoreProduct }) {
               </div>
             )}
 
-            <ul className="flex flex-wrap items-center gap-x-3.5 gap-y-2 border-t border-border/60 pt-3 text-xs text-muted-foreground sm:gap-x-4">
+            <ul
+              data-testid="product-assurances"
+              className="grid grid-cols-3 gap-2 border-t border-border/60 pt-4 text-xs text-muted-foreground"
+            >
               {PURCHASE_ASSURANCES.slice(0, 3).map((item, index) => (
-                <li key={item.title} className="flex min-w-0 items-center gap-1.5">
-                  <item.icon aria-hidden className="h-4 w-4 shrink-0 text-primary" />
-                  <span className="font-medium">
-                    {language === "ar"
-                      ? ["منتجات أصلية", "توصيل سريع", "سهولة الإرجاع"][index]
-                      : item.title}
+                <li
+                  key={item.title}
+                  className="flex min-w-0 flex-col items-center gap-1.5 rounded-xl bg-surface/45 px-1.5 py-2.5 text-center sm:px-2.5 sm:py-3"
+                >
+                  <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
+                    <item.icon aria-hidden className="h-4 w-4" />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block text-[11.5px] font-semibold leading-4 text-foreground sm:text-xs">
+                      {language === "ar"
+                        ? ["منتجات أصلية", "توصيل سريع", "سهولة الإرجاع"][index]
+                        : item.title}
+                    </span>
+                    <span className="mt-0.5 hidden text-[11px] leading-4 sm:block">
+                      {language === "ar"
+                        ? ["من مصادر رسمية", "تُحسب رسوم الشحن عند الطلب", "حسب سياسة الإرجاع المنشورة"][index]
+                        : item.detail}
+                    </span>
                   </span>
                 </li>
               ))}
