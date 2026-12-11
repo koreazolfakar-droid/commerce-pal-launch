@@ -116,10 +116,18 @@ try {
   }
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto(`${origin}/dashboard`);
-  await page.getByLabel("Report period", { exact: true }).waitFor();
-  await page.getByLabel("Report period", { exact: true }).selectOption("7");
-  await page.getByLabel("Report period", { exact: true }).waitFor();
-  assert.equal(await page.getByLabel("Report period", { exact: true }).inputValue(), "7");
+  const reportPeriod = page.getByRole("group", { name: "Report period", exact: true });
+  await reportPeriod.waitFor();
+  const lastWeek = reportPeriod.getByRole("button", { name: "Last 7 days", exact: true });
+  await lastWeek.click();
+  await page.waitForFunction(
+    () => document.querySelector('[data-period="7"]')?.getAttribute("aria-pressed") === "true",
+  );
+  assert.equal(await lastWeek.getAttribute("aria-pressed"), "true");
+  await page.getByRole("button", { name: "Export report", exact: true }).waitFor();
+  await page.waitForFunction(
+    () => !document.querySelector(".sc-ov")?.getAttribute("aria-busy")?.includes("true"),
+  );
   assert.ok(new Date(periods.at(-1).p_end) - new Date(periods.at(-1).p_start) < 7 * 86400000);
   const attention = page.waitForURL(/attention=out/);
   await page.getByRole("button", { name: "Out of stock", exact: false }).click();
