@@ -22,6 +22,9 @@ on:
     paths:
       [
         "src/dashboard/**",
+        "src/routes/guest-support.tsx",
+        "supabase/functions/guest-support-intake/**",
+        "supabase/migrations/*guest_support*.sql",
         "src/integrations/supabase/**",
         "e2e/dashboard-*",
         "e2e/guest-support-*.test.mjs",
