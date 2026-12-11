@@ -97,7 +97,7 @@ export function WhyShop() {
   const whatsappHref = generalWhatsAppUrl(whatsappNumber, storeName);
 
   return (
-    <section aria-labelledby="why-shop" data-testid="why-shop">
+    <section aria-labelledby="why-shop" data-testid="why-shop" className="sc-why-shop">
       <div className="max-w-2xl">
         <h2 id="why-shop" className="text-lg font-semibold tracking-[-0.02em] sm:text-xl">
           {title}
@@ -150,10 +150,10 @@ export function WhyShop() {
             const Icon = action.icon;
             const isSupport = !action.to;
             const className = [
-              "group flex min-h-[104px] min-w-0 flex-col items-start justify-between gap-2.5 rounded-xl border border-border/70 bg-card p-3 text-start motion-safe:transition-colors hover:border-primary/30 hover:bg-primary/[0.025] active:bg-primary/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 sm:p-3.5",
+              "sc-quick-action group flex min-w-0 flex-col items-start justify-between gap-2.5 rounded-xl border border-border/70 bg-card p-3 text-start motion-safe:transition-colors hover:border-primary/30 hover:bg-primary/[0.025] active:bg-primary/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 sm:p-3.5",
               isSupport
                 ? "col-span-2 min-h-[72px] flex-row items-center md:col-span-1 md:min-h-[104px] md:flex-col md:items-start"
-                : "",
+                : "min-h-[104px]",
             ].join(" ");
             const content = (
               <>

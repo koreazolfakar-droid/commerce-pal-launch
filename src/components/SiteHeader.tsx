@@ -342,7 +342,7 @@ export function SiteHeader() {
               <Link
                 to="/collections"
                 activeProps={{ className: "bg-accent text-accent-foreground" }}
-                className="shrink-0 whitespace-nowrap rounded-md px-3.5 py-2 text-[13px] font-semibold transition-colors hover:bg-surface"
+                className="inline-flex shrink-0 items-center whitespace-nowrap rounded-md px-3.5 py-2 text-[13px] font-semibold transition-colors hover:bg-surface"
               >
                 {t("collections")}
               </Link>

@@ -38,14 +38,14 @@ export function TrustBenefitsRail() {
       data-testid="trust-benefits-rail"
       className="min-w-0"
     >
-      <div className="flex snap-x snap-mandatory gap-2 overflow-x-auto py-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:gap-2.5">
+      <div className="sc-benefits-grid grid grid-cols-2 gap-2 py-0.5 sm:gap-2.5 lg:grid-cols-4 lg:gap-3">
         {BENEFITS.map((benefit) => (
           <article
             key={benefit.title}
-            className="group flex min-h-[4.15rem] w-[calc(50%-0.25rem)] min-w-[calc(50%-0.25rem)] shrink-0 snap-start items-center gap-2.5 overflow-hidden rounded-2xl border border-border/65 bg-card px-3 py-2.5 shadow-sm transition-colors duration-150 hover:border-primary/20 sm:w-[12.75rem] sm:min-w-[12.75rem]"
+            className="sc-benefit group flex min-h-[4.15rem] min-w-0 items-center gap-2.5 overflow-hidden rounded-2xl border border-border/65 bg-card px-3 py-2.5 shadow-sm transition-[border-color,box-shadow,transform] duration-150 hover:border-primary/20 lg:min-h-[4.75rem] lg:gap-3.5 lg:px-4"
           >
             <span
-              className={`relative grid h-8.5 w-8.5 shrink-0 place-items-center overflow-hidden rounded-[0.7rem] border shadow-sm transition-colors duration-150 ${benefit.iconTone}`}
+              className={`relative grid h-8.5 w-8.5 shrink-0 lg:h-10 lg:w-10 place-items-center overflow-hidden rounded-[0.7rem] border shadow-sm transition-colors duration-150 ${benefit.iconTone}`}
             >
               <span
                 aria-hidden="true"
@@ -58,10 +58,10 @@ export function TrustBenefitsRail() {
               />
             </span>
             <div className="min-w-0 flex-1">
-              <p className="line-clamp-1 text-[12px] font-extrabold leading-tight tracking-[-0.01em]">
+              <p className="line-clamp-1 text-[12px] font-extrabold leading-tight tracking-[-0.01em] lg:text-[13.5px]">
                 {t(benefit.title)}
               </p>
-              <p className="mt-0.5 line-clamp-1 text-[10px] leading-tight text-muted-foreground">
+              <p className="mt-0.5 line-clamp-1 text-[10px] leading-tight text-muted-foreground lg:text-[11.5px]">
                 {t(benefit.detail)}
               </p>
             </div>

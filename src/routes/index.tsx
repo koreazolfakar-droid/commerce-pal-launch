@@ -2,7 +2,7 @@ import { useLanguage } from "@/lib/i18n";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, Timer } from "lucide-react";
+import { ArrowRight, Flame, Timer } from "lucide-react";
 
 import { HomeCategorySection } from "@/components/HomeCategorySection";
 import { HomeHero } from "@/components/HomeHero";
@@ -178,23 +178,26 @@ function SectionHeader({
   subtitle,
   href = "/shop",
   action,
+  eyebrow,
 }: {
   title: string;
   subtitle?: string;
   href?: string;
   action?: React.ReactNode;
+  eyebrow?: React.ReactNode;
 }) {
   const { t } = useLanguage();
   return (
-    <div className="home-section-header">
+    <div className="home-section-header sc-section-head">
       <div className="min-w-0">
+        {eyebrow ? <p className="sc-section-eyebrow">{eyebrow}</p> : null}
         <h2 className="text-xl font-bold tracking-tight">{title}</h2>
         {subtitle && <p className="mt-0.5 text-sm text-muted-foreground">{subtitle}</p>}
       </div>
       {action ?? (
         <Link
           to={href as "/shop"}
-          className="inline-flex shrink-0 items-center gap-1 text-xs font-bold text-primary hover:underline"
+          className="sc-view-all inline-flex shrink-0 items-center gap-1 text-xs font-bold text-primary hover:underline"
         >
           {t("viewAll")} <ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" />
         </Link>
@@ -690,11 +693,28 @@ function Index() {
           ) : null}
 
           {deals.length > 0 ? (
-            <section id="deals" className="scroll-mt-24" data-testid="deals-section">
+            <section id="deals" className="sc-deals-panel scroll-mt-24" data-testid="deals-section">
               <SectionHeader
+                eyebrow={
+                  <>
+                    <Flame className="h-3.5 w-3.5" aria-hidden="true" />
+                    {language === "ar" ? "عروض محدودة" : "Limited-time offers"}
+                  </>
+                }
                 title={t("todaysDeals")}
                 subtitle={t("dealsDescription")}
-                action={dealsConfig.countdown && dealsConfig.endDate ? <DealsCountdown endDate={dealsConfig.endDate} /> : undefined}
+                action={
+                  <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
+                    {dealsConfig.countdown && dealsConfig.endDate ? <DealsCountdown endDate={dealsConfig.endDate} /> : null}
+                    <Link
+                      to="/shop"
+                      search={{ availability: "on-sale" }}
+                      className="sc-view-all inline-flex shrink-0 items-center gap-1 text-xs font-bold text-primary hover:underline"
+                    >
+                      {t("allDeals")} <ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" />
+                    </Link>
+                  </div>
+                }
               />
               <Suspense fallback={<SectionFallback />}>
                 {dealsConfig.layout === "grid" ? (
@@ -703,15 +723,6 @@ function Index() {
                   <LazyProductRail products={deals} storageKey="space-cell-home-deals-view" />
                 )}
               </Suspense>
-              <div className="mt-4">
-                <Link
-                  to="/shop"
-                  search={{ availability: "on-sale" }}
-                  className="press inline-flex items-center gap-2 rounded-full border px-5 py-2.5 text-xs font-bold hover:border-primary hover:text-primary"
-                >
-                  {t("allDeals")} <ArrowRight className="h-3.5 w-3.5" />
-                </Link>
-              </div>
             </section>
           ) : null}
 
@@ -724,7 +735,7 @@ function Index() {
                   <Link
                     to="/shop"
                     search={{ sort: "newest" }}
-                    className="inline-flex min-h-11 items-center gap-1 text-xs font-bold text-primary hover:underline"
+                    className="sc-view-all inline-flex min-h-11 items-center gap-1 text-xs font-bold text-primary hover:underline"
                   >
                     {t("viewAll")} <ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" />
                   </Link>

@@ -15,6 +15,7 @@ import { DeferredSiteFooter } from "@/components/DeferredSiteFooter";
 import "../dark-black.css";
 import "../ui-overhaul.css";
 import "../design-consistency.css";
+import "../storefront-refresh.css";
 import "../store-brand.css";
 
 /** Shared store chrome: desktop header, mobile app bar, footer and bottom nav. */

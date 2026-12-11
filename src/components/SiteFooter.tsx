@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { Facebook, Instagram, MessageCircle, Youtube, Twitter } from "lucide-react";
@@ -77,7 +78,7 @@ export function SiteFooter() {
   return (
     <footer className="mt-0 border-t bg-surface">
       <div className="mx-auto max-w-7xl px-4 py-8 sm:py-12">
-        <div className="grid min-w-0 gap-6 sm:gap-10 md:grid-cols-2 lg:grid-cols-6">
+        <div className="sc-footer-grid grid min-w-0 gap-6 sm:gap-10 md:grid-cols-2 lg:grid-cols-6">
           <div className="min-w-0 lg:col-span-2">
             <div className="flex items-center gap-2.5">
               <img
@@ -175,7 +176,7 @@ export function SiteFooter() {
             </li>
           </FooterColumn>
 
-          <div className="grid gap-10 sm:grid-cols-2 lg:contents">
+          <div className="sc-footer-columns grid gap-0 sm:grid-cols-2 sm:gap-10 lg:contents">
             <FooterColumn title={isAr ? "الدعم" : "Support"}>
               {support.map(([label, href]) => (
                 <li key={href}>
@@ -225,8 +226,14 @@ export function SiteFooter() {
 }
 
 function FooterColumn({ title, children }: { title: string; children: React.ReactNode }) {
+  // Columns start open (desktop and no-JS); on phones they collapse into a
+  // compact accordion so the footer does not become a long list of links.
+  const ref = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    if (ref.current && window.matchMedia("(max-width: 1023px)").matches) ref.current.open = false;
+  }, []);
   return (
-    <details className="footer-column group min-w-0 break-words lg:block" open>
+    <details ref={ref} className="footer-column group min-w-0 break-words lg:block" open>
       <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between text-sm font-semibold [&::-webkit-details-marker]:hidden lg:pointer-events-none">
         {title}
         <span className="text-lg font-normal text-muted-foreground transition-transform group-open:rotate-45 lg:hidden">

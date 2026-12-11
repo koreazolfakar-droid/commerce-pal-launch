@@ -176,8 +176,8 @@ function LogoImage({
             fontSize: wordmark ? 13 : Math.max(10, size * 0.34),
           }}
           className={cn(
-            "absolute inset-0 grid place-items-center text-center font-semibold leading-tight text-black",
-            frameless ? "bg-transparent" : "bg-white",
+            "absolute inset-0 grid place-items-center text-center font-semibold leading-tight",
+            frameless ? "bg-transparent text-foreground" : "bg-white text-black",
           )}
         >
           {wordmark ? label : brandMonogram(label)}
