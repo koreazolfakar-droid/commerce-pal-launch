@@ -29,6 +29,7 @@ export function SupportThread({ customerId, viewerId, sender, ar, product, custo
     writeSupportDraft(viewerId, customerId, draft);
   }, [sender, viewerId, customerId, draft]);
   const [replyTo, setReplyTo] = useState<{ id: string; sender: SupportMessage["sender"]; excerpt: string; truncated: boolean } | null>(null);
+  const [contextMenuMessageId, setContextMenuMessageId] = useState<string | null>(null);
   const [copyMessageStatus, setCopyMessageStatus] = useState("");
   const replyGesture = useRef<{ id: string; x: number; y: number; active: boolean } | null>(null);
   useEffect(() => { setReplyTo(null); replyGesture.current = null; setCopyMessageStatus(""); }, [customerId, viewerId, sender]);
@@ -512,6 +513,12 @@ export function SupportThread({ customerId, viewerId, sender, ar, product, custo
             {newDay && <div data-testid="support-date-divider" className="flex justify-center py-2"><span className="rounded-full border border-border/50 bg-card/90 px-3 py-1 text-[11px] font-medium text-muted-foreground">{dayLabel(message.created_at, ar)}</span></div>}
             {unreadDivider === message.id && <div className="py-1 text-center text-xs font-medium text-primary">{ar ? "رسائل جديدة" : "New messages"}</div>}
             <div className={"group flex min-w-0 touch-pan-y items-center gap-1 motion-safe:translate-x-[var(--support-swipe-x,0px)] motion-safe:transition-transform " + (mine ? "justify-end" : "justify-start")}
+              onContextMenu={event => {
+                const target = event.target;
+                if (target instanceof Element && target.closest("button, a, input, textarea, summary, video, audio, [role=button]")) return;
+                event.preventDefault();
+                setContextMenuMessageId(message.id);
+              }}
               onTouchStart={event => {
                 const target = event.target;
                 if (!canSend || outbox.full || event.touches.length !== 1 || (target instanceof Element && target.closest("button, a, input, textarea, summary, video, audio"))) { replyGesture.current = null; return; }
@@ -557,7 +564,7 @@ export function SupportThread({ customerId, viewerId, sender, ar, product, custo
                 {display.folded && <details className="mt-1 text-[11px] opacity-90" onToggle={event => { const open = event.currentTarget.open; setExpandedMessages(current => { if (current.has(message.id) === open) return current; const next = new Set(current); if (open) next.add(message.id); else next.delete(message.id); return next; }); }}><summary className="cursor-pointer">{ar ? "النص الكامل" : "Full message"}</summary>{expandedMessages.has(message.id) && <p dir="auto" className="mt-1 whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{message.body}</p>}</details>}
                 {mediaMetadata.filter(meta=>meta.message_id===message.id).map(meta=><SupportMediaMessage key={meta.message_id} meta={meta} customerId={customerId} sender={sender} ar={ar}/>)}
                 <div className="mt-0.5 flex items-center justify-end gap-1 text-[10px] leading-tight tabular-nums text-muted-foreground">
-                  {!linkedAddition && <ThreadMenu.Root dir={ar ? "rtl" : "ltr"} modal={false}>
+                  {!linkedAddition && <ThreadMenu.Root dir={ar ? "rtl" : "ltr"} modal={false} open={contextMenuMessageId === message.id} onOpenChange={open => setContextMenuMessageId(open ? message.id : null)}>
                     <ThreadMenu.Trigger asChild>
                       <button type="button" data-testid="support-message-actions" aria-label={ar ? "إجراءات الرسالة" : "Message actions"} className="grid size-11 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-primary">
                         <MoreHorizontal className="size-3.5" aria-hidden="true"/>

@@ -6,12 +6,15 @@ on:
     paths:
       [
         "src/dashboard/**",
+        "src/components/support/**",
         "src/routes/guest-support.tsx",
         "supabase/functions/guest-support-intake/**",
         "supabase/migrations/*guest_support*.sql",
+        "supabase/migrations/*support_order_addition*.sql",
         "src/integrations/supabase/**",
         "e2e/dashboard-*",
         "e2e/guest-support-*.test.mjs",
+        "e2e/support-message-*.test.mjs",
         "e2e/helpers/**",
         "package.json",
         "bun.lock",
@@ -22,12 +25,15 @@ on:
     paths:
       [
         "src/dashboard/**",
+        "src/components/support/**",
         "src/routes/guest-support.tsx",
         "supabase/functions/guest-support-intake/**",
         "supabase/migrations/*guest_support*.sql",
+        "supabase/migrations/*support_order_addition*.sql",
         "src/integrations/supabase/**",
         "e2e/dashboard-*",
         "e2e/guest-support-*.test.mjs",
+        "e2e/support-message-*.test.mjs",
         "e2e/helpers/**",
         "package.json",
         "bun.lock",
@@ -44,8 +50,6 @@ concurrency:
 
 jobs:
   dashboard:
-    # ubuntu-latest now resolves to Ubuntu 26.04 in this runner image. The
-    # Playwright --with-deps package list is not available there yet; pin 24.04.
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -62,6 +66,8 @@ jobs:
         run: node --test e2e/dashboard-analytics.test.mjs e2e/dashboard-analytics-database.test.mjs e2e/dashboard-professional-workflows.test.mjs e2e/dashboard-csp-session-ci.test.mjs e2e/dashboard-session-security.test.mjs e2e/dashboard-release-readiness-regressions.test.mjs e2e/dashboard-ai-form-fill.test.mjs e2e/dashboard-ai-assist.test.mjs e2e/dashboard-product-specifications.test.mjs e2e/dashboard-mutation-flow.test.mjs e2e/dashboard-edge-cors-security.test.mjs
       - name: Guest support identity isolation and account-claim regressions
         run: node --test e2e/guest-support-*.test.mjs
+      - name: Support message action and gesture regressions
+        run: node --test e2e/support-message-*.test.mjs
       - name: Atomic login throttle and dashboard authentication security regressions
         run: node --test e2e/dashboard-login-throttle-atomic.test.mjs e2e/dashboard-auth-throttle-attack.test.mjs e2e/dashboard-security-hardening.test.mjs e2e/dashboard-auth-provider-gates.test.mjs
       - run: ./node_modules/.bin/playwright install --with-deps chromium
