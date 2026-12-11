@@ -20,9 +20,11 @@ on:
     paths:
       [
         "src/dashboard/**",
-        "src/integrations/supabase/**",
+        "src/components/support/**",
+        "src/integrations/supabase/**"
         "e2e/dashboard-*",
-        "e2e/helpers/**",
+        "e2e/support-*.test.mjs",
+        "e2e/helpers/**"
         "package.json",
         "bun.lock",
         ".github/workflows/dashboard-workflows.yml",
