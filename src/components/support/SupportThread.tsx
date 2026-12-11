@@ -446,7 +446,7 @@ export function SupportThread({ customerId, viewerId, sender, ar, product, custo
         <span className={pendingAdditions.length ? "absolute end-0 top-0 grid min-w-4 place-items-center rounded-full bg-primary px-1 text-[10px] tabular-nums text-primary-foreground" : "sr-only"}>{pendingAdditions.length}</span>
       </button>
       <button ref={searchTrigger} type="button" aria-expanded={historySearchOpen} aria-label={ar ? "البحث في الرسائل" : "Search messages"} onClick={() => { setHistorySearchOpen(value => !value); setHistoryTerm(""); setArchiveSearchTerm(""); stickToEnd.current = false; }} className="support-thread-action focus-visible:ring-2 focus-visible:ring-ring"><Search className="size-4" aria-hidden="true"/></button>
-      <ThreadMenu.Root dir={ar ? "rtl" : "ltr"} modal={false} open={contextMenuMessageId === message.id} onOpenChange={open => setContextMenuMessageId(open ? message.id : null)}>
+      <ThreadMenu.Root dir={ar ? "rtl" : "ltr"} modal={false}>
         <ThreadMenu.Trigger data-testid="support-conversation-options" className="support-thread-action focus-visible:ring-2 focus-visible:ring-ring" aria-label={ar ? "خيارات المحادثة" : "Conversation options"}>
           <MoreHorizontal className="size-5" aria-hidden="true"/>
         </ThreadMenu.Trigger>
@@ -564,7 +564,7 @@ export function SupportThread({ customerId, viewerId, sender, ar, product, custo
                 {display.folded && <details className="mt-1 text-[11px] opacity-90" onToggle={event => { const open = event.currentTarget.open; setExpandedMessages(current => { if (current.has(message.id) === open) return current; const next = new Set(current); if (open) next.add(message.id); else next.delete(message.id); return next; }); }}><summary className="cursor-pointer">{ar ? "النص الكامل" : "Full message"}</summary>{expandedMessages.has(message.id) && <p dir="auto" className="mt-1 whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{message.body}</p>}</details>}
                 {mediaMetadata.filter(meta=>meta.message_id===message.id).map(meta=><SupportMediaMessage key={meta.message_id} meta={meta} customerId={customerId} sender={sender} ar={ar}/>)}
                 <div className="mt-0.5 flex items-center justify-end gap-1 text-[10px] leading-tight tabular-nums text-muted-foreground">
-                  {!linkedAddition && <ThreadMenu.Root dir={ar ? "rtl" : "ltr"} modal={false}>
+                  {!linkedAddition && <ThreadMenu.Root dir={ar ? "rtl" : "ltr"} modal={false} open={contextMenuMessageId === message.id} onOpenChange={open => setContextMenuMessageId(open ? message.id : null)}>
                     <ThreadMenu.Trigger asChild>
                       <button type="button" data-testid="support-message-actions" aria-label={ar ? "إجراءات الرسالة" : "Message actions"} className="grid size-11 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-primary">
                         <MoreHorizontal className="size-3.5" aria-hidden="true"/>
