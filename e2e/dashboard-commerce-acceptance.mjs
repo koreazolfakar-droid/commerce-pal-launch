@@ -828,9 +828,10 @@ try {
   const contextMessage = page.getByRole("log").getByText(prefix + " automatic update", { exact: true });
   const contextRow = contextMessage.locator("xpath=ancestor::*[@data-support-message-id][1]");
   await contextRow.dispatchEvent("contextmenu", { bubbles: true, cancelable: true });
-  await contextRow.getByTestId("support-message-menu-reply").waitFor({ timeout: 5000 });
+  const contextReplyAction = page.getByTestId("support-message-menu-reply");
+  await contextReplyAction.waitFor({ timeout: 5000 });
   await page.keyboard.press("Escape");
-  await contextRow.getByTestId("support-message-menu-reply").waitFor({ state: "hidden" });
+  await contextReplyAction.waitFor({ state: "hidden" });
   assert.equal(await page.getByTestId("support-message-input").inputValue(), prefix + " browser reply");
   await page.getByTestId("support-message-send").click();
   await chatPage.getByText(prefix + " browser reply", { exact: true }).waitFor({ timeout: 20000 });
