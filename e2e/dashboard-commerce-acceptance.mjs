@@ -640,13 +640,51 @@ try {
     "Keyboard activation must invoke the same visible-text clipboard action");
 
   await page.getByRole("button", { name: new RegExp(otherBuyer.id.slice(0, 8)) }).click({ timeout: 15000 });
-  assert.equal(await page.getByRole("status").filter({ hasText: /Visible message text copied\\.|تم نسخ نص الرسالة الظاهر\\./ }).count(), 0,
+  assert.equal(await page.getByRole("status").filter({ hasText: /Visible message text copied\.|تم نسخ نص الرسالة الظاهر\./ }).count(), 0,
     "Copy success state must not leak into another customer's conversation");
   await page.getByRole("button", { name: new RegExp(buyer.id.slice(0, 8)) }).click({ timeout: 15000 });
   assert.equal(await page.getByRole("status").filter({ hasText: "Visible message text copied." }).count(), 0,
     "Returning to the original conversation must not restore stale copy status");
   await clipboardCdp.detach();
   checked("real Chromium clipboard: exact visible text, granted/denied permissions, keyboard activation and customer isolation");
+
+  // Exercise the actual per-message Radix menu in Chromium, not source markers.
+  // Use the authenticated customer conversation created by this acceptance test.
+  const messageActions = copyTarget.getByTestId("support-message-actions");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await messageActions.waitFor({ state: "visible", timeout: 15000 });
+  await messageActions.click();
+  const menuReply = page.getByTestId("support-message-menu-reply");
+  await menuReply.waitFor({ state: "visible", timeout: 10000 });
+  await menuReply.click();
+  await page.getByTestId("support-reply-preview").waitFor({ state: "visible", timeout: 10000 });
+  await page.getByTestId("support-reply-cancel").click();
+  await page.getByTestId("support-reply-preview").waitFor({ state: "hidden", timeout: 10000 });
+
+  await messageActions.click();
+  const menuCopy = page.getByTestId("support-message-menu-copy");
+  await menuCopy.waitFor({ state: "visible", timeout: 10000 });
+  await menuCopy.click();
+  await page.getByRole("status").filter({ hasText: /Visible message text copied\.|تم نسخ نص الرسالة الظاهر\./ }).waitFor({ timeout: 10000 });
+  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), chatBody,
+    "Menu Copy must use the same visible message text as the direct copy action");
+
+  await messageActions.focus();
+  await page.keyboard.press("Enter");
+  await menuReply.waitFor({ state: "visible", timeout: 10000 });
+  await page.keyboard.press("Escape");
+  await menuReply.waitFor({ state: "hidden", timeout: 10000 });
+  await page.waitForFunction(() => {
+    const trigger = document.querySelector('[data-testid="support-message-actions"]');
+    return Boolean(trigger && document.activeElement === trigger);
+  }, null, { timeout: 5000 });
+  assert.equal(
+    await messageActions.evaluate((button) => document.activeElement === button),
+    true,
+    "Escape must close the menu and restore focus to its trigger",
+  );
+  checked("real mobile-width message menu: Reply, Copy, Escape and focus restoration");
+
 
   await page.getByTestId("support-profile-toggle").click();
   await page.getByTestId("support-customer-profile").getByText("+96170123456", { exact: true }).waitFor({ timeout: 15000 });
