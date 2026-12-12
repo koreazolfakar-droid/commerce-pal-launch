@@ -34,6 +34,7 @@ test("add item is explicit, order-specific and does not use the ordinary send bu
   assert.match(thread,/linkedAdditions.get\(message.id\)/);
   assert.match(thread,/rows=\{\[linkedAddition\]\} inline/);
 });
+
 test("resolved additions remain visible separately from pending actions and refresh profile data",async()=>{
   const [ui,profile] = await Promise.all([read("src/components/support/SupportOrderAddition.tsx"),read("src/dashboard/pages/SupportMessagesPage.tsx")]);
   assert.match(ui,/filter\(row => row.status === "pending"\)/);
@@ -52,14 +53,16 @@ test("resolved additions remain visible separately from pending actions and refr
   assert.match(profile,/support-order-item-added/);
   assert.match(profile,/support-order-added-history/);
 });
+
 test("pending addition cards are expandable and confirmation is scoped to the active conversation",async()=>{
   const ui = await read("src/components/support/SupportOrderAddition.tsx");
   assert.match(ui,/pending\.length > visibleCount/);
   assert.match(ui,/setVisibleCount\(count => count \+ 5\)/);
   assert.match(ui,/confirm\?\.viewerId === viewerId && confirm\?\.customerId === customerId/);
-  assert.match(ui,/pending\.some\(row => row.id === activeConfirm.id\)/);
+  assert.match(ui,/pending\.some\(row => row\.id === activeConfirm\.id\)/);
   assert.match(ui,/support_order_additions_for_messages/);
 });
+
 test("message links are server-generated, scoped to the customer and bounded by message IDs",async()=>{
   const sql=await read("supabase/migrations/20261130160000_support_order_message_links.sql");
   assert.match(sql,/request_message_id uuid unique references public.store_support_messages/);
@@ -70,6 +73,7 @@ test("message links are server-generated, scoped to the customer and bounded by 
   assert.match(sql,/auth.uid\(\)=p_customer_id/);
   assert.match(sql,/ord.version<>req.order_version/);
 });
+
 test("historical product cards expose explicit customer consent and staff invitation, not implicit approval",async()=>{
  const [ui,thread]=await Promise.all([read("src/components/support/SupportOrderAddition.tsx"),read("src/components/support/SupportThread.tsx")]);
  assert.match(thread,/support-message-add-item/);
@@ -79,6 +83,7 @@ test("historical product cards expose explicit customer consent and staff invita
  assert.match(ui,/edge.node.id===product.variant_id/);
  assert.match(ui,/additionRpc\(viewerId, "request"/);
 });
+
 test("confirmed unpaid amendments reserve only added units after consent and approval",async()=>{
  const sql=await read("supabase/migrations/20261130180000_support_confirmed_order_additions.sql");
  assert.match(sql,/ord.status not in \('new','confirmed'\) or ord.payment_status<>'unpaid'/);
@@ -92,6 +97,7 @@ test("confirmed unpaid amendments reserve only added units after consent and app
  assert.match(sql,/update private.support_order_additions set status='approved'/);
  assert.ok(sql.indexOf("return jsonb_build_object('id',p_id,'status','pending')")<sql.indexOf("stock_quantity=stock_quantity-p_quantity"));
 });
+
 test("expiry projection derives stale pending state from the authoritative order without mutating request rows", async () => {
   const sql = await read("supabase/migrations/20261209192000_support_order_addition_expiry_projection.sql");
   assert.match(sql, /case when a\.status='pending' and \(o\.status not in \('new','confirmed'\) or o\.payment_status<>'unpaid' or o\.version<>a\.order_version or o\.total<>a\.previous_total\) then 'expired' else a\.status end as status/);
@@ -100,6 +106,7 @@ test("expiry projection derives stale pending state from the authoritative order
   assert.match(sql, /ord\.version<>req\.order_version or ord\.total<>req\.previous_total/);
   assert.doesNotMatch(sql, /update private\.support_order_additions set status='expired'/);
 });
+
 test("confirmed unpaid approvals reserve only incremental stock and preserve atomic order updates", async () => {
   const sql = await read("supabase/migrations/20261209192000_support_order_addition_expiry_projection.sql");
   assert.match(sql, /if ord\.status='confirmed' and catalog\.track_inventory then/);
