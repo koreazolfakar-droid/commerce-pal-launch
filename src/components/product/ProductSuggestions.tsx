@@ -1,7 +1,7 @@
 import { ProductGrid } from "@/components/ProductGrid";
 import { ProductViewToggle } from "@/components/ProductViewToggle";
 import { useProductViewMode } from "@/hooks/useProductViewMode";
-import { useLanguage } from "@/lib/i18n";
+import { categoryLabel, useLanguage } from "@/lib/i18n";
 import { buildProductSuggestions } from "@/lib/productPresentation";
 import { recommendationsQueryOptions, vendorProductsQueryOptions } from "@/lib/queries";
 import type { StoreProduct } from "@/lib/storeTypes";
@@ -55,7 +55,9 @@ export default function ProductSuggestions({
                   params={{ slug: category.slug }}
                   className="product-suggestions-link"
                 >
-                  {t("viewAll")}
+                  {language === "ar"
+                    ? `كل ${categoryLabel(category, language)}`
+                    : `All ${categoryLabel(category, language)}`}
                   <ChevronRight aria-hidden className="size-4 rtl:rotate-180" strokeWidth={1.7} />
                 </Link>
               )}
@@ -88,7 +90,7 @@ export default function ProductSuggestions({
                 params={{ slug: brand.slug }}
                 className="product-suggestions-link"
               >
-                {t("viewAll")}
+                {language === "ar" ? `تسوّق ${brand.label}` : `Shop ${brand.label}`}
                 <ChevronRight aria-hidden className="size-4 rtl:rotate-180" strokeWidth={1.7} />
               </Link>
             )}

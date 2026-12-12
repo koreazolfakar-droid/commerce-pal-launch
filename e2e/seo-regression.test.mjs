@@ -44,7 +44,7 @@ test("header account and tracking links stay first-party", async () => {
     source("src/components/SiteHeader.tsx"),
     source("src/components/InfoPage.tsx"),
   ]);
-  assert.equal((header.match(/to="\/my-orders"/g) ?? []).length, 2);
+  assert.equal((header.match(/to="\/my-orders"/g) ?? []).length, 1);
   assert.match(infoPage, /to="\/my-orders"/);
   assert.doesNotMatch(header, /myshopify\.com|SHOPIFY_ACCOUNT_URL/);
   assert.match(infoPage, /id="track-order"/);

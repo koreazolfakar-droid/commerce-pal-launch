@@ -13,8 +13,8 @@ test("homepage has one rebuilt catalog hero, one heading, one benefits strip and
   await expect(page.getByTestId("top-brands")).toBeVisible();
   await expect(page.getByTestId("best-sellers")).toHaveCount(1);
   await expect(page.getByTestId("new-items")).toHaveCount(1);
-  await expect(page.getByTestId("why-shop")).toHaveCount(1);
-  await expect(page.getByTestId("home-quick-actions")).toHaveCount(1);
+  await expect(page.getByTestId("why-shop")).toHaveCount(0);
+  await expect(page.getByTestId("home-quick-actions")).toHaveCount(0);
   const order = await page
     .locator(".home-page [data-testid]")
     .evaluateAll((elements) => elements.map((element) => element.getAttribute("data-testid")));

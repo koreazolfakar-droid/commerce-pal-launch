@@ -1855,4 +1855,8 @@ export const dashboardUiArabic: Record<string, string> = {
   "Run again": "إعادة البحث",
   "Product title": "اسم المنتج",
   "Meta description": "وصف البحث",
+  "AI could not prepare usable values for this product.":
+    "ما قدر الذكاء الاصطناعي يجهّز معلومات صالحة لهالمنتج.",
+  "Live product research is limited for new or uncommon models. Open Advanced AI options and paste the official specification text or the manufacturer page link, then run again.":
+    "البحث المباشر محدود للموديلات الجديدة أو النادرة. افتح الخيارات المتقدمة والصق نص المواصفات الرسمية أو رابط صفحة الشركة، وبعدين أعد البحث.",
 };

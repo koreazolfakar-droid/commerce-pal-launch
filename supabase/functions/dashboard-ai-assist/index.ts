@@ -1780,6 +1780,10 @@ Live web grounding is unavailable for this retry. Set verified=false for every s
   const supported = new Set(
     suggestions.filter((item) => item.decision !== "block").map((item) => item.field),
   );
+  // Counts only: no catalog values or user data are logged.
+  console.info(
+    `[dashboard-ai] result entity=${entity} action=${action} provider=${aiProvider} grounded=${research.grounded} match=${entityMatch.status} conflict=${identityConflict} fields=${suggestionFields.length} allow=${suggestions.filter((item) => item.decision === "allow").length} review=${suggestions.filter((item) => item.decision === "review").length} block=${suggestions.filter((item) => item.decision === "block").length}`,
+  );
   const reasons = new Map(normalized.missingFields.map((item) => [item.field, item.reason]));
   const missingFields = suggestionFields
     .filter((field) => !(currentData[field.key] ?? "").trim() && !supported.has(field.key))

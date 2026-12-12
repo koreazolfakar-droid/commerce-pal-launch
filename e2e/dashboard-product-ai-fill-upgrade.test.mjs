@@ -134,3 +134,13 @@ test("section headers, filters and example hints no longer clutter the editor", 
   assert.match(css, /summary\.dashboard-editor-panel-heading::-webkit-details-marker/);
   assert.match(css, /:focus-within \.dashboard-field-hint/);
 });
+
+test("AI results log counts only and pre-select draft copy", async () => {
+  assert.match(edgeSource, /\[dashboard-ai\] result entity=/);
+  assert.match(panel, /if \(suggestion\.field === "brandName"\) return knownBrands\.has\(value\)/);
+  assert.match(
+    panel,
+    /!suggestion\.field\.startsWith\("spec__"\) &&\s*suggestion\.risk !== "high"/,
+  );
+  assert.match(panel, /spacecall-ai-empty-result/);
+});

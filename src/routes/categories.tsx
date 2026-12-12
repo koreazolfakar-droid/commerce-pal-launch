@@ -93,13 +93,8 @@ function CategoriesPage() {
       <div className="mx-auto w-full max-w-7xl px-4 py-7 sm:py-9 lg:px-6">
         <header className="mb-6 max-w-2xl sm:mb-8">
           <h1 className="text-2xl font-bold tracking-[-0.025em] sm:text-4xl">
-            {language === "ar" ? "كل التصنيفات" : "All Categories"}
+            {language === "ar" ? "الفئات" : "Categories"}
           </h1>
-          <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground sm:mt-2 sm:text-base">
-            {language === "ar"
-              ? "اختر الفئة للوصول إلى المنتجات بسرعة."
-              : "Choose a category and jump straight to the products you need."}
-          </p>
         </header>
 
         <div

@@ -9,7 +9,7 @@ const [builder, dataLayer, storefront, publicCms, categories, brands, trust] = a
   readFile(new URL("../supabase/functions/public-cms/index.ts", import.meta.url), "utf8"),
   readFile(new URL("../src/components/HomeCategorySection.tsx", import.meta.url), "utf8"),
   readFile(new URL("../src/components/TopBrands.tsx", import.meta.url), "utf8"),
-  readFile(new URL("../src/components/WhyShop.tsx", import.meta.url), "utf8"),
+  readFile(new URL("../src/components/TrustBenefitsRail.tsx", import.meta.url), "utf8"),
 ]);
 
 test("homepage builder no longer persists production state in localStorage", () => {
@@ -36,7 +36,7 @@ test("storefront orders and hides homepage blocks from public CMS sections", () 
   assert.match(storefront, /orderOf\("hero", 10\)/);
   assert.match(storefront, /orderOf\("brands", 20\)/);
   assert.match(storefront, /orderOf\("featured_products", 30\)/);
-  assert.match(storefront, /orderOf\("trust", 40\)/);
+  assert.match(storefront, /showBenefits=\{isLive\(coreSection\("trust"\)\)\}/);
   assert.match(storefront, /orderedBlocks = blocks/);
   assert.match(storefront, /\.sort\(\(a, b\) => a\.order - b\.order/);
   assert.match(storefront, /section\.is_visible && cmsSectionIsScheduled\(section\)/);

@@ -33,7 +33,7 @@ import { buildContentSecurityPolicy } from "@/lib/contentSecurityPolicy";
 import { importWithChunkRecovery } from "@/lib/lazyChunkRecovery";
 
 const FONT_STYLESHEET_URL =
-  "https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap";
+  "https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap";
 
 const FONT_LOAD_SCRIPT = `(function(){
   var href=${JSON.stringify(FONT_STYLESHEET_URL)};

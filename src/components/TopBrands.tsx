@@ -321,7 +321,8 @@ export function TopBrands({ brands }: { brands: StoreBrand[] }) {
           to="/brands"
           className="inline-flex min-h-10 shrink-0 items-center gap-1 text-xs font-bold text-primary transition-colors hover:text-primary/80 hover:underline"
         >
-          {t("viewAll")} <ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" />
+          {language === "ar" ? "كل العلامات" : "All brands"}{" "}
+          <ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" />
         </Link>
       </div>
 

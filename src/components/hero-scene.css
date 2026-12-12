@@ -16,7 +16,7 @@
   aspect-ratio: 16 / 9;
   height: auto;
   overflow: hidden;
-  border-radius: 18px;
+  border-radius: 10px;
   background: #101b32;
 }
 .hero-scene picture,
@@ -196,7 +196,7 @@
 .hero-scene-below {
   padding: 16px;
   background: var(--card, #f1f5f9);
-  border-radius: 0 0 20px 20px;
+  border-radius: 0 0 12px 12px;
 }
 .hero-scene[data-editor] .hero-scene-part {
   cursor: grab;
@@ -214,7 +214,7 @@
   .hero-scene-canvas {
     aspect-ratio: auto;
     height: clamp(320px, 32cqw, 440px);
-    border-radius: 20px;
+    border-radius: 12px;
   }
   .hero-scene-artwork img {
     object-fit: cover;

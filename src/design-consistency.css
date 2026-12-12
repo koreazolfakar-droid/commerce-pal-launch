@@ -11,9 +11,9 @@
   --sc-gutter-mobile: 0.875rem;
   --sc-gutter-tablet: 1rem;
   --sc-gutter-desktop: 1.5rem;
-  --sc-card-radius: 0.9375rem;
-  --sc-control-radius: 0.75rem;
-  --sc-media-radius: 0.75rem;
+  --sc-card-radius: 0.5rem;
+  --sc-control-radius: 0.375rem;
+  --sc-media-radius: 0.375rem;
   --sc-touch: 2.75rem;
   --sc-control-height: 2.5rem;
   --sc-control-height-sm: 2.25rem;
@@ -134,36 +134,6 @@
 
 [data-testid="bottom-nav"] [data-nav-id="home"][aria-current="page"] svg path:first-child {
   fill: var(--color-primary) !important;
-}
-
-/* Keep the AI advisor as a floating card on mobile/tablet instead of a full-screen sheet. */
-@media (max-width: 1023px) {
-  section[role="dialog"]:is(
-      [aria-label="Smart phone advisor"],
-      [aria-label="Space Call AI smart shopping assistant"]
-    ) {
-    top: auto !important;
-    right: var(--sc-gutter-mobile) !important;
-    bottom: calc(var(--mobile-nav-height) + 0.75rem) !important;
-    left: var(--sc-gutter-mobile) !important;
-    width: auto !important;
-    height: min(68dvh, 620px) !important;
-    max-height: 620px !important;
-    border: 1px solid color-mix(in oklab, var(--color-border) 82%, transparent) !important;
-    border-radius: var(--sc-card-radius) !important;
-    box-shadow: var(--shadow-float) !important;
-  }
-}
-
-@media (min-width: 640px) and (max-width: 1023px) {
-  section[role="dialog"]:is(
-      [aria-label="Smart phone advisor"],
-      [aria-label="Space Call AI smart shopping assistant"]
-    ) {
-    right: 1.25rem !important;
-    left: auto !important;
-    width: min(26.25rem, calc(100vw - 2.5rem)) !important;
-  }
 }
 
 /* Shared storefront scale. Keep this scoped away from the admin dashboard. */
