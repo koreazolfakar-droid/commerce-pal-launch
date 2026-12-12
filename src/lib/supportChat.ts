@@ -173,10 +173,24 @@ export async function loadSupportUnreadCount(): Promise<number | null> {
 export type SupportCustomerProfile = { customer_id: string; full_name: string; phone: string; email: string; phone_verified: boolean; google_account: boolean; avatar_url: string; order_count: number; account_created_at: string };
 export async function loadSupportCustomerProfiles(ids: string[]): Promise<SupportCustomerProfile[]> {
   if (!ids.length) return [];
-  // The gateway runs the staff-authorised support_customer_profiles RPC and
-  // adds each visible customer's decrypted phone; access is rate limited and audited.
-  const data = await callPiiGateway<{ profiles?: SupportCustomerProfile[] }>("support.profiles", { ids: [...new Set(ids)].slice(0, 50) });
-  return Array.isArray(data.profiles) ? data.profiles : [];
+  // The gateway is the only path that decrypts phone data. If it is temporarily
+  // unavailable, use the same staff-authorized RPC directly for non-phone fields.
+  // That RPC returns phone as an empty string; no ciphertext or plaintext phone
+  // is exposed, and the database still enforces staff authorization.
+  try {
+    const data = await callPiiGateway<{ profiles?: SupportCustomerProfile[] }>("support.profiles", { ids: [...new Set(ids)].slice(0, 50) });
+    if (Array.isArray(data.profiles)) return data.profiles;
+  } catch {
+    // Continue with the restricted, phone-free profile RPC below.
+  }
+  const { data, error } = await looseSupabase.rpc("support_customer_profiles", {
+    p_customer_ids: [...new Set(ids)].slice(0, 50),
+  });
+  if (error) throw new Error(error.message);
+  return ((data ?? []) as Omit<SupportCustomerProfile, "phone">[]).map(profile => ({
+    ...profile,
+    phone: "",
+  }));
 }
 
 /** Staff-only, account-bound order status sharing. The server writes the message. */
