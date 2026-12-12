@@ -115,6 +115,6 @@ test("confirmed unpaid approvals reserve only incremental stock and preserve ato
   assert.match(sql, /where id=p_variant_id and stock_quantity>=p_quantity/);
   assert.match(sql, /for update of v/);
   assert.match(sql, /where id=p_order_id and customer_user_id=p_customer_id for update/);
-  assert.match(sql, /update public\.store_orders set subtotal=subtotal\+delta,total=result_total,version=version+1/);
+  assert.match(sql, /update public\.store_orders set subtotal=subtotal\+delta,total=result_total,version=version\+1/);
   assert.match(sql, /support_item_added/);
 });
