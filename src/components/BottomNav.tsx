@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useRouterState } from "@tanstack/react-router";
-import type { MouseEvent } from "react";
+import { Fragment, type MouseEvent, type ReactNode } from "react";
 import {
   ClipboardList,
   Grid2X2,
@@ -8,6 +8,7 @@ import {
   House,
   LayoutGrid,
   Menu,
+  MessageCircle,
   Search,
   ShoppingBag,
   Smartphone,
@@ -20,13 +21,14 @@ import { cmsQueryOptions } from "@/lib/cmsQuery";
 import { useLanguage } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { useCartStore } from "@/stores/cartStore";
+import { useSupportChat } from "@/components/support/SupportChatContext";
 
 export const MOBILE_NAV_HEIGHT = "calc(4rem + env(safe-area-inset-bottom, 0px))";
 
 type NavItem = {
-  id: "home" | "orders" | "search" | "cart";
-  to: "/" | "/my-orders" | "/search" | "/cart";
-  labelKey: "home" | "myOrders" | "searchLabel" | "bag";
+  id: "home" | "orders" | "cart";
+  to: "/" | "/my-orders" | "/cart";
+  labelKey: "home" | "myOrders" | "bag";
   icon: LucideIcon;
   matches: (pathname: string) => boolean;
   badge?: "cart";
@@ -42,13 +44,6 @@ const NAV_ITEMS: readonly NavItem[] = [
     labelKey: "home",
     icon: House,
     matches: (pathname) => pathname === "/" || pathname.startsWith("/product/"),
-  },
-  {
-    id: "search",
-    to: "/search",
-    labelKey: "searchLabel",
-    icon: Search,
-    matches: (pathname) => startsWithRoute(pathname, "/search"),
   },
   {
     id: "cart",
@@ -67,6 +62,9 @@ const NAV_ITEMS: readonly NavItem[] = [
   },
 ] as const;
 
+/** Sentinel href for the support chat slot, which opens a dialog instead of a page. */
+const CHAT_HREF = "#support-chat";
+
 const CMS_ICONS: Record<string, LucideIcon> = {
   ClipboardList,
   Grid2X2,
@@ -74,6 +72,7 @@ const CMS_ICONS: Record<string, LucideIcon> = {
   House,
   LayoutGrid,
   Menu,
+  MessageCircle,
   Search,
   ShoppingBag,
   Smartphone,
@@ -132,6 +131,8 @@ export function BottomNav() {
   const { t, language } = useLanguage();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const { data: cms } = useQuery(cmsQueryOptions());
+  const chat = useSupportChat();
+  const chatOpen = Boolean(chat?.open);
   const cartCount = useCartStore((state) =>
     state.items.reduce((total, item) => total + item.quantity, 0),
   );
@@ -148,8 +149,20 @@ export function BottomNav() {
   // The bottom nav is CMS-driven in production. Keep CMS customization, but
   // migrate the legacy Categories slot to My orders so stale CMS data cannot
   // override the newer primary navigation choice.
+  // Search lives in the top bar on every page, so its old bottom slot now
+  // opens the support chat; the chat slot is added if the CMS has no search item.
+  const chatNavItem: CmsNavigationItem = {
+    id: "chat",
+    area: "bottom",
+    label: t("chatNav"),
+    icon_type: "lucide",
+    icon_value: "MessageCircle",
+    href: CHAT_HREF,
+    sort_order: 0,
+    is_visible: true,
+  };
   const hasMyOrdersCmsItem = localizedCmsItems.some((item) => item.href === "/my-orders");
-  const cmsItems = localizedCmsItems
+  const migratedCmsItems = localizedCmsItems
     .filter((item) => !(hasMyOrdersCmsItem && item.href === "/categories"))
     .map((item) =>
       item.href === "/categories"
@@ -161,12 +174,19 @@ export function BottomNav() {
             icon_type: "lucide" as const,
             icon_value: "ClipboardList",
           }
-        : item,
-    )
+        : item.href === "/search"
+          ? chatNavItem
+          : item,
+    );
+  const cmsItems = (
+    migratedCmsItems.some((item) => item.href === CHAT_HREF)
+      ? migratedCmsItems
+      : [...migratedCmsItems, chatNavItem]
+  )
     .sort((a, b) => {
       const navOrder: Record<string, number> = {
         "/": 0,
-        "/search": 1,
+        [CHAT_HREF]: 1,
         "/cart": 2,
         "/my-orders": 3,
       };
@@ -185,16 +205,36 @@ export function BottomNav() {
 
   if (hasCmsConfig && cmsItems.length === 0) return null;
 
+  const renderChatButton = (label: string, icon: ReactNode) => (
+    <button
+      key="chat"
+      type="button"
+      data-nav-id="chat"
+      data-active={chatOpen ? "true" : "false"}
+      className={itemClass(chatOpen)}
+      aria-label={label}
+      aria-haspopup="dialog"
+      aria-expanded={chatOpen}
+      aria-controls="store-support-chat"
+      disabled={!chat?.ready}
+      onClick={() => chat?.setOpen(true)}
+    >
+      <span
+        className={cn(
+          actionIconClass,
+          chatOpen ? "bg-primary/10 text-primary dark:bg-primary/15" : "text-current",
+        )}
+      >
+        {icon}
+      </span>
+      <span className="max-w-full truncate whitespace-nowrap px-0.5">{label}</span>
+    </button>
+  );
+
   const handlePrimaryNavClick = (
     href: string | null,
     event: MouseEvent<HTMLAnchorElement>,
   ) => {
-    if (href === "/search") {
-      event.preventDefault();
-      window.dispatchEvent(new CustomEvent("space-call:open-search"));
-      return;
-    }
-
     if (href === "/" && pathname === "/") {
       event.preventDefault();
       window.scrollTo({ top: 0, left: 0, behavior: "auto" });
@@ -214,6 +254,7 @@ export function BottomNav() {
             style={{ gridTemplateColumns: `repeat(${cmsItems.length}, minmax(0, 1fr))` }}
           >
             {cmsItems.map((item) => {
+              if (item.href === CHAT_HREF) return renderChatButton(item.label, <CmsIcon item={item} />);
               const active = routeActive(pathname, item.href);
               const label = item.label;
               const isCart = item.href === "/cart";
@@ -246,14 +287,24 @@ export function BottomNav() {
           </div>
         ) : (
           <div className="mx-auto grid h-16 max-w-[560px] grid-cols-4 px-1 sm:px-3">
-            {NAV_ITEMS.map((item) => {
+            {NAV_ITEMS.map((item, index) => {
               const active = item.matches(pathname);
               const label = t(item.labelKey);
               const Icon = item.icon;
 
               return (
+                <Fragment key={item.id}>
+                  {index === 1
+                    ? renderChatButton(
+                        t("chatNav"),
+                        <MessageCircle
+                          aria-hidden="true"
+                          className="h-[22px] w-[22px]"
+                          strokeWidth={1.7}
+                        />,
+                      )
+                    : null}
                 <Link
-                  key={item.id}
                   to={item.to}
                   data-nav-id={item.id}
                   data-active={active ? "true" : "false"}
@@ -274,6 +325,7 @@ export function BottomNav() {
                   </span>
                   <span className="max-w-full truncate whitespace-nowrap px-0.5">{label}</span>
                 </Link>
+                </Fragment>
               );
             })}
           </div>

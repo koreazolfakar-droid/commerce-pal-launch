@@ -50,7 +50,7 @@ export function StoreLayout({ children }: { children: ReactNode }) {
   } as CSSProperties;
 
   return (
-    <SupportChatProvider enabled={!onCartPage && pathname !== "/checkout"}>
+    <SupportChatProvider enabled>
     <div
       className="store-layout flex min-h-[100dvh] min-w-0 flex-col bg-background"
       data-cart-page={onCartPage}
@@ -78,7 +78,8 @@ export function StoreLayout({ children }: { children: ReactNode }) {
       {onHomePage && <DeferredSiteFooter />}
       <BottomNav />
       <DeferredCartDrawer />
-      {!onCartPage && pathname !== "/checkout" && <SupportChatLauncher productPage={onProductPage} />}
+      {/* Mobile opens chat from the bottom navigation; the floating launcher is desktop-only. */}
+      <SupportChatLauncher floating={!onCartPage && pathname !== "/checkout"} />
     </div>
     </SupportChatProvider>
   );

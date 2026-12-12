@@ -59,3 +59,20 @@ test("product page and footer avoid repeated promises and buttons", async () => 
   assert.doesNotMatch(footer, /Secure shopping and direct support/);
   assert.doesNotMatch(footer, /rounded-full bg-primary px-4 py-2/);
 });
+
+test("mobile chat lives in the bottom navigation instead of a floating button", async () => {
+  const [bottomNav, launcher, layout] = await Promise.all([
+    read("src/components/BottomNav.tsx"),
+    read("src/components/support/SupportChatLauncher.tsx"),
+    read("src/components/StoreLayout.tsx"),
+  ]);
+  // Search stays in the top bar; its old bottom slot (including CMS "/search" items) opens chat.
+  assert.doesNotMatch(bottomNav, /id: "search"/);
+  assert.match(bottomNav, /item\.href === "\/search"\s*\?\s*chatNavItem/);
+  assert.match(bottomNav, /data-nav-id="chat"/);
+  assert.match(bottomNav, /onClick=\{\(\) => chat\?\.setOpen\(true\)\}/);
+  // The floating launcher is desktop-only and mounted on every page so the dialog exists.
+  assert.match(launcher, /z-40 hidden h-14/);
+  assert.match(launcher, /\(floating \? " lg:flex" : ""\)/);
+  assert.match(layout, /<SupportChatLauncher floating=\{!onCartPage && pathname !== "\/checkout"\} \/>/);
+});
