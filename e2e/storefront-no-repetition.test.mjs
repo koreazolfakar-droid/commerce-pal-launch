@@ -76,3 +76,12 @@ test("mobile chat lives in the bottom navigation instead of a floating button", 
   assert.match(launcher, /\(floating \? " lg:flex" : ""\)/);
   assert.match(layout, /<SupportChatLauncher floating=\{!onCartPage && pathname !== "\/checkout"\} \/>/);
 });
+
+test("mobile search follows the shopper into the sticky bar after scrolling", async () => {
+  const topBar = await read("src/components/MobileTopBar.tsx");
+  assert.match(topBar, /data-testid="mobile-sticky-search"/);
+  assert.match(topBar, /new IntersectionObserver\(/);
+  assert.match(topBar, /ref=\{inlineSearchRef\}/);
+  assert.match(topBar, /inert=\{!stickySearch\}/);
+  assert.match(topBar, /absolute inset-x-0 top-full/);
+});

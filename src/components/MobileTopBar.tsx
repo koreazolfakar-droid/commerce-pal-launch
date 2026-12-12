@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronRight, MapPin, Menu, Search } from "lucide-react";
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 
 import { useCustomerAccount } from "@/components/customer-account/CustomerAccountProvider";
 import { CustomerAccountButton } from "@/components/customer-auth/CustomerAccountButton";
@@ -45,6 +45,9 @@ export function MobileTopBar({
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  // The compact search in the sticky bar appears once the inline search scrolls out of view.
+  const [stickySearch, setStickySearch] = useState(false);
+  const inlineSearchRef = useRef<HTMLButtonElement>(null);
   const { t, language } = useLanguage();
   const { data: cms } = useQuery(cmsQueryOptions());
   const { selectedAddress, openAddressBook } = useCustomerAccount();
@@ -60,6 +63,24 @@ export function MobileTopBar({
     window.addEventListener("space-call:open-search", openSearch);
     return () => window.removeEventListener("space-call:open-search", openSearch);
   }, []);
+
+  useEffect(() => {
+    const inlineSearch = inlineSearchRef.current;
+    if (!showSearch || !inlineSearch || typeof IntersectionObserver === "undefined") {
+      setStickySearch(false);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      // Hidden behind the bar only counts when it left upwards, not below the viewport.
+      ([entry]) =>
+        setStickySearch(
+          !entry.isIntersecting && entry.boundingClientRect.top < (entry.rootBounds?.top ?? 68),
+        ),
+      { rootMargin: "-68px 0px 0px 0px" },
+    );
+    observer.observe(inlineSearch);
+    return () => observer.disconnect();
+  }, [showSearch]);
 
   return (
     <>
@@ -103,6 +124,32 @@ export function MobileTopBar({
             />
           </div>
         </div>
+
+        {showSearch ? (
+          <div
+            data-testid="mobile-sticky-search"
+            data-visible={stickySearch}
+            aria-hidden={!stickySearch}
+            inert={!stickySearch}
+            className={
+              // Positioned below the bar so showing it never shifts the page content.
+              "absolute inset-x-0 top-full border-b border-border/45 bg-background/96 backdrop-blur-xl transition-[opacity,transform] duration-200 ease-out motion-reduce:transition-none " +
+              (stickySearch ? "translate-y-0 opacity-100" : "pointer-events-none -translate-y-2 opacity-0")
+            }
+          >
+            <div className="mx-auto max-w-md px-4 py-2">
+              <button
+                type="button"
+                tabIndex={stickySearch ? 0 : -1}
+                onClick={() => setSearchOpen(true)}
+                className="press flex h-10 min-w-0 w-full items-center gap-2.5 rounded-lg border border-border/65 bg-card px-3.5 text-start text-[12.5px] font-medium text-muted-foreground transition hover:border-primary/25 hover:bg-accent/50"
+              >
+                <Search className="h-[17px] w-[17px] shrink-0" strokeWidth={1.9} />
+                <span className="truncate">{t("search")}</span>
+              </button>
+            </div>
+          </div>
+        ) : null}
       </header>
 
       {showSearch || showCategoryRail ? (
@@ -141,6 +188,7 @@ export function MobileTopBar({
               </button>
 
               <button
+                ref={inlineSearchRef}
                 type="button"
                 onClick={() => setSearchOpen(true)}
                 className="press flex h-11 min-w-0 w-full items-center gap-2.5 rounded-xl border border-border/65 bg-card px-3.5 text-start text-[12.5px] font-medium text-muted-foreground shadow-sm transition hover:border-primary/25 hover:bg-accent/50"
