@@ -78,7 +78,7 @@ export function StoreLayout({ children }: { children: ReactNode }) {
       {onHomePage && <DeferredSiteFooter />}
       <BottomNav />
       <DeferredCartDrawer />
-      {!onCartPage && pathname !== "/checkout" && <SupportChatLauncher productPage={onProductPage} />}
+      {!onCartPage && pathname !== "/checkout" && <SupportChatLauncher />}
     </div>
     </SupportChatProvider>
   );
