@@ -23,4 +23,9 @@ test("long-press context handling preserves the existing horizontal swipe-to-rep
   assert.match(source, /onTouchEnd=\{event =>/);
   assert.match(source, /if \(dx > 52 && dy < 30 && dx > dy \* 2\) quoteMessage\(message\)/);
 });
-\ntest("conversation changes close any open message action menu", async () => {\n  const source = await readFile(new URL("../src/components/support/SupportThread.tsx", import.meta.url), "utf8");\n  assert.match(source, /setContextMenuMessageId\\(null\\).*\\[customerId, viewerId, sender\\]/);\n});\n
+
+
+test("conversation changes close any open message action menu", async () => {
+  const source = await readFile(new URL("../src/components/support/SupportThread.tsx", import.meta.url), "utf8");
+  assert.match(source, /setContextMenuMessageId\(null\).*\[customerId, viewerId, sender\]/);
+});
