@@ -98,3 +98,23 @@ test("confirmed unpaid amendments reserve only added units after consent and app
  assert.match(sql,/update private.support_order_additions set status='approved'/);
  assert.ok(sql.indexOf("return jsonb_build_object('id',p_id,'status','pending')")<sql.indexOf("stock_quantity=stock_quantity-p_quantity"));
 });
+
+
+test("expiry projection expires stale pending cards at read time without mutating request rows",async()=>{
+  const sql=await read("supabase/migrations/20261209192000_support_order_addition_expiry_projection.sql");
+  assert.match(sql,/case when a\.status='pending' and \(o\.status not in \('new','confirmed'\) or o\.payment_status<>'unpaid' or o\.version<>a\.order_version or o\.total<>a\.previous_total\) then 'expired' else a\.status end as status/);
+  assert.match(sql,/o\.status in \('new','confirmed'\) and o\.payment_status='unpaid' and o\.version=a\.order_version and o\.total=a\.previous_total/);
+  assert.doesNotMatch(sql,/update private\.support_order_additions set status='expired'/);
+});
+
+test("confirmed unpaid approval reserves only incremental stock under order and variant locks",async()=>{
+  const sql=await read("supabase/migrations/20261209192000_support_order_addition_expiry_projection.sql");
+  assert.match(sql,/where id=p_order_id and customer_user_id=p_customer_id for update/);
+  assert.match(sql,/for update of v/);
+  assert.match(sql,/ord\.status not in \('new','confirmed'\) or ord\.payment_status<>'unpaid'/);
+  assert.match(sql,/ord\.version<>req\.order_version or ord\.total<>req\.previous_total/);
+  assert.match(sql,/if ord\.status='confirmed' and catalog\.track_inventory then[\s\S]*?stock_quantity=stock_quantity-p_quantity/);
+  assert.match(sql,/where id=p_variant_id and stock_quantity>=p_quantity/);
+  assert.match(sql,/values\(catalog\.product_id,p_variant_id,'sale',-p_quantity,'order',ord\.id::text/);
+  assert.match(sql,/update public\.store_orders set subtotal=subtotal\+delta,total=result_total,version=version\+1/);
+});
