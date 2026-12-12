@@ -78,7 +78,7 @@ export function HomeHero({
           <picture
             data-testid="home-hero-media"
             aria-hidden="true"
-            className="absolute inset-0 z-[1] block overflow-hidden bg-gradient-to-br from-slate-950 via-slate-900 to-blue-950"
+            className="absolute inset-0 z-[1] block overflow-hidden bg-slate-950"
           >
             <source media="(max-width: 639px)" srcSet={CRITICAL_HERO_MOBILE_URL} />
             <img

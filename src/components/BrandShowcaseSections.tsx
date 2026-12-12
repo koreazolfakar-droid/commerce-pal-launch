@@ -232,7 +232,7 @@ export function BrandShowcase({
             slug={brand.slug}
             vendorLabel={brand.label}
             title={merchandising?.title || brand.label}
-            description={merchandising?.description || t("brandSelection")}
+            description={merchandising?.description}
             href={`/brand/${brand.slug}`}
             products={products}
             excludedProductIds={excludedProductIds}

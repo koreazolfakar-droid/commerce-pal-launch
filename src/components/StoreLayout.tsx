@@ -78,8 +78,9 @@ export function StoreLayout({ children }: { children: ReactNode }) {
       {onHomePage && <DeferredSiteFooter />}
       <BottomNav />
       <DeferredCartDrawer />
-      {/* Mobile opens chat from the bottom navigation; the floating launcher is desktop-only. */}
-      <SupportChatLauncher floating={!onCartPage && pathname !== "/checkout"} />
+      {/* Mobile opens chat from the bottom navigation; the floating launcher is desktop-only.
+          Product pages already offer a direct question link, so the launcher stays out of the buy box. */}
+      <SupportChatLauncher floating={!onCartPage && !onProductPage && pathname !== "/checkout"} />
     </div>
     </SupportChatProvider>
   );

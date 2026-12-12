@@ -1,20 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import {
-  BadgeCheck,
-  CheckCircle2,
-  ExternalLink,
-  FileText,
-  HelpCircle,
-  LockKeyhole,
-  MessageCircle,
-  PackageCheck,
-  RotateCcw,
-  ShieldCheck,
-  ShoppingBag,
-  Truck,
-  type LucideIcon,
-} from "lucide-react";
+import { ExternalLink } from "lucide-react";
 import { StoreLayout } from "@/components/StoreLayout";
 import {
   Accordion,
@@ -32,7 +18,6 @@ import { generalWhatsAppUrl } from "@/lib/whatsapp";
 
 type LocalizedText = { en: string; ar: string };
 type GuideCard = {
-  icon: LucideIcon;
   title: LocalizedText;
   body: LocalizedText;
   bullets?: { en: string[]; ar: string[] };
@@ -41,18 +26,6 @@ type PageGuide = {
   intro: LocalizedText;
   cards: GuideCard[];
   note?: LocalizedText;
-};
-
-const PAGE_ICONS: Record<InfoPageName, LucideIcon> = {
-  about: BadgeCheck,
-  faq: HelpCircle,
-  contact: MessageCircle,
-  help: HelpCircle,
-  shipping: Truck,
-  returns: RotateCcw,
-  warranty: ShieldCheck,
-  privacy: LockKeyhole,
-  terms: FileText,
 };
 
 type RelatedLink = {
@@ -99,7 +72,6 @@ const PAGE_GUIDES: Partial<Record<InfoPageName, PageGuide>> = {
     },
     cards: [
       {
-        icon: ShoppingBag,
         title: { en: "What you can shop", ar: "ماذا تجد في المتجر" },
         body: {
           en: "Browse smartphones, tablets, laptops, audio products, chargers, power banks and other electronics from the connected store catalogue.",
@@ -107,7 +79,6 @@ const PAGE_GUIDES: Partial<Record<InfoPageName, PageGuide>> = {
         },
       },
       {
-        icon: BadgeCheck,
         title: { en: "Clear buying decisions", ar: "اختيار أوضح قبل الشراء" },
         body: {
           en: "Every product page lists the specifications, price and stock, so you can compare models before you order.",
@@ -115,7 +86,6 @@ const PAGE_GUIDES: Partial<Record<InfoPageName, PageGuide>> = {
         },
       },
       {
-        icon: PackageCheck,
         title: { en: "Support after checkout", ar: "دعم بعد الطلب" },
         body: {
           en: "Use your order account, WhatsApp support and the policy pages for delivery, returns and warranty guidance whenever you need help.",
@@ -131,7 +101,6 @@ const PAGE_GUIDES: Partial<Record<InfoPageName, PageGuide>> = {
     },
     cards: [
       {
-        icon: PackageCheck,
         title: { en: "Orders & tracking", ar: "الطلبات والتتبع" },
         body: {
           en: "Open your account to review order information, then contact us if you need help with an order status or delivery question.",
@@ -139,7 +108,6 @@ const PAGE_GUIDES: Partial<Record<InfoPageName, PageGuide>> = {
         },
       },
       {
-        icon: BadgeCheck,
         title: { en: "Product guidance", ar: "مساعدة في اختيار المنتج" },
         body: {
           en: "Ask about specifications, compatibility, current stock or the best option for your budget before ordering.",
@@ -147,7 +115,6 @@ const PAGE_GUIDES: Partial<Record<InfoPageName, PageGuide>> = {
         },
       },
       {
-        icon: ShieldCheck,
         title: { en: "After-sales support", ar: "خدمة ما بعد البيع" },
         body: {
           en: "For returns, warranty or a problem with an item, contact support with your order details so the case can be reviewed correctly.",
@@ -163,7 +130,6 @@ const PAGE_GUIDES: Partial<Record<InfoPageName, PageGuide>> = {
     },
     cards: [
       {
-        icon: MessageCircle,
         title: { en: "WhatsApp support", ar: "دعم واتساب" },
         body: {
           en: "The quickest way to reach the store for a product or order question is through the WhatsApp button below.",
@@ -171,7 +137,6 @@ const PAGE_GUIDES: Partial<Record<InfoPageName, PageGuide>> = {
         },
       },
       {
-        icon: ShoppingBag,
         title: { en: "Before you order", ar: "قبل الطلب" },
         body: {
           en: "You can ask about availability, specifications, compatibility and any detail that is unclear before checkout.",
@@ -187,7 +152,6 @@ const PAGE_GUIDES: Partial<Record<InfoPageName, PageGuide>> = {
     },
     cards: [
       {
-        icon: Truck,
         title: { en: "Delivery details", ar: "تفاصيل التوصيل" },
         body: {
           en: "Delivery options and any applicable charges are confirmed during the ordering process or by support when needed.",
@@ -195,7 +159,6 @@ const PAGE_GUIDES: Partial<Record<InfoPageName, PageGuide>> = {
         },
       },
       {
-        icon: PackageCheck,
         title: { en: "Order preparation", ar: "تجهيز الطلب" },
         body: {
           en: "Orders are prepared according to stock availability. If something needs clarification, the store may contact you before dispatch.",
@@ -203,7 +166,6 @@ const PAGE_GUIDES: Partial<Record<InfoPageName, PageGuide>> = {
         },
       },
       {
-        icon: CheckCircle2,
         title: { en: "When you receive it", ar: "عند استلام الطلب" },
         body: {
           en: "Check the package and items when received. If something is missing, damaged or incorrect, contact support as soon as possible with the order details.",
@@ -219,7 +181,6 @@ const PAGE_GUIDES: Partial<Record<InfoPageName, PageGuide>> = {
     },
     cards: [
       {
-        icon: MessageCircle,
         title: { en: "Contact us first", ar: "تواصل معنا أولاً" },
         body: {
           en: "Send your order details and the reason for the request before returning or sending any item.",
@@ -227,7 +188,6 @@ const PAGE_GUIDES: Partial<Record<InfoPageName, PageGuide>> = {
         },
       },
       {
-        icon: PackageCheck,
         title: { en: "Keep the item complete", ar: "حافظ على المنتج كاملاً" },
         body: {
           en: "Keep the product, included accessories, packaging and proof of purchase together while your request is being reviewed.",
@@ -235,7 +195,6 @@ const PAGE_GUIDES: Partial<Record<InfoPageName, PageGuide>> = {
         },
       },
       {
-        icon: RotateCcw,
         title: { en: "Review & resolution", ar: "المراجعة والحل" },
         body: {
           en: "Return eligibility and the final resolution depend on the item condition, order details and the store’s published return policy.",
@@ -251,7 +210,6 @@ const PAGE_GUIDES: Partial<Record<InfoPageName, PageGuide>> = {
     },
     cards: [
       {
-        icon: ShieldCheck,
         title: { en: "Coverage", ar: "التغطية" },
         body: {
           en: "Check the product details for available warranty information. Coverage may be provided by the brand, supplier or an authorised service channel.",
@@ -259,7 +217,6 @@ const PAGE_GUIDES: Partial<Record<InfoPageName, PageGuide>> = {
         },
       },
       {
-        icon: FileText,
         title: { en: "What to keep", ar: "ما يجب الاحتفاظ به" },
         body: {
           en: "Keep your invoice or order confirmation and the product serial information, as they may be needed for a warranty claim.",
@@ -267,7 +224,6 @@ const PAGE_GUIDES: Partial<Record<InfoPageName, PageGuide>> = {
         },
       },
       {
-        icon: PackageCheck,
         title: { en: "Service process", ar: "إجراءات الصيانة" },
         body: {
           en: "Contact support with the issue details. Some cases may require inspection or diagnosis before the warranty provider confirms the next step.",
@@ -283,7 +239,6 @@ const PAGE_GUIDES: Partial<Record<InfoPageName, PageGuide>> = {
     },
     cards: [
       {
-        icon: LockKeyhole,
         title: { en: "Order & contact information", ar: "بيانات الطلب والتواصل" },
         body: {
           en: "Information you provide during shopping or support may be used to process orders, communicate with you, prevent misuse and improve the service.",
@@ -291,7 +246,6 @@ const PAGE_GUIDES: Partial<Record<InfoPageName, PageGuide>> = {
         },
       },
       {
-        icon: ShieldCheck,
         title: { en: "Checkout providers", ar: "مزودو الدفع والطلب" },
         body: {
           en: "Order details are processed by Space Call and the payment or delivery partners needed to complete your purchase.",
@@ -299,7 +253,6 @@ const PAGE_GUIDES: Partial<Record<InfoPageName, PageGuide>> = {
         },
       },
       {
-        icon: FileText,
         title: { en: "Cookies & site operation", ar: "ملفات الارتباط وتشغيل الموقع" },
         body: {
           en: "The site may use necessary storage, cookies or analytics to remember preferences, keep the cart working, measure performance and protect the storefront.",
@@ -308,8 +261,8 @@ const PAGE_GUIDES: Partial<Record<InfoPageName, PageGuide>> = {
       },
     ],
     note: {
-      en: "If a detailed privacy policy is published from the Space Call dashboard, it appears below as the store reference.",
-      ar: "إذا تم نشر سياسة خصوصية مفصلة من لوحة Space Call فستظهر أدناه باعتبارها مرجع المتجر.",
+      en: "Questions about your details? Message us on WhatsApp.",
+      ar: "عندك سؤال عن بياناتك؟ راسلنا على واتساب.",
     },
   },
   terms: {
@@ -319,7 +272,6 @@ const PAGE_GUIDES: Partial<Record<InfoPageName, PageGuide>> = {
     },
     cards: [
       {
-        icon: FileText,
         title: { en: "Using the storefront", ar: "استخدام المتجر" },
         body: {
           en: "Use the site lawfully and provide accurate contact and order information when placing a purchase or requesting support.",
@@ -327,7 +279,6 @@ const PAGE_GUIDES: Partial<Record<InfoPageName, PageGuide>> = {
         },
       },
       {
-        icon: ShoppingBag,
         title: { en: "Products, prices & availability", ar: "المنتجات والأسعار والتوفّر" },
         body: {
           en: "Product information, prices and stock can change. The order and checkout flow shows the current information available when you place the order.",
@@ -335,7 +286,6 @@ const PAGE_GUIDES: Partial<Record<InfoPageName, PageGuide>> = {
         },
       },
       {
-        icon: ShieldCheck,
         title: { en: "Orders & support", ar: "الطلبات والدعم" },
         body: {
           en: "If there is an issue with an order, contact support with the order details. Shipping, returns, privacy and warranty guidance are available on their dedicated pages.",
@@ -344,8 +294,8 @@ const PAGE_GUIDES: Partial<Record<InfoPageName, PageGuide>> = {
       },
     ],
     note: {
-      en: "If detailed Terms of Service are published from the Space Call dashboard, they appear below as the store terms.",
-      ar: "إذا تم نشر شروط خدمة مفصلة من لوحة Space Call فستظهر أدناه باعتبارها شروط المتجر.",
+      en: "Questions about these terms? Message us before you order.",
+      ar: "عندك سؤال عن هذه الشروط؟ راسلنا قبل الطلب.",
     },
   },
 };
@@ -359,28 +309,21 @@ function GuideSection({ guide, language }: { guide: PageGuide; language: Languag
     <section className="space-y-4">
       <div className="grid gap-3 md:grid-cols-2">
         {guide.cards.map((card) => {
-          const Icon = card.icon;
           return (
             <article
               key={card.title.en}
               className="rounded-lg border bg-card p-5 shadow-card sm:p-6"
             >
-              <span className="grid h-10 w-10 place-items-center rounded-xl bg-primary/10 text-primary">
-                <Icon className="h-5 w-5" aria-hidden="true" />
-              </span>
-              <h2 className="mt-4 text-lg font-semibold tracking-tight">
+              <h2 className="text-lg font-semibold tracking-tight">
                 {copy(language, card.title)}
               </h2>
               <p className="mt-2 text-sm leading-7 text-muted-foreground">
                 {copy(language, card.body)}
               </p>
               {card.bullets?.[language]?.length ? (
-                <ul className="mt-3 space-y-2 text-sm leading-6 text-muted-foreground">
+                <ul className="mt-3 list-disc space-y-1.5 ps-5 text-sm leading-6 text-muted-foreground marker:text-border">
                   {card.bullets[language].map((item) => (
-                    <li key={item} className="flex gap-2">
-                      <CheckCircle2 className="mt-1 h-4 w-4 shrink-0 text-primary" />
-                      <span>{item}</span>
-                    </li>
+                    <li key={item}>{item}</li>
                   ))}
                 </ul>
               ) : null}
@@ -422,7 +365,6 @@ export function InfoPage({
   const contactPage = page === "help" || page === "contact";
   const policyBackedPage = page in POLICY_PAGES;
   const guide = PAGE_GUIDES[page];
-  const PageIcon = PAGE_ICONS[page];
   const faqs = [
     ["faqOriginalQ", "faqOriginalA"],
     ["faqTrackingQ", "faqTrackingA"],
@@ -454,10 +396,7 @@ export function InfoPage({
     <StoreLayout>
       <article dir={direction} className="mx-auto w-full max-w-5xl space-y-8 px-4 py-8 sm:py-14">
         <header className="overflow-hidden rounded-lg border bg-card p-6 shadow-card sm:p-8">
-          <span className="grid h-12 w-12 place-items-center rounded-lg bg-primary text-primary-foreground shadow-sm">
-            <PageIcon className="h-6 w-6" aria-hidden="true" />
-          </span>
-          <h1 className="mt-5 text-3xl font-bold tracking-[-0.025em] sm:text-4xl">
+          <h1 className="text-3xl font-bold tracking-[-0.025em] sm:text-4xl">
             {t(INFO_PAGES[page])}
           </h1>
           <p className="mt-3 max-w-3xl text-sm leading-7 text-muted-foreground sm:text-base sm:leading-8">
@@ -484,7 +423,6 @@ export function InfoPage({
                 rel="noopener noreferrer"
                 className="mt-5 inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-bold text-primary-foreground"
               >
-                <MessageCircle className="h-5 w-5" />
                 {t("contactWhatsApp")}
               </a>
             </section>
@@ -505,7 +443,6 @@ export function InfoPage({
                 to="/my-orders"
                 className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-primary-foreground"
               >
-                <PackageCheck className="h-4 w-4" aria-hidden="true" />
                 {t("myOrders")}
               </Link>
               <p className="mt-3 rounded-xl bg-surface px-4 py-3 text-sm leading-6 text-muted-foreground">
@@ -519,7 +456,6 @@ export function InfoPage({
                 rel="noopener noreferrer"
                 className="mt-5 inline-flex min-h-12 items-center gap-2 rounded-xl border px-5 py-3 text-sm font-bold hover:bg-accent"
               >
-                <MessageCircle className="h-4 w-4" />
                 {t("contactWhatsApp")}
               </a>
             </section>
@@ -557,21 +493,9 @@ export function InfoPage({
 
         {policyBackedPage && (
           <section className="space-y-4 rounded-lg border bg-card p-5 shadow-card sm:p-7">
-            <div className="flex items-start gap-3">
-              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
-                <FileText className="h-5 w-5" aria-hidden="true" />
-              </span>
-              <div>
-                <h2 className="text-lg font-semibold">
-                  {language === "ar" ? "السياسة الرسمية للمتجر" : "Published store policy"}
-                </h2>
-                <p className="mt-1 text-sm leading-6 text-muted-foreground">
-                  {language === "ar"
-                    ? "عندما يتم نشر سياسة مفصلة من لوحة Space Call، يتم عرضها هنا باعتبارها مرجع هذه الصفحة."
-                    : "When a detailed policy is published from the Space Call dashboard, it is shown here as the reference for this page."}
-                </p>
-              </div>
-            </div>
+            <h2 className="text-lg font-semibold">
+              {language === "ar" ? "سياسة المتجر" : "Store policy"}
+            </h2>
 
             {policy?.body.trim() ? (
               <>
@@ -596,14 +520,14 @@ export function InfoPage({
                 <p>{t("policyLoading")}</p>
               </div>
             ) : (
-              <div className="rounded-lg border border-primary/15 bg-primary/[0.035] p-5 sm:p-6">
+              <div>
                 <h3 className="text-base font-semibold text-foreground">
                   {language === "ar" ? "تفاصيل السياسة والدعم" : "Policy details & support"}
                 </h3>
                 <p className="mt-2 text-sm leading-7 text-muted-foreground">
                   {language === "ar"
-                    ? "لا توجد حالياً سياسة تفصيلية منشورة من لوحة Space Call لهذه الصفحة. المعلومات العملية أعلاه توضّح طريقة التعامل الحالية، وإذا كانت لديك حالة خاصة تتعلق بطلب أو منتج فتواصل معنا قبل الشراء لتأكيد الشروط التي تنطبق عليها."
-                    : "A detailed policy has not been published from the Space Call dashboard for this page yet. The practical guidance above explains the current process; if a specific condition matters for an order or product, contact us before purchasing so the applicable terms can be confirmed."}
+                    ? "المعلومات أعلاه توضّح طريقة التعامل الحالية. إذا كانت لديك حالة خاصة بطلب أو منتج، راسلنا قبل الشراء ونأكّد لك الشروط التي تنطبق عليها."
+                    : "The guidance above explains how we handle this today. If something specific matters for an order or product, message us before you buy and we'll confirm the terms that apply."}
                 </p>
                 <a
                   href={whatsappHref}
@@ -611,7 +535,6 @@ export function InfoPage({
                   rel="noopener noreferrer"
                   className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-xl border bg-background px-4 py-2.5 text-sm font-semibold text-foreground hover:border-primary/30 hover:text-primary"
                 >
-                  <MessageCircle className="h-4 w-4" aria-hidden="true" />
                   {t("contactWhatsApp")}
                 </a>
               </div>
@@ -635,7 +558,7 @@ export function InfoPage({
               rel="noopener noreferrer"
               className="mt-4 inline-flex items-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-bold text-primary-foreground"
             >
-              <MessageCircle className="h-4 w-4" /> {t("contactWhatsApp")}
+              {t("contactWhatsApp")}
             </a>
           </section>
         ) : null}
@@ -665,11 +588,6 @@ export function InfoPage({
           <h2 id="info-page-discovery" className="text-xl font-semibold tracking-tight">
             {language === "ar" ? "اكتشف المزيد من Space Call" : "Explore more from Space Call"}
           </h2>
-          <p className="mt-2 max-w-3xl text-sm leading-7 text-muted-foreground">
-            {language === "ar"
-              ? "انتقل مباشرةً إلى كتالوج الإلكترونيات والفئات والعلامات التجارية، أو استخدم صفحات المساعدة للحصول على معلومات واضحة قبل الطلب وبعده."
-              : "Continue to the electronics catalogue, categories and brands, or use the support pages for clear information before and after an order."}
-          </p>
           <nav
             aria-label={language === "ar" ? "روابط ذات صلة" : "Related links"}
             className="mt-4 flex flex-wrap gap-2.5"
