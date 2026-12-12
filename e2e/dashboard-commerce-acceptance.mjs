@@ -565,7 +565,7 @@ try {
   const chatPage = await chatContext.newPage();
   chatPage.on("pageerror", (e) => pageErrors.push(e.message));
   await chatPage.goto("http://localhost:5173/contact");
-  const launcher = chatPage.getByTestId("support-chat-launcher");
+  const launcher = chatPage.locator('[data-testid="bottom-nav"] [data-nav-id="chat"]');
   await launcher.click({ timeout: 60000 });
   await chatPage.locator("#store-support-chat").waitFor({ timeout: 15000 });
   const chatBounds = await chatPage.locator("#store-support-chat").boundingBox();
@@ -1198,7 +1198,7 @@ try {
     const customerPage = await additionBrowser.newPage();
     customerPage.on("pageerror",error=>pageErrors.push(error.message));
     await customerPage.goto("http://localhost:5173/contact");
-    await customerPage.getByTestId("support-chat-launcher").click();
+    await customerPage.locator('[data-testid="bottom-nav"] [data-nav-id="chat"]').click();
     await customerPage.getByTestId("support-tools-toggle").click();
     await customerPage.getByTestId("support-catalog-toggle").click();
     const catalog = customerPage.getByTestId("support-customer-catalog");
@@ -1226,7 +1226,7 @@ try {
     addId=saved.id;
     request.p_id=addId;
     await customerPage.reload();
-    await customerPage.getByTestId("support-chat-launcher").click();
+    await customerPage.locator('[data-testid="bottom-nav"] [data-nav-id="chat"]').click();
     await card.getByText("Pending approval",{exact:true}).waitFor({timeout:20000});
     checked("customer mobile Add Item submits a real request and its pending card survives reload");
   } finally { await additionBrowser.close(); }
@@ -1492,7 +1492,7 @@ try {
       const threadPage = await v2Browser.newPage();
       threadPage.on("pageerror", (error) => pageErrors.push(error.message));
       await threadPage.goto("http://localhost:5173/contact");
-      await threadPage.getByTestId("support-chat-launcher").click();
+      await threadPage.locator('[data-testid="bottom-nav"] [data-nav-id="chat"]').click();
       const source = threadPage.locator(`[data-support-message-id="${original.id}"]`);
       const draft = threadPage.getByTestId("support-message-input");
       const replyText = prefix + " V2 offline reply";
@@ -1554,7 +1554,7 @@ try {
       let attemptedUpload = false;
       await threadPage.route("**/rest/v1/rpc/queue_support_media", route => { attemptedUpload = true; return route.abort(); });
       await threadPage.reload();
-      await threadPage.getByTestId("support-chat-launcher").click();
+      await threadPage.locator('[data-testid="bottom-nav"] [data-nav-id="chat"]').click();
       await threadPage.getByTestId("support-tools-toggle").click();
       // Exercise the native capture input and preview using a synthetic photo.
       // Desktop Chromium cannot open a physical Android camera in CI.

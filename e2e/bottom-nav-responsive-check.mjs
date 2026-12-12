@@ -13,7 +13,7 @@ const cases = [
   { width: 430, height: 932 },
   { width: 768, height: 1024 },
 ];
-const expectedIds = ["home", "search", "cart", "orders"];
+const expectedIds = ["home", "chat", "cart", "orders"];
 
 const browser = await chromium.launch({ headless: true });
 
@@ -133,37 +133,36 @@ try {
   await routingPage.reload({ waitUntil: "load" });
   await assertActive(routingPage, "orders");
 
-  await routingPage.goto(`${baseURL}/search`, { waitUntil: "load" });
-  await assertActive(routingPage, "search");
-  await routingPage.goBack({ waitUntil: "load" });
-  await assertActive(routingPage, "orders");
-
   await routingPage.goto(`${baseURL}/cart`, { waitUntil: "load" });
   await assertActive(routingPage, "cart");
 
-  await routingPage.locator('[data-testid="bottom-nav"] [data-nav-id="search"]').click();
-  const searchInput = routingPage.getByRole("textbox", { name: "Search products" });
-  await searchInput.waitFor({ state: "visible" });
+  // Chat replaces the bottom Search item; search stays in the mobile top bar.
   assert.equal(
-    await searchInput.evaluate((element) => element === document.activeElement),
-    true,
-    "bottom Search should focus the search input immediately",
+    await routingPage.locator('[data-testid="bottom-nav"] [data-nav-id="search"]').count(),
+    0,
+    "bottom navigation should not repeat the top bar search",
   );
-  await routingPage.getByRole("button", { name: "Close search" }).click();
+  const chatItem = routingPage.locator('[data-testid="bottom-nav"] [data-nav-id="chat"]');
   await routingPage.waitForFunction(
-    () => document.activeElement?.matches('[data-testid="bottom-nav"] [data-nav-id="search"]'),
+    () => !document.querySelector('[data-testid="bottom-nav"] [data-nav-id="chat"]')?.disabled,
+  );
+  assert.equal(
+    await routingPage.getByTestId("support-chat-launcher").isVisible(),
+    false,
+    "the floating chat launcher should be hidden while the bottom navigation is shown",
+  );
+  await chatItem.click();
+  await routingPage.locator("#store-support-chat").waitFor({ state: "visible" });
+  assert.equal(await chatItem.getAttribute("aria-expanded"), "true");
+  await routingPage.keyboard.press("Escape");
+  await routingPage.locator("#store-support-chat").waitFor({ state: "detached" });
+  await routingPage.waitForFunction(
+    () => document.activeElement?.matches('[data-testid="bottom-nav"] [data-nav-id="chat"]'),
     undefined,
     { timeout: 3000 },
   );
 
-  await routingPage.locator('[data-testid="bottom-nav"] [data-nav-id="search"]').click();
-  await searchInput.fill("Samsung");
-  await searchInput.press("Enter");
-  await routingPage.waitForURL(
-    (url) => url.pathname === "/search" && url.searchParams.get("q") === "Samsung",
-  );
-  await routingPage.getByRole("heading", { name: "Results for “Samsung”", exact: true }).waitFor();
-
+  await routingPage.goto(baseURL, { waitUntil: "load" });
   await routingPage.locator('[data-testid="bottom-nav"] [data-nav-id="home"]').click();
   await routingPage.waitForURL(`${baseURL}/`);
   await routingPage.evaluate(() => window.scrollTo(0, 500));

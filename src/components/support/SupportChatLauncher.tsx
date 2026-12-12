@@ -9,7 +9,7 @@ const Thread = lazy(() => loadThread().then((module) => ({ default: module.Suppo
 // Warm the code only on authenticated user intent, not on every storefront visit.
 function warmThread() { void loadThread().catch(() => { /* lazy import handles its own error on open */ }); }
 
-export function SupportChatLauncher() {
+export function SupportChatLauncher({ floating = true }: { floating?: boolean }) {
   const { language } = useLanguage();
   const ar = language === "ar";
   const { user, loading, openAuth } = useCustomerAuth();
@@ -60,11 +60,17 @@ export function SupportChatLauncher() {
     setOpen(false);
     setProduct(null);
     setResumeAfterAuth(false);
-    // The launcher is no longer hidden after React commits the close.
-    requestAnimationFrame(() => launcher.current?.focus({ preventScroll: true }));
+    // Return focus to whichever entry point is visible: the floating launcher
+    // on desktop, or the Chat item in the mobile bottom navigation.
+    requestAnimationFrame(() => {
+      const target = launcher.current?.offsetParent
+        ? launcher.current
+        : document.querySelector<HTMLElement>('[data-testid="bottom-nav"] [data-nav-id="chat"]');
+      target?.focus({ preventScroll: true });
+    });
   };
   return <>
-    <button ref={launcher} type="button" disabled={!ready || loading} aria-busy={!ready || loading} onPointerEnter={() => { if (user) warmThread(); }} onFocus={() => { if (user) warmThread(); }} onPointerDown={() => { if (user) warmThread(); }} onClick={() => setOpen(true)} aria-expanded={open} aria-haspopup="dialog" aria-controls="store-support-chat" aria-label={ar ? "محادثة دعم العملاء" : "Customer support chat"} data-testid="support-chat-launcher" className={"support-launcher fixed end-3 z-40 flex size-12 items-center justify-center gap-2 rounded-full bg-primary text-primary-foreground shadow-lg focus-visible:ring-2 focus-visible:ring-ring sm:size-14 lg:bottom-6 lg:end-6 lg:w-auto lg:px-5 bottom-[calc(5rem+env(safe-area-inset-bottom))]" + (open ? " invisible" : "")}><MessageCircle className="size-6 shrink-0" aria-hidden="true" /><span className="hidden text-sm font-semibold lg:inline">{ar ? "تحدث معنا" : "Chat with us"}</span></button>
+    <button ref={launcher} type="button" disabled={!ready || loading} aria-busy={!ready || loading} onPointerEnter={() => { if (user) warmThread(); }} onFocus={() => { if (user) warmThread(); }} onPointerDown={() => { if (user) warmThread(); }} onClick={() => setOpen(true)} aria-expanded={open} aria-haspopup="dialog" aria-controls="store-support-chat" aria-label={ar ? "محادثة دعم العملاء" : "Customer support chat"} data-testid="support-chat-launcher" className={"support-launcher fixed bottom-6 end-6 z-40 hidden h-14 items-center justify-center gap-2 rounded-full bg-primary px-5 text-primary-foreground shadow-lg focus-visible:ring-2 focus-visible:ring-ring" + (floating ? " lg:flex" : "") + (open ? " invisible" : "")}><MessageCircle className="size-6 shrink-0" aria-hidden="true" /><span className="hidden text-sm font-semibold lg:inline">{ar ? "تحدث معنا" : "Chat with us"}</span></button>
     {open && <dialog ref={dialog} id="store-support-chat" dir={ar ? "rtl" : "ltr"} aria-label={ar ? "دعم Space Call" : "Space Call support"} onCancel={event => { event.preventDefault(); close(); }} className="fixed inset-0 m-0 h-[100dvh] max-h-none w-full max-w-none overflow-hidden border-0 bg-card text-card-foreground shadow-2xl backdrop:bg-black/25 sm:inset-auto sm:bottom-6 sm:end-6 sm:h-[min(700px,88dvh)] sm:w-[440px] sm:rounded-2xl sm:border sm:border-border">
       <div className="flex h-full min-h-0 flex-col">
         <header className="support-pane-header support-launch-header flex min-h-14 shrink-0 items-center gap-2 border-b px-3 pb-1 pt-[max(0.25rem,env(safe-area-inset-top))] text-card-foreground">
