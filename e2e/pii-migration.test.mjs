@@ -543,6 +543,11 @@ test("staff CRM create and support search use ciphertext and blind indexes", asy
   const token = await phoneBlindIndex(keyring, "81-813-805");
   const found = await asStaff(() => rows(`select customer_id from public.support_inbox_v2(0, 'all', $1)`, [token]));
   assert.deepEqual(found.map((row) => row.customer_id), [CUSTOMER_A]);
+  const other = await phoneBlindIndex(keyring, "96170000000");
+  const list = await asStaff(() => rows(`select customer_id from public.support_inbox_v2(0, 'all', $1)`, [`${other},${token}`]));
+  assert.deepEqual(list.map((row) => row.customer_id), [CUSTOMER_A], "any of up to four tokens matches");
+  const tooMany = Array(5).fill(other).join(",");
+  await rejects(asStaff(() => rows(`select customer_id from public.support_inbox_v2(0, 'all', $1)`, [tooMany])), /Invalid inbox filter/);
   const none = await asStaff(() => rows(`select customer_id from public.support_inbox_v2(0, 'all', '81813805')`));
   assert.equal(none.length, 0, "plaintext phone substring search is no longer possible");
   const byName = await asStaff(() => rows(`select customer_id from public.support_inbox_v2(0, 'all', 'rami')`));

@@ -12,10 +12,18 @@
 // were read, so concurrent edits are skipped rather than overwritten, and the
 // runner can be interrupted and re-run at any time. Results contain counts only.
 
-import { decryptPii, envelopeKeyId, encryptPii, phoneBlindIndex, rewrapPii, type PiiKeyring } from "./piiCrypto.ts";
+import {
+  decryptPii,
+  envelopeKeyId,
+  encryptPii,
+  phoneBlindIndex,
+  rewrapPii,
+  type PiiKeyring,
+} from "./piiCrypto.ts";
 import { canonicalPlaintext, PII_GROUPS, PII_TABLES, type PiiTable } from "./piiRecords.ts";
 
-export type MaintenanceOperation = "backfill" | "verify" | "verify_all" | "rewrap" | "restore_plaintext";
+export type MaintenanceOperation =
+  "backfill" | "verify" | "verify_all" | "rewrap" | "restore_plaintext";
 
 export type RpcCaller = (name: string, args: Record<string, unknown>) => Promise<unknown>;
 
@@ -77,7 +85,10 @@ async function planRow(
         if (plaintext !== null) return { mismatch: true };
         continue;
       }
-      const decrypted = canonicalPlaintext(group.field, await decryptPii(keyring, group.field, envelope));
+      const decrypted = canonicalPlaintext(
+        group.field,
+        await decryptPii(keyring, group.field, envelope),
+      );
       if (decrypted === null) return { mismatch: true };
       if (plaintext !== null && decrypted !== plaintext) return { mismatch: true };
       if (group.bidx) {

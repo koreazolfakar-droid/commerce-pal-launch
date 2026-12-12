@@ -35,9 +35,16 @@ test("customers CRM contains no mock business data", () => {
 
 test("customers CRM reads and writes real Supabase customer data", () => {
   assert.match(data, /from\("store_customers"\)/);
-  assert.match(data, /rpc\(\s*"create_store_customer"/);
-  assert.match(data, /rpc\(\s*"update_store_customer_profile"/);
+  // Phone and default address are encrypted: writes go through the customer-pii
+  // gateway (which calls the staff-checked *_encrypted RPCs) and reads decrypt per page.
+  assert.match(data, /callPiiGateway<\{ id\?: string \| null \}>\("crm\.create"/);
+  assert.match(data, /callPiiGateway\("crm\.update"/);
+  assert.match(data, /decryptCustomerPii\(rows\.map\(\(row\) => row\.id\)\)/);
   assert.match(data, /rpc\(\s*"get_store_customer_orders_page"/);
+  assert.match(data, /blindIndexFilter\("phone_bidx", phoneTokens\)/);
+  assert.doesNotMatch(data, /phone\.ilike/);
+  assert.doesNotMatch(data, /select\("\*"/);
+  assert.doesNotMatch(data, /CUSTOMER_COLUMNS =[^;]*\b(phone|default_address)\b/);
 });
 
 test("staff-managed customer profiles survive future order sync", () => {

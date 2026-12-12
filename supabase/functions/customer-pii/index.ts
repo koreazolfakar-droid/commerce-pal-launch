@@ -41,13 +41,21 @@ function createDb(): PiiDb | null {
   const service = createClient(url, secret, clientOptions);
   // Caller-scoped clients run as the `authenticated` role, so RLS applies.
   const asUser = (token: string) =>
-    createClient(url, anon, { ...clientOptions, global: { headers: { Authorization: `Bearer ${token}` } } });
+    createClient(url, anon, {
+      ...clientOptions,
+      global: { headers: { Authorization: `Bearer ${token}` } },
+    });
   const client = (token?: string): SupabaseClient => (token ? asUser(token) : service);
 
+  // The supabase-js builder types differ per table; this adapter only uses .eq/.in.
   // deno-lint-ignore no-explicit-any
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const applyFilters = (query: any, filters: Filter[]) => {
     for (const filter of filters) {
-      query = filter.op === "in" ? query.in(filter.column, filter.value as unknown[]) : query.eq(filter.column, filter.value);
+      query =
+        filter.op === "in"
+          ? query.in(filter.column, filter.value as unknown[])
+          : query.eq(filter.column, filter.value);
     }
     return query;
   };
@@ -69,13 +77,17 @@ function createDb(): PiiDb | null {
     },
     async select(table, columns, filters, options = {}) {
       let query = applyFilters(client(options.userToken).from(table).select(columns), filters);
-      for (const order of options.order ?? []) query = query.order(order.column, { ascending: order.ascending });
+      for (const order of options.order ?? [])
+        query = query.order(order.column, { ascending: order.ascending });
       if (options.limit) query = query.limit(options.limit);
       const { data, error } = await query;
       return { data: (data ?? null) as Row[] | null, error };
     },
     async update(table, values, filters, returning) {
-      const { data, error } = await applyFilters(service.from(table).update(values), filters).select(returning);
+      const { data, error } = await applyFilters(
+        service.from(table).update(values),
+        filters,
+      ).select(returning);
       return { data: (data ?? null) as Row[] | null, error };
     },
     async insert(table, values, returning) {

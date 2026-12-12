@@ -188,7 +188,11 @@ before(async () => {
     expected_delivery_fee: 0,
     delivery_location: { latitude: 33.89, longitude: 35.5, accuracy: 10 },
   });
-  assert.equal(JSON.stringify(payload).includes("813"), false, "no plaintext digits leave create-order");
+  // Ciphertext is random base64url, so look for the whole number rather than a short digit run.
+  const serialized = JSON.stringify(payload).replace(/\s/g, "");
+  for (const plaintext of ["81813805", "+961", A_ADDRESS, "33.89", "35.5"]) {
+    assert.equal(serialized.includes(plaintext), false, "no plaintext PII leaves create-order");
+  }
   const created = await pgliteDb.rpc("create_store_order_for_customer_internal", { payload, p_customer_user_id: A });
   assert.equal(created.error, null);
   orderId = created.data.order_id;
@@ -308,6 +312,12 @@ test("staff search tokens, CRM writes and support profiles", async () => {
   const token = await call("search.token", { phone: "961-81-813-805" }, staff);
   const [order] = (await db.query(`select customer_phone_bidx from public.store_orders where id = $1`, [orderId])).rows;
   assert.equal(token.body.token, order.customer_phone_bidx);
+  assert.ok(token.body.tokens.includes(order.customer_phone_bidx));
+  // Local and international spellings of the same number resolve to the stored token.
+  const local = await call("search.token", { phone: "81 813 805" }, staff);
+  assert.ok(local.body.tokens.includes(order.customer_phone_bidx));
+  assert.equal(local.body.tokens.length, 3, "as typed, with trunk 0, with country code");
+  assert.deepEqual((await call("search.token", { phone: "12" }, staff)).body.tokens, []);
 
   const created = await call("crm.create", { name: "Walk In", phone: "+961 70 123 456", default_address: "Verdun", tags: ["vip"] }, staff);
   assert.equal(created.status, 200, JSON.stringify(created.body));

@@ -299,7 +299,8 @@ test("workspace search is bounded, role-checked and preserves partial results", 
           calls.push({ table, fields });
           return chain;
         },
-        or() {
+        or(filter) {
+          calls.push({ table, filter });
           return chain;
         },
         order() {
@@ -335,21 +336,33 @@ test("workspace search is bounded, role-checked and preserves partial results", 
     "supabase",
     "getDashboardRole",
     "searchDashboardProducts",
+    "phoneSearchTokens",
+    "blindIndexFilter",
     js,
   )(
     exports,
     supabase,
     async () => role,
     async (query, limit) => {
-      assert.equal(query, "Test");
+      assert.ok(query === "Test" || query === "+961 71 000 000");
       assert.equal(limit, 5);
       return [{ id: "phone", name: "Test phone", sku: "SKU" }];
     },
+    async (term) => (/\d{6}/.test(term.replace(/\D/g, "")) ? ["pb1.token"] : []),
+    (column, tokens) => (tokens.length ? `${column}.in.(${tokens.join(",")})` : ""),
   );
   const result = await exports.searchDashboardWorkspace(" Test ");
   assert.equal(result.items.length, 2);
   assert.deepEqual(result.failed, ["Customers"]);
-  assert.ok(calls.every((call) => !call.fields.includes("*")));
+  assert.ok(calls.every((call) => !call.fields || !call.fields.includes("*")));
+  // Encrypted phones are never substring-searched; only keyed blind-index tokens match.
+  assert.ok(calls.every((call) => !call.filter || !/phone\.ilike/.test(call.filter)));
+  calls.length = 0;
+  await exports.searchDashboardWorkspace("+961 71 000 000");
+  const filters = calls.filter((call) => call.filter).map((call) => call.filter);
+  assert.ok(filters.some((filter) => filter.includes("customer_phone_bidx.in.(pb1.token)")));
+  assert.ok(filters.some((filter) => filter.includes("phone_bidx.in.(pb1.token)")));
+  assert.ok(filters.every((filter) => !filter.includes("71 000 000") || filter.includes("ilike")));
   calls.length = 0;
   role = null;
   await assert.rejects(

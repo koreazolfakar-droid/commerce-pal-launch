@@ -4,6 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { looseSupabase } from "@/integrations/supabase/looseClient";
 import type { Tables } from "@/integrations/supabase/types";
 import { getDashboardRole } from "@/dashboard/data/catalog";
+import { blindIndexFilter, decryptOrderPii, phoneSearchTokens } from "@/lib/piiGateway";
 
 type OrderRow = Tables<"store_orders"> & {
   public_order_number: string;
@@ -12,6 +13,13 @@ type OrderRow = Tables<"store_orders"> & {
   completed_at: string | null;
 };
 type OrderItemRow = Tables<"store_order_items">;
+
+// customer_phone, delivery_address and delivery_location are encrypted at rest
+// and are never selected directly: staff read them through the customer-pii
+// gateway, which checks the dashboard role and audits every decryption.
+const ORDER_DETAIL_COLUMNS =
+  "id,order_number,public_order_number,status,payment_status,payment_method,customer_name,customer_email,city,notes,customer_reference,currency,subtotal,shipping_total,discount_total,total,source,delivery_type,version,completed_at,created_at,updated_at";
+type OrderDetailRow = Omit<OrderRow, "customer_phone" | "delivery_address" | "delivery_location">;
 type ProductImageRow = Tables<"store_product_images">;
 
 export type DashboardOrderStatus =
@@ -220,25 +228,38 @@ export async function listDashboardOrders(input?: {
   let query = supabase
     .from("store_orders")
     .select(
-      "id,order_number,public_order_number,status,payment_status,payment_method,customer_name,customer_phone,customer_email,total,currency,created_at",
+      "id,order_number,public_order_number,status,payment_status,payment_method,customer_name,customer_email,total,currency,created_at",
       { count: "exact" },
     );
+  const phoneTokens = search ? await phoneSearchTokens(search) : [];
+  const phoneClause = blindIndexFilter("customer_phone_bidx", phoneTokens);
 
   if (status !== "all") query = query.eq("status", status);
   if (paymentStatus !== "all") query = query.eq("payment_status", paymentStatus);
 
   if (search) {
     if (/^\d+$/.test(search)) {
-      query = query.eq("order_number", Number(search));
+      // A bare number is an order number, or an exact phone number match.
+      const orderNumber = Number(search);
+      const clauses = Number.isSafeInteger(orderNumber) ? [`order_number.eq.${orderNumber}`] : [];
+      if (phoneClause) clauses.push(phoneClause);
+      query = clauses.length
+        ? query.or(clauses.join(","))
+        : query.eq("id", "00000000-0000-0000-0000-000000000000");
     } else if (/^\d{5}-\d{5}$/.test(search)) {
       query = query.eq("public_order_number", search);
     } else {
       const safe = search.replace(/[%_,()]/g, " ").trim();
-      if (safe) {
-        query = query.or(
-          `public_order_number.ilike.%${safe}%,customer_name.ilike.%${safe}%,customer_phone.ilike.%${safe}%,customer_email.ilike.%${safe}%`,
-        );
-      }
+      const clauses = safe
+        ? [
+            `public_order_number.ilike.%${safe}%`,
+            `customer_name.ilike.%${safe}%`,
+            `customer_email.ilike.%${safe}%`,
+          ]
+        : [];
+      // Phones are matched exactly through the keyed blind index, never by substring.
+      if (phoneClause) clauses.push(phoneClause);
+      if (clauses.length) query = query.or(clauses.join(","));
     }
   }
 
@@ -266,7 +287,6 @@ export async function listDashboardOrders(input?: {
     | "payment_status"
     | "payment_method"
     | "customer_name"
-    | "customer_phone"
     | "customer_email"
     | "total"
     | "currency"
@@ -274,6 +294,7 @@ export async function listDashboardOrders(input?: {
   >[];
 
   const orderIds = rows.map((row) => row.id);
+  const pii = await decryptOrderPii(orderIds);
   let items: Pick<OrderItemRow, "order_id" | "title" | "quantity">[] = [];
   if (orderIds.length) {
     const itemResult = await supabase
@@ -309,7 +330,7 @@ export async function listDashboardOrders(input?: {
         orderNumber: row.order_number,
         publicOrderNumber: row.public_order_number,
         customerName: row.customer_name,
-        customerPhone: row.customer_phone,
+        customerPhone: pii.get(row.id)?.customer_phone ?? "",
         customerEmail: row.customer_email,
         itemSummary: preview + (orderItems.length > 2 ? ` +${orderItems.length - 2} more` : ""),
         itemCount,
@@ -328,17 +349,27 @@ export async function listDashboardOrders(input?: {
 // name, phone or email: those fields are not proof of order ownership.
 export type SupportAccountOrderFilter = "all" | "active" | "delivered" | "cancelled";
 
-export async function listSupportAccountOrders(customerId: string, page = 0, filter: SupportAccountOrderFilter = "all") {
+export async function listSupportAccountOrders(
+  customerId: string,
+  page = 0,
+  filter: SupportAccountOrderFilter = "all",
+) {
   await requireDashboardStaff();
   const size = 10;
   const start = Math.max(0, Math.trunc(page)) * size;
-  let query = supabase.from("store_orders")
-    .select("id,public_order_number,status,payment_status,total,currency,created_at,updated_at,completed_at", { count: "exact" })
+  let query = supabase
+    .from("store_orders")
+    .select(
+      "id,public_order_number,status,payment_status,total,currency,created_at,updated_at,completed_at",
+      { count: "exact" },
+    )
     .eq("customer_user_id", customerId);
-  if (filter === "active") query = query.in("status", ["new", "confirmed", "processing", "ready", "out_for_delivery"]);
+  if (filter === "active")
+    query = query.in("status", ["new", "confirmed", "processing", "ready", "out_for_delivery"]);
   if (filter === "delivered") query = query.in("status", ["delivered", "done"]);
   if (filter === "cancelled") query = query.eq("status", "cancelled");
-  const result = await query.order("created_at", { ascending: false })
+  const result = await query
+    .order("created_at", { ascending: false })
     .order("id", { ascending: false })
     .range(start, start + size - 1);
   throwIfError(result.error, "Loading account orders failed");
@@ -353,7 +384,7 @@ export async function getDashboardOrder(id: string): Promise<DashboardOrderDetai
   await requireDashboardStaff();
 
   const [orderResult, itemResult, serialResult] = await Promise.all([
-    supabase.from("store_orders").select("*").eq("id", id).maybeSingle(),
+    supabase.from("store_orders").select(ORDER_DETAIL_COLUMNS).eq("id", id).maybeSingle(),
     supabase
       .from("store_order_items")
       .select("*")
@@ -367,7 +398,8 @@ export async function getDashboardOrder(id: string): Promise<DashboardOrderDetai
   throwIfError(serialResult.error, "Loading device assignments failed");
   if (!orderResult.data) return null;
 
-  const order = orderResult.data as OrderRow;
+  const order = orderResult.data as unknown as OrderDetailRow;
+  const pii = (await decryptOrderPii([order.id])).get(order.id);
   const items = (itemResult.data ?? []) as OrderItemRow[];
   const serialsByLine = new Map<string, DashboardOrderSerial[]>();
   for (const serial of (serialResult.data ?? []) as DashboardOrderSerial[]) {
@@ -401,9 +433,9 @@ export async function getDashboardOrder(id: string): Promise<DashboardOrderDetai
     paymentStatus: paymentFromRow(order.payment_status),
     paymentMethod: order.payment_method,
     customerName: order.customer_name,
-    customerPhone: order.customer_phone,
+    customerPhone: pii?.customer_phone ?? "",
     customerEmail: order.customer_email,
-    deliveryAddress: order.delivery_address,
+    deliveryAddress: pii?.delivery_address ?? null,
     city: order.city,
     notes: order.notes,
     customerReference: order.customer_reference,
@@ -417,7 +449,7 @@ export async function getDashboardOrder(id: string): Promise<DashboardOrderDetai
       order.delivery_type === "paid" || order.delivery_type === "free"
         ? order.delivery_type
         : "pending",
-    deliveryLocation: order.delivery_location,
+    deliveryLocation: pii?.delivery_location ?? null,
     version: order.version,
     completedAt: order.completed_at,
     createdAt: order.created_at,
@@ -433,7 +465,7 @@ export async function getDashboardOrder(id: string): Promise<DashboardOrderDetai
       quantity: item.quantity,
       lineTotal: Number(item.line_total) || 0,
       options: item.options,
-      warranty: item.warranty_snapshot ? item.warranty_snapshot as WarrantyPolicy : undefined,
+      warranty: item.warranty_snapshot ? (item.warranty_snapshot as WarrantyPolicy) : undefined,
       warrantySaleDate: item.warranty_sale_date,
       warrantyExpiry: item.warranty_expires_on,
       warrantyActivation: item.warranty_activation_date,
@@ -443,19 +475,39 @@ export async function getDashboardOrder(id: string): Promise<DashboardOrderDetai
   };
 }
 
-export async function processDashboardOrderSerial(orderId: string, assignmentId: string, identifier: string, returned: boolean) {
+export async function processDashboardOrderSerial(
+  orderId: string,
+  assignmentId: string,
+  identifier: string,
+  returned: boolean,
+) {
   await requireDashboardStaff();
-  const { error } = await looseSupabase.rpc("process_dashboard_order_serial", rpcArgs({
-    p_order_id: orderId, p_assignment_id: assignmentId, p_identifier: identifier, p_return: returned,
-  }));
+  const { error } = await looseSupabase.rpc(
+    "process_dashboard_order_serial",
+    rpcArgs({
+      p_order_id: orderId,
+      p_assignment_id: assignmentId,
+      p_identifier: identifier,
+      p_return: returned,
+    }),
+  );
   throwIfError(error, "Saving device assignment failed");
 }
 
-export async function activateDashboardOrderWarranty(orderId: string, lineId: string, date: string) {
+export async function activateDashboardOrderWarranty(
+  orderId: string,
+  lineId: string,
+  date: string,
+) {
   await requireDashboardStaff();
-  const { error } = await looseSupabase.rpc("activate_store_order_warranty", rpcArgs({
-    p_order_id: orderId, p_line_id: lineId, p_date: date,
-  }));
+  const { error } = await looseSupabase.rpc(
+    "activate_store_order_warranty",
+    rpcArgs({
+      p_order_id: orderId,
+      p_line_id: lineId,
+      p_date: date,
+    }),
+  );
   throwIfError(error, "Activating warranty failed");
 }
 

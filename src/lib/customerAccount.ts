@@ -2,16 +2,12 @@ import type { User } from "@supabase/supabase-js";
 
 import { supabase } from "@/integrations/supabase/client";
 import { looseSupabase } from "@/integrations/supabase/looseClient";
+import { callPiiGateway } from "@/lib/piiGateway";
 
 const MEDIA_BUCKET = "customer-address-media";
 
 export type CustomerAddressType =
-  | "apartment"
-  | "house_villa"
-  | "compound"
-  | "office"
-  | "hotel"
-  | "other";
+  "apartment" | "house_villa" | "compound" | "office" | "hotel" | "other";
 
 export type CustomerProfile = {
   userId: string;
@@ -161,9 +157,7 @@ function toAddress(row: Record<string, unknown>): CustomerAddress {
     isDefault: row.is_default === true,
     isDraft: row.is_draft !== false,
     draftStep:
-      typeof row.draft_step === "number" && Number.isFinite(row.draft_step)
-        ? row.draft_step
-        : 1,
+      typeof row.draft_step === "number" && Number.isFinite(row.draft_step) ? row.draft_step : 1,
     createdAt: text(row.created_at),
     updatedAt: text(row.updated_at),
   };
@@ -256,15 +250,6 @@ function toOrderItem(row: Record<string, unknown>): CustomerOrderItem {
   };
 }
 
-function metadataName(user: User) {
-  const metadata = user.user_metadata as Record<string, unknown> | undefined;
-  const candidate =
-    (typeof metadata?.["full_name"] === "string" && metadata["full_name"]) ||
-    (typeof metadata?.["name"] === "string" && metadata["name"]) ||
-    "";
-  return candidate.trim();
-}
-
 function mapAddressPatch(patch: AddressPatch): Record<string, unknown> {
   const payload: Record<string, unknown> = {};
   if ("nickname" in patch) payload.nickname = patch.nickname || null;
@@ -293,45 +278,34 @@ function throwError(error: { message?: string } | null, fallback: string) {
   if (error) throw new Error(error.message || fallback);
 }
 
+// Columns that are safe to read directly: no phone, address details or location.
+// Everything sensitive is read through the customer-pii gateway, which decrypts
+// only the caller's own rows.
+const ADDRESS_NON_PII_COLUMNS =
+  "id,user_id,nickname,address_type,photo_paths,voice_note_path,editing_address_id,is_default,is_draft,draft_step,created_at,updated_at";
+
+type GatewayProfile = { profile?: Record<string, unknown> | null };
+type GatewayAddress = { address?: Record<string, unknown> | null };
+type GatewayAddresses = { addresses?: Record<string, unknown>[] };
+
+function requireAddress(data: GatewayAddress, fallback: string) {
+  if (!data.address || typeof data.address !== "object") throw new Error(fallback);
+  return toAddress(data.address);
+}
+
+async function loadAddressById(addressId: string, fallback: string) {
+  return requireAddress(
+    await callPiiGateway<GatewayAddress>("addresses.get", { id: addressId }),
+    fallback,
+  );
+}
+
 export async function ensureCustomerProfile(user: User): Promise<CustomerProfile> {
-  const { data: current, error: readError } = await looseSupabase
-    .from("store_customer_profiles")
-    .select("*")
-    .eq("user_id", user.id)
-    .maybeSingle();
-  throwError(readError, "Loading customer profile failed");
-
-  if (current && typeof current === "object") {
-    const row = current as Record<string, unknown>;
-    const patch: Record<string, unknown> = {};
-    if (!text(row.full_name) && metadataName(user)) patch.full_name = metadataName(user);
-    if (!text(row.phone) && user.phone) patch.phone = user.phone;
-    if (!text(row.email) && user.email) patch.email = user.email;
-    if (Object.keys(patch).length > 0) {
-      const { data: updated, error } = await looseSupabase
-        .from("store_customer_profiles")
-        .update(patch)
-        .eq("user_id", user.id)
-        .select("*")
-        .single();
-      throwError(error, "Updating customer profile failed");
-      return toProfile(updated as Record<string, unknown>, user.id);
-    }
-    return toProfile(row, user.id);
-  }
-
-  const { data, error } = await looseSupabase
-    .from("store_customer_profiles")
-    .insert({
-      user_id: user.id,
-      full_name: metadataName(user) || null,
-      phone: user.phone || null,
-      email: user.email || null,
-    })
-    .select("*")
-    .single();
-  throwError(error, "Creating customer profile failed");
-  return toProfile(data as Record<string, unknown>, user.id);
+  // The gateway creates the profile (encrypting the auth phone) or fills in
+  // missing name/email/phone from the auth user, then returns it decrypted.
+  const data = await callPiiGateway<GatewayProfile>("profile.ensure");
+  if (!data.profile) throw new Error("Loading customer profile failed");
+  return toProfile(data.profile, user.id);
 }
 
 export async function updateCustomerProfile(
@@ -343,14 +317,9 @@ export async function updateCustomerProfile(
   if ("phone" in patch) payload.phone = patch.phone?.trim() || null;
   if ("email" in patch) payload.email = patch.email?.trim() || null;
 
-  const { data, error } = await looseSupabase
-    .from("store_customer_profiles")
-    .update(payload)
-    .eq("user_id", userId)
-    .select("*")
-    .single();
-  throwError(error, "Saving customer profile failed");
-  return toProfile(data as Record<string, unknown>, userId);
+  const data = await callPiiGateway<GatewayProfile>("profile.update", payload);
+  if (!data.profile) throw new Error("Saving customer profile failed");
+  return toProfile(data.profile, userId);
 }
 
 type CustomerOrdersEdgeResponse = {
@@ -360,7 +329,10 @@ type CustomerOrdersEdgeResponse = {
   error?: string;
 };
 
-export async function loadMyOrders(limit = 30, summaryOnly = false): Promise<CustomerOrderSummary[]> {
+export async function loadMyOrders(
+  limit = 30,
+  summaryOnly = false,
+): Promise<CustomerOrderSummary[]> {
   const { data, error } = await supabase.functions.invoke<CustomerOrdersEdgeResponse>(
     "customer-orders",
     {
@@ -391,32 +363,15 @@ export async function loadMyOrderItems(orderId: string): Promise<CustomerOrderIt
   return Array.isArray(data.items) ? data.items.map((row) => toOrderItem(row)) : [];
 }
 
-export async function loadCustomerAddresses(userId: string): Promise<CustomerAddress[]> {
-  const { data, error } = await looseSupabase
-    .from("store_customer_addresses")
-    .select("*")
-    .eq("user_id", userId)
-    .eq("is_draft", false)
-    .order("is_default", { ascending: false })
-    .order("updated_at", { ascending: false });
-  throwError(error, "Loading saved addresses failed");
-
-  return Array.isArray(data)
-    ? data.map((row) => toAddress(row as Record<string, unknown>))
-    : [];
+export async function loadCustomerAddresses(_userId: string): Promise<CustomerAddress[]> {
+  // RLS (via the caller's session inside the gateway) limits this to the caller's addresses.
+  const data = await callPiiGateway<GatewayAddresses>("addresses.list");
+  return Array.isArray(data.addresses) ? data.addresses.map((row) => toAddress(row)) : [];
 }
 
-async function loadAddressDraft(userId: string): Promise<CustomerAddress | null> {
-  const { data, error } = await looseSupabase
-    .from("store_customer_addresses")
-    .select("*")
-    .eq("user_id", userId)
-    .eq("is_draft", true)
-    .maybeSingle();
-  throwError(error, "Loading address draft failed");
-  return data && typeof data === "object"
-    ? toAddress(data as Record<string, unknown>)
-    : null;
+async function loadAddressDraft(_userId: string): Promise<CustomerAddress | null> {
+  const data = await callPiiGateway<GatewayAddress>("addresses.draft");
+  return data.address && typeof data.address === "object" ? toAddress(data.address) : null;
 }
 
 async function discardAddressDraft(userId: string, draft: CustomerAddress) {
@@ -443,13 +398,14 @@ export async function getOrCreateAddressDraft(userId: string): Promise<CustomerA
   if (existing && !existing.editingAddressId) return existing;
   if (existing) await discardAddressDraft(userId, existing);
 
+  // A new draft holds no PII yet, so it is created directly under RLS.
   const { data, error } = await looseSupabase
     .from("store_customer_addresses")
     .insert({ user_id: userId, is_draft: true, draft_step: 1 })
-    .select("*")
+    .select(ADDRESS_NON_PII_COLUMNS)
     .single();
   throwError(error, "Creating address draft failed");
-  return toAddress(data as Record<string, unknown>);
+  return toAddress(data as unknown as Record<string, unknown>);
 }
 
 export async function startAddressEdit(
@@ -460,36 +416,32 @@ export async function startAddressEdit(
   if (existing?.editingAddressId === addressId) return existing;
   if (existing) await discardAddressDraft(userId, existing);
 
+  // The RPC copies the saved address's ciphertext into a new draft; the
+  // decrypted draft is then read back through the gateway.
   const { data, error } = await looseSupabase.rpc("start_customer_address_edit", {
     p_address_id: addressId,
   });
   throwError(error, "Starting address edit failed");
-  return toAddress(data as Record<string, unknown>);
+  const draftId = (data as { id?: unknown } | null)?.id;
+  if (typeof draftId !== "string") throw new Error("Starting address edit failed");
+  return loadAddressById(draftId, "Starting address edit failed");
 }
 
 export async function saveAddressDraft(
-  userId: string,
+  _userId: string,
   addressId: string,
   patch: AddressPatch,
 ): Promise<CustomerAddress> {
-  const { data, error } = await looseSupabase
-    .from("store_customer_addresses")
-    .update(mapAddressPatch(patch))
-    .eq("id", addressId)
-    .eq("user_id", userId)
-    .eq("is_draft", true)
-    .select("*")
-    .single();
-  throwError(error, "Saving address draft failed");
-  return toAddress(data as Record<string, unknown>);
+  const data = await callPiiGateway<GatewayAddress>("address.save_draft", {
+    id: addressId,
+    patch: mapAddressPatch(patch),
+  });
+  return requireAddress(data, "Saving address draft failed");
 }
 
 export async function finalizeAddress(addressId: string): Promise<CustomerAddress> {
-  const { data, error } = await looseSupabase.rpc("finalize_customer_address", {
-    p_address_id: addressId,
-  });
-  throwError(error, "Finalizing address failed");
-  return toAddress(data as Record<string, unknown>);
+  const data = await callPiiGateway<GatewayAddress>("address.finalize", { id: addressId });
+  return requireAddress(data, "Finalizing address failed");
 }
 
 export async function setDefaultAddress(addressId: string): Promise<CustomerAddress> {
@@ -497,7 +449,11 @@ export async function setDefaultAddress(addressId: string): Promise<CustomerAddr
     p_address_id: addressId,
   });
   throwError(error, "Updating default address failed");
-  return toAddress(data as Record<string, unknown>);
+  const savedId = (data as { id?: unknown } | null)?.id;
+  return loadAddressById(
+    typeof savedId === "string" ? savedId : addressId,
+    "Updating default address failed",
+  );
 }
 
 export async function deleteAddress(userId: string, address: CustomerAddress) {
@@ -514,7 +470,11 @@ export async function deleteAddress(userId: string, address: CustomerAddress) {
 }
 
 function extensionFromFile(file: File) {
-  const nameExtension = file.name.split(".").pop()?.toLowerCase().replace(/[^a-z0-9]/g, "");
+  const nameExtension = file.name
+    .split(".")
+    .pop()
+    ?.toLowerCase()
+    .replace(/[^a-z0-9]/g, "");
   if (nameExtension && nameExtension.length <= 8) return nameExtension;
   if (file.type === "image/jpeg") return "jpg";
   if (file.type === "image/png") return "png";

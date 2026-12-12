@@ -154,7 +154,8 @@ function additionalData(keyId: string, field: PiiField) {
 }
 
 function assertField(field: string): asserts field is PiiField {
-  if (!(PII_FIELDS as readonly string[]).includes(field)) throw new PiiCryptoError("pii_field_invalid");
+  if (!(PII_FIELDS as readonly string[]).includes(field))
+    throw new PiiCryptoError("pii_field_invalid");
 }
 
 export async function encryptPii(
@@ -167,7 +168,8 @@ export async function encryptPii(
   if (typeof plaintext !== "string" || plaintext.length === 0) {
     throw new PiiCryptoError("pii_plaintext_invalid");
   }
-  if (plaintext.length > MAX_PLAINTEXT_CHARS[field]) throw new PiiCryptoError("pii_plaintext_too_long");
+  if (plaintext.length > MAX_PLAINTEXT_CHARS[field])
+    throw new PiiCryptoError("pii_plaintext_too_long");
   const key = keyring.encryptionKeys.get(keyId);
   if (!key) throw new PiiCryptoError("pii_key_unknown");
   const iv = crypto.getRandomValues(new Uint8Array(12));
@@ -266,7 +268,10 @@ export function serializeLocation(location: DeliveryLocation): string {
     longitude > 180 ||
     (accuracy !== undefined &&
       accuracy !== null &&
-      (typeof accuracy !== "number" || !Number.isFinite(accuracy) || accuracy < 0 || accuracy > 100_000))
+      (typeof accuracy !== "number" ||
+        !Number.isFinite(accuracy) ||
+        accuracy < 0 ||
+        accuracy > 100_000))
   ) {
     throw new PiiCryptoError("pii_location_invalid");
   }

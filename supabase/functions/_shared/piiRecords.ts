@@ -121,17 +121,24 @@ async function maybeEncrypt(keyring: PiiKeyring, field: PiiField, value: string 
 export type EncryptedPhone = { enc: string; bidx: string | null };
 
 export async function encryptPhone(keyring: PiiKeyring, phone: string): Promise<EncryptedPhone> {
-  return { enc: await encryptPii(keyring, "phone", phone), bidx: await phoneBlindIndex(keyring, phone) };
+  return {
+    enc: await encryptPii(keyring, "phone", phone),
+    bidx: await phoneBlindIndex(keyring, phone),
+  };
 }
 
 export async function decryptOrderRow(keyring: PiiKeyring, row: Row) {
   const location = await maybeDecrypt(keyring, "location", row.delivery_location_enc);
   return {
     customer_phone:
-      (await maybeDecrypt(keyring, "phone", row.customer_phone_enc)) ?? text(row.customer_phone) ?? "",
+      (await maybeDecrypt(keyring, "phone", row.customer_phone_enc)) ??
+      text(row.customer_phone) ??
+      "",
     delivery_address:
-      (await maybeDecrypt(keyring, "address", row.delivery_address_enc)) ?? text(row.delivery_address),
-    delivery_location: location !== null ? parseLocation(location) : legacyLocation(row.delivery_location),
+      (await maybeDecrypt(keyring, "address", row.delivery_address_enc)) ??
+      text(row.delivery_address),
+    delivery_location:
+      location !== null ? parseLocation(location) : legacyLocation(row.delivery_location),
   };
 }
 
@@ -139,14 +146,17 @@ export async function decryptCustomerRow(keyring: PiiKeyring, row: Row) {
   return {
     phone: (await maybeDecrypt(keyring, "phone", row.phone_enc)) ?? text(row.phone) ?? "",
     default_address:
-      (await maybeDecrypt(keyring, "address", row.default_address_enc)) ?? text(row.default_address),
+      (await maybeDecrypt(keyring, "address", row.default_address_enc)) ??
+      text(row.default_address),
   };
 }
 
 export async function decryptSaleRow(keyring: PiiKeyring, row: Row) {
   return {
     customer_phone:
-      (await maybeDecrypt(keyring, "phone", row.customer_phone_enc)) ?? text(row.customer_phone) ?? "",
+      (await maybeDecrypt(keyring, "phone", row.customer_phone_enc)) ??
+      text(row.customer_phone) ??
+      "",
   };
 }
 
@@ -156,7 +166,8 @@ export async function decryptProfileRow(keyring: PiiKeyring, row: Row) {
 
 export async function decryptAddressRow(keyring: PiiKeyring, row: Row) {
   const detailsText = await maybeDecrypt(keyring, "address_details", row.address_details_enc);
-  const details = detailsText !== null ? parseAddressDetails(detailsText) : legacyAddressDetails(row);
+  const details =
+    detailsText !== null ? parseAddressDetails(detailsText) : legacyAddressDetails(row);
   const locationText = await maybeDecrypt(keyring, "location", row.location_enc);
   const location =
     locationText !== null
@@ -179,9 +190,15 @@ export async function encryptAddressFields(
   },
 ) {
   return {
-    address_details_enc: await maybeEncrypt(keyring, "address_details", serializeAddressDetails(fields.details)),
+    address_details_enc: await maybeEncrypt(
+      keyring,
+      "address_details",
+      serializeAddressDetails(fields.details),
+    ),
     phone_enc: await maybeEncrypt(keyring, "phone", text(fields.phone)),
-    location_enc: fields.location ? await encryptPii(keyring, "location", serializeLocation(fields.location)) : null,
+    location_enc: fields.location
+      ? await encryptPii(keyring, "location", serializeLocation(fields.location))
+      : null,
   };
 }
 
@@ -208,12 +225,16 @@ export async function encryptOrderPayload(keyring: PiiKeyring, payload: Record<s
       phone_fp: await piiFingerprint(keyring, "order-phone", phone.replace(/\D/g, "")),
       address_fp: await piiFingerprint(keyring, "order-address", address),
     },
-    ...(locationText ? { delivery_location: { fp: await piiFingerprint(keyring, "order-location", locationText) } } : {}),
+    ...(locationText
+      ? { delivery_location: { fp: await piiFingerprint(keyring, "order-location", locationText) } }
+      : {}),
     pii: {
       phone_enc: encryptedPhone.enc,
       phone_bidx: encryptedPhone.bidx,
       address_enc: await encryptPii(keyring, "address", address),
-      ...(locationText ? { location_enc: await encryptPii(keyring, "location", locationText) } : {}),
+      ...(locationText
+        ? { location_enc: await encryptPii(keyring, "location", locationText) }
+        : {}),
     },
   };
 }

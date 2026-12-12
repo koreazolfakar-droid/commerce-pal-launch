@@ -1,9 +1,77 @@
 # Customer PII encryption: architecture and migration plan
 
-Status: **proposal, awaiting review**. Nothing in this document has been applied to
-production. The only production change so far is the 2026-12-12 lockdown migration
-(`20261212100000_security_audit_lockdown.sql`), which was already applied and verified.
+Status: **implemented on branch `ccr-2a35d946-hu4oiz`**. The sections below the
+"As built" notes are the original plan; where they differ, the notes win.
+Production rollout status is recorded in the pull request, not here.
 
+## As built: differences from the plan
+
+* **Envelope:** `pii1.<kid>.<iv>.<ciphertext||tag>`, AES-256-GCM with a fresh
+  96-bit random IV per call and AAD `spacecall|pii1|<kid>|<field>`, which binds
+  each envelope to its field so a phone envelope cannot be replayed as an address.
+  Code: `supabase/functions/_shared/piiCrypto.ts`.
+* **Keys:** `PII_ENC_KEY_K1..K9` (32 bytes, base64), `PII_ENC_ACTIVE_KEY_ID`
+  (default `k1`) and `PII_INDEX_KEY`, which must differ from every encryption
+  key. All are Edge Function secrets only. The database holds no key material
+  and stores only key ids.
+* **Blind index:** `pb1.` + HMAC-SHA-256 over the phone's digits (6–32 digits),
+  keyed by an HKDF-derived subkey. Lookups are exact only. Staff search sends a
+  phone to `search.token`, which returns tokens for the number as typed and for
+  its local and international (+961) spellings. The browser then filters
+  `*_phone_bidx` by those tokens. Substring phone search no longer exists.
+* **Writes are encrypted-only from the application.** Checkout (create-order),
+  the customer gateway, and the CRM RPCs write ciphertext plus the blind index
+  and never plaintext. Legacy plaintext stays in place until the separately
+  approved cleanup. When a row gets ciphertext, the guard triggers null the
+  superseded plaintext in that row. The original value is kept in the
+  `pii_backup.*_20261212` snapshots.
+* **`private.pii_settings.require_encrypted_writes`** makes the database reject
+  plaintext writes once every row is backfilled and verified.
+* **Gateway (`customer-pii`):**
+  * Customers: `profile.get|ensure|update`, `addresses.list|get|draft`,
+    `address.save_draft|finalize`.
+  * Staff: `orders|customers|sales.decrypt`, `support.profiles`,
+    `search.token`, `crm.create|update`.
+  * Maintenance: the backfill and verify operations, with a single-use token the
+    database issues.
+  * Reads use the caller's JWT, so RLS decides visibility. Staff operations
+    also require `dashboard_staff_access_ready()`, which means role plus AAL2.
+  * Clients send row ids, never ciphertext.
+  * Every operation is rate limited and audited in `private.pii_access_log`,
+    which stores counts only.
+* **Support profiles** no longer return the phone from SQL. The gateway adds it
+  after the staff-authorised RPC decides which customers are visible.
+  `phone_verified` is computed from the `phone_matches_auth` flag, which the
+  gateway sets when it encrypts the phone.
+* **Browser guard:** `e2e/pii-frontend-guard.test.mjs` fails the build if any
+  frontend module selects or filters encrypted columns directly, substring-searches
+  phones, or references key names.
+
+## Production runbook
+
+1. Confirm a recent backup exists (dashboard → Database → Backups). The
+   migration also snapshots every PII table into `pii_backup`.
+2. Set secrets: `PII_ENC_KEY_K1` and `PII_INDEX_KEY` (two independent 32-byte
+   random values, base64). Optionally set `PII_ENC_ACTIVE_KEY_ID=k1`. Generate
+   them with `openssl rand -base64 32`, outside the repository, and never paste
+   them into chat, commits or logs. Store an offline escrow copy: losing a key
+   makes its ciphertext unrecoverable.
+3. Apply `20261212120000_customer_pii_encryption.sql`. It is additive: legacy
+   reads keep working and `require_encrypted_writes` stays `false`.
+4. Deploy `customer-pii` (`verify_jwt = false`; it validates JWTs itself) and
+   then `customer-orders`.
+5. Backfill and verify. As `postgres`, issue tokens with
+   `private.issue_pii_maintenance_token('backfill')` and then `'verify'`, and
+   call the gateway with header `x-pii-maintenance-token` and body
+   `{"op":"backfill"}` / `{"op":"verify_all"}`. Expect zero `failed` and zero
+   `mismatched` rows. `public.pii_encryption_status()` must then show
+   `needs_encryption = 0` and `unverified = 0` for every table.
+6. Deploy `create-order`, then merge the frontend.
+7. Set `require_encrypted_writes = true`.
+8. Rollback: run `{"op":"restore_plaintext"}` first, then
+   `supabase/rollback/20261212120000_customer_pii_encryption_down.sql`.
+
+---
 ---
 
 ## 1. Audit results (read-only, 2026-12-12)

@@ -1,13 +1,13 @@
 import { getDashboardRole } from "@/dashboard/data/catalog";
 import { supabase } from "@/integrations/supabase/client";
 import { looseSupabase } from "@/integrations/supabase/looseClient";
+import { blindIndexFilter, decryptSalePii, phoneSearchTokens } from "@/lib/piiGateway";
 
 type SaleRow = {
   id: string;
   order_id: string;
   order_number: number;
   customer_name: string;
-  customer_phone: string;
   payment_method: string;
   payment_status: string;
   currency: string;
@@ -63,10 +63,15 @@ export async function listDashboardSales(input?: {
   const end = start + pageSize - 1;
   const search = input?.search?.trim() ?? "";
 
+  const phoneTokens = search ? await phoneSearchTokens(search) : [];
+  // Phones are matched exactly through the keyed blind index, never by substring.
+  const phoneClause = blindIndexFilter("customer_phone_bidx", phoneTokens);
+
+  // customer_phone is encrypted at rest and decrypted through the customer-pii gateway.
   let query = looseSupabase
     .from("store_sales")
     .select(
-      "id,order_id,order_number,customer_name,customer_phone,payment_method,payment_status,currency,subtotal,shipping_total,discount_total,total,completed_at",
+      "id,order_id,order_number,customer_name,payment_method,payment_status,currency,subtotal,shipping_total,discount_total,total,completed_at",
       { count: "exact" },
     )
     .order("completed_at", { ascending: false })
@@ -74,12 +79,17 @@ export async function listDashboardSales(input?: {
 
   if (search) {
     if (/^\d+$/.test(search)) {
-      query = query.eq("order_number", Number(search));
+      const orderNumber = Number(search);
+      const clauses = Number.isSafeInteger(orderNumber) ? [`order_number.eq.${orderNumber}`] : [];
+      if (phoneClause) clauses.push(phoneClause);
+      query = clauses.length
+        ? query.or(clauses.join(","))
+        : query.eq("id", "00000000-0000-0000-0000-000000000000");
     } else {
       const safe = search.replace(/[%_,()]/g, " ").trim();
-      if (safe) {
-        query = query.or(`customer_name.ilike.%${safe}%,customer_phone.ilike.%${safe}%`);
-      }
+      const clauses = safe ? [`customer_name.ilike.%${safe}%`] : [];
+      if (phoneClause) clauses.push(phoneClause);
+      if (clauses.length) query = query.or(clauses.join(","));
     }
   }
 
@@ -87,6 +97,7 @@ export async function listDashboardSales(input?: {
   throwIfError(error, "Loading sales failed");
 
   const rows = (data ?? []) as SaleRow[];
+  const pii = await decryptSalePii(rows.map((sale) => sale.id));
   return {
     total: count ?? 0,
     page,
@@ -96,7 +107,7 @@ export async function listDashboardSales(input?: {
       orderId: sale.order_id,
       orderNumber: sale.order_number,
       customerName: sale.customer_name,
-      customerPhone: sale.customer_phone,
+      customerPhone: pii.get(sale.id)?.customer_phone ?? "",
       paymentMethod: sale.payment_method,
       paymentStatus: sale.payment_status,
       currency: sale.currency,

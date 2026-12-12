@@ -2099,10 +2099,15 @@ set search_path to 'pg_catalog', 'pg_temp'
 as $function$
 declare
   term text := lower(btrim(coalesce(p_search,'')));
-  v_bidx text := case when btrim(coalesce(p_search,'')) ~ '^pb1\.[A-Za-z0-9_-]{43}$' then btrim(p_search) end;
+  -- Staff phone search sends up to four keyed blind-index tokens (the number
+  -- in its local and international spellings) instead of the phone itself.
+  v_bidx text[] := case
+    when btrim(coalesce(p_search,'')) ~ '^pb1\.[A-Za-z0-9_-]{43}(,pb1\.[A-Za-z0-9_-]{43}){0,3}$'
+      then string_to_array(btrim(p_search), ',')
+  end;
 begin
   if auth.uid() is null or not private.is_dashboard_staff() then raise exception 'dashboard staff required' using errcode = '42501'; end if;
-  if p_filter is null or p_filter not in ('all','needs_reply','unread','open','closed','archived','blocked','pinned','vip') or char_length(term)>100 then raise exception 'Invalid inbox filter' using errcode = '22023'; end if;
+  if p_filter is null or p_filter not in ('all','needs_reply','unread','open','closed','archived','blocked','pinned','vip') or (char_length(term)>100 and v_bidx is null) then raise exception 'Invalid inbox filter' using errcode = '22023'; end if;
   return query
   with latest as (
     select distinct on (m.customer_id) m.customer_id,m.id,m.sender,m.body_ciphertext,m.created_at,m.context_ciphertext,m.key_version
@@ -2125,7 +2130,7 @@ begin
         when 'open' then s.closure_id is null and s.blocked_at is null when 'closed' then s.closure_id is not null
         when 'blocked' then s.blocked_at is not null when 'pinned' then coalesce(p.pinned,false) when 'vip' then p.category='vip' else true end)
       and (char_length(term)<2
-        or (v_bidx is not null and exists(select 1 from public.store_customer_profiles cp where cp.user_id=l.customer_id and cp.phone_bidx=v_bidx))
+        or (v_bidx is not null and exists(select 1 from public.store_customer_profiles cp where cp.user_id=l.customer_id and cp.phone_bidx = any(v_bidx)))
         or (v_bidx is null and (
           exists(select 1 from matched x where x.customer_id=l.customer_id)
           or strpos(lower(coalesce(p.category,'')),term)>0

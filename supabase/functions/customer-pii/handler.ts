@@ -14,7 +14,13 @@
 // The handler is dependency-injected so it can be tested without Deno.
 
 import { readBoundedText, RequestBodyTooLargeError } from "../_shared/requestBody.ts";
-import { loadPiiKeyring, phoneBlindIndex, phoneDigits, PiiCryptoError, type PiiKeyring } from "../_shared/piiCrypto.ts";
+import {
+  loadPiiKeyring,
+  phoneBlindIndex,
+  phoneDigits,
+  PiiCryptoError,
+  type PiiKeyring,
+} from "../_shared/piiCrypto.ts";
 import {
   ADDRESS_DETAIL_FIELDS,
   ADDRESS_DETAIL_LIMITS,
@@ -48,10 +54,19 @@ export interface PiiDb {
     table: string,
     columns: string,
     filters: Filter[],
-    options?: { userToken?: string; order?: Array<{ column: string; ascending: boolean }>; limit?: number },
+    options?: {
+      userToken?: string;
+      order?: Array<{ column: string; ascending: boolean }>;
+      limit?: number;
+    },
   ): Promise<DbResult<Row[]>>;
   /** Service role. Returns the updated rows projected to `returning`. */
-  update(table: string, values: Row, filters: Filter[], returning: string): Promise<DbResult<Row[]>>;
+  update(
+    table: string,
+    values: Row,
+    filters: Filter[],
+    returning: string,
+  ): Promise<DbResult<Row[]>>;
   /** Service role. */
   insert(table: string, values: Row, returning: string): Promise<DbResult<Row[]>>;
 }
@@ -80,16 +95,40 @@ const MAX_IDS = 100;
 const MAX_SUPPORT_IDS = 50;
 const RATE_WINDOW_SECONDS = 10 * 60;
 const RATE_LIMITS = { customer: 300, staff: 600, search: 120 } as const;
-const MAINTENANCE_OPERATIONS = new Set(["status", "backfill", "verify", "verify_all", "rewrap", "restore_plaintext"]);
+const MAINTENANCE_OPERATIONS = new Set([
+  "status",
+  "backfill",
+  "verify",
+  "verify_all",
+  "rewrap",
+  "restore_plaintext",
+]);
 const ADDRESS_TYPES = new Set(["apartment", "house_villa", "compound", "office", "hotel", "other"]);
 
 const ADDRESS_COLUMNS = [
-  "id", "user_id", "nickname", "address_type", ...ADDRESS_DETAIL_FIELDS, "phone", "latitude", "longitude",
-  "photo_paths", "voice_note_path", "editing_address_id", "is_default", "is_draft", "draft_step",
-  "created_at", "updated_at", "phone_enc", "address_details_enc", "location_enc",
+  "id",
+  "user_id",
+  "nickname",
+  "address_type",
+  ...ADDRESS_DETAIL_FIELDS,
+  "phone",
+  "latitude",
+  "longitude",
+  "photo_paths",
+  "voice_note_path",
+  "editing_address_id",
+  "is_default",
+  "is_draft",
+  "draft_step",
+  "created_at",
+  "updated_at",
+  "phone_enc",
+  "address_details_enc",
+  "location_enc",
 ].join(",");
 const PROFILE_COLUMNS = "user_id,full_name,phone,email,phone_enc,phone_bidx";
-const ORDER_COLUMNS = "id,customer_phone,customer_phone_enc,delivery_address,delivery_address_enc,delivery_location,delivery_location_enc";
+const ORDER_COLUMNS =
+  "id,customer_phone,customer_phone_enc,delivery_address,delivery_address_enc,delivery_location,delivery_location_enc";
 const CUSTOMER_COLUMNS = "id,phone,phone_enc,default_address,default_address_enc";
 const SALE_COLUMNS = "id,customer_phone,customer_phone_enc";
 
@@ -114,7 +153,10 @@ export function isAllowedOrigin(origin: string, env: HandlerDeps["env"]) {
   if (NON_PRODUCTION_ORIGINS.has(origin)) return true;
   try {
     const url = new URL(origin);
-    return url.protocol === "https:" && TRUSTED_PREVIEW_SUFFIXES.some((suffix) => url.hostname.endsWith(suffix));
+    return (
+      url.protocol === "https:" &&
+      TRUSTED_PREVIEW_SUFFIXES.some((suffix) => url.hostname.endsWith(suffix))
+    );
   } catch {
     return false;
   }
@@ -123,7 +165,9 @@ export function isAllowedOrigin(origin: string, env: HandlerDeps["env"]) {
 function responseHeaders(req: Request, env: HandlerDeps["env"]) {
   const origin = req.headers.get("origin")?.trim() || "";
   return {
-    ...(origin && isAllowedOrigin(origin, env) ? { "Access-Control-Allow-Origin": origin, Vary: "Origin" } : {}),
+    ...(origin && isAllowedOrigin(origin, env)
+      ? { "Access-Control-Allow-Origin": origin, Vary: "Origin" }
+      : {}),
     "Access-Control-Allow-Headers": "content-type, apikey, authorization, x-client-info",
     "Access-Control-Allow-Methods": "POST, OPTIONS",
     "Content-Type": "application/json; charset=utf-8",
@@ -141,7 +185,9 @@ function bearerToken(req: Request) {
   if (parts.length !== 3) return "";
   try {
     const normalized = parts[1].replace(/-/g, "+").replace(/_/g, "/");
-    const claims = JSON.parse(atob(normalized.padEnd(Math.ceil(normalized.length / 4) * 4, "="))) as Row;
+    const claims = JSON.parse(
+      atob(normalized.padEnd(Math.ceil(normalized.length / 4) * 4, "=")),
+    ) as Row;
     return claims.role === "authenticated" && typeof claims.sub === "string" ? token : "";
   } catch {
     return "";
@@ -149,7 +195,10 @@ function bearerToken(req: Request) {
 }
 
 export function isUuid(value: unknown): value is string {
-  return typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
+  return (
+    typeof value === "string" &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value)
+  );
 }
 
 async function sha256Hex(value: string) {
@@ -286,16 +335,22 @@ async function requireStaff(ctx: Context) {
 
 async function readOwnProfile(ctx: Context) {
   const rows = expectOk(
-    await ctx.db.select("store_customer_profiles", PROFILE_COLUMNS, [{ column: "user_id", op: "eq", value: ctx.user.id }], {
-      userToken: ctx.token,
-      limit: 1,
-    }),
+    await ctx.db.select(
+      "store_customer_profiles",
+      PROFILE_COLUMNS,
+      [{ column: "user_id", op: "eq", value: ctx.user.id }],
+      {
+        userToken: ctx.token,
+        limit: 1,
+      },
+    ),
   );
   return rows?.[0] ?? null;
 }
 
 async function profileValues(ctx: Context, phone: string | null) {
-  if (phone === null) return { phone: null, phone_enc: null, phone_bidx: null, phone_matches_auth: null };
+  if (phone === null)
+    return { phone: null, phone_enc: null, phone_bidx: null, phone_matches_auth: null };
   const encrypted = await encryptPhone(ctx.keyring, phone);
   const authDigits = phoneDigits(ctx.user.phone ?? "");
   return {
@@ -334,11 +389,22 @@ async function profileEnsure(ctx: Context) {
       Object.assign(patch, await profileValues(ctx, ctx.user.phone));
     }
     if (Object.keys(patch).length) {
-      row = expectOk(await ctx.db.update("store_customer_profiles", patch, filter, PROFILE_COLUMNS))?.[0] ?? current;
+      row =
+        expectOk(
+          await ctx.db.update("store_customer_profiles", patch, filter, PROFILE_COLUMNS),
+        )?.[0] ?? current;
     }
   }
   if (!row) throw new HttpError(503, "temporarily_unavailable");
-  await audit(ctx.db, ctx.user.id, "customer", "profile.ensure", "store_customer_profiles", 1, "ok");
+  await audit(
+    ctx.db,
+    ctx.user.id,
+    "customer",
+    "profile.ensure",
+    "store_customer_profiles",
+    1,
+    "ok",
+  );
   return { profile: await publicProfile(ctx.keyring, row) };
 }
 
@@ -352,66 +418,122 @@ function validPhoneOrNull(value: string) {
 
 async function profileUpdate(ctx: Context) {
   const patch: Row = {};
-  if ("full_name" in ctx.body) patch.full_name = optionalText(ctx.body.full_name, 120, "invalid_full_name");
+  if ("full_name" in ctx.body)
+    patch.full_name = optionalText(ctx.body.full_name, 120, "invalid_full_name");
   if ("email" in ctx.body) patch.email = optionalText(ctx.body.email, 200, "invalid_email");
   if ("phone" in ctx.body) {
-    Object.assign(patch, await profileValues(ctx, validPhone(optionalText(ctx.body.phone, 32, "invalid_phone"), 6)));
+    Object.assign(
+      patch,
+      await profileValues(ctx, validPhone(optionalText(ctx.body.phone, 32, "invalid_phone"), 6)),
+    );
   }
   if (!Object.keys(patch).length) throw new HttpError(400, "empty_update");
   if (!(await readOwnProfile(ctx))) throw new HttpError(404, "profile_not_found");
   const rows = expectOk(
-    await ctx.db.update("store_customer_profiles", patch, [{ column: "user_id", op: "eq", value: ctx.user.id }], PROFILE_COLUMNS),
+    await ctx.db.update(
+      "store_customer_profiles",
+      patch,
+      [{ column: "user_id", op: "eq", value: ctx.user.id }],
+      PROFILE_COLUMNS,
+    ),
   );
   if (!rows?.[0]) throw new HttpError(404, "profile_not_found");
-  await audit(ctx.db, ctx.user.id, "customer", "profile.update", "store_customer_profiles", 1, "ok");
+  await audit(
+    ctx.db,
+    ctx.user.id,
+    "customer",
+    "profile.update",
+    "store_customer_profiles",
+    1,
+    "ok",
+  );
   return { profile: await publicProfile(ctx.keyring, rows[0]) };
 }
 
 async function profileGet(ctx: Context) {
   const row = await readOwnProfile(ctx);
-  await audit(ctx.db, ctx.user.id, "customer", "profile.get", "store_customer_profiles", row ? 1 : 0, "ok");
+  await audit(
+    ctx.db,
+    ctx.user.id,
+    "customer",
+    "profile.get",
+    "store_customer_profiles",
+    row ? 1 : 0,
+    "ok",
+  );
   return { profile: row ? await publicProfile(ctx.keyring, row) : null };
 }
 
 async function readOwnAddresses(ctx: Context, filters: Filter[], limit = 50) {
-  return expectOk(
-    await ctx.db.select(
-      "store_customer_addresses",
-      ADDRESS_COLUMNS,
-      [{ column: "user_id", op: "eq", value: ctx.user.id }, ...filters],
-      {
-        userToken: ctx.token,
-        order: [
-          { column: "is_default", ascending: false },
-          { column: "updated_at", ascending: false },
-        ],
-        limit,
-      },
-    ),
-  ) ?? [];
+  return (
+    expectOk(
+      await ctx.db.select(
+        "store_customer_addresses",
+        ADDRESS_COLUMNS,
+        [{ column: "user_id", op: "eq", value: ctx.user.id }, ...filters],
+        {
+          userToken: ctx.token,
+          order: [
+            { column: "is_default", ascending: false },
+            { column: "updated_at", ascending: false },
+          ],
+          limit,
+        },
+      ),
+    ) ?? []
+  );
 }
 
 async function addressesList(ctx: Context) {
   const rows = await readOwnAddresses(ctx, [{ column: "is_draft", op: "eq", value: false }]);
-  await audit(ctx.db, ctx.user.id, "customer", "addresses.list", "store_customer_addresses", rows.length, "ok");
+  await audit(
+    ctx.db,
+    ctx.user.id,
+    "customer",
+    "addresses.list",
+    "store_customer_addresses",
+    rows.length,
+    "ok",
+  );
   return { addresses: await Promise.all(rows.map((row) => publicAddress(ctx.keyring, row))) };
 }
 
 async function addressGet(ctx: Context) {
   if (!isUuid(ctx.body.id)) throw new HttpError(400, "invalid_id");
   const [row] = await readOwnAddresses(ctx, [{ column: "id", op: "eq", value: ctx.body.id }], 1);
-  await audit(ctx.db, ctx.user.id, "customer", "addresses.get", "store_customer_addresses", row ? 1 : 0, "ok");
+  await audit(
+    ctx.db,
+    ctx.user.id,
+    "customer",
+    "addresses.get",
+    "store_customer_addresses",
+    row ? 1 : 0,
+    "ok",
+  );
   return { address: row ? await publicAddress(ctx.keyring, row) : null };
 }
 
 async function addressDraft(ctx: Context) {
   const [row] = await readOwnAddresses(ctx, [{ column: "is_draft", op: "eq", value: true }], 1);
-  await audit(ctx.db, ctx.user.id, "customer", "addresses.draft", "store_customer_addresses", row ? 1 : 0, "ok");
+  await audit(
+    ctx.db,
+    ctx.user.id,
+    "customer",
+    "addresses.draft",
+    "store_customer_addresses",
+    row ? 1 : 0,
+    "ok",
+  );
   return { address: row ? await publicAddress(ctx.keyring, row) : null };
 }
 
 function mediaPath(value: unknown, userId: string) {
-  if (typeof value !== "string" || value.length > 1024 || !value.startsWith(`${userId}/`) || value.includes("..")) {
+  if (
+    typeof value !== "string" ||
+    value.length > 1024 ||
+    !value.startsWith(`${userId}/`) ||
+    value.includes("..")
+  ) {
     throw new HttpError(400, "invalid_media_path");
   }
   return value;
@@ -428,7 +550,8 @@ function coordinate(value: unknown, limit: number) {
 async function addressSaveDraft(ctx: Context) {
   if (!isUuid(ctx.body.id)) throw new HttpError(400, "invalid_id");
   const patch = ctx.body.patch;
-  if (!patch || typeof patch !== "object" || Array.isArray(patch)) throw new HttpError(400, "invalid_patch");
+  if (!patch || typeof patch !== "object" || Array.isArray(patch))
+    throw new HttpError(400, "invalid_patch");
   const input = patch as Row;
   const [draft] = await readOwnAddresses(
     ctx,
@@ -450,14 +573,21 @@ async function addressSaveDraft(ctx: Context) {
     plain.address_type = input.address_type;
   }
   if ("photo_paths" in input) {
-    if (!Array.isArray(input.photo_paths) || input.photo_paths.length > 5) throw new HttpError(400, "invalid_media_path");
+    if (!Array.isArray(input.photo_paths) || input.photo_paths.length > 5)
+      throw new HttpError(400, "invalid_media_path");
     plain.photo_paths = input.photo_paths.map((path) => mediaPath(path, ctx.user.id));
   }
   if ("voice_note_path" in input) {
-    plain.voice_note_path = input.voice_note_path ? mediaPath(input.voice_note_path, ctx.user.id) : null;
+    plain.voice_note_path = input.voice_note_path
+      ? mediaPath(input.voice_note_path, ctx.user.id)
+      : null;
   }
   if ("draft_step" in input) {
-    if (!Number.isInteger(input.draft_step) || Number(input.draft_step) < 1 || Number(input.draft_step) > 3) {
+    if (
+      !Number.isInteger(input.draft_step) ||
+      Number(input.draft_step) < 1 ||
+      Number(input.draft_step) > 3
+    ) {
       throw new HttpError(400, "invalid_draft_step");
     }
     plain.draft_step = input.draft_step;
@@ -465,11 +595,15 @@ async function addressSaveDraft(ctx: Context) {
 
   const details: Row = {};
   for (const field of ADDRESS_DETAIL_FIELDS) {
-    details[field] = field in input
-      ? optionalText(input[field], ADDRESS_DETAIL_LIMITS[field], "invalid_address_details")
-      : current[field];
+    details[field] =
+      field in input
+        ? optionalText(input[field], ADDRESS_DETAIL_LIMITS[field], "invalid_address_details")
+        : current[field];
   }
-  const phone = "phone" in input ? validPhone(optionalText(input.phone, 32, "invalid_phone"), 1) : current.phone;
+  const phone =
+    "phone" in input
+      ? validPhone(optionalText(input.phone, 32, "invalid_phone"), 1)
+      : current.phone;
   const latitude = "latitude" in input ? coordinate(input.latitude, 90) : current.latitude;
   const longitude = "longitude" in input ? coordinate(input.longitude, 180) : current.longitude;
   if ((latitude === null) !== (longitude === null)) throw new HttpError(400, "invalid_location");
@@ -501,7 +635,15 @@ async function addressSaveDraft(ctx: Context) {
     ),
   );
   if (!rows?.[0]) throw new HttpError(404, "address_not_found");
-  await audit(ctx.db, ctx.user.id, "customer", "address.save_draft", "store_customer_addresses", 1, "ok");
+  await audit(
+    ctx.db,
+    ctx.user.id,
+    "customer",
+    "address.save_draft",
+    "store_customer_addresses",
+    1,
+    "ok",
+  );
   return { address: await publicAddress(ctx.keyring, rows[0]) };
 }
 
@@ -511,17 +653,28 @@ async function addressFinalize(ctx: Context) {
   if (!draft) throw new HttpError(404, "address_not_found");
   const address = await decryptAddressRow(ctx.keyring, draft);
   // Same content rules as the original finalize_customer_address().
-  if (address.latitude === null || address.longitude === null) throw new HttpError(400, "address_location_required");
-  if (((address.area_street ?? address.formatted_address) ?? "").trim().length < 2) {
+  if (address.latitude === null || address.longitude === null)
+    throw new HttpError(400, "address_location_required");
+  if ((address.area_street ?? address.formatted_address ?? "").trim().length < 2) {
     throw new HttpError(400, "address_details_required");
   }
-  if (phoneDigits(address.phone ?? "").length < 7) throw new HttpError(400, "address_phone_required");
+  if (phoneDigits(address.phone ?? "").length < 7)
+    throw new HttpError(400, "address_phone_required");
 
-  const result = await ctx.db.rpc("finalize_customer_address", { p_address_id: ctx.body.id }, ctx.token);
+  const result = await ctx.db.rpc(
+    "finalize_customer_address",
+    { p_address_id: ctx.body.id },
+    ctx.token,
+  );
   if (result.error) {
     const message = result.error.message ?? "";
-    const code = ["address location required", "address type required", "address nickname required", "address not found", "address edit target not found"]
-      .find((text) => message.includes(text));
+    const code = [
+      "address location required",
+      "address type required",
+      "address nickname required",
+      "address not found",
+      "address edit target not found",
+    ].find((text) => message.includes(text));
     if (code) throw new HttpError(400, code.replace(/ /g, "_"));
     expectOk(result);
   }
@@ -529,7 +682,15 @@ async function addressFinalize(ctx: Context) {
   const [row] = isUuid(saved?.id)
     ? await readOwnAddresses(ctx, [{ column: "id", op: "eq", value: saved?.id }], 1)
     : [];
-  await audit(ctx.db, ctx.user.id, "customer", "address.finalize", "store_customer_addresses", row ? 1 : 0, "ok");
+  await audit(
+    ctx.db,
+    ctx.user.id,
+    "customer",
+    "address.finalize",
+    "store_customer_addresses",
+    row ? 1 : 0,
+    "ok",
+  );
   return { address: row ? await publicAddress(ctx.keyring, row) : null };
 }
 
@@ -546,11 +707,17 @@ async function staffDecrypt(
   const ids = idList(ctx.body.ids);
   await requireStaff(ctx);
   await enforceRateLimit(ctx.db, "staff", ctx.user.id);
-  const rows = expectOk(
-    await ctx.db.select(table, columns, [{ column: "id", op: "in", value: ids }], { userToken: ctx.token, limit: MAX_IDS }),
-  ) ?? [];
+  const rows =
+    expectOk(
+      await ctx.db.select(table, columns, [{ column: "id", op: "in", value: ids }], {
+        userToken: ctx.token,
+        limit: MAX_IDS,
+      }),
+    ) ?? [];
   await audit(ctx.db, ctx.user.id, "staff", String(ctx.body.op), table, rows.length, "ok");
-  const records = await Promise.all(rows.map(async (row) => ({ id: row.id, ...(await decrypt(ctx.keyring, row)) })));
+  const records = await Promise.all(
+    rows.map(async (row) => ({ id: row.id, ...(await decrypt(ctx.keyring, row)) })),
+  );
   return { records };
 }
 
@@ -559,17 +726,35 @@ async function supportProfiles(ctx: Context) {
   await requireStaff(ctx);
   await enforceRateLimit(ctx.db, "staff", ctx.user.id);
   // The staff-authorized RPC decides which customers are visible.
-  const profiles = (expectOk(await ctx.db.rpc("support_customer_profiles", { p_customer_ids: ids }, ctx.token)) ?? []) as Row[];
+  const profiles = (expectOk(
+    await ctx.db.rpc("support_customer_profiles", { p_customer_ids: ids }, ctx.token),
+  ) ?? []) as Row[];
   const visible = profiles.map((profile) => profile.customer_id).filter(isUuid);
   const phoneRows = visible.length
-    ? expectOk(
-        await ctx.db.select("store_customer_profiles", "user_id,phone,phone_enc", [{ column: "user_id", op: "in", value: visible }]),
-      ) ?? []
+    ? (expectOk(
+        await ctx.db.select("store_customer_profiles", "user_id,phone,phone_enc", [
+          { column: "user_id", op: "in", value: visible },
+        ]),
+      ) ?? [])
     : [];
   const phones = new Map<string, string>();
-  for (const row of phoneRows) phones.set(String(row.user_id), (await decryptProfileRow(ctx.keyring, row)).phone);
-  await audit(ctx.db, ctx.user.id, "staff", "support.profiles", "store_customer_profiles", phoneRows.length, "ok");
-  return { profiles: profiles.map((profile) => ({ ...profile, phone: phones.get(String(profile.customer_id)) ?? "" })) };
+  for (const row of phoneRows)
+    phones.set(String(row.user_id), (await decryptProfileRow(ctx.keyring, row)).phone);
+  await audit(
+    ctx.db,
+    ctx.user.id,
+    "staff",
+    "support.profiles",
+    "store_customer_profiles",
+    phoneRows.length,
+    "ok",
+  );
+  return {
+    profiles: profiles.map((profile) => ({
+      ...profile,
+      phone: phones.get(String(profile.customer_id)) ?? "",
+    })),
+  };
 }
 
 async function searchToken(ctx: Context) {
@@ -577,13 +762,44 @@ async function searchToken(ctx: Context) {
   await requireStaff(ctx);
   await enforceRateLimit(ctx.db, "search", ctx.user.id);
   const token = phone ? await phoneBlindIndex(ctx.keyring, phone) : null;
-  await audit(ctx.db, ctx.user.id, "staff", "search.token", null, token ? 1 : 0, "ok");
-  return { token };
+  const tokens: string[] = [];
+  for (const variant of phone ? phoneSearchVariants(phone) : []) {
+    const value = await phoneBlindIndex(ctx.keyring, variant);
+    if (value && !tokens.includes(value)) tokens.push(value);
+  }
+  await audit(ctx.db, ctx.user.id, "staff", "search.token", null, tokens.length, "ok");
+  return { token, tokens };
+}
+
+/**
+ * Exact-match variants for staff phone search: the digits as typed plus the
+ * same number with and without the +961 country code or a trunk 0, so a
+ * search for "71 000 000" also finds "+961 71 000 000". Matching stays exact
+ * on whole numbers; there is no substring search over encrypted phones.
+ */
+export function phoneSearchVariants(phone: string) {
+  const digits = phoneDigits(phone);
+  if (digits.length < 6 || digits.length > 32) return [];
+  const variants = new Set([digits]);
+  let national = digits;
+  if (national.startsWith("00961")) national = national.slice(5);
+  else if (national.startsWith("961") && national.length >= 10) national = national.slice(3);
+  if (national.startsWith("0")) national = national.slice(1);
+  if (national.length >= 6 && national.length <= 8) {
+    variants.add(national);
+    variants.add(`0${national}`);
+    variants.add(`961${national}`);
+  }
+  return [...variants];
 }
 
 function crmInput(body: Row) {
   const tags = body.tags === undefined ? [] : body.tags;
-  if (!Array.isArray(tags) || tags.length > 50 || !tags.every((tag) => typeof tag === "string" && tag.length <= 60)) {
+  if (
+    !Array.isArray(tags) ||
+    tags.length > 50 ||
+    !tags.every((tag) => typeof tag === "string" && tag.length <= 60)
+  ) {
     throw new HttpError(400, "invalid_tags");
   }
   return {
@@ -630,7 +846,11 @@ async function crmWrite(ctx: Context, mode: "create" | "update") {
   if (result.error) {
     const code = crmErrorCode(result.error.message);
     await audit(ctx.db, ctx.user.id, "staff", `crm.${mode}`, "store_customers", 0, "error");
-    if (code) throw new HttpError(code === "forbidden" ? 403 : code === "customer_not_found" ? 404 : 409, code);
+    if (code)
+      throw new HttpError(
+        code === "forbidden" ? 403 : code === "customer_not_found" ? 404 : 409,
+        code,
+      );
     expectOk(result);
   }
   const row = (Array.isArray(result.data) ? result.data[0] : result.data) as Row | null;
@@ -646,8 +866,12 @@ async function maintenance(deps: HandlerDeps, db: PiiDb, token: string, body: Ro
   const operation = typeof body.op === "string" ? body.op.replace(/^maintenance\./, "") : "";
   if (!MAINTENANCE_OPERATIONS.has(operation)) throw new HttpError(400, "invalid_operation");
   const tokenOperation = operation === "verify_all" ? "verify" : operation;
-  const consumed = await db.rpc("consume_pii_maintenance_token", { p_token: token, p_operation: tokenOperation });
-  if (consumed.error || consumed.data !== true) throw new HttpError(401, "invalid_maintenance_token");
+  const consumed = await db.rpc("consume_pii_maintenance_token", {
+    p_token: token,
+    p_operation: tokenOperation,
+  });
+  if (consumed.error || consumed.data !== true)
+    throw new HttpError(401, "invalid_maintenance_token");
 
   if (operation === "status") {
     const status = expectOk(await db.rpc("pii_encryption_status", {}));
@@ -655,11 +879,22 @@ async function maintenance(deps: HandlerDeps, db: PiiDb, token: string, body: Ro
     return { status };
   }
   const keyring = await loadKeyring(deps);
-  const rpc = async (name: string, args: Record<string, unknown>) => expectOk(await db.rpc(name, args));
+  const rpc = async (name: string, args: Record<string, unknown>) =>
+    expectOk(await db.rpc(name, args));
   const report = await runPiiMaintenance(keyring, rpc, operation as MaintenanceOperation);
   const rows = Object.values(report).reduce((sum, entry) => sum + entry.updated, 0);
-  const clean = Object.values(report).every((entry) => entry.failed === 0 && entry.mismatched === 0);
-  await audit(db, null, "maintenance", `maintenance.${operation}`, null, rows, clean ? "ok" : "partial");
+  const clean = Object.values(report).every(
+    (entry) => entry.failed === 0 && entry.mismatched === 0,
+  );
+  await audit(
+    db,
+    null,
+    "maintenance",
+    `maintenance.${operation}`,
+    null,
+    rows,
+    clean ? "ok" : "partial",
+  );
   return { report, active_key_id: keyring.activeKeyId };
 }
 
@@ -667,7 +902,10 @@ async function loadKeyring(deps: HandlerDeps) {
   try {
     return await loadPiiKeyring(deps.env);
   } catch (error) {
-    console.error("customer-pii keyring unavailable", error instanceof PiiCryptoError ? error.code : "unknown");
+    console.error(
+      "customer-pii keyring unavailable",
+      error instanceof PiiCryptoError ? error.code : "unknown",
+    );
     throw new HttpError(503, "pii_not_configured");
   }
 }
@@ -685,7 +923,8 @@ const CUSTOMER_OPS: Record<string, (ctx: Context) => Promise<Row>> = {
 
 const STAFF_OPS: Record<string, (ctx: Context) => Promise<Row>> = {
   "orders.decrypt": (ctx) => staffDecrypt(ctx, "store_orders", ORDER_COLUMNS, decryptOrderRow),
-  "customers.decrypt": (ctx) => staffDecrypt(ctx, "store_customers", CUSTOMER_COLUMNS, decryptCustomerRow),
+  "customers.decrypt": (ctx) =>
+    staffDecrypt(ctx, "store_customers", CUSTOMER_COLUMNS, decryptCustomerRow),
   "sales.decrypt": (ctx) => staffDecrypt(ctx, "store_sales", SALE_COLUMNS, decryptSaleRow),
   "support.profiles": supportProfiles,
   "search.token": searchToken,
@@ -696,11 +935,15 @@ const STAFF_OPS: Record<string, (ctx: Context) => Promise<Row>> = {
 export function createHandler(deps: HandlerDeps) {
   return async (req: Request): Promise<Response> => {
     const json = (status: number, body: Row, extra?: HeadersInit) =>
-      new Response(JSON.stringify(body), { status, headers: { ...responseHeaders(req, deps.env), ...(extra ?? {}) } });
+      new Response(JSON.stringify(body), {
+        status,
+        headers: { ...responseHeaders(req, deps.env), ...(extra ?? {}) },
+      });
 
     const origin = req.headers.get("origin")?.trim() || "";
     if (!isAllowedOrigin(origin, deps.env)) return json(403, { error: "origin_not_allowed" });
-    if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: responseHeaders(req, deps.env) });
+    if (req.method === "OPTIONS")
+      return new Response(null, { status: 204, headers: responseHeaders(req, deps.env) });
     if (req.method !== "POST") return json(405, { error: "method_not_allowed" });
     if (!(req.headers.get("content-type")?.toLowerCase() || "").includes("application/json")) {
       return json(415, { error: "content_type_required" });
@@ -716,14 +959,17 @@ export function createHandler(deps: HandlerDeps) {
       let body: Row;
       try {
         const parsed = JSON.parse(await readBoundedText(req, MAX_BODY_BYTES));
-        if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return json(400, { error: "invalid_payload" });
+        if (!parsed || typeof parsed !== "object" || Array.isArray(parsed))
+          return json(400, { error: "invalid_payload" });
         body = parsed as Row;
       } catch (error) {
-        if (error instanceof RequestBodyTooLargeError) return json(413, { error: "payload_too_large" });
+        if (error instanceof RequestBodyTooLargeError)
+          return json(413, { error: "payload_too_large" });
         return json(400, { error: "invalid_json" });
       }
 
-      if (maintenanceToken) return json(200, { ok: true, ...(await maintenance(deps, db, maintenanceToken, body)) });
+      if (maintenanceToken)
+        return json(200, { ok: true, ...(await maintenance(deps, db, maintenanceToken, body)) });
 
       const op = typeof body.op === "string" ? body.op : "";
       const handler = CUSTOMER_OPS[op] ?? STAFF_OPS[op];
@@ -733,14 +979,21 @@ export function createHandler(deps: HandlerDeps) {
       if (!user) return json(401, { error: "invalid_session" });
       if (CUSTOMER_OPS[op]) await enforceRateLimit(db, "customer", user.id);
       const keyring = await loadKeyring(deps);
-      return json(200, { ok: true, ...(await handler({ deps, db, keyring, user, token: userToken, body })) });
+      return json(200, {
+        ok: true,
+        ...(await handler({ deps, db, keyring, user, token: userToken, body })),
+      });
     } catch (error) {
       if (error instanceof HttpError) {
-        const extra = error.status === 429 ? { "Retry-After": String(RATE_WINDOW_SECONDS) } : undefined;
+        const extra =
+          error.status === 429 ? { "Retry-After": String(RATE_WINDOW_SECONDS) } : undefined;
         return json(error.status, { error: error.code }, extra);
       }
       // Crypto failures (tampering, unknown key) surface as a generic error.
-      console.error("customer-pii failed", error instanceof PiiCryptoError ? error.code : "unexpected");
+      console.error(
+        "customer-pii failed",
+        error instanceof PiiCryptoError ? error.code : "unexpected",
+      );
       return json(500, { error: "pii_unavailable" });
     }
   };

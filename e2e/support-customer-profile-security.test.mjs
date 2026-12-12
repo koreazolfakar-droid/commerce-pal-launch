@@ -29,7 +29,7 @@ test("dashboard profile lookup deduplicates and caps requested identities before
     read("src/lib/supportChat.ts"),
     read("src/dashboard/pages/SupportMessagesPage.tsx"),
   ]);
-  assert.match(api, /looseSupabase\.rpc\("support_customer_profiles", \{ p_customer_ids: \[\.\.\.new Set\(ids\)\]\.slice\(0, 50\) \}\)/);
+  assert.match(api, /callPiiGateway<\{ profiles\?: SupportCustomerProfile\[\] \}>\("support\.profiles", \{\s*ids: \[\.\.\.new Set\(ids\)\]\.slice\(0, 50\),?\s*\}\)/);
   assert.match(api, /if \(!ids\.length\) return \[\]/);
   assert.match(page, /loadSupportCustomerProfiles\(ids\)/);
   assert.match(page, /profile\?\.order_count/);

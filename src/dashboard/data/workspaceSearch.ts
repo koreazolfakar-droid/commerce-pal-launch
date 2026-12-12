@@ -1,5 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
 import { getDashboardRole, searchDashboardProducts } from "./catalog";
+import { blindIndexFilter, phoneSearchTokens } from "@/lib/piiGateway";
 
 export type WorkspaceSearchResult = {
   key: string;
@@ -18,6 +19,19 @@ export async function searchDashboardWorkspace(query: string) {
   const safe = normalizedQuery.replace(/[%_,()"\\]/g, " ").trim();
   if (!safe) return { items: [] as WorkspaceSearchResult[], failed: [] as string[] };
   const groups = ["Products", "Orders", "Customers"] as const;
+  // Encrypted phones are matched exactly through the keyed blind index. A token
+  // failure only drops the phone clause; name/number search still works.
+  const phoneTokens = await phoneSearchTokens(normalizedQuery).catch(() => [] as string[]);
+  const orderFilter = [
+    `public_order_number.ilike.%${safe}%`,
+    `customer_name.ilike.%${safe}%`,
+    blindIndexFilter("customer_phone_bidx", phoneTokens),
+  ].filter(Boolean);
+  const customerFilter = [
+    `name.ilike.%${safe}%`,
+    `email.ilike.%${safe}%`,
+    blindIndexFilter("phone_bidx", phoneTokens),
+  ].filter(Boolean);
   const results = await Promise.allSettled([
     searchDashboardProducts(normalizedQuery, 5).then((rows) =>
       rows.map((row) => ({
@@ -31,9 +45,7 @@ export async function searchDashboardWorkspace(query: string) {
     supabase
       .from("store_orders")
       .select("id,public_order_number,customer_name,status")
-      .or(
-        `public_order_number.ilike.%${safe}%,customer_name.ilike.%${safe}%,customer_phone.ilike.%${safe}%`,
-      )
+      .or(orderFilter.join(","))
       .order("created_at", { ascending: false })
       .limit(5)
       .then(({ data, error }) => {
@@ -49,7 +61,7 @@ export async function searchDashboardWorkspace(query: string) {
     supabase
       .from("store_customers")
       .select("id,name,city")
-      .or(`name.ilike.%${safe}%,phone.ilike.%${safe}%,email.ilike.%${safe}%`)
+      .or(customerFilter.join(","))
       .order("name")
       .limit(5)
       .then(({ data, error }) => {
