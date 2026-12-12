@@ -797,6 +797,14 @@
     overflow-x: hidden;
   }
 
+  /* clip, unlike hidden, keeps the page the scroll container so sticky headers stay pinned. */
+  @supports (overflow-x: clip) {
+    html,
+    body {
+      overflow-x: clip;
+    }
+  }
+
   .store-layout {
     overflow-x: clip;
   }
