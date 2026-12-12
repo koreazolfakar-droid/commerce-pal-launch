@@ -29,7 +29,7 @@ const MAX_PLAINTEXT_CHARS: Record<PiiField, number> = {
 };
 
 export const PII_ENVELOPE_PATTERN =
-  /^pii1\.(k[1-9][0-9]{0,3})\.([A-Za-z0-9_-]{16})\.([A-Za-z0-9_-]{22,10000})$/;
+  /^pii1\.(k[1-9][0-9]{0,3})\.([A-Za-z0-9_-]{16})\.([A-Za-z0-9_-]{22,32768})$/;
 export const PHONE_BLIND_INDEX_PATTERN = /^pb1\.[A-Za-z0-9_-]{43}$/;
 export const FINGERPRINT_PATTERN = /^fp1\.[A-Za-z0-9_-]{43}$/;
 
