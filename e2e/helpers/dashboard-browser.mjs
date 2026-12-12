@@ -140,7 +140,11 @@ export async function createDashboardBrowser() {
         case "profile.get":
         case "profile.ensure":
         case "profile.update":
-          return route.fulfill({ json: { ok: true, profile: null } });
+          // CustomerAccountProvider mounts for any authenticated session
+          // (dashboard staff included) and throws if profile is falsy.
+          return route.fulfill({
+            json: { ok: true, profile: { full_name: "", phone: "", email: "" } },
+          });
         case "addresses.list":
           return route.fulfill({ json: { ok: true, addresses: [] } });
         case "addresses.get":
