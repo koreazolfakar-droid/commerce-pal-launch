@@ -54,8 +54,8 @@ begin
    -- Do not lock the order here: lifecycle writers use a different lock order.
    select * into ord from public.store_orders
    where id=req.order_id and customer_user_id=req.customer_id;
-   if not found or ord.status not in ('new','confirmed') or ord.payment_status<>'unpaid'
-      or ord.version<>req.order_version or ord.total<>req.previous_total then
+   if req.status='pending' and (not found or ord.status not in ('new','confirmed') or ord.payment_status<>'unpaid'
+      or ord.version<>req.order_version or ord.total<>req.previous_total) then
      return jsonb_build_object('id',req.id,'status','expired');
    end if;
    return jsonb_build_object('id',req.id,'status',req.status);
