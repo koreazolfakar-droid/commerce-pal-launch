@@ -34,7 +34,9 @@ const POLICY_STALE_TIME = 30 * 60 * 1000;
 const NAVIGATION_FACETS_STALE_TIME = 5 * 60 * 1000;
 const CATALOG_REFRESH_FALLBACK_TTL_MS = 5 * 60 * 1000;
 const CATALOG_REFRESH_FALLBACK_STORAGE_KEY = "space-call-supabase-catalog-fallback-v1";
-const QUERY_RETRY_COUNT = 2;
+// Server-side loaders fail fast (one bounded attempt) so an upstream outage
+// renders the error/retry state promptly; browsers keep two retries.
+const QUERY_RETRY_COUNT = typeof window === "undefined" ? 0 : 2;
 
 const retryDelay = (attemptIndex: number) => Math.min(300 * 2 ** attemptIndex, 1_500);
 

@@ -211,11 +211,31 @@ export function subscribeStorefrontRefresh(subscriber: () => void) {
   return () => storefrontRefreshSubscribers.delete(subscriber);
 }
 
+/**
+ * Storefront read failures are logged with detail on the server but surfaced to
+ * the document (SSR dehydration, error boundaries) only as a generic message, so
+ * upstream/database error text never reaches the browser.
+ */
+export class StorefrontUnavailableError extends Error {
+  constructor(label: string) {
+    super(`Storefront ${label} is temporarily unavailable`);
+    this.name = "StorefrontUnavailableError";
+  }
+}
+
+function storefrontReadError(label: string, detail: unknown): StorefrontUnavailableError {
+  console.error(
+    `[storefront] Supabase ${label} read failed`,
+    detail instanceof Error ? detail.message : (detail as { message?: string } | null)?.message,
+  );
+  return new StorefrontUnavailableError(label);
+}
+
 function assertResult<T>(
   result: { data: T | null; error: { message: string } | null },
   label: string,
 ): T {
-  if (result.error) throw new Error(`Supabase ${label} failed: ${result.error.message}`);
+  if (result.error) throw storefrontReadError(label, result.error);
   if (result.data === null) throw new Error(`Supabase ${label} returned no data`);
   return result.data;
 }
@@ -1181,7 +1201,7 @@ export async function fetchProductByHandle(handle: string): Promise<StoreProduct
   if (isMissingCategorySpecTemplate(result.error)) {
     result = await readProduct("id,name,slug,is_active");
   }
-  if (result.error) throw new Error(`Supabase product failed: ${result.error.message}`);
+  if (result.error) throw storefrontReadError("product", result.error);
   if (!result.data) return null;
 
   const { variants, images, links, brand, category, ...row } = result.data;
@@ -1236,7 +1256,7 @@ async function fetchSmallCollectionByHandle(
     .eq("is_active", true)
     .maybeSingle();
   if (collectionResult.error) {
-    throw new Error(`Supabase collection failed: ${collectionResult.error.message}`);
+    throw storefrontReadError("collection", collectionResult.error);
   }
 
   const row = collectionResult.data as StorefrontCollectionRow | null;

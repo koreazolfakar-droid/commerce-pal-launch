@@ -48,7 +48,8 @@ test("homepage catalog preserves the last successful Supabase snapshot during tr
     queries,
     /Supabase catalog refresh failed; keeping the last successful tab snapshot/,
   );
-  assert.match(queries, /QUERY_RETRY_COUNT = 2/);
+  // Browsers keep two retries; SSR fails fast (see ssr-upstream-outage.mjs).
+  assert.match(queries, /QUERY_RETRY_COUNT = typeof window === "undefined" \? 0 : 2/);
   assert.match(queries, /retryDelay/);
   assert.doesNotMatch(queries, /Shopify catalog refresh|SHOPIFY_QUERY_RETRY_COUNT/);
 });

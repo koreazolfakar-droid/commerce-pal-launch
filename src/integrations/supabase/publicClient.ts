@@ -19,9 +19,29 @@ function isNewSupabaseApiKey(value: string): boolean {
   return value.startsWith("sb_publishable_") || value.startsWith("sb_secret_");
 }
 
+const IS_SERVER_RUNTIME = typeof window === "undefined";
+/**
+ * Upper bound for one storefront read. SSR must answer quickly when Supabase is
+ * unreachable instead of stacking client retries (≈22 s before this bound).
+ */
+export const PUBLIC_SUPABASE_TIMEOUT_MS = IS_SERVER_RUNTIME ? 6_000 : 15_000;
+
+function withTimeout(init: RequestInit | undefined, timeoutMs: number): RequestInit {
+  if (typeof AbortSignal === "undefined" || typeof AbortSignal.timeout !== "function") {
+    return init ?? {};
+  }
+  const timeout = AbortSignal.timeout(timeoutMs);
+  const signal =
+    init?.signal && typeof AbortSignal.any === "function"
+      ? AbortSignal.any([init.signal, timeout])
+      : (init?.signal ?? timeout);
+  return { ...init, signal };
+}
+
 function createSupabaseFetch(supabaseKey: string): typeof fetch {
   let legacyCatalogUntil = 0;
-  return async (input, init) => {
+  return async (input, rawInit) => {
+    const init = withTimeout(rawInit, PUBLIC_SUPABASE_TIMEOUT_MS);
     const headers = new Headers(
       typeof Request !== "undefined" && input instanceof Request ? input.headers : undefined,
     );
@@ -108,6 +128,9 @@ function createPublicSupabaseClient() {
     global: {
       fetch: createSupabaseFetch(key),
     },
+    // On the server, React Query owns retries; PostgREST's own 3x backoff
+    // would multiply them and hold the SSR response for ~20 s during outages.
+    db: { retry: !IS_SERVER_RUNTIME },
     auth: {
       persistSession: false,
       autoRefreshToken: false,
