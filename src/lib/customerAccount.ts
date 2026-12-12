@@ -546,6 +546,17 @@ export async function removeAddressMedia(path: string) {
   throwError(error, "Removing address media failed");
 }
 
+/** Mirrors the storage bucket allowlist; active formats such as SVG are refused. */
+export const ADDRESS_MEDIA_MIME_TYPES: Record<"photo" | "voice", readonly string[]> = {
+  photo: ["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif"],
+  voice: ["audio/webm", "audio/ogg", "audio/mp4", "audio/aac", "audio/mpeg"],
+};
+
+export function isAllowedAddressMedia(file: Pick<Blob, "type">, kind: "photo" | "voice") {
+  const mime = (file.type || "").split(";")[0].trim().toLowerCase();
+  return ADDRESS_MEDIA_MIME_TYPES[kind].includes(mime);
+}
+
 export async function uploadAddressMedia(args: {
   userId: string;
   addressId: string;
@@ -563,7 +574,10 @@ export async function uploadAddressMedia(args: {
     crypto.randomUUID() +
     "." +
     extension;
-  const contentType = args.file.type?.split(";")[0] || undefined;
+  if (!isAllowedAddressMedia(args.file, args.kind)) {
+    throw new Error("Unsupported address media type");
+  }
+  const contentType = args.file.type.split(";")[0].trim().toLowerCase();
   const { error } = await supabase.storage.from(MEDIA_BUCKET).upload(path, args.file, {
     cacheControl: "3600",
     upsert: false,

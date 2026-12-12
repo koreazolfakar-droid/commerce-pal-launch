@@ -355,12 +355,13 @@ Deno.serve(async (req: Request) => {
   );
   if (userRateLimit) return userRateLimit;
 
+  // Only the gateway-set Cloudflare header is trusted. X-Real-IP and the first
+  // X-Forwarded-For hop are client-controlled and would let a caller rotate
+  // forged values to escape the per-IP bucket. Missing values share one bucket.
+  const trustedIp = req.headers.get("cf-connecting-ip")?.trim() ?? "";
   const forwarded =
-    req.headers.get("cf-connecting-ip")?.trim() ||
-    req.headers.get("x-real-ip")?.trim() ||
-    req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    "unknown";
-  const ipFingerprint = await sha256(forwarded.slice(0, 128));
+    trustedIp && trustedIp.length <= 64 && !trustedIp.includes(",") ? trustedIp : "unknown";
+  const ipFingerprint = await sha256(forwarded);
 
   // Apply the IP bucket before reading/parsing the body so malformed requests
   // cannot bypass rate limiting and repeatedly consume edge CPU.

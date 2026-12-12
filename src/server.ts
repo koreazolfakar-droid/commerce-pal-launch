@@ -355,7 +355,9 @@ export function withSecurityHeaders(response: Response): Response {
   headers.set("Origin-Agent-Cluster", "?1");
   headers.set("Cross-Origin-Opener-Policy", "same-origin-allow-popups");
   headers.set("Cross-Origin-Resource-Policy", "same-site");
-  headers.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+  // Two years is the HSTS-preload minimum recommendation; every subdomain is HTTPS-only.
+  headers.set("Strict-Transport-Security", "max-age=63072000; includeSubDomains");
+  headers.set("X-Permitted-Cross-Domain-Policies", "none");
 
   if (
     headers.get("content-type")?.toLowerCase().includes("text/html") &&
