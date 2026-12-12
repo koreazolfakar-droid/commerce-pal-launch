@@ -12,7 +12,9 @@ test("public info pages stay useful when detailed CMS policies are absent", asyn
   ]);
 
   assert.match(infoPage, /Policy details & support/);
-  assert.match(infoPage, /A detailed policy has not been published from the Space Call dashboard/);
+  assert.match(infoPage, /message us before you buy and we'll confirm the terms that apply/);
+  // Shoppers never see how the store is administered.
+  assert.doesNotMatch(infoPage, /Space Call dashboard|لوحة Space Call/);
   assert.match(infoPage, /Explore more from Space Call/);
   assert.match(infoPage, /SHOP_DISCOVERY_LINKS/);
   assert.match(infoPage, /SUPPORT_DISCOVERY_LINKS/);

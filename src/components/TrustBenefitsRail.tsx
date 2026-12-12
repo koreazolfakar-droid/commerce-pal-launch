@@ -1,20 +1,18 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { RotateCcw, ShieldCheck, Truck } from "lucide-react";
 
 import { localizeSection } from "@/lib/cms";
 import { cmsQueryOptions } from "@/lib/cmsQuery";
 import { useLanguage } from "@/lib/i18n";
 
 /*
- * The store's three service promises, stated once on the home page. Each one
- * opens the policy page that backs it, so the row is useful rather than
- * decorative.
+ * Three plain facts about ordering from the store, each linking to the page
+ * that explains it. Only claims the checkout and policies actually back.
  */
-const BENEFITS = [
-  { icon: Truck, title: "benefitFreeDelivery", detail: "benefitEligibleOrders", to: "/shipping" },
-  { icon: ShieldCheck, title: "benefitWarranty", detail: "benefitAuthentic", to: "/warranty" },
-  { icon: RotateCcw, title: "benefitReturns", detail: "benefitReturnsPolicy", to: "/returns" },
+const SERVICES = [
+  { label: "serviceDelivery", to: "/shipping" },
+  { label: "serviceCashOnDelivery", to: "/shipping" },
+  { label: "serviceReturnsWarranty", to: "/returns" },
 ] as const;
 
 export function TrustBenefitsRail() {
@@ -27,31 +25,15 @@ export function TrustBenefitsRail() {
     (section ? localizeSection(section, language).title?.trim() : "") || t("shoppingBenefits");
 
   return (
-    <section
-      aria-label={label}
-      data-testid="trust-benefits-rail"
-      className="sc-service-row min-w-0"
-    >
-      <ul className="grid grid-cols-3 divide-x divide-border rounded-lg border bg-card rtl:divide-x-reverse">
-        {BENEFITS.map((benefit) => (
-          <li key={benefit.title} className="min-w-0">
+    <section aria-label={label} data-testid="trust-benefits-rail" className="sc-service-row min-w-0">
+      <ul className="grid grid-cols-3 divide-x divide-border border-y rtl:divide-x-reverse">
+        {SERVICES.map((service) => (
+          <li key={service.label} className="min-w-0">
             <Link
-              to={benefit.to}
-              className="flex h-full min-h-14 min-w-0 flex-col items-center justify-center gap-1 px-2 py-3 text-center transition-colors hover:bg-surface sm:flex-row sm:justify-start sm:gap-3 sm:px-5 sm:text-start"
+              to={service.to}
+              className="flex h-full min-h-12 min-w-0 items-center justify-center px-2 py-2.5 text-center text-[12px] font-medium leading-tight text-foreground/80 transition-colors hover:text-primary sm:text-sm"
             >
-              <benefit.icon
-                className="size-[18px] shrink-0 text-muted-foreground"
-                strokeWidth={1.75}
-                aria-hidden="true"
-              />
-              <span className="min-w-0">
-                <span className="block text-[12px] font-semibold leading-tight sm:text-sm">
-                  {t(benefit.title)}
-                </span>
-                <span className="mt-0.5 hidden text-xs leading-tight text-muted-foreground sm:block">
-                  {t(benefit.detail)}
-                </span>
-              </span>
+              {t(service.label)}
             </Link>
           </li>
         ))}

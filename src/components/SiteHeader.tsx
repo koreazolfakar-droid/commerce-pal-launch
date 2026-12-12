@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronDown, Heart, LifeBuoy, MapPin, Percent, Search, ShoppingBag } from "lucide-react";
+import { ChevronDown, Heart, Search, ShoppingBag } from "lucide-react";
 import { lazy, Suspense, useState } from "react";
 
 import { BrandLogo } from "@/components/BrandLogo";
@@ -98,7 +98,7 @@ export function SiteHeader() {
                 to="/my-orders"
                 className="flex items-center gap-1.5 whitespace-nowrap hover:text-primary"
               >
-                <MapPin className="h-3.5 w-3.5" strokeWidth={1.7} /> {t("trackOrder")}
+                {t("trackOrder")}
               </Link>
             </li>
             <li>
@@ -109,7 +109,7 @@ export function SiteHeader() {
                 to="/help"
                 className="flex items-center gap-1.5 whitespace-nowrap hover:text-primary"
               >
-                <LifeBuoy className="h-3.5 w-3.5" strokeWidth={1.7} /> {t("help")}
+                {t("help")}
               </Link>
             </li>
           </ul>
@@ -308,7 +308,7 @@ export function SiteHeader() {
               search={{ availability: "on-sale" } as never}
               className="ms-auto inline-flex shrink-0 items-center gap-1.5 rounded-md px-3 py-2 text-[13px] font-semibold text-destructive transition-colors hover:bg-surface"
             >
-              <Percent className="h-3.5 w-3.5" aria-hidden="true" /> {t("deals")}
+              {t("deals")}
             </Link>
           </div>
         </nav>

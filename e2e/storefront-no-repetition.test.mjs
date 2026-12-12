@@ -25,10 +25,12 @@ test("home page states the service promises once and links each to its policy", 
   assert.equal(existsSync(new URL("../src/components/WhyShop.tsx", import.meta.url)), false);
   assert.doesNotMatch(home, /WhyShop|Limited-time offers|sc-section-eyebrow/);
   assert.match(hero, /showBenefits \? \(/);
-  for (const href of ["/shipping", "/warranty", "/returns"]) {
+  for (const href of ["/shipping", "/returns"]) {
     assert.match(rail, new RegExp(`to: "${href}"`));
   }
-  assert.doesNotMatch(rail, /iconTone|bg-sky-500|bg-violet-500/);
+  // Plain facts the checkout backs, with no decorative icons or unverified promises.
+  assert.match(rail, /serviceCashOnDelivery/);
+  assert.doesNotMatch(rail, /lucide-react|benefitWarranty|benefitFreeDelivery/);
 });
 
 test("section links are named for where they go instead of repeating View all", async () => {
@@ -74,7 +76,10 @@ test("mobile chat lives in the bottom navigation instead of a floating button", 
   // The floating launcher is desktop-only and mounted on every page so the dialog exists.
   assert.match(launcher, /z-40 hidden h-14/);
   assert.match(launcher, /\(floating \? " lg:flex" : ""\)/);
-  assert.match(layout, /<SupportChatLauncher floating=\{!onCartPage && pathname !== "\/checkout"\} \/>/);
+  assert.match(
+    layout,
+    /<SupportChatLauncher floating=\{!onCartPage && !onProductPage && pathname !== "\/checkout"\} \/>/,
+  );
 });
 
 test("mobile search follows the shopper into the sticky bar after scrolling", async () => {
@@ -84,4 +89,24 @@ test("mobile search follows the shopper into the sticky bar after scrolling", as
   assert.match(topBar, /ref=\{inlineSearchRef\}/);
   assert.match(topBar, /inert=\{!stickySearch\}/);
   assert.match(topBar, /absolute inset-x-0 top-full/);
+});
+
+test("storefront avoids template-looking decoration", async () => {
+  const [product, hero, header, i18n, showcase] = await Promise.all([
+    read("src/routes/product.$handle.tsx"),
+    read("src/components/HomeHero.tsx"),
+    read("src/components/SiteHeader.tsx"),
+    read("src/lib/i18n.tsx"),
+    read("src/components/BrandShowcaseSections.tsx"),
+  ]);
+  // Text buttons and labels carry no decorative icons.
+  assert.doesNotMatch(product, /FEATURE_ICONS|<Zap|<ShoppingBag|<Share2|<MessageCircle|<PackageX/);
+  assert.doesNotMatch(header, /<Percent|<LifeBuoy/);
+  // No uppercase eyebrow, no pill badges for price or stock.
+  assert.doesNotMatch(product, /uppercase tracking-\[0\.08em\]/);
+  assert.doesNotMatch(product, /rounded-full px-2\.5 py-1/);
+  assert.match(product, /<dl className="grid grid-cols-2 gap-x-5">/);
+  assert.doesNotMatch(hero, /bg-gradient-to-br/);
+  assert.doesNotMatch(i18n, /Discover the collection|Curated combinations/);
+  assert.doesNotMatch(showcase, /t\("brandSelection"\)/);
 });

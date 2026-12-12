@@ -4,30 +4,7 @@ import { useWishlistToggle } from "@/hooks/useWishlistToggle";
 import { createFileRoute, Link, notFound, useRouter } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
-import {
-  ChevronRight,
-  ChevronDown,
-  Cpu,
-  Cable,
-  HardDrive,
-  Monitor,
-  Battery,
-  Plug,
-  Palette,
-  Camera,
-  Bluetooth,
-  Sparkles,
-  Heart,
-  Loader2,
-  MessageCircle,
-  PackageX,
-  Minus,
-  Plus,
-  ShoppingBag,
-  Check,
-  Share2,
-  Zap,
-} from "lucide-react";
+import { ChevronRight, ChevronDown, Heart, Loader2, Minus, Plus } from "lucide-react";
 import { toast } from "sonner";
 
 import { CompareButton } from "@/components/CompareButton";
@@ -156,21 +133,6 @@ function ProductPending() {
     </StoreLayout>
   );
 }
-
-const FEATURE_ICONS = {
-  power: Zap,
-  technology: Cpu,
-  processor: Cpu,
-  port: Plug,
-  display: Monitor,
-  cable: Cable,
-  storage: HardDrive,
-  ram: Cpu,
-  battery: Battery,
-  camera: Camera,
-  bluetooth: Bluetooth,
-  color: Palette,
-} as const;
 
 function ProductUnavailable() {
   return <ProductStatus />;
@@ -573,7 +535,7 @@ function ProductDetails({ product }: { product: StoreProduct }) {
                 <Link
                   to="/brand/$slug"
                   params={{ slug: brand.slug }}
-                  className="text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground transition-colors hover:text-primary"
+                  className="text-sm font-medium text-muted-foreground transition-colors hover:text-primary hover:underline underline-offset-4"
                 >
                   {brand.label}
                 </Link>
@@ -597,9 +559,15 @@ function ProductDetails({ product }: { product: StoreProduct }) {
                     <bdi>{formatPrice(compareAt, price.currencyCode)}</bdi>
                   </del>
                 )}
-                {discount !== null && (
-                  <span className="rounded-md bg-primary/10 px-2 py-1 text-xs font-semibold text-primary">
-                    {language === "ar" ? "خصم" : "Save"} {discount}%
+                {discount !== null && compareAt && (
+                  <span className="text-sm font-medium text-destructive">
+                    {language === "ar" ? "وفّر" : "Save"}{" "}
+                    <bdi>
+                      {formatPrice(
+                        parseFloat(compareAt) - parseFloat(price.amount),
+                        price.currencyCode,
+                      )}
+                    </bdi>
                   </span>
                 )}
               </div>
@@ -607,21 +575,10 @@ function ProductDetails({ product }: { product: StoreProduct }) {
                 data-testid="product-stock-status"
                 data-stock={!inStock ? "out" : lowStock ? "low" : "in"}
                 className={cn(
-                  "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold",
-                  !inStock
-                    ? "bg-amber-500/12 text-amber-700 dark:text-amber-400"
-                    : lowStock
-                      ? "bg-amber-500/12 text-amber-700 dark:text-amber-400"
-                      : "bg-success/10 text-success",
+                  "text-sm font-medium",
+                  inStock && !lowStock ? "text-success" : "text-amber-700 dark:text-amber-400",
                 )}
               >
-                <span
-                  aria-hidden
-                  className={cn(
-                    "size-1.5 shrink-0 rounded-full",
-                    inStock && !lowStock ? "bg-success" : "bg-amber-500",
-                  )}
-                />
                 {!inStock
                   ? t("outOfStock")
                   : lowStock
@@ -693,19 +650,7 @@ function ProductDetails({ product }: { product: StoreProduct }) {
                     disabled={busy || !inStock || inCartQuantity >= maxQuantity}
                     className="press h-auto min-h-12 gap-1.5 whitespace-normal rounded-xl px-2 py-2 text-center leading-tight sm:gap-2 sm:px-3"
                   >
-                    {pending === "cart" ? (
-                      <Loader2 aria-hidden className="h-4 w-4 animate-spin" />
-                    ) : (
-                      inCartQuantity > 0 ? (
-                        inCartQuantity >= maxQuantity ? (
-                          <Check aria-hidden className="h-4 w-4" />
-                        ) : (
-                          <Plus aria-hidden className="h-4 w-4" />
-                        )
-                      ) : (
-                        <ShoppingBag aria-hidden className="h-4 w-4" />
-                      )
-                    )}
+                    {pending === "cart" && <Loader2 aria-hidden className="h-4 w-4 animate-spin" />}
                     {!inStock
                       ? t("soldOut")
                       : inCartQuantity >= maxQuantity
@@ -721,11 +666,7 @@ function ProductDetails({ product }: { product: StoreProduct }) {
                     disabled={busy || !inStock}
                     className="press h-auto min-h-12 gap-1.5 whitespace-normal rounded-xl border-border bg-card px-2 py-2 text-center leading-tight sm:gap-2 sm:px-3"
                   >
-                    {pending === "buy" ? (
-                      <Loader2 aria-hidden className="h-4 w-4 animate-spin" />
-                    ) : (
-                      <Zap aria-hidden className="h-4 w-4" />
-                    )}
+                    {pending === "buy" && <Loader2 aria-hidden className="h-4 w-4 animate-spin" />}
                     {language === "ar" ? "اشترِ الآن" : "Buy now"}
                   </Button>
                 </>
@@ -733,11 +674,8 @@ function ProductDetails({ product }: { product: StoreProduct }) {
                 <>
                   <div
                     data-testid="product-unavailable"
-                    className="col-span-2 flex items-start gap-3 rounded-xl border border-amber-500/25 bg-amber-500/[0.07] p-3.5"
+                    className="col-span-2 border-s-2 border-amber-500 ps-3"
                   >
-                    <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-amber-500/15 text-amber-700 dark:text-amber-400">
-                      <PackageX aria-hidden className="h-[18px] w-[18px]" />
-                    </span>
                     <div className="min-w-0">
                       <p className="text-sm font-semibold text-foreground">
                         {language === "ar" ? "هذا المنتج غير متوفر حاليًا" : "Currently out of stock"}
@@ -760,7 +698,6 @@ function ProductDetails({ product }: { product: StoreProduct }) {
                       rel="noopener noreferrer"
                       data-testid="product-availability-whatsapp"
                     >
-                      <MessageCircle aria-hidden className="h-4 w-4" />
                       {language === "ar" ? "اسأل عن التوفر عبر واتساب" : "Ask about availability on WhatsApp"}
                     </a>
                   </Button>
@@ -774,8 +711,7 @@ function ProductDetails({ product }: { product: StoreProduct }) {
                   data-testid="product-in-cart"
                   className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-xl border border-success/25 bg-success/10 px-3 py-2"
                 >
-                  <span className="inline-flex min-w-0 items-center gap-2 text-xs font-semibold text-success">
-                    <Check aria-hidden className="h-4 w-4 shrink-0" />
+                  <span className="min-w-0 text-xs font-semibold text-success">
                     {language === "ar"
                       ? `تمت الإضافة إلى السلة (${inCartQuantity})`
                       : `Added to cart (${inCartQuantity})`}
@@ -815,31 +751,21 @@ function ProductDetails({ product }: { product: StoreProduct }) {
                     </a>
                   )}
                 </div>
-                <div className="grid grid-cols-2 gap-3">
-                  {highlights.map((highlight) => {
-                    const HighlightIcon =
-                      FEATURE_ICONS[highlight.key as keyof typeof FEATURE_ICONS] ?? Sparkles;
-                    return (
-                      <div
-                        key={highlight.key}
-                        className="min-w-0 rounded-lg border border-border/60 bg-surface/30 p-3"
+                <dl className="grid grid-cols-2 gap-x-5">
+                  {highlights.map((highlight) => (
+                    <div key={highlight.key} className="min-w-0 border-t border-border/60 py-2.5">
+                      <dt className="break-words text-xs leading-snug text-muted-foreground">
+                        {language === "ar" ? highlight.labelAr : highlight.label}
+                      </dt>
+                      <dd
+                        title={highlight.value}
+                        className="mt-0.5 break-words text-sm font-semibold leading-snug text-foreground"
                       >
-                        <div className="mb-1.5 flex min-w-0 items-center gap-1.5 text-muted-foreground">
-                          <HighlightIcon aria-hidden className="h-4 w-4 shrink-0 text-primary" />
-                          <span className="min-w-0 break-words text-xs leading-snug">
-                            {language === "ar" ? highlight.labelAr : highlight.label}
-                          </span>
-                        </div>
-                        <strong
-                          title={highlight.value}
-                          className="block break-words text-sm font-semibold leading-snug text-foreground"
-                        >
-                          {formatProductHighlight(highlight.key, highlight.value)}
-                        </strong>
-                      </div>
-                    );
-                  })}
-                </div>
+                        {formatProductHighlight(highlight.key, highlight.value)}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
               </section>
             )}
 
@@ -858,7 +784,7 @@ function ProductDetails({ product }: { product: StoreProduct }) {
 
             <div
               data-testid="product-secondary-actions"
-              className="grid grid-cols-3 gap-2"
+              className="grid grid-cols-3 gap-2 border-t border-border/60 pt-2"
               role="group"
               aria-label={language === "ar" ? "إجراءات المنتج" : "Product actions"}
             >
@@ -868,7 +794,7 @@ function ProductDetails({ product }: { product: StoreProduct }) {
                 onClick={() => toggleWishlist(node.handle)}
                 aria-pressed={wishlisted}
                 aria-label={wishlisted ? t("removeWishlist") : t("saveWishlist")}
-                className="h-11 min-w-0 rounded-xl border border-border/70 bg-card px-2 text-xs hover:border-primary/30 hover:bg-primary/[0.04] sm:text-sm"
+                className="h-11 min-w-0 rounded-lg px-2 text-xs font-medium text-foreground/80 hover:bg-surface hover:text-foreground sm:text-sm"
               >
                 <Heart
                   className={cn("h-4 w-4 shrink-0", wishlisted && "fill-primary text-primary")}
@@ -885,9 +811,8 @@ function ProductDetails({ product }: { product: StoreProduct }) {
                 size="sm"
                 onClick={handleShare}
                 aria-label={t("shareProduct")}
-                className="h-11 min-w-0 rounded-xl border border-border/70 bg-card px-2 text-xs hover:border-primary/30 hover:bg-primary/[0.04] sm:text-sm"
+                className="h-11 min-w-0 rounded-lg px-2 text-xs font-medium text-foreground/80 hover:bg-surface hover:text-foreground sm:text-sm"
               >
-                <Share2 aria-hidden className="h-4 w-4 shrink-0" />
                 <span className="truncate sm:hidden">{t("shareShort")}</span>
                 <span className="hidden truncate sm:inline">{t("shareProduct")}</span>
               </Button>
@@ -895,7 +820,7 @@ function ProductDetails({ product }: { product: StoreProduct }) {
                 asChild
                 variant="ghost"
                 size="sm"
-                className="h-11 min-w-0 rounded-xl border border-success/25 bg-success/[0.06] px-2 text-xs text-success hover:bg-success/10 hover:text-success sm:text-sm"
+                className="h-11 min-w-0 rounded-lg px-2 text-xs font-medium text-foreground/80 hover:bg-surface hover:text-foreground sm:text-sm"
               >
                 <a
                   href={whatsappOrderUrl}
@@ -903,7 +828,6 @@ function ProductDetails({ product }: { product: StoreProduct }) {
                   rel="noopener noreferrer"
                   aria-label={language === "ar" ? "اسأل عن المنتج" : "Ask a question"}
                 >
-                  <MessageCircle className="h-4 w-4" />
                   <span className="sm:hidden">{language === "ar" ? "اسألنا" : "Ask us"}</span>
                   <span className="hidden sm:inline">
                     {language === "ar" ? "اسأل عن المنتج" : "Ask a question"}
