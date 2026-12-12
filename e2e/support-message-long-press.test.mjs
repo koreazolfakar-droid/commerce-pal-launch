@@ -23,3 +23,9 @@ test("long-press context handling preserves the existing horizontal swipe-to-rep
   assert.match(source, /onTouchEnd=\{event =>/);
   assert.match(source, /if \(dx > 52 && dy < 30 && dx > dy \* 2\) quoteMessage\(message\)/);
 });
+
+test("changing support threads clears stale message context actions", async () => {
+  const source = await readFile(new URL("../src/components/support/SupportThread.tsx", import.meta.url), "utf8");
+  assert.match(source, /setContextMenuMessageId\(null\)/);
+  assert.match(source, /\[customerId, viewerId, sender\]/);
+});
