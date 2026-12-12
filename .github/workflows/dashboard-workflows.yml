@@ -21,7 +21,7 @@ on:
         ".github/workflows/dashboard-workflows.yml",
       ]
   push:
-    branches: [main]
+    branches: [main, feat/guest-support-access]
     paths:
       [
         "src/dashboard/**",
