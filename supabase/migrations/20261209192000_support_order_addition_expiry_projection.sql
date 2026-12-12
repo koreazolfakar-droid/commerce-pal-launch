@@ -50,6 +50,14 @@ begin
  select * into req from private.support_order_additions where id=p_id and customer_id=p_customer_id for update;
  if p_action='request' and found then
    if req.order_id is distinct from p_order_id or req.variant_id is distinct from p_variant_id or req.quantity is distinct from p_quantity or req.unit_price is distinct from p_expected_price or req.previous_total is distinct from p_expected_total then raise exception 'Request identifier conflict'; end if;
+   -- Match the list projection on replay without mutating the request row.
+   -- Do not lock the order here: lifecycle writers use a different lock order.
+   select * into ord from public.store_orders
+   where id=req.order_id and customer_user_id=req.customer_id;
+   if not found or ord.status not in ('new','confirmed') or ord.payment_status<>'unpaid'
+      or ord.version<>req.order_version or ord.total<>req.previous_total then
+     return jsonb_build_object('id',req.id,'status','expired');
+   end if;
    return jsonb_build_object('id',req.id,'status',req.status);
  elsif p_action<>'request' then
    if not found then raise exception 'Addition request not found' using errcode='42501'; end if;
