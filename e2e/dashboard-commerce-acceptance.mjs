@@ -567,6 +567,7 @@ try {
     const headers = await req.allHeaders();
     delete headers["content-length"];
     delete headers["host"];
+    // nosemgrep: typescript.react.security.react-insecure-request.react-insecure-request
     const response = await fetch(`http://127.0.0.1:${piiPort}`, {
       method: req.method(),
       headers,
