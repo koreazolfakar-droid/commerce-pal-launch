@@ -435,6 +435,40 @@ test("customers and staff cannot write ciphertext columns directly; RLS still is
   await rejects(asCustomer(CUSTOMER_A, () => db.query(`update public.store_customer_profiles set phone_bidx = 'pb1.' || repeat('A', 43) where user_id = $1`, [CUSTOMER_A])), /permission denied/);
   await rejects(asStaff(() => db.query(`update public.store_customers set phone_enc = $1`, [forged])), /permission denied/);
   await rejects(asCustomer(CUSTOMER_A, () => db.query(`truncate public.store_customer_addresses`)), /permission denied/);
+  await rejects(
+    asCustomer(CUSTOMER_A, () => db.query(`insert into public.store_customer_profiles (user_id, phone_enc) values ($1, $2) on conflict (user_id) do update set phone_enc = excluded.phone_enc`, [CUSTOMER_A, forged])),
+    /permission denied/,
+  );
+
+  // Every column authenticated could write before the migration is still writable
+  // (RLS decides rows), e.g. the upsert supabase-js sends for profile saves.
+  await asCustomer(CUSTOMER_A, () =>
+    db.query(
+      `insert into public.store_customer_profiles (user_id, full_name) values ($1, 'Upsert Name')
+       on conflict (user_id) do update set user_id = excluded.user_id, full_name = excluded.full_name`,
+      [CUSTOMER_A],
+    ),
+  );
+  const [upserted] = await rows(`select full_name from public.store_customer_profiles where user_id = $1`, [CUSTOMER_A]);
+  assert.equal(upserted.full_name, "Upsert Name");
+  await rejects(
+    asCustomer(CUSTOMER_B, () => db.query(`update public.store_customer_profiles set user_id = $1 where user_id = $2`, [CUSTOMER_A, CUSTOMER_B])),
+    /violates row-level security|duplicate key|permission denied/,
+  );
+  // Restore the seeded name: later tests search for it by name.
+  await db.query(`update public.store_customer_profiles set full_name = 'Rami' where user_id = $1`, [CUSTOMER_A]);
+  const [columnGrants] = await rows(`
+    select bool_and(has_column_privilege('authenticated', 'public.' || table_name, column_name, 'update')) filter (where column_name !~ '(_enc|_bidx|phone_matches_auth)$|^pii_') as legacy_writable,
+           bool_or(has_column_privilege('authenticated', 'public.' || table_name, column_name, 'update')) filter (where column_name ~ '(_enc|_bidx|phone_matches_auth)$|^pii_') as encrypted_writable
+    from information_schema.columns
+    where table_schema = 'public' and table_name in ('store_customer_addresses', 'store_customer_profiles', 'store_customers')`);
+  const notWritable = await rows(`
+    select table_name || '.' || column_name as col from information_schema.columns
+    where table_schema = 'public' and table_name in ('store_customer_addresses', 'store_customer_profiles', 'store_customers')
+      and column_name !~ '(_enc|_bidx|phone_matches_auth)$|^pii_'
+      and not has_column_privilege('authenticated', 'public.' || table_name, column_name, 'update')`);
+  assert.deepEqual(notWritable, []);
+  assert.deepEqual(columnGrants, { legacy_writable: true, encrypted_writable: false });
 
   const otherAddresses = await asCustomer(CUSTOMER_B, () => rows(`select id from public.store_customer_addresses where user_id = $1`, [CUSTOMER_A]));
   assert.equal(otherAddresses.length, 0);

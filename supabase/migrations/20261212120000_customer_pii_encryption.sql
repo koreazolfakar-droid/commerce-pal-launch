@@ -237,31 +237,30 @@ create index if not exists store_sales_customer_phone_bidx_idx
 --    (service role) or SECURITY DEFINER functions. RLS stays enabled.
 -- ---------------------------------------------------------------------------
 
-revoke insert, update, truncate, references, trigger on public.store_customer_addresses from authenticated;
-grant insert (
-  user_id, nickname, address_type, formatted_address, area_street, building_name, building_number,
-  floor, unit, door_details, phone, delivery_instructions, latitude, longitude, place_id,
-  photo_paths, voice_note_path, editing_address_id, is_default, is_draft, draft_step
-) on public.store_customer_addresses to authenticated;
-grant update (
-  nickname, address_type, formatted_address, area_street, building_name, building_number,
-  floor, unit, door_details, phone, delivery_instructions, latitude, longitude, place_id,
-  photo_paths, voice_note_path, is_default, draft_step
-) on public.store_customer_addresses to authenticated;
-
-revoke insert, update, truncate, references, trigger on public.store_customer_profiles from authenticated;
-grant insert (user_id, full_name, phone, email) on public.store_customer_profiles to authenticated;
-grant update (full_name, phone, email) on public.store_customer_profiles to authenticated;
-
-revoke insert, update, truncate, references, trigger on public.store_customers from authenticated;
-grant insert (
-  phone, phone_normalized, name, email, city, default_address, internal_notes, tags, is_vip,
-  is_blocked, total_orders, total_spent, last_order_at, is_profile_managed
-) on public.store_customers to authenticated;
-grant update (
-  phone, phone_normalized, name, email, city, default_address, internal_notes, tags, is_vip,
-  is_blocked, total_orders, total_spent, last_order_at, is_profile_managed, updated_at
-) on public.store_customers to authenticated;
+-- authenticated keeps INSERT/UPDATE on every column it could write before this
+-- migration (RLS still decides which rows), and gets none on the new
+-- ciphertext, blind-index and status columns. TRUNCATE/REFERENCES/TRIGGER,
+-- which bypass or sidestep RLS, are removed.
+do $grants$
+declare
+  v_table text;
+  v_columns text;
+  v_new_columns constant text[] := array[
+    'phone_enc', 'phone_bidx', 'phone_matches_auth', 'default_address_enc',
+    'address_details_enc', 'location_enc', 'pii_encrypted_at', 'pii_verified_at'
+  ];
+begin
+  foreach v_table in array array['store_customer_addresses', 'store_customer_profiles', 'store_customers'] loop
+    execute format('revoke insert, update, truncate, references, trigger on public.%I from authenticated', v_table);
+    select string_agg(quote_ident(a.attname), ', ' order by a.attnum) into v_columns
+    from pg_attribute a
+    where a.attrelid = format('public.%I', v_table)::regclass
+      and a.attnum > 0 and not a.attisdropped and a.attgenerated = ''
+      and not (a.attname = any(v_new_columns));
+    execute format('grant insert (%s), update (%s) on public.%I to authenticated', v_columns, v_columns, v_table);
+  end loop;
+end
+$grants$;
 
 -- ---------------------------------------------------------------------------
 -- 4. Guard triggers
