@@ -351,8 +351,7 @@ export async function updateCustomerProfile(
 
   if (saved) return saved;
 
-  // Preserve the previous no-op behavior for an empty patch.
-  return ensureCustomerProfile({ id: userId } as User);
+  throw new Error("No profile changes provided");
 }
 
 type CustomerOrdersEdgeResponse = {
