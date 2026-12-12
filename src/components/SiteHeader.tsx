@@ -19,6 +19,7 @@ import { LanguageToggle } from "@/components/LanguageToggle";
 import { applyCmsBrands, buildStoreBrands } from "@/lib/brandDirectory";
 import { cmsQueryOptions } from "@/lib/cmsQuery";
 import { categoryLabel, useLanguage } from "@/lib/i18n";
+import { warmSearch } from "@/lib/searchWarmup";
 import { importWithChunkRecovery } from "@/lib/lazyChunkRecovery";
 import { useHydrated } from "@/hooks/useHydrated";
 import { collectionsQueryOptions, navigationCatalogQueryOptions } from "@/lib/queries";
@@ -134,6 +135,8 @@ export function SiteHeader() {
 
           <button
             type="button"
+            onPointerDown={warmSearch}
+            onFocus={warmSearch}
             onClick={() => setSearchOpen(true)}
             aria-label={t("search")}
             className="flex h-10 w-full items-center gap-2.5 rounded-md border bg-surface px-4 text-[13px] text-muted-foreground transition-colors hover:border-primary"

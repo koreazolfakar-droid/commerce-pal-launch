@@ -1577,6 +1577,11 @@ export async function fetchProductRecommendations(handle: string, first = 8) {
   return current ? rankProductRecommendations(current, products, first) : [];
 }
 
+/** Starts (or reuses) the catalogue snapshot load so the first search answers instantly. */
+export async function warmSearchIndex(): Promise<void> {
+  await loadSnapshot();
+}
+
 export async function searchStorefront(term: string) {
   const normalized = term.trim();
   if (!normalized) {

@@ -31,21 +31,11 @@ import { reportRuntimeError } from "../lib/runtime-error-reporting";
 import { STORE_NAME } from "@/lib/storeConfig";
 import { buildContentSecurityPolicy } from "@/lib/contentSecurityPolicy";
 import { importWithChunkRecovery } from "@/lib/lazyChunkRecovery";
+import plexSansLatin400 from "@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-400-normal.woff2?url";
 
-const FONT_STYLESHEET_URL =
-  "https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap";
-
-const FONT_LOAD_SCRIPT = `(function(){
-  var href=${JSON.stringify(FONT_STYLESHEET_URL)};
-  if(document.querySelector('link[data-space-call-fonts="stylesheet"]')) return;
-  var link=document.createElement("link");
-  link.rel="stylesheet";
-  link.href=href;
-  link.media="print";
-  link.dataset.spaceCallFonts="stylesheet";
-  link.onload=function(){this.media="all";};
-  document.head.appendChild(link);
-})();`;
+// The latin regular face is used by every page's first paint; preloading it
+// starts the download alongside the stylesheet instead of after it.
+const PRIMARY_FONT_URL = plexSansLatin400;
 
 function NotFoundComponent() {
   const { t } = useLanguage();
@@ -155,21 +145,17 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         rel: "stylesheet",
         href: appCss,
       },
-      { rel: "preconnect", href: "https://fonts.googleapis.com" },
       {
-        rel: "preconnect",
-        href: "https://fonts.gstatic.com",
+        rel: "preload",
+        href: PRIMARY_FONT_URL,
+        as: "font",
+        type: "font/woff2",
         crossOrigin: "anonymous",
       },
       {
         rel: "preconnect",
         href: "https://rtwyankpxtffqqrasyzw.supabase.co",
         crossOrigin: "anonymous",
-      },
-      {
-        rel: "preload",
-        href: FONT_STYLESHEET_URL,
-        as: "style",
       },
       { rel: "icon", href: "/logo.svg", type: "image/svg+xml" },
       { rel: "manifest", href: "/manifest.webmanifest" },
@@ -188,10 +174,6 @@ function RootShell({ children }: { children: ReactNode }) {
         <ScriptOnce>{THEME_INIT_SCRIPT}</ScriptOnce>
         <ScriptOnce>{LANGUAGE_INIT_SCRIPT}</ScriptOnce>
         <HeadContent />
-        <ScriptOnce>{FONT_LOAD_SCRIPT}</ScriptOnce>
-        <noscript>
-          <link rel="stylesheet" href={FONT_STYLESHEET_URL} />
-        </noscript>
       </head>
       <body>
         <LanguageProvider>

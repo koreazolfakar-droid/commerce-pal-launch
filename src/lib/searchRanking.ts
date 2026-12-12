@@ -130,7 +130,8 @@ function tokenMatchScore(
         continue;
       }
 
-      if (!numeric && variant.length >= 4 && fieldToken.startsWith(variant)) {
+      // Three letters are enough for a word start, so results follow the shopper while typing.
+      if (!numeric && variant.length >= 3 && fieldToken.startsWith(variant)) {
         best = Math.max(best, weight + 12);
         continue;
       }
