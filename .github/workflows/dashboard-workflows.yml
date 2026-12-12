@@ -1,25 +1,10 @@
 name: Dashboard Workflows
 
 on:
+  # Always validate the complete PR head against main; path filters previously
+  # made it possible for guest-support changes to receive no PR-event run.
   pull_request:
     branches: [main]
-    paths:
-      [
-        "src/dashboard/**",
-        "src/components/support/**",
-        "src/routes/guest-support.tsx",
-        "supabase/functions/guest-support-intake/**",
-        "supabase/migrations/*guest_support*.sql",
-        "supabase/migrations/*support_order_addition*.sql",
-        "src/integrations/supabase/**",
-        "e2e/dashboard-*",
-        "e2e/guest-support-*.test.mjs",
-        "e2e/support-*.test.mjs",
-        "e2e/helpers/**",
-        "package.json",
-        "bun.lock",
-        ".github/workflows/dashboard-workflows.yml",
-      ]
   push:
     branches: [main, feat/guest-support-access]
     paths:
