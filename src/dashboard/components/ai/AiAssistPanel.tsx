@@ -57,6 +57,19 @@ function contextSlugs(context: Record<string, unknown> | undefined) {
   return slugs;
 }
 
+function contextNames(context: Record<string, unknown> | undefined, key: string) {
+  const value = context?.[key];
+  if (!Array.isArray(value)) return new Set<string>();
+  return new Set(
+    value
+      .map((item) =>
+        item && typeof item === "object" ? (item as { name?: unknown }).name : undefined,
+      )
+      .filter((name): name is string => typeof name === "string" && Boolean(name.trim()))
+      .map((name) => name.trim().toLocaleLowerCase()),
+  );
+}
+
 function suggestionIssue({
   field,
   value,
@@ -382,13 +395,22 @@ export default function AiAssistPanel({
       setExtraFields(discoveredFields);
       setResult(response);
       const discoveredMap = new Map(discoveredFields.map((field) => [field.key, field] as const));
+      const knownBrands = contextNames(context, "availableBrands");
+      // Pre-select draft copy and exact catalog matches so "Apply" works in one step.
+      // Identifiers, specifications and blocked or high-risk values stay manual.
       const safeSuggestions = response.suggestions.filter((suggestion) => {
         const definition = discoveredMap.get(suggestion.field) ?? fieldMap.get(suggestion.field);
+        if (!definition || suggestion.decision === "block" || localIssue(suggestion, definition))
+          return false;
+        if (suggestion.decision === "allow" && !definition.review) return true;
+        const value = suggestion.value.trim().toLocaleLowerCase();
+        if (suggestion.field === "brandName") return knownBrands.has(value);
+        // A proposed category unlocks its specification template, so it stays an explicit choice.
+        if (suggestion.field === "categoryName") return false;
         return (
-          definition &&
-          suggestion.decision === "allow" &&
           !definition.review &&
-          !localIssue(suggestion, definition)
+          !suggestion.field.startsWith("spec__") &&
+          suggestion.risk !== "high"
         );
       });
       setSelected(new Set(safeSuggestions.map((suggestion) => suggestion.field)));
@@ -769,7 +791,7 @@ export default function AiAssistPanel({
                       </div>
 
                       {result.warnings.length ? (
-                        <details className="spacecall-ai-warnings rounded-xl border border-amber-100 bg-amber-50 px-3.5 py-3">
+                        <details className="spacecall-ai-warnings rounded-xl border border-amber-100 bg-amber-50 px-3.5 py-3" open={!eligibleSuggestions.length}>
                           <summary className="cursor-pointer text-xs font-bold text-amber-800">
                             {t("Review warnings")} ({result.warnings.length})
                           </summary>
@@ -781,6 +803,17 @@ export default function AiAssistPanel({
                         </details>
                       ) : null}
 
+                      {!eligibleSuggestions.length ? (
+                        <div
+                          role="status"
+                          className="spacecall-ai-empty-result rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-3 text-xs leading-5 text-amber-900"
+                        >
+                          <strong className="block">{t("AI could not prepare usable values for this product.")}</strong>
+                          {t(
+                            "Live product research is limited for new or uncommon models. Open Advanced AI options and paste the official specification text or the manufacturer page link, then run again.",
+                          )}
+                        </div>
+                      ) : null}
                       {extraFields.length ? (
                         <p className="rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs leading-5 text-indigo-900">
                           {t("AI located a matching category template. Review the category selection together with its specifications before applying.")}
