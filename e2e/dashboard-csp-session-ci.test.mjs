@@ -72,7 +72,10 @@ test("CSP uses a per-request nonce and removes script unsafe-inline", () => {
   assert.match(root, /<ScriptOnce>\{THEME_INIT_SCRIPT\}<\/ScriptOnce>/);
   assert.match(root, /<ScriptOnce>\{LANGUAGE_INIT_SCRIPT\}<\/ScriptOnce>/);
   assert.doesNotMatch(root, /HOME_HERO_DISCOVERY_SCRIPT/);
-  assert.match(root, /<ScriptOnce>\{FONT_LOAD_SCRIPT\}<\/ScriptOnce>/);
+  // Fonts are self-hosted: no third-party stylesheet or font origin in the document or CSP.
+  assert.doesNotMatch(root, /fonts\.googleapis\.com|fonts\.gstatic\.com/);
+  assert.match(root, /as: "font"/);
+  assert.doesNotMatch(csp, /fonts\.googleapis\.com|fonts\.gstatic\.com/);
   assert.doesNotMatch(root, /dangerouslySetInnerHTML/);
 
   assert.match(csp, /'nonce-\$\{nonce\}'/);

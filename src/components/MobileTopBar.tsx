@@ -10,6 +10,7 @@ import { cmsQueryOptions } from "@/lib/cmsQuery";
 import { useLanguage } from "@/lib/i18n";
 import { importWithChunkRecovery } from "@/lib/lazyChunkRecovery";
 import { STORE_NAME } from "@/lib/storeConfig";
+import { warmSearch } from "@/lib/searchWarmup";
 
 const LazySearchOverlay = lazy(() =>
   importWithChunkRecovery("search-overlay", () =>
@@ -85,7 +86,7 @@ export function MobileTopBar({
   return (
     <>
       <header className="mobile-top-bar sticky top-0 z-40 border-b border-border/45 bg-background/96 shadow-[0_8px_24px_-24px_rgba(15,23,42,.48)] backdrop-blur-xl lg:hidden">
-        <div className="mx-auto grid h-[4.25rem] w-full max-w-md grid-cols-[5.75rem_minmax(0,1fr)_5.75rem] items-center gap-2 px-4">
+        <div className="relative mx-auto grid h-[4.25rem] w-full max-w-md grid-cols-[5.75rem_minmax(0,1fr)_5.75rem] items-center gap-2 px-4">
           <button
             type="button"
             aria-label={t("openMenu")}
@@ -99,7 +100,12 @@ export function MobileTopBar({
             to="/"
             aria-label={`${storeName} home`}
             data-testid="mobile-brand"
-            className="flex min-w-0 items-center justify-center gap-2 overflow-hidden"
+            aria-hidden={stickySearch || undefined}
+            tabIndex={stickySearch ? -1 : undefined}
+            className={
+              "flex min-w-0 items-center justify-center gap-2 overflow-hidden transition-opacity duration-200 motion-reduce:transition-none" +
+              (stickySearch ? " invisible opacity-0" : "")
+            }
           >
             <img
               src={logoUrl}
@@ -116,8 +122,37 @@ export function MobileTopBar({
             </span>
           </Link>
 
+          {showSearch ? (
+            // Once the inline search scrolls away, the bar itself becomes the search:
+            // it replaces the logo instead of stacking a second bar under the header.
+            <div
+              data-testid="mobile-sticky-search"
+              data-visible={stickySearch}
+              aria-hidden={!stickySearch}
+              inert={!stickySearch}
+              className={
+                "absolute inset-y-0 start-[3.75rem] end-[3.75rem] flex items-center transition-[opacity,transform] duration-200 ease-out motion-reduce:transition-none" +
+                (stickySearch ? " translate-y-0 opacity-100" : " pointer-events-none translate-y-1 opacity-0")
+              }
+            >
+              <button
+                type="button"
+                tabIndex={stickySearch ? 0 : -1}
+                onPointerDown={warmSearch}
+                onClick={() => setSearchOpen(true)}
+                className="press flex h-10 min-w-0 w-full items-center gap-2 rounded-lg border border-border/65 bg-surface px-3 text-start text-[13px] font-medium text-muted-foreground transition-colors hover:border-primary/25"
+              >
+                <Search aria-hidden className="h-4 w-4 shrink-0" strokeWidth={1.9} />
+                <span className="truncate">{t("search")}</span>
+              </button>
+            </div>
+          ) : null}
+
           <div className="flex min-w-0 items-center justify-end gap-1">
-            <ThemeToggle className="mobile-header-action h-11 w-11 rounded-none border-0 bg-transparent shadow-none hover:bg-transparent hover:text-primary" />
+            {/* Hidden while the compact search fills the bar. */}
+            <div className={stickySearch ? "invisible flex" : "flex"}>
+              <ThemeToggle className="mobile-header-action h-11 w-11 rounded-none border-0 bg-transparent shadow-none hover:bg-transparent hover:text-primary" />
+            </div>
             <CustomerAccountButton
               variant="icon"
               className="mobile-header-action h-11 w-11 rounded-none border-0 bg-transparent shadow-none hover:bg-transparent hover:text-primary"
@@ -125,31 +160,6 @@ export function MobileTopBar({
           </div>
         </div>
 
-        {showSearch ? (
-          <div
-            data-testid="mobile-sticky-search"
-            data-visible={stickySearch}
-            aria-hidden={!stickySearch}
-            inert={!stickySearch}
-            className={
-              // Positioned below the bar so showing it never shifts the page content.
-              "absolute inset-x-0 top-full border-b border-border/45 bg-background/96 backdrop-blur-xl transition-[opacity,transform] duration-200 ease-out motion-reduce:transition-none " +
-              (stickySearch ? "translate-y-0 opacity-100" : "pointer-events-none -translate-y-2 opacity-0")
-            }
-          >
-            <div className="mx-auto max-w-md px-4 py-2">
-              <button
-                type="button"
-                tabIndex={stickySearch ? 0 : -1}
-                onClick={() => setSearchOpen(true)}
-                className="press flex h-10 min-w-0 w-full items-center gap-2.5 rounded-lg border border-border/65 bg-card px-3.5 text-start text-[12.5px] font-medium text-muted-foreground transition hover:border-primary/25 hover:bg-accent/50"
-              >
-                <Search className="h-[17px] w-[17px] shrink-0" strokeWidth={1.9} />
-                <span className="truncate">{t("search")}</span>
-              </button>
-            </div>
-          </div>
-        ) : null}
       </header>
 
       {showSearch || showCategoryRail ? (
@@ -190,6 +200,7 @@ export function MobileTopBar({
               <button
                 ref={inlineSearchRef}
                 type="button"
+                onPointerDown={warmSearch}
                 onClick={() => setSearchOpen(true)}
                 className="press flex h-11 min-w-0 w-full items-center gap-2.5 rounded-xl border border-border/65 bg-card px-3.5 text-start text-[12.5px] font-medium text-muted-foreground shadow-sm transition hover:border-primary/25 hover:bg-accent/50"
               >

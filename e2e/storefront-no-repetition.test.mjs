@@ -88,7 +88,10 @@ test("mobile search follows the shopper into the sticky bar after scrolling", as
   assert.match(topBar, /new IntersectionObserver\(/);
   assert.match(topBar, /ref=\{inlineSearchRef\}/);
   assert.match(topBar, /inert=\{!stickySearch\}/);
-  assert.match(topBar, /absolute inset-x-0 top-full/);
+  // The compact search takes the logo's place inside the bar instead of stacking a second bar.
+  assert.match(topBar, /absolute inset-y-0 start-\[3\.75rem\] end-\[3\.75rem\]/);
+  assert.doesNotMatch(topBar, /absolute inset-x-0 top-full/);
+  assert.match(topBar, /onPointerDown=\{warmSearch\}/);
 });
 
 test("storefront avoids template-looking decoration", async () => {
@@ -109,4 +112,26 @@ test("storefront avoids template-looking decoration", async () => {
   assert.doesNotMatch(hero, /bg-gradient-to-br/);
   assert.doesNotMatch(i18n, /Discover the collection|Curated combinations/);
   assert.doesNotMatch(showcase, /t\("brandSelection"\)/);
+});
+
+test("search dialog is full-screen on phones with recent searches and keyboard results", async () => {
+  const [overlay, recent, warmup, header, root, csp] = await Promise.all([
+    read("src/components/SearchOverlay.tsx"),
+    read("src/lib/recentSearches.ts"),
+    read("src/lib/searchWarmup.ts"),
+    read("src/components/SiteHeader.tsx"),
+    read("src/routes/__root.tsx"),
+    read("src/lib/contentSecurityPolicy.ts"),
+  ]);
+  assert.match(overlay, /fixed inset-0 z-50 flex flex-col/);
+  assert.match(overlay, /role="combobox"/);
+  assert.match(overlay, /aria-activedescendant=/);
+  assert.match(overlay, /role="listbox"/);
+  assert.match(overlay, /readRecentSearches\(\)/);
+  assert.match(overlay, /<Highlighted text=\{displayTitle\} query=\{query\} \/>/);
+  assert.match(recent, /MAX_RECENT = 6/);
+  assert.match(warmup, /warmSearchIndex\(\)/);
+  assert.match(header, /onPointerDown=\{warmSearch\}/);
+  // Fonts are served from this origin.
+  assert.doesNotMatch(root + csp, /fonts\.googleapis\.com|fonts\.gstatic\.com/);
 });

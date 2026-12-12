@@ -86,6 +86,10 @@ export function fetchProductRecommendations(handle: string, first = 8): Promise<
   return nativeStore.fetchProductRecommendations(handle, first);
 }
 
+export function warmSearchIndex(): Promise<void> {
+  return nativeStore.warmSearchIndex();
+}
+
 export function searchStorefront(
   term: string,
 ): Promise<{ products: StoreProduct[]; collections: StoreCollection[] }> {
