@@ -9,6 +9,8 @@ import { setTimeout as pause } from "node:timers/promises";
 import { createClient } from "@supabase/supabase-js";
 import { chromium } from "@playwright/test";
 import postgres from "postgres";
+import { loadPiiKeyring } from "../supabase/functions/_shared/piiCrypto.ts";
+import { encryptOrderPayload } from "../supabase/functions/_shared/piiRecords.ts";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const stackDir =
@@ -443,6 +445,11 @@ try {
     "customer-pii",
   );
   await ready(`http://127.0.0.1:${piiPort}`, piiServer);
+  // Same keys as the create-order/customer-pii processes above, so this test
+  // can reproduce the exact deterministic (keyed-fingerprint) shape that
+  // encryptOrderPayload sends to the RPC, without going through the real
+  // HTTP endpoint for every scenario.
+  const piiKeyring = await loadPiiKeyring((name) => piiEnv[name]);
   const customerSession = data(await customer.auth.getSession(), "customer session").session;
   const payload = {
     idempotency_key: randomUUID(),
@@ -510,8 +517,12 @@ try {
   assert.ok(data(await readProduct(customer), "read shared order status").some(item => item.body === "Order status " + shareStatus.p_order_number + ": New"));
   checked("account-bound order status sharing rejects non-staff and guest orders");
   assert.equal(await stock(), 20, "New orders reserve stock only when staff confirms");
+  // Reproduce the exact encrypted shape create-order sent for this same
+  // idempotency key (deterministic keyed fingerprints, fresh ciphertext
+  // nonces) so the idempotency match succeeds and the account-ownership
+  // check below is what actually gets exercised.
   const otherOwner = await admin.rpc("create_store_order_for_customer_internal", {
-    payload,
+    payload: await encryptOrderPayload(piiKeyring, payload),
     p_customer_user_id: session.user.id,
   });
   assert.equal(otherOwner.error?.message, "order_account_conflict");
