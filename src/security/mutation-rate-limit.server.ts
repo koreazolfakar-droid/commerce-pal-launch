@@ -25,15 +25,17 @@ function syncServerSupabaseEnv(env: unknown) {
   }
 }
 
-function clientAddress(request: Request) {
-  const direct =
-    request.headers.get("cf-connecting-ip") ??
-    request.headers.get("true-client-ip") ??
-    request.headers.get("x-real-ip");
-  if (direct) return direct.trim().slice(0, 160);
-
-  const forwarded = request.headers.get("x-forwarded-for");
-  return forwarded?.split(",")[0]?.trim().slice(0, 160) || "unknown";
+/**
+ * Only Cloudflare's edge-set CF-Connecting-IP is trusted: Cloudflare overwrites
+ * any client-supplied value. True-Client-IP, X-Real-IP and X-Forwarded-For are
+ * client-controlled whenever a request does not traverse Cloudflare, so rotating
+ * forged values would otherwise mint a fresh rate-limit bucket per request.
+ * Requests without a trusted address share one conservative bucket.
+ */
+export function trustedClientAddress(request: Request) {
+  const value = request.headers.get("cf-connecting-ip")?.trim() ?? "";
+  if (!value || value.length > 64 || !/^[0-9A-Fa-f:.]+$/.test(value)) return "unknown";
+  return value;
 }
 
 async function sha256(value: string) {
@@ -51,7 +53,7 @@ export async function consumeSharedMutationRateLimit(
 ): Promise<MutationRateLimitDecision> {
   syncServerSupabaseEnv(env);
 
-  const addressHash = await sha256(`mutation|${clientAddress(request)}`);
+  const addressHash = await sha256(`mutation|${trustedClientAddress(request)}`);
   const key = `server-mutation:${addressHash}`;
 
   try {

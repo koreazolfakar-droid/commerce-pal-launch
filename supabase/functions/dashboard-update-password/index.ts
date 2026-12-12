@@ -227,6 +227,15 @@ Deno.serve(async (req) => {
     return json(req, { error: "password_update_failed" }, 500);
   }
 
+  // A password change must evict every other session (e.g. a stolen refresh
+  // token on another device). The caller's current session is kept.
+  let otherSessionsRevoked = true;
+  const { error: revokeError } = await admin.auth.admin.signOut(token, "others");
+  if (revokeError) {
+    otherSessionsRevoked = false;
+    console.warn("[dashboard-security] revoking other sessions failed", revokeError.message);
+  }
+
   const sessionId = typeof claims.session_id === "string" ? claims.session_id : null;
   const userAgent = (req.headers.get("user-agent") ?? "").slice(0, 500);
   const { error: auditError } = await admin.from("dashboard_security_events").insert({
@@ -237,6 +246,7 @@ Deno.serve(async (req) => {
     metadata: {
       source: "dashboard-update-password",
       hibp_server_checked: true,
+      other_sessions_revoked: otherSessionsRevoked,
     },
   });
 

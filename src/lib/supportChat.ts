@@ -1,3 +1,4 @@
+import { callPiiGateway, phoneSearchDigits, phoneSearchTokens } from "@/lib/piiGateway";
 import { looseSupabase } from "@/integrations/supabase/looseClient";
 import type { StoreProduct } from "@/lib/storeTypes";
 import type { SupportOutboxEntry } from "./supportOutbox";
@@ -136,7 +137,11 @@ export type SupportInboxRow = SupportConversation & { pinned?: boolean; archived
 export type SupportInboxPreferences = { pinned: boolean; archived: boolean; category: SupportInboxCategory; note: string };
 export async function loadSupportInbox(page = 0, filter: SupportInboxFilter = "all", search = "", signal?: AbortSignal): Promise<{ conversations: SupportInboxRow[]; hasMore: boolean; enhanced: boolean }> {
   const offset = Math.max(0, Math.floor(page)) * SUPPORT_PAGE_SIZE;
-  const request = looseSupabase.rpc("support_inbox_v2", { p_offset: offset, p_filter: filter, p_search: search.trim().slice(0,100) });
+  // Customer phones are encrypted: a phone-like search is sent as keyed
+  // blind-index tokens for an exact match, never as the phone itself.
+  const phoneTokens = phoneSearchDigits(search) ? await phoneSearchTokens(search).catch(() => [] as string[]) : [];
+  const term = phoneTokens.length ? phoneTokens.slice(0, 4).join(",") : search.trim().slice(0,100);
+  const request = looseSupabase.rpc("support_inbox_v2", { p_offset: offset, p_filter: filter, p_search: term });
   const result = await (signal ? request.abortSignal(signal) : request);
   if (!result.error) {
     const rows = (result.data ?? []) as SupportInboxRow[];
@@ -168,9 +173,10 @@ export async function loadSupportUnreadCount(): Promise<number | null> {
 export type SupportCustomerProfile = { customer_id: string; full_name: string; phone: string; email: string; phone_verified: boolean; google_account: boolean; avatar_url: string; order_count: number; account_created_at: string };
 export async function loadSupportCustomerProfiles(ids: string[]): Promise<SupportCustomerProfile[]> {
   if (!ids.length) return [];
-  const { data, error } = await looseSupabase.rpc("support_customer_profiles", { p_customer_ids: [...new Set(ids)].slice(0, 50) });
-  if (error) throw new Error(error.message);
-  return (data ?? []) as SupportCustomerProfile[];
+  // The gateway runs the staff-authorised support_customer_profiles RPC and
+  // adds each visible customer's decrypted phone; access is rate limited and audited.
+  const data = await callPiiGateway<{ profiles?: SupportCustomerProfile[] }>("support.profiles", { ids: [...new Set(ids)].slice(0, 50) });
+  return Array.isArray(data.profiles) ? data.profiles : [];
 }
 
 /** Staff-only, account-bound order status sharing. The server writes the message. */

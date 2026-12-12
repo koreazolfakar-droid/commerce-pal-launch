@@ -51,7 +51,7 @@ test("address flow implements map, type, details, autosave and optional media", 
   assert.match(hub, /MediaRecorder/);
   assert.match(hub, /30_000/);
   assert.match(hub, /uploadAddressMedia/);
-  assert.match(hub, /accept="image\/\*"/);
+  assert.match(hub, /accept="image\/jpeg,image\/png,image\/webp,image\/heic,image\/heif"/);
   assert.match(hub, /completeDraft/);
 
   assert.match(map, /VITE_GOOGLE_MAPS_API_KEY/);

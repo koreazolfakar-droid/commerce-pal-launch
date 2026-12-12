@@ -7,6 +7,9 @@
     "e2e/**/*.ts",
     "playwright.config.ts"
   ],
+  "exclude": [
+    "e2e/helpers/local-customer-pii-server.ts"
+  ],
   "compilerOptions": {
     "target": "ES2022",
     "jsx": "react-jsx",

@@ -105,6 +105,60 @@ export async function createDashboardBrowser() {
     }
     if (url.pathname.includes("/rest/v1/"))
       return route.fulfill({ json: [], headers: { "content-range": "0-0/0" } });
+    if (url.pathname.includes("/functions/v1/customer-pii")) {
+      const body = request.postDataJSON() ?? {};
+      const ids = Array.isArray(body.ids) ? body.ids : [];
+      switch (body.op) {
+        case "customers.decrypt":
+          return route.fulfill({
+            json: {
+              ok: true,
+              records: ids.map((rid) => ({ id: rid, phone: "+961 00 000 000", default_address: "" })),
+            },
+          });
+        case "orders.decrypt":
+          return route.fulfill({
+            json: {
+              ok: true,
+              records: ids.map((rid) => ({
+                id: rid,
+                customer_phone: "+961 00 000 000",
+                delivery_address: "",
+                delivery_location: null,
+                address_details: "",
+              })),
+            },
+          });
+        case "sales.decrypt":
+          return route.fulfill({
+            json: { ok: true, records: ids.map((rid) => ({ id: rid, customer_phone: "+961 00 000 000" })) },
+          });
+        case "support.profiles":
+          return route.fulfill({ json: { ok: true, profiles: [] } });
+        case "search.token":
+          return route.fulfill({ json: { ok: true, token: null, tokens: [] } });
+        case "profile.get":
+        case "profile.ensure":
+        case "profile.update":
+          // CustomerAccountProvider mounts for any authenticated session
+          // (dashboard staff included) and throws if profile is falsy.
+          return route.fulfill({
+            json: { ok: true, profile: { full_name: "", phone: "", email: "" } },
+          });
+        case "addresses.list":
+          return route.fulfill({ json: { ok: true, addresses: [] } });
+        case "addresses.get":
+        case "addresses.draft":
+        case "address.save_draft":
+        case "address.finalize":
+          return route.fulfill({ json: { ok: true, address: null } });
+        case "crm.create":
+        case "crm.update":
+          return route.fulfill({ json: { ok: true, id: null } });
+        default:
+          return route.fulfill({ json: { ok: true } });
+      }
+    }
     if (url.pathname.includes("/auth/v1/") || url.pathname.includes("/functions/v1/"))
       return route.fulfill({ json: {} });
     if (url.pathname.includes("/storage/v1/"))

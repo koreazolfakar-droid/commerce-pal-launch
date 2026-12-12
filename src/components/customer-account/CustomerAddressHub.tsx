@@ -71,6 +71,7 @@ import {
   loadMyOrderItems,
   loadMyOrders,
   removeAddressMedia,
+  isAllowedAddressMedia,
   uploadAddressMedia,
   type AddressPatch,
   type CustomerAddress,
@@ -622,7 +623,7 @@ export function CustomerAddressHub() {
     try {
       const uploaded: string[] = [];
       for (const file of files) {
-        if (!file.type.startsWith("image/") || file.size > 8 * 1024 * 1024) continue;
+        if (!isAllowedAddressMedia(file, "photo") || file.size > 8 * 1024 * 1024) continue;
         uploaded.push(
           await uploadAddressMedia({
             userId: user.id,
@@ -1533,7 +1534,7 @@ export function CustomerAddressHub() {
               <input
                 ref={photoInputRef}
                 type="file"
-                accept="image/*"
+                accept="image/jpeg,image/png,image/webp,image/heic,image/heif"
                 capture="environment"
                 multiple
                 className="hidden"

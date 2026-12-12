@@ -1,4 +1,6 @@
 import { readBoundedText, RequestBodyTooLargeError } from "../_shared/requestBody.ts";
+import { loadPiiKeyring, piiFingerprint, PiiCryptoError, type PiiKeyring } from "../_shared/piiCrypto.ts";
+import { encryptOrderPayload } from "../_shared/piiRecords.ts";
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.116.0";
 
@@ -275,6 +277,8 @@ function publicError(message: string | undefined) {
     "pricing_changed",
     "order_account_conflict",
     "invalid_delivery_fee_config",
+    "invalid_encrypted_customer_data",
+    "encrypted_customer_data_required",
   ];
   return known.find((code) => message?.includes(code)) ?? "order_failed";
 }
@@ -355,12 +359,13 @@ Deno.serve(async (req: Request) => {
   );
   if (userRateLimit) return userRateLimit;
 
+  // Only the gateway-set Cloudflare header is trusted. X-Real-IP and the first
+  // X-Forwarded-For hop are client-controlled and would let a caller rotate
+  // forged values to escape the per-IP bucket. Missing values share one bucket.
+  const trustedIp = req.headers.get("cf-connecting-ip")?.trim() ?? "";
   const forwarded =
-    req.headers.get("cf-connecting-ip")?.trim() ||
-    req.headers.get("x-real-ip")?.trim() ||
-    req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    "unknown";
-  const ipFingerprint = await sha256(forwarded.slice(0, 128));
+    trustedIp && trustedIp.length <= 64 && !trustedIp.includes(",") ? trustedIp : "unknown";
+  const ipFingerprint = await sha256(forwarded);
 
   // Apply the IP bucket before reading/parsing the body so malformed requests
   // cannot bypass rate limiting and repeatedly consume edge CPU.
@@ -399,22 +404,40 @@ Deno.serve(async (req: Request) => {
     };
   }
 
+  // Fail closed: without the keys no customer data may be stored.
+  let keyring: PiiKeyring;
+  try {
+    keyring = await loadPiiKeyring((name) => Deno.env.get(name));
+  } catch (error) {
+    console.error("create-order keyring unavailable", error instanceof PiiCryptoError ? error.code : "unknown");
+    return json(req, 503, { error: "temporarily_unavailable" });
+  }
+
   const customerPhone = (
     ((body as Record<string, unknown>).customer as Record<string, unknown>).phone as string
   )
     .replace(/\D/g, "")
     .slice(0, 32);
-  const phoneFingerprint = await sha256(customerPhone);
+  // Keyed (HMAC) fingerprint: an unsalted hash of a phone number is reversible
+  // by enumeration, so the limiter key never contains either.
+  const phoneFingerprint = await piiFingerprint(keyring, "ratelimit-phone", customerPhone);
 
-  // The phone number itself is never persisted in the limiter key.
   const phoneRateLimit = await enforceRateLimit(
     `create-order:phone:${phoneFingerprint}`,
     RATE_LIMIT_PER_PHONE,
   );
   if (phoneRateLimit) return phoneRateLimit;
 
+  let encryptedPayload: Record<string, unknown>;
+  try {
+    encryptedPayload = await encryptOrderPayload(keyring, body as Record<string, unknown>);
+  } catch (error) {
+    console.warn("create-order encryption rejected input", error instanceof PiiCryptoError ? error.code : "unknown");
+    return json(req, 400, { error: "invalid_payload" });
+  }
+
   const { data, error } = await db.rpc("create_store_order_for_customer_internal", {
-    payload: body,
+    payload: encryptedPayload,
     p_customer_user_id: accountUserId,
   });
   if (error) {

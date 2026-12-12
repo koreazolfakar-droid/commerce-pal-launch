@@ -24,7 +24,7 @@
     "test:dashboard:ai": "node --test e2e/dashboard-ai-form-fill.test.mjs e2e/dashboard-ai-assist.test.mjs e2e/dashboard-product-specifications.test.mjs && node e2e/dashboard-ai-form-fill-browser.mjs",
     "test:e2e:ui": "playwright test --ui",
     "dev:e2e": "vite dev",
-    "test:ssr": "node e2e/ssr-smoke.mjs",
+    "test:ssr": "node e2e/ssr-smoke.mjs && node e2e/ssr-upstream-outage.mjs",
     "test:unit": "node --test e2e/*.test.mjs",
     "security:scan": "node scripts/security-gate.mjs && bun audit --audit-level=high",
     "build:cloudflare": "vite build --config vite.cloudflare.config.ts",

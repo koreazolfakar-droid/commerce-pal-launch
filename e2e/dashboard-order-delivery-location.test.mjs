@@ -72,7 +72,10 @@ test("staff-only order detail and quick view render the same delivery pin withou
   assert.match(details, /<OrderDeliveryLocation value=\{order\.deliveryLocation\}/);
   assert.match(quick, /<OrderDeliveryLocation value=\{order\.deliveryLocation\} compact/);
   assert.match(data, /await requireDashboardStaff\(\)/);
-  assert.match(data, /deliveryLocation: order\.delivery_location/);
+  // The precise location is encrypted at rest and decrypted by the staff-checked gateway.
+  assert.match(data, /deliveryLocation: pii\?\.delivery_location \?\? null/);
+  assert.match(data, /decryptOrderPii\(\[order\.id\]\)/);
+  assert.doesNotMatch(data, /ORDER_DETAIL_COLUMNS =[^;]*\b(customer_phone|delivery_address|delivery_location)\b/);
   assert.doesNotMatch(data, /delivery_location: string \| null/);
   assert.match(ui, /data-testid="order-location-missing"/);
   assert.match(ui, /referrerPolicy="no-referrer"/);

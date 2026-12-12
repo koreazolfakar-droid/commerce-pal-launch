@@ -27,12 +27,16 @@ export function sanitizePolicyHtml(body: string): string {
       "td",
     ],
     allowedAttributes: {
-      a: ["href", "title"],
+      a: ["href", "title", "rel"],
       th: ["scope", "colspan", "rowspan"],
       td: ["colspan", "rowspan"],
     },
-    allowedSchemes: ["https", "http", "mailto", "tel"],
+    allowedSchemes: ["https", "mailto", "tel"],
     allowProtocolRelative: false,
-    transformTags: { h1: "h2" },
+    transformTags: {
+      h1: "h2",
+      // Merchant-authored links never leak the referrer or receive window.opener.
+      a: sanitizeHtml.simpleTransform("a", { rel: "noopener noreferrer nofollow" }),
+    },
   });
 }
