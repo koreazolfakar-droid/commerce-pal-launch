@@ -7,8 +7,8 @@
 
 :root {
   --ui-shell-max: var(--sc-shell-max, 80rem);
-  --ui-radius-card: var(--sc-card-radius, 0.9375rem);
-  --ui-radius-control: var(--sc-control-radius, 0.75rem);
+  --ui-radius-card: var(--sc-card-radius, 0.5rem);
+  --ui-radius-control: var(--sc-control-radius, 0.375rem);
   --ui-touch: 2.75rem;
   --ui-icon-size: 2.625rem;
   --ui-hairline: color-mix(in oklab, var(--color-border) 78%, transparent);

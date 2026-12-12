@@ -79,6 +79,7 @@ function Header({
   title,
   subtitle,
   href = "/shop",
+  linkLabel,
   actions,
   compact = false,
 }: {
@@ -86,10 +87,11 @@ function Header({
   title: string;
   subtitle?: string | undefined;
   href?: string;
+  linkLabel?: string;
   actions?: ReactNode;
   compact?: boolean;
 }) {
-  const { t } = useLanguage();
+  const { language } = useLanguage();
 
   const titleRow = (
     <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
@@ -100,7 +102,7 @@ function Header({
         to={href as "/shop"}
         className="inline-flex shrink-0 items-center gap-1 rounded-full px-1 py-1 text-xs font-bold text-primary transition-colors hover:text-primary/80 hover:underline"
       >
-        {t("viewAll")} <ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" />
+        {linkLabel ?? (language === "ar" ? `تسوّق ${title}` : `Shop ${title}`)} <ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" />
       </Link>
     </div>
   );
@@ -133,7 +135,7 @@ function Header({
 }
 
 export function BundleSection({ collections }: { collections: StoreCollection[] }) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const candidates = collections
     .filter((c) =>
       /(?:^|[\s-])(bundle|pack|kit|combo|set)s?(?:$|[\s-])/i.test(`${c.handle} ${c.title}`),
@@ -155,8 +157,8 @@ export function BundleSection({ collections }: { collections: StoreCollection[] 
       <Header
         id="home-bundles"
         title={t("bundlesTitle")}
-        subtitle={t("bundlesDescription")}
         href="/collections"
+        linkLabel={language === "ar" ? "كل المجموعات" : "All collections"}
       />
       <div className="grid gap-3 md:grid-cols-2">
         {sections.map(({ collection, products }) => (

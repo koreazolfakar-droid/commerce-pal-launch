@@ -1,6 +1,5 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
-import { ArrowRight } from "lucide-react";
 
 import { BrandLogo } from "@/components/BrandLogo";
 import { StoreLayout } from "@/components/StoreLayout";
@@ -54,13 +53,8 @@ function BrandsPage() {
       <div className="mx-auto w-full max-w-7xl px-4 py-7 sm:px-5 sm:py-10 lg:px-6">
         <header className="mb-6 max-w-2xl sm:mb-8">
           <h1 className="text-[2rem] font-bold leading-[1.15] tracking-[-0.025em] sm:text-4xl">
-            {language === "ar" ? "كل البراندات" : "All Brands"}
+            {language === "ar" ? "العلامات التجارية" : "Brands"}
           </h1>
-          <p className="mt-3 max-w-xl text-sm leading-6 text-muted-foreground sm:text-base sm:leading-7">
-            {language === "ar"
-              ? "تصفح جميع البراندات المتوفرة في Space Call وانتقل مباشرة إلى منتجات كل علامة."
-              : "Browse every brand available at Space Call and jump directly to its products."}
-          </p>
         </header>
 
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
@@ -70,10 +64,10 @@ function BrandsPage() {
               <a
                 key={brand.slug}
                 href={href}
-                className="group flex min-h-[11.75rem] flex-col rounded-[1.55rem] border border-border/70 bg-card p-3.5 shadow-[0_10px_28px_-20px_rgba(15,23,42,0.35)] transition-[transform,border-color,box-shadow] duration-200 hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-[0_16px_34px_-22px_rgba(37,99,235,0.28)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 sm:min-h-[12.25rem] sm:p-4"
+                className="group flex flex-col rounded-lg border border-border bg-card p-3 transition-colors hover:border-foreground/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 sm:p-4"
                 aria-label={brand.label}
               >
-                <span className="grid h-[6.25rem] w-full place-items-center overflow-hidden rounded-[1.2rem] border border-black/[0.045] bg-white p-3 shadow-[inset_0_0_0_1px_rgba(15,23,42,0.015)] sm:h-[6.75rem] sm:p-3.5 dark:border-white/[0.08] dark:bg-white">
+                <span className="grid h-[6.25rem] w-full place-items-center overflow-hidden rounded-md bg-white p-3 sm:h-[6.75rem] sm:p-3.5 dark:bg-white">
                   <span className="flex h-full w-full items-center justify-center overflow-hidden">
                     <BrandLogo
                       slug={brand.slug}
@@ -86,16 +80,15 @@ function BrandsPage() {
                   </span>
                 </span>
 
-                <span className="mt-auto flex min-h-12 w-full items-end justify-between gap-3 pt-3.5">
-                  <span className="min-w-0 truncate text-[0.98rem] font-semibold leading-[1.2] tracking-[-0.012em] text-foreground">
+                <span className="mt-3 flex w-full items-baseline justify-between gap-3">
+                  <span className="min-w-0 truncate text-[0.95rem] font-semibold leading-tight text-foreground">
                     {brand.label}
                   </span>
-                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-primary/10 text-primary transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
-                    <ArrowRight
-                      className="h-[1.05rem] w-[1.05rem] rtl:rotate-180"
-                      aria-hidden="true"
-                    />
-                  </span>
+                  {brand.count ? (
+                    <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
+                      {brand.count}
+                    </span>
+                  ) : null}
                 </span>
               </a>
             );

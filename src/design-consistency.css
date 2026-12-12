@@ -11,9 +11,9 @@
   --sc-gutter-mobile: 0.875rem;
   --sc-gutter-tablet: 1rem;
   --sc-gutter-desktop: 1.5rem;
-  --sc-card-radius: 0.9375rem;
-  --sc-control-radius: 0.75rem;
-  --sc-media-radius: 0.75rem;
+  --sc-card-radius: 0.5rem;
+  --sc-control-radius: 0.375rem;
+  --sc-media-radius: 0.375rem;
   --sc-touch: 2.75rem;
   --sc-control-height: 2.5rem;
   --sc-control-height-sm: 2.25rem;

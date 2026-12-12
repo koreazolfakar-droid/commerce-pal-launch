@@ -223,7 +223,7 @@ test("homepage renders the stable hero image in first HTML without a logo placeh
   assert.doesNotMatch(home, /loader:\s*async/);
   assert.doesNotMatch(home, /Route\.useLoaderData\(\)/);
   assert.match(home, /const \{ data: cms = EMPTY_CMS \} = useQuery\(cmsQueryOptions\(\)\)/);
-  assert.match(home, /<HomeHero cmsHeroSlides=\{cms\.heroSlides\} \/>/);
+  assert.match(home, /<HomeHero cmsHeroSlides=\{cms\.heroSlides\} showBenefits=\{isLive\(coreSection\("trust"\)\)\} \/>/);
 
   assert.doesNotMatch(hero, /<img src="\/logo\.svg"/);
   assert.match(hero, /CRITICAL_HERO_MOBILE_URL/);

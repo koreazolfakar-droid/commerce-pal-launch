@@ -148,11 +148,6 @@ function ShopPage() {
           ) : undefined
         }
         title={language === "ar" ? "تصفّح كل المنتجات" : "Shop all products"}
-        description={
-          language === "ar"
-            ? "تصفّح الهواتف والأجهزة اللوحية والسماعات والساعات والإكسسوارات المتوفّرة في Space Call في لبنان."
-            : "Browse Space Call phones, tablets, audio, wearables and accessories available for shoppers in Lebanon."
-        }
         products={products}
         total={catalog.products.length}
         filters={filters}

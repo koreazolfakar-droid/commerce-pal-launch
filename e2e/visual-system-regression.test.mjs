@@ -15,11 +15,11 @@ test("storefront visual system keeps one canonical shell and radius language", a
   ]);
 
   assert.match(consistency, /--sc-shell-max:\s*80rem/);
-  assert.match(consistency, /--sc-card-radius:\s*0\.9375rem/);
-  assert.match(consistency, /--sc-control-radius:\s*0\.75rem/);
+  assert.match(consistency, /--sc-card-radius:\s*0\.5rem/);
+  assert.match(consistency, /--sc-control-radius:\s*0\.375rem/);
   assert.match(overhaul, /--ui-shell-max:\s*var\(--sc-shell-max, 80rem\)/);
-  assert.match(overhaul, /--ui-radius-card:\s*var\(--sc-card-radius, 0\.9375rem\)/);
-  assert.match(overhaul, /--ui-radius-control:\s*var\(--sc-control-radius, 0\.75rem\)/);
+  assert.match(overhaul, /--ui-radius-card:\s*var\(--sc-card-radius, 0\.5rem\)/);
+  assert.match(overhaul, /--ui-radius-control:\s*var\(--sc-control-radius, 0\.375rem\)/);
   assert.doesNotMatch(overhaul, /--ui-shell-max:\s*84rem/);
 
   const overhaulImport = layout.indexOf('import "../ui-overhaul.css"');
@@ -27,10 +27,10 @@ test("storefront visual system keeps one canonical shell and radius language", a
   assert.ok(overhaulImport >= 0, "StoreLayout must import ui-overhaul.css");
   assert.ok(consistencyImport > overhaulImport, "canonical consistency layer must load last");
 
-  assert.match(styles, /--radius-md:\s*0\.75rem/);
-  assert.match(styles, /--radius-lg:\s*1rem/);
-  assert.match(styles, /--radius-2xl:\s*1\.25rem/);
-  assert.match(styles, /--radius-3xl:\s*1\.5rem/);
+  assert.match(styles, /--radius-md:\s*0\.375rem/);
+  assert.match(styles, /--radius-lg:\s*0\.5rem/);
+  assert.match(styles, /--radius-2xl:\s*0\.75rem/);
+  assert.match(styles, /--radius-3xl:\s*0\.875rem/);
   assert.match(styles, /--dashboard-card-radius:\s*1rem/);
   assert.match(styles, /--dashboard-control-radius:\s*0\.75rem/);
   assert.match(

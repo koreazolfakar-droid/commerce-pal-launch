@@ -1,9 +1,9 @@
 /*
  * Space Call — storefront refresh.
  *
- * Home composition polish layered on top of the canonical consistency layer:
- * section headings, "view all" pills, the deals panel, benefit tiles, the
- * Why Shop band and the compact mobile footer. Geometry tokens (shell width,
+ * Home composition layered on top of the canonical consistency layer:
+ * section headings, section links, the deals rule and the compact mobile
+ * footer. Geometry tokens (shell width,
  * radii, gaps) stay owned by design-consistency.css.
  */
 
@@ -43,167 +43,42 @@
   }
 }
 
-/* Section headings: one confident scale across every home section. */
+/* Section headings: one plain scale across every home section. */
 .store-layout .home-page .home-section-header {
   align-items: flex-end;
   gap: 0.75rem 1rem;
 }
 
-.store-layout .home-page .home-section-header h2,
-.store-layout .sc-why-shop #why-shop {
-  font-size: clamp(1.25rem, 1.05rem + 0.75vw, 1.625rem);
-  font-weight: 800;
-  line-height: 1.2;
-  letter-spacing: -0.025em;
-}
-
-.sc-section-eyebrow {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.375rem;
-  margin-bottom: 0.5rem;
-  padding: 0.25rem 0.625rem;
-  border-radius: 999px;
-  background: color-mix(in oklab, var(--sc-deal-accent) 12%, transparent);
-  color: var(--sc-deal-accent);
-  font-size: 0.6875rem;
+.store-layout .home-page .home-section-header h2 {
+  font-size: clamp(1.25rem, 1.1rem + 0.6vw, 1.5rem);
   font-weight: 700;
-  line-height: 1rem;
-  letter-spacing: 0.01em;
+  line-height: 1.25;
+  letter-spacing: -0.015em;
 }
 
-/* "View all" links read as quiet pills instead of underlined text. */
+/* Section links are plain text links, each named for where it goes. */
 .store-layout .home-page :is(.sc-view-all, .home-section-header > a) {
   min-height: 2.25rem;
-  padding-inline: 0.875rem;
-  border: 1px solid color-mix(in oklab, var(--color-primary) 20%, transparent);
-  border-radius: 999px;
-  background: color-mix(in oklab, var(--color-primary) 6%, transparent);
-  text-decoration: none !important;
-  transition:
-    background-color 150ms ease,
-    border-color 150ms ease,
-    color 150ms ease;
+  padding-inline: 0;
+  border: 0;
+  background: none;
+  font-weight: 600;
+  text-underline-offset: 3px;
 }
 
 .store-layout .home-page :is(.sc-view-all, .home-section-header > a):hover {
-  border-color: color-mix(in oklab, var(--color-primary) 38%, transparent);
-  background: color-mix(in oklab, var(--color-primary) 12%, transparent);
+  text-decoration: underline;
 }
 
-.store-layout .home-page :is(.sc-view-all, .home-section-header > a) svg {
-  transition: transform 150ms ease;
-}
-
-.store-layout .home-page :is(.sc-view-all, .home-section-header > a):hover svg {
-  transform: translateX(2px);
-}
-
-[dir="rtl"] .store-layout .home-page :is(.sc-view-all, .home-section-header > a):hover svg {
-  transform: translateX(-2px);
-}
-
-/* Deals: a tinted panel so offers stand out from the regular rails. */
+/* Deals: a thin accent rule marks the offers without a tinted panel. */
 .store-layout .sc-deals-panel {
   position: relative;
-  padding: 1rem 0.875rem 1.125rem;
-  border: 1px solid color-mix(in oklab, var(--sc-deal-accent) 18%, var(--color-border));
-  border-radius: 1.25rem;
-  background:
-    radial-gradient(
-      120% 90% at 0% 0%,
-      color-mix(in oklab, var(--sc-deal-accent) 10%, transparent),
-      transparent 60%
-    ),
-    radial-gradient(
-      90% 80% at 100% 100%,
-      color-mix(in oklab, var(--color-primary) 7%, transparent),
-      transparent 65%
-    ),
-    var(--color-card);
-  box-shadow: 0 1px 2px rgb(15 23 42 / 0.04);
-}
-
-@media (min-width: 640px) {
-  .store-layout .sc-deals-panel {
-    padding: 1.375rem 1.5rem 1.5rem;
-    border-radius: 1.5rem;
-  }
+  padding-top: 1rem;
+  border-top: 2px solid var(--sc-deal-accent);
 }
 
 .store-layout .sc-deals-panel .sc-view-all {
-  border-color: color-mix(in oklab, var(--sc-deal-accent) 28%, transparent);
-  background: color-mix(in oklab, var(--sc-deal-accent) 8%, transparent);
   color: var(--sc-deal-accent);
-}
-
-.store-layout .sc-deals-panel .sc-view-all:hover {
-  border-color: color-mix(in oklab, var(--sc-deal-accent) 45%, transparent);
-  background: color-mix(in oklab, var(--sc-deal-accent) 14%, transparent);
-}
-
-/* Benefit tiles: fill the row and respond to hover like other cards. */
-.store-layout .sc-benefit {
-  box-shadow: 0 1px 2px rgb(15 23 42 / 0.04);
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .store-layout .sc-benefit:hover {
-    transform: translateY(-1px);
-    box-shadow: 0 10px 24px -18px rgb(15 23 42 / 0.35);
-  }
-}
-
-/* Why Shop: a soft brand band with clearer icon tiles and lively quick links. */
-.store-layout .sc-why-shop [data-testid="why-shop-benefits"] {
-  border-color: color-mix(in oklab, var(--color-primary) 14%, var(--color-border));
-  background:
-    linear-gradient(
-      135deg,
-      color-mix(in oklab, var(--color-primary) 7%, transparent),
-      transparent 55%
-    ),
-    var(--color-card);
-}
-
-.store-layout .sc-why-shop [data-testid="why-shop-benefits"] article > span:first-child {
-  width: 2.5rem;
-  height: 2.5rem;
-  border-radius: 0.75rem;
-  background: color-mix(in oklab, var(--color-primary) 12%, transparent);
-}
-
-@media (min-width: 1024px) {
-  .store-layout .sc-why-shop [data-testid="why-shop-benefits"] article {
-    padding: 1.25rem 1.5rem;
-  }
-}
-
-.store-layout .sc-quick-action {
-  transition:
-    border-color 150ms ease,
-    background-color 150ms ease,
-    box-shadow 150ms ease,
-    transform 150ms ease;
-}
-
-.store-layout .sc-quick-action > span:last-child svg {
-  transition: transform 150ms ease;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .store-layout .sc-quick-action:hover {
-    transform: translateY(-1px);
-    box-shadow: 0 12px 28px -20px rgb(15 23 42 / 0.4);
-  }
-
-  .store-layout .sc-quick-action:hover > span:last-child svg {
-    transform: translateX(2px);
-  }
-
-  [dir="rtl"] .store-layout .sc-quick-action:hover > span:last-child svg {
-    transform: translateX(-2px);
-  }
 }
 
 /* Footer: phones get a tidy accordion with separators instead of a long list. */
@@ -222,13 +97,5 @@
 
   .store-layout .sc-footer-grid > .footer-column:first-of-type {
     border-top: 1px solid color-mix(in oklab, var(--color-border) 80%, transparent);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .store-layout :is(.sc-benefit, .sc-quick-action, .sc-view-all, .home-section-header > a),
-  .store-layout :is(.sc-benefit, .sc-quick-action, .sc-view-all, .home-section-header > a) svg {
-    transition: none !important;
-    transform: none !important;
   }
 }

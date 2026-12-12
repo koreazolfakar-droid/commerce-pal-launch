@@ -51,7 +51,6 @@ import { subscribeStorefrontRefresh } from "@/lib/nativeStore";
 import { optionsForVariant, selectProductVariant } from "@/lib/productVariantSelection";
 import { discountPercent, formatPrice, productPrimaryVariant } from "@/lib/productPricing";
 import type { StoreProduct } from "@/lib/storeTypes";
-import { PURCHASE_ASSURANCES } from "@/lib/storeAssurances";
 import { primaryCategory, resolveBrand } from "@/lib/taxonomy";
 import { cn } from "@/lib/utils";
 import { productAvailabilityWhatsAppUrl, productWhatsAppUrl } from "@/lib/whatsapp";
@@ -563,13 +562,6 @@ function ProductDetails({ product }: { product: StoreProduct }) {
             title={displayTitle}
             activeIndex={activeImage}
             onSelect={(index) => setViewedImage(galleryImages[index]?.url)}
-            badge={
-              discount !== null ? (
-                <span className="absolute start-3 top-3 rounded-lg bg-destructive px-2.5 py-1 text-[11px] font-semibold text-destructive-foreground sm:start-4 sm:top-4">
-                  -{discount}%
-                </span>
-              ) : null
-            }
           />
 
           <div
@@ -926,33 +918,6 @@ function ProductDetails({ product }: { product: StoreProduct }) {
               </div>
             )}
 
-            <ul
-              data-testid="product-assurances"
-              className="grid grid-cols-3 gap-2 border-t border-border/60 pt-4 text-xs text-muted-foreground"
-            >
-              {PURCHASE_ASSURANCES.slice(0, 3).map((item, index) => (
-                <li
-                  key={item.title}
-                  className="flex min-w-0 flex-col items-center gap-1.5 rounded-xl bg-surface/45 px-1.5 py-2.5 text-center sm:px-2.5 sm:py-3"
-                >
-                  <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
-                    <item.icon aria-hidden className="h-4 w-4" />
-                  </span>
-                  <span className="min-w-0">
-                    <span className="block text-[11.5px] font-semibold leading-4 text-foreground sm:text-xs">
-                      {language === "ar"
-                        ? ["منتجات أصلية", "توصيل سريع", "سهولة الإرجاع"][index]
-                        : item.title}
-                    </span>
-                    <span className="mt-0.5 hidden text-[11px] leading-4 sm:block">
-                      {language === "ar"
-                        ? ["من مصادر رسمية", "تُحسب رسوم الشحن عند الطلب", "حسب سياسة الإرجاع المنشورة"][index]
-                        : item.detail}
-                    </span>
-                  </span>
-                </li>
-              ))}
-            </ul>
           </div>
         </div>
 

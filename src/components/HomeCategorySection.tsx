@@ -116,7 +116,7 @@ export function HomeCategorySection({
   );
   const title =
     (cmsSection ? localizeSection(cmsSection, language).title?.trim() : "") ||
-    (language === "ar" ? "تسوّق حسب الفئة" : "Shop by Category");
+    (language === "ar" ? "تسوّق حسب الفئة" : "Shop by category");
 
   return (
     <section
@@ -135,7 +135,7 @@ export function HomeCategorySection({
           preload="intent"
           className="inline-flex min-h-10 shrink-0 items-center gap-1 text-xs font-bold text-primary transition-colors hover:text-primary/80 hover:underline"
         >
-          {t("viewAll")} <ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" />
+          {t("allCategories")} <ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" />
         </Link>
       </div>
 

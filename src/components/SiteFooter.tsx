@@ -94,17 +94,17 @@ export function SiteFooter() {
             </div>
             <p className="mt-3 max-w-sm text-sm text-muted-foreground">
               {isAr
-                ? "هواتف وأجهزة تقنية أصلية مع تجربة شراء آمنة ودعم مباشر."
-                : `Shop phones, tablets and accessories at ${storeName}, with clear pricing and direct support.`}
+                ? "هواتف وتابلت ولابتوب وإكسسوارات، مع توصيل لكل لبنان."
+                : "Phones, tablets, laptops and accessories, delivered across Lebanon."}
             </p>
             <a
               href={whatsappUrl}
               target="_blank"
               rel="noreferrer"
-              className="mt-5 inline-flex items-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90"
+              className="mt-4 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-foreground underline-offset-4 hover:text-primary hover:underline"
             >
               <MessageCircle className="h-4 w-4" aria-hidden="true" />
-              {isAr ? "تواصل معنا عبر واتساب" : "Contact us on WhatsApp"}
+              {whatsappDigits ? `WhatsApp +${whatsappDigits}` : "WhatsApp"}
             </a>
             <div className="mt-5 flex gap-3 text-muted-foreground">
               {socials
@@ -214,10 +214,7 @@ export function SiteFooter() {
 
         <div className="mt-7 border-t pt-5 text-center text-sm text-muted-foreground sm:mt-10 sm:pt-6">
           <p>
-            © {new Date().getFullYear()} {storeName}.{" "}
-            {isAr
-              ? "تسوّق آمن ودعم مباشر من Space Call."
-              : "Secure shopping and direct support from Space Call."}
+            © {new Date().getFullYear()} {storeName}
           </p>
         </div>
       </div>

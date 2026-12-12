@@ -2,7 +2,7 @@ import { useLanguage } from "@/lib/i18n";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, Flame, Timer } from "lucide-react";
+import { ArrowRight, Timer } from "lucide-react";
 
 import { HomeCategorySection } from "@/components/HomeCategorySection";
 import { HomeHero } from "@/components/HomeHero";
@@ -48,11 +48,6 @@ const LazyProductRail = lazy(() =>
 const LazyRecentlyViewed = lazy(() =>
   importWithChunkRecovery("recently-viewed", () =>
     import("@/components/HomeSections").then((module) => ({ default: module.RecentlyViewed })),
-  ),
-);
-const LazyWhyShop = lazy(() =>
-  importWithChunkRecovery("why-shop", () =>
-    import("@/components/WhyShop").then((module) => ({ default: module.WhyShop })),
   ),
 );
 const LazyBundleSection = lazy(() =>
@@ -177,20 +172,19 @@ function SectionHeader({
   title,
   subtitle,
   href = "/shop",
+  linkLabel,
   action,
-  eyebrow,
 }: {
   title: string;
-  subtitle?: string;
+  subtitle?: string | undefined;
   href?: string;
+  linkLabel?: string;
   action?: React.ReactNode;
-  eyebrow?: React.ReactNode;
 }) {
   const { t } = useLanguage();
   return (
     <div className="home-section-header sc-section-head">
       <div className="min-w-0">
-        {eyebrow ? <p className="sc-section-eyebrow">{eyebrow}</p> : null}
         <h2 className="text-xl font-bold tracking-tight">{title}</h2>
         {subtitle && <p className="mt-0.5 text-sm text-muted-foreground">{subtitle}</p>}
       </div>
@@ -199,7 +193,7 @@ function SectionHeader({
           to={href as "/shop"}
           className="sc-view-all inline-flex shrink-0 items-center gap-1 text-xs font-bold text-primary hover:underline"
         >
-          {t("viewAll")} <ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" />
+          {linkLabel ?? t("viewAll")} <ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" />
         </Link>
       )}
     </div>
@@ -636,13 +630,8 @@ function Index() {
       : featuredProductConfig.source === "newest"
         ? t("newItems")
         : t("featured"));
-  const featuredSubtitle =
-    localizedFeaturedSection?.subtitle?.trim() ||
-    (featuredProductConfig.source === "best_sellers"
-      ? t("bestSellersDescription")
-      : featuredProductConfig.source === "newest"
-        ? t("newItemsDescription")
-        : undefined);
+  // Only an editor-written subtitle is shown; the section title already says enough.
+  const featuredSubtitle = localizedFeaturedSection?.subtitle?.trim() || undefined;
 
   const blocks: Array<{
     key: string;
@@ -656,7 +645,11 @@ function Index() {
       order: orderOf("hero", 10),
       section: coreSection("hero"),
       visible: isLive(coreSection("hero")),
-      node: <HomeHero cmsHeroSlides={cms.heroSlides} />,
+      // The service promises sit directly under the hero; the "trust" CMS
+      // section only decides whether they are shown.
+      node: (
+        <HomeHero cmsHeroSlides={cms.heroSlides} showBenefits={isLive(coreSection("trust"))} />
+      ),
     },
     {
       key: "categories",
@@ -685,7 +678,11 @@ function Index() {
         <>
           {best.length > 0 ? (
             <section data-testid="best-sellers">
-              <SectionHeader title={featuredTitle} subtitle={featuredSubtitle} />
+              <SectionHeader
+                title={featuredTitle}
+                subtitle={featuredSubtitle}
+                linkLabel={language === "ar" ? "تصفّح المتجر" : "Browse the store"}
+              />
               <Suspense fallback={<SectionFallback />}>
                 <LazyProductRail products={best} storageKey="space-cell-home-best-sellers-view" />
               </Suspense>
@@ -695,14 +692,7 @@ function Index() {
           {deals.length > 0 ? (
             <section id="deals" className="sc-deals-panel scroll-mt-24" data-testid="deals-section">
               <SectionHeader
-                eyebrow={
-                  <>
-                    <Flame className="h-3.5 w-3.5" aria-hidden="true" />
-                    {language === "ar" ? "عروض محدودة" : "Limited-time offers"}
-                  </>
-                }
                 title={t("todaysDeals")}
-                subtitle={t("dealsDescription")}
                 action={
                   <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
                     {dealsConfig.countdown && dealsConfig.endDate ? <DealsCountdown endDate={dealsConfig.endDate} /> : null}
@@ -730,14 +720,14 @@ function Index() {
             <section data-testid="new-items">
               <SectionHeader
                 title={t("newItems")}
-                subtitle={t("newItemsDescription")}
                 action={
                   <Link
                     to="/shop"
                     search={{ sort: "newest" }}
                     className="sc-view-all inline-flex min-h-11 items-center gap-1 text-xs font-bold text-primary hover:underline"
                   >
-                    {t("viewAll")} <ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" />
+                    {language === "ar" ? "كل الجديد" : "Everything new"}{" "}
+                    <ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" />
                   </Link>
                 }
               />
@@ -787,17 +777,6 @@ function Index() {
       node: (
         <Suspense fallback={null}>
           <LazyRecentlyViewed />
-        </Suspense>
-      ),
-    },
-    {
-      key: "trust",
-      order: orderOf("trust", 40),
-      section: coreSection("trust"),
-      visible: deferredWorkReady && isLive(coreSection("trust")),
-      node: (
-        <Suspense fallback={null}>
-          <LazyWhyShop />
         </Suspense>
       ),
     },

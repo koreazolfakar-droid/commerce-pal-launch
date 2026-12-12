@@ -1,0 +1,61 @@
+import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
+import { readFile } from "node:fs/promises";
+import test from "node:test";
+
+const read = (path) => readFile(new URL(`../${path}`, import.meta.url), "utf8");
+
+test("desktop header names each destination once", async () => {
+  const header = await read("src/components/SiteHeader.tsx");
+  // Service promises live in the home benefits row, not in every page's utility bar.
+  assert.doesNotMatch(header, /const UTILITY = \[/);
+  // The account button already covers sign-in and the account; "Help" covers support.
+  assert.doesNotMatch(header, /\{t\("account"\)\}/);
+  assert.doesNotMatch(header, /\{t\("support"\)\}/);
+  assert.equal((header.match(/to="\/help"/g) ?? []).length, 1);
+  assert.doesNotMatch(header, /Sparkles/);
+});
+
+test("home page states the service promises once and links each to its policy", async () => {
+  const [home, rail, hero] = await Promise.all([
+    read("src/routes/index.tsx"),
+    read("src/components/TrustBenefitsRail.tsx"),
+    read("src/components/HomeHero.tsx"),
+  ]);
+  assert.equal(existsSync(new URL("../src/components/WhyShop.tsx", import.meta.url)), false);
+  assert.doesNotMatch(home, /WhyShop|Limited-time offers|sc-section-eyebrow/);
+  assert.match(hero, /showBenefits \? \(/);
+  for (const href of ["/shipping", "/warranty", "/returns"]) {
+    assert.match(rail, new RegExp(`to: "${href}"`));
+  }
+  assert.doesNotMatch(rail, /iconTone|bg-sky-500|bg-violet-500/);
+});
+
+test("section links are named for where they go instead of repeating View all", async () => {
+  const [home, categories, brands, showcase, suggestions] = await Promise.all([
+    read("src/routes/index.tsx"),
+    read("src/components/HomeCategorySection.tsx"),
+    read("src/components/TopBrands.tsx"),
+    read("src/components/BrandShowcaseSections.tsx"),
+    read("src/components/product/ProductSuggestions.tsx"),
+  ]);
+  for (const source of [categories, brands, showcase, suggestions]) {
+    assert.doesNotMatch(source, /t\("viewAll"\)/);
+  }
+  assert.match(home, /Browse the store/);
+  assert.match(home, /Everything new/);
+  assert.match(showcase, /`Shop \$\{title\}`/);
+  assert.match(suggestions, /`Shop \$\{brand\.label\}`/);
+});
+
+test("product page and footer avoid repeated promises and buttons", async () => {
+  const [product, footer] = await Promise.all([
+    read("src/routes/product.$handle.tsx"),
+    read("src/components/SiteFooter.tsx"),
+  ]);
+  assert.doesNotMatch(product, /PURCHASE_ASSURANCES|data-testid="product-assurances"/);
+  // The price block already shows the saving, so the gallery carries no second badge.
+  assert.doesNotMatch(product, /-\{discount\}%/);
+  assert.doesNotMatch(footer, /Secure shopping and direct support/);
+  assert.doesNotMatch(footer, /rounded-full bg-primary px-4 py-2/);
+});

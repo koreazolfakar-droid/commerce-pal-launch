@@ -8,27 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import {
-  ChevronDown,
-  Grid2x2,
-  Headphones,
-  Laptop,
-  Smartphone,
-  Tablet,
-  Tag,
-  Watch,
-  PlugZap,
-  Heart,
-  LifeBuoy,
-  MapPin,
-  RotateCcw,
-  Search,
-  ShieldCheck,
-  ShoppingBag,
-  Sparkles,
-  Truck,
-  User,
-} from "lucide-react";
+import { ChevronDown, Heart, LifeBuoy, MapPin, Percent, Search, ShoppingBag } from "lucide-react";
 import { lazy, Suspense, useState } from "react";
 
 import { BrandLogo } from "@/components/BrandLogo";
@@ -53,12 +33,6 @@ const LazySearchOverlay = lazy(() =>
   ),
 );
 
-const UTILITY = [
-  { icon: Truck, key: "freeDelivery" as const },
-  { icon: ShieldCheck, key: "warranty" as const },
-  { icon: RotateCcw, key: "returns" as const },
-];
-
 const NAV_ORDER: Array<{ label: string; slugs: string[] }> = [
   { label: "Smartphones", slugs: ["smartphones"] },
   { label: "Tablets", slugs: ["tablets"] },
@@ -68,16 +42,6 @@ const NAV_ORDER: Array<{ label: string; slugs: string[] }> = [
   { label: "Smart Home", slugs: ["smart-home", "tv-displays"] },
   { label: "Wearables", slugs: ["smartwatches", "wearables"] },
 ];
-
-const NAV_ICONS: Record<string, typeof Smartphone> = {
-  Smartphones: Smartphone,
-  Tablets: Tablet,
-  Laptops: Laptop,
-  Audio: Headphones,
-  Accessories: PlugZap,
-  "Smart Home": Grid2x2,
-  Wearables: Watch,
-};
 
 function orderedNav(categories: CatalogFacet[]) {
   const bySlug = new Map(categories.map((category) => [category.slug, category]));
@@ -127,12 +91,6 @@ export function SiteHeader() {
             <li>
               <CustomerAddressSelector variant="desktop" />
             </li>
-            {UTILITY.map((item, index) => (
-              <li key={index} className="flex items-center gap-1.5 whitespace-nowrap">
-                <item.icon className="h-3.5 w-3.5 shrink-0" strokeWidth={1.7} />
-                {t(item.key)}
-              </li>
-            ))}
           </ul>
           <ul className="flex items-center gap-5 font-medium">
             <li>
@@ -145,14 +103,6 @@ export function SiteHeader() {
             </li>
             <li>
               <CustomerAccountButton variant="utility" />
-            </li>
-            <li>
-              <Link
-                to="/my-orders"
-                className="flex items-center gap-1.5 whitespace-nowrap hover:text-primary"
-              >
-                <User className="h-3.5 w-3.5" strokeWidth={1.7} /> {t("account")}
-              </Link>
             </li>
             <li>
               <Link
@@ -232,7 +182,7 @@ export function SiteHeader() {
               activeProps={{ className: "bg-accent text-accent-foreground" }}
               className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-3.5 py-2 text-[13px] font-semibold transition-colors hover:bg-surface"
             >
-              <Grid2x2 className="h-3.5 w-3.5" /> {t("all")}
+              {language === "ar" ? "كل المنتجات" : "Shop all"}
             </Link>
 
             {nav.map((item) => (
@@ -243,10 +193,6 @@ export function SiteHeader() {
                 activeProps={{ className: "bg-accent text-accent-foreground" }}
                 className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-3 py-2 text-[13px] font-semibold transition-colors hover:bg-surface"
               >
-                {(() => {
-                  const Icon = NAV_ICONS[item.label];
-                  return Icon ? <Icon className="h-3.5 w-3.5" /> : null;
-                })()}
                 {(
                   {
                     Smartphones: t("smartphones"),
@@ -270,7 +216,7 @@ export function SiteHeader() {
                     aria-expanded={brandsOpen}
                     className="flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md px-3 py-2 text-[13px] font-semibold hover:bg-surface focus-within:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring data-[state=open]:bg-accent"
                   >
-                    <Tag className="h-4 w-4" aria-hidden="true" /> {t("brands")}
+                    {t("brands")}
                     <ChevronDown className="h-4 w-4" aria-hidden="true" />
                   </button>
                 </DropdownMenuTrigger>
@@ -307,7 +253,7 @@ export function SiteHeader() {
                     aria-expanded={categoriesOpen}
                     className="flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md px-3 py-2 text-[13px] font-semibold hover:bg-surface focus-within:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring data-[state=open]:bg-accent"
                   >
-                    {t("allCategories")}
+                    {language === "ar" ? "الفئات" : "Categories"}
                     <ChevronDown className="h-4 w-4" aria-hidden="true" />
                   </button>
                 </DropdownMenuTrigger>
@@ -360,15 +306,9 @@ export function SiteHeader() {
             <Link
               to="/shop"
               search={{ availability: "on-sale" } as never}
-              className="ms-auto inline-flex shrink-0 items-center gap-1.5 rounded-md bg-accent px-3 py-2 text-[13px] font-semibold text-accent-foreground transition-colors hover:bg-primary hover:text-primary-foreground"
+              className="ms-auto inline-flex shrink-0 items-center gap-1.5 rounded-md px-3 py-2 text-[13px] font-semibold text-destructive transition-colors hover:bg-surface"
             >
-              <Sparkles className="h-3.5 w-3.5" /> {t("deals")}
-            </Link>
-            <Link
-              to="/help"
-              className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-3 py-2 text-[13px] font-semibold text-muted-foreground transition-colors hover:bg-surface"
-            >
-              <Headphones className="h-3.5 w-3.5" /> {t("support")}
+              <Percent className="h-3.5 w-3.5" aria-hidden="true" /> {t("deals")}
             </Link>
           </div>
         </nav>

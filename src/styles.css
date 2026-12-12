@@ -13,15 +13,15 @@
  */
 
 @theme inline {
-  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
-  --radius-sm: 0.5rem;
-  --radius-md: 0.75rem;
-  --radius-lg: 1rem;
-  --radius-xl: 1.125rem;
-  --radius-2xl: 1.25rem;
-  --radius-3xl: 1.5rem;
-  --radius-4xl: 1.75rem;
+  --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+  --radius-sm: 0.25rem;
+  --radius-md: 0.375rem;
+  --radius-lg: 0.5rem;
+  --radius-xl: 0.625rem;
+  --radius-2xl: 0.75rem;
+  --radius-3xl: 0.875rem;
+  --radius-4xl: 1rem;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-surface: var(--surface);
@@ -113,7 +113,7 @@
   --tracking-product: -0.012em;
   --tracking-label: 0.02em;
 
-  --radius: 1rem;
+  --radius: 0.5rem;
   --background: oklch(0.988 0.002 200);
   --surface: oklch(0.975 0.004 200);
   --promo: oklch(0.968 0.028 88);
@@ -148,8 +148,8 @@
   --input: oklch(0.918 0.005 220);
   --ring: oklch(0.546 0.19 258);
   --shadow-card-token: 0 1px 2px oklch(0.2 0.03 200 / 0.05);
-  --shadow-card-hover-token: 0 12px 28px -12px oklch(0.2 0.03 200 / 0.2);
-  --shadow-float-token: 0 18px 40px -18px oklch(0.2 0.03 200 / 0.28);
+  --shadow-card-hover-token: 0 4px 12px -6px oklch(0.2 0.03 200 / 0.16);
+  --shadow-float-token: 0 12px 28px -14px oklch(0.2 0.03 200 / 0.24);
   --chart-1: oklch(0.546 0.19 258);
   --chart-2: oklch(0.65 0.14 200);
   --chart-3: oklch(0.7 0.14 160);
@@ -304,8 +304,8 @@
 
   /* The display font must change as well as the body font for Arabic. */
   html[dir="rtl"] {
-    --font-sans: "Cairo", ui-sans-serif, system-ui, sans-serif;
-    --font-display: "Cairo", ui-sans-serif, system-ui, sans-serif;
+    --font-sans: "IBM Plex Sans Arabic", "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+    --font-display: "IBM Plex Sans Arabic", "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
   }
   html[dir="rtl"] :is(body, h1, h2, h3, h4) {
     letter-spacing: 0;

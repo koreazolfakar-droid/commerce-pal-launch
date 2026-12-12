@@ -39,19 +39,16 @@
   min-block-size: 2.75rem;
   align-items: center;
   gap: 0.375rem;
-  padding-inline: 0.75rem;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  color: var(--foreground);
-  background: var(--card);
+  padding-inline: 0;
+  color: var(--primary);
   font-size: 0.8125rem;
   font-weight: 600;
   white-space: nowrap;
 }
 
 .product-suggestions-link:hover {
-  border-color: var(--primary);
-  color: var(--primary);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .product-suggestions-grid {
@@ -60,7 +57,7 @@
 
 .recommendation-card {
   border: 1px solid var(--border);
-  border-radius: 1rem;
+  border-radius: var(--sc-card-radius, 0.5rem);
   background: var(--card);
   transition: border-color 160ms cubic-bezier(0.22, 1, 0.36, 1);
 }
