@@ -1076,11 +1076,15 @@ try {
   );
   assert.equal(sales.length, 1);
   const completedOrder = await row("store_orders", orderId);
+  assert.ok(
+    completedOrder.customer_phone_bidx,
+    "completed encrypted order must carry a customer blind index",
+  );
   const crm = data(
     await admin
       .from("store_customers")
       .select("id,total_orders,total_spent")
-      .eq("phone_normalized", payload.customer.phone.replace(/\D/g, ""))
+      .eq("phone_bidx", completedOrder.customer_phone_bidx)
       .single(),
     "customer totals",
   );
