@@ -110,8 +110,8 @@ const PAGE_GUIDES: Partial<Record<InfoPageName, PageGuide>> = {
         icon: BadgeCheck,
         title: { en: "Clear buying decisions", ar: "اختيار أوضح قبل الشراء" },
         body: {
-          en: "Product pages, categories, brand pages and Space Call AI are designed to make specifications, price and availability easier to understand.",
-          ar: "صفحات المنتجات والأقسام والبراندات وSpace Call AI مصممة لتسهيل فهم المواصفات والسعر والتوفّر قبل اتخاذ القرار.",
+          en: "Every product page lists the specifications, price and stock, so you can compare models before you order.",
+          ar: "تعرض كل صفحة منتج المواصفات والسعر والتوفّر، لتقارن بين الموديلات قبل الطلب.",
         },
       },
       {

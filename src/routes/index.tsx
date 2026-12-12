@@ -428,7 +428,7 @@ function CmsBuilderSection({ section }: { section: CmsSection }) {
         background === "navy"
           ? "border-slate-800 bg-slate-950 text-white"
           : background === "purple"
-            ? "border-violet-500/20 bg-gradient-to-br from-violet-700 to-indigo-700 text-white"
+            ? "border-violet-900 bg-violet-800 text-white"
             : background === "mist"
               ? "bg-surface"
               : "bg-card"
