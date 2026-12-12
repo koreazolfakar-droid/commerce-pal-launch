@@ -49,11 +49,20 @@ test("customer SMS OTP carries server-verifiable CAPTCHA tokens, including on re
   assert.match(customer, /supabase\.auth\.signInWithOtp\([\s\S]*?\.\.\.\(captchaToken \? \{ captchaToken \} : \{\}\)/);
   assert.match(customer, /setCaptchaResetNonce\(\(value\) => value \+ 1\)/);
   assert.match(customer, /sendPhoneCode\(verifiedPhone\)/);
-  assert.ok(customer.match(/<CustomerTurnstile onTokenChange=\{setCaptchaToken\}/g)?.length === 2);
+  assert.ok(customer.match(/<CustomerTurnstile onTokenChange=\{setCaptchaToken\}/g)?.length === 3);
   assert.match(customerChallenge, /VITE_TURNSTILE_SITE_KEY/);
   assert.match(customerChallenge, /challenges\.cloudflare\.com\/turnstile\/v0\/api\.js/);
   assert.match(customerChallenge, /"expired-callback"/);
   assert.match(customerChallenge, /"error-callback"/);
   assert.match(customerChallenge, /turnstileApi\(\)/);
   assert.doesNotMatch(customerChallenge, /TURNSTILE_SECRET/);
+});
+
+test("customer email OTP is gated and requires CAPTCHA for initial send and resend", () => {
+  assert.match(customer, /VITE_CUSTOMER_EMAIL_OTP === "true"/);
+  assert.match(customer, /if \(!EMAIL_ENABLED \|\| pending \|\| cooldown > 0\) return/);
+  assert.match(customer, /if \(!customerTurnstileSiteKey \|\| !captchaToken\)/);
+  assert.match(customer, /options: \{ shouldCreateUser: true, captchaToken \}/);
+  assert.match(customer, /sendEmailCode\(verifiedEmail\)/);
+  assert.match(customer, /email: verifiedEmail, token, type: "email"/);
 });

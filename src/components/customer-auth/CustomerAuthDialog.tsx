@@ -7,6 +7,7 @@ import {
   LockKeyhole,
   LogOut,
   Phone,
+  Mail,
   ShieldCheck,
   UserRound,
 } from "lucide-react";
@@ -26,7 +27,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { useLanguage } from "@/lib/i18n";
 import { STORE_NAME } from "@/lib/storeConfig";
 
-type Step = "sign-in" | "phone" | "otp";
+type Step = "sign-in" | "phone" | "email" | "otp";
+const EMAIL_ENABLED = import.meta.env.VITE_CUSTOMER_EMAIL_OTP === "true";
 
 const RETURN_PATH_KEY = "space-call:customer-auth-return-path";
 const OTP_COOLDOWN_SECONDS = 60;
@@ -107,10 +109,12 @@ export function CustomerAuthDialog() {
   const { openAccountHub } = useCustomerAccount();
   const { language, direction } = useLanguage();
   const [step, setStep] = useState<Step>("sign-in");
+  const [emailInput, setEmailInput] = useState("");
+  const [verifiedEmail, setVerifiedEmail] = useState("");
   const [phoneInput, setPhoneInput] = useState("");
   const [verifiedPhone, setVerifiedPhone] = useState("");
   const [otp, setOtp] = useState("");
-  const [pending, setPending] = useState<"google" | "phone" | "verify" | "signout" | null>(null);
+  const [pending, setPending] = useState<"google" | "phone" | "email" | "verify" | "signout" | null>(null);
   const [message, setMessage] = useState("");
   const [cooldown, setCooldown] = useState(0);
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
@@ -259,7 +263,42 @@ export function CustomerAuthDialog() {
         },
       });
       if (error) throw error;
+      setVerifiedEmail("");
       setVerifiedPhone(phone);
+      setStep("otp");
+      setCooldown(OTP_COOLDOWN_SECONDS);
+      setMessage(copy.sent);
+    } catch {
+      setMessage(copy.genericError);
+    } finally {
+      setCaptchaToken(null);
+      setCaptchaResetNonce((value) => value + 1);
+      setPending(null);
+    }
+  }
+
+  async function sendEmailCode(value = emailInput) {
+    if (!EMAIL_ENABLED || pending || cooldown > 0) return;
+    const email = value.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
+      setMessage(ar ? "أدخل بريدًا إلكترونيًا صحيحًا." : "Enter a valid email address.");
+      return;
+    }
+    if (!customerTurnstileSiteKey || !captchaToken) {
+      setMessage(copy.captchaRequired);
+      return;
+    }
+    setPending("email");
+    setMessage("");
+    try {
+      const { error } = await supabase.auth.signInWithOtp({
+        email,
+        options: { shouldCreateUser: true, captchaToken },
+      });
+      if (error) throw error;
+      setVerifiedEmail(email);
+      setVerifiedPhone("");
+      setOtp("");
       setStep("otp");
       setCooldown(OTP_COOLDOWN_SECONDS);
       setMessage(copy.sent);
@@ -274,7 +313,7 @@ export function CustomerAuthDialog() {
 
   async function verifyCode() {
     const token = otp.replace(/\D/g, "").slice(0, 6);
-    if (!/^\d{6}$/.test(token) || !verifiedPhone) {
+    if (!/^\d{6}$/.test(token) || (!verifiedPhone && !verifiedEmail)) {
       setMessage(copy.invalidCode);
       return;
     }
@@ -283,11 +322,9 @@ export function CustomerAuthDialog() {
     setMessage("");
 
     try {
-      const { error } = await supabase.auth.verifyOtp({
-        phone: verifiedPhone,
-        token,
-        type: "sms",
-      });
+      const { error } = await supabase.auth.verifyOtp(verifiedEmail
+        ? { email: verifiedEmail, token, type: "email" }
+        : { phone: verifiedPhone, token, type: "sms" });
       if (error) throw error;
       setAuthOpen(false);
     } catch {
@@ -437,6 +474,12 @@ export function CustomerAuthDialog() {
                     <Phone className="me-2 h-4 w-4" aria-hidden="true" />
                     {copy.phone}
                   </Button>
+                  {EMAIL_ENABLED ? (
+                    <Button type="button" variant="outline" className="h-12 w-full rounded-2xl" disabled={pending !== null} onClick={() => { setMessage(""); setCaptchaToken(null); setStep("email"); }}>
+                      <Mail className="me-2 h-4 w-4" aria-hidden="true" />
+                      {ar ? "المتابعة بالبريد الإلكتروني أو iCloud" : "Continue with email or iCloud"}
+                    </Button>
+                  ) : null}
                 </>
               ) : null}
 
@@ -493,6 +536,19 @@ export function CustomerAuthDialog() {
                 </>
               ) : null}
 
+              {step === "email" ? (
+                <>
+                  <DialogHeader className="text-start">
+                    <Button variant="ghost" type="button" disabled={pending !== null} onClick={() => { setMessage(""); setStep("sign-in"); }}>{copy.back}</Button>
+                    <DialogTitle>{ar ? "البريد الإلكتروني" : "Email address"}</DialogTitle>
+                    <DialogDescription>{ar ? "سنرسل رمز تحقق إلى بريدك." : "We will send a verification code to your email."}</DialogDescription>
+                  </DialogHeader>
+                  <input type="email" dir="ltr" autoComplete="email" maxLength={254} aria-label={ar ? "البريد الإلكتروني" : "Email address"} value={emailInput} onChange={(event) => setEmailInput(event.target.value)} placeholder="name@icloud.com" className="h-12 w-full rounded-2xl border border-border bg-card px-4" />
+                  <CustomerTurnstile onTokenChange={setCaptchaToken} resetNonce={captchaResetNonce} />
+                  <Button type="button" className="h-12 w-full rounded-2xl" disabled={pending !== null || cooldown > 0} onClick={() => void sendEmailCode()}>{copy.sendCode}</Button>
+                </>
+              ) : null}
+
               {step === "otp" ? (
                 <>
                   <DialogHeader className="text-start">
@@ -501,7 +557,7 @@ export function CustomerAuthDialog() {
                       onClick={() => {
                         setMessage("");
                         setOtp("");
-                        setStep("phone");
+                        setStep(verifiedEmail ? "email" : "phone");
                       }}
                       className="mb-2 flex w-fit items-center gap-1 rounded-full px-2 py-1 text-xs font-bold text-muted-foreground hover:bg-surface hover:text-foreground"
                     >
@@ -510,7 +566,7 @@ export function CustomerAuthDialog() {
                     </button>
                     <DialogTitle className="text-2xl font-bold tracking-[-0.02em]">{copy.codeTitle}</DialogTitle>
                     <DialogDescription className="leading-6">
-                      {copy.codeHelp} <bdi className="font-bold text-foreground">{verifiedPhone}</bdi>
+                      {copy.codeHelp} <bdi className="font-bold text-foreground">{verifiedEmail || verifiedPhone}</bdi>
                     </DialogDescription>
                   </DialogHeader>
 
@@ -547,7 +603,7 @@ export function CustomerAuthDialog() {
                   <button
                     type="button"
                     disabled={cooldown > 0 || pending !== null}
-                    onClick={() => void sendPhoneCode(verifiedPhone)}
+                    onClick={() => void (verifiedEmail ? sendEmailCode(verifiedEmail) : sendPhoneCode(verifiedPhone))}
                     className="mx-auto block rounded-full px-3 py-2 text-xs font-bold text-primary disabled:cursor-not-allowed disabled:text-muted-foreground"
                   >
                     {cooldown > 0
