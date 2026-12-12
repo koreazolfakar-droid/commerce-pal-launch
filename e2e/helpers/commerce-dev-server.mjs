@@ -33,6 +33,15 @@ const server = await createServer({
     port: 5173,
     strictPort: true,
     proxy: {
+      // Route the real customer-pii Edge Function handler to the isolated
+      // Deno test server. Without this, supabase.functions.invoke() falls
+      // through to PostgREST and produces browser-level pii_gateway_failed
+      // errors even though the handler itself is running on port 8010.
+      "/__test-supabase/functions/v1": {
+        target: "http://127.0.0.1:8010",
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/__test-supabase\/functions\/v1/, ""),
+      },
       "/__test-supabase": {
         target: api.origin,
         changeOrigin: true,
