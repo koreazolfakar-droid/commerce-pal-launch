@@ -1,3 +1,4 @@
+import { useId } from "react";
 import { useLanguage } from "@/dashboard/i18n";
 import { productFormExample } from "@/lib/productFormExamples";
 
@@ -52,10 +53,12 @@ export function OptionalPanel({
       open={defaultOpen}
     >
       <summary className="dashboard-editor-panel-heading cursor-pointer border-b border-border px-5 py-4 text-sm font-semibold text-foreground focus-visible:outline-2 focus-visible:outline-primary">
-        {t(title)}
-        {subtitle ? (
-          <span className="ms-2 text-xs font-normal text-slate-500">{t(subtitle)}</span>
-        ) : null}
+        <span className="min-w-0">
+          {t(title)}
+          {subtitle ? (
+            <span className="ms-2 text-xs font-normal text-muted-foreground">{t(subtitle)}</span>
+          ) : null}
+        </span>
       </summary>
       {children}
     </details>
@@ -91,7 +94,7 @@ export function Field({
   ].filter(Boolean).join(" ") || undefined;
   return (
     <label className="block">
-      <span className="mb-1.5 flex items-center gap-2 text-sm font-semibold text-foreground">
+      <span className="mb-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm font-semibold text-foreground">
         {t(label)}
         {(["title", "price", "stock"].includes(fieldKey ?? "") && !disabled)
           ? <span className="text-[11px] font-medium text-rose-700 dark:text-rose-300">{lang === "ar" ? "مطلوب" : "Required"}</span>
@@ -113,7 +116,7 @@ export function Field({
         className={`h-11 w-full rounded-lg border bg-card px-3 text-base text-foreground outline-none focus:border-primary disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground ${error ? "border-rose-500" : "border-border"}`}
       />
       {example ? (
-        <span id={hintId} className="mt-1 block text-xs leading-5 text-muted-foreground">
+        <span id={hintId} className="dashboard-field-hint mt-1 block text-xs leading-5 text-muted-foreground">
           {lang === "ar" ? "مثال: " : "Example: "}{example}
         </span>
       ) : null}
@@ -135,19 +138,27 @@ export function SelectField({
   onChange,
   children,
   exampleKey,
+  filter,
 }: {
   label: string;
   value: string;
   onChange: (value: string) => void;
   children: React.ReactNode;
   exampleKey?: string;
+  /** Optional search box rendered between the label and the select. */
+  filter?: React.ReactNode;
 }) {
   const { t, lang } = useLanguage();
+  const selectId = useId();
   const example = productFormExample(exampleKey ?? "", lang === "ar" ? "ar" : "en");
   return (
-    <label className="block">
-      <span className="mb-1.5 block text-sm font-semibold text-foreground">{t(label)}</span>
+    <div className="dashboard-select-field block">
+      <label htmlFor={selectId} className="mb-1.5 block text-sm font-semibold text-foreground">
+        {t(label)}
+      </label>
+      {filter}
       <select
+        id={selectId}
         aria-label={t(label)}
         value={value}
         onChange={(event) => onChange(event.target.value)}
@@ -157,10 +168,10 @@ export function SelectField({
         {children}
       </select>
       {example ? (
-        <span id={`product-example-${exampleKey}`} className="mt-1 block text-xs leading-5 text-muted-foreground">
+        <span id={`product-example-${exampleKey}`} className="dashboard-field-hint mt-1 block text-xs leading-5 text-muted-foreground">
           {lang === "ar" ? "مثال: " : "Example: "}{example}
         </span>
       ) : null}
-    </label>
+    </div>
   );
 }

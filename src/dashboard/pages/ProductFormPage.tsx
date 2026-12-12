@@ -14,7 +14,7 @@ import {
 } from "@/dashboard/lib/productPublishReadiness";
 import { useLanguage } from "@/dashboard/i18n";
 import { useDashboardUnsavedChanges } from "@/dashboard/hooks/useDashboardUnsavedChanges";
-import { Archive, Check, Copy, Loader2, Save, Trash2, UploadCloud } from "lucide-react";
+import { Archive, Check, Copy, Loader2, Save, Sparkles, Trash2, UploadCloud } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import ProductCreatePreview from "@/dashboard/components/products/ProductCreatePreview";
 import ProductColorPicker from "@/dashboard/components/products/ProductColorPicker";
@@ -22,6 +22,7 @@ import { toast } from "sonner";
 import { useLocation } from "wouter";
 
 import AiAssistPanel from "@/dashboard/components/ai/AiAssistPanel";
+import type { DashboardAiFieldDefinition } from "@/dashboard/ai/types";
 import DashboardConfirmDialog from "@/dashboard/components/DashboardConfirmDialog";
 import ProductSpecificationEditor, {
   extractSpecificationAiPatch,
@@ -110,6 +111,47 @@ const EMPTY: ProductDraft = {
   descriptionAr: "",
 };
 
+const compactReference = (value: string) =>
+  value.normalize("NFKC").toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+
+/**
+ * Map an AI-proposed brand/category name to an existing catalog entry.
+ * Exact names win; then names that only differ by case, spaces or punctuation
+ * ("SAMSUNG", "Samsung."), then the slug. Never guesses between partial matches.
+ */
+function matchCatalogReference<T extends { name: string; slug?: string | null }>(
+  items: T[],
+  suggested: string,
+): T | undefined {
+  const exact = suggested.trim().toLocaleLowerCase();
+  const byName = items.find((item) => item.name.trim().toLocaleLowerCase() === exact);
+  if (byName) return byName;
+  const compact = compactReference(suggested);
+  if (!compact) return undefined;
+  const loose = items.filter(
+    (item) =>
+      compactReference(item.name) === compact ||
+      (item.slug ? compactReference(item.slug) === compact : false),
+  );
+  return loose.length === 1 ? loose[0] : undefined;
+}
+
+/** AI tags arrive as one line; store them as unique, comma-separated values. */
+function normalizeAiTags(value: string) {
+  const seen = new Set<string>();
+  return value
+    .split(/[,،\n]/)
+    .map((tag) => tag.replace(/^#+/, "").trim())
+    .filter((tag) => {
+      const key = tag.toLocaleLowerCase();
+      if (!tag || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .slice(0, 20)
+    .join(", ");
+}
+
 export default function ProductFormPage({ id }: { id?: string }) {
   const { t, lang } = useLanguage();
   const ar = lang === "ar";
@@ -160,6 +202,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
   const [canonicalUrl, setCanonicalUrl] = useState("");
   const [previewOpen, setPreviewOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
+  const [aiOpenSignal, setAiOpenSignal] = useState(0);
   const [autosaveStatus, setAutosaveStatus] = useState<"saved" | "error" | "">("");
   const [autosavedDraft, setAutosavedDraft] = useState("");
   const attemptedAutosave = useRef("");
@@ -410,15 +453,9 @@ export default function ProductFormPage({ id }: { id?: string }) {
     (values: Record<string, string>) => {
       const brandName = values.brandName?.trim();
       const categoryName = values.categoryName?.trim();
-      const normalizedBrand = brandName?.toLocaleLowerCase();
-      const normalizedCategory = categoryName?.toLocaleLowerCase();
-      const brandMatch = normalizedBrand
-        ? brands.find((brand) => brand.name.trim().toLocaleLowerCase() === normalizedBrand)
-        : undefined;
-      const categoryMatch = normalizedCategory
-        ? categories.find(
-            (category) => category.name.trim().toLocaleLowerCase() === normalizedCategory,
-          )
+      const brandMatch = brandName ? matchCatalogReference(brands, brandName) : undefined;
+      const categoryMatch = categoryName
+        ? matchCatalogReference(categories, categoryName)
         : undefined;
 
       const specPatch = extractSpecificationAiPatch(values);
@@ -443,6 +480,10 @@ export default function ProductFormPage({ id }: { id?: string }) {
         ...(values.description !== undefined ? { description: values.description } : {}),
         ...(values.seoTitle !== undefined ? { seoTitle: values.seoTitle } : {}),
         ...(values.seoDescription !== undefined ? { seoDescription: values.seoDescription } : {}),
+        ...(values.titleAr !== undefined ? { titleAr: values.titleAr } : {}),
+        ...(values.descriptionAr !== undefined ? { descriptionAr: values.descriptionAr } : {}),
+        ...(values.productType !== undefined ? { productType: values.productType } : {}),
+        ...(values.tags !== undefined ? { tags: normalizeAiTags(values.tags) } : {}),
         ...(values.barcode !== undefined && variantCount <= 1 ? { barcode: values.barcode } : {}),
         ...(brandMatch ? { brandId: brandMatch.id } : {}),
         ...(categoryMatch ? { categoryId: categoryMatch.id } : {}),
@@ -462,7 +503,20 @@ export default function ProductFormPage({ id }: { id?: string }) {
       });
 
       if (brandName && !brandMatch) {
-        toast.info(`AI suggested brand "${brandName}". Create or select that brand before saving.`);
+        toast.info(`AI suggested brand "${brandName}". Create or select that brand before saving.`, {
+          ...(role === "admin"
+            ? {
+                action: {
+                  label: ar ? "إنشاء الماركة" : "Create brand",
+                  onClick: () => {
+                    setNewBrandName(brandName.slice(0, 120));
+                    setShowBrandCreate(true);
+                    document.getElementById("product-information")?.scrollIntoView({ block: "start" });
+                  },
+                },
+              }
+            : {}),
+        });
       }
       if (categoryName && !categoryMatch) {
         toast.info(
@@ -470,7 +524,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
         );
       }
     },
-    [brands, categories, specificationTemplate, variantCount, form.categoryId, specifications, aiSpecificationKeys],
+    [brands, categories, specificationTemplate, variantCount, form.categoryId, specifications, aiSpecificationKeys, role, ar],
   );
 
   const createBrandInline = async () => {
@@ -1166,7 +1220,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
         onClick={() => submitProduct("Active")}
         disabled={saving || pendingAction !== null || mediaBusy || variantsBusy || creatingReference}
         aria-busy={saving}
-        className="dashboard-button dashboard-button-primary inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold disabled:cursor-wait disabled:opacity-60 sm:flex-none"
+        className={`dashboard-button dashboard-button-primary inline-flex min-h-11 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-lg py-2 text-sm font-semibold disabled:cursor-wait disabled:opacity-60 sm:flex-none sm:px-4 ${placement === "header" ? "px-4 max-sm:basis-full" : "px-3"}`}
       >
         {saving ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />}
         {t("Publish Product")}
@@ -1208,6 +1262,118 @@ export default function ProductFormPage({ id }: { id?: string }) {
       </div>
     );
   }
+
+  const aiCurrentData: Record<string, string> = {
+    title: form.title,
+    description: form.description,
+    brandName: brands.find((brand) => brand.id === form.brandId)?.name ?? "",
+    categoryName:
+      categories.find((category) => category.id === form.categoryId)?.name ?? "",
+    barcode: form.barcode,
+    seoTitle: form.seoTitle,
+    seoDescription: form.seoDescription,
+    titleAr: form.titleAr,
+    descriptionAr: form.descriptionAr,
+    productType: form.productType,
+    tags: form.tags,
+    ...Object.fromEntries(
+      specificationTemplate.sections.flatMap((section) =>
+        section.fields.map((field) => [
+          aiSpecificationFieldKey(field.key),
+          specifications[field.key] ?? "",
+        ]),
+      ),
+    ),
+  };
+  const aiFields: DashboardAiFieldDefinition[] = [
+    {
+      key: "title",
+      label: "Product title",
+      description: "Exact clean product name including model when supported.",
+      maxLength: 180,
+    },
+    {
+      key: "description",
+      label: "Description",
+      description:
+        "Original factual ecommerce description based on verified product information.",
+      maxLength: 5000,
+    },
+    {
+      key: "brandName",
+      label: "Brand",
+      description:
+        "Exact official brand name. It must map to an existing dashboard brand.",
+      review: true,
+      maxLength: 120,
+    },
+    {
+      key: "categoryName",
+      label: "Category",
+      description: "Best matching existing Space Call category.",
+      review: true,
+      maxLength: 120,
+    },
+    {
+      key: "barcode",
+      label: "Barcode / GTIN",
+      description: "Only an official exact GTIN/EAN/UPC for this exact product model.",
+      review: true,
+      maxLength: 80,
+    },
+    {
+      key: "seoTitle",
+      label: "SEO title",
+      description: "Natural search title for Space Call. Keep product identity accurate.",
+      maxLength: 70,
+    },
+    {
+      key: "seoDescription",
+      label: "Meta description",
+      description: "Useful natural search description without keyword stuffing.",
+      maxLength: 180,
+    },
+    {
+      key: "titleAr",
+      label: "Arabic title",
+      description:
+        "Arabic storefront title for the same exact product. Keep brand, model, storage and units in Latin characters.",
+      maxLength: 180,
+    },
+    {
+      key: "descriptionAr",
+      label: "Arabic description",
+      description:
+        "Natural Arabic product description with the same verified facts as the English description.",
+      maxLength: 5000,
+    },
+    {
+      key: "productType",
+      label: "Product type",
+      description: "Short singular product type, e.g. Smartphone, Laptop or Wireless Earbuds.",
+      maxLength: 120,
+    },
+    {
+      key: "tags",
+      label: "Tags",
+      description:
+        "3 to 8 short comma-separated search tags: brand, product family, type and key variant facts.",
+      maxLength: 255,
+    },
+    ...specificationTemplate.sections.flatMap((section) =>
+      section.fields.map((field) => ({
+        key: aiSpecificationFieldKey(field.key),
+        label: field.label,
+        section: section.title,
+        sectionAr: section.titleAr,
+        unit: field.unit,
+        description: `Exact factual specification. ${field.unit ? `Expected unit: ${field.unit}. ` : ""}Do not infer uncertain values.`,
+        review: true,
+        maxLength: 500,
+      })),
+    ),
+  ];
+  const aiFillableCount = aiFields.filter((field) => !(aiCurrentData[field.key] ?? "").trim()).length;
 
   return (
     <div className={`dashboard-product-editor ${id ? "" : "pb-24 lg:pb-0"}`}>
@@ -1307,85 +1473,9 @@ export default function ProductFormPage({ id }: { id?: string }) {
             disabled={loading || saving || pendingAction !== null || mediaBusy || variantsBusy || creatingReference}
             entity="product"
             query={form.title}
-            currentData={{
-              title: form.title,
-              description: form.description,
-              brandName: brands.find((brand) => brand.id === form.brandId)?.name ?? "",
-              categoryName:
-                categories.find((category) => category.id === form.categoryId)?.name ?? "",
-              barcode: form.barcode,
-              seoTitle: form.seoTitle,
-              seoDescription: form.seoDescription,
-              ...Object.fromEntries(
-                specificationTemplate.sections.flatMap((section) =>
-                  section.fields.map((field) => [
-                    aiSpecificationFieldKey(field.key),
-                    specifications[field.key] ?? "",
-                  ]),
-                ),
-              ),
-            }}
-            fields={[
-              {
-                key: "title",
-                label: "Product title",
-                description: "Exact clean product name including model when supported.",
-                maxLength: 180,
-              },
-              {
-                key: "description",
-                label: "Description",
-                description:
-                  "Original factual ecommerce description based on verified product information.",
-                maxLength: 5000,
-              },
-              {
-                key: "brandName",
-                label: "Brand",
-                description:
-                  "Exact official brand name. It must map to an existing dashboard brand.",
-                review: true,
-                maxLength: 120,
-              },
-              {
-                key: "categoryName",
-                label: "Category",
-                description: "Best matching existing Space Call category.",
-                review: true,
-                maxLength: 120,
-              },
-              {
-                key: "barcode",
-                label: "Barcode / GTIN",
-                description: "Only an official exact GTIN/EAN/UPC for this exact product model.",
-                review: true,
-                maxLength: 80,
-              },
-              {
-                key: "seoTitle",
-                label: "SEO title",
-                description: "Natural search title for Space Call. Keep product identity accurate.",
-                maxLength: 70,
-              },
-              {
-                key: "seoDescription",
-                label: "Meta description",
-                description: "Useful natural search description without keyword stuffing.",
-                maxLength: 180,
-              },
-              ...specificationTemplate.sections.flatMap((section) =>
-                section.fields.map((field) => ({
-                  key: aiSpecificationFieldKey(field.key),
-                  label: field.label,
-                  section: section.title,
-                  sectionAr: section.titleAr,
-                  unit: field.unit,
-                  description: `Exact factual specification. ${field.unit ? `Expected unit: ${field.unit}. ` : ""}Do not infer uncertain values.`,
-                  review: true,
-                  maxLength: 500,
-                })),
-              ),
-            ]}
+            currentData={aiCurrentData}
+            fields={aiFields}
+            openSignal={aiOpenSignal}
             categoryTemplates={categories.map((category) => ({
               name: category.name,
               fields: category.specTemplate.sections.flatMap((section) =>
@@ -1424,11 +1514,47 @@ export default function ProductFormPage({ id }: { id?: string }) {
         </div>
       </div>
 
-      <div role="note" className="mb-4 rounded-xl border border-primary/20 bg-primary/5 px-4 py-3 text-xs leading-5 text-foreground">
-        {ar
-          ? "كل خانة فيها مثال يساعدك تعرف شو تكتب. الأمثلة توضيحية فقط، وما بتنحفظ تلقائياً. اكتب المعلومات الحقيقية للمنتج."
-          : "Every field has an example to guide you. Examples are illustrative only and never save automatically. Enter your actual product details."}
-      </div>
+      <section
+        className="dashboard-product-ai-start"
+        aria-labelledby="product-ai-start-title"
+        data-testid="product-ai-start"
+      >
+        <span className="dashboard-product-ai-start-icon" aria-hidden="true">
+          <Sparkles className="size-5" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <h2 id="product-ai-start-title" className="text-sm font-semibold text-foreground">
+            {id
+              ? ar ? "حسّن المنتج بالذكاء الاصطناعي" : "Improve this product with AI"
+              : ar ? "عبّي المنتج بالذكاء الاصطناعي" : "Fill this product with AI"}
+          </h2>
+          <p className="mt-1 text-xs leading-5 text-muted-foreground">
+            {ar
+              ? "اكتب اسم الموديل بالضبط، والمساعد بيبحث وبيجهّز الوصف والماركة والفئة والمواصفات والـ SEO والترجمة العربية. بتراجع كل اقتراح قبل ما يتغيّر شي، والسعر والمخزون ما بينلمسوا."
+              : "Type the exact model and the assistant researches and drafts the description, brand, category, specifications, SEO and Arabic copy. You review every suggestion first; price and stock are never touched."}
+          </p>
+          <p role="note" className="mt-1 text-[11px] leading-5 text-muted-foreground">
+            {ar
+              ? "الأمثلة داخل الخانات توضيحية فقط وما بتنحفظ تلقائياً."
+              : "Field examples are illustrative only and never save automatically."}
+          </p>
+        </div>
+        <div className="dashboard-product-ai-start-actions">
+          <span className="dashboard-product-ai-start-count" role="status">
+            <bdi dir="ltr">{aiFillableCount}</bdi>{" "}
+            {ar ? "خانة فاضية فيه يعبّيها" : "empty fields it can fill"}
+          </span>
+          <button
+            type="button"
+            className="dashboard-product-ai-start-button"
+            disabled={loading || saving || pendingAction !== null || mediaBusy || variantsBusy || creatingReference}
+            onClick={() => setAiOpenSignal((value) => value + 1)}
+          >
+            <Sparkles className="size-4" aria-hidden="true" />
+            {ar ? "عبّي بالذكاء الاصطناعي" : "Fill with AI"}
+          </button>
+        </div>
+      </section>
       {!id ? (
         <div className="grid gap-2">
           <div className="flex flex-wrap gap-2">
@@ -1531,7 +1657,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
                   placeholder={productFormExample("description", ar ? "ar" : "en")}
                   className="w-full resize-y rounded-xl border border-border bg-card p-3 text-sm leading-6 text-foreground outline-none focus:border-primary placeholder:text-muted-foreground"
                 />
-                <span className="mt-1 block text-xs leading-5 text-muted-foreground">
+                <span className="dashboard-field-hint mt-1 block text-xs leading-5 text-muted-foreground">
                   {ar ? "مثال توضيحي: " : "Illustrative example: "}{productFormExample("description", ar ? "ar" : "en")}
                 </span>
               </label>
@@ -1561,7 +1687,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
                       onChange={(event) => update("descriptionAr", event.target.value)}
                       className="mt-2 w-full resize-y rounded-lg border border-border bg-card p-3 text-sm leading-6 font-normal text-foreground placeholder:text-muted-foreground"
                     />
-                    <span className="mt-1 block text-xs font-normal leading-5 text-muted-foreground">
+                    <span className="dashboard-field-hint mt-1 block text-xs font-normal leading-5 text-muted-foreground">
                       مثال: {productFormExample("descriptionAr", "ar")}
                     </span>
                     {fieldErrors.descriptionAr ? (
@@ -1574,19 +1700,21 @@ export default function ProductFormPage({ id }: { id?: string }) {
               </details>
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-1.5">
-                  <input
-                    type="search"
-                    value={brandSearch}
-                    onChange={(event) => setBrandSearch(event.target.value)}
-                    placeholder={ar ? "ابحث مثل: Samsung" : "Search e.g. Samsung"}
-                    aria-label={t("Search brands...")}
-                    className="h-9 w-full rounded-xl border border-slate-200 bg-white px-3 text-[12px] outline-none focus:border-indigo-400"
-                  />
                   <SelectField
                     label={t("Brand")}
                     exampleKey="brandId"
                     value={form.brandId}
                     onChange={(value) => update("brandId", value)}
+                    filter={
+                      <input
+                        type="search"
+                        value={brandSearch}
+                        onChange={(event) => setBrandSearch(event.target.value)}
+                        placeholder={ar ? "ابحث مثل: Samsung" : "Search e.g. Samsung"}
+                        aria-label={t("Search brands...")}
+                        className="dashboard-select-filter mb-1.5 h-9 w-full rounded-lg border border-border bg-card px-3 text-[12px] text-foreground outline-none focus:border-primary"
+                      />
+                    }
                   >
                     <option value="">{t("No brand")}</option>
                     {visibleBrands.map((brand) => (
@@ -1629,19 +1757,21 @@ export default function ProductFormPage({ id }: { id?: string }) {
                   ) : null}
                 </div>
                 <div className="space-y-1.5">
-                  <input
-                    type="search"
-                    value={categorySearch}
-                    onChange={(event) => setCategorySearch(event.target.value)}
-                    placeholder={ar ? "ابحث مثل: هواتف" : "Search e.g. Smartphones"}
-                    aria-label={t("Search categories...")}
-                    className="h-9 w-full rounded-xl border border-slate-200 bg-white px-3 text-[12px] outline-none focus:border-indigo-400"
-                  />
                   <SelectField
                     label={t("Category")}
                     exampleKey="categoryId"
                     value={form.categoryId}
                     onChange={changeCategory}
+                    filter={
+                      <input
+                        type="search"
+                        value={categorySearch}
+                        onChange={(event) => setCategorySearch(event.target.value)}
+                        placeholder={ar ? "ابحث مثل: هواتف" : "Search e.g. Smartphones"}
+                        aria-label={t("Search categories...")}
+                        className="dashboard-select-filter mb-1.5 h-9 w-full rounded-lg border border-border bg-card px-3 text-[12px] text-foreground outline-none focus:border-primary"
+                      />
+                    }
                   >
                     <option value="">{t("No category")}</option>
                     {visibleCategories.map((category) => (

@@ -1852,4 +1852,7 @@ export const dashboardUiArabic: Record<string, string> = {
   "Completed paid sales · full refunds excluded":
     "مبيعات مدفوعة مكتملة · باستثناء الاسترداد الكامل",
   "Tracked variants with 1–10 units": "متغيرات متتبعة لديها 1–10 وحدات",
+  "Run again": "إعادة البحث",
+  "Product title": "اسم المنتج",
+  "Meta description": "وصف البحث",
 };

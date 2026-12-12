@@ -123,6 +123,7 @@ export default function AiAssistPanel({
   triggerLabel = "AI Assist",
   showSeoAction = true,
   disabled = false,
+  openSignal = 0,
 }: {
   entity: DashboardAiEntity;
   query: string;
@@ -135,6 +136,8 @@ export default function AiAssistPanel({
   triggerLabel?: string;
   showSeoAction?: boolean;
   disabled?: boolean;
+  /** Increment to open the assistant from another control (e.g. a page-level AI card). */
+  openSignal?: number;
 }) {
   const { t, lang } = useLanguage();
   const [open, setOpen] = useState(false);
@@ -156,9 +159,13 @@ export default function AiAssistPanel({
   const queryInputRef = useRef<HTMLInputElement>(null);
   const requestIdRef = useRef(0);
   const lastOpenedQueryRef = useRef(query);
+  const returnFocusRef = useRef<HTMLElement | null>(null);
+  const lastOpenSignalRef = useRef(openSignal);
   const dialogTitleId = useId();
 
   const openPanel = () => {
+    const active = typeof document !== "undefined" ? document.activeElement : null;
+    returnFocusRef.current = active instanceof HTMLElement && active !== document.body ? active : null;
     requestIdRef.current += 1;
     // Never silently reuse another product model's reference sheet or URLs.
     if (query.trim() !== lastOpenedQueryRef.current.trim()) {
@@ -201,9 +208,19 @@ export default function AiAssistPanel({
 
     return () => {
       window.cancelAnimationFrame(frame);
-      trigger?.focus();
+      const returnTarget = returnFocusRef.current;
+      if (returnTarget && returnTarget !== trigger && returnTarget.isConnected) returnTarget.focus();
+      else trigger?.focus();
     };
   }, [open]);
+
+  useEffect(() => {
+    if (openSignal === lastOpenSignalRef.current) return;
+    lastOpenSignalRef.current = openSignal;
+    if (!disabled && !open) openPanel();
+    // openPanel only reads the latest props; re-running on its identity would reopen the dialog.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openSignal]);
 
   const availableFields = useMemo(() => {
     const known = new Set(fields.map((field) => field.key));
@@ -340,7 +357,13 @@ export default function AiAssistPanel({
               referenceUrls,
               language: lang,
               fillMode,
-              currentData: Object.fromEntries(discoveredFields.map((field) => [field.key, ""])),
+              // Keep the product identity so the specification pass researches the same model.
+              currentData: {
+                title: currentData.title ?? "",
+                brandName: currentData.brandName ?? "",
+                categoryName: categoryTemplate.name,
+                ...Object.fromEntries(discoveredFields.map((field) => [field.key, ""])),
+              },
               fields: discoveredFields,
               context: { ...context, selectedCategory: categoryTemplate.name },
             },
@@ -467,7 +490,7 @@ export default function AiAssistPanel({
                 </div>
 
                 <div className="spacecall-ai-body min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-3 py-3 sm:px-5 sm:py-5">
-                  <div className="spacecall-ai-setup">
+                  <div className="spacecall-ai-setup" data-has-result={Boolean(result)}>
                   <label className="block">
                     <span className="mb-1.5 block text-[11px] font-bold text-slate-600">
                       {t(entity === "product" ? "Product name / exact model" : "What should AI research?")}
@@ -489,7 +512,7 @@ export default function AiAssistPanel({
                     />
                   </label>
 
-                  {entity === "product" ? (
+                  {entity === "product" && !result ? (
                     <p className="spacecall-ai-helper mt-2 text-xs leading-5 text-slate-500">
                       {t("Start with the exact product name, model and variant. The assistant will draft matching fields and flag anything without reliable evidence.")}
                     </p>
@@ -503,7 +526,7 @@ export default function AiAssistPanel({
                     {loadingAction === "research_fill"
                       ? <Loader2 className="size-4 animate-spin" />
                       : <Search className="size-4" />}
-                    {t("Complete form")}
+                    {t(result ? "Run again" : "Complete form")}
                   </button>
                   </div>
                   <details className="spacecall-ai-advanced mt-3 rounded-xl border border-slate-200 bg-slate-50/60">
@@ -661,9 +684,18 @@ export default function AiAssistPanel({
                       role="status"
                       className="spacecall-ai-loading mt-4 flex items-center gap-2 text-sm text-muted-foreground"
                     >
-                      <Loader2 className="size-4 animate-spin" />
-                      {t("Completing all requested fields…")}{" "}
-                      {progress.total > 1 ? `${progress.completed} / ${progress.total}` : ""}
+                      <Loader2 className="size-4 shrink-0 animate-spin" />
+                      <span className="min-w-0 flex-1">
+                        {t("Completing all requested fields…")}{" "}
+                        {progress.total > 1 ? `${progress.completed} / ${progress.total}` : ""}
+                        <span className="spacecall-ai-loading-bar" aria-hidden="true">
+                          <span
+                            style={{
+                              width: `${progress.total ? Math.max(8, (progress.completed / progress.total) * 100) : 8}%`,
+                            }}
+                          />
+                        </span>
+                      </span>
                     </div>
                   )}
 
