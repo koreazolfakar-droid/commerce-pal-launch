@@ -8,6 +8,22 @@ import type {
 const MAX_FIELDS_PER_REQUEST = 40;
 const MAX_REQUEST_BYTES = 60 * 1024;
 const normalize = (value: string) => value.replace(/\r\n?/g, "\n").trim();
+// Identity values anchor research even when those fields are already filled and
+// therefore not requested. The server treats them as read-only context.
+const IDENTITY_KEYS: Record<string, string[]> = {
+  product: ["title", "brandName", "categoryName"],
+  category: ["name"],
+  brand: ["name"],
+  collection: ["title"],
+};
+
+function identityData(request: DashboardAiRequest) {
+  return Object.fromEntries(
+    (IDENTITY_KEYS[request.entity] ?? [])
+      .map((key) => [key, normalize(request.currentData[key] ?? "").slice(0, 300)] as const)
+      .filter(([, value]) => value),
+  );
+}
 
 /** Process every specification field without truncating large category templates. */
 export function planAiBatches(request: DashboardAiRequest): DashboardAiRequest[] {
@@ -21,12 +37,16 @@ export function planAiBatches(request: DashboardAiRequest): DashboardAiRequest[]
       normalize(request.currentData[field.key] ?? "")
     );
   });
+  const identity = identityData(request);
   const make = (items: DashboardAiFieldDefinition[]): DashboardAiRequest => ({
     ...request,
     fields: items,
-    currentData: Object.fromEntries(
-      items.map((field) => [field.key, (request.currentData[field.key] ?? "").slice(0, 5000)]),
-    ),
+    currentData: {
+      ...identity,
+      ...Object.fromEntries(
+        items.map((field) => [field.key, (request.currentData[field.key] ?? "").slice(0, 5000)]),
+      ),
+    },
     context: {
       ...request.context,
       ...(request.entity === "product"
