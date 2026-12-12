@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { createHmac, randomUUID } from "node:crypto";
+import { createHmac, randomBytes, randomUUID } from "node:crypto";
 import { closeSync, mkdirSync, openSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -191,8 +191,16 @@ try {
   const customerDetails = await rpc(staff, "support_customer_profiles", { p_customer_ids: [buyer.id, otherBuyer.id] });
   assert.equal(customerDetails.length, 1, "Only customers with support conversations are returned");
   assert.equal(customerDetails[0].full_name, "Acceptance Support Customer");
-  assert.equal(customerDetails[0].phone, "+96170123456");
+  // support_customer_profiles never returns the phone in plaintext: staff read
+  // it only through the audited customer-pii gateway (orders/customers.decrypt,
+  // support.profiles), which decrypts the caller's authorized rows server-side.
+  assert.equal(customerDetails[0].phone, "", "phone is not exposed by this RPC; only the gateway decrypts it");
   assert.equal(customerDetails[0].phone_verified, false);
+  const [storedProfile] = data(
+    await admin.from("store_customer_profiles").select("phone").eq("user_id", buyer.id),
+    "stored profile phone (service role, bypassing the gateway for verification only)",
+  );
+  assert.equal(storedProfile.phone, "+96170123456", "the value was actually saved");
   for (const actor of [customer, anonymous, unverified]) {
     assert.ok((await actor.rpc("support_customer_profiles", { p_customer_ids: [buyer.id] })).error, "Staff MFA required for profile lookup");
   }
@@ -404,30 +412,37 @@ try {
   assert.deepEqual(data(await anonymous.from("store_products").select("id").eq("handle", chargerCsv.slug), "import draft privacy"), []);
   checked("advanced editor, private costs, mixed conditions, serial assignment authorization and CSV run on isolated Supabase");
 
+  // Distinct, test-only AES-256-GCM/HMAC keys. Never derived from or shared
+  // with production secrets; generated fresh for each isolated test run.
+  const piiEnv = {
+    PII_ENC_KEY_K1: randomBytes(32).toString("base64"),
+    PII_INDEX_KEY: randomBytes(32).toString("base64"),
+    SUPABASE_URL: api.href.replace(/\/$/, ""),
+    SUPABASE_SERVICE_ROLE_KEY: status.SERVICE_ROLE_KEY,
+    SUPABASE_ANON_KEY: status.ANON_KEY,
+    ALLOW_NON_PRODUCTION_ORIGINS: "true",
+    DENO_DIR: join(stackDir, "deno-cache"),
+    ...(process.env.CODEX_PROXY_CERT ? { DENO_CERT: process.env.CODEX_PROXY_CERT } : {}),
+  };
+  const denoArgs = ["--node-modules-dir=none", "--no-lock", "--allow-env", "--allow-net", "--allow-read"];
   const edge = start(
     "npx",
-    [
-      "--yes",
-      "deno@2.9.6",
-      "run",
-      // Resolve the Edge Function's pinned imports independently of Bun's frontend SDK.
-      "--node-modules-dir=none",
-      "--no-lock",
-      "--allow-env",
-      "--allow-net",
-      "--allow-read",
-      "supabase/functions/create-order/index.ts",
-    ],
-    {
-      SUPABASE_URL: api.href.replace(/\/$/, ""),
-      SUPABASE_SERVICE_ROLE_KEY: status.SERVICE_ROLE_KEY,
-      ALLOW_NON_PRODUCTION_ORIGINS: "true",
-      DENO_DIR: join(stackDir, "deno-cache"),
-      ...(process.env.CODEX_PROXY_CERT ? { DENO_CERT: process.env.CODEX_PROXY_CERT } : {}),
-    },
+    ["--yes", "deno@2.9.6", "run", ...denoArgs, "supabase/functions/create-order/index.ts"],
+    piiEnv,
     "create-order",
   );
   await ready("http://127.0.0.1:8000", edge);
+  // The real customer-pii handler, not a stub: this isolated stack excludes
+  // the edge-runtime container, so the dashboard's staff decryption, blind-index
+  // search and audit logging are exercised against this local instance instead.
+  const piiPort = 8010;
+  const piiServer = start(
+    "npx",
+    ["--yes", "deno@2.9.6", "run", ...denoArgs, "e2e/helpers/local-customer-pii-server.ts"],
+    { ...piiEnv, PORT: String(piiPort) },
+    "customer-pii",
+  );
+  await ready(`http://127.0.0.1:${piiPort}`, piiServer);
   const customerSession = data(await customer.auth.getSession(), "customer session").session;
   const payload = {
     idempotency_key: randomUUID(),
@@ -544,6 +559,29 @@ try {
     },
     { session, key: "sb-localhost-auth-token" },
   );
+  // Forward real gateway calls to the local customer-pii handler started
+  // above: this stack's edge-runtime container is excluded, so the Supabase
+  // API gateway has no route for /functions/v1/*.
+  await context.route("**/functions/v1/customer-pii", async (route) => {
+    const req = route.request();
+    const headers = await req.allHeaders();
+    delete headers["content-length"];
+    delete headers["host"];
+    const response = await fetch(`http://127.0.0.1:${piiPort}`, {
+      method: req.method(),
+      headers,
+      body: ["GET", "HEAD"].includes(req.method()) ? undefined : req.postData(),
+    });
+    const responseHeaders = Object.fromEntries(response.headers);
+    delete responseHeaders["content-encoding"];
+    delete responseHeaders["transfer-encoding"];
+    delete responseHeaders["content-length"];
+    await route.fulfill({
+      status: response.status,
+      headers: responseHeaders,
+      body: Buffer.from(await response.arrayBuffer()),
+    });
+  });
   const page = await context.newPage();
   page.on("pageerror", (e) => pageErrors.push(e.message));
   page.on("response", async (response) => {
@@ -1807,7 +1845,7 @@ try {
     JSON.stringify({
       passed: checks,
       browserErrors: pageErrors,
-      backend: "local Supabase Auth + PostgREST + PostgreSQL and production create-order handler",
+      backend: "local Supabase Auth + PostgREST + PostgreSQL and production create-order/customer-pii handlers",
       productionWrites: false,
     }),
   );

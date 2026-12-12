@@ -33,7 +33,9 @@ function publishableKey() {
 
 const clientOptions = { auth: { persistSession: false, autoRefreshToken: false } };
 
-function createDb(): PiiDb | null {
+// Exported so a test harness can run the real handler on its own port without
+// double-binding Deno.serve's default port (see the `import.meta.main` guard below).
+export function createDb(): PiiDb | null {
   const url = Deno.env.get("SUPABASE_URL")?.trim() || "";
   const secret = serviceKey();
   const anon = publishableKey();
@@ -97,4 +99,10 @@ function createDb(): PiiDb | null {
   };
 }
 
-Deno.serve(createHandler({ db: createDb(), env: (name) => Deno.env.get(name) }));
+// Supabase's Edge Runtime always loads this file as the entrypoint, so this
+// still runs there exactly as before. A test harness that imports `createDb`
+// from this module (rather than running it directly) does not trigger a
+// second `Deno.serve` on the default port.
+if (import.meta.main) {
+  Deno.serve(createHandler({ db: createDb(), env: (name) => Deno.env.get(name) }));
+}
