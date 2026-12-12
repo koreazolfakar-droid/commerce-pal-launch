@@ -1,4 +1,6 @@
 import { readBoundedText, RequestBodyTooLargeError } from "../_shared/requestBody.ts";
+import { loadPiiKeyring, PiiCryptoError } from "../_shared/piiCrypto.ts";
+import { decryptOrderRow } from "../_shared/piiRecords.ts";
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.116.0";
 
@@ -300,7 +302,7 @@ Deno.serve(async (req: Request) => {
 
   const summaryOnly = body.summary_only === true;
   const columns = summaryOnly ? "id,order_number,public_order_number,status,currency,total,created_at,customer_user_id" :
-    "id,order_number,public_order_number,status,payment_status,payment_method,currency,subtotal,shipping_total,discount_total,total,delivery_address,city,delivery_location,created_at,completed_at,customer_user_id";
+    "id,order_number,public_order_number,status,payment_status,payment_method,currency,subtotal,shipping_total,discount_total,total,delivery_address,delivery_address_enc,city,delivery_location,delivery_location_enc,created_at,completed_at,customer_user_id";
 
   const results = new Map<string, Record<string, unknown>>();
   const collect = (rows: unknown[] | null) => {
@@ -445,7 +447,26 @@ Deno.serve(async (req: Request) => {
     }
   }
 
-  const orders = orderRows.map((row) => {
+  // Rows were selected strictly by customer_user_id = caller, so only the
+  // caller's own ciphertext is decrypted here. Legacy plaintext rows fall back
+  // to their stored values until the approved cleanup removes them.
+  let decryptedRows = orderRows;
+  if (orderRows.some((row) => row.delivery_address_enc || row.delivery_location_enc)) {
+    try {
+      const keyring = await loadPiiKeyring((name) => Deno.env.get(name));
+      decryptedRows = await Promise.all(
+        orderRows.map(async (row) => {
+          const { delivery_address, delivery_location } = await decryptOrderRow(keyring, row);
+          return { ...row, delivery_address, delivery_location };
+        }),
+      );
+    } catch (error) {
+      console.error("customer-orders decryption unavailable", error instanceof PiiCryptoError ? error.code : "unknown");
+      return json(req, 503, { error: "temporarily_unavailable" });
+    }
+  }
+
+  const orders = decryptedRows.map((row) => {
     const orderId = typeof row.id === "string" ? row.id : "";
     return publicOrder(
       row,

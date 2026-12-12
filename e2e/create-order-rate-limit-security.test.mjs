@@ -22,7 +22,7 @@ test("create-order uses independent IP and hashed-phone abuse buckets", () => {
   assert.match(source, /RATE_LIMIT_PER_PHONE = 5/);
   assert.match(source, /create-order:ip:\$\{ipFingerprint\}/);
   assert.match(source, /create-order:phone:\$\{phoneFingerprint\}/);
-  assert.match(source, /sha256\(customerPhone\)/);
+  assert.match(source, /piiFingerprint\(keyring, "ratelimit-phone", customerPhone\)/);
   assert.doesNotMatch(source, /_key:\s*customerPhone/);
 });
 

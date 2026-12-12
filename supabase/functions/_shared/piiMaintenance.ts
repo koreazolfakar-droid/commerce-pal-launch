@@ -78,6 +78,7 @@ async function planRow(
         continue;
       }
       const decrypted = canonicalPlaintext(group.field, await decryptPii(keyring, group.field, envelope));
+      if (decrypted === null) return { mismatch: true };
       if (plaintext !== null && decrypted !== plaintext) return { mismatch: true };
       if (group.bidx) {
         const expected = await phoneBlindIndex(keyring, decrypted);

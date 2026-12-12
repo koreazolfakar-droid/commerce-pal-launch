@@ -60,7 +60,7 @@ export function toBase64Url(bytes: Uint8Array): string {
   return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
-export function fromBase64Url(value: string): Uint8Array {
+export function fromBase64Url(value: string): Uint8Array<ArrayBuffer> {
   const normalized = value.replace(/-/g, "+").replace(/_/g, "/");
   const padded = normalized.padEnd(Math.ceil(normalized.length / 4) * 4, "=");
   const binary = atob(padded);
@@ -69,10 +69,10 @@ export function fromBase64Url(value: string): Uint8Array {
   return bytes;
 }
 
-function decodeKeyMaterial(raw: string | undefined, code: string): Uint8Array {
+function decodeKeyMaterial(raw: string | undefined, code: string): Uint8Array<ArrayBuffer> {
   const value = raw?.trim() ?? "";
   if (!value || !/^[A-Za-z0-9+/_-]+={0,2}$/.test(value)) throw new PiiCryptoError(code);
-  let bytes: Uint8Array;
+  let bytes: Uint8Array<ArrayBuffer>;
   try {
     bytes = fromBase64Url(value.replace(/=+$/, ""));
   } catch {
@@ -111,7 +111,7 @@ async function deriveHmacKey(root: CryptoKey, label: string): Promise<CryptoKey>
 export async function loadPiiKeyring(
   getEnv: (name: string) => string | undefined,
 ): Promise<PiiKeyring> {
-  const rawKeys = new Map<string, Uint8Array>();
+  const rawKeys = new Map<string, Uint8Array<ArrayBuffer>>();
   for (let slot = 1; slot <= MAX_KEY_SLOTS; slot += 1) {
     const raw = getEnv(`PII_ENC_KEY_K${slot}`);
     if (raw === undefined || raw.trim() === "") continue;

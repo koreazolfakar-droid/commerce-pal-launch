@@ -10,6 +10,7 @@ import {
   isPiiEnvelope,
   parseLocation,
   phoneBlindIndex,
+  piiFingerprint,
   PiiCryptoError,
   serializeLocation,
   type DeliveryLocation,
@@ -181,6 +182,39 @@ export async function encryptAddressFields(
     address_details_enc: await maybeEncrypt(keyring, "address_details", serializeAddressDetails(fields.details)),
     phone_enc: await maybeEncrypt(keyring, "phone", text(fields.phone)),
     location_enc: fields.location ? await encryptPii(keyring, "location", serializeLocation(fields.location)) : null,
+  };
+}
+
+/**
+ * Replaces the shopper's phone, address and precise location with AES-256-GCM
+ * envelopes. The database only ever receives ciphertext plus keyed
+ * fingerprints (deterministic per plaintext, so idempotent retries still match).
+ */
+export async function encryptOrderPayload(keyring: PiiKeyring, payload: Record<string, unknown>) {
+  const customer = payload.customer as Record<string, unknown>;
+  const phone = (customer.phone as string).trim();
+  const address = (customer.address as string).trim();
+  const location = payload.delivery_location as DeliveryLocation | null | undefined;
+  const locationText = location ? serializeLocation(location) : null;
+  const encryptedPhone = await encryptPhone(keyring, phone);
+  if (!encryptedPhone.bidx) throw new PiiCryptoError("pii_plaintext_invalid");
+
+  const { phone: _phone, address: _address, ...rest } = customer;
+  const { delivery_location: _location, ...payloadRest } = payload;
+  return {
+    ...payloadRest,
+    customer: {
+      ...rest,
+      phone_fp: await piiFingerprint(keyring, "order-phone", phone.replace(/\D/g, "")),
+      address_fp: await piiFingerprint(keyring, "order-address", address),
+    },
+    ...(locationText ? { delivery_location: { fp: await piiFingerprint(keyring, "order-location", locationText) } } : {}),
+    pii: {
+      phone_enc: encryptedPhone.enc,
+      phone_bidx: encryptedPhone.bidx,
+      address_enc: await encryptPii(keyring, "address", address),
+      ...(locationText ? { location_enc: await encryptPii(keyring, "location", locationText) } : {}),
+    },
   };
 }
 

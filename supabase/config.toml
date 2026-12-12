@@ -17,6 +17,12 @@ verify_jwt = true
 # Order history is private and must always require an authenticated customer JWT.
 verify_jwt = true
 
+[functions.customer-pii]
+# PII gateway. JWTs are verified inside the function (auth.getUser) for every
+# customer/staff operation; maintenance calls instead carry a single-use token
+# that only the database owner can issue, so the platform JWT gate is off.
+verify_jwt = false
+
 [functions.public-cms]
 # Public storefront read gateway.
 verify_jwt = false
