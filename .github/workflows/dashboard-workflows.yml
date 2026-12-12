@@ -14,7 +14,7 @@ on:
         "src/integrations/supabase/**",
         "e2e/dashboard-*",
         "e2e/guest-support-*.test.mjs",
-        "e2e/support-message-*.test.mjs",
+        "e2e/support-*.test.mjs",
         "e2e/helpers/**",
         "package.json",
         "bun.lock",
@@ -33,7 +33,7 @@ on:
         "src/integrations/supabase/**",
         "e2e/dashboard-*",
         "e2e/guest-support-*.test.mjs",
-        "e2e/support-message-*.test.mjs",
+        "e2e/support-*.test.mjs",
         "e2e/helpers/**",
         "package.json",
         "bun.lock",
@@ -63,7 +63,7 @@ jobs:
       - run: bun run typecheck
       - run: bun run lint
       - name: Dashboard behavior and safety checks
-        run: node --test e2e/dashboard-analytics.test.mjs e2e/dashboard-analytics-database.test.mjs e2e/dashboard-professional-workflows.test.mjs e2e/dashboard-csp-session-ci.test.mjs e2e/dashboard-session-security.test.mjs e2e/dashboard-release-readiness-regressions.test.mjs e2e/dashboard-ai-form-fill.test.mjs e2e/dashboard-ai-assist.test.mjs e2e/dashboard-product-specifications.test.mjs e2e/dashboard-mutation-flow.test.mjs e2e/dashboard-edge-cors-security.test.mjs
+        run: node --test e2e/support-message-long-press.test.mjs e2e/dashboard-analytics.test.mjs e2e/dashboard-analytics-database.test.mjs e2e/dashboard-professional-workflows.test.mjs e2e/dashboard-csp-session-ci.test.mjs e2e/dashboard-session-security.test.mjs e2e/dashboard-release-readiness-regressions.test.mjs e2e/dashboard-ai-form-fill.test.mjs e2e/dashboard-ai-assist.test.mjs e2e/dashboard-product-specifications.test.mjs e2e/dashboard-mutation-flow.test.mjs e2e/dashboard-edge-cors-security.test.mjs
       - name: Guest support identity isolation and account-claim regressions
         run: node --test e2e/guest-support-*.test.mjs
       - name: Support message action and gesture regressions
