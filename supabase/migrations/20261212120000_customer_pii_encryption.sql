@@ -2116,8 +2116,8 @@ begin
     where char_length(term)>=2 and v_bidx is null order by m.created_at desc,m.id desc limit 1000
   ), matched as materialized (
     select distinct m.customer_id from recent_search m
-    where strpos(lower(extensions.pgp_sym_decrypt(m.body_ciphertext,private.store_support_key(m.key_version))),term)>0
-       or (m.context_ciphertext is not null and strpos(lower(extensions.pgp_sym_decrypt(m.context_ciphertext,private.store_support_key(m.key_version))),term)>0)
+    where strpos(lower(extensions.pgp_sym_decrypt(m.body_ciphertext,private.support_thread_key(m.key_version))),term)>0
+       or (m.context_ciphertext is not null and strpos(lower(extensions.pgp_sym_decrypt(m.context_ciphertext,private.support_thread_key(m.key_version))),term)>0)
   ), candidates as (
     select l.*,coalesce(p.pinned,false) as pin_flag,coalesce(p.archived,false) as archive_flag,coalesce(p.category,'') as tag,
       s.closure_id is not null as closed_flag,s.blocked_at is not null as blocked_flag,p.read_at,p.read_id
@@ -2138,7 +2138,7 @@ begin
     order by coalesce(p.pinned,false) desc,l.created_at desc,l.id desc
     limit 51 offset greatest(0,least(coalesce(p_offset,0),100000))
   )
-  select c.customer_id,c.sender,extensions.pgp_sym_decrypt(c.body_ciphertext,private.store_support_key(c.key_version)),c.created_at,c.pin_flag,c.archive_flag,c.tag,c.closed_flag,c.blocked_flag,
+  select c.customer_id,c.sender,extensions.pgp_sym_decrypt(c.body_ciphertext,private.support_thread_key(c.key_version)),c.created_at,c.pin_flag,c.archive_flag,c.tag,c.closed_flag,c.blocked_flag,
     (select count(*) from public.store_support_messages m where m.customer_id=c.customer_id and m.sender='customer' and (c.read_at is null or (m.created_at,m.id)>(c.read_at,c.read_id))),
     c.context_ciphertext is not null
   from candidates c order by c.pin_flag desc,c.created_at desc,c.id desc;

@@ -285,6 +285,15 @@ create table public.store_inventory_movements (
 create table private.support_inbox_preferences (customer_id uuid primary key, pinned boolean, archived boolean, category text, read_at timestamptz, read_id uuid);
 create table private.support_conversation_state (customer_id uuid primary key, closure_id uuid, blocked_at timestamptz);
 create function private.store_support_key(p_version integer) returns text language sql stable as $$ select 'fixture-support-key-' || p_version $$;
+create function private.support_thread_key(p_version integer) returns text language plpgsql stable set search_path to 'pg_catalog', 'pg_temp' as $$
+begin
+  if to_regprocedure('private.store_support_key(integer)') is not null then
+    return private.store_support_key(p_version);
+  end if;
+  if p_version = 1 then return private.store_support_key(); end if;
+  raise exception 'Support encryption key unavailable';
+end;
+$$;
 
 alter table public.cms_site_settings add primary key (key);
 alter table public.store_products add primary key (id);
