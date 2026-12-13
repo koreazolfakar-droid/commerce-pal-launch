@@ -120,7 +120,7 @@ const json = (body, status = 200) => ({
   body: JSON.stringify(body),
 });
 
-async function mockSupabase(context, { phone = "" } = {}) {
+async function mockSupabase(context, { phone = "", unread = 0 } = {}) {
   await context.route(`https://${SUPABASE_REF}.supabase.co/**`, async (route) => {
     const request = route.request();
     const url = new URL(request.url());
@@ -151,8 +151,12 @@ async function mockSupabase(context, { phone = "" } = {}) {
       return route.fulfill(json({ ok: true }));
     }
     if (url.pathname === "/functions/v1/customer-orders") {
+      if (request.postDataJSON()?.action === "items") {
+        return route.fulfill(json({ ok: true, items: [] }));
+      }
       return route.fulfill(json({ ok: true, orders }));
     }
+    if (url.pathname === "/rest/v1/rpc/support_customer_unread") return route.fulfill(json(unread));
     if (url.pathname.startsWith("/rest/v1/")) return route.fulfill(json([]));
     return route.fulfill(json({}));
   });
@@ -177,7 +181,7 @@ async function seedSession(page, language, { signedIn = true } = {}) {
   );
 }
 
-async function openAccount(page, language) {
+async function openAccount(page, language, { sheet = true } = {}) {
   await page.addInitScript(
     ({ key, value, language: lang }) => {
       window.localStorage.setItem(key, value);
@@ -193,6 +197,13 @@ async function openAccount(page, language) {
       language,
     },
   );
+  if (!sheet) {
+    // On phones the account is a bottom-bar tab; the header slot is the inbox.
+    await page.goto(`${BASE_URL}/account`, { waitUntil: "domcontentloaded" });
+    const home = page.getByTestId("customer-account-home");
+    await home.waitFor({ timeout: 60_000 });
+    return home;
+  }
   await page.goto(`${BASE_URL}/help`, { waitUntil: "domcontentloaded" });
   const trigger = page.locator(
     '[data-testid="mobile-customer-account"]:visible, [data-testid="desktop-customer-account"]:visible',
@@ -240,7 +251,8 @@ async function run() {
     const errors = [];
     page.on("pageerror", (error) => errors.push(error.message));
 
-    const home = await openAccount(page, scenario.language);
+    const sheet = scenario.viewport.width >= 1024;
+    const home = await openAccount(page, scenario.language, { sheet });
     const ar = scenario.language === "ar";
 
     // Real counts: three orders, three saved products, one address.
@@ -278,19 +290,39 @@ async function run() {
     assert.ok(await themeRadios.nth(0).evaluate((node) => node === document.activeElement));
     await page.keyboard.press("End");
     assert.equal(await themeRadios.nth(2).getAttribute("aria-checked"), "true");
-    // Accessible dialog name comes from the customer's name.
-    await page.getByRole("dialog", { name: "Lina Khoury" }).waitFor();
-    // No horizontal overflow inside the sheet.
-    const overflow = await home.evaluate((node) => node.scrollWidth - node.clientWidth);
-    assert.ok(overflow <= 1, `${scenario.name}: account sheet overflows by ${overflow}px`);
+    // Help sits right under the orders: one chat button and a WhatsApp icon, no raw number.
+    const help = home.getByTestId("account-help");
+    await help.getByRole("heading", { name: ar ? "تحتاج مساعدة؟" : "Need help?" }).waitFor();
+    assert.equal(await help.getByText(/\+?961\d{6,}/).count(), 0);
+    // The current order can be asked about without leaving the account.
+    await current.getByTestId("account-current-order-help").waitFor();
+    if (sheet) {
+      // Accessible dialog name comes from the customer's name.
+      await page.getByRole("dialog", { name: "Lina Khoury" }).waitFor();
+    }
+    // No horizontal overflow.
+    const overflow = sheet
+      ? await home.evaluate((node) => node.scrollWidth - node.clientWidth)
+      : await page.evaluate(
+          () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        );
+    assert.ok(overflow <= 1, `${scenario.name}: account overflows by ${overflow}px`);
 
     if (SHOT_DIR) {
       await page.waitForTimeout(400);
-      const sheet = page.getByRole("dialog");
-      await sheet.screenshot({ path: path.join(SHOT_DIR, `${scenario.name}.png`) });
-      await home.evaluate((node) => node.scrollTo(0, node.scrollHeight));
-      await page.waitForTimeout(200);
-      await sheet.screenshot({ path: path.join(SHOT_DIR, `${scenario.name}-bottom.png`) });
+      if (sheet) {
+        const dialog = page.getByRole("dialog");
+        await dialog.screenshot({ path: path.join(SHOT_DIR, `${scenario.name}.png`) });
+        await home.evaluate((node) => node.scrollTo(0, node.scrollHeight));
+        await page.waitForTimeout(200);
+        await dialog.screenshot({ path: path.join(SHOT_DIR, `${scenario.name}-bottom.png`) });
+      } else {
+        await page.screenshot({ path: path.join(SHOT_DIR, `${scenario.name}.png`) });
+        await page.screenshot({
+          path: path.join(SHOT_DIR, `${scenario.name}-full.png`),
+          fullPage: true,
+        });
+      }
     }
 
     // WhatsApp opens the store's number in a new tab.
@@ -401,6 +433,101 @@ async function run() {
     assert.deepEqual(errors, [], "mobile chat from account: page errors");
     await context.close();
     console.log("ok mobile-chat-from-account");
+  }
+
+  // A reply waiting from the store shows on the header inbox, the Account tab and the
+  // account help card; the header inbox opens the conversation from any page.
+  {
+    const context = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      isMobile: true,
+      hasTouch: true,
+    });
+    await mockSupabase(context, { unread: 2 });
+    const page = await context.newPage();
+    const errors = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await seedSession(page, "ar");
+    await page.goto(`${BASE_URL}/cart`, { waitUntil: "domcontentloaded" });
+    const inbox = page.getByTestId("header-support-inbox");
+    await inbox.waitFor({ timeout: 60_000 });
+    await page.getByTestId("header-support-unread").getByText("2", { exact: true }).waitFor();
+    assert.equal(await inbox.getAttribute("aria-label"), "الرسائل، 2 جديدة");
+    const accountTab = page.locator('[data-testid="bottom-nav"] [data-nav-id="account"]');
+    await accountTab.getByTestId("bottom-nav-account-dot").waitFor();
+    assert.match((await accountTab.getAttribute("aria-label")) ?? "", /رسالتان جديدتان/);
+    // No duplicate avatar in the header next to the Account tab.
+    assert.equal(await page.locator('[data-testid="mobile-customer-account"]:visible').count(), 0);
+    await inbox.click();
+    const dialog = page.locator("#store-support-chat[open]");
+    await dialog.waitFor({ timeout: 15_000 });
+    // The newest order in progress is offered as a one-tap topic.
+    await dialog.getByTestId("support-welcome-order").getByText("SC-1043").waitFor();
+    await dialog.getByTestId("support-welcome-order").click();
+    await dialog
+      .getByTestId("support-order-draft")
+      .getByText("SC-1043", { exact: false })
+      .waitFor();
+    if (SHOT_DIR) {
+      await page.waitForTimeout(300);
+      await page.screenshot({ path: path.join(SHOT_DIR, "chat-order-draft-ar.png") });
+    }
+    await page.keyboard.press("Escape");
+    await dialog.waitFor({ state: "detached" });
+    await accountTab.click();
+    await page.waitForURL(/\/account$/);
+    await page.getByTestId("account-support-unread").getByText("ردّان جديدان").waitFor();
+    assert.deepEqual(errors, [], "unread and inbox: page errors");
+    await context.close();
+    console.log("ok header-inbox-and-unread");
+  }
+
+  // Every order screen opens chat with that order attached.
+  for (const entry of [
+    { name: "account", url: "/account", button: "account-current-order-help" },
+    { name: "order-details", url: "/my-orders/order-3", button: "order-help-chat" },
+    { name: "my-orders", url: "/my-orders", button: "order-card-help" },
+  ]) {
+    const context = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      isMobile: true,
+      hasTouch: true,
+    });
+    await mockSupabase(context);
+    const page = await context.newPage();
+    const errors = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await seedSession(page, "en");
+    await page.goto(`${BASE_URL}${entry.url}`, { waitUntil: "domcontentloaded" });
+    await page.getByTestId(entry.button).first().waitFor({ timeout: 60_000 });
+    if (SHOT_DIR) {
+      await page.waitForTimeout(400);
+      await page.screenshot({
+        path: path.join(SHOT_DIR, `ask-about-order-${entry.name}.png`),
+        fullPage: true,
+      });
+    }
+    await page.getByTestId(entry.button).first().click();
+    const dialog = page.locator("#store-support-chat[open]");
+    await dialog.waitFor({ timeout: 15_000 });
+    const draft = dialog.getByTestId("support-order-draft");
+    await draft.getByText("SC-1043", { exact: false }).waitFor();
+    // Quick questions fill the composer; nothing is sent until the customer taps send.
+    await draft.getByRole("button", { name: "Where is my order?" }).click();
+    assert.equal(
+      await dialog.getByTestId("support-message-input").inputValue(),
+      "Where is my order?",
+    );
+    if (entry.name === "order-details") {
+      const whatsapp = page.getByTestId("order-help-whatsapp");
+      assert.match(
+        decodeURIComponent((await whatsapp.getAttribute("href")) ?? ""),
+        /order #SC-1043/,
+      );
+    }
+    assert.deepEqual(errors, [], `${entry.name}: page errors`);
+    await context.close();
+    console.log(`ok ask-about-order-${entry.name}`);
   }
 
   {

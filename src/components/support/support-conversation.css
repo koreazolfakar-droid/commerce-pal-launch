@@ -319,3 +319,20 @@
     transition: none;
   }
 }
+
+/* Customer header actions sit in the chat header instead of a second toolbar row. */
+.support-header-actions {
+  gap: 0.125rem;
+  margin-inline-start: auto;
+  color: var(--color-muted-foreground);
+}
+
+/* An empty conversation starts beside the composer, within thumb reach, like a messaging app. */
+.support-transcript:has(> .support-welcome) {
+  display: flex;
+  flex-direction: column;
+}
+
+.support-transcript > .support-welcome {
+  margin-block-start: auto;
+}

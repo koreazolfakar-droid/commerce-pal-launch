@@ -7,6 +7,7 @@ import "./bottom-nav.css";
 
 import { useCustomerAccount } from "@/components/customer-account/CustomerAccountProvider";
 import { useCustomerAuth } from "@/components/customer-auth/CustomerAuthProvider";
+import { useSupportUnread } from "@/components/support/useSupportUnread";
 import { accountInitials } from "@/lib/accountIdentity";
 import { localizeNavigationItem, type CmsNavigationItem } from "@/lib/cms";
 import { cmsQueryOptions } from "@/lib/cmsQuery";
@@ -90,6 +91,7 @@ const COPY = {
     account: "Account",
     cartItems: (count: number) => (count === 1 ? "1 item" : `${count} items`),
     orderInProgress: "order in progress",
+    newMessage: (count: number) => (count === 1 ? "1 new message" : `${count} new messages`),
   },
   ar: {
     nav: "التنقل الرئيسي",
@@ -101,6 +103,8 @@ const COPY = {
     cartItems: (count: number) =>
       count === 1 ? "منتج واحد" : count === 2 ? "منتجان" : `${count} منتجات`,
     orderInProgress: "طلب قيد التنفيذ",
+    newMessage: (count: number) =>
+      count === 1 ? "رسالة جديدة" : count === 2 ? "رسالتان جديدتان" : `${count} رسائل جديدة`,
   },
 } as const;
 
@@ -118,6 +122,7 @@ export function BottomNav() {
   const { data: cms } = useQuery(cmsQueryOptions());
   const { user } = useCustomerAuth();
   const { profile } = useCustomerAccount();
+  const unreadMessages = useSupportUnread();
   const cartCount = useCartStore((state) =>
     state.items.reduce((total, item) => total + item.quantity, 0),
   );
@@ -179,7 +184,9 @@ export function BottomNav() {
               ? `${label}, ${copy.cartItems(cartCount)}`
               : destination.id === "orders" && hasOrderInProgress
                 ? `${label}, ${copy.orderInProgress}`
-                : label;
+                : destination.id === "account" && unreadMessages > 0
+                  ? `${label}, ${copy.newMessage(unreadMessages)}`
+                  : label;
           const showAvatar = destination.id === "account" && user && (avatarUrl || initials);
 
           return (
@@ -219,6 +226,12 @@ export function BottomNav() {
                 ) : null}
                 {destination.id === "orders" && hasOrderInProgress ? (
                   <span className="bottom-nav__dot" data-testid="bottom-nav-order-dot" />
+                ) : null}
+                {destination.id === "account" && unreadMessages > 0 ? (
+                  <span
+                    className="bottom-nav__dot bottom-nav__dot--alert"
+                    data-testid="bottom-nav-account-dot"
+                  />
                 ) : null}
               </span>
               <span className="bottom-nav__label">{label}</span>

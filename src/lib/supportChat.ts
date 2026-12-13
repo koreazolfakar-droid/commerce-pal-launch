@@ -210,6 +210,11 @@ export function purchasedInquiryPrefix(title: string, variant: string, orderNumb
   return (ar ? "استفسار عن: " : "Inquiry about: ") + label + "\n" + (ar ? "رقم الطلب: " : "Order reference: ") + orderNumber.slice(0, 64) + "\n\n";
 }
 
+/** First line of a message the customer started from an order; staff search the inbox by this reference. */
+export function orderInquiryPrefix(orderNumber: string, ar: boolean): string {
+  return (ar ? "رقم الطلب: " : "Order reference: ") + orderNumber.slice(0, 64) + "\n\n";
+}
+
 export async function sendSupportPurchasedInquiry(customerId: string, message: string, productId: string, variantId: string): Promise<void> {
   const body = message.trim();
   if (!body || body.length > SUPPORT_MAX_LENGTH) throw new Error("Invalid message length.");

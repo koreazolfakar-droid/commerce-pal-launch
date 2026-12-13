@@ -1558,7 +1558,7 @@ try {
       const draft = threadPage.getByTestId("support-message-input");
       const replyText = prefix + " V2 offline reply";
       await draft.fill(replyText);
-      await threadPage.getByText("Live", { exact: true }).waitFor({ timeout: 20000 });
+      await threadPage.locator('[data-testid="support-thread-sync"][data-state="live"]').waitFor({ state: "attached", timeout: 20000 });
       await source.getByTestId("support-reply-quote").click();
       await threadPage.getByTestId("support-reply-preview").getByText(new RegExp(originalText)).waitFor();
       await threadPage.getByTestId("support-reply-cancel").click();
@@ -1589,7 +1589,7 @@ try {
       assert.deepEqual(data(await customer.from("store_support_signals").select("revision").eq("customer_id", v2Buyer.id), "isolated signal visibility"), []);
       const authorizedSignal = data(await v2Customer.from("store_support_signals").select("revision").eq("customer_id", v2Buyer.id).single(), "owner signal visibility");
       assert.ok(Number(authorizedSignal.revision) > 0);
-      await threadPage.getByText("Live", { exact: true }).waitFor({ timeout: 20000 });
+      await threadPage.locator('[data-testid="support-thread-sync"][data-state="live"]').waitFor({ state: "attached", timeout: 20000 });
 
       // Move the original out of the loaded window without changing its ID.
       await sql`

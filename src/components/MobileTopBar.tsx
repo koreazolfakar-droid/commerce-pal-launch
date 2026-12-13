@@ -4,7 +4,7 @@ import { ChevronRight, MapPin, Menu, Search } from "lucide-react";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 
 import { useCustomerAccount } from "@/components/customer-account/CustomerAccountProvider";
-import { CustomerAccountButton } from "@/components/customer-auth/CustomerAccountButton";
+import { HeaderInboxButton } from "@/components/support/HeaderInboxButton";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { cmsQueryOptions } from "@/lib/cmsQuery";
 import { useLanguage } from "@/lib/i18n";
@@ -153,10 +153,7 @@ export function MobileTopBar({
             <div className={stickySearch ? "invisible flex" : "flex"}>
               <ThemeToggle className="mobile-header-action h-11 w-11 rounded-none border-0 bg-transparent shadow-none hover:bg-transparent hover:text-primary" />
             </div>
-            <CustomerAccountButton
-              variant="icon"
-              className="mobile-header-action h-11 w-11 rounded-none border-0 bg-transparent shadow-none hover:bg-transparent hover:text-primary"
-            />
+            <HeaderInboxButton className="mobile-header-action h-11 w-11 rounded-none border-0 bg-transparent shadow-none hover:bg-transparent hover:text-primary" />
           </div>
         </div>
 

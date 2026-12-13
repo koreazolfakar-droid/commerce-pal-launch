@@ -1,11 +1,12 @@
 import { useLanguage } from "@/lib/i18n";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { Check, ChevronRight, PackageOpen, Receipt, XCircle } from "lucide-react";
+import { Check, ChevronRight, MessageCircle, PackageOpen, Receipt, XCircle } from "lucide-react";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { StoreLayout } from "@/components/StoreLayout";
+import { useSupportChat } from "@/components/support/SupportChatContext";
 import { useCustomerAuth } from "@/components/customer-auth/CustomerAuthProvider";
 import { loadMyOrders, type CustomerOrderSummary } from "@/lib/customerAccount";
 import {
@@ -392,13 +393,14 @@ function OrderSection({
 
 function OrderCard({ order, ar }: { order: CustomerOrderSummary; ar: boolean }) {
   const otherCount = Math.max(0, order.itemCount - order.previewItems.length);
+  const chat = useSupportChat();
 
   return (
-    <li>
+    <li className="overflow-hidden rounded-2xl border border-border/70 bg-card shadow-card transition-[border-color,box-shadow] duration-150 hover:border-border hover:shadow-md">
       <Link
         to="/my-orders/$orderId"
         params={{ orderId: order.orderId }}
-        className="group block rounded-2xl border border-border/70 bg-card p-4 shadow-card transition-[border-color,box-shadow,transform] duration-150 hover:border-border hover:shadow-md active:scale-[0.995]"
+        className="group block p-4 transition-transform duration-150 active:scale-[0.995] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
       >
         <div className="flex items-start gap-3">
           <div className="min-w-0 flex-1">
@@ -487,6 +489,23 @@ function OrderCard({ order, ar }: { order: CustomerOrderSummary; ar: boolean }) 
           </div>
         </div>
       </Link>
+      {chat?.ready ? (
+        <button
+          type="button"
+          data-testid="order-card-help"
+          onClick={() =>
+            chat.askOrder({
+              orderId: order.orderId,
+              number: order.publicOrderNumber || String(order.orderNumber),
+              status: order.status,
+            })
+          }
+          className="flex min-h-11 w-full items-center justify-center gap-2 border-t border-border/60 text-xs font-semibold text-primary hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+        >
+          <MessageCircle className="h-4 w-4" aria-hidden />
+          {ar ? "مساعدة بهذا الطلب" : "Get help with this order"}
+        </button>
+      ) : null}
     </li>
   );
 }

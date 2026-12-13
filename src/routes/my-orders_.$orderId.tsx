@@ -17,6 +17,7 @@ import {
 
 import { Button } from "@/components/ui/button";
 import { StoreLayout } from "@/components/StoreLayout";
+import { OrderHelpCard } from "@/components/support/OrderHelpCard";
 import { useCustomerAuth } from "@/components/customer-auth/CustomerAuthProvider";
 import {
   loadMyOrderItems,
@@ -426,6 +427,15 @@ function CustomerOrderDetailsPage() {
               <OrderProgress order={order} ar={ar} />
             </div>
           </section>
+
+          <OrderHelpCard
+            ar={ar}
+            order={{
+              orderId: order.orderId,
+              number: order.publicOrderNumber || String(order.orderNumber),
+              status: order.status,
+            }}
+          />
 
           <section className="rounded-2xl border border-border/70 bg-card p-4 shadow-card sm:p-5">
             <h2 className="text-sm font-semibold">

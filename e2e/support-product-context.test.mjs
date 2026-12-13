@@ -22,8 +22,10 @@ test("product selection stays inside chat, draft chips do not send, and both thr
   assert.match(thread, /support-purchased-toggle/);
   assert.match(thread, /support-catalog-toggle/);
   assert.match(thread, /sendSupportPurchasedInquiry\(customerId, purchasePrefix \+ replyPrefix \+ draft, purchased\.item\.productId, purchased\.item\.variantId\)/);
-  const picker = await read("src/components/support/SupportPurchasedPicker.tsx");
-  assert.match(picker, /loadMyOrders\(100, true\)/);
+  const [picker, chooser] = await Promise.all(["src/components/support/SupportPurchasedPicker.tsx", "src/components/support/SupportOrderChooser.tsx"].map(read));
+  // One cached order list feeds both the purchased-item picker and the order chooser.
+  assert.match(chooser, /loadMyOrders\(100, true\)/);
+  assert.match(picker, /useSupportOrderSummaries\(viewerId/);
   assert.match(picker, /loadMyOrderItems\(order!\.orderId\)/);
   assert.match(picker, /\["support-my-order-items", viewerId, order\?\.orderId\]/);
   assert.match(picker, /onClick=\{\(\) => onSelect\(/);
@@ -31,11 +33,11 @@ test("product selection stays inside chat, draft chips do not send, and both thr
   const orderApi = await read("supabase/functions/customer-orders/index.ts");
   assert.match(orderApi, /\.eq\("customer_user_id", user\.id\)/);
   const [provider, button, layout] = await Promise.all(["src/components/support/SupportChatContext.tsx", "src/components/support/AskProductButton.tsx", "src/components/StoreLayout.tsx"].map(read));
-  assert.match(provider, /askProduct: value => \{ setProduct\(value\); setOpen\(true\); \}/);
+  assert.match(provider, /askProduct: value => \{ setOrder\(null\); setProduct\(value\); setOpen\(true\); \}/);
   assert.match(button, /disabled=\{!chat\?\.ready\}/);
   assert.match(button, /chat\?\.askProduct\(supportProductPreview\(product, variant\)\)/);
   assert.match(layout, /<SupportChatProvider/);
-  assert.match(launcher, /const \{ ready, open, setOpen, product, setProduct \} = chat/);
+  assert.match(launcher, /const \{ ready, open, setOpen, product, setProduct, order, setOrder \} = chat/);
   assert.doesNotMatch(api, /dispatchEvent\(/);
   assert.match(thread, /onClick=\{\(\) => insertText\(question\)\}/);
   assert.match(thread, /message\.product_context/);

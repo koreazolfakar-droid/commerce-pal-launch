@@ -44,6 +44,9 @@ export function StoreLayout({ children }: { children: ReactNode }) {
   const onCartPage = pathname === "/cart";
   const onShopPage = pathname === "/shop";
   const onOrdersPage = pathname === "/my-orders" || pathname.startsWith("/my-orders/");
+  // Account and order screens are about the customer, not browsing: no search or category rail.
+  // Order history and the account are about the customer, not the catalog.
+  const onCustomerPage = onOrdersPage || pathname === "/account";
   const onProductPage = pathname.startsWith("/product/");
   const mobileNavStyle = {
     "--mobile-nav-height": MOBILE_NAV_HEIGHT,
@@ -65,9 +68,9 @@ export function StoreLayout({ children }: { children: ReactNode }) {
       <CmsAnnouncementBar />
       <DeferredDesktopHeader />
       <MobileTopBar
-        showSearch={!onOrdersPage}
+        showSearch={!onCustomerPage}
         showCategoryRail={
-          !onHomePage && !onCartPage && !onShopPage && !onOrdersPage && !onProductPage
+          !onHomePage && !onCartPage && !onShopPage && !onCustomerPage && !onProductPage
         }
       />
       <CmsNavigationStrip area="header" className="hidden lg:block" />

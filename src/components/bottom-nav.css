@@ -163,6 +163,11 @@
   box-shadow: 0 0 0 2px var(--color-background);
 }
 
+/* A reply from the store team waits: red, so it reads apart from the order dot. */
+.bottom-nav__dot--alert {
+  background: var(--color-destructive, #dc2626);
+}
+
 @media (max-width: 359px) {
   .bottom-nav__label {
     font-size: 0.625rem;
