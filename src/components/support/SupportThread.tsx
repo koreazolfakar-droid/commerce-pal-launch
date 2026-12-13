@@ -35,6 +35,14 @@ export function SupportThread({ customerId, viewerId, sender, ar, product, order
   const [replyTo, setReplyTo] = useState<{ id: string; sender: SupportMessage["sender"]; excerpt: string; truncated: boolean } | null>(null);
   const [contextMenuMessageId, setContextMenuMessageId] = useState<string | null>(null);
   const [infoMessageId, setInfoMessageId] = useState<string | null>(null);
+  useEffect(() => {
+    if (!infoMessageId) return;
+    const dismissOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setInfoMessageId(null);
+    };
+    document.addEventListener("keydown", dismissOnEscape);
+    return () => document.removeEventListener("keydown", dismissOnEscape);
+  }, [infoMessageId]);
   const [copyMessageStatus, setCopyMessageStatus] = useState("");
   const replyGesture = useRef<{ id: string; x: number; y: number; active: boolean } | null>(null);
   useEffect(() => { setReplyTo(null); setContextMenuMessageId(null); setInfoMessageId(null); replyGesture.current = null; setCopyMessageStatus(""); }, [customerId, viewerId, sender]);
