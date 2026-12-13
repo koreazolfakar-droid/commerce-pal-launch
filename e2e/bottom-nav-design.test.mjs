@@ -49,7 +49,7 @@ test("support chat stays reachable on mobile without a nav slot", async () => {
     read("src/components/InfoPage.tsx"),
   ]);
   // Account → Chat with us, and the Help/Contact pages next to WhatsApp.
-  assert.match(account, /testId="account-support-chat"/);
+  assert.match(account, /data-testid="account-support-chat"/);
   assert.match(info, /data-testid="contact-support-chat"/);
   assert.match(info, /if \(!chat\?\.ready\) return null;/);
   assert.match(info, /<ContactChatButton language=\{language\} \/>/);

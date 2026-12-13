@@ -116,8 +116,8 @@ test("support search and quote keep content inside the authenticated thread", as
   assert.match(thread, /support-reply-preview/);
   assert.match(thread, /support-reply-cancel/);
   assert.match(thread, /support-reply-message/);
-  assert.match(thread, /SUPPORT_MAX_LENGTH - purchasePrefix\.length - replyPrefix\.length/);
-  assert.match(thread, /sendSupportMessage\(customerId, sender, replyPrefix \+ draft, selectedProduct\)/);
+  assert.match(thread, /SUPPORT_MAX_LENGTH - purchasePrefix\.length - orderPrefix\.length - replyPrefix\.length/);
+  assert.match(thread, /sendSupportMessage\(customerId, sender, orderPrefix \+ replyPrefix \+ draft, selectedProduct\)/);
   assert.match(thread, /setReplyTo\(null\); composer\.current\?\.focus\(\)/);
   assert.match(thread, /onTouchEnd=/);
   assert.match(thread, /dx > 52 && dy < 30 && dx > dy \* 2/);

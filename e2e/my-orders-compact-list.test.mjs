@@ -58,8 +58,10 @@ test("My Orders renders compact cards with two previews, quantity, other count, 
 
 test("My Orders replaces product discovery controls with order-status filters", () => {
   assert.match(storeLayout, /const onOrdersPage = pathname === "\/my-orders"/);
-  assert.match(storeLayout, /showSearch=\{!onOrdersPage\}/);
-  assert.match(storeLayout, /showCategoryRail=\{\s*!onHomePage && !onCartPage && !onShopPage && !onOrdersPage && !onProductPage\s*\}/);
+  // The account page drops catalog search and chips too.
+  assert.match(storeLayout, /const onCustomerPage = onOrdersPage \|\| pathname === "\/account"/);
+  assert.match(storeLayout, /showSearch=\{!onCustomerPage\}/);
+  assert.match(storeLayout, /showCategoryRail=\{\s*!onHomePage && !onCartPage && !onShopPage && !onCustomerPage && !onProductPage\s*\}/);
   assert.match(mobileTopBar, /showSearch = true/);
   assert.match(list, /OrderStatusFilters/);
   assert.match(list, /value: "all"/);

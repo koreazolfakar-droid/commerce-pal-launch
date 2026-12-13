@@ -12,8 +12,9 @@ test("customer login is visible in desktop and mobile store chrome", async () =>
 
   assert.match(desktop, /CustomerAccountButton/);
   assert.match(desktop, /variant="utility"/);
-  assert.match(mobile, /CustomerAccountButton/);
-  assert.match(mobile, /variant="icon"/);
+  assert.match(mobile, /<HeaderInboxButton/);
+  const inbox = await read("src/components/support/HeaderInboxButton.tsx");
+  assert.match(inbox, /if \(!user \|\| !chat\?\.ready\) return <CustomerAccountButton variant="icon"/);
 });
 
 test("customer auth supports Google PKCE and passwordless phone OTP", async () => {

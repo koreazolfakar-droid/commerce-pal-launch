@@ -19,6 +19,7 @@ import {
   CustomerAccountProvider,
   useCustomerAccount,
 } from "@/components/customer-account/CustomerAccountProvider";
+import { SupportChatRoot } from "@/components/support/SupportChatContext";
 import {
   CustomerAuthProvider,
   useCustomerAuth,
@@ -229,9 +230,12 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       <CustomerAuthProvider>
         <CustomerAccountProvider>
-          {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-          <Outlet />
-          <DeferredCustomerOverlays />
+          {/* Shared with the account sheet, which renders outside the store layout. */}
+          <SupportChatRoot enabled={!dashboardRoute}>
+            {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
+            <Outlet />
+            <DeferredCustomerOverlays />
+          </SupportChatRoot>
         </CustomerAccountProvider>
       </CustomerAuthProvider>
       {dashboardRoute ? null : <DeferredToaster />}

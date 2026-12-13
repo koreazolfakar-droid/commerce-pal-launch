@@ -6,6 +6,7 @@ import {
   ChevronLeft,
   ChevronRight,
   CircleHelp,
+  FileText,
   Heart,
   Loader2,
   LogOut,
@@ -16,6 +17,7 @@ import {
   Moon,
   PackageOpen,
   RotateCcw,
+  ShieldCheck,
   Sun,
   UserRound,
   type LucideIcon,
@@ -24,10 +26,14 @@ import { type KeyboardEvent, type ReactNode, useState } from "react";
 
 import { useCustomerAccount } from "@/components/customer-account/CustomerAccountProvider";
 import { useCustomerAuth } from "@/components/customer-auth/CustomerAuthProvider";
+import { WhatsAppGlyph } from "@/components/support/OrderHelpCard";
 import { useSupportChat } from "@/components/support/SupportChatContext";
+import { useSupportUnread } from "@/components/support/useSupportUnread";
 import { DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { useTheme } from "@/hooks/useTheme";
 import { accountInitials } from "@/lib/accountIdentity";
+import { cmsLocalizedSetting } from "@/lib/cms";
+import { cmsQueryOptions } from "@/lib/cmsQuery";
 import { addressDisplayLine, loadMyOrders, type CustomerOrderSummary } from "@/lib/customerAccount";
 import {
   ORDER_STAGE_COUNT,
@@ -37,13 +43,14 @@ import {
 } from "@/lib/customerOrderStatus";
 import { useLanguage } from "@/lib/i18n";
 import { cdnImage } from "@/lib/image";
+import { formatPrice, productCurrency, productPrice } from "@/lib/productPricing";
 import { productsByHandlesQueryOptions } from "@/lib/queries";
 import { STORE_VERSION } from "@/lib/storeConfig";
 import type { Theme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import { useRecentlyViewedStore } from "@/stores/recentlyViewedStore";
 import { useWishlistStore } from "@/stores/wishlistStore";
-import { WHATSAPP_NUMBER, whatsappUrl } from "@/lib/whatsapp";
+import { whatsappUrl } from "@/lib/whatsapp";
 
 /** Latin digits so dates match counts and order numbers on the same card. */
 const DATE_LOCALE_AR = "ar-LB-u-nu-latn";
@@ -80,9 +87,12 @@ const COPY = {
     themeLight: "Light",
     themeDark: "Dark",
     themeSystem: "Auto",
-    help: "Help",
+    askOrder: "Ask about it",
+    helpTitle: "Need help?",
+    helpHint: "Ask about an order, a product or a return. We reply right here.",
+    newReplies: (count: number) => (count === 1 ? "1 new reply" : `${count} new replies`),
+    more: "More",
     chat: "Chat with us",
-    chatHint: "Questions about an order or a product",
     contact: "Contact us",
     helpCenter: "Help center",
     helpCenterHint: "Shipping, payment and common questions",
@@ -90,6 +100,7 @@ const COPY = {
     whatsapp: "WhatsApp",
     whatsappMessage: "Hi Space Call, I have a question about my account.",
     version: "App version",
+    versionOn: (date: string) => `Version ${date}`,
     signOut: "Sign out",
     signingOut: "Signing out…",
     signOutError: "We couldn't sign you out. Try again.",
@@ -132,9 +143,13 @@ const COPY = {
     themeLight: "فاتح",
     themeDark: "داكن",
     themeSystem: "تلقائي",
-    help: "المساعدة",
+    askOrder: "اسأل عن الطلب",
+    helpTitle: "تحتاج مساعدة؟",
+    helpHint: "اسألنا عن طلب أو منتج أو إرجاع، ونرد عليك هنا مباشرة.",
+    newReplies: (count: number) =>
+      count === 1 ? "رد جديد" : count === 2 ? "ردّان جديدان" : `${count} ردود جديدة`,
+    more: "المزيد",
     chat: "راسلنا",
-    chatHint: "استفسار عن طلب أو منتج",
     contact: "تواصل معنا",
     helpCenter: "مركز المساعدة",
     helpCenterHint: "الشحن والدفع والأسئلة الشائعة",
@@ -142,6 +157,7 @@ const COPY = {
     whatsapp: "واتساب",
     whatsappMessage: "مرحباً Space Call، عندي سؤال عن حسابي.",
     version: "إصدار التطبيق",
+    versionOn: (date: string) => `الإصدار ${date}`,
     signOut: "تسجيل الخروج",
     signingOut: "جارٍ تسجيل الخروج…",
     signOutError: "تعذّر تسجيل الخروج. حاول مرة أخرى.",
@@ -173,6 +189,12 @@ function formatMonthYear(iso: string | undefined, ar: boolean) {
   }).format(date);
 }
 
+/** Builds are stamped yyyymmddhhmmss; customers only need the date it shipped. */
+function versionDate(version: string) {
+  const match = /^(\d{4})(\d{2})(\d{2})\d{6}$/.exec(version);
+  return match ? `${match[3]}.${match[2]}.${match[1]}` : "";
+}
+
 function formatShortDate(iso: string, ar: boolean) {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return "";
@@ -201,6 +223,9 @@ export function AccountHome({
   const { profile, addresses, selectedAddress } = useCustomerAccount();
   const { theme, mounted: themeMounted, setTheme } = useTheme();
   const chat = useSupportChat();
+  const unreadReplies = useSupportUnread();
+  const { data: cms } = useQuery(cmsQueryOptions());
+  const supportHours = cms ? cmsLocalizedSetting(cms, "support_hours", language) : undefined;
   const wishlistCount = useWishlistStore((state) => state.handles.length);
   const recentHandles = useRecentlyViewedStore((state) => state.handles);
   const [signingOut, setSigningOut] = useState(false);
@@ -231,6 +256,9 @@ export function AccountHome({
   const orders: CustomerOrderSummary[] = ordersQuery.data ?? [];
   const activeOrders = orders.filter((order) => !isPastOrder(order.status));
   const currentOrder = activeOrders[0];
+  const currentPreviews = (currentOrder?.previewItems ?? [])
+    .filter((item) => item.imageUrl)
+    .slice(0, 4);
   const latestOrder = orders[0];
   const orderCountLabel =
     orders.length >= ORDER_PAGE_SIZE ? `${ORDER_PAGE_SIZE}+` : String(orders.length);
@@ -255,6 +283,17 @@ export function AccountHome({
     onClose();
     chat?.setOpen(true);
   };
+
+  const askAboutOrder = (order: CustomerOrderSummary) => {
+    onClose();
+    chat?.askOrder({
+      orderId: order.orderId,
+      number: order.publicOrderNumber || String(order.orderNumber),
+      status: order.status,
+    });
+  };
+
+  const builtOn = STORE_VERSION ? versionDate(STORE_VERSION) : "";
 
   const themeOptions: Array<{ value: Theme; label: string; icon: LucideIcon }> = [
     { value: "light", label: copy.themeLight, icon: Sun },
@@ -318,63 +357,81 @@ export function AccountHome({
 
         {/* Current order, only when one is actually in progress */}
         {currentOrder ? (
-          <Link
-            to="/my-orders/$orderId"
-            params={{ orderId: currentOrder.orderId }}
-            onClick={onClose}
-            className="group mt-5 block rounded-xl border border-border bg-card p-4 transition-colors hover:border-foreground/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          <div
+            className="mt-5 overflow-hidden rounded-xl border border-border bg-card"
             data-testid="account-current-order"
           >
-            <div className="flex items-baseline justify-between gap-3">
-              <p className="text-[13px] text-muted-foreground">
-                {copy.activeOrder} ·{" "}
-                <span className="font-medium text-foreground" dir="ltr">
-                  #{currentOrder.publicOrderNumber || currentOrder.orderNumber}
-                </span>
-              </p>
-              <p className="text-[12px] text-muted-foreground">
-                {formatShortDate(currentOrder.createdAt, ar)}
-              </p>
-            </div>
-            <p className="mt-1.5 text-[17px] font-semibold">
-              {customerStatusLabel(currentOrder.status, ar)}
-            </p>
-            <OrderStageBar
-              stage={orderStageIndex(currentOrder.status)}
-              label={copy.stepOf(orderStageIndex(currentOrder.status) + 1, ORDER_STAGE_COUNT)}
-            />
-            <div className="mt-3.5 flex items-center gap-2">
-              <div className="flex min-w-0 flex-1 items-center gap-1.5">
-                {currentOrder.previewItems
-                  .slice(0, 4)
-                  .map((item) =>
-                    item.imageUrl ? (
-                      <img
-                        key={item.itemId}
-                        src={cdnImage(item.imageUrl, 96)}
-                        alt=""
-                        width={36}
-                        height={36}
-                        loading="lazy"
-                        className="h-9 w-9 shrink-0 rounded-md border border-border bg-background object-contain p-0.5"
-                      />
-                    ) : null,
-                  )}
-                {activeOrders.length > 1 ? (
-                  <span className="ms-1 truncate text-[12px] text-muted-foreground">
-                    {copy.moreActive(activeOrders.length - 1)}
+            <Link
+              to="/my-orders/$orderId"
+              params={{ orderId: currentOrder.orderId }}
+              onClick={onClose}
+              className="group block p-4 pb-3.5 transition-colors hover:bg-surface/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+            >
+              <div className="flex items-baseline justify-between gap-3">
+                <p className="text-[13px] text-muted-foreground">
+                  {copy.activeOrder} ·{" "}
+                  <span className="font-medium text-foreground" dir="ltr">
+                    #{currentOrder.publicOrderNumber || currentOrder.orderNumber}
                   </span>
-                ) : null}
+                </p>
+                <p className="text-[12px] text-muted-foreground">
+                  {formatShortDate(currentOrder.createdAt, ar)}
+                </p>
               </div>
-              <span className="inline-flex shrink-0 items-center gap-1 text-[13px] font-semibold text-primary">
+              <p className="mt-1.5 text-[17px] font-semibold">
+                {customerStatusLabel(currentOrder.status, ar)}
+              </p>
+              <OrderStageBar
+                stage={orderStageIndex(currentOrder.status)}
+                label={copy.stepOf(orderStageIndex(currentOrder.status) + 1, ORDER_STAGE_COUNT)}
+              />
+              {currentPreviews.length || activeOrders.length > 1 ? (
+                <div className="mt-3.5 flex min-h-9 min-w-0 items-center gap-1.5">
+                  {currentPreviews.map((item) => (
+                    <img
+                      key={item.itemId}
+                      src={cdnImage(item.imageUrl, 96)}
+                      alt=""
+                      width={36}
+                      height={36}
+                      loading="lazy"
+                      className="h-9 w-9 shrink-0 rounded-md border border-border bg-background object-contain p-0.5"
+                    />
+                  ))}
+                  {activeOrders.length > 1 ? (
+                    <span className="ms-1 truncate text-[12px] text-muted-foreground">
+                      {copy.moreActive(activeOrders.length - 1)}
+                    </span>
+                  ) : null}
+                </div>
+              ) : null}
+            </Link>
+            <div className="flex border-t border-border text-[13px] font-semibold">
+              {chat?.ready ? (
+                <button
+                  type="button"
+                  onClick={() => askAboutOrder(currentOrder)}
+                  className="inline-flex min-h-12 flex-1 items-center justify-center gap-1.5 border-e border-border px-3 transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                  data-testid="account-current-order-help"
+                >
+                  <MessageCircle className="h-4 w-4" aria-hidden="true" strokeWidth={1.9} />
+                  {copy.askOrder}
+                </button>
+              ) : null}
+              <Link
+                to="/my-orders/$orderId"
+                params={{ orderId: currentOrder.orderId }}
+                onClick={onClose}
+                className="group inline-flex min-h-12 flex-1 items-center justify-center gap-1 px-3 text-primary transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+              >
                 {copy.trackOrder}
                 <ForwardIcon
                   className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5 motion-reduce:transition-none"
                   aria-hidden="true"
                 />
-              </span>
+              </Link>
             </div>
-          </Link>
+          </div>
         ) : null}
 
         {/* Shortcuts with real counts */}
@@ -409,11 +466,67 @@ export function AccountHome({
           />
         </div>
 
+        {/* Help sits with the orders it is usually about, not at the bottom of a list */}
+        <section
+          className="mt-4 rounded-xl border border-border bg-card p-4"
+          aria-labelledby="account-help-heading"
+          data-testid="account-help"
+        >
+          <h2 id="account-help-heading" className="text-[15px] font-semibold">
+            {copy.helpTitle}
+          </h2>
+          <p className="mt-1 text-[13px] leading-snug text-muted-foreground">
+            {supportHours || copy.helpHint}
+          </p>
+          <div className="mt-3.5 flex gap-2">
+            {chat?.ready ? (
+              <button
+                type="button"
+                onClick={openChat}
+                className="relative inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-primary px-4 text-[14px] font-semibold text-primary-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                data-testid="account-support-chat"
+                data-unread={unreadReplies || undefined}
+              >
+                <MessageCircle className="h-[18px] w-[18px]" aria-hidden="true" strokeWidth={1.9} />
+                {copy.chat}
+                {unreadReplies ? (
+                  <span
+                    className="rounded-full bg-primary-foreground px-2 py-0.5 text-[11px] font-bold leading-none text-primary"
+                    data-testid="account-support-unread"
+                  >
+                    {copy.newReplies(unreadReplies)}
+                  </span>
+                ) : null}
+              </button>
+            ) : (
+              <Link
+                to="/contact"
+                onClick={onClose}
+                className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-primary px-4 text-[14px] font-semibold text-primary-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+              >
+                <MessageCircle className="h-[18px] w-[18px]" aria-hidden="true" strokeWidth={1.9} />
+                {copy.contact}
+              </Link>
+            )}
+            <a
+              href={whatsappUrl(copy.whatsappMessage)}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={copy.whatsapp}
+              title={copy.whatsapp}
+              className="inline-flex min-h-11 w-12 shrink-0 items-center justify-center rounded-xl border border-border transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              data-testid="account-whatsapp"
+            >
+              <WhatsAppGlyph className="h-5 w-5 text-[#1fa855]" />
+            </a>
+          </div>
+        </section>
+
         {/* Recently viewed products (local history, never invented) */}
         {recentQuery.data?.length ? (
           <section className="mt-6" aria-labelledby="account-recent-heading">
             <SectionHeading id="account-recent-heading">{copy.recentlyViewed}</SectionHeading>
-            <div className="-mx-4 flex snap-x gap-2.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:-mx-6 sm:px-6">
+            <div className="-mx-4 flex snap-x scroll-px-4 gap-2.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:-mx-6 sm:scroll-px-6 sm:px-6">
               {recentQuery.data.slice(0, 8).map((product) => {
                 const image = product.node.images.edges[0]?.node;
                 return (
@@ -436,8 +549,11 @@ export function AccountHome({
                         />
                       ) : null}
                     </span>
-                    <span className="mt-1.5 line-clamp-2 block text-[12px] leading-snug">
+                    <span className="mt-1.5 line-clamp-2 text-[12px] leading-snug">
                       {product.node.title}
+                    </span>
+                    <span className="mt-0.5 block text-[12px] font-semibold tabular-nums" dir="ltr">
+                      {formatPrice(productPrice(product), productCurrency(product))}
                     </span>
                   </Link>
                 );
@@ -525,36 +641,16 @@ export function AccountHome({
           </RowGroup>
         </section>
 
-        {/* Help */}
-        <section className="mt-6" aria-labelledby="account-help-heading">
-          <SectionHeading id="account-help-heading">{copy.help}</SectionHeading>
+        {/* More */}
+        <section className="mt-6" aria-labelledby="account-more-heading">
+          <SectionHeading id="account-more-heading">{copy.more}</SectionHeading>
           <RowGroup>
-            {chat?.ready ? (
-              <Row
-                icon={MessageCircle}
-                label={copy.chat}
-                onClick={openChat}
-                testId="account-support-chat"
-              >
-                {copy.chatHint}
-              </Row>
-            ) : (
-              <Row icon={MessageCircle} label={copy.contact} to="/contact" onNavigate={onClose}>
-                {copy.chatHint}
-              </Row>
-            )}
-            <Row
-              icon={MessageSquareText}
-              label={copy.whatsapp}
-              href={whatsappUrl(copy.whatsappMessage)}
-              testId="account-whatsapp"
-            >
-              <bdi dir="ltr">+{WHATSAPP_NUMBER}</bdi>
-            </Row>
             <Row icon={CircleHelp} label={copy.helpCenter} to="/help" onNavigate={onClose}>
               {copy.helpCenterHint}
             </Row>
             <Row icon={RotateCcw} label={copy.returns} to="/returns" onNavigate={onClose} />
+            <Row icon={ShieldCheck} label={copy.privacy} to="/privacy" onNavigate={onClose} />
+            <Row icon={FileText} label={copy.terms} to="/terms" onNavigate={onClose} />
           </RowGroup>
         </section>
 
@@ -581,23 +677,14 @@ export function AccountHome({
           </p>
         ) : null}
 
-        <footer className="mt-4 flex items-center gap-3 px-4 text-[12px] text-muted-foreground">
-          <Link to="/privacy" onClick={onClose} className="hover:text-foreground hover:underline">
-            {copy.privacy}
-          </Link>
-          <span aria-hidden="true">·</span>
-          <Link to="/terms" onClick={onClose} className="hover:text-foreground hover:underline">
-            {copy.terms}
-          </Link>
-          {STORE_VERSION && STORE_VERSION !== "dev" ? (
-            <>
-              <span aria-hidden="true">·</span>
-              <span dir="ltr" className="tabular-nums" title={copy.version}>
-                v{STORE_VERSION}
-              </span>
-            </>
-          ) : null}
-        </footer>
+        {builtOn ? (
+          <p
+            className="mt-4 px-4 text-[12px] tabular-nums text-muted-foreground"
+            title={`${copy.version} ${STORE_VERSION}`}
+          >
+            {copy.versionOn(builtOn)}
+          </p>
+        ) : null}
       </div>
     </div>
   );
@@ -605,9 +692,9 @@ export function AccountHome({
 
 function SectionHeading({ id, children }: { id: string; children: ReactNode }) {
   return (
-    <h3 id={id} className="mb-2 px-1 text-[13px] font-medium text-muted-foreground">
+    <h2 id={id} className="mb-2 px-1 text-[13px] font-medium text-muted-foreground">
       {children}
-    </h3>
+    </h2>
   );
 }
 
@@ -629,7 +716,7 @@ type RowProps = {
   | { onClick: () => void; to?: never; onNavigate?: never; href?: never }
   | { href: string; onClick?: never; to?: never; onNavigate?: never }
   | {
-      to: "/contact" | "/help" | "/returns";
+      to: "/help" | "/returns" | "/privacy" | "/terms";
       onNavigate: () => void;
       onClick?: never;
       href?: never;
