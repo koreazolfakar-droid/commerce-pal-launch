@@ -15,7 +15,7 @@ import { PurchasedItemPreview, SupportPurchasedPicker, type PurchasedSelection }
 import { fetchProductRecommendations, searchStorefront } from "@/lib/storefrontData";
 import { productPrimaryVariant } from "@/lib/productPricing";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowDown, Ban, Bell, Check, CheckCheck, ChevronUp, Copy, LogOut, Headphones, Loader2, LockKeyhole, MessageSquareText, MoreHorizontal, Plus, Reply, Search, Send, ShoppingBag, Star, X, Package, ShieldCheck, Truck } from "lucide-react";
+import { ArrowDown, Ban, Bell, Check, CheckCheck, ChevronUp, Copy, Info, LogOut, Headphones, Loader2, LockKeyhole, MessageSquareText, MoreHorizontal, Plus, Reply, Search, Send, ShoppingBag, Star, X, Package, ShieldCheck, Truck } from "lucide-react";
 import { supportInboxAction, loadSupportThread, supportLifecycle, type SupportLifecycleAction, sendSupportMessage, SUPPORT_MAX_LENGTH, SUPPORT_THREAD_REFRESH_MS, SUPPORT_ERROR_REFRESH_MS, supportProductPreview, purchasedInquiryPrefix, sendSupportPurchasedInquiry, sendSupportOrderStatus, EMPTY_SUPPORT_MESSAGES, type SupportHistoryCursor, type SupportProductContext, type SupportMessage } from "@/lib/supportChat";
 
 import { dayKey, dayLabel, displayMessage } from "./supportThreadPresentation";
@@ -30,9 +30,10 @@ export function SupportThread({ customerId, viewerId, sender, ar, product, custo
   }, [sender, viewerId, customerId, draft]);
   const [replyTo, setReplyTo] = useState<{ id: string; sender: SupportMessage["sender"]; excerpt: string; truncated: boolean } | null>(null);
   const [contextMenuMessageId, setContextMenuMessageId] = useState<string | null>(null);
+  const [infoMessageId, setInfoMessageId] = useState<string | null>(null);
   const [copyMessageStatus, setCopyMessageStatus] = useState("");
   const replyGesture = useRef<{ id: string; x: number; y: number; active: boolean } | null>(null);
-  useEffect(() => { setReplyTo(null); setContextMenuMessageId(null); replyGesture.current = null; setCopyMessageStatus(""); }, [customerId, viewerId, sender]);
+  useEffect(() => { setReplyTo(null); setContextMenuMessageId(null); setInfoMessageId(null); replyGesture.current = null; setCopyMessageStatus(""); }, [customerId, viewerId, sender]);
   const [expandedMessages, setExpandedMessages] = useState<Set<string>>(() => new Set());
   const [pickedProduct, setPickedProduct] = useState<SupportProductContext | null>(null);
   const [picker, setPicker] = useState(false);
@@ -573,6 +574,9 @@ export function SupportThread({ customerId, viewerId, sender, ar, product, custo
                     </ThreadMenu.Trigger>
                     <ThreadMenu.Portal>
                       <ThreadMenu.Content align="end" sideOffset={4} collisionPadding={8} className="z-50 min-w-44 rounded-xl border border-border bg-popover p-1 text-sm text-popover-foreground shadow-md">
+                        <ThreadMenu.Item data-testid="support-message-menu-info" onSelect={() => setInfoMessageId(current => current === message.id ? null : message.id)} className="flex min-h-10 items-center gap-2 rounded-lg px-3 outline-none data-[highlighted]:bg-muted">
+                          <Info className="size-4" aria-hidden="true"/>{ar ? "معلومات الرسالة" : "Message info"}
+                        </ThreadMenu.Item>
                         <ThreadMenu.Item data-testid="support-message-menu-reply" disabled={!canSend || sending || outbox.full} onSelect={() => quoteMessage(message)} className="flex min-h-10 items-center gap-2 rounded-lg px-3 outline-none data-[disabled]:opacity-50 data-[highlighted]:bg-muted">
                           <Reply className="size-4" aria-hidden="true"/>{ar ? "الرد على الرسالة" : "Reply to message"}
                         </ThreadMenu.Item>
@@ -586,6 +590,13 @@ export function SupportThread({ customerId, viewerId, sender, ar, product, custo
                   <time dateTime={message.created_at}>{new Date(message.created_at).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" })}</time>
                   {mine && <span title={receipt} className={"flex items-center gap-0.5 " + (read ? "text-primary" : "")}>{delivered || read ? <CheckCheck className="size-3.5" aria-hidden="true"/> : <Check className="size-3.5" aria-hidden="true"/>}<span className={read ? "" : "sr-only"}>{receipt}</span></span>}
                 </div>
+                {infoMessageId === message.id && <div data-testid="support-message-info" role="region" aria-label={ar ? "معلومات الرسالة" : "Message info"} className="mt-2 rounded-lg border border-border/60 bg-muted/30 px-3 py-2 text-xs">
+                  <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5">
+                    <dt className="text-muted-foreground">{ar ? "المرسل" : "Sender"}</dt><dd>{mine ? (ar ? "أنت" : "You") : message.sender === "customer" ? (ar ? "الزبون" : "Customer") : (ar ? "الدعم" : "Support")}</dd>
+                    <dt className="text-muted-foreground">{ar ? "وقت الإرسال" : "Sent"}</dt><dd><time dateTime={message.created_at}>{new Date(message.created_at).toLocaleString(locale)}</time></dd>
+                    {mine && <><dt className="text-muted-foreground">{ar ? "التسليم" : "Delivered"}</dt><dd>{message.delivered_at ? <time dateTime={message.delivered_at}>{new Date(message.delivered_at).toLocaleString(locale)}</time> : (ar ? "لم يُؤكد بعد" : "Not confirmed yet")}</dd><dt className="text-muted-foreground">{ar ? "القراءة" : "Read"}</dt><dd>{message.read_at ? <time dateTime={message.read_at}>{new Date(message.read_at).toLocaleString(locale)}</time> : (ar ? "لم تُقرأ بعد" : "Not read yet")}</dd></>}
+                  </dl>
+                </div>}
               </div>
               {!mine && <button type="button" disabled={sending || outbox.full || !canSend} data-testid="support-reply-quote" aria-label={ar ? "اقتباس الرسالة والرد عليها" : "Quote and reply to message"} onClick={() => quoteMessage(message)} className="grid size-9 shrink-0 place-items-center rounded-full text-muted-foreground/70 hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 [@media(hover:hover)_and_(pointer:fine)]:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100"><Reply className="size-3.5" aria-hidden="true"/></button>}
             </div>

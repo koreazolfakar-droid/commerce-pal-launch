@@ -5,8 +5,10 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 
 import { useCustomerAuth } from "@/components/customer-auth/CustomerAuthProvider";
 import {
@@ -24,6 +26,9 @@ import {
   type CustomerProfile,
 } from "@/lib/customerAccount";
 
+/** Which screen the account sheet opens on. */
+export type CustomerHubView = "account" | "book" | "profile";
+
 type CustomerAccountContextValue = {
   profile: CustomerProfile | null;
   addresses: CustomerAddress[];
@@ -31,10 +36,11 @@ type CustomerAccountContextValue = {
   draftAddress: CustomerAddress | null;
   loading: boolean;
   addressBookOpen: boolean;
-  hubInitialView: "account" | "book";
+  hubInitialView: CustomerHubView;
   setAddressBookOpen: (open: boolean) => void;
   openAddressBook: () => void;
-  openAccountHub: () => void;
+  /** Opens the signed-in account hub, or the sign-in sheet for guests. */
+  openAccountHub: (view?: "account" | "profile") => void;
   refresh: () => Promise<void>;
   selectAddress: (address: CustomerAddress) => void;
   beginAddressDraft: () => Promise<CustomerAddress | null>;
@@ -64,8 +70,22 @@ export function CustomerAccountProvider({ children }: { children: ReactNode }) {
   const [draftAddress, setDraftAddress] = useState<CustomerAddress | null>(null);
   const [loading, setLoading] = useState(true);
   const [addressBookOpen, setAddressBookOpen] = useState(false);
-  const [hubInitialView, setHubInitialView] = useState<"account" | "book">("book");
+  const [hubInitialView, setHubInitialView] = useState<CustomerHubView>("book");
   const [resumeAfterAuth, setResumeAfterAuth] = useState(false);
+  const queryClient = useQueryClient();
+  const cachedUserIdRef = useRef<string | null>(null);
+
+  // Order history is cached under an account-agnostic key shared by /my-orders and
+  // the account hub. Drop it whenever the signed-in account changes (sign-out or a
+  // different shopper on the same device) so nobody ever sees someone else's orders.
+  useEffect(() => {
+    if (authLoading) return;
+    const nextUserId = user?.id ?? null;
+    if (cachedUserIdRef.current !== nextUserId) {
+      queryClient.removeQueries({ queryKey: ["my-orders"] });
+      cachedUserIdRef.current = nextUserId;
+    }
+  }, [authLoading, queryClient, user?.id]);
 
   const chooseSelected = useCallback((list: CustomerAddress[], userId: string) => {
     let storedId = "";
@@ -151,14 +171,17 @@ export function CustomerAccountProvider({ children }: { children: ReactNode }) {
     setAddressBookOpen(true);
   }, [openAuth, user]);
 
-  const openAccountHub = useCallback(() => {
-    if (!user) {
-      openAuth();
-      return;
-    }
-    setHubInitialView("account");
-    setAddressBookOpen(true);
-  }, [openAuth, user]);
+  const openAccountHub = useCallback(
+    (view: "account" | "profile" = "account") => {
+      if (!user) {
+        openAuth();
+        return;
+      }
+      setHubInitialView(view);
+      setAddressBookOpen(true);
+    },
+    [openAuth, user],
+  );
 
   const selectAddress = useCallback(
     (address: CustomerAddress) => {
