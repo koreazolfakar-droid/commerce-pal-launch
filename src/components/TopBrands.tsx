@@ -16,10 +16,17 @@ const AUTO_SCROLL_START_DELAY_MS = 5000;
 const ACTIVE_MEASURE_INTERVAL_MS = 160;
 const INFINITE_CYCLES = [0, 1, 2] as const;
 
-/** Reserves a compact, bounded rail slot while allowing longer wordmarks a little more room. */
+/** Logo frame height inside a brand card; leaves 14px of air above and below on phones. */
+const BRAND_LOGO_SIZE = 28;
+
+/**
+ * Card width for one brand. Bounded to 88–104px so about three and a half
+ * cards show on a 375px phone (12px gaps), while the widest normalized wordmark frame
+ * (28px × 2.8 ≈ 78px) still keeps at least 5px of padding on each side.
+ */
 function brandSlotWidth(brand: StoreBrand) {
   const compactLength = brand.label.replace(/[^a-z0-9]/gi, "").length;
-  return Math.min(118, Math.max(104, 96 + compactLength * 2));
+  return Math.min(104, Math.max(88, 80 + compactLength * 2));
 }
 
 /**
@@ -309,9 +316,9 @@ export function TopBrands({ brands }: { brands: StoreBrand[] }) {
     <section
       aria-labelledby="top-brands"
       data-testid="top-brands"
-      className="-mt-2 -mb-4 min-w-0 max-w-full overflow-x-hidden sm:-mb-5"
+      className="home-rail-section min-w-0 max-w-full overflow-x-hidden"
     >
-      <div className="home-section-header !mb-0 flex-nowrap items-end">
+      <div className="home-section-header flex-nowrap">
         <div className="min-w-0 flex-1">
           <h2 id="top-brands" className="text-xl font-bold tracking-[-0.02em]">
             {sectionTitle}
@@ -366,12 +373,12 @@ export function TopBrands({ brands }: { brands: StoreBrand[] }) {
           role="navigation"
           aria-label={sectionTitle}
         >
-          <div className="flex w-max items-center py-0.5 sm:py-1">
+          <div className="flex w-max items-center py-1">
             {INFINITE_CYCLES.map((cycleIndex) => (
               <div
                 key={cycleIndex}
                 data-brand-cycle={cycleIndex}
-                className="flex shrink-0 items-center gap-3 px-1.5 sm:gap-4 sm:px-2 lg:gap-5"
+                className="flex shrink-0 items-center gap-3 px-1.5 sm:gap-4 sm:px-2 lg:gap-5 lg:px-2.5"
                 style={{ contain: "layout paint" }}
                 aria-hidden={cycleIndex === 1 ? undefined : true}
               >
@@ -395,19 +402,21 @@ export function TopBrands({ brands }: { brands: StoreBrand[] }) {
                       onClick={() => {
                         interactionRef.current.resumeAt = Number.POSITIVE_INFINITY;
                       }}
-                      className="group flex h-14 shrink-0 select-none items-center justify-center overflow-hidden px-1 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary active:translate-y-px motion-reduce:transform-none motion-reduce:transition-none sm:h-16 sm:px-1.5 md:hover:-translate-y-0.5"
+                      className={`group flex h-14 shrink-0 select-none items-center justify-center overflow-hidden rounded-xl border bg-white px-2 shadow-[0_1px_3px_rgba(15,23,42,0.05)] transition-[border-color,box-shadow,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary active:translate-y-px motion-reduce:transform-none motion-reduce:transition-none sm:h-16 md:hover:-translate-y-0.5 md:hover:border-primary/25 md:hover:shadow-[0_6px_16px_-12px_rgba(15,23,42,0.28)] ${
+                        isHighlighted ? "border-primary/30" : "border-border/45"
+                      }`}
                     >
                       <span
                         className={`pointer-events-none flex h-full w-full items-center justify-center transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transform-none motion-reduce:transition-none group-hover:scale-[1.06] group-hover:opacity-100 ${
                           isHighlighted
-                            ? "scale-[1.10] opacity-100"
+                            ? "scale-[1.06] opacity-100"
                             : "scale-100 opacity-[0.78] sm:opacity-[0.84]"
                         }`}
                       >
                         <BrandLogo
                           slug={brand.slug}
                           label={brand.label}
-                          size={36}
+                          size={BRAND_LOGO_SIZE}
                           wordmark
                           frameless
                           normalizeForRail

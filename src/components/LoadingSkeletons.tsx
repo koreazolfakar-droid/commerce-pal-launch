@@ -29,11 +29,16 @@ export function ProductRailSkeleton() {
 
 export function BrandRailSkeleton() {
   return (
-    <div aria-hidden="true" className="overflow-hidden">
-      <div className="shimmer mb-3 h-5 w-32 rounded-md bg-surface" />
-      <div className="flex gap-3">
+    <div aria-hidden="true" className="home-rail-section overflow-hidden">
+      <div className="home-section-header">
+        <span className="shimmer h-[1.5625rem] w-32 rounded-md bg-surface md:h-[1.875rem]" />
+      </div>
+      <div className="flex gap-3 py-1 sm:gap-4">
         {Array.from({ length: 5 }, (_, index) => (
-          <div key={index} className="shimmer h-14 w-24 shrink-0 rounded-xl bg-surface" />
+          <div
+            key={index}
+            className="shimmer h-14 w-[5.75rem] shrink-0 rounded-xl bg-surface sm:h-16"
+          />
         ))}
       </div>
     </div>
@@ -48,10 +53,12 @@ export function HomeCategorySkeletonItems() {
         <div
           key={index}
           aria-hidden="true"
-          className="flex w-[5.9rem] shrink-0 snap-start flex-col items-center gap-2 px-0.5 py-1 sm:w-[6.65rem] sm:gap-2.5 lg:w-[7.15rem]"
+          className="flex w-[4.5rem] shrink-0 snap-start flex-col items-center gap-2 px-0 py-1 sm:w-[6.65rem] sm:gap-2.5 sm:px-0.5 lg:w-[7.15rem]"
         >
-          <span className="shimmer h-[5.25rem] w-[5.25rem] rounded-xl bg-surface sm:h-[5.65rem] sm:w-[5.65rem] lg:h-[6rem] lg:w-[6rem]" />
-          <span className="shimmer h-7 w-16 rounded bg-surface" />
+          <span className="shimmer h-[4.5rem] w-[4.5rem] rounded-xl bg-surface sm:h-[5.65rem] sm:w-[5.65rem] lg:h-[6rem] lg:w-[6rem]" />
+          <span className="flex min-h-[2.1rem] w-full justify-center sm:min-h-[2.2rem]">
+            <span className="shimmer mt-0.5 h-3 w-14 rounded bg-surface" />
+          </span>
         </div>
       ))}
     </>
@@ -61,12 +68,16 @@ export function HomeCategorySkeletonItems() {
 /** Matches the real category-section dimensions while navigation data loads. */
 export function HomeCategorySkeleton() {
   return (
-    <section aria-hidden="true" className="overflow-hidden" data-testid="home-category-skeleton">
+    <section
+      aria-hidden="true"
+      className="home-rail-section overflow-hidden"
+      data-testid="home-category-skeleton"
+    >
       <div className="home-section-header">
-        <span className="shimmer h-6 w-40 rounded-md bg-surface" />
+        <span className="shimmer h-[1.5625rem] w-40 rounded-md bg-surface md:h-[1.875rem]" />
       </div>
       <div className="relative -mx-4 sm:mx-0">
-        <div className="category-home-rail flex snap-x snap-proximity gap-3 overflow-x-auto px-4 pb-2 pe-10 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:gap-4 sm:px-0 sm:pe-0 lg:gap-5">
+        <div className="category-home-rail flex snap-x snap-proximity gap-3 overflow-x-auto px-4 pe-10 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:gap-4 sm:px-0 sm:pe-0 lg:gap-5">
           <HomeCategorySkeletonItems />
         </div>
       </div>

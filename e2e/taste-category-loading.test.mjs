@@ -16,7 +16,15 @@ test("initial and managed category placeholders share the same item shape", () =
   assert.match(skeleton, /export function HomeCategorySkeletonItems/);
   assert.match(skeleton, /export function HomeCategorySkeleton/);
   assert.match(skeleton, /category-home-rail/);
-  assert.match(skeleton, /w-\[5\.9rem\]/);
-  assert.match(skeleton, /h-\[5\.25rem\]/);
+  // The placeholder must reuse the live rail geometry exactly, so loading never shifts layout.
+  const itemWidth = category.match(/category-home-item group flex (w-\[[\d.]+rem\])/)?.[1];
+  const mediaSize = category.match(
+    /category-home-media relative grid (h-\[[\d.]+rem\] w-\[[\d.]+rem\])/,
+  )?.[1];
+  const railGap = category.match(/category-home-rail flex snap-x snap-proximity (gap-\d+)/)?.[1];
+  assert.ok(itemWidth && mediaSize && railGap, "live category rail geometry is readable");
+  assert.ok(skeleton.includes(`flex ${itemWidth} shrink-0`), `skeleton item uses ${itemWidth}`);
+  assert.ok(skeleton.includes(`shimmer ${mediaSize}`), `skeleton media uses ${mediaSize}`);
+  assert.ok(skeleton.includes(`snap-proximity ${railGap} `), `skeleton rail uses ${railGap}`);
   assert.match(category, /managedCategoriesPending\s*\? <HomeCategorySkeletonItems \/>/);
 });

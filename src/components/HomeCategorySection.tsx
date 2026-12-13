@@ -122,9 +122,9 @@ export function HomeCategorySection({
     <section
       aria-labelledby="home-categories"
       data-testid="category-section"
-      className="overflow-hidden"
+      className="home-rail-section overflow-hidden"
     >
-      <div className="home-section-header flex-nowrap items-end">
+      <div className="home-section-header flex-nowrap">
         <div className="min-w-0 flex-1">
           <h2 id="home-categories" className="break-words text-xl font-bold tracking-[-0.02em]">
             {title}
@@ -141,7 +141,7 @@ export function HomeCategorySection({
 
       <div className="relative -mx-4 sm:mx-0">
         <div
-          className="category-home-rail flex snap-x snap-proximity gap-3 overflow-x-auto px-4 pb-2 pe-10 scroll-smooth [scroll-padding-inline:1rem] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:gap-4 sm:px-0 sm:pe-0 lg:gap-5"
+          className="category-home-rail flex snap-x snap-proximity gap-3 overflow-x-auto px-4 pe-10 scroll-smooth [scroll-padding-inline:1rem] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:gap-4 sm:px-0 sm:pe-0 lg:gap-5"
           role="navigation"
           aria-label={title}
         >
@@ -166,10 +166,10 @@ export function HomeCategorySection({
                     params={{ slug: category.slug }}
                     aria-label={label}
                     preload="intent"
-                    className="category-home-item group flex w-[5.9rem] shrink-0 snap-start flex-col items-center gap-2 px-0.5 py-1 text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 sm:w-[6.65rem] sm:gap-2.5 lg:w-[7.15rem]"
+                    className="category-home-item group flex w-[4.5rem] shrink-0 snap-start flex-col items-center gap-2 px-0 py-1 text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 sm:w-[6.65rem] sm:gap-2.5 sm:px-0.5 lg:w-[7.15rem]"
                   >
                     <span
-                      className="category-home-media relative grid h-[5.25rem] w-[5.25rem] shrink-0 place-items-center overflow-hidden rounded-xl border border-border/45 bg-card shadow-[0_1px_3px_rgba(15,23,42,0.05)] transition-[border-color,box-shadow,transform] duration-150 group-hover:-translate-y-px group-hover:scale-[1.035] group-hover:border-primary/25 group-hover:shadow-[0_6px_16px_-12px_rgba(15,23,42,0.28)] sm:h-[5.65rem] sm:w-[5.65rem] lg:h-[6rem] lg:w-[6rem]"
+                      className="category-home-media relative grid h-[4.5rem] w-[4.5rem] shrink-0 place-items-center overflow-hidden rounded-xl border border-border/45 bg-card shadow-[0_1px_3px_rgba(15,23,42,0.05)] transition-[border-color,box-shadow,transform] duration-150 group-hover:-translate-y-px group-hover:scale-[1.035] group-hover:border-primary/25 group-hover:shadow-[0_6px_16px_-12px_rgba(15,23,42,0.28)] sm:h-[5.65rem] sm:w-[5.65rem] lg:h-[6rem] lg:w-[6rem]"
                       aria-hidden="true"
                     >
                       <span className="pointer-events-none absolute inset-0 bg-card" />
@@ -187,7 +187,7 @@ export function HomeCategorySection({
                       ) : (
                         <CategoryGlyph
                           slug={category.glyphSlug}
-                          className="relative h-[4.7rem] w-[4.7rem] sm:h-[5.05rem] sm:w-[5.05rem] lg:h-[5.35rem] lg:w-[5.35rem]"
+                          className="relative h-[4rem] w-[4rem] sm:h-[5.05rem] sm:w-[5.05rem] lg:h-[5.35rem] lg:w-[5.35rem]"
                         />
                       )}
                     </span>
