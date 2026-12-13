@@ -17,7 +17,7 @@
   height: auto;
   overflow: hidden;
   border-radius: 10px;
-  background: #101b32;
+  background: var(--hero, #101b32);
 }
 .hero-scene picture,
 .hero-scene img,

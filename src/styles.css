@@ -68,6 +68,7 @@
   --color-sidebar-ring: var(--sidebar-ring);
   --color-info: var(--info);
   --color-image-stage: var(--image-stage);
+  --color-glow: var(--glow);
   --color-success-foreground: var(--success-foreground);
   --color-warning-foreground: var(--warning-foreground);
   --color-info-foreground: var(--info-foreground);
@@ -148,6 +149,7 @@
   --border: oklch(0.918 0.005 220);
   --input: oklch(0.918 0.005 220);
   --ring: oklch(0.546 0.19 258);
+  --glow: oklch(0.56 0.2 295);
   --shadow-card-token: 0 1px 2px oklch(0.2 0.03 200 / 0.05);
   --shadow-card-hover-token: 0 4px 12px -6px oklch(0.2 0.03 200 / 0.16);
   --shadow-float-token: 0 12px 28px -14px oklch(0.2 0.03 200 / 0.24);
@@ -167,61 +169,89 @@
 }
 
 /*
- * Dark theme — a purpose-built neutral-blue scale, not an inversion.
- * Elevation rises with lightness: background 0.17 -> surface 0.215 -> card 0.235
- * -> popover/modal 0.255, so every layer stays separable without extra borders.
- * Text: primary 0.965 (>= 13:1), secondary 0.745 (>= 5.4:1), placeholder 0.63 (>= 3.6:1).
+ * Dark theme — "Deep Space Night".
+ *
+ * One palette for the whole site (storefront + dashboard). It is drawn from the
+ * Space Call logo: an ink-navy base (hue 268) instead of flat charcoal, a
+ * luminous "space blue" for actions and a violet glow used only for brand moments.
+ *
+ * Elevation rises with lightness in even steps so every layer stays separable:
+ *   background 0.185 -> surface 0.22 -> card 0.25 -> muted 0.27 -> popover 0.29
+ * Contrast (WCAG 2.x, verified):
+ *   text 14.5:1 on card, secondary text 8.6:1, placeholder 5.8:1,
+ *   primary 6.9:1 on card, text on primary 8.3:1, input outline 3.5:1.
+ * Semantic colours (success / warning / error / info) are status-only.
  */
 .dark {
-  --background: oklch(0.135 0.012 252);
-  --surface: oklch(0.185 0.014 252);
-  --promo: oklch(0.26 0.035 85);
-  --hero: oklch(0.205 0.014 255);
-  --hero-foreground: oklch(0.975 0.003 250);
-  --hero-muted: oklch(0.78 0.012 250);
-  --hero-border: oklch(0.34 0.014 255);
-  --foreground: oklch(0.965 0.004 250);
-  --card: oklch(0.205 0.014 252);
-  --image-stage: oklch(0.225 0.012 252);
-  --card-foreground: oklch(0.965 0.004 250);
-  --popover: oklch(0.225 0.014 252);
-  --popover-foreground: oklch(0.965 0.004 250);
-  --primary: oklch(0.685 0.17 256);
-  --primary-foreground: oklch(0.99 0.003 255);
-  --secondary: oklch(0.255 0.014 252);
-  --secondary-foreground: oklch(0.955 0.005 250);
-  --muted: oklch(0.245 0.014 252);
-  --muted-foreground: oklch(0.745 0.014 250);
-  --placeholder: oklch(0.63 0.014 250);
-  --accent: oklch(0.28 0.05 258);
-  --accent-foreground: oklch(0.85 0.1 258);
-  --destructive: oklch(0.66 0.17 24);
-  --destructive-foreground: oklch(0.16 0.02 250);
-  --success: oklch(0.76 0.13 158);
-  --success-foreground: oklch(0.17 0.03 158);
-  --warning: oklch(0.8 0.13 78);
-  --warning-foreground: oklch(0.19 0.04 78);
-  --info: oklch(0.74 0.11 246);
-  --info-foreground: oklch(0.17 0.03 246);
-  --border: oklch(0.29 0.014 252);
-  --input: oklch(0.32 0.014 252);
-  --ring: oklch(0.685 0.17 256);
-  --shadow-card-token: 0 1px 2px oklch(0.06 0.01 250 / 0.6);
-  --shadow-card-hover-token: 0 14px 30px -14px oklch(0.04 0.01 250 / 0.8);
-  --shadow-float-token: 0 22px 46px -18px oklch(0.03 0.01 250 / 0.9);
-  --chart-1: oklch(0.685 0.17 256);
-  --chart-2: oklch(0.74 0.12 210);
-  --chart-3: oklch(0.78 0.13 158);
-  --chart-4: oklch(0.8 0.13 78);
-  --chart-5: oklch(0.74 0.14 300);
-  --sidebar: oklch(0.155 0.013 252);
-  --sidebar-foreground: oklch(0.965 0.004 250);
-  --sidebar-primary: oklch(0.685 0.17 256);
-  --sidebar-primary-foreground: oklch(0.99 0.003 255);
-  --sidebar-accent: oklch(0.28 0.05 258);
-  --sidebar-accent-foreground: oklch(0.85 0.1 258);
-  --sidebar-border: oklch(0.325 0.014 250);
-  --sidebar-ring: oklch(0.685 0.17 256);
+  color-scheme: dark;
+
+  /* Surfaces — elevation ladder */
+  --background: oklch(0.185 0.024 268);
+  --surface: oklch(0.22 0.026 268);
+  --card: oklch(0.25 0.028 268);
+  --muted: oklch(0.27 0.028 268);
+  --popover: oklch(0.29 0.03 268);
+  --secondary: oklch(0.31 0.03 268);
+  --image-stage: oklch(0.25 0.028 268);
+  --promo: oklch(0.26 0.04 286);
+  --hero: oklch(0.21 0.036 272);
+  --hero-border: oklch(0.38 0.04 272);
+
+  /* Typography — soft "moonlight" white, never pure #fff */
+  --foreground: oklch(0.965 0.008 268);
+  --card-foreground: oklch(0.965 0.008 268);
+  --popover-foreground: oklch(0.965 0.008 268);
+  --secondary-foreground: oklch(0.93 0.012 268);
+  --muted-foreground: oklch(0.8 0.024 268);
+  --placeholder: oklch(0.69 0.024 268);
+  --hero-foreground: oklch(0.975 0.006 268);
+  --hero-muted: oklch(0.8 0.03 270);
+
+  /* Brand — space blue for actions, violet glow for brand moments only */
+  --primary: oklch(0.74 0.14 256);
+  --primary-foreground: oklch(0.17 0.035 268);
+  --ring: oklch(0.79 0.12 256);
+  --accent: oklch(0.31 0.06 272);
+  --accent-foreground: oklch(0.9 0.06 265);
+  --glow: oklch(0.7 0.16 295);
+
+  /* Lines — borders separate, inputs are outlined strongly enough to find */
+  --border: oklch(0.375 0.03 268);
+  --input: oklch(0.565 0.03 268);
+
+  /* Semantic status */
+  --destructive: oklch(0.71 0.165 22);
+  --destructive-foreground: oklch(0.17 0.03 268);
+  --success: oklch(0.79 0.14 162);
+  --success-foreground: oklch(0.17 0.03 268);
+  --warning: oklch(0.84 0.13 82);
+  --warning-foreground: oklch(0.19 0.04 82);
+  --info: oklch(0.78 0.11 230);
+  --info-foreground: oklch(0.17 0.03 268);
+
+  /* Depth — navy-tinted shadows plus a faint top light edge */
+  --shadow-card-token: 0 1px 2px oklch(0.08 0.03 268 / 0.6), 0 0 0 1px oklch(1 0 0 / 0.03);
+  --shadow-card-hover-token:
+    0 16px 34px -18px oklch(0.06 0.03 268 / 0.9), 0 0 0 1px oklch(0.74 0.14 256 / 0.14);
+  --shadow-float-token:
+    0 24px 52px -20px oklch(0.05 0.03 268 / 0.95), 0 0 0 1px oklch(1 0 0 / 0.06);
+
+  /* Charts — distinct hues at matched lightness */
+  --chart-1: oklch(0.74 0.14 256);
+  --chart-2: oklch(0.78 0.12 210);
+  --chart-3: oklch(0.79 0.14 162);
+  --chart-4: oklch(0.84 0.13 82);
+  --chart-5: oklch(0.74 0.15 295);
+
+  /* Sidebar (dashboard) sits one step below the page */
+  --sidebar: oklch(0.165 0.024 268);
+  --sidebar-foreground: oklch(0.965 0.008 268);
+  --sidebar-primary: oklch(0.74 0.14 256);
+  --sidebar-primary-foreground: oklch(0.17 0.035 268);
+  --sidebar-accent: oklch(0.31 0.06 272);
+  --sidebar-accent-foreground: oklch(0.9 0.06 265);
+  --sidebar-border: oklch(0.33 0.03 268);
+  --sidebar-ring: oklch(0.79 0.12 256);
 }
 
 /* Base rules stay below Tailwind utilities in the cascade. */
