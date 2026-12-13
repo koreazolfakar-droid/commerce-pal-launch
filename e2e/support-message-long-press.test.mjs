@@ -11,6 +11,7 @@ test("support message context gesture opens the existing accessible action menu"
   assert.match(row, /setContextMenuMessageId\(message\.id\)/);
   assert.match(source, /open=\{contextMenuMessageId === message\.id\}/);
   assert.match(source, /onOpenChange=\{open => setContextMenuMessageId\(open \? message\.id : null\)\}/);
+  assert.match(source, /setContextMenuMessageId\(null\)/);
   assert.match(source, /data-testid="support-message-actions"/);
   assert.match(source, /data-testid="support-message-menu-reply"/);
   assert.doesNotMatch(row, /console\.(log|info|debug)/);
