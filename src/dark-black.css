@@ -1,102 +1,40 @@
 /*
- * Space Call — storefront dark theme.
+ * Space Call — storefront dark-mode extras ("Deep Space Night").
  *
- * Design intent:
- * - neutral charcoal instead of near-black, with blue reserved for controls
- * - four distinct elevation levels: page -> surface -> card -> popover
- * - premium Space Call blue reserved for actions, selection and focus
- * - neutral, high-contrast typography with readable secondary text
- * - light product image stage so catalogue photography stays clean and accurate
- * - semantic success / warning / error colours remain independent of branding
+ * The palette itself lives in ONE place: the `.dark` block in src/styles.css,
+ * shared by the storefront and the dashboard. This file only holds what is
+ * specific to the storefront:
  *
- * This file is imported by StoreLayout only. Keep it token-driven so the
- * storefront can evolve without scattering one-off dark colours through UI code.
+ * - a soft off-white image stage so catalogue photography stays true to colour
+ *   without the glare of pure white on a navy page
+ * - a very faint brand glow at the top of the page (logo blue -> violet)
+ * - native control, selection and focus details
+ *
+ * Imported by StoreLayout only. Do not redefine palette tokens here.
  */
 .dark {
-  color-scheme: dark;
+  /* Products on white/transparent backgrounds sit on a calm, cool off-white. */
+  --image-stage: oklch(0.955 0.006 268);
+}
 
-  /*
-   * Structural elevation.
-   * Each step is deliberately separated enough to remain visible on OLED and
-   * low-brightness mobile screens without turning the UI grey.
-   */
-  --background: oklch(0.18 0.008 255);
-  --surface: oklch(0.23 0.008 255);
-  --card: oklch(0.27 0.008 255);
-  --popover: oklch(0.31 0.008 255);
-  --secondary: oklch(0.31 0.008 255);
-  --muted: oklch(0.25 0.008 255);
-  --accent: oklch(0.32 0.04 258);
-  --sidebar: oklch(0.205 0.008 255);
-
-  /*
-   * Product photography should not inherit the dark chrome. A soft neutral
-   * off-white stage keeps transparent/white-background catalogue assets honest
-   * while reducing the harsh white-to-black jump of the previous theme.
-   */
-  --image-stage: oklch(0.97 0.002 250);
-
-  /* Campaign surfaces stay dark but remain distinguishable from the page. */
-  --promo: oklch(0.27 0.008 255);
-  --hero: oklch(0.22 0.012 258);
-  --hero-border: oklch(0.39 0.012 255);
-
-  /* Typography hierarchy. */
-  --foreground: oklch(0.975 0.004 250);
-  --card-foreground: oklch(0.975 0.004 250);
-  --popover-foreground: oklch(0.975 0.004 250);
-  --secondary-foreground: oklch(0.94 0.006 250);
-  --accent-foreground: oklch(0.9 0.075 258);
-  --muted-foreground: oklch(0.76 0.012 250);
-  --placeholder: oklch(0.7 0.012 250);
-  --hero-foreground: oklch(0.98 0.003 250);
-  --hero-muted: oklch(0.78 0.012 250);
-  --sidebar-foreground: oklch(0.96 0.004 250);
-  --sidebar-accent: oklch(0.32 0.03 258);
-  --sidebar-accent-foreground: oklch(0.94 0.025 258);
-
-  /*
-   * Space Call interaction blue. Keep the foreground dark on filled primary
-   * controls for reliable contrast; links/icons use the blue directly.
-   */
-  --primary: oklch(0.7 0.16 256);
-  --primary-foreground: oklch(0.075 0.01 255);
-  --ring: oklch(0.735 0.14 256);
-  --sidebar-primary: var(--primary);
-  --sidebar-primary-foreground: var(--primary-foreground);
-  --sidebar-ring: var(--ring);
-
-  /*
-   * Borders are intentionally brighter than the old pure-black theme.
-   * Inputs get one extra step so forms remain understandable before focus.
-   */
-  --border: oklch(0.39 0.012 255);
-  --input: oklch(0.56 0.012 255);
-  --sidebar-border: oklch(0.37 0.012 255);
-
-  /* Semantic colours — status only, never used as generic decoration. */
-  --destructive: oklch(0.65 0.19 24);
-  --destructive-foreground: oklch(0.12 0.01 255);
-  --success: oklch(0.74 0.14 158);
-  --success-foreground: oklch(0.09 0.02 158);
-  --warning: oklch(0.8 0.13 78);
-  --warning-foreground: oklch(0.1 0.025 78);
-  --info: oklch(0.72 0.12 246);
-  --info-foreground: oklch(0.08 0.02 246);
-
-  /*
-   * Depth comes mainly from surface contrast. Shadows stay restrained so cards
-   * look premium rather than floating independently from the layout.
-   */
-  --shadow-card-token:
-    0 1px 2px oklch(0.02 0.01 255 / 0.72),
-    0 0 0 1px oklch(1 0 0 / 0.035);
-  --shadow-card-hover-token:
-    0 16px 34px -18px oklch(0.02 0.01 255 / 0.94),
-    0 0 0 1px oklch(1 0 0 / 0.06);
-  --shadow-float-token:
-    0 24px 52px -20px oklch(0.01 0.01 255 / 0.98),
-    0 0 0 1px oklch(1 0 0 / 0.07);
+/*
+ * Ambient brand light: two very low-alpha radial glows at the top of the page
+ * content (under the opaque header), so headings sit in a soft "space" light
+ * that never competes with products further down.
+ */
+.dark .store-layout > main {
+  background-image:
+    radial-gradient(
+      56rem 20rem at 88% -4rem,
+      color-mix(in oklab, var(--color-primary) 10%, transparent),
+      transparent 72%
+    ),
+    radial-gradient(
+      44rem 18rem at 8% -6rem,
+      color-mix(in oklab, var(--color-glow) 9%, transparent),
+      transparent 72%
+    );
+  background-repeat: no-repeat;
 }
 
 /* Native form controls and placeholder text follow the same hierarchy. */
@@ -110,6 +48,11 @@
   caret-color: var(--primary);
 }
 
+.dark select option {
+  background: var(--popover);
+  color: var(--popover-foreground);
+}
+
 /* Disabled content stays visibly disabled without becoming unreadable. */
 .dark :is(:disabled, [aria-disabled="true"], [data-disabled]) {
   opacity: 0.64;
@@ -117,11 +60,16 @@
 
 /* Selection should be obvious without washing out selected text. */
 .dark ::selection {
-  background: color-mix(in oklab, var(--primary) 48%, transparent);
+  background: color-mix(in oklab, var(--primary) 42%, transparent);
   color: var(--foreground);
 }
 
 /* Keep focus visibility strong for keyboard/touch accessibility. */
 .dark :focus-visible {
   outline-color: var(--ring);
+}
+
+/* Thin scrollbars that match the surfaces instead of the OS grey. */
+.dark {
+  scrollbar-color: oklch(0.42 0.03 268) transparent;
 }

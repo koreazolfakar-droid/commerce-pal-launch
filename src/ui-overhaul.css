@@ -350,8 +350,14 @@
 .dark [data-testid="brand-showcases"] > section,
 .dark [data-testid="brand-showcases"] > div > section,
 .dark .catalog-toolbar {
+  /* Shadows come from --shadow-card / --shadow-card-hover so hover lift still works. */
   border-color: color-mix(in oklab, var(--color-border) 78%, transparent);
-  box-shadow: 0 16px 38px -30px oklch(0.02 0.01 250 / 0.95);
+}
+
+.dark .homepage-product-card:hover,
+.dark .sc-product-card:hover,
+.dark .product-list-card:hover {
+  border-color: color-mix(in oklab, var(--color-primary) 34%, var(--color-border));
 }
 
 /* ---------- Small screens: remove legacy category-height conflict ---------- */

@@ -11,6 +11,11 @@
   --sc-deal-accent: oklch(0.62 0.21 33);
 }
 
+/* Brighter coral at night so "Deals" stays legible (7:1) on the navy page. */
+.dark {
+  --sc-deal-accent: oklch(0.72 0.17 30);
+}
+
 /*
  * The featured block renders best sellers, deals and new arrivals as siblings
  * inside one home-page slot, so give them the same rhythm as top-level slots.
