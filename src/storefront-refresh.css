@@ -70,11 +70,37 @@
   text-decoration: underline;
 }
 
-/* Deals: a thin accent rule marks the offers without a tinted panel. */
+/*
+ * Category and brand rails: one measured rhythm.
+ * - Heading and "All …" link share a text baseline instead of bottom edges.
+ * - The link keeps its 36px touch target but adds no layout height below the
+ *   heading, so it no longer pushes the heading away from its rail.
+ * - Heading → first tile is 12px: this 8px header gap plus the 4px inset each
+ *   rail keeps for focus rings and hover lift.
+ * - Last tile → next section is the shared section gap plus that same 4px, so
+ *   both rails sit at the same distance from the sections around them.
+ */
+.store-layout .home-page .home-rail-section > .home-section-header {
+  align-items: baseline;
+  margin-block-end: 0.5rem;
+}
+
+.store-layout .home-page .home-rail-section > .home-section-header > a {
+  /* Top: centre the 36px hit area on the text. Bottom: never extend below the heading box. */
+  margin-block: -0.5rem -1rem;
+}
+
+@media (min-width: 640px) {
+  .store-layout .home-page .home-rail-section > .home-section-header {
+    margin-block-end: 0.75rem;
+  }
+}
+
+/* Deals: a hairline separates the offers; the accent colour stays on its link and badges. */
 .store-layout .sc-deals-panel {
   position: relative;
   padding-top: 1rem;
-  border-top: 2px solid var(--sc-deal-accent);
+  border-top: 1px solid color-mix(in oklab, var(--color-border) 80%, transparent);
 }
 
 .store-layout .sc-deals-panel .sc-view-all {
