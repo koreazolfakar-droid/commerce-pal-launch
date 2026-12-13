@@ -1,4 +1,5 @@
 import { useLanguage } from "@/dashboard/i18n";
+import { latinNumberInput } from "@/lib/numberInput";
 import {
   CONDITION_LABELS,
   EMPTY_WARRANTY,
@@ -36,11 +37,16 @@ export function EditorInput({
       <input
         className={inputClass}
         value={value ?? ""}
-        onChange={(event) => onChange(event.target.value)}
-        type={min === undefined ? "text" : "number"}
-        min={min}
-        max={max}
-        step={step}
+        onChange={(event) =>
+          onChange(min === undefined ? event.target.value : latinNumberInput(event.target.value))
+        }
+        type="text"
+        inputMode={
+          min === undefined ? undefined : step !== undefined && step < 1 ? "decimal" : "numeric"
+        }
+        dir={min === undefined ? undefined : "ltr"}
+        data-min={min}
+        data-max={max}
         maxLength={maxLength}
       />
     </label>

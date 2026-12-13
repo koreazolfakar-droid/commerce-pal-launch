@@ -1,0 +1,244 @@
+import { recommendSpecificationPreset, specificationPresetById } from "@/lib/specificationPresets";
+import type { ProductSpecificationTemplate } from "@/lib/productSpecifications";
+
+/**
+ * Product types drive the "What are you adding?" picker and decide which
+ * type-specific inputs the product editor shows. Each type is backed by a
+ * specification preset of the same id; the category's saved template stays
+ * the source of truth for which specification keys the server accepts.
+ */
+export type ProductTypeProfile = {
+  /** Specification preset id. */
+  id: string;
+  label: string;
+  labelAr: string;
+  /** Short emoji used as a language-neutral visual cue in the picker. */
+  icon: string;
+  /** Quick variant option shown on new products, or null when it does not apply. */
+  variantOption: { label: string; labelAr: string } | null;
+  /** IMEI / serial-number tracking is meaningful for this type. */
+  serialTracking: boolean;
+};
+
+const STORAGE = { label: "Storage / capacity", labelAr: "التخزين / السعة" };
+const CAPACITY = { label: "Capacity", labelAr: "السعة" };
+
+/** Ordered by how often a Lebanese phone & electronics store adds them. */
+export const PRODUCT_TYPES: readonly ProductTypeProfile[] = [
+  {
+    id: "smartphones",
+    label: "Phone",
+    labelAr: "هاتف",
+    icon: "📱",
+    variantOption: STORAGE,
+    serialTracking: true,
+  },
+  {
+    id: "headphones",
+    label: "Headphones",
+    labelAr: "سماعات",
+    icon: "🎧",
+    variantOption: null,
+    serialTracking: false,
+  },
+  {
+    id: "chargers",
+    label: "Charger",
+    labelAr: "شاحن",
+    icon: "🔌",
+    variantOption: null,
+    serialTracking: false,
+  },
+  {
+    id: "power-banks",
+    label: "Power bank",
+    labelAr: "باور بانك",
+    icon: "🔋",
+    variantOption: CAPACITY,
+    serialTracking: false,
+  },
+  {
+    id: "cables",
+    label: "Cable",
+    labelAr: "كابل",
+    icon: "🔗",
+    variantOption: null,
+    serialTracking: false,
+  },
+  {
+    id: "accessories",
+    label: "Case & accessory",
+    labelAr: "كفر وإكسسوار",
+    icon: "🧩",
+    variantOption: null,
+    serialTracking: false,
+  },
+  {
+    id: "smartwatches",
+    label: "Smartwatch",
+    labelAr: "ساعة ذكية",
+    icon: "⌚",
+    variantOption: null,
+    serialTracking: true,
+  },
+  {
+    id: "speakers",
+    label: "Speaker",
+    labelAr: "سبيكر",
+    icon: "🔊",
+    variantOption: null,
+    serialTracking: false,
+  },
+  {
+    id: "tablets",
+    label: "Tablet",
+    labelAr: "تابلت",
+    icon: "📟",
+    variantOption: STORAGE,
+    serialTracking: true,
+  },
+  {
+    id: "laptops",
+    label: "Laptop",
+    labelAr: "لابتوب",
+    icon: "💻",
+    variantOption: STORAGE,
+    serialTracking: true,
+  },
+  {
+    id: "tvs",
+    label: "TV",
+    labelAr: "تلفزيون",
+    icon: "📺",
+    variantOption: null,
+    serialTracking: true,
+  },
+  {
+    id: "monitors",
+    label: "Monitor",
+    labelAr: "شاشة كمبيوتر",
+    icon: "🖥️",
+    variantOption: null,
+    serialTracking: true,
+  },
+  {
+    id: "consoles",
+    label: "Game console",
+    labelAr: "جهاز ألعاب",
+    icon: "🎮",
+    variantOption: STORAGE,
+    serialTracking: true,
+  },
+  {
+    id: "cameras",
+    label: "Camera",
+    labelAr: "كاميرا",
+    icon: "📷",
+    variantOption: null,
+    serialTracking: true,
+  },
+  {
+    id: "routers",
+    label: "Router",
+    labelAr: "راوتر",
+    icon: "📶",
+    variantOption: null,
+    serialTracking: true,
+  },
+  {
+    id: "peripherals",
+    label: "Keyboard & mouse",
+    labelAr: "كيبورد وماوس",
+    icon: "⌨️",
+    variantOption: null,
+    serialTracking: false,
+  },
+  {
+    id: "storage-media",
+    label: "Memory & flash",
+    labelAr: "ذاكرة وفلاشة",
+    icon: "💾",
+    variantOption: CAPACITY,
+    serialTracking: false,
+  },
+  {
+    id: "personal-care",
+    label: "Personal care",
+    labelAr: "عناية شخصية",
+    icon: "💇",
+    variantOption: null,
+    serialTracking: false,
+  },
+  {
+    id: "scales",
+    label: "Scale",
+    labelAr: "ميزان",
+    icon: "⚖️",
+    variantOption: null,
+    serialTracking: false,
+  },
+  {
+    id: "projectors",
+    label: "Projector",
+    labelAr: "بروجكتور",
+    icon: "📽️",
+    variantOption: null,
+    serialTracking: true,
+  },
+];
+
+type CategoryLike = {
+  id: string;
+  name: string;
+  slug: string;
+  active?: boolean;
+  specTemplate: ProductSpecificationTemplate;
+};
+
+export function productTypeById(id: string | null | undefined): ProductTypeProfile | null {
+  return PRODUCT_TYPES.find((type) => type.id === id) ?? null;
+}
+
+/** The product type a category represents, matched conservatively by slug, then name. */
+export function productTypeForCategory(
+  category: Pick<CategoryLike, "name" | "slug"> | null | undefined,
+) {
+  if (!category) return null;
+  const preset =
+    recommendSpecificationPreset(category.slug) ?? recommendSpecificationPreset(category.name);
+  return productTypeById(preset?.id);
+}
+
+/** Best existing category for a type: active first, then one that already has fields. */
+export function categoryForProductType<T extends CategoryLike>(
+  typeId: string,
+  categories: readonly T[],
+): T | null {
+  const matches = categories.filter((category) => productTypeForCategory(category)?.id === typeId);
+  const score = (category: T) =>
+    (category.active === false ? 0 : 2) + (category.specTemplate.sections.length ? 1 : 0);
+  return [...matches].sort((a, b) => score(b) - score(a))[0] ?? null;
+}
+
+/** Ready-made template for a type, or null when the type has none. */
+export function productTypeTemplate(typeId: string): ProductSpecificationTemplate | null {
+  const preset = specificationPresetById(typeId);
+  return preset ? preset.template : null;
+}
+
+/** Field labels to preview what the editor will ask for this type. */
+export function productTypeFieldPreview(
+  template: ProductSpecificationTemplate,
+  ar: boolean,
+  limit = 5,
+): string[] {
+  return template.sections
+    .flatMap((section) => section.fields)
+    .slice(0, limit)
+    .map((field) => (ar ? field.labelAr || field.label : field.label));
+}
+
+/** Type name inside an English sentence: "TV" stays "TV", "Power bank" becomes "power bank". */
+export function productTypeInSentence(type: Pick<ProductTypeProfile, "label">): string {
+  return /^[A-Z]{2,}/.test(type.label) ? type.label : type.label.toLowerCase();
+}

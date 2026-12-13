@@ -1702,7 +1702,11 @@ export const dashboardUiArabic: Record<string, string> = {
     "حالة الإخفاء من المتجر لها الأولوية حتى عند تفعيل التمييز.",
   Inactive: "غير نشط",
   "Inventory movement history": "سجل حركات المخزون",
-  "Live Supabase product gallery": "صور المنتج المرتبطة بقاعدة البيانات",
+  "Saved product gallery": "صور المنتج المحفوظة",
+  "Product saved.": "انحفظ المنتج.",
+  "Product and collections saved.": "انحفظ المنتج والمجموعات.",
+  "Pick what you are adding, fill the essentials, and save. Everything else is optional.":
+    "اختار شو عم تضيف، عبّي الأساسيات واحفظ. كل الباقي اختياري.",
   "Load more": "تحميل المزيد",
   "Loading more…": "جارٍ تحميل المزيد…",
   "Loading order": "جارٍ تحميل الطلب",

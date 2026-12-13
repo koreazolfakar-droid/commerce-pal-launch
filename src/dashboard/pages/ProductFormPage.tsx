@@ -55,12 +55,28 @@ import { ProductSeoPanel } from "@/dashboard/components/products/ProductSeoPanel
 import { ProductCustomSpecifications } from "@/dashboard/components/products/ProductCustomSpecifications";
 import { createDashboardBrand, normalizeBrandSlug } from "@/dashboard/data/brands";
 import { createDashboardCollection } from "@/dashboard/data/collections";
+import {
+  attachDashboardCategorySpecTemplate,
+  createDashboardCategory,
+} from "@/dashboard/data/categories";
+import { ProductTypePicker } from "@/dashboard/components/products/ProductTypePicker";
+import { friendlyProductSaveError } from "@/dashboard/lib/productSaveErrors";
+import ProductSpecificationSetup from "@/dashboard/components/products/ProductSpecificationSetup";
+import {
+  categoryForProductType,
+  productTypeForCategory,
+  productTypeTemplate,
+  productTypeInSentence,
+  type ProductTypeProfile,
+} from "@/dashboard/lib/productTypes";
+import { specificationPresetById } from "@/lib/specificationPresets";
 import { getProductImageResolution } from "@/dashboard/lib/imageProcessing";
 import {
   aiSpecificationFieldKey,
   normalizeProductSpecifications,
   specificationKeys,
   validateSpecificationValue,
+  type ProductSpecificationTemplate,
   type ProductSpecificationValues,
 } from "@/lib/productSpecifications";
 
@@ -417,7 +433,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
     [specificationTemplate],
   );
 
-  const changeCategory = (categoryId: string) => {
+  const changeCategory = (categoryId: string, templateOverride?: ProductSpecificationTemplate) => {
     if (categoryId === form.categoryId) return;
     if (form.categoryId) {
       specificationDraftsRef.current.set(form.categoryId, {
@@ -426,7 +442,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
       });
     }
     const nextCategory = categories.find((category) => category.id === categoryId);
-    const nextTemplate = nextCategory?.specTemplate ?? { sections: [] };
+    const nextTemplate = templateOverride ?? nextCategory?.specTemplate ?? { sections: [] };
     const savedDraft = specificationDraftsRef.current.get(categoryId);
     const nextKeys = new Set(specificationKeys(nextTemplate));
     setSaved(false);
@@ -447,6 +463,118 @@ export default function ProductFormPage({ id }: { id?: string }) {
       next.delete(key);
       return next;
     });
+  };
+
+  const selectedProductType = useMemo(
+    () => productTypeForCategory(selectedCategory),
+    [selectedCategory],
+  );
+  const [typeBusy, setTypeBusy] = useState<string | null>(null);
+  // Known types hide options they never use; unknown products keep everything.
+  const showVariantStorage =
+    !selectedProductType ||
+    Boolean(selectedProductType.variantOption) ||
+    Boolean(newVariantStorage.trim());
+  const showSerialTracking =
+    !selectedProductType || selectedProductType.serialTracking || serialTracking;
+
+  /** Gives a category with no fields the ready-made template of its type. */
+  const prepareCategoryFields = async (categoryId: string, type: ProductTypeProfile) => {
+    const template = productTypeTemplate(type.id);
+    if (!template) return null;
+    const updated = await attachDashboardCategorySpecTemplate(categoryId, template);
+    setCategories((current) =>
+      current.map((category) =>
+        category.id === updated.id ? { ...category, specTemplate: updated.specTemplate } : category,
+      ),
+    );
+    return updated.specTemplate;
+  };
+
+  const prepareSelectedCategoryFields = async (type: ProductTypeProfile) => {
+    if (!selectedCategory || typeBusy) return;
+    setTypeBusy(type.id);
+    try {
+      await prepareCategoryFields(selectedCategory.id, type);
+      toast.success(ar ? `انضافت حقول ${type.labelAr}.` : `${type.label} fields added.`);
+    } catch (cause) {
+      toast.error(
+        cause instanceof Error
+          ? cause.message
+          : ar
+            ? "ما قدرنا نضيف الحقول. جرّب مرة تانية."
+            : "The fields could not be added. Try again.",
+      );
+    } finally {
+      setTypeBusy(null);
+    }
+  };
+
+  /**
+   * "What are you adding?": select the type's category, giving it ready-made
+   * fields when it has none, or create that category when the store lacks it.
+   */
+  const pickProductType = async (type: ProductTypeProfile) => {
+    if (typeBusy) return;
+    let category = categoryForProductType(type.id, categories);
+    let template = category?.specTemplate;
+    setTypeBusy(type.id);
+    try {
+      if (!category) {
+        const preset = specificationPresetById(type.id);
+        const used = new Set(categories.map((entry) => entry.slug.toLowerCase()));
+        let slug = type.id;
+        for (let suffix = 2; used.has(slug); suffix += 1) slug = `${type.id}-${suffix}`;
+        const created = await createDashboardCategory({
+          id: "",
+          name: preset?.label ?? type.label,
+          nameAr: preset?.labelAr ?? type.labelAr,
+          slug,
+          icon: "",
+          description: "",
+          // Hidden until the merchant turns it on, so a mistaken pick never
+          // adds an empty category to the storefront menu.
+          active: false,
+          order: categories.length + 1,
+          featured: false,
+          specTemplate: productTypeTemplate(type.id) ?? { sections: [] },
+        });
+        const nextCategory = {
+          id: created.id,
+          name: created.name,
+          slug: created.slug,
+          active: created.active,
+          specTemplate: created.specTemplate,
+        };
+        category = nextCategory;
+        template = created.specTemplate;
+        setCategories((current) => [...current, nextCategory]);
+        toast.success(
+          ar
+            ? `انضافت فئة «${created.nameAr || created.name}» مع حقولها الجاهزة. هي مخفية عن المتجر لحتى تفعّلها من صفحة الفئات.`
+            : `Created the “${created.name}” category with ready-made fields. It stays hidden from the storefront until you turn it on in Categories.`,
+        );
+      } else if (!category.specTemplate.sections.length) {
+        template = (await prepareCategoryFields(category.id, type)) ?? template;
+        toast.success(
+          ar
+            ? `جهّزنا حقول ${type.labelAr} لفئة «${category.name}».`
+            : `Added ${productTypeInSentence(type)} fields to “${category.name}”.`,
+        );
+      }
+      changeCategory(category.id, template);
+      if (!(form.productType ?? "").trim()) update("productType", type.label);
+    } catch (cause) {
+      toast.error(
+        cause instanceof Error
+          ? cause.message
+          : ar
+            ? "ما قدرنا نجهّز هالنوع. جرّب مرة تانية."
+            : "This type could not be prepared. Try again.",
+      );
+    } finally {
+      setTypeBusy(null);
+    }
   };
 
   const applyAiPatch = useCallback(
@@ -1064,15 +1192,26 @@ export default function ProductFormPage({ id }: { id?: string }) {
             ? "Product details and collections saved. Variant pricing and inventory stayed independent."
             : "Product details saved. Variant pricing and inventory stayed independent."
           : collectionsChanged
-            ? "Product and collections saved to Supabase."
-            : "Product saved to Supabase.",
+            ? "Product and collections saved."
+            : "Product saved.",
       );
       if (!id) {
         markDraftSaved();
         navigate(`/dashboard/products/${savedProduct.id}`);
       }
     } catch (cause) {
-      const message = cause instanceof Error ? cause.message : "Product save failed.";
+      const friendly = friendlyProductSaveError(
+        cause instanceof Error ? cause.message : "Product save failed.",
+        ar,
+      );
+      const message = friendly.message;
+      if (friendly.field === "sku" && !automatic) {
+        const field = friendly.field;
+        setFieldErrors((current) => ({ ...current, [field]: message }));
+        requestAnimationFrame(() => {
+          document.querySelector<HTMLInputElement>(`[data-product-field="${field}"]`)?.focus();
+        });
+      }
       if (automatic) {
         setAutosaveStatus("error");
       } else if (createdDraftId) {
@@ -1088,6 +1227,23 @@ export default function ProductFormPage({ id }: { id?: string }) {
       setSaving(false);
     }
   };
+
+  // Ctrl/Cmd+S saves like the visible Save button instead of the browser's "Save page".
+  const shortcutSave = useRef(() => {});
+  shortcutSave.current = () => {
+    if (loading || saving || pendingAction !== null) return;
+    submitProduct(id ? undefined : "Draft");
+  };
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return;
+      if (event.key.toLowerCase() !== "s" && event.code !== "KeyS") return;
+      event.preventDefault();
+      shortcutSave.current();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   const autoSaveHandler = useRef(handleSave);
   useEffect(() => {
@@ -1180,6 +1336,8 @@ export default function ProductFormPage({ id }: { id?: string }) {
         onClick={() => submitProduct("Draft")}
         disabled={saving || pendingAction !== null || mediaBusy || variantsBusy || creatingReference}
         aria-busy={saving}
+        aria-keyshortcuts={id ? undefined : "Control+S Meta+S"}
+        title={id ? undefined : "Ctrl / ⌘ + S"}
         className="dashboard-button inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-sm font-semibold text-foreground disabled:cursor-wait disabled:opacity-60 sm:flex-none"
       >
         {saving ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}
@@ -1203,6 +1361,8 @@ export default function ProductFormPage({ id }: { id?: string }) {
           onClick={() => submitProduct()}
           disabled={saving || pendingAction !== null || mediaBusy || variantsBusy || creatingReference}
           aria-busy={saving}
+          aria-keyshortcuts="Control+S Meta+S"
+          title="Ctrl / ⌘ + S"
           className="dashboard-button inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-sm font-semibold text-foreground disabled:opacity-60 sm:flex-none"
         >
           {saving ? (
@@ -1394,7 +1554,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
           </h1>
           <p className="dashboard-page-description mt-2 max-w-2xl">
             {t(
-              "Product details, multi-collection membership, gallery and variants are connected to the live Supabase catalog.",
+              "Pick what you are adding, fill the essentials, and save. Everything else is optional.",
             )}
           </p>
         </div>
@@ -1514,6 +1674,18 @@ export default function ProductFormPage({ id }: { id?: string }) {
         </div>
       </div>
 
+      {!id || !form.categoryId ? (
+        <ProductTypePicker
+          ar={ar}
+          categories={categories}
+          selectedCategoryId={form.categoryId}
+          busyTypeId={typeBusy}
+          disabled={loading || saving || pendingAction !== null || mediaBusy || variantsBusy || creatingReference}
+          onPick={(type) => void pickProductType(type)}
+          onFillWithAi={() => setAiOpenSignal((value) => value + 1)}
+        />
+      ) : null}
+      {id ? (
       <section
         className="dashboard-product-ai-start"
         aria-labelledby="product-ai-start-title"
@@ -1555,21 +1727,6 @@ export default function ProductFormPage({ id }: { id?: string }) {
           </button>
         </div>
       </section>
-      {!id ? (
-        <div className="grid gap-2">
-          <div className="flex flex-wrap gap-2">
-            <button type="button" className="dashboard-button min-h-10 rounded-lg border border-border bg-card px-3 text-xs font-semibold"
-              aria-expanded={importOpen} aria-controls="product-csv-import" onClick={() => setImportOpen(!importOpen)}>
-              {ar ? "استيراد المنتجات" : "Import Products"}
-            </button>
-            <a href="/dashboard/products?status=Draft" className="dashboard-button inline-flex min-h-10 items-center rounded-lg border border-border bg-card px-3 text-xs font-semibold">
-              {ar ? "متابعة المسودات" : "Resume drafts"}
-            </a>
-          </div>
-          {importOpen ? <Suspense fallback={<div role="status" className="text-xs">{t("Loading…")}</div>}>
-            <ProductCsvImport categories={categories} />
-          </Suspense> : null}
-        </div>
       ) : null}
       <ProductPublishReview
         result={publishReadiness}
@@ -1797,7 +1954,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
           <Panel
             id="product-media"
             title={ar ? "صور المنتج" : "Product Media"}
-            subtitle={id ? t("Live Supabase product gallery") : t("Images upload after save")}
+            subtitle={id ? t("Saved product gallery") : t("Images upload after save")}
           >
             {id ? (
               <Suspense fallback={<div role="status" className="p-5 text-xs text-muted-foreground">{t("Loading…")}</div>}>
@@ -2037,15 +2194,23 @@ export default function ProductFormPage({ id }: { id?: string }) {
                       setNewVariantColor(value);
                     }}
                   />
-                  <Field
-                    label={t("Storage / capacity")}
-                    exampleKey="variantStorage"
-                    value={newVariantStorage}
-                    onChange={(value) => {
-                      setSaved(false);
-                      setNewVariantStorage(value);
-                    }}
-                  />
+                  {showVariantStorage ? (
+                    <Field
+                      label={
+                        selectedProductType?.variantOption
+                          ? ar
+                            ? selectedProductType.variantOption.labelAr
+                            : selectedProductType.variantOption.label
+                          : t("Storage / capacity")
+                      }
+                      exampleKey="variantStorage"
+                      value={newVariantStorage}
+                      onChange={(value) => {
+                        setSaved(false);
+                        setNewVariantStorage(value);
+                      }}
+                    />
+                  ) : null}
                 </div>
               ) : null}
             </div>
@@ -2082,6 +2247,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
             defaultOpen
           >
             <div className="p-5">
+              {specificationKeys(specificationTemplate).length ? (
               <ProductSpecificationEditor
                 key={form.categoryId || "uncategorized"}
                 template={specificationTemplate}
@@ -2099,7 +2265,18 @@ export default function ProductFormPage({ id }: { id?: string }) {
                 reviewFocusRequest={reviewSpecFocusRequest}
                 onChange={changeSpecification}
                 onAiApply={applyAiPatch}
+                productTypeId={selectedProductType?.id}
               />
+              ) : (
+                <ProductSpecificationSetup
+                  ar={ar}
+                  categoryName={selectedCategory?.name ?? null}
+                  productType={selectedProductType}
+                  busy={Boolean(typeBusy)}
+                  disabled={loading || saving || pendingAction !== null || creatingReference}
+                  onPrepare={(type) => void prepareSelectedCategoryFields(type)}
+                />
+              )}
             </div>
             <ProductCustomSpecifications ar={ar} catalogDetails={catalogDetails} setCatalogDetails={setCatalogDetails} />
           </OptionalPanel>
@@ -2170,6 +2347,8 @@ export default function ProductFormPage({ id }: { id?: string }) {
                 value={form.sku}
                 onChange={(value) => update("sku", value)}
                 disabled={variantLocked}
+                fieldKey="sku"
+                error={fieldErrors.sku}
               />
               <Field
                 label={t("Barcode")}
@@ -2197,7 +2376,8 @@ export default function ProductFormPage({ id }: { id?: string }) {
               </div>
             ) : null}
 
-            <div className="grid gap-2 border-t border-border p-5">
+            {showSerialTracking ? (
+            <div className="grid gap-2 border-t border-border p-5" data-testid="product-serial-tracking">
               <label className="flex items-center gap-2 text-sm font-semibold">
                 <input type="checkbox" checked={serialTracking} onChange={(event) => {
                   setSerialTracking(event.target.checked);
@@ -2217,6 +2397,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
                 </>
               ) : null}
             </div>
+            ) : null}
           </Panel>
           {previewOpen ? (
             <div id="product-preview" tabIndex={-1}>
@@ -2340,6 +2521,22 @@ export default function ProductFormPage({ id }: { id?: string }) {
           ) : null}
         </aside>
       </fieldset>
+      {!id ? (
+        <div className="mt-6 grid gap-2" data-testid="product-new-secondary-actions">
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className="dashboard-button min-h-10 rounded-lg border border-border bg-card px-3 text-xs font-semibold"
+              aria-expanded={importOpen} aria-controls="product-csv-import" onClick={() => setImportOpen(!importOpen)}>
+              {ar ? "استيراد المنتجات" : "Import Products"}
+            </button>
+            <a href="/dashboard/products?status=Draft" className="dashboard-button inline-flex min-h-10 items-center rounded-lg border border-border bg-card px-3 text-xs font-semibold">
+              {ar ? "متابعة المسودات" : "Resume drafts"}
+            </a>
+          </div>
+          {importOpen ? <Suspense fallback={<div role="status" className="text-xs">{t("Loading…")}</div>}>
+            <ProductCsvImport categories={categories} />
+          </Suspense> : null}
+        </div>
+      ) : null}
 
       <div className="dashboard-product-footer sticky bottom-[calc(3.75rem+env(safe-area-inset-bottom))] z-20 mt-6 rounded-xl border border-border bg-card/95 p-2 shadow-sm backdrop-blur md:bottom-3">
         {autosaveStatus ? <p className="mb-1 px-1 text-xs text-muted-foreground" role="status">

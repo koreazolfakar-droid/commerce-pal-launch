@@ -24,7 +24,7 @@ const [categoryEditor, categoryForm, productEditor] = await Promise.all([
 ]);
 
 test("electronics templates are valid, localised, bounded and duplicate-key free", () => {
-  assert.equal(presets.SPECIFICATION_PRESETS.length, 12);
+  assert.equal(presets.SPECIFICATION_PRESETS.length, 20);
   for (const preset of presets.SPECIFICATION_PRESETS) {
     assert.equal(preset.template.sections.length > 0, true, preset.id);
     assert.equal(preset.template.sections.length <= 16, true, preset.id);
@@ -51,6 +51,12 @@ test("category matching is conservative and never guesses models from brand name
   assert.equal(presets.recommendSpecificationPreset("سماعات")?.id, "headphones");
   assert.equal(presets.recommendSpecificationPreset("Phone accessories")?.id, "accessories");
   assert.equal(presets.recommendSpecificationPreset("Gaming monitor")?.id, "monitors");
+  assert.equal(presets.recommendSpecificationPreset("Smart TVs")?.id, "tvs");
+  assert.equal(presets.recommendSpecificationPreset("تلفزيونات")?.id, "tvs");
+  assert.equal(presets.recommendSpecificationPreset("Bathroom scales")?.id, "scales");
+  assert.equal(presets.recommendSpecificationPreset("ميزان")?.id, "scales");
+  assert.equal(presets.recommendSpecificationPreset("Power Bank")?.id, "power-banks");
+  assert.equal(presets.recommendSpecificationPreset("Memory Cards")?.id, "storage-media");
   assert.equal(presets.recommendSpecificationPreset("Samsung Galaxy S25 Ultra"), null);
   assert.equal(presets.recommendSpecificationPreset(""), null);
 });
@@ -70,6 +76,9 @@ test("preset copies are independent and existing product values stay untouched",
 test("suggestions are optional selections and integrate with category/product editors", () => {
   assert.deepEqual(presets.specificationFieldSuggestions("nonexistent"), []);
   assert.ok(presets.specificationFieldSuggestions("noise_cancellation").includes("ANC"));
+  // Keys of the headphone template seeded in the database get choices too.
+  assert.ok(presets.specificationFieldSuggestions("fit").includes("Over-ear"));
+  assert.ok(presets.specificationFieldSuggestions("bluetooth").includes("5.3"));
   assert.match(categoryEditor, /copySpecificationPreset\(preset\)/);
   assert.match(categoryEditor, /window\.confirm/);
   assert.match(categoryForm, /categorySlug=\{draft\.slug\}/);

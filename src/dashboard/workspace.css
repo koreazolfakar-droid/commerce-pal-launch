@@ -2637,6 +2637,34 @@
   cursor: not-allowed;
   opacity: 0.55;
 }
+/* Specifications panel: empty category becomes a one-click setup, not a dead end. */
+.dashboard-theme-scope .dashboard-spec-setup {
+  padding: 1rem;
+  border: 1px dashed color-mix(in oklab, var(--color-primary) 40%, var(--color-border));
+  border-radius: 0.875rem;
+  background: color-mix(in oklab, var(--color-primary) 5%, var(--color-card));
+}
+.dashboard-theme-scope .dashboard-spec-setup-button {
+  display: inline-flex;
+  min-block-size: 2.75rem;
+  margin-block-start: 0.75rem;
+  align-items: center;
+  gap: 0.5rem;
+  padding-inline: 1rem;
+  border-radius: 0.75rem;
+  color: var(--color-primary-foreground);
+  background: var(--color-primary);
+  font-size: 0.8125rem;
+  font-weight: 650;
+}
+.dashboard-theme-scope .dashboard-spec-setup-button:focus-visible {
+  outline: 2px solid var(--color-ring);
+  outline-offset: 2px;
+}
+.dashboard-theme-scope .dashboard-spec-setup-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
 @media (max-width: 767px) {
   .dashboard-theme-scope .dashboard-product-ai-start {
     flex-wrap: wrap;
