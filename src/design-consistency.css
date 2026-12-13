@@ -112,30 +112,6 @@
   background: var(--color-surface);
 }
 
-/* Bottom navigation follows the same semantic palette as the rest of the store. */
-[data-testid="bottom-nav"] {
-  border-color: color-mix(in oklab, var(--color-border) 72%, transparent) !important;
-  background: color-mix(in oklab, var(--color-background) 96%, transparent) !important;
-}
-
-[data-testid="bottom-nav"] :is(a, button) {
-  color: var(--color-muted-foreground) !important;
-}
-
-[data-testid="bottom-nav"] :is(a, button)[aria-current="page"] {
-  color: var(--color-primary) !important;
-}
-
-[data-testid="bottom-nav"] :is(a, button)[aria-current="page"] > span:first-child {
-  border-color: color-mix(in oklab, var(--color-primary) 20%, var(--color-border)) !important;
-  background: color-mix(in oklab, var(--color-primary) 11%, var(--color-card)) !important;
-  box-shadow: var(--shadow-card) !important;
-}
-
-[data-testid="bottom-nav"] [data-nav-id="home"][aria-current="page"] svg path:first-child {
-  fill: var(--color-primary) !important;
-}
-
 /* Shared storefront scale. Keep this scoped away from the admin dashboard. */
 .store-layout {
   --sc-icon-action: var(--sc-icon-size);

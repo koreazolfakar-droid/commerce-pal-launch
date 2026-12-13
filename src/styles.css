@@ -812,9 +812,7 @@
 
   .homepage-product-card button,
   .product-list-card button,
-  .mobile-top-bar button,
-  [data-testid="bottom-nav"] a,
-  [data-testid="bottom-nav"] button {
+  .mobile-top-bar button {
     min-width: 44px;
     min-height: 44px;
   }
@@ -933,10 +931,6 @@
     .brand-logo-tile {
       min-block-size: 5.5rem;
       padding: 0.625rem;
-    }
-
-    [data-testid="bottom-nav"] > div {
-      min-height: 4.5rem;
     }
   }
 

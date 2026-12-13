@@ -615,7 +615,7 @@ try {
   const chatPage = await chatContext.newPage();
   chatPage.on("pageerror", (e) => pageErrors.push(e.message));
   await chatPage.goto("http://localhost:5173/contact");
-  const launcher = chatPage.locator('[data-testid="bottom-nav"] [data-nav-id="chat"]');
+  const launcher = chatPage.locator('[data-testid="contact-support-chat"]');
   await launcher.click({ timeout: 60000 });
   await chatPage.locator("#store-support-chat").waitFor({ timeout: 15000 });
   const chatBounds = await chatPage.locator("#store-support-chat").boundingBox();
@@ -904,10 +904,13 @@ try {
   assert.equal(boughtOrder.customer_user_id, buyer.id);
   const olderOrderId = "00000000-0000-4000-8000-000000000010";
   let olderOrderRequests = 0;
+  let summaryListRequests = 0;
   await chatPage.route("**/functions/v1/customer-orders", async route => {
     const request = route.request().postDataJSON();
     if (request.action === "list") {
-      assert.equal(request.summary_only, true);
+      // The purchased-items picker asks for summaries only; the Account screen the
+      // customer passes through on the way to chat loads its own order list.
+      if (request.summary_only === true) summaryListRequests++;
       return route.fulfill({ json: { ok: true, orders: [{ ...boughtOrder, order_id: orderId }, { ...boughtOrder, order_id: olderOrderId, public_order_number: "00001-00002", status: "cancelled", created_at: "2026-01-01T00:00:00Z" }] } });
     }
     if (request.action === "items" && request.order_id === olderOrderId) {
@@ -919,7 +922,10 @@ try {
     }
     return route.fulfill({ status: 404, json: { error: "order_not_found" } });
   });
-  await launcher.click({ timeout: 30000 });
+  // Mobile product pages have no chat entry of their own: the customer taps Account
+  // in the bottom bar, then "Chat with us".
+  await chatPage.locator('[data-testid="bottom-nav"] [data-nav-id="account"]').click();
+  await chatPage.getByTestId("account-support-chat").click({ timeout: 30000 });
   const dialog = chatPage.locator("#store-support-chat[open]");
   const toolsToggle = dialog.getByTestId("support-tools-toggle");
   await toolsToggle.waitFor({ timeout: 15000 });
@@ -931,6 +937,7 @@ try {
   await dialog.getByTestId("support-order-choice").filter({ hasText: "00001-00002" }).click();
   await dialog.getByText("Could not load order items", { exact: true }).waitFor({ timeout: 15000 });
   assert.equal(olderOrderRequests, 1);
+  assert.ok(summaryListRequests >= 1, "The purchased-items picker must request order summaries only");
   await dialog.getByRole("button", { name: "Change order", exact: true }).click();
   await dialog.locator(`[data-testid="support-order-choice"][data-order-id="${orderId}"]`).click();
   await dialog.getByTestId("support-purchased-item").filter({ hasText: bought.title }).first().click();
@@ -1252,7 +1259,7 @@ try {
     const customerPage = await additionBrowser.newPage();
     customerPage.on("pageerror",error=>pageErrors.push(error.message));
     await customerPage.goto("http://localhost:5173/contact");
-    await customerPage.locator('[data-testid="bottom-nav"] [data-nav-id="chat"]').click();
+    await customerPage.locator('[data-testid="contact-support-chat"]').click();
     await customerPage.getByTestId("support-tools-toggle").click();
     await customerPage.getByTestId("support-catalog-toggle").click();
     const catalog = customerPage.getByTestId("support-customer-catalog");
@@ -1280,7 +1287,7 @@ try {
     addId=saved.id;
     request.p_id=addId;
     await customerPage.reload();
-    await customerPage.locator('[data-testid="bottom-nav"] [data-nav-id="chat"]').click();
+    await customerPage.locator('[data-testid="contact-support-chat"]').click();
     await card.getByText("Pending approval",{exact:true}).waitFor({timeout:20000});
     checked("customer mobile Add Item submits a real request and its pending card survives reload");
   } finally { await additionBrowser.close(); }
@@ -1546,7 +1553,7 @@ try {
       const threadPage = await v2Browser.newPage();
       threadPage.on("pageerror", (error) => pageErrors.push(error.message));
       await threadPage.goto("http://localhost:5173/contact");
-      await threadPage.locator('[data-testid="bottom-nav"] [data-nav-id="chat"]').click();
+      await threadPage.locator('[data-testid="contact-support-chat"]').click();
       const source = threadPage.locator(`[data-support-message-id="${original.id}"]`);
       const draft = threadPage.getByTestId("support-message-input");
       const replyText = prefix + " V2 offline reply";
@@ -1608,7 +1615,7 @@ try {
       let attemptedUpload = false;
       await threadPage.route("**/rest/v1/rpc/queue_support_media", route => { attemptedUpload = true; return route.abort(); });
       await threadPage.reload();
-      await threadPage.locator('[data-testid="bottom-nav"] [data-nav-id="chat"]').click();
+      await threadPage.locator('[data-testid="contact-support-chat"]').click();
       await threadPage.getByTestId("support-tools-toggle").click();
       // Exercise the native capture input and preview using a synthetic photo.
       // Desktop Chromium cannot open a physical Android camera in CI.
