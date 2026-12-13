@@ -1036,6 +1036,20 @@ try {
   const expiredAddition = data(await deliveryAddition(staff,"list"),"stale pending request after delivery").find(x=>x.id===pendingDeliveryAdditionId);
   assert.equal(expiredAddition.status,"expired");
   assert.equal(expiredAddition.order_status,"delivered");
+  // Replay the exact original request ID and payload after delivery. The RPC
+  // must return the same effective expired projection without changing order
+  // totals, version, or inventory.
+  const replayOrderBefore = await row("store_orders",orderId);
+  const replayStockBefore = await stock();
+  const expiredReplay = data(await deliveryAddition(customer,"request",deliveryQuote),"idempotent replay after delivery");
+  assert.equal(expiredReplay.id,pendingDeliveryAdditionId);
+  assert.equal(expiredReplay.status,"expired");
+  const replayOrderAfter = await row("store_orders",orderId);
+  assert.equal(replayOrderAfter.total,replayOrderBefore.total);
+  assert.equal(replayOrderAfter.version,replayOrderBefore.version);
+  assert.equal(await stock(),replayStockBefore);
+  const repeatedExpiredReplay = data(await deliveryAddition(customer,"request",deliveryQuote),"repeated idempotent replay after delivery");
+  assert.deepEqual(repeatedExpiredReplay,expiredReplay);
   assert.match((await deliveryAddition(staff,"approve",{p_id:pendingDeliveryAdditionId})).error?.message??"",/Only new or confirmed unpaid orders can be amended/);
   assert.match((await deliveryAddition(customer,"request",{...deliveryQuote,p_id:randomUUID()})).error?.message??"",/Only new or confirmed unpaid orders can be amended/);
   assert.equal(Number((await row("store_orders",orderId)).total),Number(beforeDelivery.total));
