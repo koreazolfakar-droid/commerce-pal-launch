@@ -16,16 +16,12 @@ import {
   Camera,
   Check,
   ChevronRight,
-  CircleHelp,
   CircleUserRound,
   Crosshair,
-  FileText,
   Ellipsis,
-  Heart,
   Home,
   Hotel,
   Loader2,
-  LogOut,
   MapPinned,
   Mic,
   Pencil,
@@ -36,10 +32,9 @@ import {
   Trash2,
 } from "lucide-react";
 
+import { AccountHome } from "@/components/customer-account/AccountHome";
 import { GoogleDeliveryMap } from "@/components/customer-account/GoogleDeliveryMap";
 import { useCustomerAccount } from "@/components/customer-account/CustomerAccountProvider";
-import { LanguageToggle } from "@/components/LanguageToggle";
-import { ThemeToggle } from "@/components/ThemeToggle";
 import { useCustomerAuth } from "@/components/customer-auth/CustomerAuthProvider";
 import {
   AlertDialog,
@@ -79,6 +74,7 @@ import {
   type CustomerOrderItem,
   type CustomerOrderSummary,
 } from "@/lib/customerAccount";
+import { customerStatusLabel } from "@/lib/customerOrderStatus";
 import { useLanguage } from "@/lib/i18n";
 
 type View = "account" | "book" | "map" | "type" | "details" | "profile" | "orders";
@@ -143,21 +139,6 @@ function formFromAddress(address: CustomerAddress | null, profilePhone = ""): Ad
   };
 }
 
-function orderStatusLabel(status: string, ar: boolean) {
-  if (!ar) return status.replaceAll("_", " ");
-  const labels: Record<string, string> = {
-    new: "جديد",
-    confirmed: "تم التأكيد",
-    processing: "قيد التجهيز",
-    ready: "جاهز",
-    out_for_delivery: "خرج للتوصيل",
-    delivered: "تم التوصيل",
-    done: "مكتمل",
-    cancelled: "ملغي",
-  };
-  return labels[status] || status.replaceAll("_", " ");
-}
-
 function addressTypeIcon(type: CustomerAddressType | null) {
   if (type === "apartment") return Building2;
   if (type === "house_villa") return Home;
@@ -169,7 +150,7 @@ function addressTypeIcon(type: CustomerAddressType | null) {
 
 export function CustomerAddressHub() {
   const { language, direction } = useLanguage();
-  const { user, signOut } = useCustomerAuth();
+  const { user } = useCustomerAuth();
   const {
     profile,
     addresses,
@@ -238,25 +219,8 @@ export function CustomerAddressHub() {
             deleteDescription: "سيتم حذف العنوان المحفوظ نهائيًا من حسابك. لا يمكن التراجع عن هذه الخطوة.",
             cancel: "إلغاء",
             profile: "الملف الشخصي",
-            accountTitle: "حسابي",
-            accountSubtitle: "إدارة معلوماتك وعناوينك وطلباتك",
-            personalInformation: "المعلومات الشخصية",
             personalInformationHelp: "الاسم ورقم الهاتف والبريد الإلكتروني",
-            accountSection: "الحساب",
-            preferences: "التفضيلات",
-            languageLabel: "اللغة",
-            appearance: "المظهر",
-            helpAndLegal: "المساعدة والخصوصية",
-            helpSupport: "المساعدة والدعم",
-            privacyPolicy: "سياسة الخصوصية",
-            termsOfService: "شروط الخدمة",
-            signOut: "تسجيل الخروج",
-            signingOut: "جارٍ تسجيل الخروج...",
-            addressesLabel: "العناوين",
-            manageAddresses: "إدارة العناوين",
             deliveryAddress: "عنوان التوصيل",
-            wishlist: "المفضلة",
-            editProfile: "تعديل الملف الشخصي",
             myOrders: "طلباتي",
             ordersEmpty: "لا يوجد طلبات مرتبطة بحسابك بعد.",
             orderNumber: "طلب",
@@ -315,25 +279,8 @@ export function CustomerAddressHub() {
               "This saved address will be permanently removed from your account. This cannot be undone.",
             cancel: "Cancel",
             profile: "Profile",
-            accountTitle: "My Profile",
-            accountSubtitle: "Manage your personal information, addresses and orders",
-            personalInformation: "Personal information",
             personalInformationHelp: "Name, phone number and email",
-            accountSection: "Account",
-            preferences: "Preferences",
-            languageLabel: "Language",
-            appearance: "Appearance",
-            helpAndLegal: "Help & legal",
-            helpSupport: "Help & support",
-            privacyPolicy: "Privacy policy",
-            termsOfService: "Terms of service",
-            signOut: "Sign out",
-            signingOut: "Signing out...",
-            addressesLabel: "Addresses",
-            manageAddresses: "Manage addresses",
             deliveryAddress: "Delivery address",
-            wishlist: "Wishlist",
-            editProfile: "Edit profile",
             myOrders: "My orders",
             ordersEmpty: "No orders are linked to your account yet.",
             orderNumber: "Order",
@@ -799,34 +746,7 @@ export function CustomerAddressHub() {
 
   const typeMeta = ADDRESS_TYPES.find((item) => item.type === form.addressType);
   const TypeIcon = addressTypeIcon(form.addressType);
-  const userMetadata = (user?.user_metadata ?? {}) as Record<string, unknown>;
-  const accountAvatar =
-    (typeof userMetadata["avatar_url"] === "string" && userMetadata["avatar_url"]) ||
-    (typeof userMetadata["picture"] === "string" && userMetadata["picture"]) ||
-    "";
-  const accountName =
-    profile?.fullName?.trim() ||
-    (typeof userMetadata["full_name"] === "string" && userMetadata["full_name"]) ||
-    (typeof userMetadata["name"] === "string" && userMetadata["name"]) ||
-    user?.email ||
-    user?.phone ||
-    copy.accountTitle;
-  const accountSecondary = profile?.email || profile?.phone || user?.email || user?.phone || "";
   const closeHub = () => setAddressBookOpen(false);
-  const handleSignOut = async () => {
-    if (pending === "signout") return;
-    setPending("signout");
-    setError("");
-    try {
-      await signOut();
-      setAddressBookOpen(false);
-    } catch {
-      setError(copy.genericError);
-    } finally {
-      setPending("");
-    }
-  };
-
   return (
     <Dialog open={addressBookOpen} onOpenChange={setAddressBookOpen}>
       <DialogContent
@@ -837,200 +757,11 @@ export function CustomerAddressHub() {
         <div className="mx-auto mt-2.5 h-1.5 w-12 rounded-full bg-muted sm:hidden" aria-hidden="true" />
 
         {view === "account" ? (
-          <div className="max-h-[92dvh] overflow-y-auto p-5 pt-4 sm:p-7" data-testid="customer-account-home">
-            <div className="flex items-start gap-4">
-              <span className="grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-full bg-primary/10 text-primary">
-                {accountAvatar ? (
-                  <img
-                    src={accountAvatar}
-                    alt=""
-                    referrerPolicy="no-referrer"
-                    className="h-full w-full object-cover"
-                  />
-                ) : (
-                  <CircleUserRound className="h-7 w-7" aria-hidden="true" strokeWidth={1.8} />
-                )}
-              </span>
-              <div className="min-w-0 flex-1">
-                <h2 className="truncate text-[20px] font-extrabold tracking-[-0.025em]">
-                  {accountName}
-                </h2>
-                <p className="mt-0.5 truncate text-xs text-muted-foreground">
-                  {accountSecondary || copy.accountSubtitle}
-                </p>
-                <button
-                  type="button"
-                  onClick={() => setView("profile")}
-                  className="mt-2 text-xs font-bold text-primary hover:underline"
-                >
-                  {copy.editProfile}
-                </button>
-              </div>
-            </div>
-
-            <div className="mt-6 grid grid-cols-3 overflow-hidden rounded-2xl border border-border/60 bg-card">
-              <Link
-                to="/my-orders"
-                onClick={closeHub}
-                className="flex min-h-[86px] flex-col items-center justify-center gap-2 px-2 text-center transition-colors hover:bg-surface"
-              >
-                <ShoppingBag className="h-5 w-5 text-primary" aria-hidden="true" strokeWidth={1.8} />
-                <span className="text-[11px] font-bold">{copy.myOrders}</span>
-              </Link>
-              <Link
-                to="/wishlist"
-                onClick={closeHub}
-                className="flex min-h-[86px] flex-col items-center justify-center gap-2 border-x border-border/60 px-2 text-center transition-colors hover:bg-surface"
-              >
-                <Heart className="h-5 w-5 text-primary" aria-hidden="true" strokeWidth={1.8} />
-                <span className="text-[11px] font-bold">{copy.wishlist}</span>
-              </Link>
-              <button
-                type="button"
-                onClick={() => setView("book")}
-                className="flex min-h-[86px] flex-col items-center justify-center gap-2 px-2 text-center transition-colors hover:bg-surface"
-              >
-                <MapPinned className="h-5 w-5 text-primary" aria-hidden="true" strokeWidth={1.8} />
-                <span className="text-[11px] font-bold">{copy.addressesLabel}</span>
-              </button>
-            </div>
-
-            <section className="mt-7">
-              <h3 className="mb-2 px-1 text-[12px] font-extrabold uppercase tracking-[0.08em] text-muted-foreground">
-                {copy.accountSection}
-              </h3>
-              <button
-                type="button"
-                onClick={() => setView("profile")}
-                className="flex w-full items-center gap-3 rounded-2xl border border-border/60 bg-card p-4 text-start transition-colors hover:bg-surface"
-              >
-                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-primary/10 text-primary">
-                  <CircleUserRound className="h-5 w-5" aria-hidden="true" strokeWidth={1.8} />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-extrabold">{copy.personalInformation}</span>
-                  <span className="mt-0.5 block truncate text-xs text-muted-foreground">
-                    {copy.personalInformationHelp}
-                  </span>
-                </span>
-                <NextIcon className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden="true" />
-              </button>
-            </section>
-
-            <section className="mt-6">
-              <h3 className="mb-2 px-1 text-[12px] font-extrabold uppercase tracking-[0.08em] text-muted-foreground">
-                {copy.deliveryAddress}
-              </h3>
-              <button
-                type="button"
-                onClick={() => setView("book")}
-                className="flex w-full items-center gap-3 rounded-2xl border border-border/60 bg-card p-4 text-start transition-colors hover:bg-surface"
-              >
-                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-primary/10 text-primary">
-                  <MapPinned className="h-5 w-5" aria-hidden="true" strokeWidth={1.8} />
-                </span>
-                <span className="min-w-0 flex-1">
-                  {selectedAddress ? (
-                    <>
-                      <span className="flex items-center gap-2">
-                        <span className="truncate text-sm font-extrabold">
-                          {selectedAddress.nickname || copy.deliveryAddress}
-                        </span>
-                        {selectedAddress.isDefault ? (
-                          <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[9px] font-bold text-primary">
-                            {copy.default}
-                          </span>
-                        ) : null}
-                      </span>
-                      <span className="mt-1 line-clamp-2 block text-xs leading-5 text-muted-foreground">
-                        {addressDisplayLine(selectedAddress)}
-                      </span>
-                    </>
-                  ) : (
-                    <>
-                      <span className="block text-sm font-extrabold">{copy.add}</span>
-                      <span className="mt-1 block text-xs text-muted-foreground">{copy.elsewhereHelp}</span>
-                    </>
-                  )}
-                </span>
-                <NextIcon className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden="true" />
-              </button>
-            </section>
-
-            <section className="mt-6">
-              <h3 className="mb-2 px-1 text-[12px] font-extrabold uppercase tracking-[0.08em] text-muted-foreground">
-                {copy.preferences}
-              </h3>
-              <div className="overflow-hidden rounded-2xl border border-border/60 bg-card">
-                <div className="flex min-h-14 items-center gap-3 px-4">
-                  <span className="min-w-0 flex-1 text-sm font-bold">{copy.languageLabel}</span>
-                  <LanguageToggle compact />
-                </div>
-                <div className="mx-4 h-px bg-border/55" />
-                <div className="flex min-h-14 items-center gap-3 px-4">
-                  <span className="min-w-0 flex-1 text-sm font-bold">{copy.appearance}</span>
-                  <ThemeToggle className="h-9 w-9" />
-                </div>
-              </div>
-            </section>
-
-            <section className="mt-6">
-              <h3 className="mb-2 px-1 text-[12px] font-extrabold uppercase tracking-[0.08em] text-muted-foreground">
-                {copy.helpAndLegal}
-              </h3>
-              <div className="overflow-hidden rounded-2xl border border-border/60 bg-card">
-                <Link
-                  to="/help"
-                  onClick={closeHub}
-                  className="flex min-h-14 items-center gap-3 px-4 text-start transition-colors hover:bg-surface"
-                >
-                  <CircleHelp className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden="true" strokeWidth={1.8} />
-                  <span className="min-w-0 flex-1 text-sm font-bold">{copy.helpSupport}</span>
-                  <NextIcon className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-                </Link>
-                <div className="mx-4 h-px bg-border/55" />
-                <Link
-                  to="/privacy"
-                  onClick={closeHub}
-                  className="flex min-h-14 items-center gap-3 px-4 text-start transition-colors hover:bg-surface"
-                >
-                  <FileText className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden="true" strokeWidth={1.8} />
-                  <span className="min-w-0 flex-1 text-sm font-bold">{copy.privacyPolicy}</span>
-                  <NextIcon className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-                </Link>
-                <div className="mx-4 h-px bg-border/55" />
-                <Link
-                  to="/terms"
-                  onClick={closeHub}
-                  className="flex min-h-14 items-center gap-3 px-4 text-start transition-colors hover:bg-surface"
-                >
-                  <FileText className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden="true" strokeWidth={1.8} />
-                  <span className="min-w-0 flex-1 text-sm font-bold">{copy.termsOfService}</span>
-                  <NextIcon className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-                </Link>
-              </div>
-            </section>
-
-            <button
-              type="button"
-              onClick={() => void handleSignOut()}
-              disabled={pending === "signout"}
-              className="mt-5 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl text-sm font-bold text-destructive transition-colors hover:bg-destructive/10 disabled:opacity-60"
-            >
-              {pending === "signout" ? (
-                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-              ) : (
-                <LogOut className="h-4 w-4" aria-hidden="true" strokeWidth={1.8} />
-              )}
-              {pending === "signout" ? copy.signingOut : copy.signOut}
-            </button>
-
-            {error ? (
-              <p role="status" className="mt-3 rounded-xl bg-destructive/10 px-3 py-2 text-sm text-destructive">
-                {error}
-              </p>
-            ) : null}
-          </div>
+          <AccountHome
+            onClose={closeHub}
+            onEditProfile={() => setView("profile")}
+            onOpenAddresses={() => setView("book")}
+          />
         ) : null}
 
         {view === "book" ? (
@@ -1694,7 +1425,7 @@ export function CustomerAddressHub() {
                             </span>
                             <span aria-hidden="true">•</span>
                             <span className="font-semibold capitalize text-foreground">
-                              {orderStatusLabel(order.status, ar)}
+                              {customerStatusLabel(order.status, ar)}
                             </span>
                           </span>
                         </span>

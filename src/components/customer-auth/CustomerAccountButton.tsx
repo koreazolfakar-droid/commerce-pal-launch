@@ -1,6 +1,7 @@
 import { UserRound } from "lucide-react";
 
 import { useCustomerAuth } from "@/components/customer-auth/CustomerAuthProvider";
+import { useCustomerAccount } from "@/components/customer-account/CustomerAccountProvider";
 import { useLanguage } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
@@ -35,7 +36,9 @@ export function CustomerAccountButton({
   variant = "icon",
   className,
 }: CustomerAccountButtonProps) {
-  const { user, loading, openAuth } = useCustomerAuth();
+  const { user, loading } = useCustomerAuth();
+  // Signed-in shoppers go straight to their account; signed-out ones get the sign-in sheet.
+  const { openAccountHub } = useCustomerAccount();
   const { language } = useLanguage();
   const signedIn = Boolean(user);
   const name = displayName(user);
@@ -50,7 +53,7 @@ export function CustomerAccountButton({
     return (
       <button
         type="button"
-        onClick={openAuth}
+        onClick={openAccountHub}
         aria-label={label}
         data-testid="desktop-customer-account"
         className={cn(
@@ -84,7 +87,7 @@ export function CustomerAccountButton({
   return (
     <button
       type="button"
-      onClick={openAuth}
+      onClick={openAccountHub}
       aria-label={label}
       title={label}
       data-testid="mobile-customer-account"

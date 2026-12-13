@@ -8,6 +8,13 @@ import { Button } from "@/components/ui/button";
 import { StoreLayout } from "@/components/StoreLayout";
 import { useCustomerAuth } from "@/components/customer-auth/CustomerAuthProvider";
 import { loadMyOrders, type CustomerOrderSummary } from "@/lib/customerAccount";
+import {
+  ORDER_STAGE_LABELS,
+  customerStatusLabel,
+  isDeliveredOrder,
+  isPastOrder,
+  orderStageIndex,
+} from "@/lib/customerOrderStatus";
 import { absoluteUrl, canonicalLink } from "@/lib/seo";
 import { STORE_NAME } from "@/lib/storeConfig";
 import { cn } from "@/lib/utils";
@@ -61,21 +68,6 @@ function formatDateTime(iso: string, ar: boolean) {
   }).format(date);
 }
 
-function customerStatusLabel(status: string, ar: boolean) {
-  const labels: Record<string, [string, string]> = {
-    new: ["Received", "تم استلام الطلب"],
-    confirmed: ["Confirmed", "تم التأكيد"],
-    processing: ["Preparing", "قيد التحضير"],
-    ready: ["Ready", "جاهز"],
-    out_for_delivery: ["On the way", "في الطريق"],
-    delivered: ["Delivered", "تم التوصيل"],
-    done: ["Delivered", "تم التوصيل"],
-    cancelled: ["Cancelled", "ملغي"],
-  };
-  const label = labels[status];
-  return label ? label[ar ? 1 : 0] : status.replaceAll("_", " ");
-}
-
 function statusTone(status: string) {
   if (status === "delivered" || status === "done") {
     return "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300";
@@ -94,14 +86,6 @@ function statusTone(status: string) {
 
 const MINI_ORDER_STAGES = ["received", "preparing", "ready", "on_the_way", "delivered"] as const;
 
-function miniStageIndex(status: string) {
-  if (status === "processing") return 1;
-  if (status === "ready") return 2;
-  if (status === "out_for_delivery") return 3;
-  if (status === "delivered" || status === "done") return 4;
-  return 0;
-}
-
 function MiniOrderProgress({
   order,
   ar,
@@ -118,10 +102,8 @@ function MiniOrderProgress({
     );
   }
 
-  const current = miniStageIndex(order.status);
-  const labels = ar
-    ? ["استلمنا", "تحضير", "جاهز", "بالطريق", "تم التوصيل"]
-    : ["Received", "Preparing", "Ready", "On the way", "Delivered"];
+  const current = orderStageIndex(order.status);
+  const labels = ORDER_STAGE_LABELS[ar ? "ar" : "en"];
 
   return (
     <div className="mt-4">
@@ -179,14 +161,6 @@ function MiniOrderProgress({
       </div>
     </div>
   );
-}
-
-function isPastOrder(status: string) {
-  return status === "delivered" || status === "done" || status === "cancelled";
-}
-
-function isDeliveredOrder(status: string) {
-  return status === "delivered" || status === "done";
 }
 
 type OrderFilter = "all" | "active" | "delivered" | "cancelled";
