@@ -1036,6 +1036,12 @@ try {
   const expiredAddition = data(await deliveryAddition(staff,"list"),"stale pending request after delivery").find(x=>x.id===pendingDeliveryAdditionId);
   assert.equal(expiredAddition.status,"expired");
   assert.equal(expiredAddition.order_status,"delivered");
+  const storedDeliveryRequestBeforeReplay = await sql`select status,order_version,previous_total from private.support_order_additions where id=${pendingDeliveryAdditionId}`;
+  const expiredReplay = data(await deliveryAddition(customer,"request",deliveryQuote),"replay after delivery");
+  assert.deepEqual(expiredReplay,{id:pendingDeliveryAdditionId,status:"expired"},"An idempotent retry must return the authoritative expired state");
+  const storedDeliveryRequestAfterReplay = await sql`select status,order_version,previous_total from private.support_order_additions where id=${pendingDeliveryAdditionId}`;
+  assert.deepEqual(storedDeliveryRequestAfterReplay,storedDeliveryRequestBeforeReplay,"Replay must not mutate the original request row");
+  assert.equal(Number((await row("store_orders",orderId)).total),Number(beforeDelivery.total),"Replay must not change the order total");
   assert.match((await deliveryAddition(staff,"approve",{p_id:pendingDeliveryAdditionId})).error?.message??"",/Only new or confirmed unpaid orders can be amended/);
   assert.match((await deliveryAddition(customer,"request",{...deliveryQuote,p_id:randomUUID()})).error?.message??"",/Only new or confirmed unpaid orders can be amended/);
   assert.equal(Number((await row("store_orders",orderId)).total),Number(beforeDelivery.total));
