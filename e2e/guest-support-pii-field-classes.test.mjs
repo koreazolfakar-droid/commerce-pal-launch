@@ -26,18 +26,18 @@ function keyring(active, entries) {
     PII_ENC_ACTIVE_KEY_ID: active,
   };
   for (const [id, value] of Object.entries(entries)) {
-    values[`PII_ENC_KEY_K${id.slice(1)}`] = key(value);
+    values["PII_ENC_KEY_K" + id.slice(1)] = key(value);
   }
   return loadPiiKeyring((name) => values[name]);
 }
 
 test("server PII crypto has separate authenticated field classes for guest name and email", () => {
-  assert.match(cryptoSource, /export type PiiField[\\s\\S]*?"person_name"[\\s\\S]*?"email"/);
-  assert.match(cryptoSource, /PII_FIELDS[\\s\\S]*?"person_name"[\\s\\S]*?"email"/);
-  assert.match(cryptoSource, /person_name:\\s*200/);
-  assert.match(cryptoSource, /email:\\s*254/);
-  assert.match(cryptoSource, /additionalData\\(keyId: string, field: PiiField\\)/);
-  assert.match(cryptoSource, /spacecall\\|pii1\\|\\$\\{keyId\\}\\|\\$\\{field\\}/);
+  assert.match(cryptoSource, /export type PiiField[\s\S]*?"person_name"[\s\S]*?"email"/);
+  assert.match(cryptoSource, /PII_FIELDS[\s\S]*?"person_name"[\s\S]*?"email"/);
+  assert.match(cryptoSource, /person_name:\s*200/);
+  assert.match(cryptoSource, /email:\s*254/);
+  assert.match(cryptoSource, /additionalData\(keyId: string, field: PiiField\)/);
+  assert.match(cryptoSource, /spacecall\|pii1\|\$\{keyId\}\|\$\{field\}/);
 });
 
 test("PII keys remain server supplied and fail closed when unavailable", async () => {
@@ -79,8 +79,8 @@ test("PII key rotation rewraps old name/email envelopes without changing plainte
 
   const newName = await rewrapPii(rotatedRing, "person_name", oldName);
   const newEmail = await rewrapPii(rotatedRing, "email", oldEmail);
-  assert.match(newName, /^pii1\\.k2\\./);
-  assert.match(newEmail, /^pii1\\.k2\\./);
+  assert.match(newName, /^pii1\.k2\./);
+  assert.match(newEmail, /^pii1\.k2\./);
   assert.equal(await decryptPii(rotatedRing, "person_name", newName), "Guest Example");
   assert.equal(await decryptPii(rotatedRing, "email", newEmail), "guest@example.test");
 });
