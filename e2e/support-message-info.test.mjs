@@ -26,3 +26,10 @@ test("switching conversations clears the open message info panel", async () => {
   const source = await readFile(new URL("../src/components/support/SupportThread.tsx", import.meta.url), "utf8");
   assert.match(source, /setInfoMessageId\(null\).*\[customerId, viewerId, sender\]/);
 });
+
+test("message info has a keyboard- and screen-reader-accessible close control", async () => {
+  const source = await readFile(new URL("../src/components/support/SupportThread.tsx", import.meta.url), "utf8");
+  assert.match(source, /data-testid="support-message-info-close"/);
+  assert.match(source, /aria-label=\{ar \? "إغلاق معلومات الرسالة" : "Close message info"\}/);
+  assert.match(source, /onClick=\{\(\) => setInfoMessageId\(null\)\}/);
+});
