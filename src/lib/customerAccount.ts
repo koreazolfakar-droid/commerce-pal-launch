@@ -312,14 +312,46 @@ export async function updateCustomerProfile(
   userId: string,
   patch: Partial<Pick<CustomerProfile, "fullName" | "phone" | "email">>,
 ) {
-  const payload: Record<string, unknown> = {};
-  if ("fullName" in patch) payload.full_name = patch.fullName?.trim() || null;
-  if ("phone" in patch) payload.phone = patch.phone?.trim() || null;
-  if ("email" in patch) payload.email = patch.email?.trim() || null;
+  const safePatch: Record<string, unknown> = {};
+  if ("fullName" in patch) safePatch.full_name = patch.fullName?.trim() || null;
+  if ("email" in patch) safePatch.email = patch.email?.trim() || null;
 
-  const data = await callPiiGateway<GatewayProfile>("profile.update", payload);
-  if (!data.profile) throw new Error("Saving customer profile failed");
-  return toProfile(data.profile, userId);
+  // Names and email are non-PII profile fields. Save them directly through the
+  // caller's authenticated Supabase session; the owner-only RLS policy remains
+  // the authorization boundary. This keeps profile edits working even when
+  // the separate PII gateway is unavailable.
+  let saved: CustomerProfile | null = null;
+  if (Object.keys(safePatch).length) {
+    const { data, error } = await supabase
+      .from("store_customer_profiles")
+      .update(safePatch)
+      .eq("user_id", userId)
+      .select("user_id,full_name,email")
+      .maybeSingle();
+    throwError(error, "Saving customer profile failed");
+    if (!data) throw new Error("Customer profile was not found");
+    saved = {
+      userId,
+      fullName: text(data.full_name),
+      phone: "",
+      email: text(data.email),
+    };
+  }
+
+  // Phone remains on the encrypted PII gateway; it is never written directly
+  // from the browser or included in the non-PII update above.
+  if ("phone" in patch) {
+    const data = await callPiiGateway<GatewayProfile>("profile.update", {
+      phone: patch.phone?.trim() || null,
+    });
+    if (!data.profile) throw new Error("Saving customer phone failed");
+    const phoneProfile = toProfile(data.profile, userId);
+    return { ...phoneProfile, ...(saved ? { fullName: saved.fullName, email: saved.email } : {}) };
+  }
+
+  if (saved) return saved;
+
+  throw new Error("No profile changes provided");
 }
 
 type CustomerOrdersEdgeResponse = {

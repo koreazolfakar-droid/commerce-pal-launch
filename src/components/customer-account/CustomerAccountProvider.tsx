@@ -255,7 +255,17 @@ export function CustomerAccountProvider({ children }: { children: ReactNode }) {
     async (patch: Partial<Pick<CustomerProfile, "fullName" | "phone" | "email">>) => {
       if (!user) return;
       const updated = await updateCustomerProfile(user.id, patch);
-      setProfile(updated);
+      setProfile((current) =>
+        current
+          ? {
+              ...current,
+              ...updated,
+              // A non-PII name/email save must not blank the phone already
+              // loaded into the account state through the encrypted gateway.
+              phone: "phone" in patch ? updated.phone : current.phone,
+            }
+          : updated,
+      );
     },
     [user],
   );
