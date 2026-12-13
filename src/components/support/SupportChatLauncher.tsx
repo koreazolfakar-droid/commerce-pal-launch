@@ -61,11 +61,11 @@ export function SupportChatLauncher({ floating = true }: { floating?: boolean })
     setProduct(null);
     setResumeAfterAuth(false);
     // Return focus to whichever entry point is visible: the floating launcher
-    // on desktop, or the Chat item in the mobile bottom navigation.
+    // on desktop, or the Account tab (where chat lives on mobile) in the bottom navigation.
     requestAnimationFrame(() => {
       const target = launcher.current?.offsetParent
         ? launcher.current
-        : document.querySelector<HTMLElement>('[data-testid="bottom-nav"] [data-nav-id="chat"]');
+        : document.querySelector<HTMLElement>('[data-testid="bottom-nav"] [data-nav-id="account"]');
       target?.focus({ preventScroll: true });
     });
   };

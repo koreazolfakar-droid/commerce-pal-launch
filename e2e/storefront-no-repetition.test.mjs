@@ -62,17 +62,21 @@ test("product page and footer avoid repeated promises and buttons", async () => 
   assert.doesNotMatch(footer, /rounded-full bg-primary px-4 py-2/);
 });
 
-test("mobile chat lives in the bottom navigation instead of a floating button", async () => {
-  const [bottomNav, launcher, layout] = await Promise.all([
+test("mobile chat lives under Account instead of a floating button or a nav slot", async () => {
+  const [bottomNav, launcher, layout, accountHome] = await Promise.all([
     read("src/components/BottomNav.tsx"),
     read("src/components/support/SupportChatLauncher.tsx"),
     read("src/components/StoreLayout.tsx"),
+    read("src/components/customer-account/AccountHome.tsx"),
   ]);
-  // Search stays in the top bar; its old bottom slot (including CMS "/search" items) opens chat.
+  // Search stays in the top bar and chat (sign-in only) opens from Account, so the
+  // bottom bar keeps five shopping destinations and never repeats either.
   assert.doesNotMatch(bottomNav, /id: "search"/);
-  assert.match(bottomNav, /item\.href === "\/search"\s*\?\s*chatNavItem/);
-  assert.match(bottomNav, /data-nav-id="chat"/);
-  assert.match(bottomNav, /onClick=\{\(\) => chat\?\.setOpen\(true\)\}/);
+  assert.doesNotMatch(bottomNav, /id: "chat"/);
+  assert.match(bottomNav, /id: "account",\s*to: "\/account"/);
+  assert.match(accountHome, /chat\?\.setOpen\(true\)/);
+  // Closing chat on mobile returns focus to the Account tab.
+  assert.match(launcher, /\[data-nav-id="account"\]/);
   // The floating launcher is desktop-only and mounted on every page so the dialog exists.
   assert.match(launcher, /z-40 hidden h-14/);
   assert.match(launcher, /\(floating \? " lg:flex" : ""\)/);

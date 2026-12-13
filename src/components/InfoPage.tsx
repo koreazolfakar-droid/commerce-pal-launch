@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { ExternalLink } from "lucide-react";
 import { StoreLayout } from "@/components/StoreLayout";
+import { useSupportChat } from "@/components/support/SupportChatContext";
 import {
   Accordion,
   AccordionContent,
@@ -340,6 +341,26 @@ function GuideSection({ guide, language }: { guide: PageGuide; language: Languag
   );
 }
 
+/**
+ * Mobile has no chat slot in the bottom bar any more, so the pages people open when
+ * they want help offer the in-store chat next to WhatsApp. Renders nothing until the
+ * chat provider has hydrated, so server and client markup stay identical.
+ */
+function ContactChatButton({ language }: { language: Language }) {
+  const chat = useSupportChat();
+  if (!chat?.ready) return null;
+  return (
+    <button
+      type="button"
+      data-testid="contact-support-chat"
+      onClick={() => chat.setOpen(true)}
+      className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-border bg-background px-5 py-3 text-sm font-semibold text-foreground transition-colors hover:bg-muted"
+    >
+      {language === "ar" ? "راسلنا هنا" : "Chat with us"}
+    </button>
+  );
+}
+
 export function InfoPage({
   page,
   initialPolicies,
@@ -417,14 +438,17 @@ export function InfoPage({
               <p className="mt-3 text-sm leading-7 text-muted-foreground">
                 {t("immediateSupport")}
               </p>
-              <a
-                href={whatsappHref}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="mt-5 inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-bold text-primary-foreground"
-              >
-                {t("contactWhatsApp")}
-              </a>
+              <div className="mt-5 flex flex-wrap gap-3">
+                <a
+                  href={whatsappHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-bold text-primary-foreground"
+                >
+                  {t("contactWhatsApp")}
+                </a>
+                <ContactChatButton language={language} />
+              </div>
             </section>
             <section
               id="account-orders"

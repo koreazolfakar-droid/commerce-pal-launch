@@ -376,6 +376,33 @@ async function run() {
     console.log(`ok ${pageScenario.name}`);
   }
 
+  // Chat has no slot in the mobile bottom bar: from any page the customer taps
+  // Account, then "Chat with us".
+  {
+    const context = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      isMobile: true,
+      hasTouch: true,
+    });
+    await mockSupabase(context);
+    const page = await context.newPage();
+    const errors = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await seedSession(page, "en");
+    await page.goto(`${BASE_URL}/cart`, { waitUntil: "domcontentloaded" });
+    const nav = page.getByTestId("bottom-nav");
+    await nav.waitFor({ timeout: 60_000 });
+    assert.equal(await nav.locator('[data-nav-id="chat"]').count(), 0);
+    await nav.locator('[data-nav-id="account"]').click();
+    await page.waitForURL(/\/account$/);
+    await page.getByTestId("account-support-chat").click({ timeout: 30_000 });
+    await page.locator("#store-support-chat[open]").waitFor({ timeout: 15_000 });
+    assert.equal(await nav.locator('[data-nav-id="account"]').getAttribute("aria-current"), "page");
+    assert.deepEqual(errors, [], "mobile chat from account: page errors");
+    await context.close();
+    console.log("ok mobile-chat-from-account");
+  }
+
   {
     const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
     await mockSupabase(context);
