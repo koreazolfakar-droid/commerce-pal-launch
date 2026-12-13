@@ -1,0 +1,28 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+test("message info is available from the accessible message context menu", async () => {
+  const source = await readFile(new URL("../src/components/support/SupportThread.tsx", import.meta.url), "utf8");
+  assert.match(source, /data-testid="support-message-menu-info"/);
+  assert.match(source, /setInfoMessageId\(current => current === message\.id \? null : message\.id\)/);
+  assert.match(source, /data-testid="support-message-info" role="region"/);
+  assert.match(source, /<dt[^>]*>\{ar \? "وقت الإرسال" : "Sent"\}<\/dt>/);
+});
+
+test("message info exposes only sender and delivery metadata, never message plaintext", async () => {
+  const source = await readFile(new URL("../src/components/support/SupportThread.tsx", import.meta.url), "utf8");
+  const start = source.indexOf('data-testid="support-message-info"');
+  assert.notEqual(start, -1);
+  const end = source.indexOf("</div>}", start);
+  const panel = source.slice(start, end);
+  assert.match(panel, /message\.created_at/);
+  assert.match(panel, /message\.delivered_at/);
+  assert.match(panel, /message\.read_at/);
+  assert.doesNotMatch(panel, /message\.body|copyText|display\.body/);
+});
+
+test("switching conversations clears the open message info panel", async () => {
+  const source = await readFile(new URL("../src/components/support/SupportThread.tsx", import.meta.url), "utf8");
+  assert.match(source, /setInfoMessageId\(null\).*\[customerId, viewerId, sender\]/);
+});
