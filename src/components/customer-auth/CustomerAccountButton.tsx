@@ -53,7 +53,7 @@ export function CustomerAccountButton({
     return (
       <button
         type="button"
-        onClick={openAccountHub}
+        onClick={() => openAccountHub()}
         aria-label={label}
         data-testid="desktop-customer-account"
         className={cn(
@@ -87,7 +87,7 @@ export function CustomerAccountButton({
   return (
     <button
       type="button"
-      onClick={openAccountHub}
+      onClick={() => openAccountHub()}
       aria-label={label}
       title={label}
       data-testid="mobile-customer-account"

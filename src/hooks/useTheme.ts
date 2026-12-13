@@ -8,6 +8,9 @@ import {
   type Theme,
 } from "@/lib/theme";
 
+/** Fired on window when any useTheme instance changes the preference, so every toggle stays in sync. */
+const THEME_CHANGE_EVENT = "space-cell:theme-change";
+
 /** Reads/writes the persisted theme preference and follows the OS when set to `system`. */
 export function useTheme() {
   const [theme, setThemeState] = useState<Theme>("system");
@@ -19,6 +22,19 @@ export function useTheme() {
     setThemeState(stored);
     setResolved(resolveTheme(stored));
     setMounted(true);
+  }, []);
+
+  useEffect(() => {
+    const sync = () => setThemeState(readStoredTheme());
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === THEME_STORAGE_KEY) sync();
+    };
+    window.addEventListener(THEME_CHANGE_EVENT, sync);
+    window.addEventListener("storage", onStorage);
+    return () => {
+      window.removeEventListener(THEME_CHANGE_EVENT, sync);
+      window.removeEventListener("storage", onStorage);
+    };
   }, []);
 
   useEffect(() => {
@@ -36,6 +52,7 @@ export function useTheme() {
   const setTheme = useCallback((next: Theme) => {
     window.localStorage.setItem(THEME_STORAGE_KEY, next);
     setThemeState(next);
+    window.dispatchEvent(new Event(THEME_CHANGE_EVENT));
   }, []);
 
   const toggleTheme = useCallback(() => {

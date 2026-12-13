@@ -11,6 +11,7 @@ import {
   LogOut,
   MapPinned,
   MessageCircle,
+  MessageSquareText,
   Monitor,
   Moon,
   PackageOpen,
@@ -37,10 +38,12 @@ import {
 import { useLanguage } from "@/lib/i18n";
 import { cdnImage } from "@/lib/image";
 import { productsByHandlesQueryOptions } from "@/lib/queries";
+import { STORE_VERSION } from "@/lib/storeConfig";
 import type { Theme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import { useRecentlyViewedStore } from "@/stores/recentlyViewedStore";
 import { useWishlistStore } from "@/stores/wishlistStore";
+import { WHATSAPP_NUMBER, whatsappUrl } from "@/lib/whatsapp";
 
 /** Latin digits so dates match counts and order numbers on the same card. */
 const DATE_LOCALE_AR = "ar-LB-u-nu-latn";
@@ -84,6 +87,9 @@ const COPY = {
     helpCenter: "Help center",
     helpCenterHint: "Shipping, payment and common questions",
     returns: "Returns & warranty",
+    whatsapp: "WhatsApp",
+    whatsappMessage: "Hi Space Call, I have a question about my account.",
+    version: "App version",
     signOut: "Sign out",
     signingOut: "Signing out…",
     signOutError: "We couldn't sign you out. Try again.",
@@ -97,10 +103,17 @@ const COPY = {
     order: "طلب",
     trackOrder: "تتبّع الطلب",
     moreActive: (count: number) =>
-      count === 1 ? "وطلب آخر قيد التنفيذ" : `و${count} طلبات أخرى قيد التنفيذ`,
+      count === 1
+        ? "وطلب آخر قيد التنفيذ"
+        : count === 2
+          ? "وطلبان آخران قيد التنفيذ"
+          : count <= 10
+            ? `و${count} طلبات أخرى قيد التنفيذ`
+            : `و${count} طلباً آخر قيد التنفيذ`,
     stepOf: (step: number, total: number) => `المرحلة ${step} من ${total}`,
     orders: "الطلبات",
-    ordersInProgress: (count: number) => (count === 1 ? "طلب قيد التنفيذ" : `${count} قيد التنفيذ`),
+    ordersInProgress: (count: number) =>
+      count === 1 ? "طلب قيد التنفيذ" : count === 2 ? "طلبان قيد التنفيذ" : `${count} قيد التنفيذ`,
     lastOrder: (date: string) => `آخر طلب ${date}`,
     noOrders: "ما في طلبات لسا",
     ordersUnavailable: "تعذّر التحميل",
@@ -126,6 +139,9 @@ const COPY = {
     helpCenter: "مركز المساعدة",
     helpCenterHint: "الشحن والدفع والأسئلة الشائعة",
     returns: "الإرجاع والضمان",
+    whatsapp: "واتساب",
+    whatsappMessage: "مرحباً Space Call، عندي سؤال عن حسابي.",
+    version: "إصدار التطبيق",
     signOut: "تسجيل الخروج",
     signingOut: "جارٍ تسجيل الخروج…",
     signOutError: "تعذّر تسجيل الخروج. حاول مرة أخرى.",
@@ -135,6 +151,8 @@ const COPY = {
 } as const;
 
 type AccountHomeProps = {
+  /** "sheet" renders inside the account dialog; "page" renders the /account route. */
+  variant?: "sheet" | "page";
   onClose: () => void;
   onEditProfile: () => void;
   onOpenAddresses: () => void;
@@ -164,7 +182,15 @@ function formatShortDate(iso: string, ar: boolean) {
   }).format(date);
 }
 
-export function AccountHome({ onClose, onEditProfile, onOpenAddresses }: AccountHomeProps) {
+export function AccountHome({
+  variant = "sheet",
+  onClose,
+  onEditProfile,
+  onOpenAddresses,
+}: AccountHomeProps) {
+  const page = variant === "page";
+  const Title = page ? "h1" : DialogTitle;
+  const Description = page ? "div" : DialogDescription;
   const { language, direction, setLanguage } = useLanguage();
   const ar = language === "ar";
   const copy = COPY[ar ? "ar" : "en"];
@@ -238,306 +264,341 @@ export function AccountHome({ onClose, onEditProfile, onOpenAddresses }: Account
 
   return (
     <div
-      className="max-h-[92dvh] overflow-y-auto px-4 pb-6 pt-3 sm:px-6 sm:pb-7 sm:pt-6"
+      className={
+        page
+          ? "lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(20rem,24rem)] lg:items-start lg:gap-10"
+          : "max-h-[92dvh] overflow-y-auto px-4 pb-6 pt-3 sm:px-6 sm:pb-7 sm:pt-6"
+      }
       data-testid="customer-account-home"
+      data-variant={variant}
     >
-      {/* Identity */}
-      <header className="flex items-center gap-3.5 pe-10">
-        <span
-          className="grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-full bg-foreground text-background"
-          aria-hidden="true"
-        >
-          {avatarUrl ? (
-            <img
-              src={avatarUrl}
-              alt=""
-              referrerPolicy="no-referrer"
-              className="h-full w-full object-cover"
-            />
-          ) : (
-            <span className="text-lg font-semibold tracking-wide">
-              {accountInitials(displayName) || <UserRound className="h-6 w-6" strokeWidth={1.7} />}
-            </span>
-          )}
-        </span>
-        <div className="min-w-0 flex-1">
-          <DialogTitle className="truncate text-[19px] font-bold leading-tight tracking-[-0.01em]">
-            <bdi>{displayName}</bdi>
-          </DialogTitle>
-          <DialogDescription className="mt-1 text-[13px] leading-snug text-muted-foreground">
-            {contactLine ? (
-              <bdi dir="ltr" className="block truncate">
-                {contactLine}
-              </bdi>
-            ) : null}
-            {memberSince ? (
-              <span className="block truncate text-[12px]">{copy.memberSince(memberSince)}</span>
-            ) : null}
-          </DialogDescription>
-        </div>
-      </header>
-
-      {/* Current order, only when one is actually in progress */}
-      {currentOrder ? (
-        <Link
-          to="/my-orders/$orderId"
-          params={{ orderId: currentOrder.orderId }}
-          onClick={onClose}
-          className="group mt-5 block rounded-xl border border-border bg-card p-4 transition-colors hover:border-foreground/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          data-testid="account-current-order"
-        >
-          <div className="flex items-baseline justify-between gap-3">
-            <p className="text-[13px] text-muted-foreground">
-              {copy.activeOrder} ·{" "}
-              <span className="font-medium text-foreground" dir="ltr">
-                #{currentOrder.publicOrderNumber || currentOrder.orderNumber}
-              </span>
-            </p>
-            <p className="text-[12px] text-muted-foreground">
-              {formatShortDate(currentOrder.createdAt, ar)}
-            </p>
-          </div>
-          <p className="mt-1.5 text-[17px] font-semibold">
-            {customerStatusLabel(currentOrder.status, ar)}
-          </p>
-          <OrderStageBar
-            stage={orderStageIndex(currentOrder.status)}
-            label={copy.stepOf(orderStageIndex(currentOrder.status) + 1, ORDER_STAGE_COUNT)}
-          />
-          <div className="mt-3.5 flex items-center gap-2">
-            <div className="flex min-w-0 flex-1 items-center gap-1.5">
-              {currentOrder.previewItems
-                .slice(0, 4)
-                .map((item) =>
-                  item.imageUrl ? (
-                    <img
-                      key={item.itemId}
-                      src={cdnImage(item.imageUrl, 96)}
-                      alt=""
-                      width={36}
-                      height={36}
-                      loading="lazy"
-                      className="h-9 w-9 shrink-0 rounded-md border border-border bg-background object-contain p-0.5"
-                    />
-                  ) : null,
-                )}
-              {activeOrders.length > 1 ? (
-                <span className="ms-1 truncate text-[12px] text-muted-foreground">
-                  {copy.moreActive(activeOrders.length - 1)}
-                </span>
-              ) : null}
-            </div>
-            <span className="inline-flex shrink-0 items-center gap-1 text-[13px] font-semibold text-primary">
-              {copy.trackOrder}
-              <ForwardIcon
-                className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5 motion-reduce:transition-none"
-                aria-hidden="true"
-              />
-            </span>
-          </div>
-        </Link>
-      ) : null}
-
-      {/* Shortcuts with real counts */}
-      <div className="mt-4 grid grid-cols-2 gap-2.5">
-        <ShortcutTile
-          to="/my-orders"
-          onClick={onClose}
-          icon={PackageOpen}
-          label={copy.orders}
-          value={ordersQuery.isError ? "—" : ordersQuery.isPending ? null : orderCountLabel}
-          hint={
-            ordersQuery.isError
-              ? copy.ordersUnavailable
-              : ordersQuery.isPending
-                ? null
-                : activeOrders.length
-                  ? copy.ordersInProgress(activeOrders.length)
-                  : latestOrder
-                    ? copy.lastOrder(formatShortDate(latestOrder.createdAt, ar))
-                    : copy.noOrders
-          }
-          testId="account-orders-shortcut"
-        />
-        <ShortcutTile
-          to="/wishlist"
-          onClick={onClose}
-          icon={Heart}
-          label={copy.wishlist}
-          value={String(wishlistCount)}
-          hint={wishlistCount ? copy.wishlistSaved : copy.wishlistHint}
-          testId="account-wishlist-shortcut"
-        />
-      </div>
-
-      {/* Recently viewed products (local history, never invented) */}
-      {recentQuery.data?.length ? (
-        <section className="mt-6" aria-labelledby="account-recent-heading">
-          <SectionHeading id="account-recent-heading">{copy.recentlyViewed}</SectionHeading>
-          <div className="-mx-4 flex snap-x gap-2.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:-mx-6 sm:px-6">
-            {recentQuery.data.slice(0, 8).map((product) => {
-              const image = product.node.images.edges[0]?.node;
-              return (
-                <Link
-                  key={product.node.id}
-                  to="/product/$handle"
-                  params={{ handle: product.node.handle }}
-                  onClick={onClose}
-                  className="w-[6.75rem] shrink-0 snap-start rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  <span className="block aspect-square overflow-hidden rounded-lg border border-border bg-card p-2">
-                    {image ? (
-                      <img
-                        src={cdnImage(image.thumbnailUrl ?? image.url, 220)}
-                        alt=""
-                        loading="lazy"
-                        width={108}
-                        height={108}
-                        className="h-full w-full object-contain"
-                      />
-                    ) : null}
-                  </span>
-                  <span className="mt-1.5 line-clamp-2 block text-[12px] leading-snug">
-                    {product.node.title}
-                  </span>
-                </Link>
-              );
-            })}
-          </div>
-        </section>
-      ) : null}
-
-      {/* Account */}
-      <section className="mt-6" aria-labelledby="account-section-heading">
-        <SectionHeading id="account-section-heading">{copy.account}</SectionHeading>
-        <RowGroup>
-          <Row
-            icon={UserRound}
-            label={copy.personalInformation}
-            onClick={onEditProfile}
-            trailing={<NextIcon className="h-4 w-4 text-muted-foreground" aria-hidden="true" />}
-            testId="account-personal-info"
+      <div className="min-w-0">
+        {/* Identity */}
+        <header className={cn("flex items-center gap-3.5", page ? "" : "pe-10")}>
+          <span
+            className="grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-full bg-foreground text-background"
+            aria-hidden="true"
           >
-            {phone ? (
-              <bdi dir="ltr">{phone}</bdi>
+            {avatarUrl ? (
+              <img
+                src={avatarUrl}
+                alt=""
+                referrerPolicy="no-referrer"
+                className="h-full w-full object-cover"
+              />
             ) : (
-              <span className="text-amber-700 dark:text-amber-400">{copy.addPhoneHint}</span>
+              <span className="text-lg font-semibold tracking-wide">
+                {accountInitials(displayName) || (
+                  <UserRound className="h-6 w-6" strokeWidth={1.7} />
+                )}
+              </span>
             )}
-          </Row>
-          <Row
-            icon={MapPinned}
-            label={copy.addresses}
-            onClick={onOpenAddresses}
-            trailing={
-              <span className="flex items-center gap-2">
-                {addresses.length ? (
-                  <span className="text-[13px] tabular-nums text-muted-foreground">
-                    {addresses.length}
+          </span>
+          <div className="min-w-0 flex-1">
+            <Title
+              className={cn(
+                "truncate font-bold leading-tight tracking-[-0.01em]",
+                page ? "text-2xl" : "text-[19px]",
+              )}
+            >
+              <bdi>{displayName}</bdi>
+            </Title>
+            <Description className="mt-1 text-[13px] leading-snug text-muted-foreground">
+              {contactLine ? (
+                <bdi dir="ltr" className="block truncate">
+                  {contactLine}
+                </bdi>
+              ) : null}
+              {memberSince ? (
+                <span className="block truncate text-[12px]">{copy.memberSince(memberSince)}</span>
+              ) : null}
+            </Description>
+          </div>
+        </header>
+
+        {/* Current order, only when one is actually in progress */}
+        {currentOrder ? (
+          <Link
+            to="/my-orders/$orderId"
+            params={{ orderId: currentOrder.orderId }}
+            onClick={onClose}
+            className="group mt-5 block rounded-xl border border-border bg-card p-4 transition-colors hover:border-foreground/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            data-testid="account-current-order"
+          >
+            <div className="flex items-baseline justify-between gap-3">
+              <p className="text-[13px] text-muted-foreground">
+                {copy.activeOrder} ·{" "}
+                <span className="font-medium text-foreground" dir="ltr">
+                  #{currentOrder.publicOrderNumber || currentOrder.orderNumber}
+                </span>
+              </p>
+              <p className="text-[12px] text-muted-foreground">
+                {formatShortDate(currentOrder.createdAt, ar)}
+              </p>
+            </div>
+            <p className="mt-1.5 text-[17px] font-semibold">
+              {customerStatusLabel(currentOrder.status, ar)}
+            </p>
+            <OrderStageBar
+              stage={orderStageIndex(currentOrder.status)}
+              label={copy.stepOf(orderStageIndex(currentOrder.status) + 1, ORDER_STAGE_COUNT)}
+            />
+            <div className="mt-3.5 flex items-center gap-2">
+              <div className="flex min-w-0 flex-1 items-center gap-1.5">
+                {currentOrder.previewItems
+                  .slice(0, 4)
+                  .map((item) =>
+                    item.imageUrl ? (
+                      <img
+                        key={item.itemId}
+                        src={cdnImage(item.imageUrl, 96)}
+                        alt=""
+                        width={36}
+                        height={36}
+                        loading="lazy"
+                        className="h-9 w-9 shrink-0 rounded-md border border-border bg-background object-contain p-0.5"
+                      />
+                    ) : null,
+                  )}
+                {activeOrders.length > 1 ? (
+                  <span className="ms-1 truncate text-[12px] text-muted-foreground">
+                    {copy.moreActive(activeOrders.length - 1)}
                   </span>
                 ) : null}
-                <NextIcon className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+              </div>
+              <span className="inline-flex shrink-0 items-center gap-1 text-[13px] font-semibold text-primary">
+                {copy.trackOrder}
+                <ForwardIcon
+                  className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5 motion-reduce:transition-none"
+                  aria-hidden="true"
+                />
               </span>
+            </div>
+          </Link>
+        ) : null}
+
+        {/* Shortcuts with real counts */}
+        <div className="mt-4 grid grid-cols-2 gap-2.5">
+          <ShortcutTile
+            to="/my-orders"
+            onClick={onClose}
+            icon={PackageOpen}
+            label={copy.orders}
+            value={ordersQuery.isError ? "—" : ordersQuery.isPending ? null : orderCountLabel}
+            hint={
+              ordersQuery.isError
+                ? copy.ordersUnavailable
+                : ordersQuery.isPending
+                  ? null
+                  : activeOrders.length
+                    ? copy.ordersInProgress(activeOrders.length)
+                    : latestOrder
+                      ? copy.lastOrder(formatShortDate(latestOrder.createdAt, ar))
+                      : copy.noOrders
             }
-            testId="account-addresses"
-          >
-            {defaultAddress
-              ? [defaultAddress.nickname, addressDisplayLine(defaultAddress)]
-                  .filter(Boolean)
-                  .join(" · ")
-              : copy.noAddress}
-          </Row>
-        </RowGroup>
-      </section>
+            testId="account-orders-shortcut"
+          />
+          <ShortcutTile
+            to="/wishlist"
+            onClick={onClose}
+            icon={Heart}
+            label={copy.wishlist}
+            value={String(wishlistCount)}
+            hint={wishlistCount ? copy.wishlistSaved : copy.wishlistHint}
+            testId="account-wishlist-shortcut"
+          />
+        </div>
 
-      {/* Preferences */}
-      <section className="mt-6" aria-labelledby="account-preferences-heading">
-        <SectionHeading id="account-preferences-heading">{copy.preferences}</SectionHeading>
-        <RowGroup>
-          <div className="flex min-h-[56px] flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-2.5">
-            <span id="account-language-label" className="text-[15px] font-medium">
-              {copy.language}
-            </span>
-            <Segmented
-              labelledBy="account-language-label"
-              value={language}
-              onChange={(next) => setLanguage(next)}
-              options={[
-                { value: "ar", label: "العربية", lang: "ar" },
-                { value: "en", label: "English", lang: "en" },
-              ]}
-            />
-          </div>
-          <div className="flex min-h-[56px] flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-2.5">
-            <span id="account-theme-label" className="text-[15px] font-medium">
-              {copy.appearance}
-            </span>
-            <Segmented
-              labelledBy="account-theme-label"
-              value={themeMounted ? theme : null}
-              onChange={setTheme}
-              options={themeOptions}
-            />
-          </div>
-        </RowGroup>
-      </section>
+        {/* Recently viewed products (local history, never invented) */}
+        {recentQuery.data?.length ? (
+          <section className="mt-6" aria-labelledby="account-recent-heading">
+            <SectionHeading id="account-recent-heading">{copy.recentlyViewed}</SectionHeading>
+            <div className="-mx-4 flex snap-x gap-2.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:-mx-6 sm:px-6">
+              {recentQuery.data.slice(0, 8).map((product) => {
+                const image = product.node.images.edges[0]?.node;
+                return (
+                  <Link
+                    key={product.node.id}
+                    to="/product/$handle"
+                    params={{ handle: product.node.handle }}
+                    onClick={onClose}
+                    className="w-[6.75rem] shrink-0 snap-start rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <span className="block aspect-square overflow-hidden rounded-lg border border-border bg-card p-2">
+                      {image ? (
+                        <img
+                          src={cdnImage(image.thumbnailUrl ?? image.url, 220)}
+                          alt=""
+                          loading="lazy"
+                          width={108}
+                          height={108}
+                          className="h-full w-full object-contain"
+                        />
+                      ) : null}
+                    </span>
+                    <span className="mt-1.5 line-clamp-2 block text-[12px] leading-snug">
+                      {product.node.title}
+                    </span>
+                  </Link>
+                );
+              })}
+            </div>
+          </section>
+        ) : null}
+      </div>
 
-      {/* Help */}
-      <section className="mt-6" aria-labelledby="account-help-heading">
-        <SectionHeading id="account-help-heading">{copy.help}</SectionHeading>
-        <RowGroup>
-          {chat?.ready ? (
-            <Row
-              icon={MessageCircle}
-              label={copy.chat}
-              onClick={openChat}
-              testId="account-support-chat"
-            >
-              {copy.chatHint}
-            </Row>
-          ) : (
-            <Row icon={MessageCircle} label={copy.contact} to="/contact" onNavigate={onClose}>
-              {copy.chatHint}
-            </Row>
-          )}
-          <Row icon={CircleHelp} label={copy.helpCenter} to="/help" onNavigate={onClose}>
-            {copy.helpCenterHint}
-          </Row>
-          <Row icon={RotateCcw} label={copy.returns} to="/returns" onNavigate={onClose} />
-        </RowGroup>
-      </section>
-
-      <button
-        type="button"
-        onClick={() => void handleSignOut()}
-        disabled={signingOut}
-        className="mt-6 flex min-h-12 w-full items-center gap-3 rounded-xl px-4 text-start text-[15px] font-medium text-destructive transition-colors hover:bg-destructive/[0.07] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
-        data-testid="account-sign-out"
-      >
-        {signingOut ? (
-          <Loader2 className="h-[18px] w-[18px] animate-spin" aria-hidden="true" />
-        ) : (
-          <LogOut className="h-[18px] w-[18px]" aria-hidden="true" strokeWidth={1.8} />
-        )}
-        {signingOut ? copy.signingOut : copy.signOut}
-      </button>
-      {signOutError ? (
-        <p
-          role="alert"
-          className="mt-2 rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive"
+      <div className="min-w-0 lg:sticky lg:top-24">
+        {/* Account */}
+        <section
+          className={cn("mt-6", page && "lg:mt-0")}
+          aria-labelledby="account-section-heading"
         >
-          {copy.signOutError}
-        </p>
-      ) : null}
+          <SectionHeading id="account-section-heading">{copy.account}</SectionHeading>
+          <RowGroup>
+            <Row
+              icon={UserRound}
+              label={copy.personalInformation}
+              onClick={onEditProfile}
+              trailing={<NextIcon className="h-4 w-4 text-muted-foreground" aria-hidden="true" />}
+              testId="account-personal-info"
+            >
+              {phone ? (
+                <bdi dir="ltr">{phone}</bdi>
+              ) : (
+                <span className="text-amber-700 dark:text-amber-400">{copy.addPhoneHint}</span>
+              )}
+            </Row>
+            <Row
+              icon={MapPinned}
+              label={copy.addresses}
+              onClick={onOpenAddresses}
+              trailing={
+                <span className="flex items-center gap-2">
+                  {addresses.length ? (
+                    <span className="text-[13px] tabular-nums text-muted-foreground">
+                      {addresses.length}
+                    </span>
+                  ) : null}
+                  <NextIcon className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+                </span>
+              }
+              testId="account-addresses"
+            >
+              {defaultAddress
+                ? [defaultAddress.nickname, addressDisplayLine(defaultAddress)]
+                    .filter(Boolean)
+                    .join(" · ")
+                : copy.noAddress}
+            </Row>
+          </RowGroup>
+        </section>
 
-      <footer className="mt-4 flex items-center gap-3 px-4 text-[12px] text-muted-foreground">
-        <Link to="/privacy" onClick={onClose} className="hover:text-foreground hover:underline">
-          {copy.privacy}
-        </Link>
-        <span aria-hidden="true">·</span>
-        <Link to="/terms" onClick={onClose} className="hover:text-foreground hover:underline">
-          {copy.terms}
-        </Link>
-      </footer>
+        {/* Preferences */}
+        <section className="mt-6" aria-labelledby="account-preferences-heading">
+          <SectionHeading id="account-preferences-heading">{copy.preferences}</SectionHeading>
+          <RowGroup>
+            <div className="flex min-h-[56px] flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-2.5">
+              <span id="account-language-label" className="text-[15px] font-medium">
+                {copy.language}
+              </span>
+              <Segmented
+                labelledBy="account-language-label"
+                value={language}
+                onChange={(next) => setLanguage(next)}
+                options={[
+                  { value: "ar", label: "العربية", lang: "ar" },
+                  { value: "en", label: "English", lang: "en" },
+                ]}
+              />
+            </div>
+            <div className="flex min-h-[56px] flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-2.5">
+              <span id="account-theme-label" className="text-[15px] font-medium">
+                {copy.appearance}
+              </span>
+              <Segmented
+                labelledBy="account-theme-label"
+                value={themeMounted ? theme : null}
+                onChange={setTheme}
+                options={themeOptions}
+              />
+            </div>
+          </RowGroup>
+        </section>
+
+        {/* Help */}
+        <section className="mt-6" aria-labelledby="account-help-heading">
+          <SectionHeading id="account-help-heading">{copy.help}</SectionHeading>
+          <RowGroup>
+            {chat?.ready ? (
+              <Row
+                icon={MessageCircle}
+                label={copy.chat}
+                onClick={openChat}
+                testId="account-support-chat"
+              >
+                {copy.chatHint}
+              </Row>
+            ) : (
+              <Row icon={MessageCircle} label={copy.contact} to="/contact" onNavigate={onClose}>
+                {copy.chatHint}
+              </Row>
+            )}
+            <Row
+              icon={MessageSquareText}
+              label={copy.whatsapp}
+              href={whatsappUrl(copy.whatsappMessage)}
+              testId="account-whatsapp"
+            >
+              <bdi dir="ltr">+{WHATSAPP_NUMBER}</bdi>
+            </Row>
+            <Row icon={CircleHelp} label={copy.helpCenter} to="/help" onNavigate={onClose}>
+              {copy.helpCenterHint}
+            </Row>
+            <Row icon={RotateCcw} label={copy.returns} to="/returns" onNavigate={onClose} />
+          </RowGroup>
+        </section>
+
+        <button
+          type="button"
+          onClick={() => void handleSignOut()}
+          disabled={signingOut}
+          className="mt-6 flex min-h-12 w-full items-center gap-3 rounded-xl px-4 text-start text-[15px] font-medium text-destructive transition-colors hover:bg-destructive/[0.07] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
+          data-testid="account-sign-out"
+        >
+          {signingOut ? (
+            <Loader2 className="h-[18px] w-[18px] animate-spin" aria-hidden="true" />
+          ) : (
+            <LogOut className="h-[18px] w-[18px]" aria-hidden="true" strokeWidth={1.8} />
+          )}
+          {signingOut ? copy.signingOut : copy.signOut}
+        </button>
+        {signOutError ? (
+          <p
+            role="alert"
+            className="mt-2 rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive"
+          >
+            {copy.signOutError}
+          </p>
+        ) : null}
+
+        <footer className="mt-4 flex items-center gap-3 px-4 text-[12px] text-muted-foreground">
+          <Link to="/privacy" onClick={onClose} className="hover:text-foreground hover:underline">
+            {copy.privacy}
+          </Link>
+          <span aria-hidden="true">·</span>
+          <Link to="/terms" onClick={onClose} className="hover:text-foreground hover:underline">
+            {copy.terms}
+          </Link>
+          {STORE_VERSION && STORE_VERSION !== "dev" ? (
+            <>
+              <span aria-hidden="true">·</span>
+              <span dir="ltr" className="tabular-nums" title={copy.version}>
+                v{STORE_VERSION}
+              </span>
+            </>
+          ) : null}
+        </footer>
+      </div>
     </div>
   );
 }
@@ -565,11 +626,13 @@ type RowProps = {
   trailing?: ReactNode;
   testId?: string;
 } & (
-  | { onClick: () => void; to?: never; onNavigate?: never }
+  | { onClick: () => void; to?: never; onNavigate?: never; href?: never }
+  | { href: string; onClick?: never; to?: never; onNavigate?: never }
   | {
       to: "/contact" | "/help" | "/returns";
       onNavigate: () => void;
       onClick?: never;
+      href?: never;
     }
 );
 
@@ -594,6 +657,19 @@ function Row({ icon: Icon, label, children, trailing, testId, ...action }: RowPr
       {trailing ?? null}
     </>
   );
+  if (action.href) {
+    return (
+      <a
+        href={action.href}
+        target="_blank"
+        rel="noopener noreferrer"
+        className={className}
+        data-testid={testId}
+      >
+        {body}
+      </a>
+    );
+  }
   if (action.to) {
     return (
       <Link to={action.to} onClick={action.onNavigate} className={className} data-testid={testId}>

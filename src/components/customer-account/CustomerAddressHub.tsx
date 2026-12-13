@@ -75,6 +75,7 @@ import {
   type CustomerOrderSummary,
 } from "@/lib/customerAccount";
 import { customerStatusLabel } from "@/lib/customerOrderStatus";
+import { profileFormProblem } from "@/lib/customerProfileValidation";
 import { useLanguage } from "@/lib/i18n";
 
 type View = "account" | "book" | "map" | "type" | "details" | "profile" | "orders";
@@ -181,6 +182,7 @@ export function CustomerAddressHub() {
   const [autoLocateToken, setAutoLocateToken] = useState(0);
   const [mapInitialQuery, setMapInitialQuery] = useState("");
   const [profileForm, setProfileForm] = useState({ fullName: "", phone: "", email: "" });
+  const [profileInvalid, setProfileInvalid] = useState<"" | "email" | "phone">("");
   const [orders, setOrders] = useState<CustomerOrderSummary[]>([]);
   const [ordersLoading, setOrdersLoading] = useState(false);
   const [expandedOrderId, setExpandedOrderId] = useState("");
@@ -259,6 +261,8 @@ export function CustomerAddressHub() {
             email: "البريد الإلكتروني",
             saveProfile: "حفظ الملف الشخصي",
             profileSaved: "تم حفظ الملف الشخصي.",
+            invalidEmail: "تأكد من البريد الإلكتروني، مثال: name@example.com",
+            invalidPhone: "أدخل رقم هاتف صحيح مع رمز الدولة، مثال: ‎+961 70 123 456",
           }
         : {
             title: "Where should we deliver to?",
@@ -319,6 +323,8 @@ export function CustomerAddressHub() {
             email: "Email",
             saveProfile: "Save profile",
             profileSaved: "Profile saved.",
+            invalidEmail: "Check the email address, e.g. name@example.com",
+            invalidPhone: "Enter a valid phone number with country code, e.g. +961 70 123 456",
           },
     [ar],
   );
@@ -550,6 +556,13 @@ export function CustomerAddressHub() {
 
   const saveProfileForm = async (event: FormEvent) => {
     event.preventDefault();
+    if (pending === "profile") return;
+    const invalid = profileFormProblem(profileForm);
+    setProfileInvalid(invalid);
+    if (invalid) {
+      setError(invalid === "email" ? copy.invalidEmail : copy.invalidPhone);
+      return;
+    }
     setPending("profile");
     setError("");
     try {
@@ -1511,7 +1524,10 @@ export function CustomerAddressHub() {
             <div className="flex items-center gap-3">
               <button
                 type="button"
-                onClick={() => setView(hubInitialView === "account" ? "account" : "book")}
+                onClick={() => {
+                  if (hubInitialView === "profile") setAddressBookOpen(false);
+                  else setView(hubInitialView === "account" ? "account" : "book");
+                }}
                 className="grid h-10 w-10 place-items-center rounded-full hover:bg-surface"
                 aria-label={copy.previous}
               >
@@ -1523,25 +1539,46 @@ export function CustomerAddressHub() {
               </div>
             </div>
 
-            <form onSubmit={saveProfileForm} className="mt-6 space-y-3">
+            <form onSubmit={saveProfileForm} className="mt-6 space-y-4" noValidate>
               <Field
+                id="customer-profile-name"
+                label={copy.name}
                 value={profileForm.fullName}
                 placeholder={copy.name}
                 maxLength={120}
+                autoComplete="name"
                 onChange={(fullName) => setProfileForm((current) => ({ ...current, fullName }))}
               />
               <Field
+                id="customer-profile-phone"
+                label={copy.phone}
                 value={profileForm.phone}
-                placeholder={copy.phone}
+                placeholder="+961 70 123 456"
                 maxLength={32}
-                onChange={(phone) => setProfileForm((current) => ({ ...current, phone }))}
+                type="tel"
+                autoComplete="tel"
+                dir="ltr"
+                invalid={profileInvalid === "phone"}
+                onChange={(phone) => {
+                  if (profileInvalid === "phone") setProfileInvalid("");
+                  setProfileForm((current) => ({ ...current, phone }));
+                }}
                 inputMode="tel"
               />
               <Field
+                id="customer-profile-email"
+                label={copy.email}
                 value={profileForm.email}
-                placeholder={copy.email}
+                placeholder="name@example.com"
                 maxLength={200}
-                onChange={(email) => setProfileForm((current) => ({ ...current, email }))}
+                type="email"
+                autoComplete="email"
+                dir="ltr"
+                invalid={profileInvalid === "email"}
+                onChange={(email) => {
+                  if (profileInvalid === "email") setProfileInvalid("");
+                  setProfileForm((current) => ({ ...current, email }));
+                }}
                 inputMode="email"
               />
               {error ? (
@@ -1633,21 +1670,55 @@ function Field({
   onChange,
   inputMode,
   maxLength,
+  id,
+  label,
+  type = "text",
+  autoComplete,
+  dir,
+  invalid = false,
 }: {
   value: string;
   placeholder: string;
   onChange: (value: string) => void;
   inputMode?: "text" | "tel" | "email";
   maxLength?: number;
+  /** With `label` and `id` the field gets a visible label; otherwise the placeholder names it. */
+  id?: string;
+  label?: string;
+  type?: "text" | "tel" | "email";
+  autoComplete?: string;
+  dir?: "ltr" | "rtl";
+  invalid?: boolean;
 }) {
-  return (
+  const input = (
     <input
+      id={id}
+      type={type}
       value={value}
       onChange={(event) => onChange(event.target.value)}
       placeholder={placeholder}
+      aria-label={label ? undefined : placeholder}
+      aria-invalid={invalid || undefined}
       inputMode={inputMode}
       maxLength={maxLength}
-      className="h-14 w-full rounded-2xl border border-border/70 bg-card px-4 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15 placeholder:text-muted-foreground"
+      autoComplete={autoComplete}
+      dir={dir}
+      className={
+        "h-14 w-full rounded-2xl border bg-card px-4 text-sm outline-none transition focus:ring-2 placeholder:text-muted-foreground " +
+        (dir === "ltr" ? "text-start [unicode-bidi:plaintext] " : "") +
+        (invalid
+          ? "border-destructive focus:border-destructive focus:ring-destructive/15"
+          : "border-border/70 focus:border-primary focus:ring-primary/15")
+      }
     />
+  );
+  if (!label || !id) return input;
+  return (
+    <div>
+      <label htmlFor={id} className="mb-1.5 block px-1 text-[13px] font-medium text-muted-foreground">
+        {label}
+      </label>
+      {input}
+    </div>
   );
 }

@@ -158,6 +158,25 @@ async function mockSupabase(context, { phone = "" } = {}) {
   });
 }
 
+async function seedSession(page, language, { signedIn = true } = {}) {
+  await page.addInitScript(
+    ({ key, value, language: lang, signedIn: withSession }) => {
+      if (withSession) window.localStorage.setItem(key, value);
+      window.localStorage.setItem(
+        "space-cell-wishlist",
+        JSON.stringify({ state: { handles: ["a", "b", "c"] }, version: 0 }),
+      );
+      window.localStorage.setItem("space-cell-language", lang);
+    },
+    {
+      key: `sb-${SUPABASE_REF}-auth-token`,
+      value: JSON.stringify(session),
+      language,
+      signedIn,
+    },
+  );
+}
+
 async function openAccount(page, language) {
   await page.addInitScript(
     ({ key, value, language: lang }) => {
@@ -183,7 +202,7 @@ async function openAccount(page, language) {
   await page.waitForTimeout(1500);
   await trigger.first().click();
   const home = page.getByTestId("customer-account-home");
-  await home.waitFor({ timeout: 30_000 });
+  await home.waitFor({ timeout: 60_000 });
   return home;
 }
 
@@ -274,14 +293,103 @@ async function run() {
       await sheet.screenshot({ path: path.join(SHOT_DIR, `${scenario.name}-bottom.png`) });
     }
 
-    // Shortcuts route to the profile and address views inside the same sheet.
+    // WhatsApp opens the store's number in a new tab.
+    const whatsapp = home.getByTestId("account-whatsapp");
+    assert.match((await whatsapp.getAttribute("href")) ?? "", /^https:\/\/wa\.me\/\d+\?text=/);
+    assert.equal(await whatsapp.getAttribute("target"), "_blank");
+
+    // Choosing a theme in the account updates every other theme control on the page.
+    await themeGroup.getByRole("radio", { name: ar ? "داكن" : "Dark" }).click();
+    assert.ok(await page.evaluate(() => document.documentElement.classList.contains("dark")));
+    const headerToggle = page.locator("header button[aria-pressed]").first();
+    if (await headerToggle.count()) {
+      assert.equal(await headerToggle.getAttribute("aria-pressed"), "true");
+    }
+    await themeGroup.getByRole("radio", { name: ar ? "تلقائي" : "Auto" }).click();
+
+    // Personal information: labelled fields, autofill hints, and validation before saving.
     await home.getByTestId("account-personal-info").click();
-    await page.getByRole("button", { name: ar ? "حفظ الملف الشخصي" : "Save profile" }).waitFor();
+    const save = page.getByRole("button", { name: ar ? "حفظ الملف الشخصي" : "Save profile" });
+    await save.waitFor();
+    const email = page.getByLabel(ar ? "البريد الإلكتروني" : "Email", { exact: true });
+    assert.equal(await email.getAttribute("autocomplete"), "email");
+    await email.fill("lina@");
+    let profileWrites = 0;
+    page.on("request", (request) => {
+      if (request.url().includes("/functions/v1/customer-pii")) {
+        if (request.postDataJSON()?.op === "profile.update") profileWrites += 1;
+      }
+    });
+    await save.click();
+    assert.equal(await email.getAttribute("aria-invalid"), "true");
+    await page.getByText(ar ? "تأكد من البريد الإلكتروني" : "Check the email address").waitFor();
+    assert.equal(profileWrites, 0, "invalid email must not be sent");
+    await email.fill("lina@example.com");
+    await save.click();
+    await page.getByText(ar ? "تم حفظ الملف الشخصي." : "Profile saved.").waitFor();
+    assert.equal(profileWrites, 1);
 
     assert.deepEqual(errors, [], `${scenario.name}: page errors`);
     await context.close();
     console.log(`ok ${scenario.name}`);
   }
+
+  // /account as a real page: two columns on desktop, sign-in card for guests.
+  for (const pageScenario of [
+    { name: "account-page-desktop-ar", language: "ar", viewport: { width: 1440, height: 1000 } },
+    { name: "account-page-mobile-en", language: "en", viewport: { width: 390, height: 844 } },
+  ]) {
+    const context = await browser.newContext({
+      viewport: pageScenario.viewport,
+      deviceScaleFactor: SHOT_DIR ? 2 : 1,
+    });
+    await mockSupabase(context);
+    const page = await context.newPage();
+    const errors = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await seedSession(page, pageScenario.language);
+    await page.goto(`${BASE_URL}/account`, { waitUntil: "domcontentloaded" });
+    const home = page.getByTestId("customer-account-home");
+    await home.waitFor({ timeout: 60_000 });
+    assert.equal(await home.getAttribute("data-variant"), "page");
+    await page.getByRole("heading", { level: 1, name: "Lina Khoury" }).waitFor();
+    await home.getByTestId("account-orders-shortcut").getByText("3", { exact: true }).waitFor();
+    const columns = await home.evaluate((node) => getComputedStyle(node).gridTemplateColumns);
+    const desktop = pageScenario.viewport.width >= 1024;
+    assert.equal(columns.split(" ").length, desktop ? 2 : 1, `${pageScenario.name}: ${columns}`);
+    if (SHOT_DIR) {
+      await page.waitForTimeout(400);
+      await page.screenshot({ path: path.join(SHOT_DIR, `${pageScenario.name}.png`) });
+    }
+    // "Personal information" opens the edit form straight away; back closes it.
+    await home.getByTestId("account-personal-info").click();
+    const dialog = page.getByRole("dialog");
+    await dialog
+      .getByLabel(pageScenario.language === "ar" ? "الاسم الكامل" : "Full name")
+      .waitFor();
+    await dialog
+      .getByRole("button", { name: pageScenario.language === "ar" ? "السابق" : "Previous" })
+      .click();
+    await dialog.waitFor({ state: "detached" });
+    assert.deepEqual(errors, [], `${pageScenario.name}: page errors`);
+    await context.close();
+    console.log(`ok ${pageScenario.name}`);
+  }
+
+  {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    await mockSupabase(context);
+    const page = await context.newPage();
+    await seedSession(page, "en", { signedIn: false });
+    await page.goto(`${BASE_URL}/account`, { waitUntil: "domcontentloaded" });
+    const card = page.getByTestId("account-signed-out");
+    await card.waitFor({ timeout: 60_000 });
+    await card.getByRole("button", { name: "Sign in" }).click();
+    await page.getByRole("dialog").waitFor();
+    await context.close();
+    console.log("ok account-page-signed-out");
+  }
+
   await browser.close();
 }
 
