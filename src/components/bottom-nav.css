@@ -1,0 +1,182 @@
+/*
+ * Mobile bottom navigation — the single source of its styles.
+ * Quiet by design: a solid bar, one thin rule on top, and the current tab marked
+ * by colour, a tinted icon and a short indicator. No pills, glows or blur.
+ */
+
+.bottom-nav {
+  position: fixed;
+  inset-inline: 0;
+  bottom: 0;
+  z-index: 50;
+  border-top: 1px solid var(--color-border);
+  background: var(--color-background);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.bottom-nav__bar {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  height: 4rem;
+  max-width: 35rem;
+  margin-inline: auto;
+  padding-inline: 0.25rem;
+}
+
+.bottom-nav__item {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  min-height: 44px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  color: var(--color-muted-foreground);
+  text-decoration: none;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  transition: color 150ms ease-out;
+}
+
+/* Short indicator on the top edge of the current tab. */
+.bottom-nav__item::before {
+  content: "";
+  position: absolute;
+  top: -1px;
+  inset-inline: calc(50% - 0.75rem);
+  height: 2px;
+  border-radius: 0 0 2px 2px;
+  background: var(--color-primary);
+  transform: scaleX(0);
+  transition: transform 180ms ease-out;
+}
+
+.bottom-nav__item[aria-current="page"] {
+  color: var(--color-primary);
+}
+
+.bottom-nav__item[aria-current="page"]::before {
+  transform: scaleX(1);
+}
+
+@media (hover: hover) {
+  .bottom-nav__item:not([aria-current="page"]):hover {
+    color: var(--color-foreground);
+  }
+}
+
+.bottom-nav__item:focus-visible {
+  outline: 2px solid var(--color-ring);
+  outline-offset: -4px;
+  border-radius: 0.5rem;
+}
+
+.bottom-nav__icon {
+  position: relative;
+  display: grid;
+  width: 1.5rem;
+  height: 1.5rem;
+  place-items: center;
+  transition: transform 120ms ease-out;
+}
+
+.bottom-nav__item:active .bottom-nav__icon {
+  transform: scale(0.92);
+}
+
+.bottom-nav__glyph {
+  width: 1.375rem;
+  height: 1.375rem;
+}
+
+.bottom-nav__label {
+  max-width: 100%;
+  overflow: hidden;
+  padding-inline: 0.125rem;
+  font-size: 0.6875rem;
+  font-weight: 500;
+  line-height: 1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bottom-nav__item[aria-current="page"] .bottom-nav__label {
+  font-weight: 600;
+}
+
+/* Signed-in shoppers see their own initials or photo instead of a generic person. */
+.bottom-nav__avatar {
+  display: grid;
+  width: 1.5rem;
+  height: 1.5rem;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 9999px;
+  background: var(--color-foreground);
+  color: var(--color-background);
+  font-size: 0.5625rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.bottom-nav__avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.bottom-nav__item[aria-current="page"] .bottom-nav__avatar {
+  box-shadow:
+    0 0 0 2px var(--color-background),
+    0 0 0 3.5px var(--color-primary);
+}
+
+.bottom-nav__count {
+  position: absolute;
+  top: -0.3rem;
+  inset-inline-end: -0.55rem;
+  display: grid;
+  min-width: 1.05rem;
+  height: 1.05rem;
+  place-items: center;
+  padding-inline: 0.25rem;
+  border-radius: 9999px;
+  background: var(--color-primary);
+  box-shadow: 0 0 0 2px var(--color-background);
+  color: var(--color-primary-foreground);
+  font-size: 0.625rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.bottom-nav__dot {
+  position: absolute;
+  top: -0.05rem;
+  inset-inline-end: -0.2rem;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 9999px;
+  background: var(--color-primary);
+  box-shadow: 0 0 0 2px var(--color-background);
+}
+
+@media (max-width: 359px) {
+  .bottom-nav__label {
+    font-size: 0.625rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bottom-nav__item,
+  .bottom-nav__item::before,
+  .bottom-nav__icon {
+    transition: none;
+  }
+
+  .bottom-nav__item:active .bottom-nav__icon {
+    transform: none;
+  }
+}

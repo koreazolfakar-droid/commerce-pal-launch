@@ -1,335 +1,230 @@
-import { useQuery } from "@tanstack/react-query";
+import { skipToken, useQuery } from "@tanstack/react-query";
 import { Link, useRouterState } from "@tanstack/react-router";
-import { Fragment, type MouseEvent, type ReactNode } from "react";
-import {
-  ClipboardList,
-  Grid2X2,
-  Heart,
-  House,
-  LayoutGrid,
-  Menu,
-  MessageCircle,
-  Search,
-  ShoppingBag,
-  Smartphone,
-  User,
-  type LucideIcon,
-} from "lucide-react";
+import type { MouseEvent } from "react";
+import { House, LayoutGrid, Package, ShoppingBag, UserRound, type LucideIcon } from "lucide-react";
 
+import "./bottom-nav.css";
+
+import { useCustomerAccount } from "@/components/customer-account/CustomerAccountProvider";
+import { useCustomerAuth } from "@/components/customer-auth/CustomerAuthProvider";
+import { accountInitials } from "@/lib/accountIdentity";
 import { localizeNavigationItem, type CmsNavigationItem } from "@/lib/cms";
 import { cmsQueryOptions } from "@/lib/cmsQuery";
+import type { CustomerOrderSummary } from "@/lib/customerAccount";
+import { isPastOrder } from "@/lib/customerOrderStatus";
 import { useLanguage } from "@/lib/i18n";
-import { cn } from "@/lib/utils";
 import { useCartStore } from "@/stores/cartStore";
-import { useSupportChat } from "@/components/support/SupportChatContext";
 
 export const MOBILE_NAV_HEIGHT = "calc(4rem + env(safe-area-inset-bottom, 0px))";
 
-type NavItem = {
-  id: "home" | "orders" | "cart";
-  to: "/" | "/my-orders" | "/cart";
-  labelKey: "home" | "myOrders" | "bag";
+type DestinationId = "home" | "shop" | "cart" | "orders" | "account";
+type DestinationPath = "/" | "/shop" | "/cart" | "/my-orders" | "/account";
+
+type Destination = {
+  id: DestinationId;
+  to: DestinationPath;
   icon: LucideIcon;
+  /** Extra paths that belong to this tab, so the shopper always knows where they are. */
   matches: (pathname: string) => boolean;
-  badge?: "cart";
 };
 
 const startsWithRoute = (pathname: string, route: string) =>
   pathname === route || pathname.startsWith(`${route}/`);
 
-const NAV_ITEMS: readonly NavItem[] = [
+/** Fixed order: browse → buy → follow up → you. The cart sits under the thumb. */
+const DESTINATIONS: readonly Destination[] = [
   {
     id: "home",
     to: "/",
-    labelKey: "home",
     icon: House,
     matches: (pathname) => pathname === "/" || pathname.startsWith("/product/"),
   },
   {
+    id: "shop",
+    to: "/shop",
+    icon: LayoutGrid,
+    matches: (pathname) =>
+      ["/shop", "/categories", "/collections", "/brands", "/used-phones", "/search"].some((route) =>
+        startsWithRoute(pathname, route),
+      ) ||
+      pathname.startsWith("/category/") ||
+      pathname.startsWith("/brand/"),
+  },
+  {
     id: "cart",
     to: "/cart",
-    labelKey: "bag",
     icon: ShoppingBag,
     matches: (pathname) => startsWithRoute(pathname, "/cart"),
-    badge: "cart",
   },
   {
     id: "orders",
     to: "/my-orders",
-    labelKey: "myOrders",
-    icon: ClipboardList,
+    icon: Package,
     matches: (pathname) => startsWithRoute(pathname, "/my-orders"),
+  },
+  {
+    id: "account",
+    to: "/account",
+    icon: UserRound,
+    matches: (pathname) => startsWithRoute(pathname, "/account"),
   },
 ] as const;
 
-/** Sentinel href for the support chat slot, which opens a dialog instead of a page. */
-const CHAT_HREF = "#support-chat";
-
-const CMS_ICONS: Record<string, LucideIcon> = {
-  ClipboardList,
-  Grid2X2,
-  Heart,
-  House,
-  LayoutGrid,
-  Menu,
-  MessageCircle,
-  Search,
-  ShoppingBag,
-  Smartphone,
-  User,
+/** CMS hrefs (current and legacy) mapped onto the fixed destinations. */
+const CMS_HREF_TO_DESTINATION: Record<string, DestinationId> = {
+  "/": "home",
+  "/shop": "shop",
+  "/categories": "shop",
+  "/cart": "cart",
+  "/my-orders": "orders",
+  "/account": "account",
 };
 
-function routeActive(pathname: string, href: string | null) {
-  if (!href) return false;
-  if (href === "/") return pathname === "/" || pathname.startsWith("/product/");
-  if (href === "/categories") {
-    return (
-      startsWithRoute(pathname, "/categories") ||
-      pathname.startsWith("/category/") ||
-      startsWithRoute(pathname, "/collections") ||
-      startsWithRoute(pathname, "/shop") ||
-      startsWithRoute(pathname, "/brands") ||
-      pathname.startsWith("/brand/") ||
-      startsWithRoute(pathname, "/used-phones")
-    );
-  }
-  return startsWithRoute(pathname, href);
+const COPY = {
+  en: {
+    nav: "Main navigation",
+    home: "Home",
+    shop: "Shop",
+    cart: "Cart",
+    orders: "Orders",
+    account: "Account",
+    cartItems: (count: number) => (count === 1 ? "1 item" : `${count} items`),
+    orderInProgress: "order in progress",
+  },
+  ar: {
+    nav: "التنقل الرئيسي",
+    home: "الرئيسية",
+    shop: "المتجر",
+    cart: "السلة",
+    orders: "طلباتي",
+    account: "حسابي",
+    cartItems: (count: number) =>
+      count === 1 ? "منتج واحد" : count === 2 ? "منتجان" : `${count} منتجات`,
+    orderInProgress: "طلب قيد التنفيذ",
+  },
+} as const;
+
+function metadataText(metadata: Record<string, unknown>, key: string) {
+  const value = metadata[key];
+  return typeof value === "string" ? value.trim() : "";
 }
 
-function CartBadge({ value }: { value: number }) {
-  if (value <= 0) return null;
-
-  return (
-    <span
-      data-testid="bottom-nav-cart-badge"
-      className="absolute -right-0.5 -top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-primary px-1 text-[8px] font-semibold leading-none text-primary-foreground ring-2 ring-background"
-      aria-hidden="true"
-    >
-      {value > 99 ? "99+" : value}
-    </span>
-  );
-}
-
-function CmsIcon({ item }: { item: CmsNavigationItem }) {
-  if ((item.icon_type === "image" || item.icon_type === "svg") && item.icon_value) {
-    return (
-      <img
-        src={item.icon_value}
-        alt=""
-        aria-hidden="true"
-        className="h-[23px] w-[23px] object-contain"
-      />
-    );
-  }
-
-  const Icon = (item.icon_value && CMS_ICONS[item.icon_value]) || House;
-  return <Icon aria-hidden="true" className="h-[22px] w-[22px]" strokeWidth={1.7} />;
-}
-
-/** Premium mobile-only primary navigation for the Space Call storefront. */
+/** Mobile primary navigation for the Space Call storefront. */
 export function BottomNav() {
-  const { t, language } = useLanguage();
+  const { language } = useLanguage();
+  const ar = language === "ar";
+  const copy = COPY[ar ? "ar" : "en"];
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const { data: cms } = useQuery(cmsQueryOptions());
-  const chat = useSupportChat();
-  const chatOpen = Boolean(chat?.open);
+  const { user } = useCustomerAuth();
+  const { profile } = useCustomerAccount();
   const cartCount = useCartStore((state) =>
     state.items.reduce((total, item) => total + item.quantity, 0),
   );
-  const cmsAreaItems =
-    cms?.navigation
-      .filter((item) => item.area === "bottom" && item.href && item.href !== "/compare")
-      .sort((a, b) => a.sort_order - b.sort_order) ?? [];
-  const hasCmsConfig = cmsAreaItems.length > 0;
-  const localizedCmsItems = cmsAreaItems
-    .filter((item) => item.is_visible)
-    .map((item) => localizeNavigationItem(item, language))
-    .filter((item): item is CmsNavigationItem => Boolean(item));
 
-  // The bottom nav is CMS-driven in production. Keep CMS customization, but
-  // migrate the legacy Categories slot to My orders so stale CMS data cannot
-  // override the newer primary navigation choice.
-  // Search lives in the top bar on every page, so its old bottom slot now
-  // opens the support chat; the chat slot is added if the CMS has no search item.
-  const chatNavItem: CmsNavigationItem = {
-    id: "chat",
-    area: "bottom",
-    label: t("chatNav"),
-    icon_type: "lucide",
-    icon_value: "MessageCircle",
-    href: CHAT_HREF,
-    sort_order: 0,
-    is_visible: true,
-  };
-  const hasMyOrdersCmsItem = localizedCmsItems.some((item) => item.href === "/my-orders");
-  const migratedCmsItems = localizedCmsItems
-    .filter((item) => !(hasMyOrdersCmsItem && item.href === "/categories"))
-    .map((item) =>
-      item.href === "/categories"
-        ? {
-            ...item,
-            id: "orders",
-            href: "/my-orders",
-            label: t("myOrders"),
-            icon_type: "lucide" as const,
-            icon_value: "ClipboardList",
-          }
-        : item.href === "/search"
-          ? chatNavItem
-          : item,
-    );
-  const cmsItems = (
-    migratedCmsItems.some((item) => item.href === CHAT_HREF)
-      ? migratedCmsItems
-      : [...migratedCmsItems, chatNavItem]
-  )
-    .sort((a, b) => {
-      const navOrder: Record<string, number> = {
-        "/": 0,
-        [CHAT_HREF]: 1,
-        "/cart": 2,
-        "/my-orders": 3,
-      };
-      return (navOrder[a.href ?? ""] ?? 99) - (navOrder[b.href ?? ""] ?? 99);
-    })
-    .slice(0, 4);
-
-  const itemClass = (active: boolean) =>
-    cn(
-      "press relative flex h-16 min-w-0 touch-manipulation select-none flex-col items-center justify-center gap-1 px-0.5 text-center text-[10px] font-medium leading-none transition-[color,transform] duration-200 ease-out active:scale-[.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/35",
-      active ? "text-primary" : "text-muted-foreground hover:text-foreground",
-    );
-
-  const actionIconClass =
-    "relative grid h-8 w-10 place-items-center rounded-xl transition-[background-color,color] duration-200 ease-out";
-
-  if (hasCmsConfig && cmsItems.length === 0) return null;
-
-  const renderChatButton = (label: string, icon: ReactNode) => (
-    <button
-      key="chat"
-      type="button"
-      data-nav-id="chat"
-      data-active={chatOpen ? "true" : "false"}
-      className={itemClass(chatOpen)}
-      aria-label={label}
-      aria-haspopup="dialog"
-      aria-expanded={chatOpen}
-      aria-controls="store-support-chat"
-      disabled={!chat?.ready}
-      onClick={() => chat?.setOpen(true)}
-    >
-      <span
-        className={cn(
-          actionIconClass,
-          chatOpen ? "bg-primary/10 text-primary dark:bg-primary/15" : "text-current",
-        )}
-      >
-        {icon}
-      </span>
-      <span className="max-w-full truncate whitespace-nowrap px-0.5">{label}</span>
-    </button>
+  // Read-only view of order history already loaded by /my-orders or the account.
+  // `skipToken` means the nav never fetches on its own, so it adds no request to any page.
+  const { data: cachedOrders } = useQuery<CustomerOrderSummary[]>({
+    queryKey: ["my-orders"],
+    queryFn: skipToken,
+  });
+  const hasOrderInProgress = Boolean(
+    user && cachedOrders?.some((order) => !isPastOrder(order.status)),
   );
 
-  const handlePrimaryNavClick = (
-    href: string | null,
-    event: MouseEvent<HTMLAnchorElement>,
-  ) => {
-    if (href === "/" && pathname === "/") {
+  // The CMS can rename tabs or switch the bar off; destinations and order stay fixed
+  // so stale CMS rows can never drop Cart or Orders from the shopper's reach.
+  const cmsBottomItems =
+    cms?.navigation.filter((item) => item.area === "bottom" && item.href) ?? [];
+  const cmsLabels = new Map<DestinationId, string>();
+  for (const item of cmsBottomItems) {
+    if (!item.is_visible) continue;
+    const destination = CMS_HREF_TO_DESTINATION[item.href ?? ""];
+    const localized = localizeNavigationItem(item, language) as CmsNavigationItem | null;
+    // Legacy rows ("/categories" labelled Categories) keep the new tab names.
+    if (destination && localized?.label && item.href !== "/categories") {
+      cmsLabels.set(destination, localized.label);
+    }
+  }
+  if (cmsBottomItems.length > 0 && cmsBottomItems.every((item) => !item.is_visible)) return null;
+
+  const metadata = (user?.user_metadata ?? {}) as Record<string, unknown>;
+  const avatarUrl = metadataText(metadata, "avatar_url") || metadataText(metadata, "picture");
+  const initials = user
+    ? accountInitials(
+        profile?.fullName?.trim() ||
+          metadataText(metadata, "full_name") ||
+          metadataText(metadata, "name") ||
+          user.email ||
+          "",
+      )
+    : "";
+
+  const handleClick = (to: DestinationPath, event: MouseEvent<HTMLAnchorElement>) => {
+    if (to === "/" && pathname === "/") {
       event.preventDefault();
       window.scrollTo({ top: 0, left: 0, behavior: "auto" });
     }
   };
 
   return (
-    <nav
-      data-testid="bottom-nav"
-      aria-label="Primary mobile navigation"
-      className="fixed inset-x-0 bottom-0 z-50 lg:hidden"
-    >
-      <div className="border-t border-border/60 bg-background/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-6px_18px_-16px_rgba(15,23,42,.55)] supports-[backdrop-filter]:bg-background/90 supports-[backdrop-filter]:backdrop-blur-md">
-        {hasCmsConfig ? (
-          <div
-            className="mx-auto grid h-16 max-w-[560px] px-1 sm:px-3"
-            style={{ gridTemplateColumns: `repeat(${cmsItems.length}, minmax(0, 1fr))` }}
-          >
-            {cmsItems.map((item) => {
-              if (item.href === CHAT_HREF) return renderChatButton(item.label, <CmsIcon item={item} />);
-              const active = routeActive(pathname, item.href);
-              const label = item.label;
-              const isCart = item.href === "/cart";
-              return (
-                <Link
-                  key={item.id}
-                  to={(item.href ?? "/") as never}
-                  preload="intent"
-                  data-nav-id={item.id}
-                  data-active={active ? "true" : "false"}
-                  className={itemClass(active)}
-                  aria-label={label}
-                  aria-current={active ? "page" : undefined}
-                  resetScroll={item.href === "/"}
-                  onClick={(event) => handlePrimaryNavClick(item.href, event)}
-                >
-                  <span
-                    className={cn(
-                      actionIconClass,
-                      active ? "bg-primary/10 text-primary dark:bg-primary/15" : "text-current",
-                    )}
-                  >
-                    <CmsIcon item={item} />
-                    {isCart ? <CartBadge value={cartCount} /> : null}
-                  </span>
-                  <span className="max-w-full truncate whitespace-nowrap px-0.5">{label}</span>
-                </Link>
-              );
-            })}
-          </div>
-        ) : (
-          <div className="mx-auto grid h-16 max-w-[560px] grid-cols-4 px-1 sm:px-3">
-            {NAV_ITEMS.map((item, index) => {
-              const active = item.matches(pathname);
-              const label = t(item.labelKey);
-              const Icon = item.icon;
+    <nav data-testid="bottom-nav" aria-label={copy.nav} className="bottom-nav lg:hidden">
+      <div className="bottom-nav__bar">
+        {DESTINATIONS.map((destination) => {
+          const active = destination.matches(pathname);
+          const label = cmsLabels.get(destination.id) ?? copy[destination.id];
+          const Icon = destination.icon;
+          const accessibleLabel =
+            destination.id === "cart" && cartCount > 0
+              ? `${label}, ${copy.cartItems(cartCount)}`
+              : destination.id === "orders" && hasOrderInProgress
+                ? `${label}, ${copy.orderInProgress}`
+                : label;
+          const showAvatar = destination.id === "account" && user && (avatarUrl || initials);
 
-              return (
-                <Fragment key={item.id}>
-                  {index === 1
-                    ? renderChatButton(
-                        t("chatNav"),
-                        <MessageCircle
-                          aria-hidden="true"
-                          className="h-[22px] w-[22px]"
-                          strokeWidth={1.7}
-                        />,
-                      )
-                    : null}
-                <Link
-                  to={item.to}
-                  data-nav-id={item.id}
-                  data-active={active ? "true" : "false"}
-                  className={itemClass(active)}
-                  aria-label={label}
-                  aria-current={active ? "page" : undefined}
-                  resetScroll={item.to === "/"}
-                  onClick={(event) => handlePrimaryNavClick(item.to, event)}
-                >
-                  <span
-                    className={cn(
-                      actionIconClass,
-                      active ? "bg-primary/10 text-primary dark:bg-primary/15" : "text-current",
+          return (
+            <Link
+              key={destination.id}
+              to={destination.to}
+              preload="intent"
+              data-nav-id={destination.id}
+              data-active={active ? "true" : "false"}
+              aria-current={active ? "page" : undefined}
+              aria-label={accessibleLabel}
+              resetScroll={destination.to === "/"}
+              onClick={(event) => handleClick(destination.to, event)}
+              className="bottom-nav__item"
+            >
+              <span className="bottom-nav__icon" aria-hidden="true">
+                {showAvatar ? (
+                  <span className="bottom-nav__avatar">
+                    {avatarUrl ? (
+                      <img src={avatarUrl} alt="" referrerPolicy="no-referrer" />
+                    ) : (
+                      initials
                     )}
-                  >
-                    <Icon aria-hidden="true" className="h-[22px] w-[22px]" strokeWidth={1.7} />
-                    {item.badge === "cart" ? <CartBadge value={cartCount} /> : null}
                   </span>
-                  <span className="max-w-full truncate whitespace-nowrap px-0.5">{label}</span>
-                </Link>
-                </Fragment>
-              );
-            })}
-          </div>
-        )}
+                ) : (
+                  <Icon
+                    className="bottom-nav__glyph"
+                    strokeWidth={active ? 2 : 1.75}
+                    fill={active ? "currentColor" : "none"}
+                    fillOpacity={active ? 0.14 : 0}
+                  />
+                )}
+                {destination.id === "cart" && cartCount > 0 ? (
+                  <span className="bottom-nav__count" data-testid="bottom-nav-cart-badge">
+                    {cartCount > 99 ? "99+" : cartCount}
+                  </span>
+                ) : null}
+                {destination.id === "orders" && hasOrderInProgress ? (
+                  <span className="bottom-nav__dot" data-testid="bottom-nav-order-dot" />
+                ) : null}
+              </span>
+              <span className="bottom-nav__label">{label}</span>
+            </Link>
+          );
+        })}
       </div>
     </nav>
   );

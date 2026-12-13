@@ -52,7 +52,7 @@ test("storefront internal navigation stays client-side", async () => {
     read("src/routes/index.tsx"),
   ]);
 
-  assert.match(bottom, /to=\{\(item\.href \?\? "\/"\) as never\}[\s\S]*?preload="intent"/);
+  assert.match(bottom, /to=\{destination\.to\}[\s\S]*?preload="intent"/);
   assert.match(cmsControls, /function isInternalStoreHref/);
   assert.match(cmsControls, /const safeHref = safeStoreHref\(item\.href\)/);
   assert.match(cmsControls, /<Link key=\{item\.id\} to=\{safeHref as never\} preload="intent"/);
