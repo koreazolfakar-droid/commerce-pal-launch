@@ -1,0 +1,3 @@
+# False positive: a fixed idempotency key in a unit test, not a credential.
+# Pinned to the one commit that added it; the value was replaced afterwards.
+f83da6d5ade27bc9bf263f8e0eadec736edd11bb:e2e/pos-cart.test.mjs:generic-api-key:170

@@ -167,7 +167,7 @@ test("line refunds match the server's proportional rule", () => {
 test("sale payload carries exactly what the server validates", () => {
   const lines = [{ ...item(), quantity: 2, discount: 1.004, serials: [] }];
   const payload = cart.salePayload({
-    idempotencyKey: "pos-1234567890abcdef",
+    idempotencyKey: "pos-sale-key",
     shiftId: "shift",
     lines,
     cartDiscount: 0,
