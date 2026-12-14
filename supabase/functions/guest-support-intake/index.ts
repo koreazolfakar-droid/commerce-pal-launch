@@ -54,6 +54,10 @@ Deno.serve(async req=>{
  const sessionToken=b64url(tokenBytes);
  const expiresAt=new Date(Date.now()+24*60*60*1000).toISOString();
  const {error}=await db.rpc("create_guest_support_case",{p_support_id:supportId,p_token_hash:await sha256(sessionToken),p_expires_at:expiresAt,p_contact:{name,phone,email}});
- if(error){console.error("guest support case creation failed",error.message);return reply(req,503,{error:"temporarily_unavailable"});}
+ if(error){
+  // Database errors can contain rejected values or schema details; never log their message.
+  console.error("guest support case creation failed",error.code??"unknown");
+  return reply(req,503,{error:"temporarily_unavailable"});
+ }
  return reply(req,201,{supportId,sessionToken,expiresAt,status:"pending",message:"Your request is awaiting support approval."});
 });
