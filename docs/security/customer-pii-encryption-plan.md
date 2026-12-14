@@ -1,8 +1,15 @@
 # Customer PII encryption: architecture and migration plan
 
-Status: **implemented on branch `ccr-2a35d946-hu4oiz`**. The sections below the
-"As built" notes are the original plan; where they differ, the notes win.
-Production rollout status is recorded in the pull request, not here.
+Status: **taken off `main` on 2026-12-14, not live.** The encryption work
+(commits ed010f0 to bfe3639) reached `main` before its keys, migration,
+`customer-pii` function and backfill existed in production, so the live site
+called a function that returned 404. `main` now matches production again.
+The complete work is kept on branch `security/customer-pii-encryption`. To
+roll it out, follow the runbook below and re-land it with `git revert` of the
+revert commit, merging the frontend last (step 6).
+
+The sections below the "As built" notes are the original plan; where they
+differ, the notes win.
 
 ## As built: differences from the plan
 
