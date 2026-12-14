@@ -130,7 +130,7 @@ export default function SettingsPage() {
       setRole(nextRole);
       setPendingLogo(null);
       setLoaded(true);
-      if (manual) toast.success("Settings refreshed from Supabase.");
+      if (manual) toast.success("Settings refreshed.");
     } catch (cause) {
       if (request !== requestVersion.current || !mounted.current) return;
       setLoadError(cause instanceof Error ? cause.message : "Unable to load settings.");
@@ -173,7 +173,7 @@ export default function SettingsPage() {
       if (!mounted.current) return;
       setSettings(next);
       setSaved(next);
-      toast.success("Store settings saved to Supabase.");
+      toast.success("Store settings saved.");
     } catch (cause) {
       if (mounted.current) toast.error(cause instanceof Error ? cause.message : "Saving settings failed.");
     } finally {
@@ -256,7 +256,7 @@ export default function SettingsPage() {
       <PageHeader
         eyebrow="System / Live configuration"
         title="Settings"
-        description="Edit the public Space Call identity and contact details stored in Supabase."
+        description="Store name, logo, contact details and delivery settings."
       >
         <button
           onClick={() => void load(true)}
@@ -297,7 +297,7 @@ export default function SettingsPage() {
         <div className="flex items-center gap-2 text-[11px] font-semibold text-[#5962b8]">
           <Store className="size-4" />
           {t(
-            "Changes are served to the storefront through public-cms. Reload the storefront to see saved values.",
+            "Saved changes appear on the storefront after it reloads.",
           )}
         </div>
         <span
@@ -333,7 +333,7 @@ export default function SettingsPage() {
               <Panel
                 title={t("Brand identity")}
                 subtitle={t(
-                  "Store name and logo are live in the storefront header/footer. Taglines are stored in CMS for supported content surfaces.",
+                  "Your store name and logo appear in the storefront header and footer.",
                 )}
               >
                 <div className="grid gap-5 p-5 lg:grid-cols-[220px_minmax(0,1fr)]">
@@ -479,7 +479,7 @@ export default function SettingsPage() {
             <Panel
               title={t("Contact & WhatsApp")}
               subtitle={t(
-                "WhatsApp is live across storefront contact and checkout surfaces. The other contact fields are stored in CMS for supported contact surfaces.",
+                "WhatsApp appears on the contact page and at checkout.",
               )}
             >
               <div className="grid gap-4 p-5 sm:grid-cols-2">
@@ -537,7 +537,7 @@ export default function SettingsPage() {
             <Panel
               title={t("Delivery pricing")}
               subtitle={t(
-                "This fee is shared by the storefront cart and the secure server-side order flow. Enter 0 for Free Delivery.",
+                "Charged on every order at checkout. Enter 0 for free delivery.",
               )}
             >
               <div className="grid gap-4 p-5 sm:grid-cols-2">
@@ -559,7 +559,7 @@ export default function SettingsPage() {
                   <div className="mt-1">
                     {role === "admin"
                       ? t(
-                          "The default is USD 2.00 per order. Changes here are reflected in the storefront cart and are enforced server-side for new orders. Staff can still override delivery on an unpaid order.",
+                          "The default is USD 2.00 per order. It applies to new orders; staff can still change delivery on an unpaid order.",
                         )
                       : t(
                           "Only an admin with MFA or passkey step-up can change the global delivery fee. You can view the current fee, but editing is locked for your role.",
@@ -574,7 +574,7 @@ export default function SettingsPage() {
             <Panel
               title={t("Social media")}
               subtitle={t(
-                "Saved social links are consumed by the storefront footer; deployment fallbacks remain available when a CMS value is empty.",
+                "Social links appear in the storefront footer.",
               )}
             >
               <div className="grid gap-4 p-5 sm:grid-cols-2">

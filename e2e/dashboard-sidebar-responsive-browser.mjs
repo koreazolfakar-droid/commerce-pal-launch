@@ -6,7 +6,7 @@ const { browser, context } = await createDashboardBrowser();
 const page = await context.newPage();
 
 try {
-  for (const width of [768, 980, 1280, 1440]) {
+  for (const width of [1024, 1280, 1440, 1920]) {
     await page.setViewportSize({ width, height: 740 });
     await page.goto(origin + "/dashboard");
     const sidebar = page.locator("#dashboard-sidebar-navigation.sidebar-polished");
@@ -22,7 +22,7 @@ try {
         columns: getComputedStyle(shell).gridTemplateColumns,
       };
     });
-    const limit = width >= 1440 ? 253 : 245;
+    const limit = 245;
     assert.ok(metrics.width >= 200 && metrics.width <= limit,
       "sidebar too wide at " + width + "px: " + metrics.width);
     assert.ok(metrics.contentWidth > width * 0.62,
@@ -33,10 +33,10 @@ try {
     await active.first().waitFor();
     assert.ok(await active.count() >= 1, "current route not visible at " + width);
 
-    if (width === 980) {
+    if (width === 1280) {
       await sidebar.getByRole("button", { name: "Collapse navigation" }).click();
       assert.equal(await page.locator(".dashboard-theme-scope").getAttribute("data-sidebar-collapsed"), "true");
-      assert.ok(Math.abs((await sidebar.boundingBox()).width - 72) <= 2, "compact rail width");
+      assert.ok(Math.abs((await sidebar.boundingBox()).width - 64) <= 2, "compact rail width");
       await page.reload();
       await sidebar.waitFor({ state: "visible" });
       assert.equal(await page.locator(".dashboard-theme-scope").getAttribute("data-sidebar-collapsed"), "true",
@@ -83,7 +83,9 @@ try {
     assert.equal(scrolled.horizontalOverflow, false, "horizontal overflow after scrolling at " + width);
   }
 
-  for (const width of [320, 390]) {
+  // Phones, tablets and phones in "desktop site" mode (~980px) all use the
+  // bottom bar plus a drawer opened from "More".
+  for (const width of [320, 390, 820, 980]) {
     await page.setViewportSize({ width, height: 740 });
     await page.goto(origin + "/dashboard");
     const sidebar = page.locator("#dashboard-sidebar-navigation.sidebar-polished");
@@ -95,7 +97,7 @@ try {
       right: el.getBoundingClientRect().right,
       scrollOverflow: el.scrollWidth > el.clientWidth + 1,
     }));
-    assert.ok(metrics.width <= Math.min(width * 0.88 + 2, 314), "drawer too wide at " + width);
+    assert.ok(metrics.width <= Math.min(width * 0.88 + 2, 322), "drawer too wide at " + width);
     assert.ok(metrics.left >= -1 && metrics.right <= width + 1);
     assert.equal(metrics.scrollOverflow, false, "mobile sidebar overflows at " + width);
     const groups = sidebar.locator(".dashboard-sidebar-section");
@@ -114,7 +116,7 @@ try {
     assert.equal(await sidebar.getAttribute("role"), null, "drawer should close");
   }
   console.log(JSON.stringify({ passed: [
-    "compact desktop sidebar", "mobile drawer 320 and 390",
+    "compact desktop sidebar", "drawer navigation at 320, 390, 820 and 980",
     "navigation groups", "products route", "active route", "persistent compact desktop rail", "full-height sticky navigation during long-page scrolling",
   ] }));
 } finally {

@@ -1,264 +1,263 @@
 /*
- * Space Call dashboard sidebar refresh
- * Scoped visual styles only: navigation targets, roles, permissions, and
- * accordion behavior remain in Dashboard App.
+ * Space Call dashboard navigation.
+ * A quiet, neutral sidebar: white surface, hairline divider, grey selection.
+ * Every colour comes from the semantic tokens, so dark mode follows by itself.
+ * Navigation targets, roles, permissions and accordion behaviour stay in the
+ * React component; this file is visual only.
+ *
+ * >= 1024px  the sidebar is part of the layout (full or 64px icon rail).
+ * <  1024px  phones, tablets and desktop-site mode: a drawer opened from the
+ *            bottom bar, so the work area keeps the whole screen.
  */
 .dashboard-theme-scope .dashboard-sidebar.sidebar-polished {
-  --sc-side-text: #d6dfef;
-  --sc-side-dim: #a0b0c8;
-  --sc-side-subtle: #8194b0;
-  --sc-side-line: rgba(177, 198, 228, 0.12);
-  --sc-side-hover: rgba(151, 177, 219, 0.11);
-  --sc-side-active: #eaf3ff;
-  --sc-side-focus: #a2c4ff;
+  --sc-side-bg: var(--color-card);
+  --sc-side-text: color-mix(in oklab, var(--color-foreground) 86%, var(--color-card));
+  --sc-side-subtle: var(--color-muted-foreground);
+  --sc-side-line: var(--color-border);
+  --sc-side-hover: color-mix(in oklab, var(--color-foreground) 5%, var(--color-card));
+  --sc-side-active: color-mix(in oklab, var(--color-foreground) 8.5%, var(--color-card));
+  --sc-side-focus: var(--color-ring);
   color: var(--sc-side-text);
-  background: linear-gradient(165deg, #192c48 0%, #13233d 42%, #101b2d 100%);
+  background: var(--sc-side-bg);
   border-inline-end: 1px solid var(--sc-side-line);
-  box-shadow: 2px 0 20px rgba(10, 20, 39, 0.08);
+  box-shadow: none;
   font-size: 13px;
   letter-spacing: 0;
 }
 
+/* Brand */
 .dashboard-theme-scope .sidebar-polished .dashboard-sidebar-brand {
-  min-height: 76px;
-  padding-inline: 16px;
+  min-height: 56px;
+  padding-inline: 14px 10px;
   border-block-end: 1px solid var(--sc-side-line);
-  background: rgba(7, 15, 29, 0.11);
+  background: transparent;
   gap: 8px;
 }
-.dashboard-theme-scope .sidebar-polished .dashboard-brand {
-  gap: 10px;
-}
 .dashboard-theme-scope .sidebar-polished .dashboard-brand-mark {
-  inline-size: 38px;
-  block-size: 38px;
-  flex: 0 0 38px;
-  border: 1px solid rgba(178, 207, 255, 0.27);
-  border-radius: 11px;
-  background: linear-gradient(145deg, #3465b5, #244787);
-  box-shadow: 0 2px 8px rgba(4, 13, 35, 0.17), inset 0 1px 0 rgba(255,255,255,.16);
-  color: #fff;
+  inline-size: 28px;
+  block-size: 28px;
+  flex: 0 0 28px;
+  border-radius: 7px;
+  background: var(--color-foreground);
+  color: var(--color-background);
+  box-shadow: none;
 }
 .dashboard-theme-scope .sidebar-polished .dashboard-brand-mark span {
-  font-size: 12px;
-  font-weight: 800;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
 }
 .dashboard-theme-scope .sidebar-polished .dashboard-brand-name {
-  color: #f8fbff;
-  font-size: 16px;
-  font-weight: 720;
-  letter-spacing: -0.035em;
-  line-height: 1.25;
+  color: var(--color-foreground);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.3;
 }
-.dashboard-theme-scope .sidebar-polished .dashboard-brand-dot {
-  color: #96c6ff;
+.dashboard-theme-scope .sidebar-polished :is(.dashboard-sidebar-collapse, .dashboard-sidebar-close) {
+  inline-size: 32px;
+  block-size: 32px;
+  border-radius: 6px;
+  color: var(--sc-side-subtle);
 }
-.dashboard-theme-scope .sidebar-polished .dashboard-brand-caption {
-  color: #a5b7d1;
-  font-size: 9px;
-  font-weight: 650;
-  line-height: 1.5;
-  letter-spacing: 0.13em;
-  margin-block-start: 3px;
+.dashboard-theme-scope .sidebar-polished :is(.dashboard-sidebar-collapse, .dashboard-sidebar-close):hover {
+  background: var(--sc-side-hover);
+  color: var(--color-foreground);
+}
+.dashboard-theme-scope .sidebar-polished :is(.dashboard-sidebar-collapse, .dashboard-sidebar-close) svg {
+  inline-size: 18px;
+  block-size: 18px;
 }
 
+/* Groups */
 .dashboard-theme-scope .sidebar-polished .dashboard-sidebar-scroll {
-  padding: 12px 9px;
+  padding: 10px 8px;
   scrollbar-width: thin;
-  scrollbar-color: rgba(171,192,221,.28) transparent;
-  scroll-padding-block: 12px;
+  scrollbar-color: color-mix(in oklab, var(--color-foreground) 18%, transparent) transparent;
+  scroll-padding-block: 10px;
   overscroll-behavior: contain;
 }
 .dashboard-theme-scope .sidebar-polished .dashboard-sidebar-group {
-  margin: 0 0 9px;
+  margin: 0 0 6px;
   padding: 0;
 }
 .dashboard-theme-scope .sidebar-polished .dashboard-sidebar-group + .dashboard-sidebar-group {
-  margin-block-start: 3px;
-  padding-block-start: 11px;
-  border-block-start: 1px solid var(--sc-side-line);
+  margin-block-start: 0;
+  padding-block-start: 6px;
+  border-block-start: 0;
 }
 .dashboard-theme-scope .sidebar-polished .dashboard-sidebar-section {
   width: 100%;
-  min-height: 34px;
-  margin-block-end: 3px;
-  padding: 6px 9px;
-  border: 1px solid transparent;
-  border-radius: 8px;
-  color: #a5b6ce;
+  min-height: 30px;
+  margin-block-end: 1px;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 6px;
+  color: var(--sc-side-subtle);
   background: transparent;
-  font-size: 11.5px;
+  font-size: 12px;
   line-height: 1.35;
-  letter-spacing: 0.045em;
-  font-weight: 700;
+  letter-spacing: 0;
+  font-weight: 500;
   text-transform: none;
-  transition: background-color 140ms ease, color 140ms ease;
+  transition: color 120ms ease, background-color 120ms ease;
 }
 .dashboard-theme-scope .sidebar-polished .dashboard-sidebar-section:hover,
 .dashboard-theme-scope .sidebar-polished .dashboard-sidebar-section:focus-visible {
-  background: var(--sc-side-hover);
-  color: #f3f7ff;
+  background: transparent;
+  color: var(--color-foreground);
 }
 .dashboard-theme-scope .sidebar-polished .dashboard-sidebar-group[data-active-section="true"] > .dashboard-sidebar-section {
-  color: #dceaff;
+  color: var(--sc-side-subtle);
 }
 .dashboard-theme-scope .sidebar-polished .dashboard-sidebar-section[aria-expanded="false"] {
   color: var(--sc-side-subtle);
 }
 .dashboard-theme-scope .sidebar-polished .dashboard-sidebar-section svg {
-  inline-size: 15px;
-  block-size: 15px;
-  opacity: 0.8;
+  inline-size: 14px;
+  block-size: 14px;
+  opacity: 0;
   flex-shrink: 0;
+  transition: opacity 120ms ease;
+}
+.dashboard-theme-scope .sidebar-polished .dashboard-sidebar-section:is(:hover, :focus-visible, [aria-expanded="false"]) svg {
+  opacity: 0.8;
 }
 
+/* Items */
 .dashboard-theme-scope .sidebar-polished .dashboard-sidebar-items {
   display: grid;
-  gap: 2px;
+  gap: 1px;
 }
 .dashboard-theme-scope .sidebar-polished .dashboard-sidebar-action {
   display: flex;
   gap: 10px;
-  min-height: 42px;
+  min-height: 34px;
   width: 100%;
   padding: 6px 10px;
-  border: 1px solid transparent;
-  border-radius: 10px;
+  border: 0;
+  border-radius: 6px;
   color: var(--sc-side-text);
   background: transparent;
   font-size: 13.5px;
-  line-height: 1.4;
-  font-weight: 540;
-  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+  line-height: 1.35;
+  font-weight: 500;
+  transition: background-color 120ms ease, color 120ms ease;
 }
 .dashboard-theme-scope .sidebar-polished .dashboard-sidebar-action .dashboard-sidebar-item-icon {
-  inline-size: 18px;
-  block-size: 18px;
-  flex: 0 0 18px;
-  stroke-width: 1.8;
-  color: #91a9c9;
-  opacity: 0.95;
-  transition: color 140ms ease, opacity 140ms ease;
+  inline-size: 17px;
+  block-size: 17px;
+  flex: 0 0 17px;
+  stroke-width: 1.75;
+  color: var(--sc-side-subtle);
+  opacity: 1;
+  transition: color 120ms ease;
 }
 .dashboard-theme-scope .sidebar-polished .dashboard-sidebar-action:not([aria-current]):is(:hover, :focus-visible) {
   background: var(--sc-side-hover);
-  border-color: rgba(186,209,240,.08);
-  color: #fff;
+  border-color: transparent;
+  color: var(--color-foreground);
 }
 .dashboard-theme-scope .sidebar-polished .dashboard-sidebar-action:not([aria-current]):is(:hover, :focus-visible) .dashboard-sidebar-item-icon {
-  color: #c2d7f5;
+  color: var(--color-foreground);
   transform: none;
-  opacity: 1;
 }
 .dashboard-theme-scope .sidebar-polished .dashboard-sidebar-action[aria-current="page"] {
-  background: linear-gradient(100deg, rgba(82,133,212,.29), rgba(82,133,212,.12));
-  border: 1px solid rgba(141,180,241,.25);
-  box-shadow: inset 3px 0 0 #a1c5ff;
-  color: var(--sc-side-active);
-  font-weight: 680;
+  background: var(--sc-side-active);
+  border: 0;
+  box-shadow: none;
+  color: var(--color-foreground);
+  font-weight: 600;
 }
 [dir="rtl"] .dashboard-theme-scope .sidebar-polished .dashboard-sidebar-action[aria-current="page"] {
-  box-shadow: inset -3px 0 0 #a1c5ff;
+  box-shadow: none;
 }
 .dashboard-theme-scope .sidebar-polished .dashboard-sidebar-action[aria-current="page"]::before {
   display: none;
 }
 .dashboard-theme-scope .sidebar-polished .dashboard-sidebar-action[aria-current="page"] .dashboard-sidebar-item-icon {
-  color: #b4d2ff;
-  opacity: 1;
+  color: var(--color-foreground);
 }
 .dashboard-theme-scope .sidebar-polished .dashboard-sidebar-status {
-  color: #d7b9a3;
-  background: rgba(163,113,68,.12);
-  border-color: rgba(217,165,121,.24);
-  border-radius: 6px;
-  font-size: 10px;
-  line-height: 1.35;
+  color: var(--sc-side-subtle);
+  background: var(--sc-side-hover);
+  border: 0;
+  border-radius: 4px;
+  font-size: 10.5px;
+  font-weight: 500;
+  line-height: 1.4;
 }
 
+/* Footer */
 .dashboard-theme-scope .sidebar-polished .dashboard-sidebar-footer {
-  padding: 11px 10px max(11px, env(safe-area-inset-bottom));
+  padding: 8px 8px max(8px, env(safe-area-inset-bottom));
   border-block-start: 1px solid var(--sc-side-line);
-  background: rgba(8,15,29,.29);
+  background: transparent;
 }
 .dashboard-theme-scope .sidebar-polished .dashboard-sidebar-shortcuts {
   display: grid;
-  gap: 6px;
+  gap: 2px;
   margin-block-end: 0;
 }
 .dashboard-theme-scope .sidebar-polished .dashboard-sidebar-new-product {
-  min-height: 44px;
-  padding-inline: 12px;
-  border: 1px solid rgba(191,218,255,.22);
-  border-radius: 10px;
-  background: linear-gradient(120deg, #3565ad, #2b5599);
-  box-shadow: 0 3px 9px rgba(7,18,40,.16);
-  color: #fff;
-  font-size: 12.5px;
-  font-weight: 670;
+  min-height: 34px;
+  padding-inline: 10px;
+  border: 1px solid var(--sc-side-line);
+  border-radius: 6px;
+  background: var(--sc-side-bg);
+  box-shadow: 0 1px 0 color-mix(in oklab, var(--color-foreground) 5%, transparent);
+  color: var(--color-foreground);
+  font-size: 13px;
+  font-weight: 550;
 }
 .dashboard-theme-scope .sidebar-polished .dashboard-sidebar-new-product:hover {
-  filter: brightness(1.1);
+  background: var(--sc-side-hover);
+  filter: none;
 }
-.dashboard-theme-scope .sidebar-polished .dashboard-sidebar-new-product:active {
-  transform: translateY(1px);
+.dashboard-theme-scope .sidebar-polished .dashboard-sidebar-new-product svg {
+  color: var(--sc-side-subtle);
+}
+.dashboard-theme-scope .sidebar-polished .dashboard-sidebar-new-product > span[aria-hidden="true"] {
+  color: var(--sc-side-subtle);
+  font-weight: 500;
 }
 .dashboard-theme-scope .sidebar-polished .dashboard-sidebar-store {
-  min-height: 42px;
-  border: 1px solid transparent;
-  border-radius: 9px;
-  padding-inline: 12px;
-  color: #b2c1d6;
-  font-size: 12px;
+  min-height: 34px;
+  border: 0;
+  border-radius: 6px;
+  padding-inline: 10px;
+  color: var(--sc-side-subtle);
+  font-size: 13px;
   background: transparent;
 }
 .dashboard-theme-scope .sidebar-polished .dashboard-sidebar-store:is(:hover, :focus-visible) {
   background: var(--sc-side-hover);
-  border-color: rgba(186,209,240,.1);
-  color: white;
+  color: var(--color-foreground);
 }
 .dashboard-theme-scope .sidebar-polished :is(
   .dashboard-sidebar-section,
   .dashboard-sidebar-action,
   .dashboard-sidebar-new-product,
   .dashboard-sidebar-store,
+  .dashboard-sidebar-collapse,
   .dashboard-sidebar-close
 ):focus-visible {
   outline: 2px solid var(--sc-side-focus);
-  outline-offset: 2px;
+  outline-offset: -2px;
 }
 
-/* Reclaim content room when browsers request desktop rendering on a phone. */
-@media (min-width: 768px) {
+/* Desktop: sidebar is part of the layout. */
+@media (min-width: 1024px) {
   .dashboard-theme-scope {
-    --dashboard-integrated-sidebar-width: clamp(208px, 19vw, 244px);
+    --dashboard-integrated-sidebar-width: clamp(220px, 17vw, 240px);
   }
   .dashboard-theme-scope .dashboard-sidebar.sidebar-polished {
     box-shadow: none;
   }
 }
-@media (min-width: 1440px) {
-  .dashboard-theme-scope {
-    --dashboard-integrated-sidebar-width: 252px;
-  }
-}
-@media (max-width: 767px) {
-  .dashboard-theme-scope .dashboard-sidebar.sidebar-polished {
-    width: min(88vw, 312px);
-    box-shadow: 14px 0 38px rgba(6, 15, 29, .35);
-  }
-  .dashboard-theme-scope .sidebar-polished .dashboard-sidebar-scroll {
-    padding: 10px 10px;
-  }
-  .dashboard-theme-scope .sidebar-polished .dashboard-sidebar-action {
-    min-height: 44px;
-    font-size: 13px;
-  }
-}
 @media (max-height: 600px) {
-  .dashboard-theme-scope .sidebar-polished .dashboard-sidebar-brand { min-height: 64px; }
+  .dashboard-theme-scope .sidebar-polished .dashboard-sidebar-brand { min-height: 48px; }
   .dashboard-theme-scope .sidebar-polished .dashboard-sidebar-scroll { padding-block: 6px; }
-  .dashboard-theme-scope .sidebar-polished .dashboard-sidebar-group + .dashboard-sidebar-group { padding-block-start: 7px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .dashboard-theme-scope .sidebar-polished :is(
@@ -272,17 +271,17 @@
   }
 }
 
-/* Optional desktop icon rail. The authenticated shell reserves the same width
-   in its grid; all role-filtered links stay present and keyboard accessible. */
-@media (min-width: 768px) {
+/* Optional desktop icon rail. The shell reserves the same width in its grid;
+   all role-filtered links stay present and keyboard accessible. */
+@media (min-width: 1024px) {
   .dashboard-theme-scope[data-sidebar-collapsed="true"] {
-    --dashboard-integrated-sidebar-width: 72px;
+    --dashboard-integrated-sidebar-width: 64px;
   }
   .dashboard-theme-scope[data-sidebar-collapsed="true"] .sidebar-polished .dashboard-sidebar-brand {
-    min-height: 112px;
+    min-height: 96px;
     flex-direction: column;
     justify-content: center;
-    gap: 4px;
+    gap: 6px;
     padding-inline: 6px;
   }
   .dashboard-theme-scope[data-sidebar-collapsed="true"] .sidebar-polished .dashboard-sidebar-brand-copy,
@@ -291,92 +290,87 @@
     display: none;
   }
   .dashboard-theme-scope[data-sidebar-collapsed="true"] .sidebar-polished .dashboard-sidebar-scroll {
-    padding-inline: 7px;
+    padding-inline: 8px;
   }
   .dashboard-theme-scope[data-sidebar-collapsed="true"] .sidebar-polished .dashboard-sidebar-action {
     justify-content: center;
+    min-height: 40px;
     padding-inline: 0;
     gap: 0;
   }
-  .dashboard-theme-scope[data-sidebar-collapsed="true"] .sidebar-polished .dashboard-sidebar-shortcuts {
-    gap: 5px;
+  .dashboard-theme-scope[data-sidebar-collapsed="true"] .sidebar-polished .dashboard-sidebar-group + .dashboard-sidebar-group {
+    margin-block-start: 6px;
+    padding-block-start: 6px;
+    border-block-start: 1px solid var(--sc-side-line);
   }
   .dashboard-theme-scope[data-sidebar-collapsed="true"] .sidebar-polished .dashboard-sidebar-footer {
-    padding-inline: 7px;
+    padding-inline: 8px;
   }
   .dashboard-theme-scope[data-sidebar-collapsed="true"] .sidebar-polished :is(.dashboard-sidebar-new-product, .dashboard-sidebar-store) {
     justify-content: center;
     padding-inline: 0;
     gap: 0;
   }
-  .dashboard-theme-scope[data-sidebar-collapsed="true"] .sidebar-polished .dashboard-sidebar-group + .dashboard-sidebar-group {
-    padding-block-start: 8px;
-  }
-}
-@media (max-width: 767px) {
-  .dashboard-theme-scope .sidebar-polished .dashboard-sidebar-collapse { display: none; }
 }
 
-@media (max-width: 767px) {
+/* Phones, tablets and desktop-site mode: the drawer. */
+@media (max-width: 1023px) {
   .dashboard-theme-scope .dashboard-sidebar.sidebar-polished {
-    --sc-side-text: var(--color-foreground);
-    --sc-side-subtle: var(--color-muted-foreground);
-    --sc-side-line: var(--color-border);
-    --sc-side-hover: var(--color-muted);
-    --sc-side-focus: var(--color-ring);
+    width: min(88vw, 320px);
     inset-block: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-bottom));
     padding-block: 0;
     height: auto;
     border: 1px solid var(--sc-side-line);
-    border-radius: 20px;
+    border-radius: 14px;
     overflow: hidden;
-    background: var(--color-card);
-    box-shadow: 0 16px 48px rgb(8 19 38 / 22%);
+    /* No shadow while parked off-screen, or it bleeds into the page edge. */
+    box-shadow: none;
   }
   .dashboard-theme-scope .dashboard-sidebar.sidebar-polished[role="dialog"] {
     inset-inline-start: 8px;
+    box-shadow: 0 20px 50px rgb(8 19 38 / 20%), 0 2px 6px rgb(8 19 38 / 8%);
   }
-  .dashboard-theme-scope .sidebar-polished .dashboard-sidebar-brand {
-    min-height: 64px;
-    background: transparent;
+  .dashboard-theme-scope .dashboard-sidebar.sidebar-polished:not([role="dialog"]) {
+    visibility: hidden;
+    transition: transform 200ms ease, visibility 0s linear 200ms;
   }
-  .dashboard-theme-scope .sidebar-polished .dashboard-brand-caption,
-  .dashboard-theme-scope .sidebar-polished .dashboard-sidebar-store .dashboard-sidebar-label {
+  .dashboard-theme-scope .sidebar-polished .dashboard-sidebar-collapse {
     display: none;
   }
-  .dashboard-theme-scope .sidebar-polished .dashboard-brand-name,
-  .dashboard-theme-scope .sidebar-polished .dashboard-sidebar-action:not([aria-current]):is(:hover, :focus-visible) {
-    color: var(--sc-side-text);
+  .dashboard-theme-scope .sidebar-polished .dashboard-sidebar-brand {
+    min-height: 60px;
   }
-  .dashboard-theme-scope .sidebar-polished .dashboard-sidebar-group .dashboard-sidebar-section,
-  .dashboard-theme-scope .sidebar-polished .dashboard-sidebar-close,
-  .dashboard-theme-scope .sidebar-polished .dashboard-sidebar-action .dashboard-sidebar-item-icon,
-  .dashboard-theme-scope .sidebar-polished .dashboard-sidebar-store {
-    color: var(--sc-side-subtle);
+  .dashboard-theme-scope .sidebar-polished .dashboard-sidebar-scroll {
+    padding: 8px;
   }
-  .dashboard-theme-scope .sidebar-polished .dashboard-sidebar-group .dashboard-sidebar-section,
-  .dashboard-theme-scope .sidebar-polished .dashboard-sidebar-close {
+  .dashboard-theme-scope .sidebar-polished :is(
+    .dashboard-sidebar-action,
+    .dashboard-sidebar-section,
+    .dashboard-sidebar-new-product,
+    .dashboard-sidebar-store,
+    .dashboard-sidebar-close
+  ) {
     min-height: 44px;
   }
-  .dashboard-theme-scope .sidebar-polished .dashboard-sidebar-action[aria-current="page"] {
-    background: color-mix(in srgb, var(--color-primary) 12%, var(--color-card));
-    border-color: transparent;
-    border-inline-start: 3px solid var(--color-primary);
-    box-shadow: none;
-    color: var(--color-primary);
+  .dashboard-theme-scope .sidebar-polished .dashboard-sidebar-close {
+    inline-size: 44px;
   }
-  .dashboard-theme-scope .sidebar-polished .dashboard-sidebar-action[aria-current="page"] .dashboard-sidebar-item-icon {
-    color: inherit;
+  .dashboard-theme-scope .sidebar-polished .dashboard-sidebar-action {
+    font-size: 14px;
   }
-  .dashboard-theme-scope .sidebar-polished .dashboard-sidebar-footer {
-    background: var(--color-card);
-    padding: 10px;
+  .dashboard-theme-scope .sidebar-polished .dashboard-sidebar-section svg {
+    opacity: 0.8;
   }
   .dashboard-theme-scope .sidebar-polished .dashboard-sidebar-shortcuts {
     grid-template-columns: minmax(0, 1fr) 44px;
+    gap: 6px;
   }
   .dashboard-theme-scope .sidebar-polished .dashboard-sidebar-store {
     justify-content: center;
-    background: var(--color-muted);
+    padding-inline: 0;
+    border: 1px solid var(--sc-side-line);
+  }
+  .dashboard-theme-scope .sidebar-polished .dashboard-sidebar-store .dashboard-sidebar-label {
+    display: none;
   }
 }

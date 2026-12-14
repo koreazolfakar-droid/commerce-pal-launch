@@ -77,7 +77,7 @@ export default function BrandAssignmentDialog({
             </h2>
             <p className="mt-1 text-xs text-muted-foreground">
               {t(
-                "This updates store_products.brand_id in Supabase. Product records are never duplicated.",
+                "Products move to this brand. Product records are never duplicated.",
               )}
             </p>
           </div>

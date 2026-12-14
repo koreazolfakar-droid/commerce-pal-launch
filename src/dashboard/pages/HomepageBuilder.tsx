@@ -1542,7 +1542,7 @@ export default function HomepageBuilderPage({ initialDeals = false }: { initialD
     }
 
     if (!canDelete) {
-      toast.error("Only dashboard admins can permanently delete published CMS sections.");
+      toast.error("Only admins can permanently delete published sections.");
       return;
     }
 
@@ -1561,7 +1561,7 @@ export default function HomepageBuilderPage({ initialDeals = false }: { initialD
         return next;
       });
       removeFromState(id);
-      toast.success("Homepage section deleted from Supabase.");
+      toast.success("Homepage section deleted.");
     } catch (cause) {
       toast.error(cause instanceof Error ? cause.message : "Deleting homepage section failed.");
     } finally {
@@ -1591,7 +1591,7 @@ export default function HomepageBuilderPage({ initialDeals = false }: { initialD
     }
   };
 
-  const saveChanges = () => persist(sections, "Homepage changes saved to Supabase.");
+  const saveChanges = () => persist(sections, "Homepage changes saved.");
 
   const updateDeals = (patch: Record<string, unknown>) => {
     if (!dealsSection || mutationLock.current) return;
@@ -1605,7 +1605,7 @@ export default function HomepageBuilderPage({ initialDeals = false }: { initialD
       ...section,
       status: "published" as const,
     }));
-    await persist(next, "Homepage sections published to the live CMS.");
+    await persist(next, "Homepage sections published.");
   };
 
   const visibleSections = useMemo(
@@ -1673,14 +1673,14 @@ export default function HomepageBuilderPage({ initialDeals = false }: { initialD
       <PageHeader
         eyebrow="Store content / Live CMS"
         title="Homepage section builder"
-        description="Manage homepage order, visibility and section content from the Supabase CMS."
+        description="Choose which homepage sections appear and in what order."
       >
         <span
           className={`rounded-full px-3 py-2 text-[10px] font-bold ${
             dirty ? "bg-amber-50 text-amber-700" : "bg-emerald-50 text-emerald-700"
           }`}
         >
-          {saving ? t("Saving…") : dirty ? t("Unsaved changes") : t("Synced to Supabase")}
+          {saving ? t("Saving…") : dirty ? t("Unsaved changes") : t("All changes saved")}
         </span>
         <button
           onClick={() => void saveChanges()}
@@ -1724,7 +1724,7 @@ export default function HomepageBuilderPage({ initialDeals = false }: { initialD
         <div className="flex items-center gap-2 text-[11px] font-semibold text-[#5962b8]">
           <Check className="size-4" />
           {t(
-            "Save writes to cms_sections. Published and visible sections are served through public-cms.",
+            "Only published, visible sections appear on the storefront.",
           )}
         </div>
         <button
@@ -1749,7 +1749,7 @@ export default function HomepageBuilderPage({ initialDeals = false }: { initialD
       {!sections.length ? (
         <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center">
           <div className="text-sm font-bold text-slate-600">
-            {t("No homepage CMS sections found.")}
+            {t("No homepage sections yet.")}
           </div>
           <button
             onClick={() => setShowAdd(true)}
@@ -1816,7 +1816,7 @@ export default function HomepageBuilderPage({ initialDeals = false }: { initialD
                 </div>
                 <div className="mt-1 text-sm text-slate-400">
                   {t(
-                    "New sections start as Draft and are saved to Supabase only after Save changes.",
+                    "New sections start as drafts and are saved only after Save changes.",
                   )}
                 </div>
               </div>

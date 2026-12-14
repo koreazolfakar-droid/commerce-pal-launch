@@ -1,5 +1,32 @@
 import { useState } from "react";
-import { Check, ChevronDown, Loader2, Sparkles } from "lucide-react";
+import {
+  BatteryCharging,
+  Cable,
+  Camera,
+  Check,
+  ChevronDown,
+  Gamepad2,
+  Headphones,
+  Keyboard,
+  Laptop,
+  Loader2,
+  MemoryStick,
+  Monitor,
+  Package,
+  PlugZap,
+  Projector,
+  Router,
+  Shapes,
+  Smartphone,
+  Sparkles,
+  Speaker,
+  Tablet,
+  Tv,
+  Watch,
+  Weight,
+  Wind,
+  type LucideIcon,
+} from "lucide-react";
 import {
   PRODUCT_TYPES,
   categoryForProductType,
@@ -17,6 +44,35 @@ type PickerCategory = {
   active?: boolean;
   specTemplate: ProductSpecificationTemplate;
 };
+
+const TYPE_ICONS: Record<string, LucideIcon> = {
+  BatteryCharging,
+  Cable,
+  Camera,
+  Gamepad2,
+  Headphones,
+  Keyboard,
+  Laptop,
+  MemoryStick,
+  Monitor,
+  PlugZap,
+  Projector,
+  Router,
+  Shapes,
+  Smartphone,
+  Speaker,
+  Tablet,
+  Tv,
+  Watch,
+  Weight,
+  Wind,
+};
+
+/** Line icon for a product type; unknown names fall back to a box. */
+export function ProductTypeIcon({ name, className }: { name: string; className?: string }) {
+  const Icon = TYPE_ICONS[name] ?? Package;
+  return <Icon className={className} strokeWidth={1.6} aria-hidden="true" />;
+}
 
 /** Types shown before "More types"; the rest stay one tap away. */
 const PRIMARY_COUNT = 8;
@@ -86,7 +142,7 @@ export function ProductTypePicker({
           disabled={disabled}
           className="dashboard-button inline-flex min-h-10 items-center gap-2 rounded-lg border border-border bg-background px-3 text-xs font-semibold text-foreground disabled:opacity-60"
         >
-          <Sparkles className="size-4 text-primary" aria-hidden="true" />
+          <Sparkles className="size-4 text-muted-foreground" aria-hidden="true" />
           {ar ? "عبّي من اسم الموديل" : "Fill from model name"}
         </button>
       </div>
@@ -95,7 +151,7 @@ export function ProductTypePicker({
         role="group"
         aria-labelledby="product-type-title"
         id="product-type-options"
-        className="mt-4 grid grid-cols-4 gap-2 sm:grid-cols-5 lg:grid-cols-8"
+        className="dashboard-type-grid"
       >
         {visible.map((type) => {
           const pressed = selectedType?.id === type.id;
@@ -109,24 +165,20 @@ export function ProductTypePicker({
               disabled={disabled || Boolean(busyTypeId)}
               onClick={() => onPick(type)}
               data-product-type={type.id}
-              className={`relative flex min-h-[4.5rem] flex-col items-center justify-center gap-1 rounded-xl border px-1.5 py-2 text-center text-[11px] font-semibold leading-tight transition-colors disabled:cursor-wait sm:text-xs ${
-                pressed
-                  ? "border-primary bg-primary/10 text-foreground ring-1 ring-primary"
-                  : "border-border bg-background text-foreground hover:border-primary/50 hover:bg-muted"
-              }`}
+              className={`dashboard-type-tile${pressed ? " is-selected" : ""}`}
             >
-              <span className="text-xl leading-none" aria-hidden="true">
-                {busy ? <Loader2 className="size-5 animate-spin text-primary" /> : type.icon}
-              </span>
+              {busy ? (
+                <Loader2 className="dashboard-type-tile-icon animate-spin" aria-hidden="true" />
+              ) : (
+                <ProductTypeIcon name={type.icon} className="dashboard-type-tile-icon" />
+              )}
               <span className="line-clamp-2">{ar ? type.labelAr : type.label}</span>
               {pressed ? (
-                <Check
-                  className="absolute end-1.5 top-1.5 size-3.5 text-primary"
-                  aria-hidden="true"
-                />
-              ) : isNew ? (
-                <span className="absolute end-1 top-1 rounded bg-muted px-1 text-[9px] font-semibold text-muted-foreground">
-                  {ar ? "جديد" : "New"}
+                <Check className="dashboard-type-tile-check" aria-hidden="true" />
+              ) : null}
+              {isNew && !pressed ? (
+                <span className="sr-only">
+                  {ar ? "(بتنعمل فئته لما تختاره)" : "(its category is created when picked)"}
                 </span>
               ) : null}
             </button>
@@ -151,11 +203,11 @@ export function ProductTypePicker({
 
       <div role="status" aria-live="polite" className="mt-3 text-xs leading-5">
         {selectedType && selectedCategory && fieldCount > 0 ? (
-          <p className="rounded-lg bg-success/10 px-3 py-2 text-foreground">
+          <p className="rounded-md border border-border bg-muted/60 px-3 py-2 text-foreground">
             <span className="font-semibold">
               {ar
-                ? `✓ ${fieldCount} حقل جاهز لـ${selectedType.labelAr}: `
-                : `✓ ${fieldCount} ${productTypeInSentence(selectedType)} fields ready: `}
+                ? `${fieldCount} حقل جاهز لـ${selectedType.labelAr}: `
+                : `${fieldCount} ${productTypeInSentence(selectedType)} fields ready: `}
             </span>
             {preview.join(ar ? "، " : ", ")}
             {fieldCount > preview.length ? "…" : ""}

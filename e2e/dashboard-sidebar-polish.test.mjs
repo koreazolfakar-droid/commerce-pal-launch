@@ -14,11 +14,14 @@ test("sidebar redesign scopes CSS to navigation and preserves integrated desktop
   assert.match(app, /import "@\/dashboard\/components\/layout\/SidebarPolish\.css"/);
   assert.match(sidebar, /dashboard-sidebar sidebar-polished/);
   assert.match(css, /\.dashboard-theme-scope \.dashboard-sidebar\.sidebar-polished/);
-  assert.match(css, /--dashboard-integrated-sidebar-width: clamp\(208px, 19vw, 244px\)/);
-  assert.match(css, /@media \(min-width: 1440px\)/);
-  assert.match(css, /@media \(max-width: 767px\)/);
-  assert.match(css, /width: min\(88vw, 312px\)/);
-  assert.match(css, /max\(11px, env\(safe-area-inset-bottom\)\)/);
+  assert.match(css, /--dashboard-integrated-sidebar-width: clamp\(220px, 17vw, 240px\)/);
+  // Below 1024px (phones, tablets, and phones in "desktop site" mode) the
+  // sidebar becomes a drawer opened from the bottom bar's "More" item.
+  assert.match(css, /@media \(max-width: 1023px\)/);
+  assert.match(css, /width: min\(88vw, 320px\)/);
+  assert.match(css, /max\(8px, env\(safe-area-inset-bottom\)\)/);
+  assert.match(sidebar, /matchMedia\("\(max-width: 1023px\)"\)/);
+  assert.match(workspace, /@media \(min-width: 1024px\)/);
 });
 
 test("all dashboard navigation and disclosure behavior remains intact", () => {

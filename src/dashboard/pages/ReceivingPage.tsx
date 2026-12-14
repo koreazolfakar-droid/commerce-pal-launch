@@ -810,7 +810,7 @@ export default function ReceivingPage({
                     ? t(
                         "Set supplier, destination, delivery date and commercial terms before saving the draft.",
                       )
-                    : t("All records are saved directly to Supabase.")}
+                    : t("Every record is saved as you go.")}
               </div>
             </div>
             <button

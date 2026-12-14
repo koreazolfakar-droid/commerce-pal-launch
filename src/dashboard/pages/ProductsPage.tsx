@@ -292,7 +292,7 @@ export default function ProductsPage() {
       <PageHeader
         eyebrow="Commerce / Product management"
         title="Products"
-        description="Manage live products, variants, stock state and merchandising without leaving the Space Call dashboard."
+        description="Products, variants, stock and how they appear in your store."
       >
         <button
           onClick={() => void load()}
@@ -312,7 +312,8 @@ export default function ProductsPage() {
         </button>
         <button
           onClick={() => navigate("/dashboard/products/new")}
-          className="dashboard-button dashboard-button-primary"
+          // Below 1024px the floating "Add product" button covers this.
+          className="dashboard-button dashboard-button-primary max-lg:hidden"
         >
           <Plus className="size-4" /> {t("Add product")}
         </button>

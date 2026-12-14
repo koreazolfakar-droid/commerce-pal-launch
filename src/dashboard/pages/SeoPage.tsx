@@ -158,7 +158,7 @@ export default function SeoPage() {
       );
       formGuard.markSaved();
       setModalOpen(false);
-      toast.success("SEO metadata saved to Supabase.");
+      toast.success("SEO metadata saved.");
     } catch (cause) {
       if (mounted.current) toast.error(cause instanceof Error ? cause.message : "SEO save failed.");
     } finally {
@@ -339,7 +339,7 @@ export default function SeoPage() {
                   {editing ? t("Edit SEO page") : t("Add SEO page")}
                 </div>
                 <div className="mt-1 text-[11px] text-slate-400">
-                  {t("Bilingual metadata served by public-cms.")}
+                  {t("Search titles and descriptions in both languages.")}
                 </div>
               </div>
               <button

@@ -1,0 +1,603 @@
+/*
+ * Space Call dashboard — design system layer.
+ *
+ * Loaded after every other dashboard stylesheet. It gives the whole admin one
+ * calm, product-grade look: neutral greys, one blue for actions, flat
+ * surfaces with hairline borders, 14px text and restrained weights.
+ *
+ * Most screens use Tailwind utilities directly. Tailwind v4 reads colours and
+ * weights from CSS variables (bg-slate-50 -> var(--color-slate-50)), so the
+ * palette below re-tunes every screen at once without touching its markup.
+ * Everything is scoped to .dashboard-theme-scope: the storefront is untouched.
+ */
+
+/* ------------------------------------------------------------------ tokens */
+
+/* Light palette. Dark mode keeps the site-wide "Deep Space Night" tokens. */
+html:not(.dark) .dashboard-theme-scope {
+  --background: oklch(0.975 0.003 264);
+  --surface: oklch(0.965 0.003 264);
+  --foreground: oklch(0.21 0.01 264);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.21 0.01 264);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.21 0.01 264);
+  --primary: oklch(0.52 0.165 259);
+  --primary-foreground: oklch(0.99 0.002 259);
+  --secondary: oklch(0.962 0.003 264);
+  --secondary-foreground: oklch(0.27 0.01 264);
+  --muted: oklch(0.962 0.003 264);
+  --muted-foreground: oklch(0.51 0.012 264);
+  --accent: oklch(0.955 0.014 259);
+  --accent-foreground: oklch(0.42 0.13 259);
+  --border: oklch(0.915 0.004 264);
+  --input: oklch(0.865 0.006 264);
+  --ring: oklch(0.52 0.165 259);
+
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  /* Legacy screens hard-code Tailwind's slate scale; make it a neutral grey. */
+  --color-slate-50: oklch(0.982 0.002 264);
+  --color-slate-100: oklch(0.962 0.003 264);
+  --color-slate-200: oklch(0.915 0.004 264);
+  --color-slate-300: oklch(0.865 0.006 264);
+  --color-slate-400: oklch(0.7 0.01 264);
+  --color-slate-500: oklch(0.56 0.012 264);
+  --color-slate-600: oklch(0.47 0.012 264);
+  --color-slate-700: oklch(0.38 0.012 264);
+  --color-slate-800: oklch(0.29 0.012 264);
+  --color-slate-900: oklch(0.22 0.01 264);
+  --color-slate-950: oklch(0.16 0.01 264);
+}
+
+/* One accent hue. Indigo, violet and purple accents become the brand blue. */
+.dashboard-theme-scope {
+  --pro-blue-50: oklch(0.97 0.014 259);
+  --pro-blue-100: oklch(0.94 0.03 259);
+  --pro-blue-200: oklch(0.88 0.06 259);
+  --pro-blue-300: oklch(0.8 0.1 259);
+  --pro-blue-400: oklch(0.68 0.15 259);
+  --pro-blue-500: oklch(0.58 0.17 259);
+  --pro-blue-600: oklch(0.52 0.165 259);
+  --pro-blue-700: oklch(0.45 0.15 259);
+  --pro-blue-800: oklch(0.38 0.12 259);
+  --pro-blue-900: oklch(0.32 0.09 259);
+  --pro-blue-950: oklch(0.24 0.07 259);
+  --color-indigo-50: var(--pro-blue-50);
+  --color-indigo-100: var(--pro-blue-100);
+  --color-indigo-200: var(--pro-blue-200);
+  --color-indigo-300: var(--pro-blue-300);
+  --color-indigo-400: var(--pro-blue-400);
+  --color-indigo-500: var(--pro-blue-500);
+  --color-indigo-600: var(--pro-blue-600);
+  --color-indigo-700: var(--pro-blue-700);
+  --color-indigo-800: var(--pro-blue-800);
+  --color-indigo-900: var(--pro-blue-900);
+  --color-indigo-950: var(--pro-blue-950);
+  --color-violet-50: var(--pro-blue-50);
+  --color-violet-100: var(--pro-blue-100);
+  --color-violet-200: var(--pro-blue-200);
+  --color-violet-300: var(--pro-blue-300);
+  --color-violet-400: var(--pro-blue-400);
+  --color-violet-500: var(--pro-blue-500);
+  --color-violet-600: var(--pro-blue-600);
+  --color-violet-700: var(--pro-blue-700);
+  --color-violet-800: var(--pro-blue-800);
+  --color-violet-900: var(--pro-blue-900);
+  --color-purple-50: var(--pro-blue-50);
+  --color-purple-100: var(--pro-blue-100);
+  --color-purple-500: var(--pro-blue-500);
+  --color-purple-600: var(--pro-blue-600);
+  --color-purple-700: var(--pro-blue-700);
+
+  /* Weights: the UI font ships 400/500/600/700; "bold" reads as semibold. */
+  --font-weight-bold: 600;
+  --font-weight-extrabold: 600;
+  --font-weight-black: 700;
+
+  /* Geometry and depth */
+  --pro-radius-control: 8px;
+  --pro-radius-card: 10px;
+  --pro-shadow-card: 0 1px 2px oklch(0.2 0.01 264 / 0.05);
+  --pro-shadow-raised: 0 1px 2px oklch(0.2 0.01 264 / 0.06), 0 4px 12px -4px oklch(0.2 0.01 264 / 0.08);
+  --dashboard-card-radius: var(--pro-radius-card);
+  --dashboard-panel-radius: var(--pro-radius-card);
+  --dashboard-radius-panel: var(--pro-radius-card);
+  --dashboard-control-radius: var(--pro-radius-control);
+  --dashboard-radius-control: var(--pro-radius-control);
+  --dashboard-control-height: 2.375rem;
+
+  font-size: 14px;
+  background: var(--color-background);
+}
+.dark .dashboard-theme-scope {
+  --pro-shadow-card: 0 1px 2px oklch(0.08 0.03 268 / 0.5);
+  --pro-shadow-raised: 0 1px 2px oklch(0.08 0.03 268 / 0.5), 0 8px 20px -8px oklch(0.05 0.03 268 / 0.7);
+}
+
+/* ------------------------------------------------------------------- shell */
+
+.dashboard-theme-scope .dashboard-desktop-content,
+.dashboard-theme-scope .dashboard-main {
+  background: var(--color-background);
+  background-image: none;
+}
+
+.dashboard-theme-scope .dashboard-header {
+  min-height: 56px;
+  height: auto;
+  padding-block: 8px;
+  background: var(--color-card);
+  border-block-end: 1px solid var(--color-border);
+  backdrop-filter: none;
+  box-shadow: none;
+}
+/* The breadcrumb under the header already names the page. */
+.dashboard-theme-scope .dashboard-header-location {
+  display: none !important;
+}
+.dashboard-theme-scope .dashboard-header-search {
+  max-width: 30rem;
+}
+.dashboard-theme-scope .dashboard-command-trigger {
+  min-height: 36px;
+  padding-block: 6px;
+  border-color: transparent;
+  border-radius: var(--pro-radius-control);
+  background: var(--color-muted);
+  box-shadow: none;
+  font-size: 13px;
+}
+.dashboard-theme-scope .dashboard-command-trigger:hover {
+  border-color: var(--color-border);
+  box-shadow: none;
+}
+.dashboard-theme-scope .dashboard-header :is(.dashboard-toolbar-button, .dashboard-theme-toggle) {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--pro-radius-control);
+}
+.dashboard-theme-scope .dashboard-header :is(.dashboard-toolbar-button, .dashboard-theme-toggle):hover {
+  background: var(--color-muted);
+  border-color: transparent;
+}
+.dashboard-theme-scope .dashboard-lang-switch {
+  min-height: 32px;
+  border-radius: 6px;
+  background: transparent;
+}
+.dashboard-theme-scope .dashboard-account-avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  background: var(--color-foreground);
+  color: var(--color-background);
+  box-shadow: none;
+  --tw-ring-shadow: 0 0 #0000;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+@media (min-width: 1024px) {
+  .dashboard-theme-scope .dashboard-main {
+    padding: 24px 32px 64px;
+  }
+}
+
+/* Bottom bar (below 1024px). On tablets keep it compact and centred. */
+.dashboard-theme-scope .dashboard-mobile-nav {
+  background: var(--color-card);
+  border-block-start: 1px solid var(--color-border);
+  box-shadow: none;
+  backdrop-filter: none;
+}
+.dashboard-theme-scope .dashboard-mobile-nav-grid {
+  max-width: 640px;
+  margin-inline: auto;
+  min-height: 60px;
+}
+.dashboard-theme-scope .dashboard-mobile-nav-item {
+  font-size: 11px;
+  font-weight: 500;
+}
+.dashboard-theme-scope .dashboard-mobile-nav-item.is-active {
+  color: var(--color-foreground);
+  font-weight: 600;
+}
+.dashboard-theme-scope .dashboard-mobile-nav-icon {
+  width: 40px;
+  height: 28px;
+  border-radius: 999px;
+}
+.dashboard-theme-scope .dashboard-mobile-nav-item.is-active .dashboard-mobile-nav-icon {
+  background: var(--color-muted);
+  color: var(--color-foreground);
+}
+.dashboard-theme-scope .dashboard-mobile-nav-item.is-active .dashboard-mobile-nav-icon::before,
+.dashboard-theme-scope .dashboard-mobile-nav-item.is-active::before {
+  display: none;
+}
+.dashboard-theme-scope .dashboard-navigation-backdrop {
+  background: oklch(0.2 0.01 264 / 0.35);
+  backdrop-filter: none;
+}
+
+/* ------------------------------------------------------------ page heading */
+
+.dashboard-theme-scope .dashboard-page-eyebrow {
+  display: none;
+}
+.dashboard-theme-scope .dashboard-main h1,
+.dashboard-theme-scope .dashboard-page-title {
+  font-size: 1.5rem;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.015em;
+}
+.dashboard-theme-scope .dashboard-page-description {
+  max-width: 62ch;
+  margin-block-start: 4px;
+  color: var(--color-muted-foreground);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.dashboard-theme-scope .dashboard-page-header {
+  margin-block-end: 20px;
+  gap: 12px 16px;
+}
+
+.dashboard-theme-scope .dashboard-section-links {
+  margin-block-end: 16px;
+  padding-block-end: 0;
+  border-block-end: 0;
+  gap: 8px 16px;
+}
+.dashboard-theme-scope .dashboard-breadcrumb {
+  font-size: 13px;
+  color: var(--color-muted-foreground);
+}
+.dashboard-theme-scope .dashboard-breadcrumb [aria-current="page"] {
+  color: var(--color-foreground);
+  font-weight: 500;
+}
+.dashboard-theme-scope .dashboard-related-links {
+  gap: 4px;
+  font-size: 13px;
+}
+.dashboard-theme-scope .dashboard-related-links > span {
+  color: var(--color-muted-foreground);
+  font-size: 12px;
+  margin-inline-end: 4px;
+}
+.dashboard-theme-scope .dashboard-related-links > a {
+  min-height: 28px;
+  padding: 3px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--color-muted-foreground);
+  font-size: 13px;
+  font-weight: 500;
+}
+.dashboard-theme-scope .dashboard-related-links > a:hover {
+  background: var(--color-muted);
+  color: var(--color-foreground);
+}
+@media (max-width: 1023px) {
+  .dashboard-theme-scope .dashboard-related-links {
+    display: none;
+  }
+}
+
+/* ---------------------------------------------------------------- surfaces */
+
+.dashboard-theme-scope .rounded-xl {
+  border-radius: var(--pro-radius-control);
+}
+.dashboard-theme-scope :is(.rounded-2xl, .rounded-3xl, [class~="rounded-[20px]"], [class~="rounded-[24px]"], [class~="rounded-[28px]"]) {
+  border-radius: var(--pro-radius-card);
+}
+.dashboard-theme-scope :is(.shadow-sm, .shadow, .shadow-card, .shadow-md, [class*="shadow-[0_"]) {
+  box-shadow: var(--pro-shadow-card);
+}
+.dashboard-theme-scope :is(.dashboard-panel, .dashboard-editor-panel, .dashboard-catalog-panel, .dashboard-filter-panel, .dashboard-form-map, .dashboard-work-tools, .dashboard-kpi, .dashboard-metric-card) {
+  border: 1px solid var(--color-border);
+  border-radius: var(--pro-radius-card);
+  background: var(--color-card);
+  background-image: none;
+  box-shadow: var(--pro-shadow-card);
+}
+.dashboard-theme-scope .dashboard-work-tools {
+  border-block-start-width: 1px;
+  border-block-start-color: var(--color-border);
+}
+
+/* Metrics: neutral numbers; colour is for status, not decoration. */
+.dashboard-theme-scope :is(.dashboard-metric-card, .dashboard-kpi) {
+  min-height: 0;
+  padding: 14px 16px;
+}
+.dashboard-theme-scope .dashboard-metric-card :is(.text-xl, .text-2xl, .text-3xl) {
+  color: var(--color-foreground);
+  font-size: 1.375rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.dashboard-theme-scope .dashboard-metric-card > :first-child,
+.dashboard-theme-scope .dashboard-metric-card :is(.text-\[10px\], .text-xs):first-child {
+  color: var(--color-muted-foreground);
+  font-size: 13px;
+  font-weight: 500;
+}
+.dashboard-theme-scope .dashboard-metric-card [class*="bg-primary/10"],
+.dashboard-theme-scope .dashboard-kpi-icon {
+  background: transparent;
+  border: 0;
+  color: var(--color-muted-foreground);
+}
+
+/* ------------------------------------------------------------------ tables */
+
+.dashboard-theme-scope table thead,
+.dashboard-theme-scope table thead tr {
+  background: var(--color-muted);
+}
+.dashboard-theme-scope table th {
+  color: var(--color-muted-foreground);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.dashboard-theme-scope table tbody tr {
+  transition: background-color 100ms ease;
+}
+.dashboard-theme-scope table tbody tr:hover {
+  background: color-mix(in oklab, var(--color-muted) 60%, transparent);
+}
+
+/* Small all-caps labels with wide tracking read as a template; use sentence case. */
+.dashboard-theme-scope .uppercase:not(abbr):not(kbd) {
+  text-transform: none;
+  letter-spacing: 0;
+}
+.dashboard-theme-scope [class*="tracking-[0."],
+.dashboard-theme-scope [class*="tracking-[."],
+.dashboard-theme-scope .tracking-widest,
+.dashboard-theme-scope .tracking-wider {
+  letter-spacing: 0;
+}
+
+/* -------------------------------------------------------- buttons & inputs */
+
+.dashboard-theme-scope .dashboard-button {
+  border-radius: var(--pro-radius-control);
+  border-color: var(--color-input);
+  box-shadow: 0 1px 0 oklch(0.2 0.01 264 / 0.04);
+  font-weight: 500;
+  transform: none;
+  filter: none;
+}
+.dashboard-theme-scope .dashboard-button:hover:not(:disabled) {
+  background-color: var(--color-muted);
+  transform: none;
+}
+.dashboard-theme-scope :is(.dashboard-button-primary, .dashboard-product-ai-start-button) {
+  border-color: transparent;
+  background: var(--color-primary);
+  background-image: none;
+  color: var(--color-primary-foreground);
+  box-shadow: 0 1px 0 oklch(0.2 0.01 264 / 0.08);
+  filter: none;
+  transform: none;
+}
+.dashboard-theme-scope :is(.dashboard-button-primary, .dashboard-product-ai-start-button):hover:not(:disabled) {
+  background: color-mix(in oklab, var(--color-primary) 88%, black);
+  filter: none;
+  transform: none;
+}
+.dashboard-theme-scope :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="color"]):not([type="range"]), select, textarea) {
+  border-color: var(--color-input);
+  border-radius: var(--pro-radius-control);
+  background-color: var(--color-card);
+  box-shadow: none;
+}
+.dashboard-theme-scope :is(input, select, textarea) {
+  font-weight: 400;
+}
+.dashboard-theme-scope :is(input, select, textarea):focus-visible {
+  border-color: var(--color-ring);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--color-ring) 18%, transparent);
+}
+.dashboard-theme-scope :is(input, textarea)::placeholder {
+  color: color-mix(in oklab, var(--color-muted-foreground) 80%, var(--color-card));
+}
+
+/* ----------------------------------------------------- AI: tool, not theme */
+
+.dashboard-theme-scope .dashboard-product-ai-start {
+  background: var(--color-card);
+  background-image: none;
+  border: 1px solid var(--color-border);
+  border-radius: var(--pro-radius-card);
+  box-shadow: var(--pro-shadow-card);
+}
+.dashboard-theme-scope .dashboard-product-ai-start-icon {
+  background: var(--color-muted);
+  background-image: none;
+  color: var(--color-foreground);
+  box-shadow: none;
+}
+
+/* -------------------------------------------------- product type picker */
+
+.dashboard-theme-scope .dashboard-product-type-picker {
+  border-radius: var(--pro-radius-card);
+  box-shadow: var(--pro-shadow-card);
+}
+.dashboard-theme-scope .dashboard-type-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
+  gap: 8px;
+  margin-block-start: 16px;
+}
+.dashboard-theme-scope .dashboard-type-tile {
+  position: relative;
+  display: flex;
+  min-height: 76px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 6px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--pro-radius-control);
+  background: var(--color-card);
+  color: var(--color-foreground);
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.25;
+  text-align: center;
+  transition: border-color 120ms ease, background-color 120ms ease;
+}
+.dashboard-theme-scope .dashboard-type-tile:hover:not(:disabled) {
+  border-color: var(--color-input);
+  background: var(--color-muted);
+}
+.dashboard-theme-scope .dashboard-type-tile:disabled {
+  cursor: wait;
+}
+.dashboard-theme-scope .dashboard-type-tile.is-selected {
+  border-color: var(--color-primary);
+  background: var(--color-accent);
+  box-shadow: inset 0 0 0 1px var(--color-primary);
+}
+.dashboard-theme-scope .dashboard-type-tile-icon {
+  width: 22px;
+  height: 22px;
+  color: var(--color-muted-foreground);
+}
+.dashboard-theme-scope .dashboard-type-tile.is-selected .dashboard-type-tile-icon {
+  color: var(--color-primary);
+}
+.dashboard-theme-scope .dashboard-type-tile-check {
+  position: absolute;
+  inset-block-start: 6px;
+  inset-inline-end: 6px;
+  width: 14px;
+  height: 14px;
+  color: var(--color-primary);
+}
+.dashboard-theme-scope .dashboard-spec-setup {
+  border-style: solid;
+  border-color: var(--color-border);
+  border-radius: var(--pro-radius-card);
+  background: var(--color-muted);
+}
+.dashboard-theme-scope .dashboard-spec-setup-button {
+  border-radius: var(--pro-radius-control);
+  box-shadow: none;
+}
+
+@media (max-width: 639px) {
+  .dashboard-theme-scope .dashboard-type-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* ── Hard-coded hex utilities ────────────────────────────────────────────
+   Older screens use arbitrary Tailwind colours (#5968ea indigo, #14203a
+   navy, lavender tints). Map them to the design tokens so every screen
+   shares one accent and one neutral ink, in light and dark. */
+.dashboard-theme-scope :is(
+  [class~="bg-[#5968ea]"],
+  [class~="bg-[#6874f5]"]
+) {
+  background-color: var(--color-primary);
+  color: var(--color-primary-foreground);
+}
+.dashboard-theme-scope :is(
+  [class~="bg-[#5968ea]"],
+  [class~="bg-[#6874f5]"]
+):hover:not(:disabled) {
+  background-color: color-mix(in oklab, var(--color-primary) 88%, black);
+}
+.dashboard-theme-scope :is(
+  [class~="text-[#5968ea]"],
+  [class~="text-[#6a70e7]"],
+  [class~="text-[#5962b8]"],
+  [class~="hover:text-[#5968ea]"]:hover
+) {
+  color: var(--color-primary);
+}
+.dashboard-theme-scope :is([class~="text-[#aeb5ff]"], [class~="text-[#8d96ff]"]) {
+  color: var(--pro-blue-300);
+}
+.dashboard-theme-scope :is(
+  [class~="border-[#6974eb]"],
+  [class~="border-[#5968ea]"],
+  [class~="focus:border-[#6974eb]"]:focus,
+  [class~="focus:border-[#7b86ff]"]:focus,
+  [class~="focus-within:border-[#6974eb]"]:focus-within
+) {
+  border-color: var(--color-primary);
+}
+.dashboard-theme-scope :is(
+  [class~="ring-[#6974eb]"],
+  [class~="ring-[#6874f5]"],
+  [class~="focus:ring-[#6974eb]"],
+  [class~="focus:ring-[#6874f5]"],
+  [class~="focus-visible:ring-[#6974eb]"],
+  [class~="focus-within:ring-[#6974eb]"]
+) {
+  --tw-ring-color: color-mix(in oklab, var(--color-primary) 35%, transparent);
+}
+.dashboard-theme-scope [class~="border-[#dfe2ff]"] {
+  border-color: var(--color-border);
+}
+.dashboard-theme-scope :is([class~="bg-[#f5f6ff]"], [class~="bg-[#fafbfe]"], [class~="hover:bg-[#fbfcff]"]:hover) {
+  background-color: var(--color-muted);
+}
+html:not(.dark) .dashboard-theme-scope :is([class~="text-[#14203a]"], [class~="text-[#101b32]"]) {
+  color: var(--color-foreground);
+}
+html:not(.dark) .dashboard-theme-scope :is(
+  [class~="bg-[#14203a]"],
+  [class~="bg-[#101b32]"],
+  [class~="bg-[#0c1830]"],
+  [class~="bg-[#0a1426]"]
+) {
+  background-color: var(--color-foreground);
+}
+
+/* workspace.css pins the primary button and accent to violet (hue 275).
+   Keep both on the shared blue primary, in light and dark. */
+.dashboard-theme-scope,
+.dark .dashboard-theme-scope {
+  --dashboard-accent: var(--color-primary);
+}
+.dark .dashboard-theme-scope :is(.dashboard-button-primary, .dashboard-product-ai-start-button) {
+  background: var(--color-primary);
+  color: var(--color-primary-foreground);
+}
+.dark .dashboard-theme-scope :is(.dashboard-button-primary, .dashboard-product-ai-start-button):hover:not(:disabled) {
+  background: color-mix(in oklab, var(--color-primary) 88%, white);
+}

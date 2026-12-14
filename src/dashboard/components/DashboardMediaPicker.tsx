@@ -63,7 +63,7 @@ export function DashboardMediaPicker({
       setAssets((current) => [asset, ...current]);
       onChange(asset.url);
       setOpen(false);
-      toast.success("Image uploaded to the CMS media library.");
+      toast.success("Image uploaded to the media library.");
     } catch (cause) {
       toast.error(cause instanceof Error ? cause.message : "Image upload failed.");
     } finally {
@@ -213,14 +213,14 @@ export function DashboardMediaPicker({
             ref={mediaDialogRef}
             role="dialog"
             aria-modal="true"
-            aria-label={t("CMS media library")}
+            aria-label={t("Media library")}
             tabIndex={-1}
             className="max-h-[82dvh] w-full max-w-3xl overflow-hidden rounded-2xl bg-white shadow-2xl"
             onClick={(event) => event.stopPropagation()}
           >
             <div className="flex items-center justify-between border-b border-slate-100 p-5">
               <div>
-                <div className="text-sm font-bold text-[#14203a]">{t("CMS media library")}</div>
+                <div className="text-sm font-bold text-[#14203a]">{t("Media library")}</div>
                 <div className="mt-1 text-[11px] text-slate-400">
                   {t("Choose an uploaded Space Call asset.")}
                 </div>
@@ -269,7 +269,7 @@ export function DashboardMediaPicker({
                 </div>
               ) : (
                 <div className="py-16 text-center text-xs text-slate-400">
-                  {t("No CMS media uploaded yet.")}
+                  {t("No images uploaded yet.")}
                 </div>
               )}
             </div>

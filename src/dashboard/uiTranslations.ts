@@ -284,8 +284,8 @@ export const dashboardUiArabic: Record<string, string> = {
   "Account menu": "قائمة الحساب",
   "Search results": "نتائج البحث",
   "Open dashboard menu": "فتح قائمة لوحة التحكم",
-  "Manage live products, variants, stock state and merchandising without leaving the Space Call dashboard.":
-    "إدارة المنتجات وخياراتها والمخزون ومعلومات العرض من لوحة Space Call.",
+  "Products, variants, stock and how they appear in your store.":
+    "المنتجات وخياراتها ومخزونها وطريقة ظهورها في متجرك.",
   "No sales in this period.": "لا توجد مبيعات خلال هذه الفترة.",
   "No orders in this period.": "لا توجد طلبات خلال هذه الفترة.",
 
@@ -297,7 +297,7 @@ export const dashboardUiArabic: Record<string, string> = {
   "Avg. lifetime value": "متوسط إنفاق العميل",
   "Across all customers": "لكل العملاء",
   "Commerce / Customers": "التجارة / العملاء",
-  "Commerce CRM backed by real Supabase customer and order data.": "إدارة بيانات العملاء وطلباتهم.",
+  "Customer profiles, order history and lifetime value.": "إدارة بيانات العملاء وطلباتهم.",
   "Search name, phone, email or city": "ابحث بالاسم أو الهاتف أو البريد أو المدينة",
   "Manage Space Call brands, identity, visibility, order, SEO, and product assignments.":
     "إدارة العلامات التجارية ومظهرها وترتيبها وربط المنتجات بها.",
@@ -640,7 +640,7 @@ export const dashboardUiArabic: Record<string, string> = {
   "Change password": "تغيير كلمة المرور",
   "Authenticator code": "رمز المصادقة",
   Verify: "تحقق",
-  "Synced to Supabase": "تمت مزامنة البيانات",
+  "All changes saved": "تمت مزامنة البيانات",
   "Save settings": "حفظ الإعدادات",
   Overview: "نظرة عامة",
   "Homepage sections": "أقسام الصفحة الرئيسية",
@@ -987,7 +987,7 @@ export const dashboardUiArabic: Record<string, string> = {
   "Homepage section builder": "محرر أقسام الصفحة الرئيسية",
   "Publish all": "نشر الكل",
   "Draft preview": "معاينة المسودة",
-  "No homepage CMS sections found.": "لا توجد أقسام للصفحة الرئيسية.",
+  "No homepage sections yet.": "لا توجد أقسام للصفحة الرئيسية.",
   "Add first section": "إضافة أول قسم",
   "Select a section to edit it.": "اختر قسمًا لتعديله.",
   "Add homepage section": "إضافة قسم للصفحة الرئيسية",
@@ -1038,7 +1038,7 @@ export const dashboardUiArabic: Record<string, string> = {
   "Recent security activity": "النشاط الأمني الأخير",
   "No security events recorded yet.": "لا توجد أحداث أمنية مسجلة بعد.",
   "Verify & continue": "التحقق والمتابعة",
-  "Management / Supabase Storage": "الإدارة / تخزين الوسائط",
+  "Management / Media storage": "الإدارة / تخزين الوسائط",
   "Upload image": "رفع صورة",
   "Search filename, alt text or path...": "ابحث باسم الملف أو النص البديل أو المسار…",
   assets: "ملفات",
@@ -1127,7 +1127,7 @@ export const dashboardUiArabic: Record<string, string> = {
   Public: "عام",
   "Route use": "استخدام المسار",
   "No SEO pages found.": "لا توجد صفحات لبيانات البحث.",
-  "Bilingual metadata served by public-cms.": "بيانات باللغتين مقدمة عبر public-cms.",
+  "Search titles and descriptions in both languages.": "عناوين وأوصاف محركات البحث باللغتين.",
   "Page slug": "معرّف الصفحة",
   "Title — English": "العنوان — الإنجليزية",
   "Title — Arabic": "العنوان — العربية",
@@ -1283,7 +1283,7 @@ export const dashboardUiArabic: Record<string, string> = {
   "Analyze selected": "تحليل المحدد",
   "Analyze, compare and convert library images without changing their public URLs.":
     "تحليل صور المكتبة ومقارنتها وتحويلها مع الحفاظ على روابطها العامة.",
-  "Applied directly in Supabase before pagination": "تُطبّق في Supabase قبل تقسيم الصفحات",
+  "Applied before paging": "تُطبّق قبل تقسيم الصفحات",
   Approved: "معتمد",
   "Approved receiving units and damaged units.": "وحدات الاستلام المعتمدة والوحدات التالفة.",
   "Approved stock units": "وحدات المخزون المعتمدة",
@@ -1296,12 +1296,11 @@ export const dashboardUiArabic: Record<string, string> = {
   "Before conversion": "قبل التحويل",
   "Brand Preview on Homepage": "معاينة العلامة في الصفحة الرئيسية",
   "Bulk WebP optimizer": "تحسين الصور إلى WebP دفعة واحدة",
-  "CMS media library": "مكتبة وسائط إدارة المحتوى",
   "Calculating…": "جارٍ الحساب…",
   "Category Preview on Homepage": "معاينة التصنيف في الصفحة الرئيسية",
   "Category compression preview": "معاينة ضغط صورة التصنيف",
-  "Changes are served to the storefront through public-cms.":
-    "تُعرض التعديلات في المتجر عبر public-cms.",
+  "Saved changes appear on the storefront after it reloads.":
+    "تظهر التعديلات المحفوظة في المتجر بعد إعادة تحميله.",
   "Choose an icon suited to electronics retail.": "اختر أيقونة مناسبة للمنتجات الإلكترونية.",
   "Choose an uploaded Space Call asset.": "اختر ملفًا مرفوعًا في Space Call.",
   "Choose brand": "اختر العلامة التجارية",
@@ -1349,7 +1348,7 @@ export const dashboardUiArabic: Record<string, string> = {
   "Draft POs": "أوامر شراء مسودة",
   "Draft-only editing. Issued or received POs remain locked.":
     "يمكن تعديل المسودات فقط. أوامر الشراء الصادرة أو المستلمة مقفلة.",
-  "Edit the public Space Call identity and contact details stored in Supabase.":
+  "Store name, logo, contact details and delivery settings.":
     "تعديل هوية Space Call العامة وبيانات التواصل المحفوظة.",
   "Encoder quality": "جودة الترميز",
   "Encoder quality:": "جودة الترميز:",
@@ -1378,13 +1377,13 @@ export const dashboardUiArabic: Record<string, string> = {
     "الإبقاء على هذا الجهاز وإبطال تجديد الجلسات في الأجهزة الأخرى.",
   "Last PO": "آخر أمر شراء",
   "Latest real orders": "أحدث الطلبات",
-  "Live Supabase overview": "نظرة عامة على البيانات",
+  "Store overview": "نظرة عامة على البيانات",
   "Loading live dashboard data…": "جارٍ تحميل بيانات لوحة الإدارة…",
   "Loading products only when you need manual ordering…": "جارٍ تحميل المنتجات للترتيب اليدوي…",
   "Location name": "اسم الموقع",
   "Logo background removal tolerance": "حساسية إزالة خلفية الشعار",
   "Logo compression preview": "معاينة ضغط الشعار",
-  "Manage homepage order, visibility and section content from the Supabase CMS.":
+  "Choose which homepage sections appear and in what order.":
     "إدارة ترتيب أقسام الصفحة الرئيسية وظهورها ومحتواها.",
   "Manage supplier contacts, purchasing history and receiving destinations.":
     "إدارة بيانات الموردين وسجل الشراء ومواقع الاستلام.",
@@ -1398,7 +1397,7 @@ export const dashboardUiArabic: Record<string, string> = {
   "New location": "موقع جديد",
   "New resolution": "الدقة الجديدة",
   "New supplier": "مورد جديد",
-  "No CMS media uploaded yet.": "لم تُرفع وسائط بعد.",
+  "No images uploaded yet.": "لم تُرفع صور بعد.",
   "No brand sales data yet.": "لا توجد بيانات مبيعات للعلامات التجارية بعد.",
   "No brands match these filters": "لا توجد علامات مطابقة للتصفية",
   "No brands yet": "لا توجد علامات تجارية بعد",
@@ -1421,7 +1420,7 @@ export const dashboardUiArabic: Record<string, string> = {
   "Only authenticated Space Call dashboard security events are shown.":
     "تظهر الأحداث الأمنية الموثقة للوحة إدارة Space Call فقط.",
   "Open purchase orders": "أوامر الشراء المفتوحة",
-  "Operational order queue from Supabase with server-side filtering and pagination.":
+  "Review, confirm and fulfil customer orders.":
     "قائمة الطلبات مع التصفية وتقسيم الصفحات عبر الخادم.",
   "Optional notes": "ملاحظات اختيارية",
   "Ordered quantity, received quantity, remaining quantity and unit cost":
@@ -1451,7 +1450,7 @@ export const dashboardUiArabic: Record<string, string> = {
     "سجل مبيعات للقراءة فقط يُنشأ عند وصول الطلب إلى DONE.",
   "Real catalog, inventory, customer and order data. No demo business metrics.":
     "بيانات الكتالوج والمخزون والعملاء والطلبات الفعلية.",
-  "Real storefront collections powered by Supabase.": "مجموعات المتجر المرتبطة بقاعدة البيانات.",
+  "Group products into collections for the storefront.": "جمّع المنتجات في مجموعات تظهر بالمتجر.",
   "Reason required": "السبب مطلوب",
   "Receiving could not be loaded.": "تعذر تحميل الاستلام.",
   "Receiving notes": "ملاحظات الاستلام",
@@ -1543,7 +1542,7 @@ export const dashboardUiArabic: Record<string, string> = {
   "Update invoice, employee, notes and receiving quantities before approval.":
     "عدّل الفاتورة والموظف والملاحظات وكميات الاستلام قبل الاعتماد.",
   "Upload compression preview": "معاينة ضغط الملف المرفوع",
-  "Upload the first CMS image or clear the search filter.": "ارفع أول صورة أو امسح تصفية البحث.",
+  "Upload your first image or clear the search.": "ارفع أول صورة أو امسح تصفية البحث.",
   "Usable received": "الكمية الصالحة المستلمة",
   Use: "الاستخدام",
   "Use Up and Down controls on any screen size. Save Order normalizes positions.":
@@ -1559,8 +1558,8 @@ export const dashboardUiArabic: Record<string, string> = {
   "Visual preview only — no duplicate homepage data is created.":
     "معاينة مرئية دون إنشاء بيانات إضافية للصفحة الرئيسية.",
   "WebP quality": "جودة WebP",
-  "by updating their Supabase category assignment.":
-    "بتحديث التصنيف المرتبط بها في قاعدة البيانات.",
+  "by updating their category assignment.":
+    "بتحديث التصنيف المرتبط بها.",
   "completed ·": "مكتمل ·",
   "currently use this brand. Choose where they should move before deletion.":
     "مرتبطة حاليًا بهذه العلامة. اختر وجهتها قبل الحذف.",
@@ -1599,7 +1598,7 @@ export const dashboardUiArabic: Record<string, string> = {
   "Space Call": "Space Call",
   "Space Call AI": "Space Call AI",
   "Space Call Admin": "Space Call Admin",
-  "Supabase Storage": "Supabase Storage",
+  "Media storage": "Media storage",
   USD: "USD",
   apple: "apple",
   field_key: "field_key",
@@ -1625,7 +1624,7 @@ export const dashboardUiArabic: Record<string, string> = {
   "Add field": "إضافة حقل",
   "Add navigation item": "إضافة عنصر تنقل",
   "Admin permission required": "صلاحية المسؤول مطلوبة",
-  "All records are saved directly to Supabase.": "تُحفظ كل السجلات مباشرة في قاعدة البيانات.",
+  "Every record is saved as you go.": "تُحفظ كل السجلات أولاً بأول.",
   "Analyze to inspect": "حلل الصور لفحصها",
   "Attention required": "يحتاج مراجعة",
   "Authenticator enrollment incomplete": "إعداد تطبيق المصادقة غير مكتمل",
@@ -1797,8 +1796,8 @@ export const dashboardUiArabic: Record<string, string> = {
   "Stock changes for this variant will appear here automatically.":
     "ستظهر تعديلات مخزون هذا المتغير هنا تلقائيًا.",
   "Stored media": "الوسائط المحفوظة",
-  "The default is USD 2.00 per order. Changes here are reflected in the storefront cart and are enforced server-side for new orders. Staff can still override delivery on an unpaid order.":
-    "القيمة الافتراضية دولاران لكل طلب. تنعكس التعديلات في سلة المتجر ويطبقها الخادم على الطلبات الجديدة. يمكن للموظف تعديل توصيل طلب لم يُدفع بعد.",
+  "The default is USD 2.00 per order. It applies to new orders; staff can still change delivery on an unpaid order.":
+    "القيمة الافتراضية دولاران لكل طلب، وتنطبق على الطلبات الجديدة. يمكن للموظف تعديل توصيل طلب لم يُدفع بعد.",
   "The first successful storefront order will appear here automatically.":
     "سيظهر أول طلب ناجح من المتجر هنا تلقائيًا.",
   "These fields appear automatically in products assigned to this category and define the storefront specification sections.":
@@ -1863,4 +1862,23 @@ export const dashboardUiArabic: Record<string, string> = {
     "ما قدر الذكاء الاصطناعي يجهّز معلومات صالحة لهالمنتج.",
   "Live product research is limited for new or uncommon models. Open Advanced AI options and paste the official specification text or the manufacturer page link, then run again.":
     "البحث المباشر محدود للموديلات الجديدة أو النادرة. افتح الخيارات المتقدمة والصق نص المواصفات الرسمية أو رابط صفحة الشركة، وبعدين أعد البحث.",
+  "Your store name and logo appear in the storefront header and footer.":
+    "يظهر اسم المتجر وشعاره في أعلى المتجر وأسفله.",
+  "WhatsApp appears on the contact page and at checkout.":
+    "يظهر واتساب في صفحة التواصل وعند إتمام الطلب.",
+  "Charged on every order at checkout. Enter 0 for free delivery.":
+    "تُضاف إلى كل طلب عند الدفع. أدخل 0 للتوصيل المجاني.",
+  "Social links appear in the storefront footer.":
+    "تظهر روابط التواصل الاجتماعي أسفل المتجر.",
+  "Unable to load hero banners.":
+    "تعذر تحميل البانرات الرئيسية.",
+  "Only admins can permanently delete published sections.":
+    "الحذف النهائي للأقسام المنشورة متاح للمشرفين فقط.",
+  "Homepage sections published.":
+    "تم نشر أقسام الصفحة الرئيسية.",
+  "Only published, visible sections appear on the storefront.":
+    "تظهر في المتجر الأقسام المنشورة والظاهرة فقط.",
+  "Image uploaded to the media library.":
+    "تم رفع الصورة إلى مكتبة الوسائط.",
+  "Drafts": "المسودات",
 };

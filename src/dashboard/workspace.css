@@ -1435,10 +1435,10 @@
   }
 }
 
-/* Integrated workspace: a real desktop grid, not an optional overlay menu.
-   Desktop-site browsers usually report a ~980px CSS viewport; begin at tablet
-   width so the full sidebar remains attached in that mode, including RTL. */
-@media (min-width: 768px) {
+/* Integrated workspace: a real desktop grid from laptop width. Phones,
+   tablets and phones in desktop-site mode (~980px) use the bottom bar and the
+   navigation drawer instead, so the work area keeps the full screen. */
+@media (min-width: 1024px) {
   .dashboard-theme-scope {
     --dashboard-integrated-sidebar-width: clamp(232px, 24vw, 272px);
     display: grid;
@@ -2493,7 +2493,7 @@
     box-shadow: none;
   }
 }
-@media (max-width: 767px) {
+@media (max-width: 1023px) {
   /* A translated off-screen drawer still paints its shadow into the chat. */
   .dashboard-theme-scope[data-messages-route="true"]:not([data-mobile-menu-open="true"]) .dashboard-sidebar.sidebar-polished {
     visibility: hidden;

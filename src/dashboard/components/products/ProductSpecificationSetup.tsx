@@ -1,4 +1,6 @@
-import { Loader2, Sparkles } from "lucide-react";
+import { Loader2, Plus } from "lucide-react";
+
+import { ProductTypeIcon } from "@/dashboard/components/products/ProductTypePicker";
 
 import {
   productTypeFieldPreview,
@@ -60,7 +62,7 @@ export default function ProductSpecificationSetup({
     return (
       <div className="dashboard-spec-setup" data-testid="product-spec-setup" data-state="ready">
         <p className="text-sm font-semibold text-foreground">
-          <span aria-hidden="true">{productType.icon} </span>
+          <ProductTypeIcon name={productType.icon} className="me-1.5 inline size-4 align-[-3px] text-muted-foreground" />
           {ar
             ? `فئة «${categoryName}» ما فيها حقول بعد`
             : `“${categoryName}” has no specification fields yet`}
@@ -80,7 +82,7 @@ export default function ProductSpecificationSetup({
           {busy ? (
             <Loader2 className="size-4 animate-spin" aria-hidden="true" />
           ) : (
-            <Sparkles className="size-4" aria-hidden="true" />
+            <Plus className="size-4" aria-hidden="true" />
           )}
           {ar
             ? `جهّز ${fieldCount} حقل لـ${label}`
