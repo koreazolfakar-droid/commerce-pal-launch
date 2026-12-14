@@ -37,7 +37,7 @@ test("customer and dashboard surfaces display public order numbers", async () =>
   const [myOrders, customerHub, ordersData, ordersPage, detailPage, quickDrawer, homeData] =
     await Promise.all([
       read("src/routes/my-orders.tsx"),
-      read("src/components/customer-account/CustomerAddressHub.tsx"),
+      read("src/components/customer-account/OrdersView.tsx"),
       read("src/dashboard/data/orders.ts"),
       read("src/dashboard/pages/OrdersPage.tsx"),
       read("src/dashboard/pages/OrderDetailPage.tsx"),

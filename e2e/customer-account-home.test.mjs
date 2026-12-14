@@ -121,11 +121,13 @@ test("account page, private order cache and synced theme are wired", async () =>
   assert.match(theme, /addEventListener\(THEME_CHANGE_EVENT/);
 
   // Profile fields are labelled, typed for autofill and validated before saving.
-  assert.match(hub, /htmlFor=\{id\}/);
+  // The shared Field primitive lives in address-ui.tsx.
+  const addressUi = await read("src/components/customer-account/address-ui.tsx");
+  assert.match(addressUi, /htmlFor=\{id\}/);
   assert.match(hub, /autoComplete="tel"/);
   assert.match(hub, /autoComplete="email"/);
   assert.match(hub, /profileFormProblem\(profileForm\)/);
-  assert.match(hub, /aria-invalid/);
+  assert.match(addressUi, /aria-invalid/);
 
   assert.match(home, /whatsappUrl\(/);
   assert.match(home, /rel="noopener noreferrer"/);
