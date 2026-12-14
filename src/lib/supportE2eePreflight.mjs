@@ -39,7 +39,7 @@ export function getMasterKeyForUser(userId, keys) {
     id === "ed25519:" + key ? key : null;
 }
 
-export async function assertSupportE2eeReady(client, enrollment) {
+export async function assertSupportE2eeReady(client, enrollment, onVerifiedRoster) {
   const fail = () => { throw new Error("Secure conversation unavailable; verify devices and try again."); };
   enrollment = validateSupportEnrollment(enrollment);
   const expected = new Set(enrollment.participants);
@@ -55,6 +55,7 @@ export async function assertSupportE2eeReady(client, enrollment) {
   };
   checkRoster();
   const devices = await crypto.getUserDeviceInfo([...expected], true);
+  const roster = [];
   for (const id of expected) {
     const identity = await crypto.getUserVerificationStatus(id);
     if (identity?.needsUserApproval !== false || identity.isCrossSigningVerified() !== true) fail();
@@ -62,6 +63,7 @@ export async function assertSupportE2eeReady(client, enrollment) {
     if (getMasterKeyForUser(id, publicKeys) !== enrollment.masterKeys[id]) fail();
     const knownDevices = devices.get(id);
     if (!knownDevices?.size) fail();
+    roster.push([id, [...knownDevices.keys()].sort()]);
     for (const deviceId of knownDevices.keys()) {
       const trust = await crypto.getDeviceVerificationStatus(id, deviceId);
       if (trust?.crossSigningVerified !== true || trust.signedByOwner !== true || trust.blocked !== false) fail();
@@ -71,5 +73,6 @@ export async function assertSupportE2eeReady(client, enrollment) {
   if (client.getSyncState() !== "SYNCING" || !await crypto.isEncryptionEnabledInRoom(enrollment.roomId)) fail();
   // This is not authorization to send: integrate the SDK's verified-device
   // isolation policy at encryption time and test actual wire events first.
+  if (onVerifiedRoster) onVerifiedRoster(JSON.stringify(roster.sort((a,b)=>a[0].localeCompare(b[0]))));
   return true;
 }
