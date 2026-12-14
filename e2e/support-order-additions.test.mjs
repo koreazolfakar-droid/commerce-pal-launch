@@ -127,7 +127,7 @@ test("idempotent request replay projects stale pending additions as expired with
     sql.indexOf("elsif p_action<>'request' then", sql.indexOf("-- Replay must report the current effective state")),
   );
   assert.match(replay, /select \* into ord from public\.store_orders/);
-  assert.match(replay, /when not found then 'expired'/);
+  assert.match(replay, /req\.status='pending' and \([\s\S]*not found[\s\S]*\) then 'expired'/);
   assert.match(replay, /req\.status='pending'/);
   assert.match(replay, /ord\.status not in \('new','confirmed'\)/);
   assert.match(replay, /ord\.payment_status<>'unpaid'/);
