@@ -36,11 +36,9 @@ const LazyMobileCategoryRail = lazy(() =>
 
 /** Mobile app style top bar: brand, quick actions, search field and category strip. */
 export function MobileTopBar({
-  activeSlug,
   showSearch = true,
   showCategoryRail = true,
 }: {
-  activeSlug?: string;
   showSearch?: boolean;
   showCategoryRail?: boolean;
 }) {
@@ -210,17 +208,16 @@ export function MobileTopBar({
           {showCategoryRail ? (
           <Suspense
             fallback={
-              <div className="scroll-rail flex gap-2 px-4 pb-2" aria-hidden="true">
+              <div className="flex h-10 border-b border-border px-1" aria-hidden="true">
                 {Array.from({ length: 4 }).map((_, index) => (
-                  <div
-                    key={index}
-                    className="shimmer h-8 w-[5.625rem] shrink-0 rounded-full bg-surface"
-                  />
+                  <div key={index} className="flex h-10 shrink-0 items-center px-3">
+                    <div className="shimmer h-3 w-16 rounded bg-surface" />
+                  </div>
                 ))}
               </div>
             }
           >
-            <LazyMobileCategoryRail activeSlug={activeSlug} />
+            <LazyMobileCategoryRail />
           </Suspense>
           ) : null}
         </div>
