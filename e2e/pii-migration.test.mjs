@@ -349,7 +349,12 @@ test("verification detects tampered or swapped ciphertext", async () => {
   assert.equal(report.store_orders.updated, 0);
 
   // Flip one ciphertext byte: authentication tag check fails.
-  const flipped = order.customer_phone_enc.slice(0, -2) + (order.customer_phone_enc.endsWith("A") ? "B" : "A") + order.customer_phone_enc.slice(-1);
+  // Decide the replacement from the character being replaced (second to
+  // last), not the last one: otherwise an "A" can be swapped for "A" and
+  // nothing changes (about 1 run in 64, since ciphertext is random).
+  const target = order.customer_phone_enc.at(-2);
+  const flipped = order.customer_phone_enc.slice(0, -2) + (target === "A" ? "B" : "A") + order.customer_phone_enc.slice(-1);
+  assert.notEqual(flipped, order.customer_phone_enc);
   await db.query(`update public.store_orders set customer_phone_enc = $2 where id = $1`, [order.id, flipped]);
   report = await runPiiMaintenance(keyring, serviceRpc, "verify", ["store_orders"]);
   assert.equal(report.store_orders.failed, 1);
