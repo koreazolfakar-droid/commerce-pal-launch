@@ -78,16 +78,14 @@ const iconMap: Record<string, typeof LayoutDashboard> = {
 // accidentally exposes the same href in more than one navigation group.
 const uniqueNavigationSections = (() => {
   const seen = new Set<string>();
-  return navSections
-    .map((section) => ({
+  return navSections.map((section) => ({
       ...section,
       items: section.items.filter((item) => {
         if (seen.has(item.href)) return false;
         seen.add(item.href);
         return true;
       }),
-    }))
-    .filter((section) => section.items.length > 0);
+    })).filter((section) => section.items.length > 0);
 })();
 
 const dailyRoutes = ["/dashboard", "/dashboard/pos", "/dashboard/orders", "/dashboard/messages", "/dashboard/inventory"];
