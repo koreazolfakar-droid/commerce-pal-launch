@@ -48,7 +48,7 @@ export function SupportThread({ customerId, viewerId, sender, ar, product, order
     };
     document.addEventListener("keydown", dismissOnEscape);
     return () => document.removeEventListener("keydown", dismissOnEscape);
-  }, [infoMessageId]);
+  }, [infoMessageId, closeMessageInfo]);
   const [copyMessageStatus, setCopyMessageStatus] = useState("");
   const replyGesture = useRef<{ id: string; x: number; y: number; active: boolean } | null>(null);
   useEffect(() => { setReplyTo(null); setContextMenuMessageId(null); setInfoMessageId(null); infoTriggerRef.current = null; replyGesture.current = null; setCopyMessageStatus(""); }, [customerId, viewerId, sender]);
