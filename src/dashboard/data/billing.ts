@@ -15,6 +15,7 @@ export type BillingSettings = {
   invoicePrefix: string;
   creditNotePrefix: string;
   maxCashierDiscountPercent: number;
+  maxCashierPayOutUsd: number;
   requireOpenShift: boolean;
   footerEn: string | null;
   footerAr: string | null;
@@ -178,6 +179,8 @@ function normalizeSettings(raw: any): BillingSettings {
     secondaryRounding: num(raw.secondaryRounding),
     taxRate: num(raw.taxRate),
     maxCashierDiscountPercent: num(raw.maxCashierDiscountPercent),
+    // Default matches the column default, so the page still saves before the migration lands.
+    maxCashierPayOutUsd: num(raw.maxCashierPayOutUsd ?? 50),
     version: num(raw.version),
   };
 }
@@ -267,6 +270,10 @@ const ERROR_MESSAGES: Record<string, { en: string; ar: string }> = {
   },
   shift_closed: { en: "This shift is already closed.", ar: "هذه الوردية مغلقة." },
   shift_not_found: { en: "Shift not found.", ar: "الوردية غير موجودة." },
+  shift_not_yours: {
+    en: "Only the cashier who opened this shift, or an admin, can do this.",
+    ar: "فقط الكاشير الذي فتح هذه الوردية، أو المدير، يمكنه القيام بذلك.",
+  },
   shift_already_open: {
     en: "A shift is already open on this register.",
     ar: "يوجد وردية مفتوحة على هذا الصندوق.",
@@ -354,6 +361,14 @@ const ERROR_MESSAGES: Record<string, { en: string; ar: string }> = {
   },
   invalid_settings: { en: "Some settings are not valid.", ar: "بعض الإعدادات غير صالحة." },
   cash_movement_reason_required: { en: "Write a reason.", ar: "اكتب السبب." },
+  cash_out_exceeds_drawer: {
+    en: "That is more cash than the drawer should hold.",
+    ar: "المبلغ أكبر من النقد المتوقع في الصندوق.",
+  },
+  cash_out_limit_exceeded: {
+    en: "This pay-out is over the cashier limit for this shift. Ask an admin.",
+    ar: "هذا السحب يتجاوز حد الكاشير لهذه الوردية. اطلب من المدير.",
+  },
   order_cancelled: { en: "The order is cancelled.", ar: "الطلب ملغي." },
   "dashboard staff required": {
     en: "Your session needs verification again. Sign in to continue.",
