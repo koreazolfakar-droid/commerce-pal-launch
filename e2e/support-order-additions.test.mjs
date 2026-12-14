@@ -103,6 +103,9 @@ test("expiry projection derives stale pending state from the authoritative order
   assert.match(sql, /case when a\.status='pending' and \(o\.status not in \('new','confirmed'\) or o\.payment_status<>'unpaid' or o\.version<>a\.order_version or o\.total<>a\.previous_total\) then 'expired' else a\.status end as status/);
   assert.match(sql, /o\.status in \('new','confirmed'\) and o\.payment_status='unpaid'/);
   assert.match(sql, /ord\.status not in \('new','confirmed'\) or ord\.payment_status<>'unpaid'/);
+  assert.match(sql, /select \* into ord from public\.store_orders\s+where id=req\.order_id and customer_user_id=req\.customer_id/);
+  assert.match(sql, /return jsonb_build_object\('id',req\.id,'status','expired'\)/);
+  assert.match(sql, /if req\.status='pending' and \(not found or ord\.status not in \('new','confirmed'\) or ord\.payment_status<>'unpaid'\s+or ord\.version<>req\.order_version or ord\.total<>req\.previous_total\) then/);
   assert.match(sql, /ord\.version<>req\.order_version or ord\.total<>req\.previous_total/);
   assert.doesNotMatch(sql, /update private\.support_order_additions set status='expired'/);
 });
