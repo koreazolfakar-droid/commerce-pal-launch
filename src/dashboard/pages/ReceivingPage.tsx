@@ -19,6 +19,9 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation } from "wouter";
+import { useSupplierLinePrefill } from "@/dashboard/hooks/useSupplierLinePrefill";
+import { optionsLinkedToSupplier } from "@/dashboard/lib/supplierMapping";
+import { Link2 } from "lucide-react";
 import { toast } from "sonner";
 import {
   approveReceiving,
@@ -211,7 +214,12 @@ export default function ReceivingPage({
           : false;
   const markPanelSaved = useDashboardUnsavedChanges(panelDirty);
   const closePanel = () => {
-    if (saving || mutationLock.current || (panelDirty && !window.confirm(t("Discard unsaved changes?")))) return;
+    if (
+      saving ||
+      mutationLock.current ||
+      (panelDirty && !window.confirm(t("Discard unsaved changes?")))
+    )
+      return;
     markPanelSaved();
     if (purchaseOrderCreateMode) navigate("/dashboard/purchase-orders");
     else setPanel(null);
@@ -264,7 +272,38 @@ export default function ReceivingPage({
   const locations = workspace?.locations.filter((location) => location.isActive) ?? [];
   const purchaseOrders = useMemo(() => workspace?.purchaseOrders ?? [], [workspace]);
   const receivings = useMemo(() => workspace?.receivings ?? [], [workspace]);
-  const productOptions = workspace?.productOptions ?? [];
+  const productOptions = useMemo(() => workspace?.productOptions ?? [], [workspace]);
+  const supplierPrefill = useSupplierLinePrefill({
+    enabled: panel === "po",
+    supplierId: poSupplierId,
+    currency: poCurrency,
+    lines: poLines,
+    setLines: setPoLines,
+    options: productOptions,
+  });
+  const supplierLinkedOptions = useMemo(
+    () => optionsLinkedToSupplier(supplierPrefill.links, poSupplierId, productOptions),
+    [poSupplierId, productOptions, supplierPrefill.links],
+  );
+  const addSupplierLinkedLines = () => {
+    const used = new Set(poLines.map((line) => line.optionKey));
+    const fresh = supplierLinkedOptions.filter((option) => !used.has(option.key));
+    setPoLines((current) => [
+      // A single untouched starter line is replaced, not kept as an extra row.
+      ...(current.length === 1 &&
+      current[0].unitCost === "0" &&
+      current[0].expectedQuantity === "1" &&
+      !supplierLinkedOptions.some((option) => option.key === current[0].optionKey)
+        ? []
+        : current),
+      ...fresh.map((option) => ({
+        id: crypto.randomUUID(),
+        optionKey: option.key,
+        expectedQuantity: "1",
+        unitCost: "0",
+      })),
+    ]);
+  };
   const openPurchaseOrders = purchaseOrders.filter(
     (po) => po.status === "ordered" || po.status === "partially_received",
   );
@@ -361,7 +400,12 @@ export default function ReceivingPage({
   }, [poLines.length, poLocationId, poSupplierId, purchaseOrderCreateMode, workspace]);
 
   const openPanel = (next: Exclude<Panel, null>) => {
-    if (saving || mutationLock.current || (panelDirty && !window.confirm(t("Discard unsaved changes?")))) return;
+    if (
+      saving ||
+      mutationLock.current ||
+      (panelDirty && !window.confirm(t("Discard unsaved changes?")))
+    )
+      return;
     markPanelSaved();
     setPanel(next);
     if (next === "po") resetPo();
@@ -376,7 +420,8 @@ export default function ReceivingPage({
 
   const selectReceivingPo = (poId: string, discardExisting = false) => {
     if (
-      saving || mutationLock.current ||
+      saving ||
+      mutationLock.current ||
       (!discardExisting && receivingDirty && !window.confirm(t("Discard unsaved changes?")))
     )
       return;
@@ -639,7 +684,11 @@ export default function ReceivingPage({
 
   if (loading && !workspace) {
     return (
-      <div role="status" aria-label={t("Loading…")} className="grid min-h-[440px] place-items-center rounded-2xl border border-border bg-card">
+      <div
+        role="status"
+        aria-label={t("Loading…")}
+        className="grid min-h-[440px] place-items-center rounded-2xl border border-border bg-card"
+      >
         <Loader2 className="size-6 animate-spin text-indigo-600" />
       </div>
     );
@@ -647,7 +696,10 @@ export default function ReceivingPage({
 
   if (error && !workspace) {
     return (
-      <div role="alert" className="rounded-2xl border border-rose-100 bg-rose-50 p-6 dark:border-rose-900 dark:bg-rose-950/30">
+      <div
+        role="alert"
+        className="rounded-2xl border border-rose-100 bg-rose-50 p-6 dark:border-rose-900 dark:bg-rose-950/30"
+      >
         <div className="text-sm font-bold text-rose-700">{t("Receiving could not be loaded.")}</div>
         <div className="mt-1 text-xs text-rose-600">{error}</div>
         <button
@@ -668,16 +720,34 @@ export default function ReceivingPage({
     .reduce((sum, receipt) => sum + receipt.stockUnits, 0);
 
   return (
-    <fieldset disabled={saving || loading || refreshing} aria-busy={saving || loading || refreshing} className="min-w-0">
-      {saving ? <p role="status" className="mb-3 text-sm text-muted-foreground">{lang === "ar" ? "جارٍ الحفظ… انتظر اكتمال العملية." : "Saving… Wait for the operation to complete."}</p> : null}
+    <fieldset
+      disabled={saving || loading || refreshing}
+      aria-busy={saving || loading || refreshing}
+      className="min-w-0"
+    >
+      {saving ? (
+        <p role="status" className="mb-3 text-sm text-muted-foreground">
+          {lang === "ar"
+            ? "جارٍ الحفظ… انتظر اكتمال العملية."
+            : "Saving… Wait for the operation to complete."}
+        </p>
+      ) : null}
       <PageHeader
         eyebrow="Commerce / Operations"
-        title={purchaseOrderCreateMode ? "Create Purchase Order" : purchaseOrdersMode ? "Purchase Orders" : "Receiving"}
-        description={purchaseOrderCreateMode
-          ? "Create a supplier purchase order with products, ordered quantities and unit costs."
-          : purchaseOrdersMode
-            ? "Create, submit, filter and track supplier purchase orders before stock intake."
-            : "Receive supplier invoices against issued POs. Stock changes only after explicit approval."}
+        title={
+          purchaseOrderCreateMode
+            ? "Create Purchase Order"
+            : purchaseOrdersMode
+              ? "Purchase Orders"
+              : "Receiving"
+        }
+        description={
+          purchaseOrderCreateMode
+            ? "Create a supplier purchase order with products, ordered quantities and unit costs."
+            : purchaseOrdersMode
+              ? "Create, submit, filter and track supplier purchase orders before stock intake."
+              : "Receive supplier invoices against issued POs. Stock changes only after explicit approval."
+        }
       >
         {!purchaseOrderCreateMode ? (
           <button
@@ -699,10 +769,7 @@ export default function ReceivingPage({
           </button>
         ) : purchaseOrdersMode ? (
           <>
-            <button
-              onClick={() => openPanel("supplier")}
-              className="dashboard-button"
-            >
+            <button onClick={() => openPanel("supplier")} className="dashboard-button">
               <Truck className="size-3.5" />
               {t("Supplier")}
             </button>
@@ -967,6 +1034,27 @@ export default function ReceivingPage({
                             </option>
                           ))}
                         </select>
+                        {(() => {
+                          const hint = supplierPrefill.hintFor(line.optionKey);
+                          if (!hint) return null;
+                          return (
+                            <span
+                              data-testid="po-line-supplier-hint"
+                              className="mt-1 block text-[9px] text-indigo-600"
+                            >
+                              {hint.supplierSku
+                                ? `${lang === "ar" ? "كود المورّد" : "Supplier code"}: ${hint.supplierSku}`
+                                : lang === "ar"
+                                  ? "مربوط بهالمورّد"
+                                  : "Linked to this supplier"}
+                              {hint.currencyMismatch
+                                ? lang === "ar"
+                                  ? " · السعر المحفوظ بعملة تانية"
+                                  : " · saved cost is in another currency"
+                                : ""}
+                            </span>
+                          );
+                        })()}
                       </label>
                       <label>
                         <FieldLabel>{t("Expected qty")}</FieldLabel>
@@ -1083,24 +1171,38 @@ export default function ReceivingPage({
                 </div>
 
                 <div className="flex flex-wrap justify-between gap-2">
-                  <button
-                    onClick={() => {
-                      const option = productOptions[0];
-                      if (!option) return;
-                      setPoLines((current) => [
-                        ...current,
-                        {
-                          id: crypto.randomUUID(),
-                          optionKey: option.key,
-                          expectedQuantity: "1",
-                          unitCost: "0",
-                        },
-                      ]);
-                    }}
-                    className="flex h-9 items-center gap-2 rounded-xl border border-slate-200 px-3 text-[11px] font-bold text-slate-600"
-                  >
-                    <Plus className="size-3.5" /> {t("Add line")}
-                  </button>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      onClick={() => {
+                        const option = productOptions[0];
+                        if (!option) return;
+                        setPoLines((current) => [
+                          ...current,
+                          {
+                            id: crypto.randomUUID(),
+                            optionKey: option.key,
+                            expectedQuantity: "1",
+                            unitCost: "0",
+                          },
+                        ]);
+                      }}
+                      className="flex h-9 items-center gap-2 rounded-xl border border-slate-200 px-3 text-[11px] font-bold text-slate-600"
+                    >
+                      <Plus className="size-3.5" /> {t("Add line")}
+                    </button>
+                    {supplierLinkedOptions.length ? (
+                      <button
+                        type="button"
+                        onClick={addSupplierLinkedLines}
+                        className="flex h-9 items-center gap-2 rounded-xl border border-indigo-200 px-3 text-[11px] font-bold text-indigo-600"
+                      >
+                        <Link2 className="size-3.5" />{" "}
+                        {lang === "ar"
+                          ? `زيد منتجات هالمورّد (${supplierLinkedOptions.length})`
+                          : `Add this supplier's products (${supplierLinkedOptions.length})`}
+                      </button>
+                    ) : null}
+                  </div>
                   <button
                     onClick={() => void savePo()}
                     disabled={saving}
