@@ -1,3 +1,5 @@
+import { Link } from "@tanstack/react-router";
+
 import { HeroScene } from "@/components/HeroScene";
 import { useEffect, useMemo, useRef, useState } from "react";
 
@@ -15,6 +17,14 @@ export function HomeHero({
 }) {
   const { t, language } = useLanguage();
   const [failedCmsSlideIds, setFailedCmsSlideIds] = useState<string[]>([]);
+  const [placeholderFailed, setPlaceholderFailed] = useState(false);
+  const placeholderRef = useRef<HTMLImageElement>(null);
+
+  // An image that already failed during server render never fires onError after hydration.
+  useEffect(() => {
+    const img = placeholderRef.current;
+    if (img && img.complete && img.naturalWidth === 0) setPlaceholderFailed(true);
+  }, []);
   const localizedCmsSlides = useMemo(
     () =>
       cmsHeroSlides
@@ -31,7 +41,6 @@ export function HomeHero({
   useEffect(() => {
     setActiveIndex((current) => (slideCount ? Math.min(current, slideCount - 1) : 0));
   }, [slideCount]);
-
 
   const cmsSlide = renderedSlides[activeIndex] ?? renderedSlides[0];
   const heroSource = localizedCmsSlides.length ? "supabase-cms" : "placeholder";
@@ -52,9 +61,7 @@ export function HomeHero({
           const dx = touch.clientX - start.x;
           const dy = touch.clientY - start.y;
           if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) {
-            setActiveIndex(
-              (index) => (index + (dx < 0 ? 1 : -1) + slideCount) % slideCount,
-            );
+            setActiveIndex((index) => (index + (dx < 0 ? 1 : -1) + slideCount) % slideCount);
           }
         }}
         data-testid="home-hero"
@@ -74,6 +81,23 @@ export function HomeHero({
               )
             }
           />
+        ) : placeholderFailed ? (
+          // The stored hero image is unavailable: show a plain branded panel
+          // instead of a broken-image icon on a dark box.
+          <div
+            data-testid="home-hero-fallback"
+            className="absolute inset-0 z-[1] flex flex-col items-start justify-end gap-4 p-5 sm:p-8"
+          >
+            <p className="max-w-md text-xl font-semibold leading-snug sm:text-3xl">
+              {t("heroFallbackTitle")}
+            </p>
+            <Link
+              to="/shop"
+              className="inline-flex min-h-11 items-center rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+            >
+              {t("browseProducts")}
+            </Link>
+          </div>
         ) : (
           <picture
             data-testid="home-hero-media"
@@ -87,6 +111,8 @@ export function HomeHero({
               loading="eager"
               fetchPriority="high"
               decoding="async"
+              ref={placeholderRef}
+              onError={() => setPlaceholderFailed(true)}
               className="h-full w-full object-cover"
             />
           </picture>
@@ -104,9 +130,7 @@ export function HomeHero({
                 type="button"
                 className="grid size-11 shrink-0 place-items-center rounded-full text-lg text-white/90 transition hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                 aria-label={language === "ar" ? "الشريحة السابقة" : "Previous slide"}
-                onClick={() =>
-                  setActiveIndex((index) => (index - 1 + slideCount) % slideCount)
-                }
+                onClick={() => setActiveIndex((index) => (index - 1 + slideCount) % slideCount)}
               >
                 ‹
               </button>
@@ -139,9 +163,7 @@ export function HomeHero({
                 type="button"
                 className="grid size-11 shrink-0 place-items-center rounded-full text-lg text-white/90 transition hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                 aria-label={language === "ar" ? "الشريحة التالية" : "Next slide"}
-                onClick={() =>
-                  setActiveIndex((index) => (index + 1) % slideCount)
-                }
+                onClick={() => setActiveIndex((index) => (index + 1) % slideCount)}
               >
                 ›
               </button>
@@ -158,4 +180,3 @@ export function HomeHero({
     </>
   );
 }
-
