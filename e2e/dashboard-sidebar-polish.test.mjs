@@ -25,7 +25,7 @@ test("sidebar redesign scopes CSS to navigation and preserves integrated desktop
 });
 
 test("all dashboard navigation and disclosure behavior remains intact", () => {
-  assert.match(sidebar, /navSections\\s*\\.map\\(\\(section\\) =>/);
+  assert.match(sidebar, /navSections\s*\.map\(\(section\) =>/);
   assert.match(sidebar, /section\.items[\s\S]*?\.filter\(\(item\) => !unavailableDashboardRoutes\.has\(item\.href\)\)/);
   assert.match(sidebar, /item\.href !== "\/dashboard\/users" \|\| identity\.role === "admin"/);
   assert.match(sidebar, /toggleSection\(section\.label\)/);
