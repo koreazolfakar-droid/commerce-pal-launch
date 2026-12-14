@@ -113,3 +113,13 @@ test("same idempotency key with a changed quote is rejected without mutation", a
   const row = (await db.query("select quantity,status from private.support_order_additions where id=$1", [request])).rows[0];
   assert.deepEqual(row, { quantity: 1, status: "pending" });
 });
+
+
+test("missing order expires pending replay without mutating the stored request", async () => {
+  await seed();
+  await db.query("delete from public.store_orders where id=$1", [order]);
+  const beforeRequest = (await db.query("select * from private.support_order_additions where id=$1", [request])).rows[0];
+  const result = await replay();
+  assert.equal(result.status, "expired");
+  assert.deepEqual((await db.query("select * from private.support_order_additions where id=$1", [request])).rows[0], beforeRequest);
+});
