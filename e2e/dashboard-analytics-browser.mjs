@@ -273,6 +273,11 @@ try {
       const chart = page.locator(".analytics-chart").first();
       await chart.scrollIntoViewIfNeeded();
       const bounds = await chart.boundingBox();
+      // Park the (emulated) mouse on the tap point. Otherwise Chromium's
+      // synthetic mousemove after the tap's re-render fires at wherever an
+      // earlier step left the cursor; if that is outside the chart, Recharts
+      // sees a mouseout and hides the tooltip before it can be observed.
+      await page.mouse.move(bounds.x + 120, bounds.y + 100);
       const cdp = await context.newCDPSession(page);
       await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: true });
       await cdp.send("Input.dispatchTouchEvent", {
