@@ -118,3 +118,22 @@ test("confirmed unpaid approvals reserve only incremental stock and preserve ato
   assert.match(sql, /update public\.store_orders set subtotal=subtotal\+delta,total=result_total,version=version\+1/);
   assert.match(sql, /support_item_added/);
 });
+
+
+test("idempotent request replay projects stale pending additions as expired without mutating commerce state", async () => {
+  const sql = await read("supabase/migrations/20261214111500_support_order_addition_expiry_replay.sql");
+  const replay = sql.slice(
+    sql.indexOf("-- Replay must report the current effective state"),
+    sql.indexOf("elsif p_action<>'request' then", sql.indexOf("-- Replay must report the current effective state")),
+  );
+  assert.match(replay, /select \* into ord from public\.store_orders/);
+  assert.match(replay, /when not found then 'expired'/);
+  assert.match(replay, /req\.status='pending'/);
+  assert.match(replay, /ord\.status not in \('new','confirmed'\)/);
+  assert.match(replay, /ord\.payment_status<>'unpaid'/);
+  assert.match(replay, /ord\.version<>req\.order_version/);
+  assert.match(replay, /ord\.total<>req\.previous_total/);
+  assert.match(replay, /jsonb_build_object\('id',req\.id,'status',replay_status\)/);
+  assert.doesNotMatch(replay, /\b(update|insert|delete)\s+/i);
+  assert.match(sql, /return jsonb_build_object\('id',req\.id,'status',req\.status,'new_total',req\.new_total\)/);
+});
