@@ -35,7 +35,7 @@ import { AccountHome } from "@/components/customer-account/AccountHome";
 import { AddressBookView } from "@/components/customer-account/AddressBookView";
 import {
   Field,
-  IconTile,
+  RowIcon,
   SheetHeader,
   addressTypeIcon,
   cardClass,
@@ -205,7 +205,6 @@ export function CustomerAddressHub() {
       ar
         ? {
             title: "أين تريد أن نوصّل طلبك؟",
-            subtitle: "نحتاج موقعك لنعرض لك التوفر ووقت التوصيل.",
             search: "ابحث عن منطقة أو شارع...",
             current: "استخدام موقعي الحالي",
             currentHelp: "سنضع العلامة على موقعك لتأكيده",
@@ -214,7 +213,6 @@ export function CustomerAddressHub() {
             add: "إضافة عنوان جديد",
             saved: "العناوين المحفوظة",
             noSaved: "لا يوجد عناوين محفوظة بعد.",
-            noSavedHelp: "عنوانك المحفوظ يسرّع الطلبات القادمة.",
             default: "افتراضي",
             setDefault: "تعيين كعنوان افتراضي",
             edit: "تعديل العنوان",
@@ -268,7 +266,6 @@ export function CustomerAddressHub() {
           }
         : {
             title: "Where should we deliver to?",
-            subtitle: "We use your location to show availability and delivery time.",
             search: "Search for area, street name...",
             current: "Use current location",
             currentHelp: "We will pin your location for confirmation",
@@ -277,7 +274,6 @@ export function CustomerAddressHub() {
             add: "Add new address",
             saved: "Saved addresses",
             noSaved: "No saved addresses yet.",
-            noSavedHelp: "A saved address makes your next order faster.",
             default: "Default",
             setDefault: "Set as default",
             edit: "Edit address",
@@ -887,10 +883,10 @@ export function CustomerAddressHub() {
                     disabled={pending === item.type}
                     className={rowClass}
                   >
-                    <IconTile Icon={Icon} />
+                    <RowIcon Icon={Icon} />
                     <span className="min-w-0 flex-1">
-                      <span className="block text-sm font-bold">{item.title}</span>
-                      <span className="mt-0.5 block text-xs text-muted-foreground">{item.subtitle}</span>
+                      <span className="block text-[15px] font-medium leading-snug">{item.title}</span>
+                      <span className="mt-0.5 block text-[13px] leading-snug text-muted-foreground">{item.subtitle}</span>
                     </span>
                     {pending === item.type ? (
                       <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
@@ -916,7 +912,7 @@ export function CustomerAddressHub() {
             />
 
             <div className={"mt-5 flex items-center gap-3 p-3.5 " + cardClass}>
-              <IconTile Icon={TypeIcon} />
+              <RowIcon Icon={TypeIcon} />
               <span className="min-w-0 flex-1">
                 <span className="block font-extrabold">{typeMeta?.title || copy.chooseType}</span>
                 <span className="mt-0.5 block text-xs text-muted-foreground">{typeMeta?.subtitle}</span>

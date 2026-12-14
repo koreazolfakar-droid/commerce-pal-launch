@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 
 import {
-  IconTile,
+  RowIcon,
   addressTypeIcon,
   cardClass,
   rowClass,
@@ -29,7 +29,6 @@ import { addressDisplayLine, type CustomerAddress } from "@/lib/customerAccount"
 
 export type AddressBookCopy = {
   title: string;
-  subtitle: string;
   search: string;
   current: string;
   currentHelp: string;
@@ -37,7 +36,6 @@ export type AddressBookCopy = {
   elsewhereHelp: string;
   saved: string;
   noSaved: string;
-  noSavedHelp: string;
   default: string;
   setDefault: string;
   edit: string;
@@ -93,9 +91,7 @@ export function AddressBookView({
             <DialogTitle className="text-xl font-extrabold tracking-[-0.02em] sm:text-2xl">
               {copy.title}
             </DialogTitle>
-            <DialogDescription className="mt-1 text-[13px] leading-5 text-muted-foreground">
-              {copy.subtitle}
-            </DialogDescription>
+            <DialogDescription className="sr-only">{copy.title}</DialogDescription>
           </div>
           <div className="flex items-center gap-2">
             <button
@@ -149,15 +145,15 @@ export function AddressBookView({
         <button
           type="button"
           onClick={() => void startDraft(true)}
-          className="flex min-h-[4.25rem] w-full items-center gap-3 px-4 py-3 text-start transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:opacity-70"
+          className={rowClass}
           disabled={pending === "draft"}
         >
-          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
-            <Crosshair className="h-5 w-5" aria-hidden="true" />
-          </span>
+          <RowIcon Icon={Crosshair} className="text-primary" />
           <span className="min-w-0 flex-1">
-            <span className="block text-sm font-bold">{copy.current}</span>
-            <span className="mt-0.5 block text-xs text-muted-foreground">{copy.currentHelp}</span>
+            <span className="block text-[15px] font-medium leading-snug">{copy.current}</span>
+            <span className="mt-0.5 block text-[13px] leading-snug text-muted-foreground">
+              {copy.currentHelp}
+            </span>
           </span>
           {pending === "draft" ? (
             <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
@@ -165,24 +161,20 @@ export function AddressBookView({
             <NextIcon className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
           )}
         </button>
-        <button
-          type="button"
-          onClick={() => void startDraft(false)}
-          className="flex min-h-[4.25rem] w-full items-center gap-3 px-4 py-3 text-start transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-        >
-          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-surface text-foreground">
-            <MapPinned className="h-5 w-5" aria-hidden="true" />
-          </span>
+        <button type="button" onClick={() => void startDraft(false)} className={rowClass}>
+          <RowIcon Icon={MapPinned} />
           <span className="min-w-0 flex-1">
-            <span className="block text-sm font-bold">{copy.add}</span>
-            <span className="mt-0.5 block text-xs text-muted-foreground">{copy.elsewhereHelp}</span>
+            <span className="block text-[15px] font-medium leading-snug">{copy.add}</span>
+            <span className="mt-0.5 block text-[13px] leading-snug text-muted-foreground">
+              {copy.elsewhereHelp}
+            </span>
           </span>
           <NextIcon className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
         </button>
       </div>
 
-      <h3 className="mt-7 text-base font-extrabold tracking-[-0.01em]">{copy.saved}</h3>
-      <div className="mt-3 space-y-3">
+      <h3 className="mb-2 mt-6 px-1 text-[13px] font-medium text-muted-foreground">{copy.saved}</h3>
+      <div className="space-y-3">
         {loading ? (
           <div className="grid place-items-center py-10">
             <Loader2 className="h-6 w-6 animate-spin text-primary" aria-hidden="true" />
@@ -206,12 +198,10 @@ export function AddressBookView({
                   }}
                   className="flex min-w-0 flex-1 items-center gap-3 text-start"
                 >
-                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
-                    <Icon className="h-5 w-5" aria-hidden="true" />
-                  </span>
+                  <RowIcon Icon={Icon} />
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center gap-2">
-                      <span className="truncate text-sm font-extrabold">
+                      <span className="truncate text-[15px] font-medium">
                         {address.nickname || copy.saved}
                       </span>
                       {address.isDefault ? (
@@ -220,7 +210,7 @@ export function AddressBookView({
                         </span>
                       ) : null}
                     </span>
-                    <span className="mt-1 line-clamp-2 text-xs leading-5 text-muted-foreground">
+                    <span className="mt-0.5 line-clamp-2 text-[13px] leading-snug text-muted-foreground">
                       {addressDisplayLine(address)}
                     </span>
                   </span>
@@ -267,11 +257,9 @@ export function AddressBookView({
             );
           })
         ) : (
-          <div className="flex flex-col items-center gap-2 rounded-xl border border-border bg-surface/60 px-6 py-7 text-center">
-            <MapPinned className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
-            <p className="text-sm font-semibold">{copy.noSaved}</p>
-            <p className="text-xs leading-5 text-muted-foreground">{copy.noSavedHelp}</p>
-          </div>
+          <p className="rounded-xl border border-border bg-card px-4 py-5 text-center text-[13px] text-muted-foreground">
+            {copy.noSaved}
+          </p>
         )}
       </div>
 

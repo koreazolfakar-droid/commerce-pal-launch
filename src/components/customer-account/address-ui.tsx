@@ -65,25 +65,14 @@ export function SheetHeader({
   );
 }
 
-export function IconTile({
-  Icon,
-  tone = "primary",
-  className,
-}: {
-  Icon: LucideIcon;
-  tone?: "primary" | "neutral";
-  className?: string;
-}) {
+/** Plain leading icon, same size and weight as the rows on the account page. */
+export function RowIcon({ Icon, className }: { Icon: LucideIcon; className?: string }) {
   return (
-    <span
-      className={cn(
-        "grid h-10 w-10 shrink-0 place-items-center rounded-lg",
-        tone === "primary" ? "bg-primary/10 text-primary" : "bg-surface text-foreground",
-        className,
-      )}
-    >
-      <Icon className="h-5 w-5" aria-hidden="true" />
-    </span>
+    <Icon
+      className={cn("h-[18px] w-[18px] shrink-0 text-muted-foreground", className)}
+      strokeWidth={1.8}
+      aria-hidden="true"
+    />
   );
 }
 
@@ -91,7 +80,7 @@ export function IconTile({
 export const cardClass = "rounded-xl border border-border bg-card";
 
 export const rowClass =
-  "flex min-h-[4.25rem] w-full items-center gap-3 px-4 py-3 text-start transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:opacity-70";
+  "flex min-h-[56px] w-full items-center gap-3.5 px-4 py-3 text-start transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:opacity-70";
 
 export function Field({
   value,
