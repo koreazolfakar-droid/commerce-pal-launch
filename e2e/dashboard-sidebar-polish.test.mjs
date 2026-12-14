@@ -59,3 +59,15 @@ test("desktop navigation remains viewport-fixed alongside a reserved content gri
   assert.match(workspace, /width: var\(--dashboard-integrated-sidebar-width\)/);
   assert.match(workspace, /\.dashboard-theme-scope \.dashboard-desktop-content \{\s*grid-column: 2;/);
 });
+
+
+test("sidebar navigation renders each destination only once across all groups", () => {
+  assert.match(sidebar, /const uniqueNavigationSections = \(\(\) =>/);
+  assert.match(sidebar, /const seen = new Set<string>\(\)/);
+  assert.match(sidebar, /if \(seen\.has\(item\.href\)\) return false/);
+  assert.match(sidebar, /uniqueNavigationSections\.flatMap/);
+  assert.match(sidebar, /smallSidebar \? mobileSections : uniqueNavigationSections/);
+  assert.match(css, /--sc-side-accent: var\(--color-primary\)/);
+  assert.match(css, /dashboard-sidebar-action\[aria-current="page"\]::before/);
+  assert.match(css, /text-transform: uppercase/);
+});
