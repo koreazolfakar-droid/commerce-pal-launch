@@ -1078,6 +1078,8 @@
 }
 .dashboard-theme-scope .dashboard-modal-surface {
   box-shadow: 0 24px 64px rgb(7 14 28 / 0.22);
+  /* Beats the global dialog cap so each modal keeps its own width; phones override below. */
+  max-inline-size: min(calc(100vw - 1.5rem), var(--dashboard-modal-max, 32rem));
 }
 .dashboard-theme-scope .dashboard-mobile-nav {
   background: color-mix(in oklab, var(--dashboard-surface) 96%, transparent);

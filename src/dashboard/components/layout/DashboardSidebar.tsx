@@ -29,10 +29,12 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   PanelsTopLeft,
+  Receipt,
   SearchCheck,
   Settings2,
   ShoppingBag,
   Star,
+  Store,
   Tags,
   TicketPercent,
   UserCog,
@@ -68,9 +70,11 @@ const iconMap: Record<string, typeof LayoutDashboard> = {
   ScrollText: FileText,
   Settings2,
   LockKeyhole,
+  Store,
+  Receipt,
 };
 
-const dailyRoutes = ["/dashboard", "/dashboard/orders", "/dashboard/messages", "/dashboard/inventory"];
+const dailyRoutes = ["/dashboard", "/dashboard/pos", "/dashboard/orders", "/dashboard/messages", "/dashboard/inventory"];
 const dailyItems = dailyRoutes.flatMap((href) =>
   navSections.flatMap((section) => section.items.filter((item) => item.href === href)),
 );

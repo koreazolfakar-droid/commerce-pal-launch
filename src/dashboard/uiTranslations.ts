@@ -1881,4 +1881,14 @@ export const dashboardUiArabic: Record<string, string> = {
   "Image uploaded to the media library.":
     "تم رفع الصورة إلى مكتبة الوسائط.",
   "Drafts": "المسودات",
+  "Point of sale": "نقطة البيع",
+  "Invoices": "الفواتير",
+  "Billing settings": "إعدادات الفوترة",
+  "Sales / Register": "المبيعات / الصندوق",
+  "Sales / Billing": "المبيعات / الفوترة",
+  "Scan, charge and print in seconds.": "امسح واقبض واطبع خلال ثوانٍ.",
+  "Exchange rate, tax, invoice numbers and what prints on receipts.":
+    "سعر الصرف والضريبة وترقيم الفواتير وما يُطبع على الإيصالات.",
+  "Every sale from the register and the website, with credit notes and payments.":
+    "كل مبيعات الصندوق والموقع، مع الإشعارات الدائنة والدفعات.",
 };

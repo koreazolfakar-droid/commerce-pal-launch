@@ -1,18 +1,22 @@
-import { useId, type ReactNode } from "react";
+import { useId, type CSSProperties, type ReactNode } from "react";
 import { X } from "lucide-react";
 import { useDashboardModal } from "@/dashboard/hooks/useDashboardModal";
 import { useLanguage } from "@/dashboard/i18n";
+
+const MODAL_WIDTHS = { md: "32rem", lg: "42rem", xl: "56rem" } as const;
 
 export default function DashboardModal({
   title,
   subtitle,
   onClose,
   children,
+  size = "md",
 }: {
   title: string;
   subtitle: string;
   onClose: () => void;
   children: ReactNode;
+  size?: "md" | "lg" | "xl";
 }) {
   const ref = useDashboardModal(onClose);
   const titleId = useId();
@@ -30,7 +34,8 @@ export default function DashboardModal({
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className="dashboard-modal-surface max-h-[min(94dvh,850px)] w-full max-w-lg overflow-y-auto rounded-t-2xl border border-border bg-card p-5 text-card-foreground shadow-2xl sm:rounded-2xl sm:p-6"
+        style={{ "--dashboard-modal-max": MODAL_WIDTHS[size] } as CSSProperties}
+        className="dashboard-modal-surface max-h-[min(94dvh,850px)] w-full overflow-y-auto rounded-t-2xl border border-border bg-card p-5 text-card-foreground shadow-2xl sm:rounded-2xl sm:p-6"
       >
         <div className="mb-5 flex items-start justify-between gap-4 border-b border-border pb-4">
           <div className="min-w-0">
