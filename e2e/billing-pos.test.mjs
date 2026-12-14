@@ -17,6 +17,7 @@ const SERIAL_MIGRATION = read(
   "../supabase/migrations/20261129120000_serialized_sales_and_warranty.sql",
 );
 const BILLING_MIGRATION = read("../supabase/migrations/20261214120000_billing_pos_invoices.sql");
+const SAFEUPDATE_FIX = read("../supabase/migrations/20261214120100_fix_pos_sale_safeupdate.sql");
 
 function extractFunction(source, signature) {
   const start = source.indexOf(`create or replace function ${signature}`);
@@ -125,6 +126,37 @@ async function setSettings(patch) {
 
 let shift;
 
+// Supabase loads pg_safeupdate for API requests: a DELETE or UPDATE without a
+// WHERE clause fails with "DELETE requires a WHERE clause", even inside a
+// SECURITY DEFINER function. PGlite cannot load that extension, so check the
+// statements of every billing function directly.
+test("billing functions never run DELETE or UPDATE without WHERE (pg_safeupdate)", async () => {
+  const rows = (
+    await db.query(
+      `select n.nspname || '.' || p.proname as name, p.prosrc
+       from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+       where n.nspname in ('public', 'private')
+         and (p.proname like 'billing\\_%' or p.proname like 'pos\\_%'
+           or p.proname in ('get_billing_settings', 'update_billing_settings', 'list_invoices',
+             'get_invoice', 'issue_order_invoice', 'record_invoice_payment', 'void_invoice',
+             'store_sales_copy_source'))`,
+    )
+  ).rows;
+  assert.equal(rows.length, 26, `expected billing functions, found ${rows.length}`);
+  const offenders = [];
+  for (const { name, prosrc } of rows) {
+    const statements = prosrc.replace(/--[^\n]*/g, "").split(";");
+    for (const statement of statements) {
+      const match = statement.match(/(?:^|\b(?:then|else|loop|begin)\s+)((?:delete\s+from|update)\s[\s\S]*)$/i);
+      const text = match ? match[1] : statement.trim();
+      if (/^(delete\s+from|update)\s/i.test(text) && !/\bwhere\b/i.test(text)) {
+        offenders.push(`${name}: ${text.replace(/\s+/g, " ").slice(0, 120)}`);
+      }
+    }
+  }
+  assert.deepEqual(offenders, []);
+});
+
 before(async () => {
   db = new PGlite({ extensions: { pgcrypto, uuid_ossp } });
   await db.exec(FIXTURE);
@@ -135,6 +167,7 @@ before(async () => {
   await db.exec(BILLING_MIGRATION);
   // Applying twice must be safe.
   await db.exec(BILLING_MIGRATION);
+  await db.exec(SAFEUPDATE_FIX);
 
   await db.query(
     `insert into auth.users (id, email) values ($1, 'admin@example.test'), ($2, 'editor@example.test'), ($3, 'outsider@example.test')`,
