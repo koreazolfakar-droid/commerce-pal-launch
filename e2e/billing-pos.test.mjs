@@ -17,6 +17,10 @@ const SERIAL_MIGRATION = read(
   "../supabase/migrations/20261129120000_serialized_sales_and_warranty.sql",
 );
 const BILLING_MIGRATION = read("../supabase/migrations/20261214120000_billing_pos_invoices.sql");
+const SAFEUPDATE_FIX = read("../supabase/migrations/20261214120100_fix_pos_sale_safeupdate.sql");
+const CASH_CONTROLS = read(
+  "../supabase/migrations/20261214130000_pos_cash_controls_and_return_serials.sql",
+);
 
 function extractFunction(source, signature) {
   const start = source.indexOf(`create or replace function ${signature}`);
@@ -125,6 +129,37 @@ async function setSettings(patch) {
 
 let shift;
 
+// Supabase loads pg_safeupdate for API requests: a DELETE or UPDATE without a
+// WHERE clause fails with "DELETE requires a WHERE clause", even inside a
+// SECURITY DEFINER function. PGlite cannot load that extension, so check the
+// statements of every billing function directly.
+test("billing functions never run DELETE or UPDATE without WHERE (pg_safeupdate)", async () => {
+  const rows = (
+    await db.query(
+      `select n.nspname || '.' || p.proname as name, p.prosrc
+       from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+       where n.nspname in ('public', 'private')
+         and (p.proname like 'billing\\_%' or p.proname like 'pos\\_%'
+           or p.proname in ('get_billing_settings', 'update_billing_settings', 'list_invoices',
+             'get_invoice', 'issue_order_invoice', 'record_invoice_payment', 'void_invoice',
+             'store_sales_copy_source'))`,
+    )
+  ).rows;
+  assert.equal(rows.length, 26, `expected billing functions, found ${rows.length}`);
+  const offenders = [];
+  for (const { name, prosrc } of rows) {
+    const statements = prosrc.replace(/--[^\n]*/g, "").split(";");
+    for (const statement of statements) {
+      const match = statement.match(/(?:^|\b(?:then|else|loop|begin)\s+)((?:delete\s+from|update)\s[\s\S]*)$/i);
+      const text = match ? match[1] : statement.trim();
+      if (/^(delete\s+from|update)\s/i.test(text) && !/\bwhere\b/i.test(text)) {
+        offenders.push(`${name}: ${text.replace(/\s+/g, " ").slice(0, 120)}`);
+      }
+    }
+  }
+  assert.deepEqual(offenders, []);
+});
+
 before(async () => {
   db = new PGlite({ extensions: { pgcrypto, uuid_ossp } });
   await db.exec(FIXTURE);
@@ -135,6 +170,10 @@ before(async () => {
   await db.exec(BILLING_MIGRATION);
   // Applying twice must be safe.
   await db.exec(BILLING_MIGRATION);
+  await db.exec(SAFEUPDATE_FIX);
+  await db.exec(CASH_CONTROLS);
+  // Applying twice must be safe.
+  await db.exec(CASH_CONTROLS);
 
   await db.query(
     `insert into auth.users (id, email) values ($1, 'admin@example.test'), ($2, 'editor@example.test'), ($3, 'outsider@example.test')`,
@@ -678,5 +717,169 @@ test("cash movements and closing compute the expected drawer per currency", asyn
       p_reason: "late",
     }),
     /shift_closed/,
+  );
+});
+
+test("cashier pay-outs stay on their own shift, within the limit and the drawer", async () => {
+  const move = (user, shiftId, kind, currency, amount) =>
+    rpc(user, "pos_record_cash_movement", {
+      p_shift_id: shiftId,
+      p_kind: kind,
+      p_currency: currency,
+      p_amount: amount,
+      p_reason: "Test movement",
+    });
+  const settings = await editor("get_billing_settings");
+  assert.equal(Number(settings.maxCashierPayOutUsd), 50);
+
+  const own = await editor("pos_open_shift", {
+    p_register_label: "Main",
+    p_opening_usd: 100,
+    p_opening_secondary: 500000,
+  });
+  const front = await admin("pos_open_shift", {
+    p_register_label: "Front",
+    p_opening_usd: 40,
+    p_opening_secondary: 0,
+  });
+
+  // Another person's shift: no movements, no closing.
+  await rejects(move(EDITOR, front.id, "pay_out", "USD", 5), /shift_not_yours/);
+  await rejects(move(EDITOR, front.id, "pay_in", "USD", 5), /shift_not_yours/);
+  await rejects(
+    editor("pos_close_shift", {
+      p_shift_id: front.id,
+      p_counted_usd: 40,
+      p_counted_secondary: 0,
+      p_notes: "not mine",
+    }),
+    /shift_not_yours/,
+  );
+
+  // The cashier limit is cumulative per shift and counts LBP at the shift rate.
+  assert.equal(Number((await move(EDITOR, own.id, "pay_out", "USD", 30)).expectedUsd), 70);
+  await rejects(move(EDITOR, own.id, "pay_out", "USD", 25), /cash_out_limit_exceeded/);
+  await move(EDITOR, own.id, "pay_out", "USD", 20);
+  await rejects(move(EDITOR, own.id, "pay_out", "LBP", 1000), /cash_out_limit_exceeded/);
+  // Pay-ins are not limited.
+  await move(EDITOR, own.id, "pay_in", "USD", 500);
+
+  // Admins are not limited, but nobody can take more than the drawer holds.
+  await rejects(move(ADMIN, own.id, "pay_out", "USD", 551), /cash_out_exceeds_drawer/);
+  await rejects(move(ADMIN, own.id, "pay_out", "LBP", 500001), /cash_out_exceeds_drawer/);
+  const emptied = await move(ADMIN, own.id, "pay_out", "USD", 550);
+  assert.equal(Number(emptied.expectedUsd), 0);
+  await rejects(move(ADMIN, own.id, "pay_out", "USD", 0.01), /cash_out_exceeds_drawer/);
+
+  // Only admins change the limit; bad values are rejected cleanly.
+  await rejects(
+    editor("update_billing_settings", {
+      p_settings: { maxCashierPayOutUsd: 100000 },
+      p_expected_version: settings.version,
+    }),
+    /admin_required/,
+  );
+  await rejects(setSettings({ maxCashierPayOutUsd: -1 }), /invalid_settings/);
+  await rejects(setSettings({ exchangeRate: 0 }), /invalid_settings/);
+  const limited = await setSettings({ maxCashierPayOutUsd: 0 });
+  assert.equal(Number(limited.maxCashierPayOutUsd), 0);
+  await move(EDITOR, own.id, "pay_in", "USD", 10);
+  await rejects(move(EDITOR, own.id, "pay_out", "USD", 1), /cash_out_limit_exceeded/);
+  await setSettings({ maxCashierPayOutUsd: 50 });
+
+  // Admins can close any shift; cashiers close their own.
+  const closedFront = await admin("pos_close_shift", {
+    p_shift_id: front.id,
+    p_counted_usd: 40,
+    p_counted_secondary: 0,
+    p_notes: "end",
+  });
+  assert.equal(closedFront.status, "closed");
+  const closedOwn = await editor("pos_close_shift", {
+    p_shift_id: own.id,
+    p_counted_usd: 10,
+    p_counted_secondary: 500000,
+    p_notes: "end",
+  });
+  assert.equal(closedOwn.status, "closed");
+});
+
+test("a return kept aside (no restock) still checks the serial against the invoice", async () => {
+  const register = await editor("pos_open_shift", {
+    p_register_label: "Main",
+    p_opening_usd: 1000,
+    p_opening_secondary: 0,
+  });
+  const available = (
+    await db.query(
+      "select serial_number from public.store_receiving_serials where inventory_status = 'in_stock' order by serial_number",
+    )
+  ).rows.map((row) => row.serial_number);
+  assert.ok(available.length >= 2, `need two phones in stock, have ${available.length}`);
+  const [kept, restocked] = available;
+  const unsold = (
+    await db.query(
+      "select serial_number from public.store_receiving_serials where serial_number <> all($1::text[]) order by serial_number limit 1",
+      [[kept, restocked]],
+    )
+  ).rows[0]?.serial_number;
+
+  const invoice = await editor("pos_create_sale", {
+    p_payload: {
+      idempotency_key: key(),
+      shift_id: register.id,
+      items: [{ variant_id: PHONE_VARIANT, quantity: 2, serials: [kept, restocked] }],
+      expected_total: 600,
+      payments: [{ method: "cash", currency: "USD", amount: 600 }],
+    },
+  });
+  const lineId = invoice.lines[0].id;
+  const stockAfterSale = await stock(PHONE_VARIANT);
+  const returnOf = (serial, restock) =>
+    editor("pos_create_return", {
+      p_payload: {
+        idempotency_key: key(),
+        invoice_id: invoice.id,
+        shift_id: register.id,
+        reason: "Faulty unit",
+        restock,
+        lines: [{ line_id: lineId, quantity: 1, serials: [serial] }],
+        refunds: [{ method: "cash", currency: "USD", amount: 300 }],
+      },
+    });
+  const status = async (serial) =>
+    (
+      await one(
+        "select inventory_status from public.store_receiving_serials where serial_number = $1",
+        [serial],
+      )
+    ).inventory_status;
+
+  await rejects(returnOf("TOTALLY-FAKE", false), /serial_not_on_invoice/);
+  if (unsold) await rejects(returnOf(unsold, false), /serial_not_on_invoice/);
+
+  await returnOf(kept.toLowerCase(), false);
+  assert.equal(await status(kept), "returned");
+  assert.equal(await stock(PHONE_VARIANT), stockAfterSale);
+  // The same unit cannot be returned again, kept aside or restocked.
+  await rejects(returnOf(kept, false), /serial_not_on_invoice/);
+  await rejects(returnOf(kept, true), /serial_not_on_invoice/);
+
+  await returnOf(restocked, true);
+  assert.equal(await status(restocked), "in_stock");
+  assert.equal(await stock(PHONE_VARIANT), stockAfterSale + 1);
+
+  // A unit kept aside is not sold again.
+  await rejects(
+    editor("pos_create_sale", {
+      p_payload: {
+        idempotency_key: key(),
+        shift_id: register.id,
+        items: [{ variant_id: PHONE_VARIANT, quantity: 1, serials: [kept] }],
+        expected_total: 300,
+        payments: [{ method: "cash", currency: "USD", amount: 300 }],
+      },
+    }),
+    /serial_not_available/,
   );
 });

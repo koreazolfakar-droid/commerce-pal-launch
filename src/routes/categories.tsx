@@ -2,6 +2,7 @@ import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 
 import { CategoryGlyph } from "@/components/CategoryGlyph";
+import { CatalogLoadError } from "@/components/CatalogLoadError";
 import { StoreLayout } from "@/components/StoreLayout";
 import { publicSupabase } from "@/integrations/supabase/publicClient";
 import { categoryLabel, useLanguage } from "@/lib/i18n";
@@ -39,6 +40,7 @@ async function fetchManagedStoreCategories(): Promise<ManagedStoreCategory[] | n
 }
 
 export const Route = createFileRoute("/categories")({
+  errorComponent: CatalogLoadError,
   loader: async ({ context }) => {
     const [, managedCategories] = await Promise.all([
       context.queryClient.ensureQueryData(catalogQueryOptions()),

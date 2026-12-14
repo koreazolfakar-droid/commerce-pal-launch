@@ -2,6 +2,7 @@ import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 
 import { BrandLogo } from "@/components/BrandLogo";
+import { CatalogLoadError } from "@/components/CatalogLoadError";
 import { StoreLayout } from "@/components/StoreLayout";
 import { applyCmsBrands, buildStoreBrands } from "@/lib/brandDirectory";
 import { cmsSeoPage, fetchCmsSnapshot } from "@/lib/cms";
@@ -11,6 +12,7 @@ import { absoluteUrl, canonicalLink } from "@/lib/seo";
 import { STORE_NAME } from "@/lib/storeConfig";
 
 export const Route = createFileRoute("/brands")({
+  errorComponent: CatalogLoadError,
   loader: async ({ context }) => {
     const [, cms] = await Promise.all([
       context.queryClient.ensureQueryData(catalogQueryOptions()),

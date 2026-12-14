@@ -2,6 +2,7 @@ import { createFileRoute, notFound, redirect, useNavigate } from "@tanstack/reac
 import { useSuspenseQuery, useQuery } from "@tanstack/react-query";
 
 import { CatalogView } from "@/components/CatalogView";
+import { CatalogLoadError } from "@/components/CatalogLoadError";
 import { StoreLayout } from "@/components/StoreLayout";
 import { publicSupabase } from "@/integrations/supabase/publicClient";
 import { categoryLabel, useLanguage } from "@/lib/i18n";
@@ -60,6 +61,7 @@ export const Route = createFileRoute("/category/$slug")({
       });
     }
   },
+  errorComponent: CatalogLoadError,
   loader: async ({ context, params }) => {
     const [catalog, managedCategory] = await Promise.all([
       context.queryClient.ensureQueryData(catalogQueryOptions()),

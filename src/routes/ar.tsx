@@ -86,90 +86,99 @@ function ArabicLandingPage() {
   return (
     <StoreLayout>
       <main dir="rtl" lang="ar" className="mx-auto w-full max-w-6xl px-4 py-8 pb-28 sm:py-12">
-        <section className="overflow-hidden rounded-[2rem] border bg-card p-6 shadow-card sm:p-10">
-          <p className="text-sm font-bold text-primary">{storeName} لبنان</p>
-          <h1 className="mt-3 max-w-3xl text-3xl font-bold leading-[1.3] sm:text-5xl">
-            هواتف وإلكترونيات مع معلومات واضحة واختيار أسهل
+        <section className="rounded-xl border border-border bg-card p-5 sm:p-8">
+          <p className="text-sm font-medium text-muted-foreground">{storeName} · لبنان</p>
+          <h1 className="mt-2 max-w-2xl text-2xl font-bold leading-[1.35] sm:text-4xl">
+            هواتف وإلكترونيات مع توصيل لكل لبنان
           </h1>
-          <p className="mt-5 max-w-3xl text-base leading-8 text-muted-foreground sm:text-lg">
-            تصفّح الهواتف الذكية والتابلت واللابتوبات والسماعات والشواحن والإكسسوارات في{" "}
-            {storeName}. راجع السعر والتوفر والمواصفات، واحصل على دعم مباشر قبل الطلب وبعده.
+          <p className="mt-3 max-w-2xl text-base leading-7 text-muted-foreground">
+            الدفع عند الاستلام، مع ضمان وإمكانية إرجاع. عندك سؤال قبل الطلب؟ راسلنا على واتساب.
           </p>
-          <div className="mt-7 flex flex-wrap gap-3">
+          <div className="mt-6 flex flex-wrap gap-2">
             <Link
               to="/shop"
-              className="inline-flex min-h-12 items-center gap-2 rounded-full bg-primary px-6 py-3 font-bold text-primary-foreground"
+              className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-5 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
             >
-              تصفّح المنتجات <ArrowLeft className="h-4 w-4" />
+              تصفّح المنتجات <ArrowLeft className="h-4 w-4" aria-hidden="true" />
             </Link>
             <a
               href={whatsappHref}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex min-h-12 items-center gap-2 rounded-full border px-6 py-3 font-bold hover:bg-accent"
+              className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border px-5 text-sm font-medium transition-colors hover:bg-surface"
             >
-              <MessageCircle className="h-4 w-4" /> تواصل عبر واتساب
+              <MessageCircle className="h-4 w-4" aria-hidden="true" /> واتساب
             </a>
           </div>
         </section>
 
         <section className="mt-8" aria-labelledby="arabic-categories">
-          <h2 id="arabic-categories" className="text-2xl font-bold">
+          <h2 id="arabic-categories" className="text-lg font-bold">
             تسوّق حسب الفئة
           </h2>
-          <div className="mt-4 grid gap-3 sm:grid-cols-3">
+          <div className="mt-3 grid gap-2 sm:grid-cols-3">
             {categories.map(({ label, slug, icon: Icon }) => (
               <Link
                 key={slug}
                 to="/category/$slug"
                 params={{ slug }}
-                className="group flex items-center gap-4 rounded-2xl border bg-card p-5 transition-colors hover:border-primary/40 hover:bg-accent/50"
+                className="flex min-h-[56px] items-center gap-3.5 rounded-xl border border-border bg-card px-4 py-3 transition-colors hover:bg-surface"
               >
-                <span className="grid h-11 w-11 place-items-center rounded-2xl bg-primary/10 text-primary">
-                  <Icon className="h-5 w-5" />
-                </span>
-                <span className="font-bold">{label}</span>
+                <Icon
+                  className="h-[18px] w-[18px] shrink-0 text-muted-foreground"
+                  strokeWidth={1.8}
+                  aria-hidden="true"
+                />
+                <span className="text-[15px] font-medium">{label}</span>
               </Link>
             ))}
           </div>
         </section>
 
-        <section className="mt-8 grid gap-4 md:grid-cols-3" aria-label="مزايا التسوق">
-          <article className="rounded-2xl border bg-card p-5">
-            <Truck className="h-6 w-6 text-primary" />
-            <h2 className="mt-4 font-semibold">معلومات التوصيل</h2>
-            <p className="mt-2 text-sm leading-7 text-muted-foreground">
-              راجع تفاصيل الشحن والتوصيل قبل الطلب وتواصل معنا إذا احتجت تأكيداً لمنطقتك.
+        <section className="mt-8 grid gap-2 md:grid-cols-3" aria-label="مزايا التسوق">
+          <article className="rounded-xl border border-border bg-card p-4">
+            <Truck className="h-5 w-5 text-muted-foreground" strokeWidth={1.8} aria-hidden="true" />
+            <h2 className="mt-3 text-[15px] font-semibold">معلومات التوصيل</h2>
+            <p className="mt-1 text-[13px] leading-6 text-muted-foreground">
+              اعرف تفاصيل التوصيل لمنطقتك قبل الطلب.
             </p>
             <Link
               to="/shipping"
-              className="mt-4 inline-block text-sm font-bold text-primary hover:underline"
+              className="mt-2 inline-flex min-h-11 items-center text-[13px] font-medium text-primary hover:underline"
             >
               تفاصيل الشحن
             </Link>
           </article>
-          <article className="rounded-2xl border bg-card p-5">
-            <ShieldCheck className="h-6 w-6 text-primary" />
-            <h2 className="mt-4 font-semibold">الضمان والإرجاع</h2>
-            <p className="mt-2 text-sm leading-7 text-muted-foreground">
-              تجد معلومات الضمان والإرجاع وخطوات التواصل مع الدعم ضمن صفحات السياسات.
+          <article className="rounded-xl border border-border bg-card p-4">
+            <ShieldCheck
+              className="h-5 w-5 text-muted-foreground"
+              strokeWidth={1.8}
+              aria-hidden="true"
+            />
+            <h2 className="mt-3 text-[15px] font-semibold">الضمان والإرجاع</h2>
+            <p className="mt-1 text-[13px] leading-6 text-muted-foreground">
+              اقرأ شروط الضمان والإرجاع قبل الشراء.
             </p>
             <Link
               to="/warranty"
-              className="mt-4 inline-block text-sm font-bold text-primary hover:underline"
+              className="mt-2 inline-flex min-h-11 items-center text-[13px] font-medium text-primary hover:underline"
             >
               معلومات الضمان
             </Link>
           </article>
-          <article className="rounded-2xl border bg-card p-5">
-            <MessageCircle className="h-6 w-6 text-primary" />
-            <h2 className="mt-4 font-semibold">مساعدة قبل الشراء</h2>
-            <p className="mt-2 text-sm leading-7 text-muted-foreground">
-              اسأل عن المواصفات والتوافق والتوفر وأفضل خيار ضمن ميزانيتك قبل إتمام الطلب.
+          <article className="rounded-xl border border-border bg-card p-4">
+            <MessageCircle
+              className="h-5 w-5 text-muted-foreground"
+              strokeWidth={1.8}
+              aria-hidden="true"
+            />
+            <h2 className="mt-3 text-[15px] font-semibold">مساعدة قبل الشراء</h2>
+            <p className="mt-1 text-[13px] leading-6 text-muted-foreground">
+              لست متأكداً أي جهاز يناسبك؟ اسألنا عن المواصفات والتوفر.
             </p>
             <Link
               to="/help"
-              className="mt-4 inline-block text-sm font-bold text-primary hover:underline"
+              className="mt-2 inline-flex min-h-11 items-center text-[13px] font-medium text-primary hover:underline"
             >
               مركز المساعدة
             </Link>

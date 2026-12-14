@@ -189,12 +189,6 @@
     background: color-mix(in oklab, var(--color-surface) 80%, var(--color-card));
   }
 
-  .store-layout header[class*="lg:hidden"] + div[class*="lg:hidden"] nav > a {
-    min-height: 2.25rem;
-    height: auto;
-    border-color: color-mix(in oklab, var(--color-border) 80%, transparent);
-    padding-block: 0.35rem;
-  }
 }
 
 /* ---------- Category icons ---------- */

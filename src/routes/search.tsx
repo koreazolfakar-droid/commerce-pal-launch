@@ -2,6 +2,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 
 import { CatalogView } from "@/components/CatalogView";
+import { CatalogLoadError } from "@/components/CatalogLoadError";
 import { StoreLayout } from "@/components/StoreLayout";
 import { applyFilters, parseProductSearch, type ProductFilters } from "@/lib/filters";
 import { catalogQueryOptions, storefrontSearchQueryOptions } from "@/lib/queries";
@@ -12,6 +13,7 @@ import { useLanguage } from "@/lib/i18n";
 export const Route = createFileRoute("/search")({
   validateSearch: parseProductSearch,
   loaderDeps: ({ search }) => ({ q: search.q?.trim() ?? "" }),
+  errorComponent: CatalogLoadError,
   loader: async ({ context, deps }) => {
     await Promise.all([
       context.queryClient.ensureQueryData(catalogQueryOptions()),

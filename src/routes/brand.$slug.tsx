@@ -3,6 +3,7 @@ import { useMemo } from "react";
 
 import { CatalogView } from "@/components/CatalogView";
 import { categoryLabel, useLanguage } from "@/lib/i18n";
+import { CatalogLoadError } from "@/components/CatalogLoadError";
 import { StoreLayout } from "@/components/StoreLayout";
 import { publicSupabase } from "@/integrations/supabase/publicClient";
 import { applyFilters, parseProductSearch, type ProductFilters } from "@/lib/filters";
@@ -14,6 +15,7 @@ import type { StoreProduct } from "@/lib/storeTypes";
 
 export const Route = createFileRoute("/brand/$slug")({
   validateSearch: parseProductSearch,
+  errorComponent: CatalogLoadError,
   loader: async ({ context, params }) => {
     const [catalog, managedBrandResult] = await Promise.all([
       context.queryClient.ensureQueryData(catalogQueryOptions()),
