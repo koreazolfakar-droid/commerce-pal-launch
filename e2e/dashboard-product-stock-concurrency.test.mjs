@@ -141,6 +141,9 @@ function editor({
     },
     getProductImageResolution: () => "standard",
     t: (value) => value,
+    ar: false,
+    // Unknown failures keep their message; the friendly mapping has its own test.
+    friendlyProductSaveError: (message) => ({ message }),
     setStockBaseline: (value) => calls.baseline.push(value),
     setForm: (updater) => {
       // This harness tracks inventory reconciliation, not the independent

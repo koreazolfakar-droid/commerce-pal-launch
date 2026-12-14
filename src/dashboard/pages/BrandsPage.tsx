@@ -412,7 +412,7 @@ export default function BrandsPage() {
       setBrands((current) => [...current, created].sort((a, b) => a.order - b.order));
       resetFilters();
       setSelectedId(created.id);
-      toast.success("Brand duplicated in Supabase without copying product assignments.");
+      toast.success("Brand duplicated without its products.");
     } catch (cause) {
       toast.error(cause instanceof Error ? cause.message : "Brand duplication failed.");
     } finally {
@@ -477,8 +477,8 @@ export default function BrandsPage() {
       setAssignmentOpen(false);
       toast.success(
         productIds.length === 1
-          ? "Product assigned to " + selected.name + " in Supabase."
-          : productIds.length + " products assigned to " + selected.name + " in Supabase.",
+          ? "Product assigned to " + selected.name + "."
+          : productIds.length + " products assigned to " + selected.name + ".",
       );
     } catch (cause) {
       toast.error(cause instanceof Error ? cause.message : "Product assignment failed.");
@@ -496,7 +496,7 @@ export default function BrandsPage() {
       await assignProductsToDashboardBrand([product.id], null);
       patchProductBrandAssignments([product.id], null);
       setProductMenuId(null);
-      toast.success(product.name + " moved to Unbranded in Supabase.");
+      toast.success(product.name + " moved to Unbranded.");
     } catch (cause) {
       toast.error(cause instanceof Error ? cause.message : "Removing product from brand failed.");
     } finally {
@@ -521,7 +521,7 @@ export default function BrandsPage() {
     try {
       await assignProductsToDashboardBrand([moveProduct.id], destinationId);
       patchProductBrandAssignments([moveProduct.id], destination ?? null);
-      toast.success(moveProduct.name + " moved to " + destinationName + " in Supabase.");
+      toast.success(moveProduct.name + " moved to " + destinationName + ".");
       setMoveProduct(null);
       setMoveDestination("");
     } catch (cause) {
@@ -578,7 +578,7 @@ export default function BrandsPage() {
       setReorderMode(false);
       setReorderDraft([]);
       setSortMode("order");
-      toast.success("Brand order saved to Supabase.");
+      toast.success("Brand order saved.");
     } catch (cause) {
       toast.error(cause instanceof Error ? cause.message : "Saving brand order failed.");
     } finally {
@@ -983,7 +983,7 @@ export default function BrandsPage() {
                   </div>
                   <div className="mt-1 text-xs text-muted-foreground">
                     {t(
-                      "Brand assignment uses store_products.brand_id in Supabase as the single source of truth.",
+                      "Each product belongs to one brand.",
                     )}
                   </div>
                 </div>
@@ -1308,7 +1308,7 @@ export default function BrandsPage() {
       {moveProduct && (
         <DashboardModal
           title={t("Move Product")}
-          subtitle={moveProduct.name + " stays intact; only its Supabase brand assignment changes."}
+          subtitle={moveProduct.name + " stays intact; only its brand changes."}
           onClose={() => {
             if (mutationLock.current) return;
             setMoveProduct(null);

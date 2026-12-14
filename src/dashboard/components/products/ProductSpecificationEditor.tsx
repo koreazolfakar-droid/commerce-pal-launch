@@ -47,6 +47,7 @@ export default function ProductSpecificationEditor({
   reviewFocusRequest,
   onChange,
   onAiApply,
+  productTypeId,
 }: {
   template: ProductSpecificationTemplate;
   values: ProductSpecificationValues;
@@ -56,6 +57,8 @@ export default function ProductSpecificationEditor({
   reviewFocusRequest?: { key: string; nonce: number } | null;
   onChange: (key: string, value: string) => void;
   onAiApply: (values: Record<string, string>) => void;
+  /** Picks examples that fit the product, e.g. 55 inches for a TV screen. */
+  productTypeId?: string | null;
 }) {
   const { lang } = useLanguage();
   const ar = lang === "ar";
@@ -143,8 +146,8 @@ export default function ProductSpecificationEditor({
           </div>
           <p className="mt-1 max-w-xl text-xs leading-5 text-muted-foreground">
             {ar
-              ? "كل خانة فيها مثال توضيحي يناسب نوع المواصفة. انسخ فقط القيم الصحيحة من مواصفات جهازك؛ أمثلة الشاشة والبطارية والمعالج ليست معلومات عن هذا المنتج."
-              : "Each field shows an illustrative example. Only enter verified specifications for this device; screen, battery and processor examples do not describe this product."}
+              ? "كل خانة فيها مثال توضيحي بس. اكتب فقط القيم المؤكدة من مواصفات هالمنتج؛ الأمثلة ما بتنحفظ وما بتوصف منتجك."
+              : "Each field shows an illustrative example only. Enter verified specifications for this product; examples are never saved and do not describe it."}
           </p>
         </div>
         <AiAssistPanel
@@ -346,7 +349,7 @@ export default function ProductSpecificationEditor({
                   const generated = aiGeneratedKeys.has(field.key);
                   const issue = validateSpecificationValue(field, values[field.key] ?? "");
                   const suggestions = specificationFieldSuggestions(field.key);
-                  const example = specificationFieldExample(field, ar ? "ar" : "en");
+                  const example = specificationFieldExample(field, ar ? "ar" : "en", productTypeId);
                   const numericExample = /^\d+(?:[.,]\d+)?$/u.test(example);
                   const exampleWithUnit = numericExample && field.unit &&
                     field.unit.toLowerCase() !== "bluetooth"

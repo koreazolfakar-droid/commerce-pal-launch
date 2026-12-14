@@ -187,7 +187,7 @@ function MediaLibraryModal({
         <div className="flex items-center justify-between border-b border-slate-100 px-6 py-5">
           <div>
             <div className="text-[10px] font-bold uppercase tracking-[.16em] text-indigo-500">
-              {t("Supabase Storage")}
+              {t("Media storage")}
             </div>
             <div className="mt-1 text-lg font-bold text-[#14203a]">{t("Hero media library")}</div>
           </div>
@@ -320,8 +320,8 @@ export default function HeroBannersPage() {
       if (!nextSlides.length) setForm(EMPTY_FORM);
     } catch (cause) {
       if (request !== loadVersion.current) return;
-      setLoadError(cause instanceof Error ? cause.message : "Unable to load Hero CMS.");
-      handleHeroActionError(cause, "Unable to load Hero CMS.");
+      setLoadError(cause instanceof Error ? cause.message : "Unable to load hero banners.");
+      handleHeroActionError(cause, "Unable to load hero banners.");
     } finally {
       if (request === loadVersion.current) setLoading(false);
     }
@@ -773,7 +773,7 @@ export default function HeroBannersPage() {
       <PageHeader
         eyebrow="Store content / CMS"
         title="Hero banners"
-        description="Control the storefront hero, scheduling, links, responsive images and bilingual content from Supabase."
+        description="Hero banners, their schedule, links and images in both languages."
       >
         <button
           onClick={() => window.open("/", "_blank", "noopener,noreferrer")}

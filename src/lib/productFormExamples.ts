@@ -95,6 +95,66 @@ const SPECIFICATION_EXAMPLES: Readonly<Record<string, ExamplePair>> = {
   max_power: ["100", "100"],
   data_speed: ["480 Mbps", "480 Mbps"],
   material: ["نايلون مضفّر", "Braided nylon"],
+  // Headphone keys used by the template seeded in the database.
+  driver: ["40 مم", "40 mm"],
+  fit: ["فوق الأذن", "Over-ear"],
+  bluetooth: ["5.3", "5.3"],
+  codecs: ["AAC, SBC, LDAC", "AAC, SBC, LDAC"],
+  connection: ["Bluetooth + 3.5 مم", "Bluetooth + 3.5 mm"],
+  charging: ["USB-C", "USB-C"],
+  // TVs and projectors
+  smart_platform: ["Google TV", "Google TV"],
+  voice_assistant: ["Google Assistant", "Google Assistant"],
+  hdmi_ports: ["3 (HDMI 2.1)", "3 (HDMI 2.1)"],
+  usb_ports: ["2", "2"],
+  brightness: ["500", "500"],
+  projection_size: ["40 – 150", "40 – 150"],
+  contrast_ratio: ["3000:1", "3000:1"],
+  // Scales
+  scale_type: ["ميزان ذكي لتحليل الجسم", "Body composition (smart)"],
+  max_capacity: ["180", "180"],
+  precision: ["0.1 كغ", "0.1 kg"],
+  body_metrics: ["الدهون، العضلات، الماء، BMI", "Body fat, muscle, water, BMI"],
+  unit_options: ["kg / lb", "kg / lb"],
+  platform_material: ["زجاج مقسّى", "Tempered glass"],
+  power_source: ["بطاريات AAA", "AAA batteries"],
+  app_connectivity: ["Bluetooth", "Bluetooth"],
+  // Cameras
+  sensor_resolution: ["12", "12"],
+  max_video_resolution: ["4K بمعدل 60fps", "4K at 60fps"],
+  field_of_view: ["155°", "155°"],
+  stabilization: ["إلكتروني (EIS)", "Electronic (EIS)"],
+  night_vision: ["نعم", "Yes"],
+  storage_media: ["microSD حتى 256GB", "microSD up to 256GB"],
+  // Routers
+  wifi_standard: ["Wi-Fi 6 (802.11ax)", "Wi-Fi 6 (802.11ax)"],
+  wifi_speed: ["AX3000", "AX3000"],
+  bands: ["ثنائي النطاق", "Dual-band"],
+  coverage: ["150", "150"],
+  wan_ports: ["1 × 1 GbE", "1 × 1 GbE"],
+  lan_ports: ["3 × 1 GbE", "3 × 1 GbE"],
+  sim_support: ["شريحة 4G LTE", "4G LTE SIM"],
+  mesh_support: ["نعم", "Yes"],
+  max_devices: ["128", "128"],
+  // Keyboards & mice
+  peripheral_type: ["كيبورد وماوس", "Keyboard + mouse combo"],
+  switch_type: ["ميكانيكي (أحمر)", "Mechanical (red)"],
+  dpi: ["16000", "16000"],
+  rgb: ["نعم", "Yes"],
+  // Memory cards & drives
+  storage_type: ["microSD", "microSD"],
+  capacity: ["128", "128"],
+  read_speed: ["170", "170"],
+  write_speed: ["90", "90"],
+  interface: ["UHS-I", "UHS-I"],
+  speed_class: ["U3 · V30 · A2", "U3 · V30 · A2"],
+  // Personal care
+  device_type: ["سشوار", "Hair dryer"],
+  power: ["2000", "2000"],
+  heat_settings: ["3 درجات حرارة × سرعتين", "3 heat × 2 speed"],
+  attachments: ["فوهة تركيز وناشر", "Concentrator and diffuser"],
+  runtime: ["60", "60"],
+  wet_dry: ["نعم", "Yes"],
 };
 
 const UNIT_EXAMPLES: Readonly<Record<string, ExamplePair>> = {
@@ -114,7 +174,13 @@ const UNIT_EXAMPLES: Readonly<Record<string, ExamplePair>> = {
   m: ["1.5", "1.5"],
   hours: ["8", "8"],
   days: ["7", "7"],
+  minutes: ["60", "60"],
   bluetooth: ["5.3", "5.3"],
+  mp: ["12", "12"],
+  dpi: ["16000", "16000"],
+  "mb/s": ["150", "150"],
+  "ansi lumens": ["500", "500"],
+  m2: ["150", "150"],
 };
 
 export function productFormExample(key: string, lang: Language): string {
@@ -122,7 +188,86 @@ export function productFormExample(key: string, lang: Language): string {
   return pair ? pair[lang === "ar" ? 0 : 1] : "";
 }
 
-export function specificationFieldExample(field: { key: string; unit?: string }, lang: Language): string {
+/**
+ * Several product types share field keys with phones (screen size, resolution,
+ * operating system…). These keep a TV from suggesting "6.7 inches" or a laptop
+ * from suggesting "Android 15".
+ */
+const TYPE_SPECIFICATION_EXAMPLES: Readonly<Record<string, Readonly<Record<string, ExamplePair>>>> = {
+  tablets: {
+    display_size: ["11", "11"],
+    display_type: ["LCD", "LCD"],
+    display_resolution: ["2560 × 1600", "2560 × 1600"],
+    battery_capacity: ["8000", "8000"],
+    rear_camera: ["13 MP", "13 MP"],
+  },
+  laptops: {
+    ram: ["16", "16"],
+    storage: ["512", "512"],
+    display_size: ["14", "14"],
+    display_resolution: ["1920 × 1200", "1920 × 1200"],
+    display_type: ["IPS", "IPS"],
+    refresh_rate: ["144", "144"],
+    operating_system: ["Windows 11 Home", "Windows 11 Home"],
+  },
+  smartwatches: {
+    display_size: ["1.9", "1.9"],
+    connectivity: ["Bluetooth 5.3", "Bluetooth 5.3"],
+  },
+  consoles: {
+    processor: ["AMD Zen 2 بـ 8 أنوية", "AMD Zen 2, 8 cores"],
+    graphics: ["AMD RDNA 2", "AMD RDNA 2"],
+    storage: ["825", "825"],
+    ports: ["HDMI 2.1، 3 × USB", "HDMI 2.1, 3 × USB"],
+  },
+  monitors: {
+    display_size: ["27", "27"],
+    display_resolution: ["2560 × 1440", "2560 × 1440"],
+    display_type: ["IPS", "IPS"],
+    refresh_rate: ["165", "165"],
+    ports: ["2 × HDMI، 1 × DisplayPort", "2 × HDMI, 1 × DisplayPort"],
+  },
+  tvs: {
+    display_size: ["55", "55"],
+    display_resolution: ["3840 × 2160 (4K)", "3840 × 2160 (4K)"],
+    display_type: ["QLED", "QLED"],
+    connectivity: ["Wi-Fi 5، Bluetooth 5.0", "Wi-Fi 5, Bluetooth 5.0"],
+  },
+  projectors: {
+    display_resolution: ["1920 × 1080 (Full HD)", "1920 × 1080 (Full HD)"],
+    ports: ["HDMI، USB-A", "HDMI, USB-A"],
+    connectivity: ["Wi-Fi 5، Bluetooth 5.0", "Wi-Fi 5, Bluetooth 5.0"],
+  },
+  "power-banks": {
+    battery_capacity: ["20000", "20000"],
+    max_output: ["22.5", "22.5"],
+    ports: ["1 × USB-C، 2 × USB-A", "1 × USB-C, 2 × USB-A"],
+    weight: ["350", "350"],
+  },
+  cameras: {
+    battery_capacity: ["1720", "1720"],
+    connectivity: ["Wi-Fi 5", "Wi-Fi 5"],
+  },
+  peripherals: {
+    connectivity: ["لاسلكي 2.4 GHz + Bluetooth", "2.4 GHz wireless + Bluetooth"],
+    compatibility: ["Windows و macOS", "Windows and macOS"],
+    weight: ["80", "80"],
+  },
+  "personal-care": {
+    power_source: ["سلك كهربائي", "Corded"],
+  },
+  accessories: {
+    weight: ["30", "30"],
+  },
+};
+
+export function specificationFieldExample(
+  field: { key: string; unit?: string },
+  lang: Language,
+  productTypeId?: string | null,
+): string {
+  const typed = productTypeId ? TYPE_SPECIFICATION_EXAMPLES[productTypeId]?.[field.key] : undefined;
+  if (typed) return typed[lang === "ar" ? 0 : 1];
   const unit = field.unit?.trim().toLowerCase() ?? "";
   // Unit-sensitive examples avoid implying a laptop battery is 5000 Wh.
   const special = field.key === "battery_capacity" && unit === "wh"

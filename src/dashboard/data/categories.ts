@@ -251,6 +251,32 @@ export async function updateDashboardCategory(category: CatalogCategory) {
   return mapCategory(data as CategoryRow);
 }
 
+/**
+ * Give a category a ready-made specification template, only while it has none.
+ * A merchant-edited template is never replaced, and the category's slug,
+ * name, image and visibility are written back unchanged.
+ */
+export async function attachDashboardCategorySpecTemplate(
+  categoryId: string,
+  template: ProductSpecificationTemplate,
+): Promise<CatalogCategory> {
+  await requireDashboardStaff();
+  const { data, error } = await supabase
+    .from("store_categories")
+    .select("*")
+    .eq("id", categoryId)
+    .single();
+  throwIfError(error, "Loading category failed");
+  if (!data) throw new Error("Category not found.");
+  const current = mapCategory(data as CategoryRow);
+  if (current.specTemplate.sections.length) return current;
+  if (normalizeCategorySlug(current.slug) !== current.slug) {
+    // Saving through the category RPC would rewrite this slug (and its URL).
+    throw new Error("Open this category in Categories to add its specification fields.");
+  }
+  return updateDashboardCategory({ ...current, specTemplate: template });
+}
+
 export async function uploadDashboardCategoryImage(
   category: CatalogCategory,
   source: File,

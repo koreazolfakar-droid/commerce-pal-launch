@@ -1,5 +1,6 @@
 import { useId } from "react";
 import { useLanguage } from "@/dashboard/i18n";
+import { latinNumberInput } from "@/lib/numberInput";
 import { productFormExample } from "@/lib/productFormExamples";
 
 export function Panel({
@@ -102,7 +103,7 @@ export function Field({
       </span>
       <input
         value={value}
-        type={type}
+        type={type === "number" ? "text" : type}
         aria-label={t(label)}
         disabled={disabled}
         data-product-field={fieldKey}
@@ -110,9 +111,11 @@ export function Field({
         aria-describedby={describedBy}
         placeholder={example ? (lang === "ar" ? "مثال: " : "e.g. ") + example : undefined}
         inputMode={type === "number" ? (fieldKey === "stock" ? "numeric" : "decimal") : undefined}
-        min={type === "number" ? 0 : undefined}
-        step={type === "number" ? (fieldKey === "stock" ? 1 : "any") : undefined}
-        onChange={(event) => onChange(event.target.value)}
+        autoComplete={type === "number" ? "off" : undefined}
+        dir={type === "number" ? "ltr" : undefined}
+        onChange={(event) =>
+          onChange(type === "number" ? latinNumberInput(event.target.value) : event.target.value)
+        }
         className={`h-11 w-full rounded-lg border bg-card px-3 text-base text-foreground outline-none focus:border-primary disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground ${error ? "border-rose-500" : "border-border"}`}
       />
       {example ? (

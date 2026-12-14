@@ -289,7 +289,7 @@ export default function CategoriesPage() {
             )} KB → ${Math.round(uploaded.conversion.output.bytes / 1024)} KB.`,
           );
         } else {
-          toast.success("Category created in Supabase.");
+          toast.success("Category created.");
         }
 
         setCategories((current) => [...current, saved].sort((a, b) => a.order - b.order));
@@ -312,7 +312,7 @@ export default function CategoriesPage() {
         );
       } else {
         toast.success(
-          imageChange.remove ? "Category image removed." : "Category saved to Supabase.",
+          imageChange.remove ? "Category image removed." : "Category saved.",
         );
       }
 
@@ -359,7 +359,7 @@ export default function CategoriesPage() {
       const created = await createDashboardCategory(duplicate);
       setCategories((current) => [...current, created].sort((a, b) => a.order - b.order));
       setSelectedId(created.id);
-      toast.success("Category duplicated in Supabase without copying product assignments.");
+      toast.success("Category duplicated without its products.");
     } catch (cause) {
       toast.error(cause instanceof Error ? cause.message : "Category duplication failed.");
     }
@@ -397,7 +397,7 @@ export default function CategoriesPage() {
           : current,
       );
       setDeleteTarget(null);
-      toast.success("Category deleted and product assignments updated in Supabase.");
+      toast.success("Category deleted and its products updated.");
     } catch (cause) {
       toast.error(cause instanceof Error ? cause.message : "Category deletion failed.");
     } finally {
@@ -413,8 +413,8 @@ export default function CategoriesPage() {
       setAssignmentOpen(false);
       toast.success(
         productIds.length === 1
-          ? "Product assigned to " + selected.name + " in Supabase."
-          : productIds.length + " products assigned to " + selected.name + " in Supabase.",
+          ? "Product assigned to " + selected.name + "."
+          : productIds.length + " products assigned to " + selected.name + ".",
       );
     } catch (cause) {
       toast.error(cause instanceof Error ? cause.message : "Product assignment failed.");
@@ -426,7 +426,7 @@ export default function CategoriesPage() {
       await assignProductsToDashboardCategory([product.id], null);
       patchProductCategoryAssignments([product.id], null);
       setProductMenuId(null);
-      toast.success(product.name + " moved to Uncategorized in Supabase.");
+      toast.success(product.name + " moved to Uncategorized.");
     } catch (cause) {
       toast.error(
         cause instanceof Error ? cause.message : "Removing product from category failed.",
@@ -456,7 +456,7 @@ export default function CategoriesPage() {
     try {
       await assignProductsToDashboardCategory([moveProduct.id], destination);
       patchProductCategoryAssignments([moveProduct.id], destination);
-      toast.success(moveProduct.name + " moved to " + destinationName + " in Supabase.");
+      toast.success(moveProduct.name + " moved to " + destinationName + ".");
       setMoveProduct(null);
       setMoveDestination("");
     } catch (cause) {
@@ -501,7 +501,7 @@ export default function CategoriesPage() {
       setReorderMode(false);
       setReorderDraft([]);
       setSortMode("order");
-      toast.success("Category order saved to Supabase.");
+      toast.success("Category order saved.");
     } catch (cause) {
       toast.error(cause instanceof Error ? cause.message : "Saving category order failed.");
     }
@@ -961,7 +961,7 @@ export default function CategoriesPage() {
                   </div>
                   <div className="mt-1 text-[10px] text-slate-400">
                     {t(
-                      "Assignment uses store_products.category_id in Supabase as the source of truth.",
+                      "Each product belongs to one category.",
                     )}
                   </div>
                 </div>
@@ -1272,7 +1272,7 @@ export default function CategoriesPage() {
         <DashboardModal
           title={t("Move Product")}
           subtitle={
-            moveProduct.name + " will stay intact; only its Supabase category assignment changes."
+            moveProduct.name + " will stay intact; only its category changes."
           }
           onClose={() => {
             if (mutationLock.current) return;

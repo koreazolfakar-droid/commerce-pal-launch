@@ -9,6 +9,7 @@ import DashboardRouteFallback from "@/dashboard/components/layout/DashboardRoute
 import "@/dashboard/workspace.css";
 import "@/dashboard/components/layout/SidebarPolish.css";
 import "@/dashboard/overview.css";
+import "@/dashboard/pro.css";
 import { DashboardIdentityProvider } from "@/dashboard/contexts/DashboardIdentityContext";
 import { installDashboardNavigationGuard } from "@/dashboard/lib/unsavedChanges";
 import { readPreference, writePreference } from "@/dashboard/lib/preferenceStorage";

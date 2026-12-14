@@ -99,7 +99,7 @@ export default function CustomersPage() {
         setResult(next);
         setResultQuery(requestedQuery);
         setError("");
-        if (manual) toast.success("Customers refreshed from Supabase.");
+        if (manual) toast.success("Customers refreshed.");
       } catch (cause) {
         if (version !== requestVersion.current || currentQuery.current !== requestedQuery) return;
         const message = cause instanceof Error ? cause.message : "Unable to load customers.";
@@ -207,7 +207,7 @@ export default function CustomersPage() {
       <PageHeader
         eyebrow="Commerce / Customers"
         title="Customers"
-        description="Commerce CRM backed by real Supabase customer and order data."
+        description="Customer profiles, order history and lifetime value."
       >
         <button
           onClick={() => void load(true)}

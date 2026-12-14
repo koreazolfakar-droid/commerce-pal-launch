@@ -1,5 +1,6 @@
 import { ConditionFields, EditorInput, ProfitDetails, WarrantyFields } from "@/dashboard/components/products/AdvancedProductFields";
 import { EMPTY_CATALOG_DETAILS, generateVariantOptions, optionalNumber, productCondition, type CatalogDetails } from "@/lib/advancedProduct";
+import { latinNumberInput } from "@/lib/numberInput";
 import { useLanguage } from "@/dashboard/i18n";
 import { useDashboardUnsavedChanges } from "@/dashboard/hooks/useDashboardUnsavedChanges";
 import { useDashboardModal } from "@/dashboard/hooks/useDashboardModal";
@@ -1012,12 +1013,14 @@ function Field({
       <span className="mb-1.5 block text-[11px] font-bold text-slate-600">{t(label)}</span>
       <input
         value={value}
-        type={type}
+        type={type === "number" ? "text" : type}
         placeholder={placeholder}
-        onChange={(event) => onChange(event.target.value)}
+        onChange={(event) =>
+          onChange(type === "number" ? latinNumberInput(event.target.value) : event.target.value)
+        }
         inputMode={type === "number" ? (integer ? "numeric" : "decimal") : undefined}
-        min={type === "number" ? 0 : undefined}
-        step={type === "number" ? (integer ? 1 : "any") : undefined}
+        dir={type === "number" ? "ltr" : undefined}
+        autoComplete={type === "number" ? "off" : undefined}
         className="h-11 w-full rounded-xl border border-slate-200 px-3 text-base outline-none focus:border-indigo-400"
       />
     </label>

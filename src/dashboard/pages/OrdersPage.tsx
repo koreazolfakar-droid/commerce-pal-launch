@@ -149,7 +149,7 @@ export default function OrdersPage() {
         }
         setResult(next);
         setError("");
-        if (manual) toast.success("Orders refreshed from Supabase.");
+        if (manual) toast.success("Orders refreshed.");
       } catch (cause) {
         if (version !== requestVersion.current) return;
         const message = cause instanceof Error ? cause.message : "Unable to load orders.";
@@ -230,7 +230,7 @@ export default function OrdersPage() {
       <PageHeader
         eyebrow="Commerce / Orders"
         title="Orders"
-        description="Operational order queue from Supabase with server-side filtering and pagination."
+        description="Review, confirm and fulfil customer orders."
         badge={
           <span className="rounded-full border border-border bg-card px-3 py-1 text-xs font-semibold text-muted-foreground">
             {stats?.all ?? 0} {t("total")}

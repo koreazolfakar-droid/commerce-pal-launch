@@ -149,8 +149,7 @@ try {
     );
     await assertControlsFit("Mobile form controls at " + path);
   }
-  // Desktop-site mode on phones commonly has a 980px CSS viewport.
-  // Navigation must be part of the layout, never a drawer or optional toggle.
+  // From 1024px up the navigation is part of the layout, not a drawer.
   const assertIntegratedSidebar = async (label) => {
     const geometry = await page.evaluate(() => {
       const root = document.querySelector(".dashboard-theme-scope");
@@ -197,10 +196,41 @@ try {
       label + ": sidebar overlaps workspace",
     );
   };
+  // Below 1024px, including phones in desktop-site mode (~980px), the
+  // sidebar is a drawer: the bottom bar stays visible and the workspace
+  // keeps the full width.
+  const assertDrawerNavigation = async (label) => {
+    const geometry = await page.evaluate(() => {
+      const sidebar = document.querySelector("#dashboard-sidebar-navigation");
+      const content = document.querySelector(".dashboard-desktop-content");
+      const mobileNav = document.querySelector(".dashboard-mobile-nav");
+      if (!sidebar || !content || !mobileNav) return null;
+      const side = sidebar.getBoundingClientRect();
+      return {
+        sideOnScreen: side.right > 1 && side.left < innerWidth - 1,
+        sideVisibility: getComputedStyle(sidebar).visibility,
+        sidebarRole: sidebar.getAttribute("role"),
+        mobileNavDisplay: getComputedStyle(mobileNav).display,
+        contentWidth: content.getBoundingClientRect().width,
+        viewport: innerWidth,
+        overflow: document.documentElement.scrollWidth > innerWidth,
+      };
+    });
+    assert.ok(geometry, label + ": expected dashboard layout");
+    assert.equal(geometry.sidebarRole, null, label);
+    assert.ok(!geometry.sideOnScreen || geometry.sideVisibility === "hidden", label + ": drawer should be closed");
+    assert.notEqual(geometry.mobileNavDisplay, "none", label + ": bottom bar missing");
+    assert.ok(geometry.contentWidth >= geometry.viewport - 2, label + ": workspace should use the full width");
+    assert.equal(geometry.overflow, false, label);
+    await page.getByRole("button", { name: "More", exact: true }).click();
+    assert.equal(await page.locator("#dashboard-sidebar-navigation").getAttribute("role"), "dialog", label + ": More opens the drawer");
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(250);
+  };
   for (const width of [768, 980]) {
     await page.setViewportSize({ width, height: 900 });
     await page.waitForTimeout(250);
-    await assertIntegratedSidebar("Permanent English sidebar at " + width);
+    await assertDrawerNavigation("English drawer navigation at " + width);
   }
   await page.setViewportSize({ width: 1024, height: 900 });
   await page.getByRole("button", { name: "AR", exact: true }).click();
@@ -233,7 +263,7 @@ try {
         "browser Back preserves unsaved edits",
         "all dashboard navigation routes render without mobile overflow",
         "all dashboard navigation routes render in Arabic dark tablet view",
-        "desktop-site viewport keeps an integrated sidebar without toggle",
+        "tablet and desktop-site widths use bottom bar plus drawer; integrated sidebar from 1024",
         "desktop sidebar does not overlap content in English or RTL",
       ],
       pageErrors: errors,

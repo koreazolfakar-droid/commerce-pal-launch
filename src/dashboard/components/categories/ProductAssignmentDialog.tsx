@@ -72,7 +72,7 @@ export default function ProductAssignmentDialog({
             </h2>
             <p className="mt-1 text-[10px] text-slate-400">
               {t("Selected products will move to")}
-              <b>{category.name}</b> {t("by updating their Supabase category assignment.")}
+              <b>{category.name}</b> {t("by updating their category assignment.")}
             </p>
           </div>
           <button

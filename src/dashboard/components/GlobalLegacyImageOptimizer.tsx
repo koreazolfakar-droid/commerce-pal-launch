@@ -754,7 +754,7 @@ export default function GlobalLegacyImageOptimizer({ enabled }: { enabled: boole
                 </div>
                 <p className="mt-1 max-w-2xl text-[9px] leading-4 text-slate-500">
                   {t(
-                    "Scans managed Supabase Storage and only proposes old files with no current Product, Variant, Brand, Category, Hero, Media Library or Store Logo reference. Optimized files are never cleanup candidates.",
+                    "Scans managed media storage and only proposes old files with no current Product, Variant, Brand, Category, Hero, Media Library or Store Logo reference. Optimized files are never cleanup candidates.",
                   )}
                 </p>
               </div>

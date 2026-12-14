@@ -463,7 +463,7 @@ export default function MediaLibraryPage() {
             <div className="mt-1 text-xs text-muted-foreground">
               {query.trim()
                 ? lang === "ar" ? "غيّر كلمات البحث أو امسح البحث لرؤية جميع الصور." : "Try another search or clear the filter to view all images."
-                : t("Upload the first CMS image or clear the search filter.")}
+                : t("Upload your first image or clear the search.")}
             </div>
           </div>
         </div>

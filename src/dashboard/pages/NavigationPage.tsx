@@ -200,7 +200,7 @@ export default function NavigationPage() {
       <PageHeader
         eyebrow="Store content / Live CMS"
         title="Navigation"
-        description="Manage storefront Header, Bottom Nav, Footer, Mobile menu and Trust navigation from Supabase."
+        description="Links in the storefront header, bottom bar, footer and mobile menu."
       >
         <button
           onClick={() => void load()}
@@ -378,7 +378,7 @@ export default function NavigationPage() {
                   {editing ? t("Edit navigation item") : t("Add navigation item")}
                 </div>
                 <div className="mt-1 text-[11px] text-slate-400">
-                  {t("Changes are served to the storefront through public-cms.")}
+                  {t("Saved changes appear on the storefront after it reloads.")}
                 </div>
               </div>
               <button

@@ -295,7 +295,7 @@ export default function InventoryMovementHistoryDrawer({
                     {t("History filters")}
                   </div>
                   <div className="mt-0.5 text-[9px] text-slate-400">
-                    {t("Applied directly in Supabase before pagination")}
+                    {t("Applied before paging")}
                   </div>
                 </div>
                 {filtersActive ? (

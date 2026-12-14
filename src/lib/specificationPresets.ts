@@ -135,6 +135,71 @@ export const SPECIFICATION_PRESETS: Preset[] = [
       section("Features", "المزايا", [["data_speed", "Data transfer speed", "سرعة نقل البيانات"], ["protocols", "Supported standards", "المعايير المدعومة"], ["material", "Cable material", "مادة التصنيع"], ["compatibility", "Compatibility", "التوافق"]]),
     ] },
   },
+  {
+    id: "tvs", label: "TVs", labelAr: "التلفزيونات",
+    aliases: ["tv", "tvs", "television", "televisions", "smart-tv", "smart-tvs", "led-tv", "oled-tv", "تلفزيون", "تلفزيونات", "تلفاز"],
+    template: { sections: [
+      section("Picture", "الصورة", [["display_size", "Screen size", "حجم الشاشة", "inches"], ["display_resolution", "Resolution", "الدقة"], ["display_type", "Panel technology", "تقنية الشاشة"], ["refresh_rate", "Refresh rate", "معدل التحديث", "Hz"], ["hdr", "HDR formats", "صيغ HDR"]]),
+      section("Smart features", "الميزات الذكية", [["smart_platform", "Smart TV system", "نظام التلفزيون الذكي"], ["voice_assistant", "Voice assistant", "المساعد الصوتي"], ["connectivity", "Wireless", "الاتصال اللاسلكي"]]),
+      section("Sound & ports", "الصوت والمنافذ", [["output_power", "Speaker output", "قدرة الصوت", "W"], ["hdmi_ports", "HDMI ports", "منافذ HDMI"], ["usb_ports", "USB ports", "منافذ USB"], ["vesa", "Wall mount (VESA)", "تثبيت على الحائط (VESA)"]]),
+    ] },
+  },
+  {
+    id: "scales", label: "Scales", labelAr: "الموازين",
+    aliases: ["scale", "scales", "smart-scale", "smart-scales", "bathroom-scale", "bathroom-scales", "kitchen-scale", "kitchen-scales", "body-scale", "weighing-scale", "ميزان", "موازين"],
+    template: { sections: [
+      section("Measurement", "القياس", [["scale_type", "Scale type", "نوع الميزان"], ["max_capacity", "Maximum capacity", "أقصى وزن", "kg"], ["precision", "Precision", "دقة القياس"], ["body_metrics", "Body measurements", "قياسات الجسم"], ["unit_options", "Display units", "وحدات العرض"]]),
+      section("Design & power", "التصميم والطاقة", [["platform_material", "Platform material", "مادة السطح"], ["dimensions", "Dimensions", "الأبعاد"], ["power_source", "Power source", "مصدر الطاقة"], ["app_connectivity", "App connection", "الاتصال بالتطبيق"]]),
+    ] },
+  },
+  {
+    id: "cameras", label: "Cameras", labelAr: "الكاميرات",
+    aliases: ["camera", "cameras", "action-camera", "action-cameras", "digital-camera", "digital-cameras", "webcam", "webcams", "security-camera", "security-cameras", "dashcam", "كاميرا", "كاميرات"],
+    template: { sections: [
+      section("Imaging", "التصوير", [["sensor_resolution", "Photo resolution", "دقة الصورة", "MP"], ["max_video_resolution", "Video resolution", "دقة الفيديو"], ["field_of_view", "Field of view", "زاوية الرؤية"], ["stabilization", "Stabilization", "تثبيت الصورة"], ["night_vision", "Night vision", "الرؤية الليلية"]]),
+      section("Build & power", "التصميم والطاقة", [["water_resistance", "Water resistance", "مقاومة الماء"], ["battery_capacity", "Battery", "البطارية", "mAh"], ["storage_media", "Storage", "التخزين"], ["connectivity", "Connectivity", "الاتصال"]]),
+    ] },
+  },
+  {
+    id: "routers", label: "Routers & networking", labelAr: "الراوترات والشبكات",
+    aliases: ["router", "routers", "wifi-router", "wi-fi-router", "mesh", "mesh-wifi", "modem", "modems", "networking", "range-extender", "راوتر", "راوترات"],
+    template: { sections: [
+      section("Wireless", "اللاسلكي", [["wifi_standard", "Wi-Fi standard", "معيار Wi-Fi"], ["wifi_speed", "Combined speed", "السرعة الإجمالية"], ["bands", "Frequency bands", "نطاقات التردد"], ["coverage", "Coverage", "مساحة التغطية", "m2"]]),
+      section("Ports & features", "المنافذ والمزايا", [["wan_ports", "WAN ports", "منافذ WAN"], ["lan_ports", "LAN ports", "منافذ LAN"], ["sim_support", "4G / 5G SIM support", "دعم شريحة 4G / 5G"], ["mesh_support", "Mesh support", "دعم Mesh"], ["max_devices", "Maximum devices", "أقصى عدد أجهزة"]]),
+    ] },
+  },
+  {
+    id: "peripherals", label: "Keyboards & mice", labelAr: "الكيبورد والماوس",
+    aliases: ["keyboard", "keyboards", "mouse", "mice", "keyboards-mice", "keyboard-mouse", "computer-accessories", "peripherals", "gaming-peripherals", "كيبورد", "ماوس"],
+    template: { sections: [
+      section("Type & connection", "النوع والاتصال", [["peripheral_type", "Device type", "نوع الجهاز"], ["connectivity", "Connection", "طريقة الاتصال"], ["keyboard_layout", "Keyboard layout", "توزيع لوحة المفاتيح"], ["switch_type", "Switch type", "نوع الأزرار"], ["dpi", "Sensor resolution", "دقة الحساس", "DPI"]]),
+      section("Power & build", "الطاقة والتصميم", [["battery_life", "Battery life", "عمر البطارية", "hours"], ["charging_port", "Charging port", "منفذ الشحن"], ["compatibility", "Compatibility", "التوافق"], ["weight", "Weight", "الوزن", "g"], ["rgb", "RGB lighting", "إضاءة RGB"]]),
+    ] },
+  },
+  {
+    id: "storage-media", label: "Memory cards & drives", labelAr: "الذواكر والفلاشات",
+    aliases: ["memory-card", "memory-cards", "sd-card", "sd-cards", "micro-sd", "microsd", "flash-drive", "flash-drives", "usb-flash", "usb-drives", "external-ssd", "external-drives", "hard-drives", "storage-devices", "ذاكرة", "ذواكر", "فلاشة", "فلاشات"],
+    template: { sections: [
+      section("Storage", "التخزين", [["storage_type", "Storage type", "نوع الذاكرة"], ["capacity", "Capacity", "السعة", "GB"], ["read_speed", "Read speed", "سرعة القراءة", "MB/s"], ["write_speed", "Write speed", "سرعة الكتابة", "MB/s"]]),
+      section("Compatibility", "التوافق", [["interface", "Interface", "الواجهة"], ["speed_class", "Speed class", "فئة السرعة"], ["compatibility", "Compatible devices", "الأجهزة المتوافقة"]]),
+    ] },
+  },
+  {
+    id: "personal-care", label: "Personal care", labelAr: "العناية الشخصية",
+    aliases: ["personal-care", "hair-dryer", "hair-dryers", "hair-straightener", "hair-straighteners", "shaver", "shavers", "trimmer", "trimmers", "grooming", "epilator", "عناية-شخصية", "العناية-الشخصية", "سشوار", "ماكينة-حلاقة"],
+    template: { sections: [
+      section("Performance", "الأداء", [["device_type", "Device type", "نوع الجهاز"], ["power", "Power", "القدرة", "W"], ["heat_settings", "Heat / speed settings", "إعدادات الحرارة / السرعة"], ["attachments", "Attachments included", "الملحقات المرفقة"]]),
+      section("Power & use", "الطاقة والاستخدام", [["power_source", "Power source", "مصدر الطاقة"], ["runtime", "Cordless runtime", "مدة التشغيل اللاسلكي", "minutes"], ["wet_dry", "Wet & dry use", "استخدام رطب وجاف"], ["input_voltage", "Voltage", "الجهد الكهربائي"]]),
+    ] },
+  },
+  {
+    id: "projectors", label: "Projectors", labelAr: "البروجكتور",
+    aliases: ["projector", "projectors", "mini-projector", "mini-projectors", "home-projector", "بروجكتور", "بروجيكتور", "جهاز-عرض"],
+    template: { sections: [
+      section("Image", "الصورة", [["display_resolution", "Native resolution", "الدقة الأصلية"], ["brightness", "Brightness", "السطوع", "ANSI lumens"], ["projection_size", "Projection size", "حجم العرض", "inches"], ["contrast_ratio", "Contrast ratio", "نسبة التباين"]]),
+      section("Smart & connections", "الذكاء والتوصيل", [["smart_platform", "Smart system", "النظام الذكي"], ["ports", "Ports", "المنافذ"], ["connectivity", "Wireless", "الاتصال اللاسلكي"], ["output_power", "Speaker output", "قدرة الصوت", "W"]]),
+    ] },
+  },
 ];
 
 function normalizeCategoryName(value: string): string {
@@ -179,6 +244,39 @@ const FIELD_CHOICES: Record<string, string[]> = {
   protocols: ["USB PD", "USB PD + PPS", "Quick Charge", "USB PD + Quick Charge"],
   connector_a: ["USB-C", "USB-A", "Lightning", "Micro-USB"],
   connector_b: ["USB-C", "USB-A", "Lightning", "Micro-USB"],
+  // Keys used by the headphone template seeded in the database (see the
+  // bilingual specification migration) get the same choices as the preset keys.
+  fit: ["In-ear", "Over-ear", "On-ear", "Open-ear"],
+  bluetooth: ["5.0", "5.1", "5.2", "5.3", "5.4"],
+  bluetooth_version: ["5.0", "5.1", "5.2", "5.3", "5.4"],
+  codecs: ["SBC", "AAC", "AAC, SBC", "LDAC", "aptX", "aptX Adaptive"],
+  audio_codecs: ["SBC", "AAC", "AAC, SBC", "LDAC", "aptX", "aptX Adaptive"],
+  connection: ["Bluetooth", "3.5 mm wired", "USB-C wired", "Bluetooth + 3.5 mm"],
+  charging: ["USB-C", "Lightning", "Wireless (Qi)", "USB-C + Wireless"],
+  water_resistance: ["IPX4", "IPX5", "IP54", "IP55", "IP67", "IP68"],
+  smart_platform: ["Google TV", "Android TV", "Tizen", "webOS", "VIDAA", "Roku TV", "Not smart"],
+  voice_assistant: ["Google Assistant", "Alexa", "Bixby", "None"],
+  scale_type: ["Bathroom / body weight", "Body composition (smart)", "Kitchen", "Luggage"],
+  body_metrics: ["Weight only", "Weight + BMI", "Body fat, muscle, water, BMI"],
+  unit_options: ["kg", "kg / lb", "kg / lb / st", "g / oz / ml"],
+  platform_material: ["Tempered glass", "ABS plastic", "Stainless steel"],
+  power_source: ["AAA batteries", "CR2032 battery", "Rechargeable (USB-C)", "Corded", "Cordless rechargeable", "Corded + cordless"],
+  app_connectivity: ["Bluetooth", "Wi-Fi", "Bluetooth + Wi-Fi", "No app"],
+  max_video_resolution: ["1080p", "2.7K", "4K", "5.3K", "8K"],
+  stabilization: ["Electronic (EIS)", "Optical (OIS)", "Gimbal", "None"],
+  night_vision: ["Yes", "No", "Color night vision"],
+  wifi_standard: ["Wi-Fi 5 (802.11ac)", "Wi-Fi 6 (802.11ax)", "Wi-Fi 6E", "Wi-Fi 7"],
+  bands: ["Dual-band", "Tri-band", "Quad-band"],
+  sim_support: ["No SIM", "4G LTE SIM", "5G SIM"],
+  mesh_support: ["Yes", "No"],
+  peripheral_type: ["Keyboard", "Mouse", "Keyboard + mouse combo", "Mouse pad"],
+  switch_type: ["Membrane", "Mechanical (red)", "Mechanical (blue)", "Mechanical (brown)", "Optical"],
+  rgb: ["Yes", "No"],
+  storage_type: ["microSD", "SD card", "USB flash drive", "Portable SSD", "Portable HDD"],
+  interface: ["USB 3.2", "USB-C", "USB-A + USB-C", "UHS-I", "UHS-II"],
+  speed_class: ["Class 10", "U1", "U3", "V30", "A1", "A2", "U3 · V30 · A2"],
+  device_type: ["Hair dryer", "Hair straightener", "Hair curler", "Shaver", "Trimmer", "Epilator"],
+  wet_dry: ["Yes", "No"],
 };
 export function specificationFieldSuggestions(key: string): readonly string[] {
   return FIELD_CHOICES[key] ?? [];

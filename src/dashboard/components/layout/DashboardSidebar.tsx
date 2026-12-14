@@ -84,13 +84,12 @@ const mobileSections = [
 
 function Logo() {
   return (
-    <div className="dashboard-brand flex min-w-0 items-center gap-3">
-      <div className="dashboard-brand-mark grid size-11 shrink-0 place-items-center rounded-xl" aria-hidden="true">
+    <div className="dashboard-brand flex min-w-0 items-center gap-2.5">
+      <div className="dashboard-brand-mark grid shrink-0 place-items-center" aria-hidden="true">
         <span>SC</span>
       </div>
       <div className="dashboard-sidebar-brand-copy min-w-0">
-        <div className="dashboard-brand-name truncate">Space Call<span className="dashboard-brand-dot">.</span></div>
-        <div className="dashboard-brand-caption truncate">COMMAND WORKSPACE</div>
+        <div className="dashboard-brand-name truncate">Space Call</div>
       </div>
     </div>
   );
@@ -141,7 +140,9 @@ export default function Sidebar({
       return next;
     });
   useEffect(() => {
-    const media = window.matchMedia("(max-width: 767px)");
+    // Below 1024px (phones, tablets, phones in desktop-site mode) navigation is a
+    // drawer opened from the bottom bar, so content keeps the full width.
+    const media = window.matchMedia("(max-width: 1023px)");
     const update = () => {
       setSmallSidebar(media.matches);
       if (!media.matches) setMobileOpen(false);
@@ -197,9 +198,9 @@ export default function Sidebar({
         aria-modal={mobileOpen ? true : undefined}
         aria-label={t("Navigation")}
         tabIndex={-1}
-        className={`dashboard-sidebar sidebar-polished fixed inset-y-0 start-0 z-50 flex w-[min(90vw,336px)] flex-col overscroll-contain pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] text-white transition-transform duration-200 ${mobileOpen ? "max-md:translate-x-0" : lang === "ar" ? "max-md:translate-x-full" : "max-md:-translate-x-full"}`}
+        className={`dashboard-sidebar sidebar-polished fixed inset-y-0 start-0 z-50 flex w-[min(90vw,336px)] flex-col overscroll-contain pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] text-white transition-transform duration-200 ${mobileOpen ? "max-lg:translate-x-0" : lang === "ar" ? "max-lg:translate-x-full" : "max-lg:-translate-x-full"}`}
       >
-        <div className="dashboard-sidebar-brand flex min-h-[88px] items-center justify-between gap-3 px-5">
+        <div className="dashboard-sidebar-brand flex min-h-14 items-center justify-between gap-3 px-5">
           <Logo />
           <button
             type="button"

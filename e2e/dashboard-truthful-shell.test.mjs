@@ -21,8 +21,8 @@ test("dashboard shell exposes only truthful live actions", () => {
 test("settings no longer pretends to persist mock configuration", () => {
   assert.match(settings, /loadDashboardSiteSettings/);
   assert.match(settings, /saveDashboardSiteSettings/);
-  assert.match(settings, /Settings refreshed from Supabase\./);
-  assert.match(settings, /Store settings saved to Supabase\./);
+  assert.match(settings, /Settings refreshed\./);
+  assert.match(settings, /Store settings saved\./);
   assert.match(settings, /System \/ Live configuration/);
   assert.doesNotMatch(settings, /Settings saved to the local mock workspace/);
   assert.doesNotMatch(settings, /hello@spacecall\.demo/);

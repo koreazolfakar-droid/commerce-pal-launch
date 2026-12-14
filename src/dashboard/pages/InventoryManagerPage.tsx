@@ -134,7 +134,7 @@ export default function InventoryManagerPage() {
         setMovementVersion((current) => current + 1);
         hasLoadedRef.current = true;
 
-        if (manual) toast.success("Inventory refreshed from Supabase.");
+        if (manual) toast.success("Inventory refreshed.");
       } catch (cause) {
         if (requestId !== loadRequestRef.current) return;
         const message = cause instanceof Error ? cause.message : "Unable to load inventory.";
@@ -358,7 +358,7 @@ export default function InventoryManagerPage() {
       <PageHeader
         eyebrow="Commerce / Operations"
         title="Inventory control"
-        description="Live variant inventory from Supabase. Every stock change is recorded as an inventory movement."
+        description="Stock for every variant. Each change is recorded as a movement."
       >
         <button
           onClick={() => void load(true)}

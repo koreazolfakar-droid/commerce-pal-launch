@@ -21,7 +21,7 @@ const [examples, presets] = await Promise.all([
 ]);
 
 test("every specification field in all starter categories has a concrete bilingual example", () => {
-  assert.equal(presets.SPECIFICATION_PRESETS.length, 12);
+  assert.equal(presets.SPECIFICATION_PRESETS.length, 20);
   for (const preset of presets.SPECIFICATION_PRESETS) {
     for (const section of preset.template.sections) {
       for (const field of section.fields) {
@@ -88,7 +88,7 @@ test("add/edit product displays examples as non-persisted placeholder and access
 
 test("specification field examples have accessible descriptions and retain merchant save boundaries", async () => {
   const editor = await read("../src/dashboard/components/products/ProductSpecificationEditor.tsx");
-  assert.match(editor, /specificationFieldExample\(field, ar \? "ar" : "en"\)/);
+  assert.match(editor, /specificationFieldExample\(field, ar \? "ar" : "en", productTypeId\)/);
   assert.match(editor, /aria-describedby=\{hintId\}/);
   assert.match(editor, /placeholder=\{\(ar \? "مثال: " : "e.g. "\) \+ exampleWithUnit\}/);
   assert.match(editor, /<span id=\{hintId\}/);
