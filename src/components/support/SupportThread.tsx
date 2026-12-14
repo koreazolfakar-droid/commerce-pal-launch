@@ -1,6 +1,6 @@
 import * as ThreadMenu from "@radix-ui/react-dropdown-menu";
 import "./support-conversation.css";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { readSupportDraft, writeSupportDraft } from "@/lib/supportDrafts";
 import { useSupportSignals } from "./useSupportSignals";
@@ -35,17 +35,23 @@ export function SupportThread({ customerId, viewerId, sender, ar, product, order
   const [replyTo, setReplyTo] = useState<{ id: string; sender: SupportMessage["sender"]; excerpt: string; truncated: boolean } | null>(null);
   const [contextMenuMessageId, setContextMenuMessageId] = useState<string | null>(null);
   const [infoMessageId, setInfoMessageId] = useState<string | null>(null);
+  const infoTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const closeMessageInfo = useCallback(() => {
+    const trigger = infoTriggerRef.current;
+    setInfoMessageId(null);
+    if (trigger?.isConnected) trigger.focus();
+  }, []);
   useEffect(() => {
     if (!infoMessageId) return;
     const dismissOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setInfoMessageId(null);
+      if (event.key === "Escape") closeMessageInfo();
     };
     document.addEventListener("keydown", dismissOnEscape);
     return () => document.removeEventListener("keydown", dismissOnEscape);
-  }, [infoMessageId]);
+  }, [infoMessageId, closeMessageInfo]);
   const [copyMessageStatus, setCopyMessageStatus] = useState("");
   const replyGesture = useRef<{ id: string; x: number; y: number; active: boolean } | null>(null);
-  useEffect(() => { setReplyTo(null); setContextMenuMessageId(null); setInfoMessageId(null); replyGesture.current = null; setCopyMessageStatus(""); }, [customerId, viewerId, sender]);
+  useEffect(() => { setReplyTo(null); setContextMenuMessageId(null); setInfoMessageId(null); infoTriggerRef.current = null; replyGesture.current = null; setCopyMessageStatus(""); }, [customerId, viewerId, sender]);
   const [expandedMessages, setExpandedMessages] = useState<Set<string>>(() => new Set());
   const [pickedProduct, setPickedProduct] = useState<SupportProductContext | null>(null);
   const [picker, setPicker] = useState(false);
@@ -604,7 +610,7 @@ export function SupportThread({ customerId, viewerId, sender, ar, product, order
                 <div className="support-message-meta mt-0.5 flex items-center justify-end gap-1 text-[10px] leading-tight tabular-nums text-muted-foreground">
                   {!linkedAddition && <ThreadMenu.Root dir={ar ? "rtl" : "ltr"} modal={false} open={contextMenuMessageId === message.id} onOpenChange={open => setContextMenuMessageId(open ? message.id : null)}>
                     <ThreadMenu.Trigger asChild>
-                      <button type="button" data-testid="support-message-actions" aria-label={ar ? "إجراءات الرسالة" : "Message actions"} className="support-message-tool grid size-11 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-primary">
+                      <button type="button" data-testid="support-message-actions" aria-label={ar ? "إجراءات الرسالة" : "Message actions"} onClick={event => { infoTriggerRef.current = event.currentTarget; }} className="support-message-tool grid size-11 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-primary">
                         <MoreHorizontal className="size-3.5" aria-hidden="true"/>
                       </button>
                     </ThreadMenu.Trigger>
@@ -632,7 +638,7 @@ export function SupportThread({ customerId, viewerId, sender, ar, product, order
                     <dt className="text-muted-foreground">{ar ? "وقت الإرسال" : "Sent"}</dt><dd><time dateTime={message.created_at}>{new Date(message.created_at).toLocaleString(locale)}</time></dd>
                     {mine && <><dt className="text-muted-foreground">{ar ? "التسليم" : "Delivered"}</dt><dd>{message.delivered_at ? <time dateTime={message.delivered_at}>{new Date(message.delivered_at).toLocaleString(locale)}</time> : (ar ? "لم يُؤكد بعد" : "Not confirmed yet")}</dd><dt className="text-muted-foreground">{ar ? "القراءة" : "Read"}</dt><dd>{message.read_at ? <time dateTime={message.read_at}>{new Date(message.read_at).toLocaleString(locale)}</time> : (ar ? "لم تُقرأ بعد" : "Not read yet")}</dd></>}
                   </dl>
-                  <button type="button" data-testid="support-message-info-close" aria-label={ar ? "إغلاق معلومات الرسالة" : "Close message info"} onClick={() => setInfoMessageId(null)} className="mt-2 min-h-9 rounded-lg border border-border px-3 text-xs font-medium text-muted-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-primary">{ar ? "إغلاق" : "Close"}</button>
+                  <button type="button" data-testid="support-message-info-close" aria-label={ar ? "إغلاق معلومات الرسالة" : "Close message info"} onClick={closeMessageInfo} className="mt-2 min-h-9 rounded-lg border border-border px-3 text-xs font-medium text-muted-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-primary">{ar ? "إغلاق" : "Close"}</button>
                 </div>}
               </div>
               {!mine && <button type="button" disabled={sending || outbox.full || !canSend} data-testid="support-reply-quote" aria-label={ar ? "اقتباس الرسالة والرد عليها" : "Quote and reply to message"} onClick={() => quoteMessage(message)} className="grid size-9 shrink-0 place-items-center rounded-full text-muted-foreground/70 hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 [@media(hover:hover)_and_(pointer:fine)]:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100"><Reply className="size-3.5" aria-hidden="true"/></button>}
