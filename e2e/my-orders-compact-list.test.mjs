@@ -61,7 +61,9 @@ test("My Orders replaces product discovery controls with order-status filters", 
   // The account page drops catalog search and chips too.
   assert.match(storeLayout, /const onCustomerPage = onOrdersPage \|\| pathname === "\/account"/);
   assert.match(storeLayout, /showSearch=\{!onCustomerPage\}/);
-  assert.match(storeLayout, /showCategoryRail=\{\s*!onHomePage && !onCartPage && !onShopPage && !onCustomerPage && !onProductPage\s*\}/);
+  // Category tabs are limited to catalog browsing pages, so order and account screens never show them.
+  assert.match(storeLayout, /showCategoryRail=\{onBrowsePage\}/);
+  assert.doesNotMatch(storeLayout.match(/const onBrowsePage =[^;]+;/)?.[0] ?? "", /my-orders|account/);
   assert.match(mobileTopBar, /showSearch = true/);
   assert.match(list, /OrderStatusFilters/);
   assert.match(list, /value: "all"/);
