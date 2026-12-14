@@ -1,5 +1,8 @@
 name: Supabase Migration Smoke
 
+# Keep this isolated migration-chain check runnable on the feature branch before merge.
+# The workflow is not yet present on main, so its pull_request trigger cannot be relied on until promotion.
+
 on:
   pull_request:
     branches: [main]
