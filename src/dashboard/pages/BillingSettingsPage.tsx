@@ -28,6 +28,7 @@ type Draft = {
   invoicePrefix: string;
   creditNotePrefix: string;
   maxCashierDiscountPercent: string;
+  maxCashierPayOutUsd: string;
   requireOpenShift: boolean;
   footerEn: string;
   footerAr: string;
@@ -48,6 +49,7 @@ const toDraft = (settings: BillingSettings): Draft => ({
   invoicePrefix: settings.invoicePrefix,
   creditNotePrefix: settings.creditNotePrefix,
   maxCashierDiscountPercent: String(settings.maxCashierDiscountPercent),
+  maxCashierPayOutUsd: String(settings.maxCashierPayOutUsd),
   requireOpenShift: settings.requireOpenShift,
   footerEn: settings.footerEn ?? "",
   footerAr: settings.footerAr ?? "",
@@ -151,6 +153,7 @@ export default function BillingSettingsPage() {
   const rate = parseAmount(draft.exchangeRate);
   const step = parseAmount(draft.secondaryRounding);
   const taxRate = parseAmount(draft.taxRate);
+  const payOutLimit = parseAmount(draft.maxCashierPayOutUsd);
   const example = computeTotals([{ unitPrice: 100, quantity: 1, discount: 0 } as never], 0, {
     taxEnabled: draft.taxEnabled,
     taxRate: Number.isFinite(taxRate) ? taxRate : 0,
@@ -161,6 +164,10 @@ export default function BillingSettingsPage() {
     event.preventDefault();
     if (!(rate > 0) || !(step >= 0) || !(taxRate >= 0 && taxRate <= 100)) {
       toast.error(L("Check the exchange rate and tax rate.", "تحقق من سعر الصرف ونسبة الضريبة."));
+      return;
+    }
+    if (!(payOutLimit >= 0)) {
+      toast.error(L("Check the cashier pay-out limit.", "تحقق من حد سحب الكاشير."));
       return;
     }
     setSaving(true);
@@ -181,6 +188,7 @@ export default function BillingSettingsPage() {
           invoicePrefix: draft.invoicePrefix.toUpperCase(),
           creditNotePrefix: draft.creditNotePrefix.toUpperCase(),
           maxCashierDiscountPercent: parseAmount(draft.maxCashierDiscountPercent),
+          maxCashierPayOutUsd: payOutLimit,
           requireOpenShift: draft.requireOpenShift,
           footerEn: draft.footerEn,
           footerAr: draft.footerAr,
@@ -427,6 +435,23 @@ export default function BillingSettingsPage() {
                 inputMode="decimal"
                 value={draft.maxCashierDiscountPercent}
                 onChange={(e) => set("maxCashierDiscountPercent", e.target.value)}
+                className={inputClass}
+                dir="ltr"
+              />
+            </Field>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field
+              label={L("Cashier pay-out limit per shift (USD)", "حد سحب الكاشير لكل وردية (USD)")}
+              hint={L(
+                "Total cash a cashier can pay out on one shift. Admins are not limited.",
+                "مجموع النقد الذي يمكن للكاشير سحبه في وردية واحدة. المدير غير محدود.",
+              )}
+            >
+              <input
+                inputMode="decimal"
+                value={draft.maxCashierPayOutUsd}
+                onChange={(e) => set("maxCashierPayOutUsd", e.target.value)}
                 className={inputClass}
                 dir="ltr"
               />
