@@ -13,7 +13,9 @@ import { uuid_ossp } from "@electric-sql/pglite/contrib/uuid_ossp";
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 const FIXTURE = read("./fixtures/pii-live-schema.sql");
 const PII_MIGRATION = read("../supabase/migrations/20261212120000_customer_pii_encryption.sql");
-const SERIAL_MIGRATION = read("../supabase/migrations/20261129120000_serialized_sales_and_warranty.sql");
+const SERIAL_MIGRATION = read(
+  "../supabase/migrations/20261129120000_serialized_sales_and_warranty.sql",
+);
 const BILLING_MIGRATION = read("../supabase/migrations/20261214120000_billing_pos_invoices.sql");
 
 function extractFunction(source, signature) {
@@ -110,11 +112,15 @@ async function rejects(promise, pattern) {
 const one = async (sql, params = []) => (await db.query(sql, params)).rows[0];
 const key = () => `pos-test-${randomUUID()}`;
 const stock = async (variant) =>
-  (await one("select stock_quantity from public.store_product_variants where id = $1", [variant])).stock_quantity;
+  (await one("select stock_quantity from public.store_product_variants where id = $1", [variant]))
+    .stock_quantity;
 
 async function setSettings(patch) {
   const current = await admin("get_billing_settings");
-  return admin("update_billing_settings", { p_settings: patch, p_expected_version: current.version });
+  return admin("update_billing_settings", {
+    p_settings: patch,
+    p_expected_version: current.version,
+  });
 }
 
 let shift;
@@ -124,7 +130,9 @@ before(async () => {
   await db.exec(FIXTURE);
   await db.exec(PII_MIGRATION);
   await db.exec(PROCUREMENT_STUBS);
-  await db.exec(extractFunction(SERIAL_MIGRATION, "private.apply_order_serial_and_warranty_lifecycle()"));
+  await db.exec(
+    extractFunction(SERIAL_MIGRATION, "private.apply_order_serial_and_warranty_lifecycle()"),
+  );
   await db.exec(BILLING_MIGRATION);
   // Applying twice must be safe.
   await db.exec(BILLING_MIGRATION);
@@ -133,7 +141,10 @@ before(async () => {
     `insert into auth.users (id, email) values ($1, 'admin@example.test'), ($2, 'editor@example.test'), ($3, 'outsider@example.test')`,
     [ADMIN, EDITOR, OUTSIDER],
   );
-  await db.query(`insert into public.user_roles (user_id, role) values ($1, 'admin'), ($2, 'editor')`, [ADMIN, EDITOR]);
+  await db.query(
+    `insert into public.user_roles (user_id, role) values ($1, 'admin'), ($2, 'editor')`,
+    [ADMIN, EDITOR],
+  );
 
   await db.query(
     `insert into public.store_products (id, title, title_ar, handle, status, currency, sku, barcode, serial_tracking) values
@@ -149,7 +160,10 @@ before(async () => {
       ($5, $6, 300, 3, true, 220, 'PH-1', null)`,
     [CASE_VARIANT, CASE_PRODUCT, CABLE_VARIANT, CABLE_PRODUCT, PHONE_VARIANT, PHONE_PRODUCT],
   );
-  const poItem = await one(`insert into public.store_purchase_order_items (variant_id) values ($1) returning id`, [PHONE_VARIANT]);
+  const poItem = await one(
+    `insert into public.store_purchase_order_items (variant_id) values ($1) returning id`,
+    [PHONE_VARIANT],
+  );
   const receivingItem = await one(
     `insert into public.store_receiving_items (purchase_order_item_id) values ($1) returning id`,
     [poItem.id],
@@ -170,9 +184,18 @@ test("settings are staff-readable and only admins can change them, with version 
   assert.equal(settings.taxEnabled, false);
   assert.equal(settings.canEdit, false);
 
-  await rejects(editor("update_billing_settings", { p_settings: { taxEnabled: true }, p_expected_version: settings.version }), /admin_required/);
+  await rejects(
+    editor("update_billing_settings", {
+      p_settings: { taxEnabled: true },
+      p_expected_version: settings.version,
+    }),
+    /admin_required/,
+  );
   await rejects(rpc(OUTSIDER, "get_billing_settings"), /dashboard staff required/);
-  await rejects(admin("update_billing_settings", { p_settings: { taxRate: 5 }, p_expected_version: 999 }), /settings_version_conflict/);
+  await rejects(
+    admin("update_billing_settings", { p_settings: { taxRate: 5 }, p_expected_version: 999 }),
+    /settings_version_conflict/,
+  );
   await rejects(setSettings({ exchangeRate: -1 }), /invalid_settings|check constraint/);
 
   const updated = await setSettings({ businessName: "Space Call", taxNumber: "123456-601" });
@@ -198,9 +221,20 @@ test("a shift opens once per register and a sale requires it", async () => {
     }),
     /shift_required/,
   );
-  shift = await editor("pos_open_shift", { p_register_label: "Main", p_opening_usd: 100, p_opening_secondary: 500000 });
+  shift = await editor("pos_open_shift", {
+    p_register_label: "Main",
+    p_opening_usd: 100,
+    p_opening_secondary: 500000,
+  });
   assert.equal(shift.status, "open");
-  await rejects(editor("pos_open_shift", { p_register_label: "main", p_opening_usd: 0, p_opening_secondary: 0 }), /shift_already_open/);
+  await rejects(
+    editor("pos_open_shift", {
+      p_register_label: "main",
+      p_opening_usd: 0,
+      p_opening_secondary: 0,
+    }),
+    /shift_already_open/,
+  );
   const current = await editor("pos_current_shift", { p_register_label: "Main" });
   assert.equal(current.id, shift.id);
 });
@@ -284,29 +318,66 @@ test("sale validation: price drift, short payment, card overpayment, stock and d
     expected_total: 25,
     payments: [{ method: "cash", currency: "USD", amount: 25 }],
   };
-  await rejects(editor("pos_create_sale", { p_payload: { ...base, idempotency_key: key(), expected_total: 24 } }), /pricing_changed/);
   await rejects(
-    editor("pos_create_sale", { p_payload: { ...base, idempotency_key: key(), payments: [{ method: "cash", currency: "USD", amount: 20 }] } }),
+    editor("pos_create_sale", {
+      p_payload: { ...base, idempotency_key: key(), expected_total: 24 },
+    }),
+    /pricing_changed/,
+  );
+  await rejects(
+    editor("pos_create_sale", {
+      p_payload: {
+        ...base,
+        idempotency_key: key(),
+        payments: [{ method: "cash", currency: "USD", amount: 20 }],
+      },
+    }),
     /payment_insufficient/,
   );
   await rejects(
-    editor("pos_create_sale", { p_payload: { ...base, idempotency_key: key(), payments: [{ method: "card", currency: "USD", amount: 30 }] } }),
+    editor("pos_create_sale", {
+      p_payload: {
+        ...base,
+        idempotency_key: key(),
+        payments: [{ method: "card", currency: "USD", amount: 30 }],
+      },
+    }),
     /non_cash_overpayment/,
   );
   await rejects(
     editor("pos_create_sale", {
-      p_payload: { ...base, idempotency_key: key(), items: [{ variant_id: CASE_VARIANT, quantity: 999 }], expected_total: 24975 },
+      p_payload: {
+        ...base,
+        idempotency_key: key(),
+        items: [{ variant_id: CASE_VARIANT, quantity: 999 }],
+        expected_total: 24975,
+      },
     }),
     /insufficient_stock/,
   );
   // 30% off is above the cashier limit (20%) for editors, allowed for admins.
-  const discounted = { ...base, items: [{ variant_id: CASE_VARIANT, quantity: 1, discount: 7.5 }], expected_total: 17.5, payments: [{ method: "card", currency: "USD", amount: 17.5, reference: "AUTH-1" }] };
-  await rejects(editor("pos_create_sale", { p_payload: { ...discounted, idempotency_key: key() } }), /discount_limit_exceeded/);
-  const adminSale = await admin("pos_create_sale", { p_payload: { ...discounted, idempotency_key: key() } });
+  const discounted = {
+    ...base,
+    items: [{ variant_id: CASE_VARIANT, quantity: 1, discount: 7.5 }],
+    expected_total: 17.5,
+    payments: [{ method: "card", currency: "USD", amount: 17.5, reference: "AUTH-1" }],
+  };
+  await rejects(
+    editor("pos_create_sale", { p_payload: { ...discounted, idempotency_key: key() } }),
+    /discount_limit_exceeded/,
+  );
+  const adminSale = await admin("pos_create_sale", {
+    p_payload: { ...discounted, idempotency_key: key() },
+  });
   assert.equal(Number(adminSale.total), 17.5);
-  const order = await one("select payment_method from public.store_orders where id = $1", [adminSale.orderId]);
+  const order = await one("select payment_method from public.store_orders where id = $1", [
+    adminSale.orderId,
+  ]);
   assert.equal(order.payment_method, "card");
-  await rejects(rpc(OUTSIDER, "pos_create_sale", { p_payload: { ...base, idempotency_key: key() } }), /dashboard staff required/);
+  await rejects(
+    rpc(OUTSIDER, "pos_create_sale", { p_payload: { ...base, idempotency_key: key() } }),
+    /dashboard staff required/,
+  );
 });
 
 test("tax: exclusive adds TVA on top, inclusive extracts it", async () => {
@@ -323,7 +394,9 @@ test("tax: exclusive adds TVA on top, inclusive extracts it", async () => {
   assert.equal(Number(exclusive.taxTotal), 11);
   assert.equal(exclusive.taxLabel, "TVA");
   assert.equal(Number(exclusive.subtotal), 100);
-  const sale = await one("select tax_total from public.store_sales where order_id = $1", [exclusive.orderId]);
+  const sale = await one("select tax_total from public.store_sales where order_id = $1", [
+    exclusive.orderId,
+  ]);
   assert.equal(Number(sale.tax_total), 11);
 
   await setSettings({ taxInclusive: true });
@@ -411,12 +484,17 @@ test("serialized devices: the scanned unit is sold, not the oldest one", async (
   assert.match(note.number, /^CN-\d{6}$/);
   assert.equal(Number(note.total), 300);
   assert.equal(await stock(PHONE_VARIANT), 3);
-  const serial = await one("select inventory_status from public.store_receiving_serials where serial_number = 'SN-A3'");
+  const serial = await one(
+    "select inventory_status from public.store_receiving_serials where serial_number = 'SN-A3'",
+  );
   assert.equal(serial.inventory_status, "in_stock");
   const original = await admin("get_invoice", { p_invoice_id: invoice.id });
   assert.equal(original.status, "refunded");
   assert.equal(original.creditNotes.length, 1);
-  const order = await one("select payment_status from public.store_orders where id = $1", [invoice.orderId]);
+  assert.deepEqual(original.lines[0].returnedSerials, ["SN-A3"]);
+  const order = await one("select payment_status from public.store_orders where id = $1", [
+    invoice.orderId,
+  ]);
   assert.equal(order.payment_status, "refunded");
 });
 
@@ -445,7 +523,9 @@ test("partial returns refund the allocated share and cannot exceed what was sold
   });
   assert.equal(Number(first.total), 9);
   assert.equal(await stock(CABLE_VARIANT), before + 1);
-  const partial = await one("select payment_status from public.store_orders where id = $1", [invoice.orderId]);
+  const partial = await one("select payment_status from public.store_orders where id = $1", [
+    invoice.orderId,
+  ]);
   assert.equal(partial.payment_status, "partially_refunded");
 
   await rejects(
@@ -488,6 +568,7 @@ test("partial returns refund the allocated share and cannot exceed what was sold
   const refunded = await admin("get_invoice", { p_invoice_id: invoice.id });
   assert.equal(refunded.status, "refunded");
   assert.equal(Number(refunded.creditedTotal), 27);
+  assert.equal(Number(refunded.lines[0].refundedTotal), 27);
 });
 
 test("web orders get an invoice; payments settle it and mark the order paid", async () => {
@@ -522,7 +603,10 @@ test("web orders get an invoice; payments settle it and mark the order paid", as
   });
   assert.equal(partial.status, "partial");
   await rejects(
-    editor("record_invoice_payment", { p_invoice_id: invoice.id, p_payments: [{ method: "cash", currency: "USD", amount: 40 }] }),
+    editor("record_invoice_payment", {
+      p_invoice_id: invoice.id,
+      p_payments: [{ method: "cash", currency: "USD", amount: 40 }],
+    }),
     /payment_exceeds_balance/,
   );
   const paid = await editor("record_invoice_payment", {
@@ -530,10 +614,15 @@ test("web orders get an invoice; payments settle it and mark the order paid", as
     p_payments: [{ method: "whish", currency: "USD", amount: 33 }],
   });
   assert.equal(paid.status, "paid");
-  const after = await one("select payment_status from public.store_orders where id = $1", [webOrder.id]);
+  const after = await one("select payment_status from public.store_orders where id = $1", [
+    webOrder.id,
+  ]);
   assert.equal(after.payment_status, "paid");
 
-  await rejects(admin("void_invoice", { p_invoice_id: invoice.id, p_reason: "Mistake" }), /invoice_not_voidable/);
+  await rejects(
+    admin("void_invoice", { p_invoice_id: invoice.id, p_reason: "Mistake" }),
+    /invoice_not_voidable/,
+  );
 });
 
 test("invoice list filters and summarises", async () => {
@@ -549,7 +638,13 @@ test("invoice list filters and summarises", async () => {
 
 test("cash movements and closing compute the expected drawer per currency", async () => {
   await rejects(
-    editor("pos_record_cash_movement", { p_shift_id: shift.id, p_kind: "pay_out", p_currency: "USD", p_amount: 5, p_reason: "" }),
+    editor("pos_record_cash_movement", {
+      p_shift_id: shift.id,
+      p_kind: "pay_out",
+      p_currency: "USD",
+      p_amount: 5,
+      p_reason: "",
+    }),
     /cash_movement_reason_required/,
   );
   await editor("pos_record_cash_movement", {
@@ -576,7 +671,13 @@ test("cash movements and closing compute the expected drawer per currency", asyn
   assert.equal(Number(closed.expectedUsd), 233);
   assert.equal(Number(closed.countedUsd), 230);
   await rejects(
-    editor("pos_record_cash_movement", { p_shift_id: shift.id, p_kind: "pay_in", p_currency: "USD", p_amount: 1, p_reason: "late" }),
+    editor("pos_record_cash_movement", {
+      p_shift_id: shift.id,
+      p_kind: "pay_in",
+      p_currency: "USD",
+      p_amount: 1,
+      p_reason: "late",
+    }),
     /shift_closed/,
   );
 });

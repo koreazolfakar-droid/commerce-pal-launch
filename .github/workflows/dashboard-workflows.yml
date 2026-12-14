@@ -76,3 +76,4 @@ jobs:
           node e2e/dashboard-sidebar-responsive-browser.mjs
           node e2e/dashboard-analytics-browser.mjs
           node e2e/dashboard-product-editor-browser.mjs
+          node e2e/dashboard-pos-browser.mjs

@@ -379,7 +379,21 @@ as $$
         'allocatedTotal', line.allocated_total,
         'taxTotal', line.tax_total,
         'returnedQuantity', line.returned_quantity,
-        'serials', line.serials
+        'serials', line.serials,
+        'refundedTotal', coalesce((
+          select sum(returned.allocated_total) from public.store_invoice_lines as returned
+          where returned.original_line_id = line.id
+        ), 0),
+        'refundedTax', coalesce((
+          select sum(returned.tax_total) from public.store_invoice_lines as returned
+          where returned.original_line_id = line.id
+        ), 0),
+        'returnedSerials', coalesce((
+          select jsonb_agg(serial_value)
+          from public.store_invoice_lines as returned,
+            jsonb_array_elements(returned.serials) as serial_value
+          where returned.original_line_id = line.id
+        ), '[]'::jsonb)
       ) order by line.position)
       from public.store_invoice_lines as line
       where line.invoice_id = invoice.id
