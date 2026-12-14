@@ -7,7 +7,7 @@
 --   reservation, serial/warranty handling, the store_sales row and analytics
 --   behave exactly as they do for web orders.
 -- * Walk-in customers are recorded by name only. No phone or address is
---   stored, so the customer PII encryption rules are never bypassed.
+--   stored for a counter sale.
 -- * Amounts are kept in the order currency (USD). Payments may be tendered in
 --   USD or the secondary currency (LBP by default); each payment stores the
 --   tendered amount, its currency, the rate used and the USD equivalent.
@@ -59,13 +59,32 @@ update public.store_sales as sale set source = ord.source
 from public.store_orders as ord
 where ord.id = sale.order_id and sale.source is distinct from ord.source;
 
--- Counter sales to walk-in customers carry no phone number.
-alter table public.store_orders drop constraint if exists store_orders_customer_phone_present;
-alter table public.store_orders add constraint store_orders_customer_phone_present
-  check (source = 'pos' or customer_phone is not null or customer_phone_enc is not null);
-alter table public.store_sales drop constraint if exists store_sales_customer_phone_present;
-alter table public.store_sales add constraint store_sales_customer_phone_present
-  check (source = 'pos' or customer_phone is not null or customer_phone_enc is not null);
+-- Counter sales to walk-in customers carry no phone number. Every other
+-- order still needs one: the NOT NULL rule becomes a check that exempts POS.
+-- When the customer PII encryption migration is present the encrypted column
+-- also satisfies the check, so this works before or after that rollout.
+do $$
+declare
+  v_table text;
+  v_has_enc boolean;
+begin
+  foreach v_table in array array['store_orders', 'store_sales'] loop
+    select exists (
+      select 1 from information_schema.columns
+      where table_schema = 'public' and table_name = v_table and column_name = 'customer_phone_enc'
+    ) into v_has_enc;
+    execute format('alter table public.%I alter column customer_phone drop not null', v_table);
+    execute format('alter table public.%I drop constraint if exists %I', v_table, v_table || '_customer_phone_present');
+    execute format(
+      'alter table public.%I add constraint %I check (source = %L or customer_phone is not null%s)',
+      v_table,
+      v_table || '_customer_phone_present',
+      'pos',
+      case when v_has_enc then ' or customer_phone_enc is not null' else '' end
+    );
+  end loop;
+end;
+$$;
 
 -- ---------------------------------------------------------------------------
 -- 2. Billing settings (single row)

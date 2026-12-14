@@ -1,6 +1,7 @@
 // Billing and point-of-sale migration, run against the production schema
-// replica on PGlite: the PII migration, minimal procurement/serial tables, the
-// real serial lifecycle trigger and then the billing migration.
+// replica on PGlite (captured before the customer PII encryption rollout),
+// minimal procurement/serial tables, the real serial lifecycle trigger and then
+// the billing migration.
 
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -11,8 +12,7 @@ import { pgcrypto } from "@electric-sql/pglite/contrib/pgcrypto";
 import { uuid_ossp } from "@electric-sql/pglite/contrib/uuid_ossp";
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
-const FIXTURE = read("./fixtures/pii-live-schema.sql");
-const PII_MIGRATION = read("../supabase/migrations/20261212120000_customer_pii_encryption.sql");
+const FIXTURE = read("./fixtures/billing-live-schema.sql");
 const SERIAL_MIGRATION = read(
   "../supabase/migrations/20261129120000_serialized_sales_and_warranty.sql",
 );
@@ -128,7 +128,6 @@ let shift;
 before(async () => {
   db = new PGlite({ extensions: { pgcrypto, uuid_ossp } });
   await db.exec(FIXTURE);
-  await db.exec(PII_MIGRATION);
   await db.exec(PROCUREMENT_STUBS);
   await db.exec(
     extractFunction(SERIAL_MIGRATION, "private.apply_order_serial_and_warranty_lifecycle()"),
