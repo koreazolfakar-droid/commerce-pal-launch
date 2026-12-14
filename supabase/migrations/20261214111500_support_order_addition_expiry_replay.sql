@@ -60,9 +60,9 @@ begin
    select * into ord from public.store_orders
    where id=req.order_id and customer_user_id=p_customer_id;
    replay_status := case
-     when not found then 'expired'
      when req.status='pending' and (
-       ord.status not in ('new','confirmed')
+       not found
+       or ord.status not in ('new','confirmed')
        or ord.payment_status<>'unpaid'
        or ord.version<>req.order_version
        or ord.total<>req.previous_total
