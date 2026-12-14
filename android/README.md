@@ -1,7 +1,6 @@
 # Space Call Android
 
-This directory contains the hardened Android Trusted Web Activity (TWA) shell for
-`https://www.spacecallapp.store`.
+This directory contains the native Space Call customer app and the hardened Trusted Web Activity (TWA) used for existing storefront flows.
 
 ## Identity
 
@@ -13,9 +12,11 @@ This directory contains the hardened Android Trusted Web Activity (TWA) shell fo
 
 ## Architecture
 
-The storefront remains the source of truth. Android launches the canonical HTTPS
-origin through a TWA and falls back only to an external browser / Custom Tab.
-There is intentionally no embedded WebView fallback.
+The storefront remains the source of truth. Android starts a private native Home activity on app-icon launch. Home uses the same public campaign image and catalogue data as the site. Shop, product search and read-only product details work natively in Arabic/RTL and English. The public catalogue client requests a limited projection with the same published-products access policies as the web store.
+
+Product variant selection, wishlist, compare, customer account, orders, support, cart and checkout intentionally open the canonical site in its existing TWA/browser context. The current web cart is browser-persisted; the app does not create a second cart or attempt to bypass authentication. Native parity for those features and visual parity for all CMS-controlled homepage sections remain follow-up work.
+
+External links continue to use the sanitized TWA and fall back only to an external browser or Custom Tab. There is intentionally no embedded WebView.
 
 `SpaceCallLauncherActivity` is the only launcher entry point. It accepts only Space Call web URLs, upgrades HTTP links to the canonical HTTPS
 origin, rejects non-web or foreign hosts, strips user-info/ports, and catches
@@ -73,7 +74,7 @@ must be persistent and must never reuse a disposable debug signing key.
 A green Android pipeline must include all of the following:
 
 1. source security gate
-2. Android lint with real errors blocking; warnings remain visible for review
+2. native catalogue model regression checks and Android lint with real errors blocking; warnings remain visible for review
 3. debug APK build
 4. APK signature/package inspection
 5. emulator install and cold-launch smoke test
