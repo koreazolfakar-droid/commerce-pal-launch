@@ -33,6 +33,7 @@ import {
 
 import { AccountHome } from "@/components/customer-account/AccountHome";
 import { AddressBookView } from "@/components/customer-account/AddressBookView";
+import { OrdersView } from "@/components/customer-account/OrdersView";
 import {
   Field,
   RowIcon,
@@ -148,7 +149,6 @@ function formFromAddress(address: CustomerAddress | null, profilePhone = ""): Ad
   };
 }
 
-
 export function CustomerAddressHub() {
   const { language, direction } = useLanguage();
   const { user } = useCustomerAuth();
@@ -218,7 +218,8 @@ export function CustomerAddressHub() {
             edit: "تعديل العنوان",
             delete: "حذف العنوان",
             deleteTitle: "حذف هذا العنوان؟",
-            deleteDescription: "سيتم حذف العنوان المحفوظ نهائيًا من حسابك. لا يمكن التراجع عن هذه الخطوة.",
+            deleteDescription:
+              "سيتم حذف العنوان المحفوظ نهائيًا من حسابك. لا يمكن التراجع عن هذه الخطوة.",
             cancel: "إلغاء",
             profile: "الملف الشخصي",
             personalInformationHelp: "الاسم ورقم الهاتف والبريد الإلكتروني",
@@ -309,7 +310,8 @@ export function CustomerAddressHub() {
             phone: "Phone Number",
             instructions: "Nearby landmarks, delivery instructions...",
             helpFind: "Help the shopper find you!",
-            helpFindText: "Add photos and voice directions to help the driver find you faster (Optional).",
+            helpFindText:
+              "Add photos and voice directions to help the driver find you faster (Optional).",
             addPhotos: "Add photos",
             photosAdded: "photos added",
             record: "Tap to record voice directions",
@@ -435,7 +437,6 @@ export function CustomerAddressHub() {
       cancelled = true;
     };
   }, [form.photoPaths, form.voiceNotePath, view]);
-
 
   const scheduleSave = (next: AddressForm) => {
     if (saveTimer.current) window.clearTimeout(saveTimer.current);
@@ -767,7 +768,10 @@ export function CustomerAddressHub() {
         data-testid="customer-address-hub"
         className="bottom-0 top-auto max-h-[96dvh] w-full max-w-none translate-x-[-50%] translate-y-0 overflow-hidden rounded-t-2xl border-x-0 border-b-0 border-border bg-background p-0 shadow-2xl sm:bottom-auto sm:top-[50%] sm:w-[calc(100%-2rem)] sm:max-w-[34rem] sm:translate-y-[-50%] sm:rounded-2xl sm:border"
       >
-        <div className="mx-auto mt-2.5 h-1.5 w-12 rounded-full bg-muted sm:hidden" aria-hidden="true" />
+        <div
+          className="mx-auto mt-2.5 h-1.5 w-12 rounded-full bg-muted sm:hidden"
+          aria-hidden="true"
+        />
 
         {view === "account" ? (
           <AccountHome
@@ -851,7 +855,7 @@ export function CustomerAddressHub() {
               {error ? <p className="mt-2 text-sm text-destructive">{error}</p> : null}
               <Button
                 type="button"
-                className="mt-4 h-12 w-full rounded-xl text-[15px] font-bold"
+                className="mt-4 h-12 w-full rounded-xl text-[15px] font-semibold"
                 onClick={() => void confirmMap()}
                 disabled={pending === "map"}
               >
@@ -885,8 +889,12 @@ export function CustomerAddressHub() {
                   >
                     <RowIcon Icon={Icon} />
                     <span className="min-w-0 flex-1">
-                      <span className="block text-[15px] font-medium leading-snug">{item.title}</span>
-                      <span className="mt-0.5 block text-[13px] leading-snug text-muted-foreground">{item.subtitle}</span>
+                      <span className="block text-[15px] font-medium leading-snug">
+                        {item.title}
+                      </span>
+                      <span className="mt-0.5 block text-[13px] leading-snug text-muted-foreground">
+                        {item.subtitle}
+                      </span>
                     </span>
                     {pending === item.type ? (
                       <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
@@ -914,13 +922,17 @@ export function CustomerAddressHub() {
             <div className={"mt-5 flex items-center gap-3 p-3.5 " + cardClass}>
               <RowIcon Icon={TypeIcon} />
               <span className="min-w-0 flex-1">
-                <span className="block font-extrabold">{typeMeta?.title || copy.chooseType}</span>
-                <span className="mt-0.5 block text-xs text-muted-foreground">{typeMeta?.subtitle}</span>
+                <span className="block text-[15px] font-medium leading-snug">
+                  {typeMeta?.title || copy.chooseType}
+                </span>
+                <span className="mt-0.5 block text-[13px] leading-snug text-muted-foreground">
+                  {typeMeta?.subtitle}
+                </span>
               </span>
               <button
                 type="button"
                 onClick={() => setView("type")}
-                className="text-xs font-bold text-primary"
+                className="min-h-11 rounded-lg px-3 text-[13px] font-medium text-primary transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 {ar ? "تغيير" : "Change"}
               </button>
@@ -987,9 +999,12 @@ export function CustomerAddressHub() {
                 onChange={(value) => updateField("doorDetails", value)}
               />
 
-              <div className="flex h-12 overflow-hidden rounded-xl border border-border bg-card">
-                <span className="flex items-center gap-2 border-e border-border/70 px-3 text-sm font-bold">
-                  <span aria-hidden="true">🇱🇧</span> +961
+              <div className="flex h-12 overflow-hidden rounded-xl border border-border bg-card transition-colors focus-within:border-primary/60 focus-within:ring-2 focus-within:ring-ring/30">
+                <span
+                  dir="ltr"
+                  className="flex items-center border-e border-border px-3.5 text-sm text-muted-foreground"
+                >
+                  +961
                 </span>
                 <input
                   inputMode="tel"
@@ -998,7 +1013,8 @@ export function CustomerAddressHub() {
                   maxLength={32}
                   onChange={(event) => updateField("phone", event.target.value)}
                   placeholder={copy.phone}
-                  className="min-w-0 flex-1 bg-transparent px-4 text-sm outline-none placeholder:text-muted-foreground"
+                  aria-label={copy.phone}
+                  className="min-w-0 flex-1 bg-transparent px-3.5 text-sm outline-none placeholder:text-muted-foreground"
                 />
               </div>
             </div>
@@ -1006,30 +1022,31 @@ export function CustomerAddressHub() {
             <div className="mt-5 rounded-xl border border-border bg-card p-4">
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <h3 className="font-extrabold">{copy.helpFind}</h3>
-                  <p className="mt-1 text-xs leading-5 text-muted-foreground">{copy.helpFindText}</p>
+                  <h3 className="text-[15px] font-medium">{copy.helpFind}</h3>
+                  <p className="mt-0.5 text-[13px] leading-snug text-muted-foreground">
+                    {copy.helpFindText}
+                  </p>
                 </div>
-                <span className="rounded-full bg-primary/10 px-2 py-1 text-[10px] font-extrabold text-primary">
-                  {ar ? "اختياري" : "OPTIONAL"}
-                </span>
               </div>
 
-              <div className="mt-4 rounded-lg bg-surface p-3">
+              <div className="mt-4">
                 <button
                   type="button"
                   onClick={() => void startVoiceRecording()}
                   className={
-                    "flex w-full items-center gap-3 rounded-xl px-2 py-2 text-start transition " +
-                    (recording ? "text-destructive" : "hover:bg-accent")
+                    "flex h-12 w-full items-center gap-3 rounded-xl border px-3.5 text-start transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60 " +
+                    (recording
+                      ? "border-destructive/50 text-destructive"
+                      : "border-border hover:bg-surface")
                   }
                   disabled={pending === "voice" || pending === "remove-voice"}
                 >
                   {pending === "voice" ? (
                     <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
                   ) : (
-                    <Mic className="h-5 w-5" aria-hidden="true" />
+                    <Mic className="h-[18px] w-[18px]" strokeWidth={1.8} aria-hidden="true" />
                   )}
-                  <span className="flex-1 text-sm font-bold">
+                  <span className="flex-1 text-sm font-medium">
                     {recording
                       ? copy.recording + " " + recordingSeconds + "s / 30s"
                       : form.voiceNotePath
@@ -1087,7 +1104,7 @@ export function CustomerAddressHub() {
                   {form.photoPaths.map((path) => (
                     <div
                       key={path}
-                      className="group relative aspect-square overflow-hidden rounded-xl border border-border/60 bg-muted"
+                      className="group relative aspect-square overflow-hidden rounded-lg border border-border bg-muted"
                     >
                       {mediaUrls[path] ? (
                         <img
@@ -1105,7 +1122,7 @@ export function CustomerAddressHub() {
                         type="button"
                         onClick={() => void removePhoto(path)}
                         disabled={pending === "remove-photo"}
-                        className="absolute end-1.5 top-1.5 grid h-7 w-7 place-items-center rounded-lg bg-background/90 text-destructive backdrop-blur hover:bg-background"
+                        className="absolute end-1 top-1 grid h-8 w-8 place-items-center rounded-md border border-border bg-background text-destructive hover:bg-surface"
                         aria-label={copy.removePhoto}
                         title={copy.removePhoto}
                       >
@@ -1120,12 +1137,12 @@ export function CustomerAddressHub() {
                 type="button"
                 onClick={() => photoInputRef.current?.click()}
                 disabled={pending === "photos" || form.photoPaths.length >= 5}
-                className="mt-3 inline-flex h-11 items-center gap-2 rounded-xl bg-surface px-4 text-sm font-bold hover:bg-accent disabled:opacity-50"
+                className="mt-3 inline-flex h-11 items-center gap-2 rounded-xl border border-border px-4 text-sm font-medium transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
               >
                 {pending === "photos" ? (
                   <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
                 ) : (
-                  <Camera className="h-4 w-4" aria-hidden="true" />
+                  <Camera className="h-[18px] w-[18px]" strokeWidth={1.8} aria-hidden="true" />
                 )}
                 {form.photoPaths.length
                   ? form.photoPaths.length + " " + copy.photosAdded
@@ -1134,23 +1151,26 @@ export function CustomerAddressHub() {
             </div>
 
             {error ? (
-              <p role="status" className="mt-4 rounded-xl bg-destructive/10 px-3 py-2 text-sm text-destructive">
+              <p
+                role="status"
+                className="mt-4 rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive"
+              >
                 {error}
               </p>
             ) : null}
 
-            <div className="sticky bottom-0 mt-5 flex gap-3 bg-background/95 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur">
+            <div className="sticky bottom-0 -mx-5 mt-5 flex gap-3 border-t border-border bg-background px-5 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 sm:-mx-7 sm:px-7">
               <Button
                 type="button"
                 variant="ghost"
-                className="h-12 flex-1 rounded-xl font-bold"
+                className="h-12 flex-1 rounded-xl border border-border font-medium"
                 onClick={() => setView("type")}
               >
                 {copy.previous}
               </Button>
               <Button
                 type="button"
-                className="h-12 flex-[1.6] rounded-xl text-[15px] font-bold"
+                className="h-12 flex-[1.6] rounded-xl text-[15px] font-semibold"
                 onClick={() => void finishAddress()}
                 disabled={pending === "done"}
               >
@@ -1162,152 +1182,20 @@ export function CustomerAddressHub() {
         ) : null}
 
         {view === "orders" ? (
-          <div className="max-h-[92dvh] overflow-y-auto p-5 pt-3 sm:p-7">
-            <SheetHeader
-              title={copy.myOrders}
-              description={
-                ar
-                  ? "الطلبات المرتبطة برقم الهاتف أو البريد الموثّق في حسابك."
-                  : "Orders linked to your verified account phone or email."
-              }
-              onBack={() => setView("book")}
-              backLabel={copy.previous}
-              BackIcon={BackIcon}
-            />
-
-            <div className="mt-5 space-y-3">
-              {ordersLoading ? (
-                <div className="grid place-items-center py-12 text-muted-foreground">
-                  <Loader2 className="mb-3 h-6 w-6 animate-spin text-primary" aria-hidden="true" />
-                  <span className="text-sm">{copy.loadingOrders}</span>
-                </div>
-              ) : orders.length ? (
-                orders.map((order) => {
-                  const expanded = expandedOrderId === order.orderId;
-                  const items = orderItems[order.orderId] || [];
-                  const location = order.deliveryLocation;
-                  const latitude =
-                    typeof location?.latitude === "number" ? location.latitude : null;
-                  const longitude =
-                    typeof location?.longitude === "number" ? location.longitude : null;
-                  const mapHref =
-                    latitude !== null && longitude !== null
-                      ? "https://www.google.com/maps?q=" + latitude + "," + longitude
-                      : "";
-                  return (
-                    <div
-                      key={order.orderId}
-                      className="overflow-hidden rounded-xl border border-border bg-card"
-                    >
-                      <button
-                        type="button"
-                        onClick={() => void toggleOrder(order)}
-                        className="flex w-full items-center gap-3 p-4 text-start transition hover:bg-surface"
-                      >
-                        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
-                          <ShoppingBag className="h-5 w-5" aria-hidden="true" />
-                        </span>
-                        <span className="min-w-0 flex-1">
-                          <span className="flex items-center justify-between gap-3">
-                            <span className="truncate text-sm font-extrabold">
-                              {copy.orderNumber} #{order.publicOrderNumber}
-                            </span>
-                            <span className="shrink-0 text-sm font-extrabold">
-                              {new Intl.NumberFormat(ar ? "ar-LB" : "en-US", {
-                                style: "currency",
-                                currency: order.currency || "USD",
-                              }).format(order.total)}
-                            </span>
-                          </span>
-                          <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-                            <span>
-                              {order.createdAt
-                                ? new Intl.DateTimeFormat(ar ? "ar-LB" : "en-GB", {
-                                    dateStyle: "medium",
-                                  }).format(new Date(order.createdAt))
-                                : ""}
-                            </span>
-                            <span aria-hidden="true">•</span>
-                            <span className="font-semibold capitalize text-foreground">
-                              {customerStatusLabel(order.status, ar)}
-                            </span>
-                          </span>
-                        </span>
-                        {pending === "order:" + order.orderId ? (
-                          <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
-                        ) : (
-                          <NextIcon
-                            className={
-                              "h-5 w-5 text-muted-foreground transition-transform " +
-                              (expanded ? "rotate-90" : "")
-                            }
-                            aria-hidden="true"
-                          />
-                        )}
-                      </button>
-
-                      {expanded ? (
-                        <div className="border-t border-border/60 px-4 pb-4 pt-3">
-                          {items.length ? (
-                            <div className="space-y-2">
-                              {items.map((item) => (
-                                <div
-                                  key={item.itemId}
-                                  className="flex items-start justify-between gap-3 text-sm"
-                                >
-                                  <span className="min-w-0">
-                                    <span className="block truncate font-semibold">{item.title}</span>
-                                    <span className="text-xs text-muted-foreground">
-                                      {item.variantTitle ? item.variantTitle + " · " : ""}
-                                      ×{item.quantity}
-                                    </span>
-                                  </span>
-                                  <span className="shrink-0 font-bold">
-                                    {new Intl.NumberFormat(ar ? "ar-LB" : "en-US", {
-                                      style: "currency",
-                                      currency: order.currency || "USD",
-                                    }).format(item.lineTotal)}
-                                  </span>
-                                </div>
-                              ))}
-                            </div>
-                          ) : pending !== "order:" + order.orderId ? (
-                            <p className="text-xs text-muted-foreground">{copy.items}</p>
-                          ) : null}
-
-                          <div className="mt-3 rounded-xl bg-surface px-3 py-2.5 text-xs leading-5 text-muted-foreground">
-                            {[order.city, order.deliveryAddress].filter(Boolean).join(" — ")}
-                          </div>
-
-                          {mapHref ? (
-                            <a
-                              href={mapHref}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="mt-3 inline-flex items-center gap-2 text-xs font-bold text-primary hover:underline"
-                            >
-                              <MapPinned className="h-4 w-4" aria-hidden="true" />
-                              {copy.viewOnMap}
-                            </a>
-                          ) : null}
-                        </div>
-                      ) : null}
-                    </div>
-                  );
-                })
-              ) : (
-                <div className="rounded-xl border border-border bg-surface/60 p-8 text-center text-sm text-muted-foreground">
-                  {copy.ordersEmpty}
-                </div>
-              )}
-            </div>
-
-            {error ? (
-              <p role="status" className="mt-4 rounded-xl bg-destructive/10 px-3 py-2 text-sm text-destructive">
-                {error}
-              </p>
-            ) : null}
-          </div>
+          <OrdersView
+            copy={copy}
+            ar={ar}
+            BackIcon={BackIcon}
+            NextIcon={NextIcon}
+            orders={orders}
+            ordersLoading={ordersLoading}
+            expandedOrderId={expandedOrderId}
+            orderItems={orderItems}
+            pending={pending}
+            error={error}
+            onBack={() => setView("book")}
+            onToggle={toggleOrder}
+          />
         ) : null}
 
         {view === "profile" ? (
@@ -1369,9 +1257,9 @@ export function CustomerAddressHub() {
                 <p
                   role="status"
                   className={
-                    "rounded-xl px-3 py-2 text-sm " +
+                    "rounded-lg px-3 py-2 text-sm " +
                     (error === copy.profileSaved
-                      ? "bg-primary/10 text-primary"
+                      ? "bg-success/10 text-success"
                       : "bg-destructive/10 text-destructive")
                   }
                 >
@@ -1380,7 +1268,7 @@ export function CustomerAddressHub() {
               ) : null}
               <Button
                 type="submit"
-                className="h-12 w-full rounded-xl font-bold"
+                className="h-12 w-full rounded-xl text-[15px] font-semibold"
                 disabled={pending === "profile"}
               >
                 {pending === "profile" ? <Loader2 className="me-2 h-4 w-4 animate-spin" /> : null}
