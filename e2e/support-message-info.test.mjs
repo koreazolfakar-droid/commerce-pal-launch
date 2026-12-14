@@ -26,3 +26,17 @@ test("switching conversations clears the open message info panel", async () => {
   const source = await readFile(new URL("../src/components/support/SupportThread.tsx", import.meta.url), "utf8");
   assert.match(source, /setInfoMessageId\(null\).*\[customerId, viewerId, sender\]/);
 });
+
+test("message info has a keyboard- and screen-reader-accessible close control", async () => {
+  const source = await readFile(new URL("../src/components/support/SupportThread.tsx", import.meta.url), "utf8");
+  assert.match(source, /data-testid="support-message-info-close"/);
+  assert.match(source, /aria-label=\{ar \? "إغلاق معلومات الرسالة" : "Close message info"\}/);
+  assert.match(source, /onClick=\{\(\) => setInfoMessageId\(null\)\}/);
+});
+
+test("message info closes on Escape while the panel is open", async () => {
+  const source = await readFile(new URL("../src/components/support/SupportThread.tsx", import.meta.url), "utf8");
+  assert.match(source, /if \(!infoMessageId\) return;[\s\S]*event\.key === "Escape"[\s\S]*setInfoMessageId\(null\)/);
+  assert.match(source, /addEventListener\("keydown", dismissOnEscape\)/);
+  assert.match(source, /removeEventListener\("keydown", dismissOnEscape\)/);
+});
