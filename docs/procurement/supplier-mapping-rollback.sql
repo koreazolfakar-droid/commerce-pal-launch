@@ -1,4 +1,4 @@
--- Rollback for 20261214130000_supplier_product_mapping.sql.
+-- Rollback for 20261214150000_supplier_product_mapping.sql.
 -- Removes the supplier mapping table and its function. Mapping rows are lost,
 -- so export them first if they matter:
 --   select * from public.store_supplier_products;
@@ -7,5 +7,5 @@ begin;
 drop function if exists public.dashboard_supplier_mapping_suggestions(uuid, integer);
 drop table if exists public.store_supplier_products;
 drop function if exists private.store_supplier_products_before_write();
-delete from supabase_migrations.schema_migrations where version = '20261214130000';
+delete from supabase_migrations.schema_migrations where version = '20261214150000';
 commit;

@@ -4,7 +4,7 @@ import test from "node:test";
 import { PGlite } from "@electric-sql/pglite";
 
 const migration = await readFile(
-  new URL("../supabase/migrations/20261214130000_supplier_product_mapping.sql", import.meta.url),
+  new URL("../supabase/migrations/20261214150000_supplier_product_mapping.sql", import.meta.url),
   "utf8",
 );
 const rollback = await readFile(
@@ -281,7 +281,7 @@ test("suggestions come from real purchase orders, skip linked pairs, and carry t
 test("rollback script removes everything the migration added", async () => {
   const { db } = await setup();
   try {
-    await db.exec("insert into supabase_migrations.schema_migrations values ('20261214130000')");
+    await db.exec("insert into supabase_migrations.schema_migrations values ('20261214150000')");
     await db.exec(rollback);
     const left = (
       await db.query(`select
