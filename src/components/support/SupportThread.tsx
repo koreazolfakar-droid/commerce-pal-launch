@@ -1,6 +1,6 @@
 import * as ThreadMenu from "@radix-ui/react-dropdown-menu";
 import "./support-conversation.css";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { readSupportDraft, writeSupportDraft } from "@/lib/supportDrafts";
 import { useSupportSignals } from "./useSupportSignals";
@@ -36,11 +36,11 @@ export function SupportThread({ customerId, viewerId, sender, ar, product, order
   const [contextMenuMessageId, setContextMenuMessageId] = useState<string | null>(null);
   const [infoMessageId, setInfoMessageId] = useState<string | null>(null);
   const infoTriggerRef = useRef<HTMLButtonElement | null>(null);
-  const closeMessageInfo = () => {
+  const closeMessageInfo = useCallback(() => {
     const trigger = infoTriggerRef.current;
     setInfoMessageId(null);
     if (trigger?.isConnected) trigger.focus();
-  };
+  }, []);
   useEffect(() => {
     if (!infoMessageId) return;
     const dismissOnEscape = (event: KeyboardEvent) => {
