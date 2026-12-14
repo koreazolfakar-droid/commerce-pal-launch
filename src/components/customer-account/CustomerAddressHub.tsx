@@ -25,7 +25,6 @@ import {
   MapPinned,
   Mic,
   Pencil,
-  Plus,
   ReceiptText,
   Search,
   ShoppingBag,
@@ -205,6 +204,7 @@ export function CustomerAddressHub() {
       ar
         ? {
             title: "أين تريد أن نوصّل طلبك؟",
+            subtitle: "نحتاج موقعك لنعرض لك التوفر ووقت التوصيل.",
             search: "ابحث عن منطقة أو شارع...",
             current: "استخدام موقعي الحالي",
             currentHelp: "سنضع العلامة على موقعك لتأكيده",
@@ -213,6 +213,7 @@ export function CustomerAddressHub() {
             add: "إضافة عنوان جديد",
             saved: "العناوين المحفوظة",
             noSaved: "لا يوجد عناوين محفوظة بعد.",
+            noSavedHelp: "عنوانك المحفوظ يسرّع الطلبات القادمة.",
             default: "افتراضي",
             setDefault: "تعيين كعنوان افتراضي",
             edit: "تعديل العنوان",
@@ -266,6 +267,7 @@ export function CustomerAddressHub() {
           }
         : {
             title: "Where should we deliver to?",
+            subtitle: "We use your location to show availability and delivery time.",
             search: "Search for area, street name...",
             current: "Use current location",
             currentHelp: "We will pin your location for confirmation",
@@ -274,6 +276,7 @@ export function CustomerAddressHub() {
             add: "Add new address",
             saved: "Saved addresses",
             noSaved: "No saved addresses yet.",
+            noSavedHelp: "A saved address makes your next order faster.",
             default: "Default",
             setDefault: "Set as default",
             edit: "Edit address",
@@ -765,7 +768,7 @@ export function CustomerAddressHub() {
       <DialogContent
         dir={direction}
         data-testid="customer-address-hub"
-        className="bottom-0 top-auto max-h-[96dvh] w-full max-w-none translate-x-[-50%] translate-y-0 overflow-hidden rounded-t-[28px] border-x-0 border-b-0 border-border/70 bg-background p-0 shadow-2xl sm:bottom-auto sm:top-[50%] sm:w-[calc(100%-2rem)] sm:max-w-[34rem] sm:translate-y-[-50%] sm:rounded-[28px] sm:border"
+        className="bottom-0 top-auto max-h-[96dvh] w-full max-w-none translate-x-[-50%] translate-y-0 overflow-hidden rounded-t-2xl border-x-0 border-b-0 border-border bg-background p-0 shadow-2xl sm:bottom-auto sm:top-[50%] sm:w-[calc(100%-2rem)] sm:max-w-[34rem] sm:translate-y-[-50%] sm:rounded-2xl sm:border"
       >
         <div className="mx-auto mt-2.5 h-1.5 w-12 rounded-full bg-muted sm:hidden" aria-hidden="true" />
 
@@ -782,16 +785,18 @@ export function CustomerAddressHub() {
             <DialogHeader className="text-start">
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <DialogTitle className="text-2xl font-extrabold tracking-[-0.03em]">
+                  <DialogTitle className="text-xl font-extrabold tracking-[-0.02em] sm:text-2xl">
                     {copy.title}
                   </DialogTitle>
-                  <DialogDescription className="sr-only">{copy.title}</DialogDescription>
+                  <DialogDescription className="mt-1 text-[13px] leading-5 text-muted-foreground">
+                    {copy.subtitle}
+                  </DialogDescription>
                 </div>
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
                     onClick={() => setView("orders")}
-                    className="grid h-10 w-10 place-items-center rounded-full border border-border/70 bg-card hover:bg-surface"
+                    className="grid h-11 w-11 place-items-center rounded-xl border border-border bg-card transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     aria-label={copy.myOrders}
                     title={copy.myOrders}
                   >
@@ -800,7 +805,7 @@ export function CustomerAddressHub() {
                   <button
                     type="button"
                     onClick={() => setView("profile")}
-                    className="grid h-10 w-10 place-items-center rounded-full border border-border/70 bg-card hover:bg-surface"
+                    className="grid h-11 w-11 place-items-center rounded-xl border border-border bg-card transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     aria-label={copy.profile}
                     title={copy.profile}
                   >
@@ -811,7 +816,7 @@ export function CustomerAddressHub() {
             </DialogHeader>
 
             <form
-              className="mt-5 flex h-14 items-center gap-3 rounded-2xl border border-border/75 bg-card px-4 shadow-sm"
+              className="mt-5 flex h-12 items-center gap-3 rounded-xl border border-border bg-card px-3.5 transition-colors focus-within:border-primary/50 focus-within:ring-2 focus-within:ring-ring/30"
               onSubmit={(event) => {
                 event.preventDefault();
                 if (search.trim()) void startDraft(false, search);
@@ -827,7 +832,7 @@ export function CustomerAddressHub() {
               {search.trim() ? (
                 <button
                   type="submit"
-                  className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-primary/10 text-primary transition hover:bg-primary/15"
+                  className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary transition hover:bg-primary/15"
                   aria-label={ar ? "البحث على الخريطة" : "Search on map"}
                 >
                   <NextIcon className="h-4 w-4" aria-hidden="true" />
@@ -835,14 +840,16 @@ export function CustomerAddressHub() {
               ) : null}
             </form>
 
-            <div className="mt-4 overflow-hidden rounded-2xl border border-border/65 bg-card shadow-sm">
+            <div className="mt-4 divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
               <button
                 type="button"
                 onClick={() => void startDraft(true)}
-                className="flex w-full items-center gap-3 px-4 py-4 text-start transition-colors hover:bg-surface"
+                className="flex min-h-[4.25rem] w-full items-center gap-3 px-4 py-3 text-start transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:opacity-70"
                 disabled={pending === "draft"}
               >
-                <Crosshair className="h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
+                  <Crosshair className="h-5 w-5" aria-hidden="true" />
+                </span>
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm font-bold">{copy.current}</span>
                   <span className="mt-0.5 block text-xs text-muted-foreground">{copy.currentHelp}</span>
@@ -853,26 +860,14 @@ export function CustomerAddressHub() {
                   <NextIcon className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
                 )}
               </button>
-              <div className="mx-4 h-px bg-border/60" />
               <button
                 type="button"
                 onClick={() => void startDraft(false)}
-                className="flex w-full items-center gap-3 px-4 py-4 text-start transition-colors hover:bg-surface"
+                className="flex min-h-[4.25rem] w-full items-center gap-3 px-4 py-3 text-start transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
               >
-                <MapPinned className="h-5 w-5 shrink-0" aria-hidden="true" />
-                <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-bold">{copy.elsewhere}</span>
-                  <span className="mt-0.5 block text-xs text-muted-foreground">{copy.elsewhereHelp}</span>
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-surface text-foreground">
+                  <MapPinned className="h-5 w-5" aria-hidden="true" />
                 </span>
-                <NextIcon className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
-              </button>
-              <div className="mx-4 h-px bg-border/60" />
-              <button
-                type="button"
-                onClick={() => void startDraft(false)}
-                className="flex w-full items-center gap-3 px-4 py-4 text-start transition-colors hover:bg-surface"
-              >
-                <Plus className="h-5 w-5 shrink-0" aria-hidden="true" />
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm font-bold">{copy.add}</span>
                   <span className="mt-0.5 block text-xs text-muted-foreground">{copy.elsewhereHelp}</span>
@@ -881,7 +876,7 @@ export function CustomerAddressHub() {
               </button>
             </div>
 
-            <h3 className="mt-7 text-xl font-extrabold tracking-[-0.02em]">{copy.saved}</h3>
+            <h3 className="mt-7 text-base font-extrabold tracking-[-0.01em]">{copy.saved}</h3>
             <div className="mt-3 space-y-3">
               {loading ? (
                 <div className="grid place-items-center py-10">
@@ -895,8 +890,8 @@ export function CustomerAddressHub() {
                     <div
                       key={address.id}
                       className={
-                        "flex items-center gap-3 rounded-2xl border bg-card p-4 shadow-sm transition " +
-                        (selected ? "border-primary ring-1 ring-primary/20" : "border-border/65")
+                        "flex items-center gap-3 rounded-xl border bg-card p-3.5 transition-colors " +
+                        (selected ? "border-primary ring-1 ring-primary/20" : "border-border")
                       }
                     >
                       <button
@@ -907,7 +902,7 @@ export function CustomerAddressHub() {
                         }}
                         className="flex min-w-0 flex-1 items-center gap-3 text-start"
                       >
-                        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-primary/10 text-primary">
+                        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
                           <Icon className="h-5 w-5" aria-hidden="true" />
                         </span>
                         <span className="min-w-0 flex-1">
@@ -932,7 +927,7 @@ export function CustomerAddressHub() {
                           <button
                             type="button"
                             aria-label={ar ? "خيارات العنوان" : "Address options"}
-                            className="grid h-9 w-9 shrink-0 place-items-center rounded-full hover:bg-surface"
+                            className="grid h-11 w-11 shrink-0 place-items-center rounded-lg transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                           >
                             <Ellipsis className="h-5 w-5" aria-hidden="true" />
                           </button>
@@ -971,8 +966,10 @@ export function CustomerAddressHub() {
                   );
                 })
               ) : (
-                <div className="rounded-2xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
-                  {copy.noSaved}
+                <div className="flex flex-col items-center gap-2 rounded-xl border border-border bg-surface/60 px-6 py-7 text-center">
+                  <MapPinned className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
+                  <p className="text-sm font-semibold">{copy.noSaved}</p>
+                  <p className="text-xs leading-5 text-muted-foreground">{copy.noSavedHelp}</p>
                 </div>
               )}
             </div>
