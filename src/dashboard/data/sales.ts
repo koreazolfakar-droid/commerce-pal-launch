@@ -7,7 +7,7 @@ type SaleRow = {
   order_id: string;
   order_number: number;
   customer_name: string;
-  customer_phone: string;
+  customer_phone: string | null;
   payment_method: string;
   payment_status: string;
   currency: string;
@@ -96,7 +96,7 @@ export async function listDashboardSales(input?: {
       orderId: sale.order_id,
       orderNumber: sale.order_number,
       customerName: sale.customer_name,
-      customerPhone: sale.customer_phone,
+      customerPhone: sale.customer_phone ?? "",
       paymentMethod: sale.payment_method,
       paymentStatus: sale.payment_status,
       currency: sale.currency,

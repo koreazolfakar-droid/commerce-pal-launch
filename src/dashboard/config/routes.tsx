@@ -53,7 +53,7 @@ const NAVIGATION_GROUPS: { label: string; items: string[] }[] = [
   { label: "Overview", items: ["Dashboard", "Analytics"] },
   {
     label: "Sales & customers",
-    items: ["Orders", "Customers", "Messages", "Sales"],
+    items: ["Point of sale", "Orders", "Invoices", "Customers", "Messages", "Sales"],
   },
   {
     label: "Stock & purchasing",
@@ -78,7 +78,7 @@ const NAVIGATION_GROUPS: { label: string; items: string[] }[] = [
       "Reviews",
     ],
   },
-  { label: "Administration", items: ["Users", "Activity logs", "Security", "Settings"] },
+  { label: "Administration", items: ["Users", "Activity logs", "Security", "Billing settings", "Settings"] },
 ];
 
 const DASHBOARD_ROUTE_CHUNK_RELOAD_KEY = "space-call:dashboard-route-chunk-reload";
@@ -193,6 +193,10 @@ const homePage = lazyPage(() => import("@/dashboard/pages/DashboardHomePage"));
 const ordersPage = lazyPage(() => import("@/dashboard/pages/OrdersPage"));
 const orderDetailPage = lazyPage(() => import("@/dashboard/pages/OrderDetailPage"));
 const salesPage = lazyPage(() => import("@/dashboard/pages/SalesPage"));
+const posPage = lazyPage(() => import("@/dashboard/pages/PosPage"));
+const invoicesPage = lazyPage(() => import("@/dashboard/pages/InvoicesPage"));
+const invoiceDetailPage = lazyPage(() => import("@/dashboard/pages/InvoiceDetailPage"));
+const billingSettingsPage = lazyPage(() => import("@/dashboard/pages/BillingSettingsPage"));
 const productsPage = lazyPage(() => import("@/dashboard/pages/ProductsPage"));
 const productFormPage = lazyPage(() => import("@/dashboard/pages/ProductFormPage"));
 const collectionsPage = lazyPage(() => import("@/dashboard/pages/CollectionsPage"));
@@ -294,6 +298,60 @@ const routes: DashboardRouteDefinition[] = [
       label: "Sales",
       icon: "ChartNoAxesCombined",
       order: 1,
+    },
+  }),
+  staticRoute({
+    id: "pos",
+    path: "/dashboard/pos",
+    page: posPage,
+    meta: {
+      eyebrow: "Sales / Register",
+      title: "Point of sale",
+      description: "Scan, charge and print in seconds.",
+    },
+    navigation: {
+      section: "Sales",
+      label: "Point of sale",
+      icon: "Store",
+      order: 0,
+    },
+  }),
+  staticRoute({
+    id: "invoices",
+    path: "/dashboard/invoices",
+    page: invoicesPage,
+    meta: {
+      eyebrow: "Sales / Billing",
+      title: "Invoices",
+      description: "Every sale from the register and the website, with credit notes and payments.",
+    },
+    navigation: {
+      section: "Sales",
+      label: "Invoices",
+      icon: "Receipt",
+      order: 2,
+    },
+  }),
+  {
+    id: "invoice-detail",
+    page: invoiceDetailPage,
+    match: pattern(/^\/dashboard\/invoices\/([^/]+)$/, ["id"]),
+    render: (Page, match) => createElement(Page, { id: match.params.id, key: match.params.id }),
+  },
+  staticRoute({
+    id: "billing-settings",
+    path: "/dashboard/billing-settings",
+    page: billingSettingsPage,
+    meta: {
+      eyebrow: "Sales / Billing",
+      title: "Billing settings",
+      description: "Exchange rate, tax, invoice numbers and what prints on receipts.",
+    },
+    navigation: {
+      section: "Administration",
+      label: "Billing settings",
+      icon: "Receipt",
+      order: 2,
     },
   }),
   {
