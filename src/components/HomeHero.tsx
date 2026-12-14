@@ -89,7 +89,7 @@ export function HomeHero({
             className="absolute inset-0 z-[1] flex flex-col items-start justify-end gap-4 p-5 sm:p-8"
           >
             <p className="max-w-md text-xl font-semibold leading-snug sm:text-3xl">
-              {t("featuredTechnology")}
+              {t("heroFallbackTitle")}
             </p>
             <Link
               to="/shop"
