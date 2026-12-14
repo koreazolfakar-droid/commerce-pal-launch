@@ -1,0 +1,32 @@
+[Unit]
+Description=Space Call attachment malware scanner
+Wants=network-online.target
+After=network-online.target clamav-freshclam.service
+
+[Service]
+Type=simple
+User=spacecall-scanner
+Group=spacecall-scanner
+Environment=PATH=/usr/local/bin:/usr/bin:/bin
+EnvironmentFile=/etc/spacecall-scanner/scanner.env
+ExecStart=/usr/bin/env node /opt/spacecall-scanner/support-media-scanner.mjs
+Restart=on-failure
+RestartSec=15
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+CapabilityBoundingSet=
+UMask=0077
+MemoryMax=6G
+CPUQuota=150%
+TasksMax=64
+
+[Install]
+WantedBy=multi-user.target
