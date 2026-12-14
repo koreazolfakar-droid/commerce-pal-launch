@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 
 import { CatalogView } from "@/components/CatalogView";
 import { ProductGridSkeleton } from "@/components/ProductGrid";
+import { CatalogLoadError } from "@/components/CatalogLoadError";
 import { StoreLayout } from "@/components/StoreLayout";
 import {
   activeFilterCount,
@@ -23,6 +24,7 @@ import { useLanguage } from "@/lib/i18n";
 
 export const Route = createFileRoute("/shop")({
   validateSearch: parseProductSearch,
+  errorComponent: CatalogLoadError,
   loader: async ({ context }) => {
     const catalog = await context.queryClient.ensureQueryData(catalogPreviewQueryOptions());
     void context.queryClient.prefetchQuery(collectionsQueryOptions());
