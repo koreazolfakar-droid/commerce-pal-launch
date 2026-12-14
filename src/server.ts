@@ -1,4 +1,5 @@
 import "./lib/error-capture";
+import { androidAuthRelay } from "./lib/android-auth-relay.mjs";
 
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { isClientDisconnectError } from "./lib/client-disconnect";
@@ -203,6 +204,9 @@ export default {
 
     const blocked = await guardIncomingRequest(request, env);
     if (blocked) return blocked;
+
+    const androidReturn = androidAuthRelay(request);
+    if (androidReturn) return androidReturn;
 
     // Cloudflare/Lovable runtime bindings are passed through `env`; TanStack server
     // functions in this app read server-only secrets from process.env. Mirror only
