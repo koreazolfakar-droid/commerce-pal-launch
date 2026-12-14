@@ -40,3 +40,13 @@ test("message info closes on Escape while the panel is open", async () => {
   assert.match(source, /addEventListener\("keydown", dismissOnEscape\)/);
   assert.match(source, /removeEventListener\("keydown", dismissOnEscape\)/);
 });
+
+test("dismissing message info restores focus to its message actions trigger", async () => {
+  const source = await readFile(new URL("../src/components/support/SupportThread.tsx", import.meta.url), "utf8");
+  assert.match(source, /infoTriggerRef = useRef<HTMLButtonElement \| null>\(null\)/);
+  assert.match(source, /onClick=\{event => \{ infoTriggerRef\.current = event\.currentTarget; \}\}/);
+  assert.match(source, /const closeMessageInfo = useCallback\(\(\) => \{[\s\S]*trigger\?\.isConnected[\s\S]*trigger\.focus\(\)/);
+  assert.match(source, /if \(event\.key === "Escape"\) closeMessageInfo\(\)/);
+  assert.match(source, /onClick=\{closeMessageInfo\}/);
+  assert.match(source, /infoTriggerRef\.current = null;[\s\S]*\[customerId, viewerId, sender\]/);
+});
