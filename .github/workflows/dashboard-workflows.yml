@@ -3,6 +3,7 @@ name: Dashboard Workflows
 on:
   # Always validate the complete PR head against main; path filters previously
   # made it possible for guest-support changes to receive no PR-event run.
+  # Keep guest identity-claim and support-thread regressions in the branch push gate.
   pull_request:
     branches: [main]
   push:
