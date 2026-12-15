@@ -7,5 +7,7 @@ begin;
 drop function if exists public.dashboard_supplier_mapping_suggestions(uuid, integer);
 drop table if exists public.store_supplier_products;
 drop function if exists private.store_supplier_products_before_write();
-delete from supabase_migrations.schema_migrations where version = '20261214150000';
+-- Production recorded this migration as version 20261215065301 (applied 2026-12-15 through the Supabase tool),
+-- so match by name rather than by the repository file's version.
+delete from supabase_migrations.schema_migrations where name = 'supplier_product_mapping';
 commit;

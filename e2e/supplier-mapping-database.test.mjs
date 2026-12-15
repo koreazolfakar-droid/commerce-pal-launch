@@ -21,7 +21,7 @@ const baseSchema = `
   create schema private;
   create schema auth;
   create schema supabase_migrations;
-  create table supabase_migrations.schema_migrations(version text primary key);
+  create table supabase_migrations.schema_migrations(version text primary key, name text);
   create role anon;
   create role authenticated;
   create table auth.users(id uuid primary key);
@@ -281,7 +281,9 @@ test("suggestions come from real purchase orders, skip linked pairs, and carry t
 test("rollback script removes everything the migration added", async () => {
   const { db } = await setup();
   try {
-    await db.exec("insert into supabase_migrations.schema_migrations values ('20261214150000')");
+    await db.exec(
+      "insert into supabase_migrations.schema_migrations values ('20261215065301', 'supplier_product_mapping')",
+    );
     await db.exec(rollback);
     const left = (
       await db.query(`select
