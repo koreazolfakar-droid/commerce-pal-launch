@@ -19,10 +19,30 @@ export type ProductTypeProfile = {
   variantOption: { label: string; labelAr: string } | null;
   /** IMEI / serial-number tracking is meaningful for this type. */
   serialTracking: boolean;
+  /**
+   * "service" marks digital services (recharge, bundles, subscriptions, gift
+   * cards). They have no hardware specification preset and are shown in
+   * their own group in the picker. Physical products leave it unset.
+   */
+  kind?: "service";
+  /** Name given to the category created for this type, when it differs from the label. */
+  categoryLabel?: string;
+  categoryLabelAr?: string;
+  /** Category names or slugs, in English or Arabic, that mean this type. */
+  aliases?: readonly string[];
 };
 
 const STORAGE = { label: "Storage / capacity", labelAr: "التخزين / السعة" };
 const CAPACITY = { label: "Capacity", labelAr: "السعة" };
+
+/** "Alfa recharge", "تعبئة ألفا", "كروت الفا"… in either word order. */
+function carrierRechargeAliases(carrier: readonly string[]): string[] {
+  const words = [
+    "recharge", "credit", "top-up", "topup", "card", "cards", "dollars",
+    "تعبئة", "تشريج", "رصيد", "شحن", "كرت", "كروت", "بطاقات", "دولارات",
+  ];
+  return carrier.flatMap((name) => words.flatMap((word) => [`${name} ${word}`, `${word} ${name}`]));
+}
 
 /** Ordered by how often a Lebanese phone & electronics store adds them. */
 export const PRODUCT_TYPES: readonly ProductTypeProfile[] = [
@@ -186,6 +206,76 @@ export const PRODUCT_TYPES: readonly ProductTypeProfile[] = [
     variantOption: null,
     serialTracking: true,
   },
+  // Digital services reuse the existing product record and editor; they only
+  // skip hardware specifications, variants and serial tracking.
+  {
+    id: "alfa-recharge",
+    label: "Alfa recharge",
+    labelAr: "تعبئة ألفا",
+    icon: "RadioTower",
+    variantOption: null,
+    serialTracking: false,
+    kind: "service",
+    aliases: carrierRechargeAliases(["alfa", "ألفا", "الفا"]),
+  },
+  {
+    id: "touch-recharge",
+    label: "Touch recharge",
+    labelAr: "تعبئة تاتش",
+    icon: "Signal",
+    variantOption: null,
+    serialTracking: false,
+    kind: "service",
+    aliases: carrierRechargeAliases(["touch", "تاتش", "تتش"]),
+  },
+  {
+    id: "internet-bundles",
+    label: "Internet bundle",
+    labelAr: "باقة إنترنت",
+    icon: "Wifi",
+    variantOption: null,
+    serialTracking: false,
+    kind: "service",
+    categoryLabel: "Internet bundles",
+    categoryLabelAr: "باقات إنترنت",
+    aliases: [
+      "internet-bundle", "internet-packages", "internet-package", "data-bundles", "data-bundle",
+      "data-packages", "mobile-data", "باقات إنترنت", "باقة إنترنت", "باقات انترنت", "باقة انترنت",
+      "باقات الإنترنت", "باقات الانترنت", "حزم إنترنت", "حزم انترنت",
+    ],
+  },
+  {
+    id: "streaming-subscriptions",
+    label: "Streaming subscription",
+    labelAr: "اشتراك منصات رقمية",
+    icon: "MonitorPlay",
+    variantOption: null,
+    serialTracking: false,
+    kind: "service",
+    categoryLabel: "Streaming subscriptions",
+    categoryLabelAr: "اشتراكات المنصات الرقمية",
+    aliases: [
+      "streaming", "streaming-subscription", "streaming-services", "digital-subscriptions",
+      "اشتراك منصات رقمية", "اشتراكات منصات رقمية", "اشتراكات رقمية", "اشتراكات المنصات",
+      "اشتراكات المنصات الرقمية", "منصات رقمية",
+    ],
+  },
+  {
+    id: "gift-cards",
+    label: "Gift card",
+    labelAr: "بطاقة هدايا رقمية",
+    icon: "Gift",
+    variantOption: null,
+    serialTracking: false,
+    kind: "service",
+    categoryLabel: "Digital gift cards",
+    categoryLabelAr: "بطاقات هدايا رقمية",
+    aliases: [
+      "gift-card", "giftcards", "giftcard", "digital-gift-cards", "digital-gift-card", "e-gift-cards",
+      "egift-cards", "بطاقات هدايا", "بطاقة هدايا", "بطاقات هدايا رقمية", "بطاقة هدايا رقمية",
+      "بطاقات الهدايا", "كروت هدايا", "كرت هدايا",
+    ],
+  },
 ];
 
 type CategoryLike = {
@@ -200,11 +290,45 @@ export function productTypeById(id: string | null | undefined): ProductTypeProfi
   return PRODUCT_TYPES.find((type) => type.id === id) ?? null;
 }
 
+/** Digital services such as recharge, bundles, subscriptions and gift cards. */
+export function isServiceType(type: Pick<ProductTypeProfile, "kind"> | null | undefined): boolean {
+  return type?.kind === "service";
+}
+
+/** Same normalisation as category presets: case, spaces and punctuation are ignored. */
+function categoryKey(value: string): string {
+  return value
+    .normalize("NFKC")
+    .trim()
+    .toLocaleLowerCase()
+    .replace(/[^a-z0-9\u0600-\u06ff]+/g, "-")
+    .replace(/-+/g, "-")
+    .replace(/^-|-$/g, "");
+}
+
+function serviceTypeForName(value: string): ProductTypeProfile | null {
+  const key = categoryKey(value);
+  if (!key) return null;
+  return (
+    PRODUCT_TYPES.find(
+      (type) =>
+        isServiceType(type) &&
+        (type.id === key || (type.aliases ?? []).some((alias) => categoryKey(alias) === key)),
+    ) ?? null
+  );
+}
+
 /** The product type a category represents, matched conservatively by slug, then name. */
 export function productTypeForCategory(
   category: Pick<CategoryLike, "name" | "slug"> | null | undefined,
 ) {
   if (!category) return null;
+  // Services have no specification preset, so they are matched by their own
+  // id and aliases first. The slug may carry the "-2" suffix added when a
+  // category was created next to an existing slug.
+  const service =
+    serviceTypeForName(category.slug.replace(/-\d+$/, "")) ?? serviceTypeForName(category.name);
+  if (service) return service;
   const preset =
     recommendSpecificationPreset(category.slug) ?? recommendSpecificationPreset(category.name);
   return productTypeById(preset?.id);

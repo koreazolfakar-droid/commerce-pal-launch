@@ -41,11 +41,26 @@ import {
   deleteDashboardProductSafe,
   duplicateDashboardProduct,
   loadDashboardProductCollectionIds,
+  createDashboardProductVariant,
   loadDashboardProductVariants,
   setDashboardProductsStatus,
   updateDashboardProductVariant,
+  uploadDashboardVariantImage,
   type DashboardProductVariant,
 } from "@/dashboard/data/productManagement";
+import ServicePackagesEditor, {
+  type PendingPackageImage,
+} from "@/dashboard/components/products/ServicePackagesEditor";
+import {
+  emptyServicePackage,
+  parsePackagePrice,
+  planServicePackageSync,
+  servicePackagesFromVariants,
+  servicePackageStartingPrice,
+  validateServicePackages,
+  type ServicePackageDraft,
+  type ServicePackageValidation,
+} from "@/lib/servicePackages";
 import { validateProductDraft } from "@/dashboard/lib/validation";
 import { reconcileSavedFields } from "@/dashboard/lib/productSave";
 import { SITE_URL } from "@/lib/storeConfig";
@@ -64,6 +79,7 @@ import { friendlyProductSaveError } from "@/dashboard/lib/productSaveErrors";
 import ProductSpecificationSetup from "@/dashboard/components/products/ProductSpecificationSetup";
 import {
   categoryForProductType,
+  isServiceType,
   productTypeForCategory,
   productTypeTemplate,
   productTypeInSentence,
@@ -478,6 +494,124 @@ export default function ProductFormPage({ id }: { id?: string }) {
   const showSerialTracking =
     !selectedProductType || selectedProductType.serialTracking || serialTracking;
 
+  // Digital services sell packages (variants with a Package option) instead of
+  // colour/storage variants, product-level price and stock.
+  const servicePackagesMode = isServiceType(selectedProductType);
+  const [servicePackages, setServicePackages] = useState<ServicePackageDraft[]>([]);
+  const [packageImages, setPackageImages] = useState<Record<string, PendingPackageImage>>({});
+  const [packagesDirty, setPackagesDirty] = useState(false);
+  const [packagesLoadedFor, setPackagesLoadedFor] = useState<string | null>(null);
+  const [packageValidation, setPackageValidation] = useState<ServicePackageValidation | null>(null);
+  /** Rows created by an interrupted save, so a retry updates them instead of adding more. */
+  const packageVariantIdsRef = useRef(new Map<string, string>());
+  const packagesNeedSync =
+    servicePackagesMode &&
+    (packagesDirty ||
+      Object.keys(packageImages).length > 0 ||
+      servicePackages.some((entry) => !entry.variantId));
+  const packageStartingPrice = servicePackageStartingPrice(servicePackages);
+
+  useEffect(() => {
+    if (!servicePackagesMode) return;
+    const target = id ?? "new";
+    if (packagesLoadedFor === target) return;
+    if (!id) {
+      setServicePackages((current) => (current.length ? current : [emptyServicePackage()]));
+      setPackagesLoadedFor(target);
+      return;
+    }
+    let cancelled = false;
+    loadDashboardProductVariants(id)
+      .then(({ variants }) => {
+        if (cancelled) return;
+        const drafts = servicePackagesFromVariants(variants);
+        setServicePackages(drafts.length ? drafts : [emptyServicePackage()]);
+        setPackagesDirty(false);
+        setPackageValidation(null);
+        setPackagesLoadedFor(target);
+      })
+      .catch((cause) => {
+        if (!cancelled) toast.error(cause instanceof Error ? cause.message : "Loading packages failed.");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [servicePackagesMode, id, packagesLoadedFor]);
+
+  const packageImagesRef = useRef(packageImages);
+  packageImagesRef.current = packageImages;
+  // Previews are revoked as they are replaced; this frees the rest on leave.
+  useEffect(
+    () => () => {
+      for (const image of Object.values(packageImagesRef.current)) URL.revokeObjectURL(image.preview);
+    },
+    [],
+  );
+
+  const changeServicePackages = (next: ServicePackageDraft[]) => {
+    setServicePackages(next);
+    setPackagesDirty(true);
+    setSaved(false);
+    setPackageValidation((current) => (current ? validateServicePackages(next) : null));
+  };
+  const pickPackageImage = (key: string, file: File) => {
+    setPackageImages((current) => {
+      if (current[key]) URL.revokeObjectURL(current[key].preview);
+      return { ...current, [key]: { file, preview: URL.createObjectURL(file) } };
+    });
+    setPackagesDirty(true);
+    setSaved(false);
+  };
+  const clearPackageImage = (key: string) => {
+    setPackageImages((current) => {
+      if (!current[key]) return current;
+      URL.revokeObjectURL(current[key].preview);
+      const rest = { ...current };
+      delete rest[key];
+      return rest;
+    });
+    setPackagesDirty(true);
+  };
+
+  /** Writes the packages as variants, then uploads their new card images. */
+  const syncServicePackages = async (productId: string) => {
+    const drafts = servicePackages.map((entry) => ({
+      ...entry,
+      variantId: entry.variantId ?? packageVariantIdsRef.current.get(entry.key),
+    }));
+    const { variants } = await loadDashboardProductVariants(productId);
+    const plan = planServicePackageSync(variants, drafts);
+    const ids = new Map<string, string>();
+    for (const item of plan.updates) {
+      await updateDashboardProductVariant(item.id, item.input);
+      ids.set(item.key, item.id);
+      packageVariantIdsRef.current.set(item.key, item.id);
+    }
+    for (const item of plan.creates) {
+      const created = await createDashboardProductVariant(productId, item.input);
+      ids.set(item.key, created.id);
+      packageVariantIdsRef.current.set(item.key, created.id);
+    }
+    for (const item of plan.deactivate) {
+      await updateDashboardProductVariant(item.id, item.input);
+    }
+    const uploadedUrls = new Map<string, string>();
+    for (const [key, pending] of Object.entries(packageImages)) {
+      const variantId = ids.get(key);
+      if (!variantId) continue;
+      const uploaded = await uploadDashboardVariantImage(productId, variantId, pending.file);
+      uploadedUrls.set(key, uploaded.url);
+    }
+    return {
+      drafts: drafts.map((entry) => ({
+        ...entry,
+        variantId: ids.get(entry.key) ?? entry.variantId,
+        imageUrl: uploadedUrls.get(entry.key) ?? entry.imageUrl,
+      })),
+      variantCount: variants.length + plan.creates.length,
+    };
+  };
+
   /** Gives a category with no fields the ready-made template of its type. */
   const prepareCategoryFields = async (categoryId: string, type: ProductTypeProfile) => {
     const template = productTypeTemplate(type.id);
@@ -527,8 +661,8 @@ export default function ProductFormPage({ id }: { id?: string }) {
         for (let suffix = 2; used.has(slug); suffix += 1) slug = `${type.id}-${suffix}`;
         const created = await createDashboardCategory({
           id: "",
-          name: preset?.label ?? type.label,
-          nameAr: preset?.labelAr ?? type.labelAr,
+          name: preset?.label ?? type.categoryLabel ?? type.label,
+          nameAr: preset?.labelAr ?? type.categoryLabelAr ?? type.labelAr,
           slug,
           icon: "",
           description: "",
@@ -775,7 +909,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
 
   const variantLocked = variantCount > 1;
   const publishReadiness = buildProductPublishReadiness({
-    validationErrors: validateProductDraft(form, false, variantLocked).errors,
+    validationErrors: validateProductDraft(form, false, variantLocked || servicePackagesMode).errors,
     invalidSpecifications: specificationTemplate.sections.flatMap((section) =>
       section.fields.flatMap((field) => {
         const message = validateSpecificationValue(field, specifications[field.key] ?? "");
@@ -793,11 +927,13 @@ export default function ProductFormPage({ id }: { id?: string }) {
     description: form.description,
     brandId: form.brandId,
     categoryId: form.categoryId,
-    sku: form.sku,
+    // Services are priced and stocked per package, so product-level SKU and
+    // stock tips would point at a hidden panel.
+    sku: servicePackagesMode ? "service" : form.sku,
     barcode: form.barcode,
     seoTitle: form.seoTitle,
     seoDescription: form.seoDescription,
-    stock: form.stock,
+    stock: servicePackagesMode ? "1" : form.stock,
     specificationFields: specificationKeys(specificationTemplate).length,
     filledSpecifications: specificationKeys(specificationTemplate).filter((key) =>
       Boolean(specifications[key]?.trim()),
@@ -848,7 +984,9 @@ export default function ProductFormPage({ id }: { id?: string }) {
     form, catalogDetails, expectedCost, productSlug, canonicalUrl, serialTracking, specifications, collectionIds,
     newVariantColor, newVariantStorage,
   ]);
-  const dirty = (detailsChanged || formChanged) && (pendingImages.length > 0 || draftSnapshot !== autosavedDraft);
+  const dirty =
+    (servicePackagesMode && packagesDirty) ||
+    ((detailsChanged || formChanged) && (pendingImages.length > 0 || draftSnapshot !== autosavedDraft));
   const markDraftSaved = useDashboardUnsavedChanges(!loading && dirty);
 
   const handleSingleVariantChange = useCallback((variant: DashboardProductVariant | null) => {
@@ -951,8 +1089,21 @@ export default function ProductFormPage({ id }: { id?: string }) {
       tags: form.tags,
       titleAr: form.titleAr,
       descriptionAr: form.descriptionAr,
-    }, status !== "Active", variantLocked);
+    }, status !== "Active", variantLocked || servicePackagesMode);
     if (automatic && !validation.valid) return;
+    if (servicePackagesMode) {
+      // Package edits are saved only on purpose, never by autosave.
+      if (automatic && packagesNeedSync) return;
+      const packageCheck = validateServicePackages(servicePackages);
+      if (!automatic) setPackageValidation(packageCheck.valid ? null : packageCheck);
+      if (!packageCheck.valid) {
+        if (!automatic) {
+          toast.error(ar ? "صحّح الباقات قبل الحفظ." : "Fix the packages before saving.");
+          document.getElementById("product-variants")?.scrollIntoView({ block: "start" });
+        }
+        return;
+      }
+    }
     setFieldErrors(validation.errors);
     if (!validation.valid) {
       const firstField = Object.keys(validation.errors)[0];
@@ -988,8 +1139,18 @@ export default function ProductFormPage({ id }: { id?: string }) {
       specifications,
       specificationTemplate,
     );
-    const nextPrice = Number(form.price) || 0;
-    const nextCompareAt = form.compareAt.trim() ? Number(form.compareAt) : null;
+    // A service's product price is its cheapest package. With exactly one
+    // variant the editor RPC copies it onto that variant, so pass the same
+    // package's compare-at price too; with more, the RPC leaves variants alone.
+    const startingPackage = servicePackagesMode
+      ? servicePackages.find((entry) => parsePackagePrice(entry.price) === packageStartingPrice)
+      : undefined;
+    const nextPrice = servicePackagesMode
+      ? packageStartingPrice ?? 0
+      : Number(form.price) || 0;
+    const nextCompareAt = servicePackagesMode
+      ? startingPackage?.compareAt.trim() ? parsePackagePrice(startingPackage.compareAt) : null
+      : form.compareAt.trim() ? Number(form.compareAt) : null;
     const nextStock = Number(form.stock) || 0;
     const nextCollectionIds = [...new Set(collectionIds)].sort();
     const previousCollectionIds = [...new Set(persistedCollectionIds)].sort();
@@ -1014,8 +1175,10 @@ export default function ProductFormPage({ id }: { id?: string }) {
 
     const createWithImages = !id && pendingImages.length > 0;
     const createWithVariantOptions =
-      !id && Boolean(newVariantColor.trim() || newVariantStorage.trim());
-    const createAsDraft = createWithImages || createWithVariantOptions;
+      !id && !servicePackagesMode && Boolean(newVariantColor.trim() || newVariantStorage.trim());
+    const createWithPackages = !id && servicePackagesMode;
+    const createAsDraft = createWithImages || createWithVariantOptions || createWithPackages;
+    const syncPackages = servicePackagesMode && !automatic && packagesNeedSync;
     let createdDraftId: string | null = partialDraftIdRef.current;
     setUploadedImageCount(uploadedPreviewsRef.current.size);
     setSaving(true);
@@ -1108,7 +1271,16 @@ export default function ProductFormPage({ id }: { id?: string }) {
           isActive: defaultVariant.isActive,
         });
       }
-      // Publish only after images and variant options are fully saved.
+      if (syncPackages) {
+        const synced = await syncServicePackages(savedProduct.id);
+        for (const image of Object.values(packageImages)) URL.revokeObjectURL(image.preview);
+        setPackageImages({});
+        setServicePackages(synced.drafts);
+        setPackagesDirty(false);
+        setPackageValidation(null);
+        setVariantCount(synced.variantCount);
+      }
+      // Publish only after images, variant options and packages are fully saved.
       if (createAsDraft && status === "Active") {
         await saveDashboardProduct({
           ...productInput,
@@ -1744,14 +1916,18 @@ export default function ProductFormPage({ id }: { id?: string }) {
           { id: "product-warranty", label: ar ? "الكفالة" : "Warranty", complete: catalogDetails.warranty.type === "none" || Boolean(catalogDetails.warranty.duration) },
           {
             id: "product-variants",
-            label: "Variants",
-            complete: Boolean(variantCount || newVariantColor || newVariantStorage),
+            label: servicePackagesMode ? (ar ? "الباقات" : "Packages") : "Variants",
+            complete: servicePackagesMode
+              ? validateServicePackages(servicePackages).valid
+              : Boolean(variantCount || newVariantColor || newVariantStorage),
           },
-          {
-            id: "product-inventory",
-            label: "Inventory",
-            complete: variantLocked || (form.stock.trim() !== "" && !validateProductDraft(form).errors.stock),
-          },
+          ...(servicePackagesMode
+            ? []
+            : [{
+                id: "product-inventory",
+                label: "Inventory",
+                complete: variantLocked || (form.stock.trim() !== "" && !validateProductDraft(form).errors.stock),
+              }]),
           {
             id: "product-media",
             label: "Media",
@@ -1778,7 +1954,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
           {
             id: "product-pricing",
             label: "Pricing",
-            complete: variantLocked || (!validateProductDraft(form).errors.price && !validateProductDraft(form).errors.compareAt),
+            complete: variantLocked || servicePackagesMode || (!validateProductDraft(form).errors.price && !validateProductDraft(form).errors.compareAt),
           },
           { id: "product-advanced", label: "Advanced", complete: Boolean(id) },
         ]}
@@ -2172,6 +2348,29 @@ export default function ProductFormPage({ id }: { id?: string }) {
             </div>
           </OptionalPanel>
 
+          {servicePackagesMode && selectedProductType ? (
+            <Panel
+              id="product-variants"
+              title={ar ? "الباقات والأسعار" : "Packages & prices"}
+              subtitle={
+                ar
+                  ? `${servicePackages.length} باقة${packageStartingPrice != null ? ` · بتبدأ من $${packageStartingPrice}` : ""}`
+                  : `${servicePackages.length} packages${packageStartingPrice != null ? ` · from $${packageStartingPrice}` : ""}`
+              }
+            >
+              <ServicePackagesEditor
+                ar={ar}
+                serviceLabel={ar ? selectedProductType.labelAr : selectedProductType.label}
+                packages={servicePackages}
+                pendingImages={packageImages}
+                validation={packageValidation}
+                disabled={saving || pendingAction !== null || (Boolean(id) && packagesLoadedFor !== id)}
+                onChange={changeServicePackages}
+                onPickImage={pickPackageImage}
+                onClearImage={clearPackageImage}
+              />
+            </Panel>
+          ) : (
           <Panel
             id="product-variants"
             title={ar ? "المتغيرات والخيارات" : "Variants & Options"}
@@ -2231,6 +2430,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
               </div>
             )}
           </Panel>
+          )}
 
           <OptionalPanel id="product-warranty" defaultOpen={false} title={ar ? "الكفالة" : "Warranty"}>
             <WarrantyFields value={catalogDetails.warranty} onChange={(warranty) => setCatalogDetails((current) => ({ ...current, warranty }))} />
@@ -2301,8 +2501,20 @@ export default function ProductFormPage({ id }: { id?: string }) {
           <Panel
             id="product-pricing"
             title={ar ? "التسعير والربح" : "Pricing & Profit"}
-            subtitle={variantLocked ? t("Managed per variant") : t("Default / single variant")}
+            subtitle={
+              servicePackagesMode
+                ? ar ? "من الباقات" : "From the packages"
+                : variantLocked ? t("Managed per variant") : t("Default / single variant")
+            }
           >
+            {servicePackagesMode ? (
+              <p className="p-5 text-sm leading-6 text-muted-foreground" data-testid="service-pricing-note">
+                {ar
+                  ? `كل باقة إلها سعرها بقسم «الباقات والأسعار». المتجر بيعرض الخدمة «بتبدأ من» أرخص باقة متوفرة${packageStartingPrice != null ? `: $${packageStartingPrice}` : ""}.`
+                  : `Each package has its own price under Packages & prices. The store lists the service from its cheapest available package${packageStartingPrice != null ? `: $${packageStartingPrice}` : ""}.`}
+              </p>
+            ) : (
+            <>
             <div className="grid gap-4 p-5 sm:grid-cols-2">
               <Field
                 label={t("Price")}
@@ -2334,7 +2546,10 @@ export default function ProductFormPage({ id }: { id?: string }) {
               actualCost={existing?.averageCost}
               onChange={setExpectedCost}
             />
+            </>
+            )}
           </Panel>
+          {servicePackagesMode ? null : (
           <Panel
             id="product-inventory"
             title={ar ? "المخزون والأرقام التسلسلية" : "Inventory & Serial Numbers"}
@@ -2399,14 +2614,15 @@ export default function ProductFormPage({ id }: { id?: string }) {
             </div>
             ) : null}
           </Panel>
+          )}
           {previewOpen ? (
             <div id="product-preview" tabIndex={-1}>
             <ProductCreatePreview
               title={form.title}
               brand={brands.find((brand) => brand.id === form.brandId)?.name ?? ""}
-              price={form.price}
-              compareAt={form.compareAt}
-              stock={form.stock}
+              price={servicePackagesMode ? String(packageStartingPrice ?? "") : form.price}
+              compareAt={servicePackagesMode ? "" : form.compareAt}
+              stock={servicePackagesMode ? "1" : form.stock}
               imageUrl={pendingImages[0]?.preview ?? form.imageUrl}
               color={newVariantColor}
               storage={newVariantStorage}

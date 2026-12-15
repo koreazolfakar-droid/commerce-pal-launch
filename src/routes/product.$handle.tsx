@@ -11,6 +11,8 @@ import { CompareButton } from "@/components/CompareButton";
 import { ProductGallery } from "@/components/product/ProductGallery";
 import { ProductInformation } from "@/components/product/ProductInformation";
 import { VariantPicker } from "@/components/product/VariantPicker";
+import { ServicePackagePicker } from "@/components/product/ServicePackagePicker";
+import { storefrontServicePackages } from "@/lib/servicePackages";
 import { StoreLayout } from "@/components/StoreLayout";
 import { Button } from "@/components/ui/button";
 import { groupSpecs, parseDescription, splitSections, type SpecRow } from "@/lib/productContent";
@@ -237,19 +239,22 @@ function ProductDetails({ product }: { product: StoreProduct }) {
   const displayTitle = language === "ar" && node.titleAr?.trim() ? node.titleAr : node.title;
   const variants = useMemo(() => node.variants.edges.map((edge) => edge.node), [node]);
   const images = useMemo(() => node.images.edges.map((edge) => edge.node), [node]);
-  const galleryImages = useMemo(() => {
+  // Digital services sell packages; their cards replace the variant chips.
+  const servicePackageGroups = useMemo(() => storefrontServicePackages(node), [node]);
+  const productGalleryImages = useMemo(() => {
     const all = [...images];
     const known = new Set(images.map((image) => image.url));
     // Dashboard variants can have their own picture even if it is not in the
     // product-wide image list. Preserve both sources without duplicates.
-    for (const variant of variants) {
+    // Package card images stay on their cards instead of filling the gallery.
+    for (const variant of servicePackageGroups ? [] : variants) {
       const image = variant.image;
       if (!image?.url || known.has(image.url)) continue;
       all.push({ url: image.url, altText: image.altText ?? displayTitle });
       known.add(image.url);
     }
     return all;
-  }, [images, variants, displayTitle]);
+  }, [images, variants, displayTitle, servicePackageGroups]);
 
   const [selectedVariantId, setSelectedVariantId] = useState<string | undefined>(
     () => productPrimaryVariant(product)?.id,
@@ -265,6 +270,14 @@ function ProductDetails({ product }: { product: StoreProduct }) {
     [variants, selectedVariantId, product],
   );
   const selectedOptions = useMemo(() => optionsForVariant(selectedVariant), [selectedVariant]);
+  // A selected package shows its own card image first.
+  const galleryImages = useMemo(() => {
+    const packageImage = servicePackageGroups ? selectedVariant?.image?.url : undefined;
+    if (!packageImage || productGalleryImages.some((image) => image.url === packageImage)) {
+      return productGalleryImages;
+    }
+    return [{ url: packageImage, altText: selectedVariant?.title ?? displayTitle }, ...productGalleryImages];
+  }, [servicePackageGroups, selectedVariant, productGalleryImages, displayTitle]);
   const preferredImage = viewedImage ?? selectedVariant?.image?.url;
   const activeImage = Math.max(
     0,
@@ -298,6 +311,12 @@ function ProductDetails({ product }: { product: StoreProduct }) {
     const next = selectProductVariant(variants, selectedVariant, name, value);
     if (!next) return;
     setSelectedVariantId(next.id);
+    setViewedImage(undefined);
+    setQuantity(1);
+  };
+
+  const handlePackageSelect = (variantId: string) => {
+    setSelectedVariantId(variantId);
     setViewedImage(undefined);
     setQuantity(1);
   };
@@ -589,15 +608,27 @@ function ProductDetails({ product }: { product: StoreProduct }) {
               </p>
             </div>
 
-            <div className="flex flex-wrap items-end justify-between gap-x-3 gap-y-3">
-              <VariantPicker
-                className="min-w-0 flex-1 basis-36"
-                compactSingleValues
-                options={node.options ?? []}
-                variants={variants}
-                selected={selectedOptions}
-                onSelect={handleOptionSelect}
+            {servicePackageGroups ? (
+              <ServicePackagePicker
+                groups={servicePackageGroups}
+                selectedId={selectedVariant?.id}
+                fallbackImage={images[0]?.url}
+                language={language === "ar" ? "ar" : "en"}
+                onSelect={handlePackageSelect}
               />
+            ) : null}
+
+            <div className="flex flex-wrap items-end justify-between gap-x-3 gap-y-3">
+              {servicePackageGroups ? null : (
+                <VariantPicker
+                  className="min-w-0 flex-1 basis-36"
+                  compactSingleValues
+                  options={node.options ?? []}
+                  variants={variants}
+                  selected={selectedOptions}
+                  onSelect={handleOptionSelect}
+                />
+              )}
 
               {inStock && (
               <div className="flex shrink-0 flex-col gap-1.5 max-[350px]:w-full max-[350px]:flex-row max-[350px]:items-center max-[350px]:justify-between only:w-full only:flex-row only:items-center only:justify-between">

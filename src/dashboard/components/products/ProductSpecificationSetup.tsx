@@ -3,6 +3,7 @@ import { Loader2, Plus } from "lucide-react";
 import { ProductTypeIcon } from "@/dashboard/components/products/ProductTypePicker";
 
 import {
+  isServiceType,
   productTypeFieldPreview,
   productTypeTemplate,
   productTypeInSentence,
@@ -53,6 +54,25 @@ export default function ProductSpecificationSetup({
         >
           {ar ? "اختار النوع ↑" : "Choose the type ↑"}
         </a>
+      </div>
+    );
+  }
+
+  if (productType && isServiceType(productType)) {
+    // Recharge, bundles, subscriptions and gift cards need no specification
+    // fields, so this is a confirmation rather than a missing setup step.
+    const label = ar ? productType.labelAr : productType.label;
+    return (
+      <div className="dashboard-spec-setup" data-testid="product-spec-setup" data-state="service">
+        <p className="text-sm font-semibold text-foreground">
+          <ProductTypeIcon name={productType.icon} className="me-1.5 inline size-4 align-[-3px] text-muted-foreground" />
+          {ar ? `ما في حاجة لحقول مواصفات لـ${label}` : `${label} needs no specification fields`}
+        </p>
+        <p className="mt-1 text-xs leading-5 text-muted-foreground">
+          {ar
+            ? "اكتب الباقة أو المبلغ بالضبط باسم المنتج، وحطّ السعر. لأي تفصيل زيادة استعمل «مواصفات مخصصة» تحت."
+            : "Put the exact plan or amount in the product name and set its price. Use Custom specifications below for any extra detail."}
+        </p>
       </div>
     );
   }

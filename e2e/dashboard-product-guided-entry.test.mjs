@@ -37,7 +37,8 @@ test("pricing and inventory precede the preview and optional organization in the
 
 test("section progress reflects actual field values and variant-managed inventory", () => {
   assert.match(form, /complete: variantLocked \|\| \(form\.stock\.trim\(\) !== "" && !validateProductDraft\(form\)\.errors\.stock\)/);
-  assert.match(form, /complete: variantLocked \|\| \(!validateProductDraft\(form\)\.errors\.price && !validateProductDraft\(form\)\.errors\.compareAt\)/);
+  // Services are priced per package, so their product-level pricing is always complete.
+  assert.match(form, /complete: variantLocked \|\| servicePackagesMode \|\| \(!validateProductDraft\(form\)\.errors\.price && !validateProductDraft\(form\)\.errors\.compareAt\)/);
   assert.match(form, /specificationKeys\(specificationTemplate\)\.some\(\(key\) => Boolean\(specifications\[key\]\?\.trim\(\)\)\)/);
 });
 

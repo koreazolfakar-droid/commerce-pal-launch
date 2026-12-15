@@ -169,6 +169,22 @@ function editor({
       error: (message) => calls.errors.push(message),
     },
     navigate: (path) => calls.navigation.push(path),
+    // Hardware products: the digital-service package path stays off.
+    servicePackagesMode: false,
+    packagesNeedSync: false,
+    servicePackages: [],
+    packageStartingPrice: null,
+    packageImages: {},
+    validateServicePackages: () => ({ valid: true, listIssue: null, issues: [] }),
+    parsePackagePrice: () => null,
+    syncServicePackages: async () => {
+      throw new Error("Hardware saves must not sync service packages.");
+    },
+    setPackageValidation: () => {},
+    setServicePackages: () => {},
+    setPackageImages: () => {},
+    setPackagesDirty: () => {},
+    setVariantCount: () => {},
   };
   return { save: evaluate(extract(pageSource, "handleSave"), dependencies, "handleSave"), calls };
 }

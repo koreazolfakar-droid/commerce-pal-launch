@@ -46,16 +46,30 @@ const [page, picker, setup, categoriesData, editorFields] = await Promise.all([
   read("../src/dashboard/components/products/ProductEditorFields.tsx"),
 ]);
 
-test("every product type has a ready-made bilingual specification template", () => {
+test("hardware types keep bilingual specification templates and services stay lightweight", () => {
   const ids = types.PRODUCT_TYPES.map((type) => type.id);
   assert.equal(new Set(ids).size, ids.length, "type ids are unique");
   for (const required of ["smartphones", "headphones", "tvs", "scales", "power-banks"]) {
     assert.ok(ids.includes(required), required);
   }
+  const serviceIds = ["alfa-recharge", "touch-recharge", "internet-bundles", "streaming-subscriptions", "gift-cards"];
+  assert.deepEqual(
+    types.PRODUCT_TYPES.filter((type) => types.isServiceType(type)).map((type) => type.id),
+    serviceIds,
+    "exactly these types are digital services",
+  );
   for (const type of types.PRODUCT_TYPES) {
-    const template = types.productTypeTemplate(type.id);
-    assert.ok(template?.sections.length, `${type.id} has fields`);
     assert.ok(type.label && type.labelAr && type.icon, `${type.id} is labelled in both languages`);
+    const template = types.productTypeTemplate(type.id);
+    if (types.isServiceType(type)) {
+      assert.notEqual(type.icon, "Package", `${type.id} has its own icon, not the fallback box`);
+      assert.match(picker, new RegExp(`^  ${type.icon},$`, "m"), `${type.icon} is drawn by the picker`);
+      assert.equal(template, null, `${type.id} does not need hardware specification fields`);
+      assert.equal(type.variantOption, null);
+      assert.equal(type.serialTracking, false);
+      continue;
+    }
+    assert.ok(template?.sections.length, `${type.id} has fields`);
     for (const field of template.sections.flatMap((section) => section.fields)) {
       assert.ok(field.labelAr, `${type.id}:${field.key} has an Arabic label`);
     }
@@ -90,9 +104,63 @@ test("categories resolve to product types in English and Arabic", () => {
     [{ name: "Smart TVs", slug: "smart-tvs" }, "tvs"],
     [{ name: "ميزان", slug: "ميزان" }, "scales"],
     [{ name: "Power Bank", slug: "power-bank" }, "power-banks"],
+    [{ name: "Alfa Recharge", slug: "alfa-recharge" }, "alfa-recharge"],
+    [{ name: "Touch Recharge", slug: "touch-recharge" }, "touch-recharge"],
+    [{ name: "Internet Bundles", slug: "internet-bundles" }, "internet-bundles"],
+    [{ name: "Streaming Subscriptions", slug: "streaming-subscriptions" }, "streaming-subscriptions"],
+    [{ name: "Gift Cards", slug: "gift-cards" }, "gift-cards"],
   ];
   for (const [category, expected] of cases) {
     assert.equal(types.productTypeForCategory(category)?.id, expected, category.name);
+  }
+});
+
+test("existing service categories are recognised by Arabic or English names, so picking never duplicates them", () => {
+  const cases = [
+    [{ name: "تعبئة ألفا", slug: "تعبئة-ألفا" }, "alfa-recharge"],
+    [{ name: "كروت الفا", slug: "cat-17" }, "alfa-recharge"],
+    [{ name: "Alfa credit", slug: "alfa-credit" }, "alfa-recharge"],
+    [{ name: "تشريج تاتش", slug: "x" }, "touch-recharge"],
+    [{ name: "Touch Cards", slug: "touch-cards" }, "touch-recharge"],
+    [{ name: "باقات انترنت", slug: "باقات-انترنت" }, "internet-bundles"],
+    [{ name: "Data bundles", slug: "data-bundles" }, "internet-bundles"],
+    [{ name: "اشتراكات رقمية", slug: "subs" }, "streaming-subscriptions"],
+    [{ name: "Streaming", slug: "streaming" }, "streaming-subscriptions"],
+    [{ name: "بطاقات هدايا", slug: "بطاقات-هدايا" }, "gift-cards"],
+    [{ name: "Gift Cards", slug: "giftcards" }, "gift-cards"],
+    // A category created next to an existing slug gets a numeric suffix.
+    [{ name: "Something else", slug: "gift-cards-2" }, "gift-cards"],
+    [{ name: "Something else", slug: "Alfa-Recharge" }, "alfa-recharge"],
+  ];
+  for (const [category, expected] of cases) {
+    assert.equal(types.productTypeForCategory(category)?.id, expected, category.name);
+  }
+  const existing = [
+    { id: "phones", name: "Smartphones", slug: "smartphones", active: true, specTemplate: { sections: [] } },
+    { id: "gifts", name: "بطاقات هدايا", slug: "بطاقات-هدايا", active: true, specTemplate: { sections: [] } },
+  ];
+  assert.equal(types.categoryForProductType("gift-cards", existing)?.id, "gifts");
+  assert.equal(types.categoryForProductType("alfa-recharge", existing), null);
+});
+
+test("service matching never takes over hardware categories", () => {
+  const hardware = [
+    [{ name: "Chargers", slug: "chargers" }, "chargers"],
+    [{ name: "شواحن", slug: "شواحن" }, "chargers"],
+    [{ name: "Memory cards", slug: "memory-cards" }, "storage-media"],
+    [{ name: "Routers", slug: "routers" }, "routers"],
+  ];
+  for (const [category, expected] of hardware) {
+    assert.equal(types.productTypeForCategory(category)?.id, expected, category.name);
+  }
+  for (const name of ["Touch screen protectors", "Internet routers", "Alfa", "Touch", "Cards", "Subscriptions"]) {
+    assert.equal(types.productTypeForCategory({ name, slug: name })?.id ?? null, null, name);
+  }
+  for (const type of types.PRODUCT_TYPES.filter((entry) => types.isServiceType(entry))) {
+    for (const alias of type.aliases ?? []) {
+      assert.equal(presets.recommendSpecificationPreset(alias), null, `${alias} is not a hardware preset`);
+    }
+    assert.ok(type.categoryLabel || type.label, `${type.id} names its category`);
   }
   assert.equal(types.productTypeForCategory(null), null);
 });
@@ -124,6 +192,15 @@ test("picking a type prepares fields before they can be saved", () => {
   // An existing category template is never replaced from the product page.
   assert.match(categoriesData, /if \(current\.specTemplate\.sections\.length\) return current;/);
   assert.match(picker, /aria-pressed=/);
+  // Services sit in their own labelled group; "More" only counts physical types.
+  assert.match(picker, /const SERVICE_TYPES = PRODUCT_TYPES\.filter\(\(type\) => isServiceType\(type\)\)/);
+  assert.match(picker, /aria-labelledby="product-service-title"/);
+  assert.match(picker, /const remainingTypes = HARDWARE_TYPES\.length - PRIMARY_COUNT;/);
+  assert.match(picker, /More product types/);
+  // The service hint is shown only for services, never for a hardware type without fields.
+  assert.match(picker, /selectedType && selectedCategory && selectedService \?/);
+  assert.match(setup, /data-state="service"/);
+  assert.match(page, /type\.categoryLabel \?\? type\.label/);
   assert.match(setup, /data-state="ready"/);
   assert.match(page, /<ProductSpecificationSetup/);
 });
