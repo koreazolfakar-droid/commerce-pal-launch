@@ -30,3 +30,12 @@ test("copy action propagates clipboard permission failures instead of reporting 
     error => error === failure,
   );
 });
+
+test("copy action preserves Arabic RTL text, emoji, line breaks and bidi marks exactly", async () => {
+  const visible = "\u200fمرحباً 👋\n\u2067طلبك #123\u2069\nتم الاستلام";
+  let copied;
+  assert.equal(await copyVisibleSupportMessageText(visible, {
+    async writeText(value) { copied = value; },
+  }), true);
+  assert.equal(copied, visible);
+});
