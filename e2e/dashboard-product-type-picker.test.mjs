@@ -46,16 +46,23 @@ const [page, picker, setup, categoriesData, editorFields] = await Promise.all([
   read("../src/dashboard/components/products/ProductEditorFields.tsx"),
 ]);
 
-test("every product type has a ready-made bilingual specification template", () => {
+test("hardware types keep bilingual specification templates and services stay lightweight", () => {
   const ids = types.PRODUCT_TYPES.map((type) => type.id);
   assert.equal(new Set(ids).size, ids.length, "type ids are unique");
   for (const required of ["smartphones", "headphones", "tvs", "scales", "power-banks"]) {
     assert.ok(ids.includes(required), required);
   }
+  const serviceIds = ["alfa-recharge", "touch-recharge", "internet-bundles", "streaming-subscriptions", "gift-cards"];
   for (const type of types.PRODUCT_TYPES) {
-    const template = types.productTypeTemplate(type.id);
-    assert.ok(template?.sections.length, `${type.id} has fields`);
     assert.ok(type.label && type.labelAr && type.icon, `${type.id} is labelled in both languages`);
+    const template = types.productTypeTemplate(type.id);
+    if (serviceIds.includes(type.id)) {
+      assert.equal(template, null, `${type.id} does not need hardware specification fields`);
+      assert.equal(type.variantOption, null);
+      assert.equal(type.serialTracking, false);
+      continue;
+    }
+    assert.ok(template?.sections.length, `${type.id} has fields`);
     for (const field of template.sections.flatMap((section) => section.fields)) {
       assert.ok(field.labelAr, `${type.id}:${field.key} has an Arabic label`);
     }
@@ -90,6 +97,11 @@ test("categories resolve to product types in English and Arabic", () => {
     [{ name: "Smart TVs", slug: "smart-tvs" }, "tvs"],
     [{ name: "ميزان", slug: "ميزان" }, "scales"],
     [{ name: "Power Bank", slug: "power-bank" }, "power-banks"],
+    [{ name: "Alfa Recharge", slug: "alfa-recharge" }, "alfa-recharge"],
+    [{ name: "Touch Recharge", slug: "touch-recharge" }, "touch-recharge"],
+    [{ name: "Internet Bundles", slug: "internet-bundles" }, "internet-bundles"],
+    [{ name: "Streaming Subscriptions", slug: "streaming-subscriptions" }, "streaming-subscriptions"],
+    [{ name: "Gift Cards", slug: "gift-cards" }, "gift-cards"],
   ];
   for (const [category, expected] of cases) {
     assert.equal(types.productTypeForCategory(category)?.id, expected, category.name);
