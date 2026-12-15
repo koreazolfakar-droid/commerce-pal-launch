@@ -227,3 +227,226 @@ test("the storefront groups packages into tabs only when every variant is a pack
   );
   assert.equal(packages.storefrontServicePackages(node([])), null);
 });
+
+test("the product form edits services as packages and saves them on purpose", async () => {
+  const page = await read("../src/dashboard/pages/ProductFormPage.tsx");
+  assert.match(page, /const servicePackagesMode = isServiceType\(selectedProductType\);/);
+  assert.match(page, /<ServicePackagesEditor/);
+  // Packages are validated before any write and never written by autosave.
+  assert.match(page, /if \(automatic && packagesNeedSync\) return;\s+const packageCheck = validateServicePackages\(servicePackages\);/);
+  assert.match(page, /const syncPackages = servicePackagesMode && !automatic && packagesNeedSync;/);
+  // A new service is saved as a draft and published only after its packages exist.
+  assert.match(page, /createWithImages \|\| createWithVariantOptions \|\| createWithPackages/);
+  const sync = page.indexOf("if (syncPackages) {");
+  const publish = page.indexOf("if (createAsDraft && status === \"Active\") {");
+  assert.ok(sync > 0 && publish > sync);
+  // Product-level price, stock and colour variants are hidden for services.
+  assert.match(page, /servicePackagesMode \? null : \(\s+<Panel\s+id="product-inventory"/);
+  assert.match(page, /data-testid="service-pricing-note"/);
+  assert.match(page, /servicePackagesMode && selectedProductType \? \(/);
+  // Removed packages are deactivated, never deleted.
+  assert.doesNotMatch(page, /deleteDashboardProductVariant/);
+});
+
+test("the product page shows package cards instead of variant chips for services", async () => {
+  const route = await read("../src/routes/product.$handle.tsx");
+  const picker = await read("../src/components/product/ServicePackagePicker.tsx");
+  assert.match(route, /const servicePackageGroups = useMemo\(\(\) => storefrontServicePackages\(node\), \[node\]\);/);
+  assert.match(route, /<ServicePackagePicker/);
+  assert.match(route, /servicePackageGroups \? null : \(\s+<VariantPicker/);
+  assert.match(picker, /role="radiogroup"/);
+  assert.match(picker, /role="radio"\s+aria-checked=\{selected\}\s+disabled=\{!available\}/);
+  assert.match(picker, /aria-pressed=\{active\}/);
+});
+
+function extract(source, name) {
+  const file = ts.createSourceFile("source.tsx", source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  let result;
+  (function visit(node) {
+    if (ts.isVariableDeclaration(node) && node.name.getText(file) === name) {
+      result = `const ${node.getText(file)};`;
+    }
+    ts.forEachChild(node, visit);
+  })(file);
+  assert.ok(result, `Missing production function: ${name}`);
+  return result;
+}
+function evaluate(source, dependencies, result) {
+  const js = ts.transpileModule(source, {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  }).outputText;
+  return new Function("exports", ...Object.keys(dependencies), `${js}\nreturn ${result};`)(
+    {},
+    ...Object.values(dependencies),
+  );
+}
+
+async function serviceSave({ id = null, drafts, existingVariants, status = "Active", automatic = false }) {
+  const page = await read("../src/dashboard/pages/ProductFormPage.tsx");
+  const calls = { sequence: [], payloads: [], writes: [], errors: [], state: {} };
+  const images = { [drafts[0].key]: { file: { name: "card.png" }, preview: "blob:card" } };
+  const syncDependencies = {
+    servicePackages: drafts,
+    packageImages: images,
+    packageVariantIdsRef: { current: new Map() },
+    planServicePackageSync: packages.planServicePackageSync,
+    loadDashboardProductVariants: async () => ({ variants: existingVariants }),
+    updateDashboardProductVariant: async (variantId, input) => {
+      calls.sequence.push(`update:${variantId}`);
+      calls.writes.push(["update", variantId, input]);
+    },
+    createDashboardProductVariant: async (_productId, input) => {
+      const created = `created-${calls.writes.length}`;
+      calls.sequence.push(`create:${created}`);
+      calls.writes.push(["create", created, input]);
+      return { id: created };
+    },
+    uploadDashboardVariantImage: async (_productId, variantId) => {
+      calls.sequence.push(`image:${variantId}`);
+      return { url: `https://cdn.test/${variantId}.webp` };
+    },
+  };
+  const syncServicePackages = evaluate(extract(page, "syncServicePackages"), syncDependencies, "syncServicePackages");
+  const record = (name) => (value) => {
+    calls.state[name] = typeof value === "function" ? value(calls.state[name]) : value;
+  };
+  const validation = packages.validateServicePackages(drafts);
+  const dependencies = {
+    id,
+    existing: id ? { status: "Active", price: 1, compareAt: null, sku: "", barcode: "", stock: 0 } : null,
+    variantCount: existingVariants.length,
+    variantLocked: existingVariants.length > 1,
+    stockBaseline: 0,
+    form: { title: "Touch", description: "", brandId: "", categoryId: "c", status, price: "", compareAt: "", sku: "", barcode: "", stock: "", imageUrl: "https://cdn.test/p.webp", seoTitle: "", seoDescription: "", productType: "", tags: "", titleAr: "", descriptionAr: "" },
+    pendingImages: [],
+    partialDraftIdRef: { current: null },
+    uploadedPreviewsRef: { current: new Set() },
+    primaryUploadedUrlRef: { current: "" },
+    newVariantColor: "",
+    newVariantStorage: "",
+    specificationTemplate: { sections: [] },
+    specifications: {},
+    catalogDetails: {},
+    expectedCost: "",
+    productSlug: "",
+    canonicalUrl: "",
+    SITE_URL: "https://example.test",
+    canonicalProductPath: () => "",
+    setCatalogDetails: () => {},
+    serialTracking: false,
+    optionalNumber: () => null,
+    setAutosaveStatus: () => {},
+    collectionIds: [],
+    persistedCollectionIds: [],
+    brands: [],
+    categories: [],
+    validateProductDraft: (_draft, _unpriced, variantManaged) => {
+      calls.variantManaged = variantManaged;
+      return { valid: true, errors: {} };
+    },
+    validateSpecificationValue: () => null,
+    normalizeProductSpecifications: (value) => value,
+    saveDashboardProduct: async (input) => {
+      calls.sequence.push(`save:${input.status}`);
+      calls.payloads.push(input);
+      return { id: "product-id", handle: "touch", stock: 0, variantManagedSeparately: true };
+    },
+    loadDashboardProductVariants: async () => ({ variants: existingVariants }),
+    updateDashboardProductVariant: async () => {},
+    uploadDashboardProductImage: async () => ({ image: { url: "" } }),
+    getProductImageResolution: () => "standard",
+    t: (value) => value,
+    ar: true,
+    friendlyProductSaveError: (message) => ({ message }),
+    setStockBaseline: () => {},
+    setForm: () => {},
+    setExisting: () => {},
+    markDraftSaved: () => {},
+    setPersistedCollectionIds: () => {},
+    setSpecifications: () => {},
+    setAiSpecificationKeys: () => {},
+    setSaved: () => {},
+    setPublishReviewExpanded: () => {},
+    setFieldErrors: () => {},
+    setPublishError: () => {},
+    setUploadedImageCount: () => {},
+    setVariantRevision: () => {},
+    setSaving: () => {},
+    toast: { success: () => {}, error: (message) => calls.errors.push(message) },
+    navigate: (path) => calls.sequence.push(`navigate:${path}`),
+    document: { getElementById: () => ({ scrollIntoView: () => {} }) },
+    URL: { revokeObjectURL: (url) => calls.sequence.push(`revoke:${url}`) },
+    servicePackagesMode: true,
+    packagesNeedSync: true,
+    servicePackages: drafts,
+    packageStartingPrice: packages.servicePackageStartingPrice(drafts),
+    packageImages: images,
+    validateServicePackages: () => validation,
+    parsePackagePrice: packages.parsePackagePrice,
+    syncServicePackages,
+    setPackageValidation: record("validation"),
+    setServicePackages: record("packages"),
+    setPackageImages: record("images"),
+    setPackagesDirty: record("dirty"),
+    setVariantCount: record("variantCount"),
+  };
+  const handleSave = evaluate(extract(page, "handleSave"), dependencies, "handleSave");
+  await handleSave(status, automatic);
+  return calls;
+}
+
+test("a new service saves as a draft, writes its packages, then publishes", async () => {
+  const drafts = [
+    draft({ key: "touch-1", price: "4.44", compareAt: "5" }),
+    draft({ key: "touch-2", label: "10 Days + $3.79 Credits", price: "3.34" }),
+  ];
+  const calls = await serviceSave({
+    drafts,
+    existingVariants: [variant({ id: "default", price: 3.34 })],
+  });
+  assert.deepEqual(calls.errors, []);
+  assert.equal(calls.variantManaged, true);
+  assert.deepEqual(calls.sequence, [
+    "save:Draft",
+    "update:default",
+    "create:created-1",
+    "image:default",
+    "revoke:blob:card",
+    "save:Active",
+    "navigate:/dashboard/products/product-id",
+  ]);
+  // The product price is the cheapest package, with that package's compare-at.
+  assert.equal(calls.payloads[0].price, 3.34);
+  assert.equal(calls.payloads[0].compareAt, null);
+  assert.deepEqual(
+    calls.state.packages.map(({ variantId, imageUrl }) => [variantId, imageUrl]),
+    [
+      ["default", "https://cdn.test/default.webp"],
+      ["created-1", ""],
+    ],
+  );
+  assert.equal(calls.state.dirty, false);
+  assert.deepEqual(calls.state.images, {});
+  assert.equal(calls.state.variantCount, 2);
+});
+
+test("broken packages stop the save before anything is written", async () => {
+  const calls = await serviceSave({
+    id: "product-id",
+    drafts: [draft({ key: "bad", price: "" })],
+    existingVariants: [variant({ id: "default" })],
+  });
+  assert.deepEqual(calls.sequence, []);
+  assert.equal(calls.errors.length, 1);
+  assert.equal(calls.state.validation.issues[0].field, "price");
+});
+
+test("autosave never writes unsaved package edits", async () => {
+  const calls = await serviceSave({
+    id: "product-id",
+    drafts: [draft({ key: "ok" })],
+    existingVariants: [variant({ id: "default" })],
+    automatic: true,
+  });
+  assert.deepEqual(calls.sequence, []);
+});
