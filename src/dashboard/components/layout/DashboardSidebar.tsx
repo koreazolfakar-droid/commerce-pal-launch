@@ -74,13 +74,29 @@ const iconMap: Record<string, typeof LayoutDashboard> = {
   Receipt,
 };
 
+// Keep one canonical destination in the sidebar even if the route registry
+// accidentally exposes the same href in more than one navigation group.
+const uniqueNavigationSections = (() => {
+  const seen = new Set<string>();
+  return navSections
+    .map((section) => ({
+      ...section,
+      items: section.items.filter((item) => {
+        if (seen.has(item.href)) return false;
+        seen.add(item.href);
+        return true;
+      }),
+    }))
+    .filter((section) => section.items.length > 0);
+})();
+
 const dailyRoutes = ["/dashboard", "/dashboard/pos", "/dashboard/orders", "/dashboard/messages", "/dashboard/inventory"];
 const dailyItems = dailyRoutes.flatMap((href) =>
-  navSections.flatMap((section) => section.items.filter((item) => item.href === href)),
+  uniqueNavigationSections.flatMap((section) => section.items.filter((item) => item.href === href)),
 );
 const mobileSections = [
   { label: "Daily shortcuts", items: dailyItems },
-  ...navSections.map((section) => ({
+  ...uniqueNavigationSections.map((section) => ({
     ...section,
     items: section.items.filter((item) => !dailyRoutes.includes(item.href)),
   })).filter((section) => section.items.some((item) => !unavailableDashboardRoutes.has(item.href))),
@@ -155,7 +171,7 @@ export default function Sidebar({
     media.addEventListener("change", update);
     return () => media.removeEventListener("change", update);
   }, [setMobileOpen]);
-  const items = navSections.flatMap((section) => section.items);
+  const items = uniqueNavigationSections.flatMap((section) => section.items);
   const activeHref = location.startsWith("/dashboard/receivings/")
     ? "/dashboard/receiving"
     : items
@@ -226,7 +242,7 @@ export default function Sidebar({
           </button>
         </div>
         <nav aria-label={t("Workspace navigation")} className="dashboard-sidebar-scroll flex-1 overflow-y-auto overscroll-contain px-3 py-4 scrollbar-none lg:py-5">
-          {(smallSidebar ? mobileSections : navSections).map((section) => (
+          {(smallSidebar ? mobileSections : uniqueNavigationSections).map((section) => (
             <section key={section.label} className="dashboard-sidebar-group mb-5"
               data-active-section={section.items.some((item) => isActive(item.href)) ? "true" : undefined}>
               <button

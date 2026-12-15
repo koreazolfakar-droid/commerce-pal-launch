@@ -374,3 +374,143 @@
     display: none;
   }
 }
+
+
+/* Professional navigation refinement: restrained blue accent, clear hierarchy,
+   and a single active treatment instead of decorative dashboard gradients. */
+.dashboard-theme-scope .dashboard-sidebar.sidebar-polished {
+  --sc-side-accent: var(--color-primary);
+  --sc-side-active: color-mix(in oklab, var(--color-primary) 8%, var(--color-card));
+  --sc-side-hover: color-mix(in oklab, var(--color-foreground) 4%, var(--color-card));
+  background: var(--color-card);
+  border-inline-end-color: color-mix(in oklab, var(--color-border) 82%, transparent);
+}
+
+.dashboard-theme-scope .sidebar-polished .dashboard-sidebar-brand {
+  min-height: 64px;
+  padding-inline: 16px 12px;
+}
+
+.dashboard-theme-scope .sidebar-polished .dashboard-brand-mark {
+  inline-size: 32px;
+  block-size: 32px;
+  flex-basis: 32px;
+  border-radius: 8px;
+  background: var(--color-primary);
+  color: var(--color-primary-foreground);
+}
+
+.dashboard-theme-scope .sidebar-polished .dashboard-brand-mark span {
+  font-size: 10px;
+  letter-spacing: -0.04em;
+}
+
+.dashboard-theme-scope .sidebar-polished .dashboard-sidebar-scroll {
+  padding: 16px 10px;
+}
+
+.dashboard-theme-scope .sidebar-polished .dashboard-sidebar-group {
+  margin-block-end: 12px;
+}
+
+.dashboard-theme-scope .sidebar-polished .dashboard-sidebar-group + .dashboard-sidebar-group {
+  padding-block-start: 10px;
+  border-block-start: 1px solid color-mix(in oklab, var(--color-border) 72%, transparent);
+}
+
+.dashboard-theme-scope .sidebar-polished .dashboard-sidebar-section {
+  min-height: 28px;
+  padding-inline: 11px;
+  color: var(--color-muted-foreground);
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 0.075em;
+  text-transform: uppercase;
+}
+
+.dashboard-theme-scope .sidebar-polished .dashboard-sidebar-section svg {
+  opacity: 0.55;
+}
+
+.dashboard-theme-scope .sidebar-polished .dashboard-sidebar-items {
+  gap: 3px;
+}
+
+.dashboard-theme-scope .sidebar-polished .dashboard-sidebar-action {
+  position: relative;
+  min-height: 39px;
+  padding-inline: 11px;
+  border-radius: 7px;
+  color: color-mix(in oklab, var(--color-foreground) 82%, var(--color-card));
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.dashboard-theme-scope .sidebar-polished .dashboard-sidebar-action .dashboard-sidebar-item-icon {
+  inline-size: 18px;
+  block-size: 18px;
+  flex-basis: 18px;
+  color: var(--color-muted-foreground);
+}
+
+.dashboard-theme-scope .sidebar-polished .dashboard-sidebar-action[aria-current="page"] {
+  position: relative;
+  background: var(--sc-side-active);
+  color: var(--color-primary);
+  font-weight: 650;
+}
+
+.dashboard-theme-scope .sidebar-polished .dashboard-sidebar-action[aria-current="page"]::before {
+  content: "";
+  position: absolute;
+  inset-block: 8px;
+  inset-inline-start: 0;
+  inline-size: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--sc-side-accent);
+  display: block;
+}
+
+[dir="rtl"] .dashboard-theme-scope .sidebar-polished .dashboard-sidebar-action[aria-current="page"]::before {
+  border-radius: 3px 0 0 3px;
+}
+
+.dashboard-theme-scope .sidebar-polished .dashboard-sidebar-action[aria-current="page"] .dashboard-sidebar-item-icon {
+  color: var(--sc-side-accent);
+}
+
+.dashboard-theme-scope .sidebar-polished .dashboard-sidebar-footer {
+  padding: 12px 10px max(12px, env(safe-area-inset-bottom));
+}
+
+.dashboard-theme-scope .sidebar-polished .dashboard-sidebar-new-product {
+  min-height: 40px;
+  border-color: color-mix(in oklab, var(--color-primary) 24%, var(--color-border));
+  background: color-mix(in oklab, var(--color-primary) 5%, var(--color-card));
+  color: var(--color-primary);
+  font-weight: 600;
+  box-shadow: none;
+}
+
+.dashboard-theme-scope .sidebar-polished .dashboard-sidebar-new-product svg {
+  color: var(--color-primary);
+}
+
+.dashboard-theme-scope .sidebar-polished .dashboard-sidebar-store {
+  min-height: 38px;
+}
+
+@media (min-width: 1024px) {
+  .dashboard-theme-scope .dashboard-sidebar.sidebar-polished {
+    width: var(--dashboard-integrated-sidebar-width);
+  }
+}
+
+@media (max-width: 1023px) {
+  .dashboard-theme-scope .sidebar-polished .dashboard-sidebar-scroll {
+    padding: 12px 10px;
+  }
+  .dashboard-theme-scope .sidebar-polished .dashboard-sidebar-action {
+    min-height: 44px;
+  }
+}
