@@ -136,6 +136,9 @@ test("picking a type prepares fields before they can be saved", () => {
   // An existing category template is never replaced from the product page.
   assert.match(categoriesData, /if \(current\.specTemplate\.sections\.length\) return current;/);
   assert.match(picker, /aria-pressed=/);
+  assert.match(picker, /const serviceTypes = PRODUCT_TYPES\.filter/);
+  assert.match(picker, /\.\.\.serviceTypes/);
+  assert.match(picker, /More product types/);
   assert.match(setup, /data-state="ready"/);
   assert.match(page, /<ProductSpecificationSetup/);
 });
