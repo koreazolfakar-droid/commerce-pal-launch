@@ -106,8 +106,14 @@ export function ProductTypePicker({
     ? PRODUCT_TYPES.findIndex((type) => type.id === selectedType.id)
     : -1;
   const [showAll, setShowAll] = useState(false);
-  const expanded = showAll || selectedIndex >= PRIMARY_COUNT;
-  const visible = expanded ? PRODUCT_TYPES : PRODUCT_TYPES.slice(0, PRIMARY_COUNT);
+  const serviceTypes = PRODUCT_TYPES.filter((type) =>
+    ["alfa-recharge", "touch-recharge", "internet-bundles", "streaming-subscriptions", "gift-cards"].includes(type.id),
+  );
+  const expanded = showAll || (selectedIndex >= PRIMARY_COUNT && !serviceTypes.some((type) => type.id === selectedType?.id));
+  const visible = expanded
+    ? PRODUCT_TYPES
+    : [...PRODUCT_TYPES.slice(0, PRIMARY_COUNT), ...serviceTypes];
+  const remainingTypes = PRODUCT_TYPES.length - PRIMARY_COUNT - serviceTypes.length;
   const fieldCount = selectedCategory
     ? selectedCategory.specTemplate.sections.reduce(
         (total, section) => total + section.fields.length,
@@ -196,8 +202,8 @@ export function ProductTypePicker({
         >
           <ChevronDown className="size-4" aria-hidden="true" />
           {ar
-            ? `أنواع تانية (${PRODUCT_TYPES.length - PRIMARY_COUNT}): تلفزيون، ميزان، لابتوب…`
-            : `More types (${PRODUCT_TYPES.length - PRIMARY_COUNT}): TV, scale, laptop…`}
+            ? `أنواع منتجات إضافية (${remainingTypes})`
+            : `More product types (${remainingTypes})`}
         </button>
       ) : null}
 
