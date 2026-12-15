@@ -186,6 +186,12 @@ export const PRODUCT_TYPES: readonly ProductTypeProfile[] = [
     variantOption: null,
     serialTracking: true,
   },
+  // Digital service categories use the existing product record and editor.
+  { id: "alfa-recharge", label: "Alfa recharge", labelAr: "تعبئة ألفا", icon: "Package", variantOption: null, serialTracking: false },
+  { id: "touch-recharge", label: "Touch recharge", labelAr: "تعبئة تاتش", icon: "Package", variantOption: null, serialTracking: false },
+  { id: "internet-bundles", label: "Internet bundle", labelAr: "باقة إنترنت", icon: "Package", variantOption: null, serialTracking: false },
+  { id: "streaming-subscriptions", label: "Streaming subscription", labelAr: "اشتراك منصات رقمية", icon: "Package", variantOption: null, serialTracking: false },
+  { id: "gift-cards", label: "Gift card", labelAr: "بطاقة هدايا رقمية", icon: "Package", variantOption: null, serialTracking: false },
 ];
 
 type CategoryLike = {
@@ -205,6 +211,9 @@ export function productTypeForCategory(
   category: Pick<CategoryLike, "name" | "slug"> | null | undefined,
 ) {
   if (!category) return null;
+  // Service categories are matched by their stable slug, without hardware presets.
+  const directType = productTypeById(category.slug);
+  if (directType) return directType;
   const preset =
     recommendSpecificationPreset(category.slug) ?? recommendSpecificationPreset(category.name);
   return productTypeById(preset?.id);
