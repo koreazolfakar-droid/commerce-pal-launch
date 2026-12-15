@@ -41,3 +41,12 @@ test("support thread exposes an accessible copy action and local status only", a
   assert.match(source, /role="status" aria-live="polite"/);
   assert.match(source, /setCopyMessageStatus\(""\).*\[customerId, viewerId, sender\]/);
 });
+
+test("structured message copy uses the decrypted presentation body, never the stored payload", async () => {
+  const source = await readFile(new URL("../src/components/support/SupportThread.tsx", import.meta.url), "utf8");
+  const assignment = source.match(/const copyText = ([^;]+);/)?.[1];
+  assert.ok(assignment, "copy text must have one explicit presentation source");
+  assert.match(assignment, /display\.body/);
+  assert.doesNotMatch(assignment, /message\.body|body_ciphertext|ciphertext/);
+  assert.match(source, /copyVisibleSupportMessageText\(value\)/);
+});
