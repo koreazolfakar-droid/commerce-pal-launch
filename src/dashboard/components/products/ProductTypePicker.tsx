@@ -221,6 +221,19 @@ export function ProductTypePicker({
                 : ""}
             </span>
           </p>
+        ) : selectedType && selectedCategory ? (
+          <p className="text-muted-foreground">
+            {ar
+              ? `${selectedType.labelAr}: حدّد الخدمة أو الاشتراك من الاسم والوصف والسعر.`
+              : `${selectedType.label}: define the exact service or subscription using its name, description and price.`}
+            <span className="text-muted-foreground">
+              {" "}
+              · {ar ? "الفئة" : "Category"}: {selectedCategory.name}
+              {selectedCategory.active === false
+                ? ar ? " (مخفية عن المتجر)" : " (hidden from storefront)"
+                : ""}
+            </span>
+          </p>
         ) : selectedCategory && !selectedType ? (
           <p className="text-muted-foreground">
             {ar
