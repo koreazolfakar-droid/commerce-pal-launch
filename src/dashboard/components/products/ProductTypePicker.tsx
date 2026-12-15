@@ -6,17 +6,21 @@ import {
   Check,
   ChevronDown,
   Gamepad2,
+  Gift,
   Headphones,
   Keyboard,
   Laptop,
   Loader2,
   MemoryStick,
   Monitor,
+  MonitorPlay,
   Package,
   PlugZap,
   Projector,
+  RadioTower,
   Router,
   Shapes,
+  Signal,
   Smartphone,
   Sparkles,
   Speaker,
@@ -24,12 +28,14 @@ import {
   Tv,
   Watch,
   Weight,
+  Wifi,
   Wind,
   type LucideIcon,
 } from "lucide-react";
 import {
   PRODUCT_TYPES,
   categoryForProductType,
+  isServiceType,
   productTypeFieldPreview,
   productTypeForCategory,
   productTypeInSentence,
@@ -50,21 +56,26 @@ const TYPE_ICONS: Record<string, LucideIcon> = {
   Cable,
   Camera,
   Gamepad2,
+  Gift,
   Headphones,
   Keyboard,
   Laptop,
   MemoryStick,
   Monitor,
+  MonitorPlay,
   PlugZap,
   Projector,
+  RadioTower,
   Router,
   Shapes,
+  Signal,
   Smartphone,
   Speaker,
   Tablet,
   Tv,
   Watch,
   Weight,
+  Wifi,
   Wind,
 };
 
@@ -74,8 +85,11 @@ export function ProductTypeIcon({ name, className }: { name: string; className?:
   return <Icon className={className} strokeWidth={1.6} aria-hidden="true" />;
 }
 
-/** Types shown before "More types"; the rest stay one tap away. */
+/** Physical types shown before "More product types"; the rest stay one tap away. */
 const PRIMARY_COUNT = 8;
+const HARDWARE_TYPES = PRODUCT_TYPES.filter((type) => !isServiceType(type));
+/** Digital services always show in their own group, so they never hide behind "More". */
+const SERVICE_TYPES = PRODUCT_TYPES.filter((type) => isServiceType(type));
 
 /**
  * "What are you adding?" — the first step of a new product. Picking a type
@@ -102,18 +116,15 @@ export function ProductTypePicker({
   const selectedCategory =
     categories.find((category) => category.id === selectedCategoryId) ?? null;
   const selectedType = productTypeForCategory(selectedCategory);
-  const selectedIndex = selectedType
-    ? PRODUCT_TYPES.findIndex((type) => type.id === selectedType.id)
+  const selectedService = isServiceType(selectedType);
+  const selectedHardwareIndex = selectedType
+    ? HARDWARE_TYPES.findIndex((type) => type.id === selectedType.id)
     : -1;
   const [showAll, setShowAll] = useState(false);
-  const serviceTypes = PRODUCT_TYPES.filter((type) =>
-    ["alfa-recharge", "touch-recharge", "internet-bundles", "streaming-subscriptions", "gift-cards"].includes(type.id),
-  );
-  const expanded = showAll || (selectedIndex >= PRIMARY_COUNT && !serviceTypes.some((type) => type.id === selectedType?.id));
-  const visible = expanded
-    ? PRODUCT_TYPES
-    : [...PRODUCT_TYPES.slice(0, PRIMARY_COUNT), ...serviceTypes];
-  const remainingTypes = PRODUCT_TYPES.length - PRIMARY_COUNT - serviceTypes.length;
+  // A selected type beyond the first row stays visible without a tap.
+  const expanded = showAll || selectedHardwareIndex >= PRIMARY_COUNT;
+  const visibleHardware = expanded ? HARDWARE_TYPES : HARDWARE_TYPES.slice(0, PRIMARY_COUNT);
+  const remainingTypes = HARDWARE_TYPES.length - PRIMARY_COUNT;
   const fieldCount = selectedCategory
     ? selectedCategory.specTemplate.sections.reduce(
         (total, section) => total + section.fields.length,
@@ -123,6 +134,38 @@ export function ProductTypePicker({
   const preview = selectedCategory
     ? productTypeFieldPreview(selectedCategory.specTemplate, ar, 4)
     : [];
+
+  const renderTile = (type: ProductTypeProfile) => {
+    const pressed = selectedType?.id === type.id;
+    const isNew = !categoryForProductType(type.id, categories);
+    const busy = busyTypeId === type.id;
+    return (
+      <button
+        key={type.id}
+        type="button"
+        aria-pressed={pressed}
+        disabled={disabled || Boolean(busyTypeId)}
+        onClick={() => onPick(type)}
+        data-product-type={type.id}
+        className={`dashboard-type-tile${pressed ? " is-selected" : ""}`}
+      >
+        {busy ? (
+          <Loader2 className="dashboard-type-tile-icon animate-spin" aria-hidden="true" />
+        ) : (
+          <ProductTypeIcon name={type.icon} className="dashboard-type-tile-icon" />
+        )}
+        <span className="line-clamp-2">{ar ? type.labelAr : type.label}</span>
+        {pressed ? (
+          <Check className="dashboard-type-tile-check" aria-hidden="true" />
+        ) : null}
+        {isNew && !pressed ? (
+          <span className="sr-only">
+            {ar ? "(بتنعمل فئته لما تختاره)" : "(its category is created when picked)"}
+          </span>
+        ) : null}
+      </button>
+    );
+  };
 
   return (
     <section
@@ -159,37 +202,7 @@ export function ProductTypePicker({
         id="product-type-options"
         className="dashboard-type-grid"
       >
-        {visible.map((type) => {
-          const pressed = selectedType?.id === type.id;
-          const isNew = !categoryForProductType(type.id, categories);
-          const busy = busyTypeId === type.id;
-          return (
-            <button
-              key={type.id}
-              type="button"
-              aria-pressed={pressed}
-              disabled={disabled || Boolean(busyTypeId)}
-              onClick={() => onPick(type)}
-              data-product-type={type.id}
-              className={`dashboard-type-tile${pressed ? " is-selected" : ""}`}
-            >
-              {busy ? (
-                <Loader2 className="dashboard-type-tile-icon animate-spin" aria-hidden="true" />
-              ) : (
-                <ProductTypeIcon name={type.icon} className="dashboard-type-tile-icon" />
-              )}
-              <span className="line-clamp-2">{ar ? type.labelAr : type.label}</span>
-              {pressed ? (
-                <Check className="dashboard-type-tile-check" aria-hidden="true" />
-              ) : null}
-              {isNew && !pressed ? (
-                <span className="sr-only">
-                  {ar ? "(بتنعمل فئته لما تختاره)" : "(its category is created when picked)"}
-                </span>
-              ) : null}
-            </button>
-          );
-        })}
+        {visibleHardware.map(renderTile)}
       </div>
 
       {!expanded ? (
@@ -206,6 +219,25 @@ export function ProductTypePicker({
             : `More product types (${remainingTypes})`}
         </button>
       ) : null}
+
+      <div className="mt-4 border-t border-border pt-3">
+        <h3 id="product-service-title" className="text-sm font-semibold text-foreground">
+          {ar ? "خدمات رقمية" : "Digital services"}
+        </h3>
+        <p className="mt-0.5 text-xs leading-5 text-muted-foreground">
+          {ar
+            ? "رصيد، باقات، اشتراكات وبطاقات هدايا. ما بتحتاج مواصفات ولا IMEI."
+            : "Credit, bundles, subscriptions and gift cards. No specifications or IMEI needed."}
+        </p>
+        <div
+          role="group"
+          aria-labelledby="product-service-title"
+          id="product-service-options"
+          className="dashboard-type-grid dashboard-service-grid"
+        >
+          {SERVICE_TYPES.map(renderTile)}
+        </div>
+      </div>
 
       <div role="status" aria-live="polite" className="mt-3 text-xs leading-5">
         {selectedType && selectedCategory && fieldCount > 0 ? (
@@ -227,16 +259,24 @@ export function ProductTypePicker({
                 : ""}
             </span>
           </p>
-        ) : selectedType && selectedCategory ? (
-          <p className="text-muted-foreground">
+        ) : selectedType && selectedCategory && selectedService ? (
+          <p
+            className="rounded-md border border-border bg-muted/60 px-3 py-2 text-foreground"
+            data-testid="product-type-service-hint"
+          >
+            <span className="font-semibold">
+              {ar ? `${selectedType.labelAr}: ` : `${selectedType.label}: `}
+            </span>
             {ar
-              ? `${selectedType.labelAr}: حدّد الخدمة أو الاشتراك من الاسم والوصف والسعر.`
-              : `${selectedType.label}: define the exact service or subscription using its name, description and price.`}
+              ? "اكتب الباقة أو المبلغ بالضبط بالاسم، وحطّ السعر. ما في حقول مواصفات."
+              : "name the exact plan or amount and set its price. No specification fields are needed."}
             <span className="text-muted-foreground">
               {" "}
               · {ar ? "الفئة" : "Category"}: {selectedCategory.name}
               {selectedCategory.active === false
-                ? ar ? " (مخفية عن المتجر)" : " (hidden from storefront)"
+                ? ar
+                  ? " (مخفية عن المتجر)"
+                  : " (hidden from storefront)"
                 : ""}
             </span>
           </p>
