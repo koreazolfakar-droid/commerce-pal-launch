@@ -527,8 +527,8 @@ export default function ProductFormPage({ id }: { id?: string }) {
         for (let suffix = 2; used.has(slug); suffix += 1) slug = `${type.id}-${suffix}`;
         const created = await createDashboardCategory({
           id: "",
-          name: preset?.label ?? type.label,
-          nameAr: preset?.labelAr ?? type.labelAr,
+          name: preset?.label ?? type.categoryLabel ?? type.label,
+          nameAr: preset?.labelAr ?? type.categoryLabelAr ?? type.labelAr,
           slug,
           icon: "",
           description: "",
