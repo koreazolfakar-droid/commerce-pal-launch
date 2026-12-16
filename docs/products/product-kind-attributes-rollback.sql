@@ -13,5 +13,6 @@ alter table public.store_products drop column if exists attributes, drop column 
 drop function if exists private.store_product_kind_definitions();
 -- The live database recorded this migration under its own version
 -- (20261216071218), not the file's 20261216090000, so remove it by name.
-delete from supabase_migrations.schema_migrations where name = 'product_kind_attributes';
+delete from supabase_migrations.schema_migrations
+where name = 'product_kind_attributes' and version in ('20261216071218', '20261216090000');
 commit;

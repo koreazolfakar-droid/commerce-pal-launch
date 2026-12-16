@@ -331,7 +331,7 @@ function evaluate(source, dependencies, result) {
 
 async function serviceSave({
   id = null, drafts, existingVariants, status = "Active", automatic = false,
-  existingStatus = "Active", withImage = true,
+  existingStatus = "Active", withImage = true, uploadFails = false, formImage = "https://cdn.test/p.webp",
 }) {
   const page = await read("../src/dashboard/pages/ProductFormPage.tsx");
   const calls = { sequence: [], payloads: [], writes: [], errors: [], state: {} };
@@ -354,7 +354,7 @@ async function serviceSave({
     },
     uploadDashboardVariantImage: async (_productId, variantId) => {
       calls.sequence.push(`image:${variantId}`);
-      return { url: `https://cdn.test/${variantId}.webp` };
+      return { url: uploadFails ? "" : `https://cdn.test/${variantId}.webp` };
     },
   };
   const syncServicePackages = evaluate(extract(page, "syncServicePackages"), syncDependencies, "syncServicePackages");
@@ -368,7 +368,7 @@ async function serviceSave({
     variantCount: existingVariants.length,
     variantLocked: existingVariants.length > 1,
     stockBaseline: 0,
-    form: { title: "Touch", description: "", brandId: "", categoryId: "c", status, price: "", compareAt: "", sku: "", barcode: "", stock: "", imageUrl: "https://cdn.test/p.webp", seoTitle: "", seoDescription: "", productType: "", tags: "", titleAr: "", descriptionAr: "" },
+    form: { title: "Touch", description: "", brandId: "", categoryId: "c", status, price: "", compareAt: "", sku: "", barcode: "", stock: "", imageUrl: formImage, seoTitle: "", seoDescription: "", productType: "", tags: "", titleAr: "", descriptionAr: "" },
     pendingImages: [],
     partialDraftIdRef: { current: null },
     uploadedPreviewsRef: { current: new Set() },
@@ -505,6 +505,33 @@ test("a new service saves as a draft, writes its packages, then publishes", asyn
   // The store only publishes a product with an image: the first package image
   // (uploaded just before) becomes the product image in the publishing save.
   assert.equal(calls.payloads[1].imageUrl, "https://cdn.test/default.webp");
+});
+
+test("a published service takes its new first package picture as the product image", async () => {
+  const calls = await serviceSave({
+    id: "product-id",
+    existingStatus: "Active",
+    drafts: [draft({ key: "touch-1", variantId: "default" })],
+    existingVariants: [variant({ id: "default", price: 3.34 })],
+  });
+  assert.deepEqual(calls.errors, []);
+  assert.deepEqual(calls.sequence.filter((step) => step.startsWith("save:") || step.startsWith("image:")), [
+    "save:Active",
+    "image:default",
+    "save:Active",
+  ]);
+  assert.equal(calls.payloads[1].imageUrl, "https://cdn.test/default.webp");
+});
+
+test("a service whose package picture did not save stays a draft", async () => {
+  const calls = await serviceSave({
+    drafts: [draft({ key: "touch-1" })],
+    existingVariants: [variant({ id: "default" })],
+    uploadFails: true,
+    formImage: "",
+  });
+  assert.deepEqual(calls.sequence.filter((step) => step.startsWith("save:")), ["save:Draft"]);
+  assert.equal(calls.errors.length, 1);
 });
 
 test("a service with no package image is not published, and nothing is written", async () => {

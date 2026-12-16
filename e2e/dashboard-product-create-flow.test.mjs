@@ -48,7 +48,7 @@ test("new product images are queued locally, written to a draft then published",
   assert.match(form, /URL\.revokeObjectURL/);
   assert.match(form, /pendingImageInputRef/);
   assert.match(form, /status === "Active"[^\n]+pendingImages\.length === 0/);
-  assert.match(form, /status: createAsDraft \? \("Draft" as const\) : status/);
+  assert.match(form, /status: createAsDraft \? \(existing && existing\.status !== "Active" \? existing\.status : \("Draft" as const\)\) : status/);
   const save = form.indexOf("const savedProduct = await saveDashboardProduct(productInput);");
   const upload = form.indexOf("const uploaded = await uploadDashboardProductImage(");
   const variantUpdate = form.indexOf("await updateDashboardProductVariant(defaultVariant.id");

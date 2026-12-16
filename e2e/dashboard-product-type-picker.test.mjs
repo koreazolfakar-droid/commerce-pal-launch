@@ -137,7 +137,6 @@ test("existing service categories are recognised by Arabic or English names, so 
     [{ name: "Alfa", slug: "a" }, "alfa-recharge"],
     [{ name: "ألفا", slug: "ألفا" }, "alfa-recharge"],
     [{ name: "الفا", slug: "cat-3" }, "alfa-recharge"],
-    [{ name: "Touch", slug: "touch" }, "touch-recharge"],
     [{ name: "تاتش", slug: "تاتش" }, "touch-recharge"],
   ];
   for (const [category, expected] of cases) {
@@ -167,7 +166,7 @@ test("service matching never takes over hardware categories", () => {
   for (const [category, expected] of hardware) {
     assert.equal(types.productTypeForCategory(category)?.id, expected, category.name);
   }
-  for (const name of ["Touch screen protectors", "Internet routers", "Alfa internet", "Cards", "Subscriptions"]) {
+  for (const name of ["Touch screen protectors", "Internet routers", "Alfa internet", "Touch", "Cards", "Subscriptions"]) {
     assert.equal(types.productTypeForCategory({ name, slug: name })?.id ?? null, null, name);
   }
   for (const type of types.PRODUCT_TYPES.filter((entry) => types.isServiceType(entry))) {

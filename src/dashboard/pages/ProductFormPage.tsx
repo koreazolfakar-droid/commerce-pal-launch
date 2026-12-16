@@ -1054,7 +1054,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
       ? packageImageReady
       : !showSection("media") || Boolean(form.imageUrl || existing?.image || pendingImages.length),
     hasAnyImage: servicePackagesMode
-      ? packageImageReady
+      ? packageImageReady || Boolean(existing?.image)
       : Boolean(form.imageUrl || existing?.image || pendingImages.length),
     publishImageSource: servicePackagesMode ? "package" : "product",
     description: form.description,
@@ -1369,7 +1369,9 @@ export default function ProductFormPage({ id }: { id?: string }) {
         description: form.description,
         brandId: sectionValues.brandId,
         categoryId: form.categoryId || null,
-        status: createAsDraft ? ("Draft" as const) : status,
+        // A saved product being published keeps its own status (Draft or
+        // Archived) until everything is saved; a new one starts as a draft.
+        status: createAsDraft ? (existing && existing.status !== "Active" ? existing.status : ("Draft" as const)) : status,
         price: nextPrice,
         compareAt: nextCompareAt,
         sku: form.sku,
@@ -1458,6 +1460,16 @@ export default function ProductFormPage({ id }: { id?: string }) {
       if (syncPackages) {
         const synced = await syncServicePackages(savedProduct.id);
         packageCoverImage = servicePackageCoverImage(synced.drafts);
+        // A saved service whose first package picture changed: the product
+        // image follows it now, since no publishing save comes after.
+        if (!createAsDraft && packageCoverImage && packageCoverImage !== productInput.imageUrl) {
+          await saveDashboardProduct({
+            ...productInput,
+            id: savedProduct.id,
+            imageUrl: packageCoverImage,
+            expectedStock: null,
+          });
+        }
         for (const image of Object.values(packageImages)) URL.revokeObjectURL(image.preview);
         setPackageImages({});
         setServicePackages(synced.drafts);
@@ -1466,6 +1478,12 @@ export default function ProductFormPage({ id }: { id?: string }) {
         setVariantCount(synced.variantCount);
       }
       // Publish only after images, variant options and packages are fully saved.
+      if (createAsDraft && status === "Active" && servicePackagesMode && !packageCoverImage && !form.imageUrl) {
+        // No package picture was saved, so the store would refuse to publish.
+        throw new Error(ar
+          ? "أضف صورة لباقة واحدة على الأقل قبل النشر. الخدمة انحفظت مسودة."
+          : "Add an image to at least one package before publishing. The service was saved as a draft.");
+      }
       if (createAsDraft && status === "Active") {
         await saveDashboardProduct({
           ...productInput,
@@ -1538,7 +1556,9 @@ export default function ProductFormPage({ id }: { id?: string }) {
                 barcode: savedProduct.variantManagedSeparately
                   ? current.barcode
                   : form.barcode.trim(),
-                image: form.imageUrl.trim(),
+                image: servicePackagesMode
+                  ? (packageCoverImage || form.imageUrl).trim()
+                  : form.imageUrl.trim(),
                 seoTitle: form.seoTitle.trim(),
                 seoDescription: form.seoDescription.trim(),
                 specifications: cleanSpecifications,

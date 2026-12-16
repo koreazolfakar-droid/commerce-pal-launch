@@ -56,7 +56,7 @@ test("create, edit, save draft and publish retain guarded atomic RPC flow", () =
   assert.match(form, /saveLockRef\.current = true/);
   assert.match(form, /saveLockRef\.current = false/);
   assert.match(form, /const savedProduct = await saveDashboardProduct\(productInput\)/);
-  assert.match(form, /status: createAsDraft \? \("Draft" as const\) : status/);
+  assert.match(form, /status: createAsDraft \? \(existing && existing\.status !== "Active" \? existing\.status : \("Draft" as const\)\) : status/);
   assert.match(form, /createAsDraft && status === "Active"/);
   assert.match(form, /status: current.status === form.status \? status : current.status/);
   assert.match(catalog, /"save_store_product_editor"/);
