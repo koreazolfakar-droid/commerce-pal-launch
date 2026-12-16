@@ -21,7 +21,7 @@ const [examples, presets] = await Promise.all([
 ]);
 
 test("every specification field in all starter categories has a concrete bilingual example", () => {
-  assert.equal(presets.SPECIFICATION_PRESETS.length, 20);
+  assert.equal(presets.SPECIFICATION_PRESETS.length, 22);
   for (const preset of presets.SPECIFICATION_PRESETS) {
     for (const section of preset.template.sections) {
       for (const field of section.fields) {
@@ -73,7 +73,7 @@ test("add/edit product displays examples as non-persisted placeholder and access
   assert.match(form, /placeholder=\{typeExample\("description"\)\}/);
   assert.match(form, /placeholder=\{typeExample\("descriptionAr"\)\}/);
   assert.match(form, /example=\{typeExample\("title"\)\}/);
-  assert.match(seo, /productFormExample\("seoDescription", ar \? "ar" : "en"\)/);
+  assert.match(seo, /productFormExample\("seoDescription", ar \? "ar" : "en", productTypeId\)/);
   assert.match(seo, /exampleKey="seoTitle"/);
   assert.match(form, /exampleKey="compareAt"/);
   assert.match(form, /exampleKey="sku"/);

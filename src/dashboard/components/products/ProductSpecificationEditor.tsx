@@ -348,7 +348,7 @@ export default function ProductSpecificationEditor({
                 {section.fields.map((field) => {
                   const generated = aiGeneratedKeys.has(field.key);
                   const issue = validateSpecificationValue(field, values[field.key] ?? "");
-                  const suggestions = specificationFieldSuggestions(field.key);
+                  const suggestions = specificationFieldSuggestions(field.key, productTypeId);
                   const example = specificationFieldExample(field, ar ? "ar" : "en", productTypeId);
                   const numericExample = /^\d+(?:[.,]\d+)?$/u.test(example);
                   const exampleWithUnit = numericExample && field.unit &&

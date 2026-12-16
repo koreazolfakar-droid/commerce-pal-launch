@@ -155,6 +155,46 @@ const SPECIFICATION_EXAMPLES: Readonly<Record<string, ExamplePair>> = {
   attachments: ["فوهة تركيز وناشر", "Concentrator and diffuser"],
   runtime: ["60", "60"],
   wet_dry: ["نعم", "Yes"],
+  // Keys used by the category templates saved in the live database. They are
+  // named differently from the starter presets above ("screen" not
+  // "display_size"), so without these the form fell back to unrelated phone
+  // or hair-dryer examples. "key|unit" entries apply to that unit only, and
+  // "key|" to a field saved without a unit, where the example carries it.
+  screen: ["6.7", "6.7"],
+  "screen|": ["6.7 إنش", "6.7 inches"],
+  resolution: ["2400 × 1080", "2400 × 1080"],
+  battery: ["5000", "5000"],
+  "battery|": ["5000 mAh", "5000 mAh"],
+  "charging|w": ["45", "45"],
+  stylus: ["نعم، قلم متوافق", "Yes, compatible stylus"],
+  os: ["Android 15", "Android 15"],
+  sensors: ["نبض القلب، SpO₂، GPS", "Heart rate, SpO₂, GPS"],
+  output: ["65", "65"],
+  "output|": ["65 W", "65 W"],
+  input: ["100–240V AC", "100–240V AC"],
+  plug: ["قابس أوروبي (Type C)", "European plug (Type C)"],
+  data_rate: ["480 Mbps", "480 Mbps"],
+  frame_rate: ["120", "120"],
+  controller: ["يد تحكم لاسلكية واحدة", "1 wireless controller"],
+  disc_drive: ["نعم (Blu-ray)", "Yes (Blu-ray)"],
+  accessory_type: ["كفر حماية", "Protective case"],
+  bag_type: ["حقيبة ظهر", "Backpack"],
+  device_fit: ["15.6", "15.6"],
+  "device_fit|": ["حتى 15.6 إنش", "Up to 15.6 inches"],
+  pockets: ["جيب رئيسي، جيب لابتوب، جيبين جانبيين", "Main pocket, laptop sleeve, 2 side pockets"],
+  genre: ["أكشن ومغامرات", "Action-adventure"],
+  edition: ["Standard Edition", "Standard Edition"],
+  players: ["1–4 لاعبين", "1–4 players"],
+  format: ["قرص Blu-ray", "Blu-ray disc"],
+  region: ["أوروبا (PAL)", "Europe (PAL)"],
+  languages: ["العربية، الإنكليزية", "Arabic, English"],
+  age_rating: ["PEGI 16", "PEGI 16"],
+  "case_size|": ["44 مم", "44 mm"],
+  "weight|": ["1.5 كغ", "1.5 kg"],
+  "length|": ["1 م", "1 m"],
+  "battery_life|": ["8 ساعات", "8 hours"],
+  "capacity|mah": ["20000", "20000"],
+  "capacity|": ["128 GB", "128 GB"],
 };
 
 const UNIT_EXAMPLES: Readonly<Record<string, ExamplePair>> = {
@@ -183,8 +223,154 @@ const UNIT_EXAMPLES: Readonly<Record<string, ExamplePair>> = {
   m2: ["150", "150"],
 };
 
-export function productFormExample(key: string, lang: Language): string {
-  const pair = PRODUCT_EXAMPLES[key];
+type GeneralExamples = {
+  /** Product name used in the SEO examples. */
+  name: string;
+  productType: ExamplePair;
+  tags: string;
+  price: string;
+  compareAt: string;
+  sku: string;
+  brands: ExamplePair;
+  category: ExamplePair;
+  /** Storage or capacity option, for types that offer one. */
+  variant?: string;
+};
+
+function generalExamples(entry: GeneralExamples): Readonly<Record<string, ExamplePair>> {
+  return {
+    productType: entry.productType,
+    tags: [entry.tags, entry.tags],
+    price: [entry.price, entry.price],
+    compareAt: [entry.compareAt, entry.compareAt],
+    sku: [entry.sku, entry.sku],
+    seoTitle: [`${entry.name} | Space Call`, `${entry.name} | Space Call`],
+    seoDescription: [
+      `اكتشف مواصفات ${entry.name} وتوافره وسعره لدى Space Call`,
+      `Explore ${entry.name} specifications, price and availability at Space Call`,
+    ],
+    brandId: [`${entry.brands[0]} (اختر علامة موجودة)`, `${entry.brands[1]} (select an existing brand)`],
+    categoryId: [`${entry.category[0]} (اختر التصنيف الصحيح)`, `${entry.category[1]} (choose the matching category)`],
+    ...(entry.variant ? { variantStorage: [entry.variant, entry.variant] as const } : {}),
+  };
+}
+
+/**
+ * SKU, tags, SEO, price, brand and category examples for each product type, so
+ * a power bank is not offered "GALAXY-S25-256-BLK". Phones and products
+ * without a type keep the general (phone) examples above.
+ */
+const TYPE_PRODUCT_EXAMPLES: Readonly<Record<string, Readonly<Record<string, ExamplePair>>>> = {
+  headphones: generalExamples({
+    name: "Apple AirPods Pro 2", productType: ["سماعات لاسلكية", "Wireless earbuds"],
+    tags: "Apple, Bluetooth, ANC", price: "249.00", compareAt: "279.00", sku: "AIRPODS-PRO2-WHT",
+    brands: ["Apple أو JBL", "Apple or JBL"], category: ["السماعات", "Headphones"],
+  }),
+  chargers: generalExamples({
+    name: "Anker 20W USB-C Charger", productType: ["شاحن جداري", "Wall charger"],
+    tags: "Anker, USB-C, 20W", price: "19.00", compareAt: "25.00", sku: "ANKER-20W-USBC",
+    brands: ["Anker أو Baseus", "Anker or Baseus"], category: ["الشواحن", "Chargers"],
+  }),
+  "power-banks": generalExamples({
+    name: "Anker 10000mAh Power Bank", productType: ["باور بانك", "Power bank"],
+    tags: "Anker, 10000mAh, USB-C", price: "35.00", compareAt: "45.00", sku: "ANKER-PB-10000",
+    brands: ["Anker أو Xiaomi", "Anker or Xiaomi"], category: ["الباور بانك", "Power banks"], variant: "10000 mAh",
+  }),
+  cables: generalExamples({
+    name: "USB-C to Lightning Cable 1m", productType: ["كابل شحن", "Charging cable"],
+    tags: "USB-C, Lightning, 1m", price: "9.00", compareAt: "12.00", sku: "CABLE-USBC-LTN-1M",
+    brands: ["Anker أو Baseus", "Anker or Baseus"], category: ["الكابلات", "Cables"],
+  }),
+  accessories: generalExamples({
+    name: "Clear Case for iPhone 15", productType: ["كفر موبايل", "Phone case"],
+    tags: "iPhone 15, Case, Clear", price: "15.00", compareAt: "20.00", sku: "CASE-IP15-CLR",
+    brands: ["Spigen أو UAG", "Spigen or UAG"], category: ["الإكسسوارات", "Accessories"],
+  }),
+  smartwatches: generalExamples({
+    name: "Apple Watch Series 10 46mm", productType: ["ساعة ذكية", "Smartwatch"],
+    tags: "Apple, Watch, GPS", price: "429.00", compareAt: "459.00", sku: "AW-S10-46-BLK",
+    brands: ["Apple أو Samsung", "Apple or Samsung"], category: ["الساعات الذكية", "Smartwatches"],
+  }),
+  speakers: generalExamples({
+    name: "JBL Flip 6", productType: ["سبيكر بلوتوث", "Bluetooth speaker"],
+    tags: "JBL, Bluetooth, Portable", price: "129.00", compareAt: "149.00", sku: "JBL-FLIP6-BLK",
+    brands: ["JBL أو Sony", "JBL or Sony"], category: ["مكبرات الصوت", "Speakers"],
+  }),
+  tablets: generalExamples({
+    name: "iPad Air 11 128GB", productType: ["تابلت", "Tablet"],
+    tags: "Apple, iPad, 128GB", price: "599.00", compareAt: "649.00", sku: "IPAD-AIR11-128-GRY",
+    brands: ["Apple أو Samsung", "Apple or Samsung"], category: ["الأجهزة اللوحية", "Tablets"], variant: "128 GB",
+  }),
+  laptops: generalExamples({
+    name: "Lenovo IdeaPad Slim 5 16GB 512GB", productType: ["لابتوب", "Laptop"],
+    tags: "Lenovo, Windows, 16GB", price: "749.00", compareAt: "799.00", sku: "IDEAPAD-S5-16-512",
+    brands: ["Lenovo أو HP", "Lenovo or HP"], category: ["اللابتوبات", "Laptops"], variant: "512 GB",
+  }),
+  tvs: generalExamples({
+    name: "Samsung 55-inch 4K TV", productType: ["تلفزيون", "TV"],
+    tags: "Samsung, 4K, Smart TV", price: "549.00", compareAt: "599.00", sku: "SAMSUNG-TV-55-4K",
+    brands: ["Samsung أو LG", "Samsung or LG"], category: ["التلفزيونات", "TVs"],
+  }),
+  monitors: generalExamples({
+    name: "Dell 27-inch Monitor", productType: ["شاشة كمبيوتر", "Monitor"],
+    tags: "Dell, 27 inch, IPS", price: "229.00", compareAt: "259.00", sku: "DELL-MON-27-QHD",
+    brands: ["Dell أو Samsung", "Dell or Samsung"], category: ["الشاشات", "Monitors"],
+  }),
+  consoles: generalExamples({
+    name: "PlayStation 5 Slim", productType: ["جهاز ألعاب", "Game console"],
+    tags: "Sony, PlayStation 5, Console", price: "499.00", compareAt: "549.00", sku: "PS5-SLIM-1TB",
+    brands: ["Sony أو Microsoft", "Sony or Microsoft"], category: ["أجهزة الألعاب", "Game consoles"], variant: "1 TB",
+  }),
+  cameras: generalExamples({
+    name: "Canon EOS R50", productType: ["كاميرا", "Camera"],
+    tags: "Canon, Mirrorless, 4K", price: "679.00", compareAt: "729.00", sku: "CANON-R50-BODY",
+    brands: ["Canon أو Sony", "Canon or Sony"], category: ["الكاميرات", "Cameras"],
+  }),
+  routers: generalExamples({
+    name: "TP-Link Archer AX55", productType: ["راوتر", "Router"],
+    tags: "TP-Link, Wi-Fi 6, Router", price: "89.00", compareAt: "99.00", sku: "TPLINK-AX55",
+    brands: ["TP-Link أو Huawei", "TP-Link or Huawei"], category: ["الراوترات", "Routers"],
+  }),
+  peripherals: generalExamples({
+    name: "Logitech MX Master 3S", productType: ["ماوس", "Mouse"],
+    tags: "Logitech, Wireless, Mouse", price: "99.00", compareAt: "109.00", sku: "LOGI-MXM3S-GRY",
+    brands: ["Logitech أو Razer", "Logitech or Razer"], category: ["الكيبورد والماوس", "Keyboards & mice"],
+  }),
+  "storage-media": generalExamples({
+    name: "SanDisk 64GB Flash Drive", productType: ["فلاشة", "Flash drive"],
+    tags: "SanDisk, USB 3.2, 64GB", price: "9.00", compareAt: "12.00", sku: "SANDISK-USB-64",
+    brands: ["SanDisk أو Kingston", "SanDisk or Kingston"], category: ["الذواكر والفلاشات", "Memory & storage"], variant: "64 GB",
+  }),
+  "personal-care": generalExamples({
+    name: "Philips Shaver", productType: ["ماكينة حلاقة", "Shaver"],
+    tags: "Philips, Shaver, Cordless", price: "59.00", compareAt: "69.00", sku: "PHILIPS-SHAVER-S3000",
+    brands: ["Philips أو Braun", "Philips or Braun"], category: ["العناية الشخصية", "Personal care"],
+  }),
+  scales: generalExamples({
+    name: "Xiaomi Smart Scale", productType: ["ميزان ذكي", "Smart scale"],
+    tags: "Xiaomi, Bluetooth, Scale", price: "29.00", compareAt: "35.00", sku: "XIAOMI-SCALE-2",
+    brands: ["Xiaomi أو Huawei", "Xiaomi or Huawei"], category: ["الموازين", "Scales"],
+  }),
+  projectors: generalExamples({
+    name: "XGIMI Halo+ Projector", productType: ["بروجكتور", "Projector"],
+    tags: "XGIMI, Full HD, Portable", price: "649.00", compareAt: "699.00", sku: "XGIMI-HALO-PLUS",
+    brands: ["XGIMI أو Epson", "XGIMI or Epson"], category: ["البروجكتور", "Projectors"],
+  }),
+  bags: generalExamples({
+    name: "Samsonite 15.6-inch Laptop Backpack", productType: ["حقيبة لابتوب", "Laptop backpack"],
+    tags: "Backpack, Laptop, 15.6 inch", price: "45.00", compareAt: "55.00", sku: "BACKPACK-156-BLK",
+    brands: ["Samsonite أو Targus", "Samsonite or Targus"], category: ["الحقائب", "Bags"],
+  }),
+  games: generalExamples({
+    name: "EA Sports FC 25 PS5", productType: ["لعبة فيديو", "Video game"],
+    tags: "PS5, Football, Arabic", price: "59.00", compareAt: "69.00", sku: "PS5-FC25-STD",
+    brands: ["Sony أو EA", "Sony or EA"], category: ["ألعاب PlayStation", "PlayStation games"],
+  }),
+};
+
+/** General input example; pass the product type to get one that fits it. */
+export function productFormExample(key: string, lang: Language, productTypeId?: string | null): string {
+  const pair = (productTypeId ? TYPE_PRODUCT_EXAMPLES[productTypeId]?.[key] : undefined) ?? PRODUCT_EXAMPLES[key];
   return pair ? pair[lang === "ar" ? 0 : 1] : "";
 }
 
@@ -200,6 +386,13 @@ const TYPE_SPECIFICATION_EXAMPLES: Readonly<Record<string, Readonly<Record<strin
     display_resolution: ["2560 × 1600", "2560 × 1600"],
     battery_capacity: ["8000", "8000"],
     rear_camera: ["13 MP", "13 MP"],
+    screen: ["11", "11"],
+    "screen|": ["11 إنش", "11 inches"],
+    resolution: ["2560 × 1600", "2560 × 1600"],
+    battery: ["8000", "8000"],
+    "battery|": ["8000 mAh", "8000 mAh"],
+    "charging|w": ["25", "25"],
+    os: ["iPadOS 18", "iPadOS 18"],
   },
   laptops: {
     ram: ["16", "16"],
@@ -209,16 +402,34 @@ const TYPE_SPECIFICATION_EXAMPLES: Readonly<Record<string, Readonly<Record<strin
     display_type: ["IPS", "IPS"],
     refresh_rate: ["144", "144"],
     operating_system: ["Windows 11 Home", "Windows 11 Home"],
+    screen: ["14", "14"],
+    "screen|": ["14 إنش", "14 inches"],
+    resolution: ["1920 × 1200", "1920 × 1200"],
+    "battery|wh": ["56", "56"],
+    "battery|": ["56 Wh", "56 Wh"],
+    os: ["Windows 11 Home", "Windows 11 Home"],
   },
   smartwatches: {
     display_size: ["1.9", "1.9"],
     connectivity: ["Bluetooth 5.3", "Bluetooth 5.3"],
+    screen: ["1.9", "1.9"],
+    "screen|": ["1.9 إنش", "1.9 inches"],
+    water_resistance: ["5ATM", "5ATM"],
+    "battery_life|": ["حتى 7 أيام", "Up to 7 days"],
+  },
+  headphones: {
+    fit: ["داخل الأذن", "In-ear"],
+    form_factor: ["داخل الأذن", "In-ear"],
+    water_resistance: ["IPX4", "IPX4"],
   },
   consoles: {
     processor: ["AMD Zen 2 بـ 8 أنوية", "AMD Zen 2, 8 cores"],
     graphics: ["AMD RDNA 2", "AMD RDNA 2"],
     storage: ["825", "825"],
     ports: ["HDMI 2.1، 3 × USB", "HDMI 2.1, 3 × USB"],
+    resolution: ["4K (3840 × 2160)", "4K (3840 × 2160)"],
+    network: ["Wi-Fi 6، Ethernet", "Wi-Fi 6, Ethernet"],
+    connectivity: ["Wi-Fi 6، Bluetooth 5.1", "Wi-Fi 6, Bluetooth 5.1"],
   },
   monitors: {
     display_size: ["27", "27"],
@@ -243,6 +454,22 @@ const TYPE_SPECIFICATION_EXAMPLES: Readonly<Record<string, Readonly<Record<strin
     max_output: ["22.5", "22.5"],
     ports: ["1 × USB-C، 2 × USB-A", "1 × USB-C, 2 × USB-A"],
     weight: ["350", "350"],
+    "weight|": ["350 غ", "350 g"],
+    capacity: ["20000", "20000"],
+    "capacity|": ["20000 mAh", "20000 mAh"],
+    output: ["22.5", "22.5"],
+    "output|": ["22.5 W", "22.5 W"],
+    input: ["USB-C بقوة 20W", "USB-C 20W"],
+    compatibility: ["الهواتف والأجهزة اللوحية بمنفذ USB-C", "USB-C phones and tablets"],
+  },
+  chargers: {
+    compatibility: ["iPhone وأجهزة Samsung", "iPhone and Samsung devices"],
+    ports: ["1 × USB-C", "1 × USB-C"],
+  },
+  cables: {
+    power: ["100", "100"],
+    "power|": ["100 W", "100 W"],
+    compatibility: ["iPhone 15 وأجهزة USB-C", "iPhone 15 and USB-C devices"],
   },
   cameras: {
     battery_capacity: ["1720", "1720"],
@@ -253,11 +480,37 @@ const TYPE_SPECIFICATION_EXAMPLES: Readonly<Record<string, Readonly<Record<strin
     compatibility: ["Windows و macOS", "Windows and macOS"],
     weight: ["80", "80"],
   },
+  "storage-media": {
+    compatibility: ["الكاميرات والهواتف و Nintendo Switch", "Cameras, phones and Nintendo Switch"],
+  },
+  speakers: {
+    battery_life: ["12", "12"],
+    "battery_life|": ["12 ساعة", "12 hours"],
+  },
+  scales: {
+    dimensions: ["30 × 30 × 2 سم", "30 × 30 × 2 cm"],
+  },
   "personal-care": {
     power_source: ["سلك كهربائي", "Corded"],
   },
   accessories: {
     weight: ["30", "30"],
+    compatibility: ["iPhone 15 Pro", "iPhone 15 Pro"],
+    material: ["سيليكون", "Silicone"],
+    dimensions: ["150 × 75 × 10 مم", "150 × 75 × 10 mm"],
+    connection: ["MagSafe", "MagSafe"],
+  },
+  bags: {
+    capacity: ["25", "25"],
+    "capacity|": ["25 لتر", "25 L"],
+    material: ["بوليستر مقاوم للماء", "Water-repellent polyester"],
+    dimensions: ["45 × 30 × 15 سم", "45 × 30 × 15 cm"],
+    water_resistance: ["مقاومة للرذاذ", "Water-repellent"],
+    weight: ["800", "800"],
+    "weight|": ["800 غ", "800 g"],
+  },
+  games: {
+    platform: ["PlayStation 5", "PlayStation 5"],
   },
 };
 
@@ -266,16 +519,25 @@ export function specificationFieldExample(
   lang: Language,
   productTypeId?: string | null,
 ): string {
-  const typed = productTypeId ? TYPE_SPECIFICATION_EXAMPLES[productTypeId]?.[field.key] : undefined;
-  if (typed) return typed[lang === "ar" ? 0 : 1];
   const unit = field.unit?.trim().toLowerCase() ?? "";
+  const unitKey = `${field.key}|${unit}`;
+  const typedExamples = productTypeId ? TYPE_SPECIFICATION_EXAMPLES[productTypeId] : undefined;
+  // A field saved without a unit takes an example that names it ("350 g");
+  // with a unit, the form prints the unit itself, so the example is a number.
+  // A typed bare number ("30") must not beat a general example that names the
+  // unit ("1.5 kg") on a field saved without one.
+  const typedBare = typedExamples?.[field.key];
+  const bareNumber = typedBare && /^\d+(?:[.,]\d+)?$/u.test(typedBare[1]);
+  const typed = typedExamples?.[unitKey] ??
+    (!unit && bareNumber && SPECIFICATION_EXAMPLES[unitKey] ? undefined : typedBare);
+  if (typed) return typed[lang === "ar" ? 0 : 1];
   // Unit-sensitive examples avoid implying a laptop battery is 5000 Wh.
   const special = field.key === "battery_capacity" && unit === "wh"
     ? (["60", "60"] as const)
     : field.key === "weight" && unit === "g"
       ? (["250", "250"] as const)
       : null;
-  const example = special ?? SPECIFICATION_EXAMPLES[field.key] ?? UNIT_EXAMPLES[unit];
+  const example = special ?? SPECIFICATION_EXAMPLES[unitKey] ?? SPECIFICATION_EXAMPLES[field.key] ?? UNIT_EXAMPLES[unit];
   return example ? example[lang === "ar" ? 0 : 1] :
     lang === "ar" ? "القيمة المذكورة في مواصفات الشركة" : "Value from the manufacturer's specifications";
 }

@@ -24,7 +24,7 @@ const [categoryEditor, categoryForm, productEditor] = await Promise.all([
 ]);
 
 test("electronics templates are valid, localised, bounded and duplicate-key free", () => {
-  assert.equal(presets.SPECIFICATION_PRESETS.length, 20);
+  assert.equal(presets.SPECIFICATION_PRESETS.length, 22);
   for (const preset of presets.SPECIFICATION_PRESETS) {
     assert.equal(preset.template.sections.length > 0, true, preset.id);
     assert.equal(preset.template.sections.length <= 16, true, preset.id);
@@ -82,7 +82,7 @@ test("suggestions are optional selections and integrate with category/product ed
   assert.match(categoryEditor, /copySpecificationPreset\(preset\)/);
   assert.match(categoryEditor, /window\.confirm/);
   assert.match(categoryForm, /categorySlug=\{draft\.slug\}/);
-  assert.match(productEditor, /specificationFieldSuggestions\(field\.key\)/);
+  assert.match(productEditor, /specificationFieldSuggestions\(field\.key, productTypeId\)/);
   assert.match(productEditor, /role="progressbar"/);
   assert.match(productEditor, /AI Fill Specifications/);
   assert.match(productEditor, /Find a specification/);

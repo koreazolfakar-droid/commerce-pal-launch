@@ -8,7 +8,7 @@ import { productFormExample } from "@/lib/productFormExamples";
 
 export function ProductSeoPanel({
   id, defaultOpen, ar, form, update, productSlug, setProductSlug, canonicalUrl, setCanonicalUrl,
-  catalogDetails, setCatalogDetails, existing, pendingImages,
+  catalogDetails, setCatalogDetails, existing, pendingImages, productTypeId,
 }: {
   id: string;
   defaultOpen: boolean;
@@ -23,6 +23,8 @@ export function ProductSeoPanel({
   setCatalogDetails: Dispatch<SetStateAction<CatalogDetails>>;
   existing: { handle: string } | null;
   pendingImages: readonly { preview: string }[];
+  /** Chosen product type, so the SEO examples fit it (not a phone for a cable). */
+  productTypeId?: string | null;
 }) {
   const { t } = useLanguage();
   return (
@@ -36,6 +38,7 @@ export function ProductSeoPanel({
         <Field
           label={t("SEO title")}
           exampleKey="seoTitle"
+          example={productFormExample("seoTitle", ar ? "ar" : "en", productTypeId)}
           value={form.seoTitle}
           onChange={(value) => update("seoTitle", value)}
         />
@@ -48,11 +51,11 @@ export function ProductSeoPanel({
             value={form.seoDescription}
             onChange={(event) => update("seoDescription", event.target.value)}
             rows={4}
-            placeholder={productFormExample("seoDescription", ar ? "ar" : "en")}
+            placeholder={productFormExample("seoDescription", ar ? "ar" : "en", productTypeId)}
             className="w-full resize-y rounded-xl border border-border bg-card p-3 text-sm leading-6 text-foreground outline-none focus:border-primary placeholder:text-muted-foreground"
           />
           <span className="mt-1 block text-xs leading-5 text-muted-foreground">
-            {ar ? "مثال: " : "Example: "}{productFormExample("seoDescription", ar ? "ar" : "en")}
+            {ar ? "مثال: " : "Example: "}{productFormExample("seoDescription", ar ? "ar" : "en", productTypeId)}
           </span>
         </label>
         <EditorInput label={ar ? "رابط المنتج (Slug)" : "Product slug"} value={productSlug} maxLength={180} onChange={setProductSlug} />
