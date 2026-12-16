@@ -604,6 +604,17 @@ export default function ProductFormPage({ id }: { id?: string }) {
       Object.keys(packageImages).length > 0 ||
       servicePackages.some((entry) => !entry.variantId));
   const packageStartingPrice = servicePackageStartingPrice(servicePackages);
+  // Keep legacy required attributes synchronized from the package editor.
+  // Merchants must never enter the same package name twice.
+  const fixedServiceProvider =
+    selectedProductType?.id === "alfa-recharge" ? "alfa" :
+    selectedProductType?.id === "touch-recharge" ? "touch" : "";
+  const effectiveAttributes: ProductAttributes = servicePackagesMode
+    ? { ...attributes, ...(fixedServiceProvider ? { provider: fixedServiceProvider } : {}), package: servicePackages[0]?.label?.trim() ?? "" }
+    : attributes;
+  const hiddenKindFields = servicePackagesMode
+    ? ["package", ...(fixedServiceProvider ? ["provider"] : [])]
+    : [];
 
   useEffect(() => {
     if (!servicePackagesMode) return;
@@ -1003,7 +1014,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
 
   const variantLocked = variantCount > 1;
   const kindFieldVisibility = { multiVariant: variantLocked };
-  const attributeCheck = validateProductAttributes(kind.id, attributes, kindFieldVisibility);
+  const attributeCheck = validateProductAttributes(kind.id, effectiveAttributes, kindFieldVisibility);
   const kindFieldsForReview = {
     total: kind.fields.length,
     invalid: attributeCheck.errors.map((error) => {
@@ -1020,7 +1031,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
   const publishReadiness = buildProductPublishReadiness({
     kindFields: kindFieldsForReview,
     validationErrors: validateProductDraft(form, false, variantLocked || servicePackagesMode).errors,
-    invalidSpecifications: specificationTemplate.sections.flatMap((section) =>
+    invalidSpecifications: servicePackagesMode ? [] : specificationTemplate.sections.flatMap((section) =>
       section.fields.flatMap((field) => {
         const message = validateSpecificationValue(field, specifications[field.key] ?? "");
         return message ? [{
@@ -1032,7 +1043,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
       }),
     ),
     isNew: !id || existing?.status !== "Active",
-    hasPublishImage: Boolean(form.imageUrl || existing?.image || pendingImages.length),
+    hasPublishImage: servicePackagesMode || Boolean(form.imageUrl || existing?.image || pendingImages.length),
     hasAnyImage: Boolean(form.imageUrl || existing?.image || pendingImages.length),
     description: form.description,
     brandId: form.brandId,
@@ -1056,7 +1067,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
     productSlug !== (existing?.handle ?? "") || serialTracking !== (existing?.serialTracking ?? false) ||
     // A kind that only follows the product type is not an edit by itself.
     (kindChosen && kind.id !== (existing?.productKind ?? DEFAULT_PRODUCT_KIND)) ||
-    JSON.stringify(productAttributesForSave(kind.id, attributes, kindFieldVisibility)) !==
+    JSON.stringify(productAttributesForSave(kind.id, effectiveAttributes, kindFieldVisibility)) !==
       JSON.stringify(productAttributesForSave(kind.id, existing?.attributes ?? {}, kindFieldVisibility)) ||
     Boolean(supplierChoice?.available && supplierId !== supplierChoice.preferredSupplierId);
   const formChanged = existing
@@ -1092,7 +1103,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
         JSON.stringify([...persistedCollectionIds].sort())
     : JSON.stringify(form) !== JSON.stringify(EMPTY) ||
       Boolean(variantColorValue.trim() || variantStorageValue.trim()) ||
-      Object.keys(productAttributesForSave(kind.id, attributes)).length > 0 ||
+      Object.keys(productAttributesForSave(kind.id, effectiveAttributes)).length > 0 ||
       Object.keys(specifications).length > 0 ||
       collectionIds.length > 0 ||
       pendingImages.length > 0;
@@ -1250,7 +1261,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
       return;
     }
     setShowAttributeErrors(false);
-    const savedAttributes = productAttributesForSave(kind.id, attributes, kindFieldVisibility);
+    const savedAttributes = productAttributesForSave(kind.id, effectiveAttributes, kindFieldVisibility);
 
     for (const section of specificationTemplate.sections) {
       for (const field of section.fields) {
@@ -2148,6 +2159,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
                 multiVariant={variantLocked}
                 ar={ar}
                 colorImageSources={[...pendingImages.map((image) => image.preview), form.imageUrl]}
+                hiddenFields={hiddenKindFields}
               />
             </div>
           </Panel>
@@ -2306,13 +2318,13 @@ export default function ProductFormPage({ id }: { id?: string }) {
             </div>
           </Panel>
 
-          <OptionalPanel
+          {!servicePackagesMode ? <OptionalPanel
             id="product-condition"
             title={ar ? "حالة المنتج" : "Product Condition"}
             defaultOpen={Boolean(catalogDetails.condition)}
           >
             <ConditionFields value={catalogDetails} onChange={setCatalogDetails} />
-          </OptionalPanel>
+          </OptionalPanel> : null}
 
           <Panel
             id="product-media"
@@ -2626,11 +2638,11 @@ export default function ProductFormPage({ id }: { id?: string }) {
           </Panel>
           )}
 
-          <OptionalPanel id="product-warranty" defaultOpen={false} title={ar ? "الكفالة" : "Warranty"}>
+          {!servicePackagesMode ? <OptionalPanel id="product-warranty" defaultOpen={false} title={ar ? "الكفالة" : "Warranty"}>
             <WarrantyFields value={catalogDetails.warranty} onChange={(warranty) => setCatalogDetails((current) => ({ ...current, warranty }))} />
-          </OptionalPanel>
+          </OptionalPanel> : null}
 
-          <OptionalPanel
+          {!servicePackagesMode ? <OptionalPanel
             id="product-specifications"
             title={ar ? "المواصفات التقنية" : "Technical Specifications"}
             subtitle={
@@ -2673,7 +2685,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
               )}
             </div>
             <ProductCustomSpecifications ar={ar} catalogDetails={catalogDetails} setCatalogDetails={setCatalogDetails} />
-          </OptionalPanel>
+          </OptionalPanel> : null}
 
           <ProductSeoPanel
             id="product-seo"
