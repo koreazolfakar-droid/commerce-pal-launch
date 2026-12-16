@@ -1511,6 +1511,7 @@ export type Database = {
         Row: {
           allow_backorder: boolean
           average_cost: number
+          attributes: Json
           barcode: string | null
           base_price: number
           catalog_details: Json | null
@@ -1526,6 +1527,7 @@ export type Database = {
           featured: boolean
           handle: string
           id: string
+          product_kind: string
           product_type: string | null
           published_at: string | null
           seo_description: string | null
@@ -1545,6 +1547,7 @@ export type Database = {
         Insert: {
           allow_backorder?: boolean
           average_cost?: number
+          attributes?: Json
           barcode?: string | null
           base_price?: number
           catalog_details?: Json | null
@@ -1560,6 +1563,7 @@ export type Database = {
           featured?: boolean
           handle: string
           id?: string
+          product_kind?: string
           product_type?: string | null
           published_at?: string | null
           seo_description?: string | null
@@ -1579,6 +1583,7 @@ export type Database = {
         Update: {
           allow_backorder?: boolean
           average_cost?: number
+          attributes?: Json
           barcode?: string | null
           base_price?: number
           catalog_details?: Json | null
@@ -1594,6 +1599,7 @@ export type Database = {
           featured?: boolean
           handle?: string
           id?: string
+          product_kind?: string
           product_type?: string | null
           published_at?: string | null
           seo_description?: string | null

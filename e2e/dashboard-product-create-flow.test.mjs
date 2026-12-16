@@ -84,7 +84,10 @@ test("create form saves selected color and storage on the actual default variant
     ),
   ]);
   assert.match(form, /<ProductColorPicker[\s\S]*?value=\{newVariantColor\}/);
-  assert.match(form, /options: \{[\s\S]*?color: newVariantColor\.trim\(\)/);
+  // The first variant gets the kind's colour/storage, or the quick inputs when
+  // the kind is "general".
+  assert.match(form, /options: \{[\s\S]*?color: variantColorValue\.trim\(\)/);
+  assert.match(form, /kindReplacesQuickOptions \? "" : newVariantColor/);
   assert.match(form, /createAsDraft && status === "Active"/);
   assert.match(variant, /<ProductColorPicker[\s\S]*?value=\{draft\.color\}/);
   assert.match(picker, /aria-pressed=\{active\}/);

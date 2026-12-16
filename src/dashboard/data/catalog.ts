@@ -1,5 +1,11 @@
 import type { ProductCsvError, ProductCsvRow } from "@/dashboard/lib/productCsvImport";
 import { readCatalogDetails, type CatalogDetails } from "@/lib/advancedProduct";
+import {
+  DEFAULT_PRODUCT_KIND,
+  isProductKind,
+  normalizeProductAttributes,
+  type ProductAttributes,
+} from "@/lib/productKinds";
 import { loadAllRows } from "@/dashboard/lib/loadAllRows";
 import { rpcArgs } from "@/dashboard/lib/rpcArgs";
 import { createEphemeralPasskeyClient, supabase } from "@/integrations/supabase/client";
@@ -46,7 +52,8 @@ type ProductListRow = Pick<
   | "seo_description"
 >;
 type ProductDetailRow = ProductListRow &
-  Pick<ProductRow, "specifications" | "tags" | "title_ar" | "description_ar" | "average_cost" | "catalog_details" | "serial_tracking">;
+  Pick<ProductRow, "specifications" | "tags" | "title_ar" | "description_ar" | "average_cost" | "catalog_details" | "serial_tracking"> &
+  Partial<Pick<ProductRow, "product_kind" | "attributes">>;
 type VariantListRow = Pick<
   VariantRow,
   "product_id" | "price" | "compare_at_price" | "sku" | "barcode" | "sort_order"
@@ -166,6 +173,9 @@ export type DashboardProduct = {
   catalogDetails?: CatalogDetails;
   expectedCost?: number | null;
   serialTracking?: boolean;
+  /** Product kind from src/lib/productKinds.ts and its fields. */
+  productKind?: string;
+  attributes?: ProductAttributes;
 };
 
 export type DashboardProductSearchItem = {
@@ -196,7 +206,18 @@ export type DashboardProductInput = {
   collectionIds: string[];
   organization?: ProductOrganization;
   advanced?: { details: CatalogDetails; expectedCost: number | null; slug: string; serialTracking?: boolean };
+  /** Kind and only the fields of that kind the form shows; saved with the product. */
+  kind?: { id: string; attributes: ProductAttributes };
 };
+
+const PRODUCT_DETAIL_COLUMNS =
+  "id,handle,title,description,brand_id,category_id,product_type,base_price,compare_at_price,stock_quantity,status,sku,barcode,seo_title,seo_description,specifications,tags,title_ar,description_ar,average_cost,catalog_details,serial_tracking";
+
+/** The kind columns are missing until migration 20261216090000 is applied. */
+function isProductKindUnavailable(error: { message?: string; code?: string } | null | undefined) {
+  if (!error) return false;
+  return error.code === "42703" || /product_kind|attributes/i.test(error.message ?? "");
+}
 
 function throwIfError(error: { message: string } | null, label: string) {
   if (error) throw new Error(`${label}: ${error.message}`);
@@ -1277,13 +1298,18 @@ export async function searchDashboardProducts(
 export async function getDashboardProduct(id: string): Promise<DashboardProduct | null> {
   await requireDashboardRole();
 
-  const productResult = await supabase
+  let productResult = await looseSupabase
     .from("store_products")
-    .select(
-      "id,handle,title,description,brand_id,category_id,product_type,base_price,compare_at_price,stock_quantity,status,sku,barcode,seo_title,seo_description,specifications,tags,title_ar,description_ar,average_cost,catalog_details,serial_tracking",
-    )
+    .select(`${PRODUCT_DETAIL_COLUMNS},product_kind,attributes`)
     .eq("id", id)
     .maybeSingle();
+  if (isProductKindUnavailable(productResult.error)) {
+    productResult = await looseSupabase
+      .from("store_products")
+      .select(PRODUCT_DETAIL_COLUMNS)
+      .eq("id", id)
+      .maybeSingle();
+  }
 
   throwIfError(productResult.error, "Loading product failed");
   if (!productResult.data) return null;
@@ -1359,6 +1385,8 @@ export async function getDashboardProduct(id: string): Promise<DashboardProduct 
     catalogDetails: readCatalogDetails(row.catalog_details),
     serialTracking: row.serial_tracking,
     expectedCost: costResult.data?.expected_cost == null ? null : Number(costResult.data.expected_cost),
+    productKind: isProductKind(row.product_kind) ? row.product_kind : DEFAULT_PRODUCT_KIND,
+    attributes: normalizeProductAttributes(row.attributes),
   };
 }
 
@@ -1409,15 +1437,36 @@ export async function saveDashboardProduct(input: DashboardProductInput) {
     p_collection_ids: [...new Set(input.collectionIds)],
   };
   const details = input.organization ?? { productType: "", tags: [], titleAr: "", descriptionAr: "" };
-  const { data, error } = input.advanced
-    ? await looseSupabase.rpc("save_store_advanced_product", rpcArgs({
+  const advancedArgs = input.advanced
+    ? {
         p_editor: editorArgs,
         p_details: details,
         p_catalog_details: input.advanced.details,
         p_expected_cost: input.advanced.expectedCost,
         p_slug: input.advanced.slug,
         p_serial_tracking: input.advanced.serialTracking ?? false,
+      }
+    : null;
+  // The typed save checks the kind's fields in the same transaction as the
+  // product. Until its migration is applied, fall back to the previous save.
+  let typed = advancedArgs && input.kind
+    ? await looseSupabase.rpc("save_store_typed_product", rpcArgs({
+        ...advancedArgs,
+        p_kind: input.kind.id,
+        p_attributes: input.kind.attributes,
       }))
+    : null;
+  if (
+    typed?.error &&
+    (["PGRST202", "42883"].includes(typed.error.code ?? "") ||
+      /could not find the function public\.save_store_typed_product/i.test(typed.error.message))
+  ) {
+    typed = null;
+  }
+  const { data, error } = typed
+    ? typed
+    : advancedArgs
+    ? await looseSupabase.rpc("save_store_advanced_product", rpcArgs(advancedArgs))
     : await looseSupabase.rpc(
         input.organization ? "save_store_product_editor_details" : "save_store_product_editor",
         rpcArgs(input.organization ? { p_editor: editorArgs, p_details: input.organization } : editorArgs),

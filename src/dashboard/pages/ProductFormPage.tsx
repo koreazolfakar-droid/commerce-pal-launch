@@ -75,6 +75,21 @@ import {
   createDashboardCategory,
 } from "@/dashboard/data/categories";
 import { ProductTypePicker } from "@/dashboard/components/products/ProductTypePicker";
+import { ProductKindFields } from "@/dashboard/components/products/ProductKindFields";
+import {
+  DEFAULT_PRODUCT_KIND,
+  productAttributesForSave,
+  productKindById,
+  productKindFieldNames,
+  productKindForProductType,
+  validateProductAttributes,
+  type ProductAttributes,
+} from "@/lib/productKinds";
+import {
+  loadProductSupplierChoice,
+  saveProductPreferredSupplier,
+  type ProductSupplierChoice,
+} from "@/dashboard/data/supplierMapping";
 import { friendlyProductSaveError } from "@/dashboard/lib/productSaveErrors";
 import ProductSpecificationSetup from "@/dashboard/components/products/ProductSpecificationSetup";
 import {
@@ -230,6 +245,14 @@ export default function ProductFormPage({ id }: { id?: string }) {
   const [catalogDetails, setCatalogDetails] = useState<CatalogDetails>(EMPTY_CATALOG_DETAILS);
   const [expectedCost, setExpectedCost] = useState("");
   const [serialTracking, setSerialTracking] = useState(false);
+  // Kind and its fields (src/lib/productKinds.ts). Until someone picks a kind,
+  // it follows the product type chosen in "What are you adding?".
+  const [productKind, setProductKind] = useState(DEFAULT_PRODUCT_KIND);
+  const [kindChosen, setKindChosen] = useState(false);
+  const [attributes, setAttributes] = useState<ProductAttributes>({});
+  const [showAttributeErrors, setShowAttributeErrors] = useState(false);
+  const [supplierChoice, setSupplierChoice] = useState<ProductSupplierChoice | null>(null);
+  const [supplierId, setSupplierId] = useState("");
   const [productSlug, setProductSlug] = useState("");
   const [canonicalUrl, setCanonicalUrl] = useState("");
   const [previewOpen, setPreviewOpen] = useState(false);
@@ -345,6 +368,14 @@ export default function ProductFormPage({ id }: { id?: string }) {
           setProductSlug(product?.handle ?? "");
           setCanonicalUrl(product?.catalogDetails?.canonicalPath ?? "");
           setSerialTracking(product?.serialTracking ?? false);
+          setProductKind(product?.productKind ?? DEFAULT_PRODUCT_KIND);
+          setAttributes(product?.attributes ?? {});
+          // A saved product at the defaults (general, no fields) still follows its category.
+          setKindChosen(
+            Boolean(product && (product.productKind ?? DEFAULT_PRODUCT_KIND) !== DEFAULT_PRODUCT_KIND) ||
+              Object.keys(product?.attributes ?? {}).length > 0,
+          );
+          setShowAttributeErrors(false);
           setAutosavedDraft("");
           setAutosaveStatus("");
           attemptedAutosave.current = "";
@@ -395,6 +426,25 @@ export default function ProductFormPage({ id }: { id?: string }) {
         if (!cancelled) setLoading(false);
       });
 
+    return () => {
+      cancelled = true;
+    };
+  }, [id, loadRevision]);
+
+  // Supplier is optional and lives in its own table, so a failure here never
+  // blocks the product form.
+  useEffect(() => {
+    let cancelled = false;
+    setSupplierChoice(null);
+    loadProductSupplierChoice(id)
+      .then((choice) => {
+        if (cancelled) return;
+        setSupplierChoice(choice);
+        setSupplierId(choice.preferredSupplierId);
+      })
+      .catch(() => {
+        if (!cancelled) setSupplierChoice({ suppliers: [], preferredSupplierId: "", available: false });
+      });
     return () => {
       cancelled = true;
     };
@@ -487,12 +537,39 @@ export default function ProductFormPage({ id }: { id?: string }) {
   );
   const [typeBusy, setTypeBusy] = useState<string | null>(null);
   // Known types hide options they never use; unknown products keep everything.
+  // Until a kind is picked, it follows the chosen product type.
+  useEffect(() => {
+    if (!kindChosen) setProductKind(productKindForProductType(selectedProductType?.id));
+  }, [kindChosen, selectedProductType?.id]);
+  const kind = productKindById(productKind);
+  const kindVariantOptions = new Set(kind.fields.flatMap((field) => field.variantOption ?? []));
+  // A kind with its own fields replaces the quick colour/storage inputs: its
+  // colour and storage fill the first variant of a new product instead.
+  const kindReplacesQuickOptions = kind.id !== DEFAULT_PRODUCT_KIND;
+  const variantColorValue = kindVariantOptions.has("color")
+    ? (attributes.color ?? "")
+    : kindReplacesQuickOptions ? "" : newVariantColor;
+  const variantStorageValue = kindVariantOptions.has("storage")
+    ? (attributes.storage ?? "")
+    : kindReplacesQuickOptions ? "" : newVariantStorage;
   const showVariantStorage =
     !selectedProductType ||
     Boolean(selectedProductType.variantOption) ||
     Boolean(newVariantStorage.trim());
+  // IMEI stays per device and optional; the kind only decides whether the switch is offered.
   const showSerialTracking =
-    !selectedProductType || selectedProductType.serialTracking || serialTracking;
+    kind.serialTracking !== undefined
+      ? kind.serialTracking || serialTracking
+      : !selectedProductType || selectedProductType.serialTracking || serialTracking;
+  const changeProductKind = (next: string) => {
+    setSaved(false);
+    setKindChosen(true);
+    setProductKind(next);
+  };
+  const changeAttribute = (key: string, value: string) => {
+    setSaved(false);
+    setAttributes((current) => ({ ...current, [key]: value }));
+  };
 
   // Digital services sell packages (variants with a Package option) instead of
   // colour/storage variants, product-level price and stock.
@@ -908,7 +985,23 @@ export default function ProductFormPage({ id }: { id?: string }) {
   };
 
   const variantLocked = variantCount > 1;
+  const kindFieldVisibility = { multiVariant: variantLocked };
+  const attributeCheck = validateProductAttributes(kind.id, attributes, kindFieldVisibility);
+  const kindFieldsForReview = {
+    total: kind.fields.length,
+    invalid: attributeCheck.errors.map((error) => {
+      const field = kind.fields.find((entry) => entry.key === error.key);
+      return {
+        key: error.key,
+        label: field?.label ?? error.key,
+        labelAr: field?.labelAr ?? error.key,
+        message: error.en,
+        messageAr: error.ar,
+      };
+    }),
+  };
   const publishReadiness = buildProductPublishReadiness({
+    kindFields: kindFieldsForReview,
     validationErrors: validateProductDraft(form, false, variantLocked || servicePackagesMode).errors,
     invalidSpecifications: specificationTemplate.sections.flatMap((section) =>
       section.fields.flatMap((field) => {
@@ -943,7 +1036,12 @@ export default function ProductFormPage({ id }: { id?: string }) {
     JSON.stringify(catalogDetails) !== JSON.stringify(existing?.catalogDetails ?? EMPTY_CATALOG_DETAILS) ||
     optionalNumber(expectedCost) !== (existing?.expectedCost ?? null) ||
     (canonicalProductPath(canonicalUrl, SITE_URL) ?? canonicalUrl) !== (existing?.catalogDetails?.canonicalPath ?? "") ||
-    productSlug !== (existing?.handle ?? "") || serialTracking !== (existing?.serialTracking ?? false);
+    productSlug !== (existing?.handle ?? "") || serialTracking !== (existing?.serialTracking ?? false) ||
+    // A kind that only follows the product type is not an edit by itself.
+    (kindChosen && kind.id !== (existing?.productKind ?? DEFAULT_PRODUCT_KIND)) ||
+    JSON.stringify(productAttributesForSave(kind.id, attributes, kindFieldVisibility)) !==
+      JSON.stringify(productAttributesForSave(kind.id, existing?.attributes ?? {}, kindFieldVisibility)) ||
+    Boolean(supplierChoice?.available && supplierId !== supplierChoice.preferredSupplierId);
   const formChanged = existing
     ? form.title.trim() !== existing.name ||
       form.description.trim() !== existing.description ||
@@ -976,13 +1074,14 @@ export default function ProductFormPage({ id }: { id?: string }) {
       JSON.stringify([...collectionIds].sort()) !==
         JSON.stringify([...persistedCollectionIds].sort())
     : JSON.stringify(form) !== JSON.stringify(EMPTY) ||
-      Boolean(newVariantColor.trim() || newVariantStorage.trim()) ||
+      Boolean(variantColorValue.trim() || variantStorageValue.trim()) ||
+      Object.keys(productAttributesForSave(kind.id, attributes)).length > 0 ||
       Object.keys(specifications).length > 0 ||
       collectionIds.length > 0 ||
       pendingImages.length > 0;
   const draftSnapshot = JSON.stringify([
     form, catalogDetails, expectedCost, productSlug, canonicalUrl, serialTracking, specifications, collectionIds,
-    newVariantColor, newVariantStorage,
+    variantColorValue, variantStorageValue, kind.id, attributes, supplierId,
   ]);
   const dirty =
     (servicePackagesMode && packagesDirty) ||
@@ -1119,6 +1218,23 @@ export default function ProductFormPage({ id }: { id?: string }) {
     }
     setPublishError("");
 
+    // Fields of the chosen kind: only the fields shown for this kind are checked.
+    if (!attributeCheck.valid) {
+      if (automatic) return;
+      setShowAttributeErrors(true);
+      const firstError = attributeCheck.errors[0];
+      toast.error(ar ? firstError.ar : firstError.en);
+      document.getElementById("product-kind")?.scrollIntoView({ block: "start" });
+      requestAnimationFrame(() => {
+        document
+          .querySelector<HTMLElement>(`[data-product-field="attribute:${firstError.key}"]`)
+          ?.focus();
+      });
+      return;
+    }
+    setShowAttributeErrors(false);
+    const savedAttributes = productAttributesForSave(kind.id, attributes, kindFieldVisibility);
+
     for (const section of specificationTemplate.sections) {
       for (const field of section.fields) {
         const issue = validateSpecificationValue(field, specifications[field.key] ?? "");
@@ -1175,7 +1291,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
 
     const createWithImages = !id && pendingImages.length > 0;
     const createWithVariantOptions =
-      !id && !servicePackagesMode && Boolean(newVariantColor.trim() || newVariantStorage.trim());
+      !id && !servicePackagesMode && Boolean(variantColorValue.trim() || variantStorageValue.trim());
     const createWithPackages = !id && servicePackagesMode;
     const createAsDraft = createWithImages || createWithVariantOptions || createWithPackages;
     const syncPackages = servicePackagesMode && !automatic && packagesNeedSync;
@@ -1207,6 +1323,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
           slug: productSlug,
           serialTracking,
         },
+        kind: { id: kind.id, attributes: savedAttributes },
         organization: {
           productType: form.productType?.trim() ?? "",
           tags: [
@@ -1263,8 +1380,8 @@ export default function ProductFormPage({ id }: { id?: string }) {
           allowBackorder: defaultVariant.allowBackorder,
           options: {
             ...defaultVariant.options,
-            ...(newVariantColor.trim() ? { color: newVariantColor.trim() } : {}),
-            ...(newVariantStorage.trim() ? { storage: newVariantStorage.trim() } : {}),
+            ...(variantColorValue.trim() ? { color: variantColorValue.trim() } : {}),
+            ...(variantStorageValue.trim() ? { storage: variantStorageValue.trim() } : {}),
           },
           imageUrl: defaultVariant.imageUrl,
           sortOrder: defaultVariant.sortOrder,
@@ -1289,6 +1406,22 @@ export default function ProductFormPage({ id }: { id?: string }) {
           imageUrl: firstImageUrl || form.imageUrl,
           expectedStock: null,
         });
+      }
+      // The supplier link is saved after the product. If it fails the product is
+      // still saved, so we only warn instead of failing the whole save.
+      if (supplierChoice?.available && supplierId !== supplierChoice.preferredSupplierId) {
+        try {
+          await saveProductPreferredSupplier(savedProduct.id, supplierId);
+          setSupplierChoice((current) =>
+            current ? { ...current, preferredSupplierId: supplierId } : current,
+          );
+        } catch {
+          if (!automatic) {
+            toast.error(ar
+              ? "انحفظ المنتج، بس ما قدرنا نحفظ المورد. جرّب مرة ثانية."
+              : "The product was saved, but the supplier could not be saved. Try again.");
+          }
+        }
       }
       setPersistedCollectionIds(nextCollectionIds);
       if (!savedProduct.variantManagedSeparately) {
@@ -1331,6 +1464,8 @@ export default function ProductFormPage({ id }: { id?: string }) {
                 seoDescription: form.seoDescription.trim(),
                 specifications: cleanSpecifications,
                 organization: productInput.organization,
+                productKind: kind.id,
+                attributes: savedAttributes,
               }
             : current,
         );
@@ -1375,6 +1510,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
       const friendly = friendlyProductSaveError(
         cause instanceof Error ? cause.message : "Product save failed.",
         ar,
+        productKindFieldNames,
       );
       const message = friendly.message;
       if (friendly.field === "sku" && !automatic) {
@@ -1423,7 +1559,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
   });
   const canAutosave = dirty && !loading && !saving && !mediaBusy && !variantsBusy &&
     !creatingReference && pendingAction === null && pendingImages.length === 0 &&
-    !newVariantColor.trim() && !newVariantStorage.trim() && form.status === "Draft" &&
+    !variantColorValue.trim() && !variantStorageValue.trim() && form.status === "Draft" &&
     (!id || existing?.status === "Draft") && Boolean(form.title.trim());
   useEffect(() => {
     if (!canAutosave || attemptedAutosave.current === draftSnapshot) return;
@@ -1911,6 +2047,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
       <ProductFormMap
         dirty={dirty}
         sections={[
+          { id: "product-kind", label: ar ? "النوع" : "Kind", complete: attributeCheck.valid },
           { id: "product-information", label: "General", complete: Boolean(form.title.trim()) },
           { id: "product-condition", label: ar ? "الحالة" : "Condition", complete: Boolean(catalogDetails.condition) },
           { id: "product-warranty", label: ar ? "الكفالة" : "Warranty", complete: catalogDetails.warranty.type === "none" || Boolean(catalogDetails.warranty.duration) },
@@ -1919,7 +2056,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
             label: servicePackagesMode ? (ar ? "الباقات" : "Packages") : "Variants",
             complete: servicePackagesMode
               ? validateServicePackages(servicePackages).valid
-              : Boolean(variantCount || newVariantColor || newVariantStorage),
+              : Boolean(variantCount || variantColorValue || variantStorageValue),
           },
           ...(servicePackagesMode
             ? []
@@ -1965,6 +2102,25 @@ export default function ProductFormPage({ id }: { id?: string }) {
         className="dashboard-editor-grid grid min-w-0 items-start gap-5 xl:grid-cols-[minmax(0,1.5fr)_minmax(300px,1fr)]"
       >
         <div className="dashboard-product-main space-y-4">
+          <Panel
+            id="product-kind"
+            title={ar ? "النوع وحقوله" : "Kind & its fields"}
+            subtitle={ar
+              ? "الحقول تحت بتتغيّر حسب النوع اللي بتختاره."
+              : "The fields below change with the kind you choose."}
+          >
+            <div className="p-5">
+              <ProductKindFields
+                kindId={kind.id}
+                values={attributes}
+                onKindChange={changeProductKind}
+                onValueChange={changeAttribute}
+                errors={showAttributeErrors ? attributeCheck.errors : []}
+                multiVariant={variantLocked}
+                ar={ar}
+              />
+            </div>
+          </Panel>
           <Panel
             id="product-information"
             title={ar ? "المعلومات العامة" : "General Information"}
@@ -2377,7 +2533,14 @@ export default function ProductFormPage({ id }: { id?: string }) {
             subtitle={t("Color · storage · identifiers · price · stock · image")}
           >
             <div className="grid gap-4 p-5 sm:grid-cols-2">
-              {!id ? (
+              {!id && kindReplacesQuickOptions ? (
+                <p className="text-xs leading-5 text-muted-foreground sm:col-span-2" data-testid="variant-options-from-kind">
+                  {ar
+                    ? "اللون والسعة (إذا النوع بيطلبهم) بينكتبوا بقسم النوع فوق، وبينحفظوا على النسخة الأولى."
+                    : "Color and storage (when the kind has them) are entered in Kind above and saved on the first variant."}
+                </p>
+              ) : null}
+              {!id && !kindReplacesQuickOptions ? (
                 <div className="space-y-4 border-t border-slate-100 pt-4 sm:col-span-2">
                   <div>
                     <div className="text-sm font-bold text-slate-700">{t("Variant options")}</div>
@@ -2548,6 +2711,29 @@ export default function ProductFormPage({ id }: { id?: string }) {
             />
             </>
             )}
+            {supplierChoice?.available ? (
+              <div className="border-t border-border px-5 py-4">
+                <label htmlFor="product-supplier" className="mb-1.5 flex items-center gap-2 text-sm font-semibold text-foreground">
+                  {ar ? "المورد" : "Supplier"}
+                  <span className="text-[11px] font-normal text-muted-foreground">{ar ? "اختياري" : "Optional"}</span>
+                </label>
+                <select
+                  id="product-supplier"
+                  data-product-field="supplier"
+                  value={supplierId}
+                  onChange={(event) => {
+                    setSaved(false);
+                    setSupplierId(event.target.value);
+                  }}
+                  className="h-11 w-full rounded-lg border border-border bg-card px-3 text-base text-foreground outline-none focus:border-primary"
+                >
+                  <option value="">{ar ? "بدون مورد" : "No supplier"}</option>
+                  {supplierChoice.suppliers.map((supplier) => (
+                    <option key={supplier.id} value={supplier.id}>{supplier.name}</option>
+                  ))}
+                </select>
+              </div>
+            ) : null}
           </Panel>
           {servicePackagesMode ? null : (
           <Panel
@@ -2624,8 +2810,8 @@ export default function ProductFormPage({ id }: { id?: string }) {
               compareAt={servicePackagesMode ? "" : form.compareAt}
               stock={servicePackagesMode ? "1" : form.stock}
               imageUrl={pendingImages[0]?.preview ?? form.imageUrl}
-              color={newVariantColor}
-              storage={newVariantStorage}
+              color={variantColorValue}
+              storage={variantStorageValue}
               status={form.status}
             />
             </div>
