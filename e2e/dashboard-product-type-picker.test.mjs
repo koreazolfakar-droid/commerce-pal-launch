@@ -274,7 +274,8 @@ test("specification examples fit the product type instead of always describing a
 
 test("each type shows only its own sections of the add-product page", () => {
   const hidden = (id) => [...(types.productTypeById(id).hiddenSections ?? [])].sort();
-  const serviceOnly = ["condition", "shipping", "specifications", "warranty"];
+  // Packages carry their own images, so services hide the product gallery too.
+  const serviceOnly = ["condition", "media", "shipping", "specifications", "warranty"];
   // Alfa and Touch: the operator is the type, so no brand either.
   assert.deepEqual(hidden("alfa-recharge"), ["brand", ...serviceOnly]);
   assert.deepEqual(hidden("touch-recharge"), ["brand", ...serviceOnly]);

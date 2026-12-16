@@ -41,21 +41,30 @@ export type ProductTypeProfile = {
 
 /**
  * Sections of the add-product page a product type can leave out. Name, price,
- * cost, stock (or packages), supplier, images and category apply to every type.
+ * cost, stock (or packages), supplier and category apply to every type.
  */
-export type ProductFormSection = "brand" | "condition" | "warranty" | "specifications" | "shipping";
+export type ProductFormSection =
+  | "brand"
+  | "condition"
+  | "warranty"
+  | "specifications"
+  | "shipping"
+  | "media";
 
 /**
  * Digital services have no physical condition, warranty, hardware
  * specifications or delivery: their packages carry each value and price.
+ * Each package has its own image, so the product-level gallery is hidden too
+ * and publishing a service needs no product image.
  */
 const SERVICE_SECTIONS: readonly ProductFormSection[] = [
   "condition",
   "warranty",
   "specifications",
   "shipping",
+  "media",
 ];
-/** Alfa, Touch and internet bundles: the operator is the type itself, so no brand either. */
+/** Alfa and Touch: the operator is the type itself, so no brand either. */
 const OPERATOR_SERVICE_SECTIONS: readonly ProductFormSection[] = ["brand", ...SERVICE_SECTIONS];
 
 const STORAGE = { label: "Storage / capacity", labelAr: "التخزين / السعة" };

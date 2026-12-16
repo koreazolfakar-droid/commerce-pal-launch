@@ -238,6 +238,22 @@ test("the storefront groups packages into tabs only when every variant is a pack
 test("the product form edits services as packages and saves them on purpose", async () => {
   const page = await read("../src/dashboard/pages/ProductFormPage.tsx");
   assert.match(page, /const servicePackagesMode = isServiceType\(selectedProductType\);/);
+  // Digital service providers are inferred for Alfa/Touch; package names are
+  // entered once in Packages & Prices and mirrored to the legacy DB attribute.
+  assert.match(page, /const fixedServiceProvider =/);
+  assert.match(page, /package: servicePackages\[0\]\?\.label\?\.trim\(\) \?\? ""/);
+  assert.match(page, /hiddenFields=\{hiddenKindFields\}/);
+  assert.match(page, /\["package", \.\.\.\(fixedServiceProvider \? \["provider"\] : \[\]\)\]/);
+  // Hardware-only condition, warranty, specifications and the product gallery
+  // follow the central section list, which hides them for every service.
+  assert.match(page, /\{showSection\("condition"\) \? \(\s+<OptionalPanel\s+id="product-condition"/);
+  assert.match(page, /\{showSection\("warranty"\) \? \(\s+<OptionalPanel id="product-warranty"/);
+  assert.match(page, /\{showSection\("specifications"\) \? \(\s+<OptionalPanel\s+id="product-specifications"/);
+  assert.match(page, /\{showSection\("media"\) \? <Panel\s+id="product-media"/);
+  assert.match(page, /for \(const section of showSection\("specifications"\) \? specificationTemplate\.sections : \[\]\)/);
+  // New digital services do not need a product-level image or hardware specs to publish.
+  assert.match(page, /hasPublishImage: !showSection\("media"\) \|\| Boolean/);
+  assert.match(page, /invalidSpecifications: \(showSection\("specifications"\) \? specificationTemplate\.sections : \[\]\)/);
   assert.match(page, /<ServicePackagesEditor/);
   // Packages are validated before any write and never written by autosave.
   assert.match(page, /if \(automatic && packagesNeedSync\) return;\s+const packageCheck = validateServicePackages\(servicePackages\);/);
@@ -336,6 +352,7 @@ async function serviceSave({ id = null, drafts, existingVariants, status = "Acti
     // A service follows the general kind: each package holds its own value.
     kind: { id: "general" },
     attributes: {},
+    effectiveAttributes: {},
     kindFieldVisibility: { multiVariant: false },
     attributeCheck: { valid: true, errors: [] },
     setShowAttributeErrors: () => {},
