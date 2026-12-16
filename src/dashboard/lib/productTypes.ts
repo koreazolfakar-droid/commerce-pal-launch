@@ -321,6 +321,30 @@ export const PRODUCT_TYPES: readonly ProductTypeProfile[] = [
       description: ["بروجكتور محمول للبيت؛ اذكر المواصفات المؤكدة فقط", "Portable home projector; include verified facts only"],
     },
   },
+  {
+    id: "bags",
+    label: "Bag & backpack",
+    labelAr: "حقيبة",
+    icon: "Backpack",
+    variantOption: null,
+    serialTracking: false,
+    examples: {
+      title: ["حقيبة ظهر Samsonite للابتوب 15.6 إنش", "Samsonite 15.6-inch laptop backpack"],
+      description: ["حقيبة ظهر فيها جيب مبطّن للابتوب؛ اذكر المقاس والمادة المؤكدين", "Backpack with a padded laptop sleeve; include verified size and material"],
+    },
+  },
+  {
+    id: "games",
+    label: "Video game",
+    labelAr: "لعبة فيديو",
+    icon: "Disc3",
+    variantOption: null,
+    serialTracking: false,
+    examples: {
+      title: ["لعبة EA Sports FC 25 لـ PS5", "EA Sports FC 25 for PS5"],
+      description: ["لعبة كرة قدم على قرص؛ اذكر المنصة والإصدار واللغات المؤكدة", "Football game on disc; include the verified platform, edition and languages"],
+    },
+  },
   // Digital services reuse the existing product record and editor; they only
   // skip hardware specifications, variants and serial tracking.
   {

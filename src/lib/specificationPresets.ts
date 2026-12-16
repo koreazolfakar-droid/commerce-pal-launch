@@ -200,6 +200,23 @@ export const SPECIFICATION_PRESETS: Preset[] = [
       section("Smart & connections", "الذكاء والتوصيل", [["smart_platform", "Smart system", "النظام الذكي"], ["ports", "Ports", "المنافذ"], ["connectivity", "Wireless", "الاتصال اللاسلكي"], ["output_power", "Speaker output", "قدرة الصوت", "W"]]),
     ] },
   },
+  // Keys match the Backpack and Bags categories already saved in the store.
+  {
+    id: "bags", label: "Bags & backpacks", labelAr: "الحقائب",
+    aliases: ["bag", "bags", "backpack", "backpacks", "laptop-bag", "laptop-bags", "laptop-backpack", "laptop-backpacks", "laptop-sleeve", "laptop-sleeves", "حقيبة", "حقائب", "شنطة", "شنط"],
+    template: { sections: [
+      section("Details", "التفاصيل", [["bag_type", "Bag type", "نوع الحقيبة"], ["capacity", "Capacity", "السعة", "L"], ["device_fit", "Laptop fit", "مقاس الجهاز", "inches"], ["material", "Material", "المادة"], ["dimensions", "Dimensions", "الأبعاد"], ["pockets", "Pockets", "الجيوب"], ["water_resistance", "Water resistance", "مقاومة الماء"], ["weight", "Weight", "الوزن", "g"]]),
+    ] },
+  },
+  // Keys match the PlayStation Games category already saved in the store.
+  {
+    id: "games", label: "Video games", labelAr: "ألعاب الفيديو",
+    aliases: ["games", "video-games", "video-game", "playstation-games", "ps5-games", "ps4-games", "xbox-games", "nintendo-games", "switch-games", "ألعاب-فيديو", "العاب-فيديو", "ألعاب-بلايستيشن", "العاب-بلايستيشن"],
+    template: { sections: [
+      section("Game", "اللعبة", [["platform", "Platform", "المنصة"], ["genre", "Genre", "النوع"], ["edition", "Edition", "الإصدار"], ["players", "Players", "عدد اللاعبين"]]),
+      section("Media", "الوسائط", [["format", "Format", "الصيغة"], ["region", "Region", "المنطقة"], ["languages", "Languages", "اللغات"], ["age_rating", "Age rating", "التصنيف العمري"]]),
+    ] },
+  },
 ];
 
 function normalizeCategoryName(value: string): string {
@@ -278,6 +295,19 @@ const FIELD_CHOICES: Record<string, string[]> = {
   device_type: ["Hair dryer", "Hair straightener", "Hair curler", "Shaver", "Trimmer", "Epilator"],
   wet_dry: ["Yes", "No"],
 };
-export function specificationFieldSuggestions(key: string): readonly string[] {
-  return FIELD_CHOICES[key] ?? [];
+/** Choices that differ for a product type, e.g. watches rate water resistance in ATM. */
+const LIVING_ROOM_CONNECTIVITY = ["Wi-Fi", "Bluetooth", "Wi-Fi + Bluetooth", "Ethernet"];
+const TYPE_FIELD_CHOICES: Record<string, Record<string, string[]>> = {
+  smartwatches: { water_resistance: ["3ATM", "5ATM", "10ATM", "IP68", "5ATM + IP68"] },
+  bags: { water_resistance: ["Water-repellent", "Waterproof", "Not water-resistant"] },
+  tvs: { hdr: ["HDR10", "HDR10+", "Dolby Vision", "HLG", "No HDR"], connectivity: LIVING_ROOM_CONNECTIVITY },
+  consoles: { network: ["Wi-Fi 6 + Ethernet", "Wi-Fi 6", "Ethernet"], connectivity: LIVING_ROOM_CONNECTIVITY },
+  projectors: { connectivity: LIVING_ROOM_CONNECTIVITY },
+  cameras: { connectivity: ["Wi-Fi", "Bluetooth", "Wi-Fi + Bluetooth", "USB-C"] },
+  accessories: { connection: ["None", "MagSafe", "Bluetooth", "USB-C"] },
+  games: { platform: ["PlayStation 5", "PlayStation 4", "Xbox Series X|S", "Nintendo Switch", "PC"] },
+};
+
+export function specificationFieldSuggestions(key: string, productTypeId?: string | null): readonly string[] {
+  return (productTypeId ? TYPE_FIELD_CHOICES[productTypeId]?.[key] : undefined) ?? FIELD_CHOICES[key] ?? [];
 }

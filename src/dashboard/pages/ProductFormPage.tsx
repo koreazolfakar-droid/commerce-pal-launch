@@ -566,7 +566,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
     productFormSectionVisible(selectedProductType, section);
   const typeExample = (key: string) =>
     productTypeExample(selectedProductType, key, ar ? "ar" : "en") ??
-    productFormExample(key, key.endsWith("Ar") || ar ? "ar" : "en");
+    productFormExample(key, key.endsWith("Ar") || ar ? "ar" : "en", selectedProductType?.id);
   const kindVariantOptions = new Set(kind.fields.flatMap((field) => field.variantOption ?? []));
   // A kind with its own fields replaces the quick colour/storage inputs: its
   // colour and storage fill the first variant of a new product instead.
@@ -2303,6 +2303,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
                   <SelectField
                     label={t("Brand")}
                     exampleKey="brandId"
+                    example={typeExample("brandId")}
                     value={form.brandId}
                     onChange={(value) => update("brandId", value)}
                     filter={
@@ -2361,6 +2362,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
                   <SelectField
                     label={t("Category")}
                     exampleKey="categoryId"
+                    example={typeExample("categoryId")}
                     value={form.categoryId}
                     onChange={changeCategory}
                     filter={
@@ -2680,6 +2682,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
                           : t("Storage / capacity")
                       }
                       exampleKey="variantStorage"
+                      example={typeExample("variantStorage")}
                       value={newVariantStorage}
                       onChange={(value) => {
                         setSaved(false);
@@ -2776,6 +2779,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
             setCatalogDetails={setCatalogDetails}
             existing={existing}
             pendingImages={pendingImages}
+            productTypeId={selectedProductType?.id}
           />
         </div>
         <aside className="dashboard-product-aside space-y-4">
@@ -2804,11 +2808,13 @@ export default function ProductFormPage({ id }: { id?: string }) {
                 onChange={(value) => update("price", value)}
                 disabled={variantLocked}
                 fieldKey="price"
+                example={typeExample("price")}
                 error={fieldErrors.price}
               />
               <Field
                 label={t("Compare-at price")}
                 exampleKey="compareAt"
+                example={typeExample("compareAt")}
                 type="number"
                 value={form.compareAt}
                 onChange={(value) => update("compareAt", value)}
@@ -2863,6 +2869,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
               <Field
                 label={t("SKU")}
                 exampleKey="sku"
+                example={typeExample("sku")}
                 value={form.sku}
                 onChange={(value) => update("sku", value)}
                 disabled={variantLocked}
@@ -2941,6 +2948,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
                 value={form.productType}
                 onChange={(value) => update("productType", value)}
                 fieldKey="productType"
+                example={typeExample("productType")}
                 error={fieldErrors.productType}
               />
               <Field
@@ -2948,6 +2956,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
                 value={form.tags}
                 onChange={(value) => update("tags", value)}
                 fieldKey="tags"
+                example={typeExample("tags")}
                 error={fieldErrors.tags}
               />
               <p className="text-xs leading-5 text-muted-foreground">

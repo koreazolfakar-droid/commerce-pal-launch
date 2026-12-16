@@ -1,10 +1,12 @@
 import { useState } from "react";
 import {
+  Backpack,
   BatteryCharging,
   Cable,
   Camera,
   Check,
   ChevronDown,
+  Disc3,
   Gamepad2,
   Gift,
   Headphones,
@@ -52,9 +54,11 @@ type PickerCategory = {
 };
 
 const TYPE_ICONS: Record<string, LucideIcon> = {
+  Backpack,
   BatteryCharging,
   Cable,
   Camera,
+  Disc3,
   Gamepad2,
   Gift,
   Headphones,

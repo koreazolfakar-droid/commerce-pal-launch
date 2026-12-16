@@ -144,6 +144,7 @@ export function SelectField({
   onChange,
   children,
   exampleKey,
+  example: exampleText,
   filter,
 }: {
   label: string;
@@ -151,12 +152,14 @@ export function SelectField({
   onChange: (value: string) => void;
   children: React.ReactNode;
   exampleKey?: string;
+  /** Replaces the general example, e.g. with one for the chosen product type. */
+  example?: string;
   /** Optional search box rendered between the label and the select. */
   filter?: React.ReactNode;
 }) {
   const { t, lang } = useLanguage();
   const selectId = useId();
-  const example = productFormExample(exampleKey ?? "", lang === "ar" ? "ar" : "en");
+  const example = exampleText ?? productFormExample(exampleKey ?? "", lang === "ar" ? "ar" : "en");
   return (
     <div className="dashboard-select-field block">
       <label htmlFor={selectId} className="mb-1.5 block text-sm font-semibold text-foreground">
