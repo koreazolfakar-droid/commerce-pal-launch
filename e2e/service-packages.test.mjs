@@ -241,6 +241,8 @@ test("the product form edits services as packages and saves them on purpose", as
   assert.match(page, /!servicePackagesMode \? <OptionalPanel\s+id="product-condition"/);
   assert.match(page, /!servicePackagesMode \? <OptionalPanel id="product-warranty"/);
   assert.match(page, /!servicePackagesMode \? <OptionalPanel\s+id="product-specifications"/);
+  assert.match(page, /!servicePackagesMode \\? <Panel\\s+id="product-media"/);
+  assert.match(page, /if \\(!servicePackagesMode\\) for \\(const section of specificationTemplate\\.sections\\)/);
   // New digital services do not need a product-level image or hardware specs to publish.
   assert.match(page, /hasPublishImage: servicePackagesMode \|\| Boolean/);
   assert.match(page, /invalidSpecifications: servicePackagesMode \? \[\] :/);
