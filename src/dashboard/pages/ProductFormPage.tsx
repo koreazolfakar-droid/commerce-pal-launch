@@ -1263,7 +1263,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
     setShowAttributeErrors(false);
     const savedAttributes = productAttributesForSave(kind.id, effectiveAttributes, kindFieldVisibility);
 
-    for (const section of specificationTemplate.sections) {
+    if (!servicePackagesMode) for (const section of specificationTemplate.sections) {
       for (const field of section.fields) {
         const issue = validateSpecificationValue(field, specifications[field.key] ?? "");
         if (issue) {
@@ -2088,8 +2088,8 @@ export default function ProductFormPage({ id }: { id?: string }) {
             ? [{ id: "product-kind", label: ar ? "النوع" : "Kind", complete: attributeCheck.valid }]
             : []),
           { id: "product-information", label: "General", complete: Boolean(form.title.trim()) },
-          { id: "product-condition", label: ar ? "الحالة" : "Condition", complete: Boolean(catalogDetails.condition) },
-          { id: "product-warranty", label: ar ? "الكفالة" : "Warranty", complete: catalogDetails.warranty.type === "none" || Boolean(catalogDetails.warranty.duration) },
+          ...(!servicePackagesMode ? [{ id: "product-condition", label: ar ? "الحالة" : "Condition", complete: Boolean(catalogDetails.condition) }] : []),
+          ...(!servicePackagesMode ? [{ id: "product-warranty", label: ar ? "الكفالة" : "Warranty", complete: catalogDetails.warranty.type === "none" || Boolean(catalogDetails.warranty.duration) }] : []),
           {
             id: "product-variants",
             label: servicePackagesMode ? (ar ? "الباقات" : "Packages") : "Variants",
@@ -2104,11 +2104,11 @@ export default function ProductFormPage({ id }: { id?: string }) {
                 label: "Inventory",
                 complete: variantLocked || (form.stock.trim() !== "" && !validateProductDraft(form).errors.stock),
               }]),
-          {
+          ...(!servicePackagesMode ? [{
             id: "product-media",
             label: "Media",
             complete: Boolean(form.imageUrl || pendingImages.length || existing?.image),
-          },
+          }] : []),
           { id: "product-collections", label: "Collections", complete: collectionIds.length > 0 },
           {
             id: "product-organization",
@@ -2116,11 +2116,11 @@ export default function ProductFormPage({ id }: { id?: string }) {
             complete: Boolean(form.productType || form.tags),
           },
           { id: "product-publishing", label: "Publishing", complete: Boolean(id) },
-          {
+          ...(!servicePackagesMode ? [{
             id: "product-specifications",
             label: "Specifications",
             complete: specificationKeys(specificationTemplate).some((key) => Boolean(specifications[key]?.trim())),
-          },
+          }] : []),
           {
             id: "product-seo",
             label: "SEO",
@@ -2326,7 +2326,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
             <ConditionFields value={catalogDetails} onChange={setCatalogDetails} />
           </OptionalPanel> : null}
 
-          <Panel
+          {!servicePackagesMode ? <Panel
             id="product-media"
             title={ar ? "صور المنتج" : "Product Media"}
             subtitle={id ? t("Saved product gallery") : t("Images upload after save")}
@@ -2463,7 +2463,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
                 ) : null}
               </div>
             )}
-          </Panel>
+          </Panel> : null}
 
           <OptionalPanel
             id="product-collections"
