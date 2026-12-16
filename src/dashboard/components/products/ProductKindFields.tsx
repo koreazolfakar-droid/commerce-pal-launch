@@ -119,10 +119,28 @@ function KindField({
   const className = `h-11 w-full rounded-lg border bg-card px-3 text-base text-foreground outline-none focus:border-primary ${
     error ? "border-rose-500" : "border-border"
   }`;
+  const colorPicker = field.variantOption === "color" && field.input === "text";
+  if (colorPicker) {
+    // The same swatch picker as the variant editor, so colours stay consistent.
+    // It has its own "Color" heading, and its swatches need the full width.
+    return (
+      <div
+        className="block sm:col-span-2"
+        data-attribute-field={field.key}
+        data-product-field={`attribute:${field.key}`}
+        tabIndex={-1}
+        id={id}
+        role="group"
+        aria-label={label}
+      >
+        <ProductColorPicker value={value} onChange={onChange} imageSources={colorImageSources} />
+      </div>
+    );
+  }
   return (
     <div className="block" data-attribute-field={field.key}>
       <label
-        htmlFor={field.variantOption === "color" ? undefined : id}
+        htmlFor={id}
         className="mb-1.5 flex items-center gap-2 text-sm font-semibold text-foreground"
       >
         {label}
@@ -136,12 +154,7 @@ function KindField({
           </span>
         )}
       </label>
-      {field.variantOption === "color" && field.input === "text" ? (
-        // The same swatch picker as the variant editor, so colours stay consistent.
-        <div data-product-field={`attribute:${field.key}`} tabIndex={-1} id={id}>
-          <ProductColorPicker value={value} onChange={onChange} imageSources={colorImageSources} />
-        </div>
-      ) : field.input === "select" ? (
+      {field.input === "select" ? (
         <select
           id={id}
           aria-label={label}
