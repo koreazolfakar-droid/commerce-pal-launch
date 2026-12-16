@@ -102,6 +102,7 @@ function editor({
     variantStorageValue: storage,
     kind: { id: kindId },
     attributes,
+    effectiveAttributes: attributes,
     kindFieldVisibility: { multiVariant: variantCount > 1 },
     attributeCheck: { valid: attributeErrors.length === 0, errors: attributeErrors },
     setShowAttributeErrors: (value) => calls.attributeErrorsShown.push(value),

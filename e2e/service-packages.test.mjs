@@ -231,6 +231,21 @@ test("the storefront groups packages into tabs only when every variant is a pack
 test("the product form edits services as packages and saves them on purpose", async () => {
   const page = await read("../src/dashboard/pages/ProductFormPage.tsx");
   assert.match(page, /const servicePackagesMode = isServiceType\(selectedProductType\);/);
+  // Digital service providers are inferred for Alfa/Touch; package names are
+  // entered once in Packages & Prices and mirrored to the legacy DB attribute.
+  assert.match(page, /const fixedServiceProvider =/);
+  assert.match(page, /package: servicePackages\[0\]\?\.label\?\.trim\(\) \?\? ""/);
+  assert.match(page, /hiddenFields=\{hiddenKindFields\}/);
+  assert.match(page, /\["package", \.\.\.\(fixedServiceProvider \? \["provider"\] : \[\]\)\]/);
+  // Hardware-only condition, warranty and specifications do not appear for services.
+  assert.match(page, /!servicePackagesMode \? <OptionalPanel\s+id="product-condition"/);
+  assert.match(page, /!servicePackagesMode \? <OptionalPanel id="product-warranty"/);
+  assert.match(page, /!servicePackagesMode \? <OptionalPanel\s+id="product-specifications"/);
+  assert.match(page, /!servicePackagesMode \? <Panel\s+id="product-media"/);
+  assert.match(page, /if \(!servicePackagesMode\) for \(const section of specificationTemplate\.sections\)/);
+  // New digital services do not need a product-level image or hardware specs to publish.
+  assert.match(page, /hasPublishImage: servicePackagesMode \|\| Boolean/);
+  assert.match(page, /invalidSpecifications: servicePackagesMode \? \[\] :/);
   assert.match(page, /<ServicePackagesEditor/);
   // Packages are validated before any write and never written by autosave.
   assert.match(page, /if \(automatic && packagesNeedSync\) return;\s+const packageCheck = validateServicePackages\(servicePackages\);/);
@@ -328,6 +343,7 @@ async function serviceSave({ id = null, drafts, existingVariants, status = "Acti
     variantStorageValue: "",
     kind: { id: "internet-card" },
     attributes: { provider: "touch", package: "$10" },
+    effectiveAttributes: { provider: "touch", package: drafts[0]?.label ?? "$10" },
     kindFieldVisibility: { multiVariant: false },
     attributeCheck: { valid: true, errors: [] },
     setShowAttributeErrors: () => {},

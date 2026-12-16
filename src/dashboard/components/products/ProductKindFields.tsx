@@ -22,6 +22,7 @@ export function ProductKindFields({
   multiVariant,
   ar,
   colorImageSources = [],
+  hiddenFields = [],
 }: {
   kindId: string;
   values: ProductAttributes;
@@ -32,9 +33,11 @@ export function ProductKindFields({
   ar: boolean;
   /** Product images the colour picker can sample colours from. */
   colorImageSources?: string[];
+  /** Fields already supplied by the selected service type or package editor. */
+  hiddenFields?: string[];
 }) {
   const kind = productKindById(kindId);
-  const fields = visibleProductKindFields(kind.id, { multiVariant });
+  const fields = visibleProductKindFields(kind.id, { multiVariant }).filter((field) => !hiddenFields.includes(field.key));
   const hiddenVariantFields = kind.fields.filter((field) => multiVariant && field.variantOption);
   const errorFor = (key: string) => errors.find((error) => error.key === key);
 
