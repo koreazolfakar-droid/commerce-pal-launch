@@ -337,6 +337,28 @@ export async function setDashboardProductsStatus(
   return Number(data ?? 0);
 }
 
+/**
+ * The duplicate RPC predates product kinds, so the copy starts as "general".
+ * Copy the kind and its fields too. Best effort: before the kind migration is
+ * applied (or if this fails) the copy simply keeps the defaults.
+ */
+async function copyProductKind(sourceId: string, copyId: string) {
+  try {
+    const { data, error } = await supabase
+      .from("store_products")
+      .select("product_kind,attributes")
+      .eq("id", sourceId)
+      .maybeSingle();
+    if (error || !data?.product_kind || data.product_kind === "general") return;
+    await supabase
+      .from("store_products")
+      .update({ product_kind: data.product_kind, attributes: data.attributes ?? {} })
+      .eq("id", copyId);
+  } catch {
+    // The duplicate itself succeeded; its kind can be set in the editor.
+  }
+}
+
 export async function duplicateDashboardProduct(productId: string): Promise<string> {
   await requireDashboardStaff();
   const { data, error } = await supabase.rpc(
@@ -347,6 +369,7 @@ export async function duplicateDashboardProduct(productId: string): Promise<stri
   );
   throwIfError(error, "Duplicating product failed");
   if (!data) throw new Error("Product duplication returned no id.");
+  await copyProductKind(productId, String(data));
   invalidateNativeStoreCache();
   broadcastStorefrontRefresh();
   return String(data);

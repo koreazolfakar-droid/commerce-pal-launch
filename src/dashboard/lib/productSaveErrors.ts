@@ -4,8 +4,68 @@
  */
 export type FriendlySaveError = { message: string; field?: "sku" | "barcode" };
 
-export function friendlyProductSaveError(message: string, ar: boolean): FriendlySaveError {
+/** Names a kind field for an error message; the form passes one built from src/lib/productKinds.ts. */
+export type KindFieldNamer = (
+  kindId: string,
+  key: string,
+) => { fieldEn: string; fieldAr: string; kindEn: string; kindAr: string };
+
+const plainNames: KindFieldNamer = (kindId, key) => ({
+  fieldEn: key,
+  fieldAr: key,
+  kindEn: kindId,
+  kindAr: kindId,
+});
+
+export function friendlyProductSaveError(
+  message: string,
+  ar: boolean,
+  nameKindField: KindFieldNamer = plainNames,
+): FriendlySaveError {
   const text = message.toLowerCase();
+  // Messages from private.validate_store_product_attributes (the server copy of
+  // src/lib/productKinds.ts).
+  const attribute =
+    /product attribute (\S+) (is required|is not allowed|has an unknown option|is too long|must be text|is empty)(?: for kind (\S+))?/.exec(
+      message,
+    );
+  if (attribute) {
+    const [, key, problem, kindId = ""] = attribute;
+    const labels = nameKindField(kindId, key);
+    if (problem === "is required") {
+      return {
+        message: ar
+          ? `${labels.fieldAr} مطلوب لـ${labels.kindAr}.`
+          : `${labels.fieldEn} is required for ${labels.kindEn}.`,
+      };
+    }
+    if (problem === "is not allowed") {
+      return {
+        message: ar
+          ? `${labels.fieldAr} مش من حقول ${labels.kindAr}.`
+          : `${labels.fieldEn} is not a field of ${labels.kindEn}.`,
+      };
+    }
+    if (problem === "has an unknown option") {
+      return {
+        message: ar
+          ? `اختر ${labels.fieldAr} من القائمة.`
+          : `Choose ${labels.fieldEn} from the list.`,
+      };
+    }
+    return {
+      message: ar
+        ? `صحّح ${labels.fieldAr} وجرّب تحفظ.`
+        : `Check ${labels.fieldEn}, then save again.`,
+    };
+  }
+  if (/unknown product kind/.test(text)) {
+    return {
+      message: ar
+        ? "النوع المختار مش معروف. اختر نوع من القائمة."
+        : "Unknown kind. Choose one from the list.",
+    };
+  }
   const duplicate = /duplicate key|unique constraint|already exists|23505/.test(text);
   if (duplicate && /sku/.test(text)) {
     return {

@@ -19,6 +19,14 @@ export type ProductReviewInput = {
     "tags" | "titleAr" | "descriptionAr", string
   >>;
   invalidSpecifications: { key: string; label: string; labelAr?: string; message: string }[];
+  /**
+   * Fields of the chosen kind (src/lib/productKinds.ts) that are missing or
+   * wrong. Omitted when the kind has no fields.
+   */
+  kindFields?: {
+    total: number;
+    invalid: { key: string; label: string; labelAr: string; message: string; messageAr: string }[];
+  };
   isNew: boolean;
   hasPublishImage: boolean;
   hasAnyImage: boolean;
@@ -100,6 +108,15 @@ export function buildProductPublishReadiness(input: ProductReviewInput): Product
     });
   }
 
+  for (const field of input.kindFields?.invalid ?? []) {
+    blockers.push({
+      id: "invalid-attribute-" + field.key, kind: "blocker",
+      sectionId: "product-kind", fieldKey: "attribute:" + field.key,
+      titleEn: field.label, titleAr: field.labelAr,
+      detailEn: field.message, detailAr: field.messageAr,
+    });
+  }
+
   if (!input.description.trim()) addTip(
     "description", "product-information", "Product description", "وصف المنتج",
     "A short verified description helps shoppers understand the product.",
@@ -149,10 +166,12 @@ export function buildProductPublishReadiness(input: ProductReviewInput): Product
   const extraValidation = (Object.keys(FIELD_META) as (keyof ProductReviewInput["validationErrors"])[])
     .filter((key) => !coreKeys.includes(key) && Boolean(input.validationErrors[key]));
   const checksTotal = coreKeys.length + extraValidation.length +
-    Number(input.isNew) + Number(input.specificationFields > 0);
+    Number(input.isNew) + Number(input.specificationFields > 0) +
+    Number(Boolean(input.kindFields?.total));
   const checksPassed = coreKeys.filter((key) => !input.validationErrors[key]).length +
     Number(input.isNew && input.hasPublishImage) +
-    Number(input.specificationFields > 0 && input.invalidSpecifications.length === 0);
+    Number(input.specificationFields > 0 && input.invalidSpecifications.length === 0) +
+    Number(Boolean(input.kindFields?.total) && !input.kindFields?.invalid.length);
 
   return {
     blockers, recommendations, checksPassed, checksTotal,

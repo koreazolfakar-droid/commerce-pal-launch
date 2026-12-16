@@ -204,3 +204,86 @@ export async function linkSuggestions(suggestions: MappingSuggestion[]) {
   fail(error);
   return Array.isArray(data) ? data.length : 0;
 }
+
+export type ProductSupplierChoice = {
+  /** Active suppliers, by name. */
+  suppliers: { id: string; name: string }[];
+  /** The product's preferred supplier (product-level link), or "". */
+  preferredSupplierId: string;
+  /** False until the supplier mapping migration is applied. */
+  available: boolean;
+};
+
+/** Suppliers for the product form, and which one is the product's preferred supplier. */
+export async function loadProductSupplierChoice(
+  productId?: string,
+): Promise<ProductSupplierChoice> {
+  await requireStaff();
+  const suppliers = await loadAllRows<{ id: string; name: string; is_active: boolean }>(
+    supabase.from("store_suppliers").select("id,name,is_active").order("name", { ascending: true }),
+  );
+  fail(suppliers.error);
+  const active = (suppliers.data ?? [])
+    .filter((row) => row.is_active !== false)
+    .map((row) => ({ id: row.id, name: row.name }));
+  if (!productId) return { suppliers: active, preferredSupplierId: "", available: true };
+  const { data, error } = await looseSupabase
+    .from("store_supplier_products")
+    .select("supplier_id")
+    .eq("product_id", productId)
+    .is("variant_id", null)
+    .eq("is_preferred", true)
+    .maybeSingle();
+  if (error && isMappingUnavailable(new Error(error.message))) {
+    return { suppliers: active, preferredSupplierId: "", available: false };
+  }
+  fail(error);
+  const preferredSupplierId = (data as { supplier_id?: string } | null)?.supplier_id ?? "";
+  return { suppliers: active, preferredSupplierId, available: true };
+}
+
+/**
+ * Make supplierId the product's preferred supplier: reuse its link when one
+ * exists, otherwise add one. An empty supplierId clears the preference only;
+ * links and their costs are kept for purchase orders.
+ */
+export async function saveProductPreferredSupplier(productId: string, supplierId: string) {
+  await requireStaff();
+  if (!supplierId) {
+    const { error } = await looseSupabase
+      .from("store_supplier_products")
+      .update({ is_preferred: false })
+      .eq("product_id", productId)
+      .is("variant_id", null)
+      .eq("is_preferred", true);
+    fail(error);
+    return;
+  }
+  const { data, error } = await looseSupabase
+    .from("store_supplier_products")
+    .select("id")
+    .eq("product_id", productId)
+    .eq("supplier_id", supplierId)
+    .is("variant_id", null)
+    .maybeSingle();
+  fail(error);
+  const linkId = (data as { id?: string } | null)?.id;
+  if (linkId) {
+    await setPreferredSupplierLink(linkId);
+    return;
+  }
+  await saveSupplierLink({
+    supplierId,
+    productId,
+    variantId: null,
+    supplierSku: "",
+    supplierProductName: "",
+    unitCost: "",
+    currency: "USD",
+    minOrderQuantity: "1",
+    leadTimeDays: "",
+    isPreferred: true,
+    isActive: true,
+    notes: "",
+  });
+}

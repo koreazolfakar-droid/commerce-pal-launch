@@ -88,7 +88,9 @@ test("only devices that need them get storage options and IMEI tracking", () => 
   assert.match(page, /const showVariantStorage =\s*!selectedProductType \|\|/);
   assert.match(
     page,
-    /const showSerialTracking =\s*!selectedProductType \|\| selectedProductType\.serialTracking \|\| serialTracking/,
+    // A kind with its own rule (phone: offered; card/headphones: hidden)
+    // decides first; "general" keeps the product type's rule.
+    /const showSerialTracking =\s*kind\.serialTracking !== undefined\s*\? kind\.serialTracking \|\| serialTracking\s*: !selectedProductType \|\| selectedProductType\.serialTracking \|\| serialTracking/,
   );
 });
 

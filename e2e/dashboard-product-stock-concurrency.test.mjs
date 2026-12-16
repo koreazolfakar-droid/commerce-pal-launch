@@ -62,6 +62,12 @@ function editor({
   color = "",
   storage = "",
   images = [],
+  kindId = "general",
+  attributes = {},
+  attributeErrors = [],
+  supplier,
+  kindFeature = true,
+  kindSaved,
 } = {}) {
   const calls = {
     payload: [],
@@ -73,6 +79,9 @@ function editor({
     navigation: [],
     variants: [],
     sequence: [],
+    attributeErrorsShown: [],
+    suppliers: [],
+    kindsAvailable: [],
   };
   const dependencies = {
     id,
@@ -87,6 +96,30 @@ function editor({
     primaryUploadedUrlRef: { current: "" },
     newVariantColor: color,
     newVariantStorage: storage,
+    // The kind's colour/storage (or the quick inputs for "general") reach the
+    // save through these two values.
+    variantColorValue: color,
+    variantStorageValue: storage,
+    kind: { id: kindId },
+    attributes,
+    kindFieldVisibility: { multiVariant: variantCount > 1 },
+    attributeCheck: { valid: attributeErrors.length === 0, errors: attributeErrors },
+    setShowAttributeErrors: (value) => calls.attributeErrorsShown.push(value),
+    productAttributesForSave: (_kind, values) =>
+      Object.fromEntries(Object.entries(values).filter(([, value]) => value.trim())),
+    supplierChoice: supplier ? { available: true, preferredSupplierId: supplier.before, suppliers: [] } : null,
+    supplierId: supplier?.after ?? "",
+    saveProductPreferredSupplier: async (productId, supplierId) => {
+      calls.suppliers.push([productId, supplierId]);
+      calls.sequence.push("supplier");
+      if (supplier?.fails) throw new Error("supplier failed");
+    },
+    setSupplierChoice: () => {},
+    productKindFieldNames: () => ({}),
+    kindFeature,
+    setKindsAvailable: (value) => calls.kindsAvailable.push(value),
+    document: { getElementById: () => null, querySelector: () => null },
+    requestAnimationFrame: (callback) => callback(),
     specificationTemplate: { sections: [] },
     specifications: {},
     catalogDetails: {},
@@ -110,7 +143,7 @@ function editor({
       calls.payload.push(input);
       calls.sequence.push(`save:${input.status}`);
       if (error) throw error;
-      return { id: "product-id", stock: savedStock, variantManagedSeparately: variantCount > 1 };
+      return { id: "product-id", stock: savedStock, variantManagedSeparately: variantCount > 1, kindSaved };
     },
     loadDashboardProductVariants: async () => ({
       variants: [
@@ -531,4 +564,71 @@ test("PostgreSQL executes the guarded stock migration against inventory regressi
   } finally {
     await db.close();
   }
+});
+
+test("a missing required field of the kind stops the save and sends nothing", async () => {
+  const { save, calls } = editor({
+    kindId: "internet-card",
+    attributes: { provider: "alfa" },
+    attributeErrors: [{ key: "package", en: "Value / package is required.", ar: "القيمة / الباقة مطلوب." }],
+  });
+  await save();
+  assert.equal(calls.payload.length, 0);
+  assert.deepEqual(calls.attributeErrorsShown, [true]);
+  assert.deepEqual(calls.errors, ["Value / package is required."]);
+});
+
+test("autosave never shows kind errors and never saves an incomplete kind", async () => {
+  const { save, calls } = editor({
+    kindId: "headphones",
+    attributeErrors: [{ key: "connection", en: "Connection is required.", ar: "الاتصال مطلوب." }],
+  });
+  await save(undefined, true);
+  assert.equal(calls.payload.length, 0);
+  assert.deepEqual(calls.attributeErrorsShown, []);
+  assert.deepEqual(calls.errors, []);
+});
+
+test("the kind and only its filled fields are sent with the product", async () => {
+  const { save, calls } = editor({
+    kindId: "phone",
+    attributes: { model: "iPhone 15", color: "  ", storage: "128GB" },
+  });
+  await save();
+  assert.deepEqual(calls.payload[0].kind, {
+    id: "phone",
+    attributes: { model: "iPhone 15", storage: "128GB" },
+  });
+  assert.deepEqual(calls.attributeErrorsShown, [false]);
+});
+
+test("before the kind migration is applied, no kind is sent with the product", async () => {
+  const { save, calls } = editor({ kindFeature: false });
+  await save();
+  assert.equal("kind" in calls.payload[0], false);
+  assert.deepEqual(calls.kindsAvailable, []);
+});
+
+test("kind fields the database could not keep are reported, not silently dropped", async () => {
+  const { save, calls } = editor({ kindId: "phone", attributes: { model: "iPhone 15" }, kindSaved: false });
+  await save();
+  assert.deepEqual(calls.kindsAvailable, [false]);
+  assert.ok(calls.errors.some((message) => /kind fields were not/.test(message)));
+});
+
+test("a changed supplier is saved after the product, and its failure does not undo the save", async () => {
+  const ok = editor({ supplier: { before: "", after: "supplier-1" } });
+  await ok.save();
+  assert.deepEqual(ok.calls.suppliers, [["product-id", "supplier-1"]]);
+  assert.deepEqual(ok.calls.sequence, ["save:Active", "supplier"]);
+
+  const failed = editor({ supplier: { before: "", after: "supplier-1", fails: true } });
+  await failed.save();
+  assert.equal(failed.calls.payload.length, 1);
+  assert.equal(failed.calls.errors.length, 1);
+  assert.equal(failed.calls.success.length, 1);
+
+  const unchanged = editor({ supplier: { before: "supplier-1", after: "supplier-1" } });
+  await unchanged.save();
+  assert.deepEqual(unchanged.calls.suppliers, []);
 });
