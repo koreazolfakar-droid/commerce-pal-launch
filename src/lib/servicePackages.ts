@@ -190,6 +190,25 @@ export function validateServicePackages(drafts: readonly ServicePackageDraft[]):
   return { valid: issues.length === 0 && listIssue === null, listIssue, issues };
 }
 
+/**
+ * The picture the service itself shows: the first available package that has
+ * an image, else the first package with one. Services have no photo panel, so
+ * this is what the product's own image becomes when it is published.
+ */
+export function servicePackageCoverImage(drafts: readonly ServicePackageDraft[]): string {
+  const withImage = drafts.filter((draft) => draft.imageUrl.trim());
+  return (withImage.find((draft) => draft.available) ?? withImage[0])?.imageUrl.trim() ?? "";
+}
+
+/** True when at least one package has a saved image or one waiting to upload. */
+export function servicePackagesHaveImage(
+  drafts: readonly ServicePackageDraft[],
+  pendingKeys: Iterable<string> = [],
+): boolean {
+  const pending = new Set(pendingKeys);
+  return drafts.some((draft) => Boolean(draft.imageUrl.trim()) || pending.has(draft.key));
+}
+
 /** The "from" price: cheapest available package, else cheapest of all. */
 export function servicePackageStartingPrice(drafts: readonly ServicePackageDraft[]): number | null {
   const priced = drafts

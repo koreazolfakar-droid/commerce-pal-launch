@@ -108,6 +108,29 @@ test("starting price prefers available packages", () => {
   assert.equal(packages.servicePackageStartingPrice([draft({ price: "" })]), null);
 });
 
+test("the first package image is the service image, and any package image is enough to publish", () => {
+  assert.equal(
+    packages.servicePackageCoverImage([
+      draft({ imageUrl: "https://cdn.test/off.webp", available: false }),
+      draft({ imageUrl: "" }),
+      draft({ imageUrl: " https://cdn.test/first.webp " }),
+      draft({ imageUrl: "https://cdn.test/second.webp" }),
+    ]),
+    "https://cdn.test/first.webp",
+  );
+  // With no available package pictured, a hidden package's picture still serves.
+  assert.equal(
+    packages.servicePackageCoverImage([draft({ imageUrl: "https://cdn.test/off.webp", available: false })]),
+    "https://cdn.test/off.webp",
+  );
+  assert.equal(packages.servicePackageCoverImage([draft()]), "");
+  assert.equal(packages.servicePackagesHaveImage([draft()]), false);
+  assert.equal(packages.servicePackagesHaveImage([draft({ key: "a" })], ["a"]), true);
+  // A pending image for a package that was removed does not count.
+  assert.equal(packages.servicePackagesHaveImage([draft({ key: "a" })], ["gone"]), false);
+  assert.equal(packages.servicePackagesHaveImage([draft({ imageUrl: "https://cdn.test/a.webp" })]), true);
+});
+
 test("the first save turns the default variant into the first package", () => {
   const plan = packages.planServicePackageSync(
     [variant({ id: "default", sku: "ALFA-1", stock: 4, options: { color: "Red" } })],
@@ -251,8 +274,10 @@ test("the product form edits services as packages and saves them on purpose", as
   assert.match(page, /\{showSection\("specifications"\) \? \(\s+<OptionalPanel\s+id="product-specifications"/);
   assert.match(page, /\{showSection\("media"\) \? <Panel\s+id="product-media"/);
   assert.match(page, /for \(const section of showSection\("specifications"\) \? specificationTemplate\.sections : \[\]\)/);
-  // New digital services do not need a product-level image or hardware specs to publish.
-  assert.match(page, /hasPublishImage: !showSection\("media"\) \|\| Boolean/);
+  // A service has no product gallery: it needs a package image to publish, and
+  // the first package image becomes the product image the store requires.
+  assert.match(page, /hasPublishImage: servicePackagesMode\s+\? packageImageReady/);
+  assert.match(page, /publishImageSource: servicePackagesMode \? "package" : "product"/);
   assert.match(page, /invalidSpecifications: \(showSection\("specifications"\) \? specificationTemplate\.sections : \[\]\)/);
   assert.match(page, /<ServicePackagesEditor/);
   // Packages are validated before any write and never written by autosave.
@@ -304,10 +329,13 @@ function evaluate(source, dependencies, result) {
   );
 }
 
-async function serviceSave({ id = null, drafts, existingVariants, status = "Active", automatic = false }) {
+async function serviceSave({
+  id = null, drafts, existingVariants, status = "Active", automatic = false,
+  existingStatus = "Active", withImage = true,
+}) {
   const page = await read("../src/dashboard/pages/ProductFormPage.tsx");
   const calls = { sequence: [], payloads: [], writes: [], errors: [], state: {} };
-  const images = { [drafts[0].key]: { file: { name: "card.png" }, preview: "blob:card" } };
+  const images = withImage ? { [drafts[0].key]: { file: { name: "card.png" }, preview: "blob:card" } } : {};
   const syncDependencies = {
     servicePackages: drafts,
     packageImages: images,
@@ -336,7 +364,7 @@ async function serviceSave({ id = null, drafts, existingVariants, status = "Acti
   const validation = packages.validateServicePackages(drafts);
   const dependencies = {
     id,
-    existing: id ? { status: "Active", price: 1, compareAt: null, sku: "", barcode: "", stock: 0 } : null,
+    existing: id ? { status: existingStatus, price: 1, compareAt: null, sku: "", barcode: "", stock: 0 } : null,
     variantCount: existingVariants.length,
     variantLocked: existingVariants.length > 1,
     stockBaseline: 0,
@@ -412,7 +440,7 @@ async function serviceSave({ id = null, drafts, existingVariants, status = "Acti
     setSaved: () => {},
     setPublishReviewExpanded: () => {},
     setFieldErrors: () => {},
-    setPublishError: () => {},
+    setPublishError: (message) => { if (message) calls.errors.push(message); },
     setUploadedImageCount: () => {},
     setVariantRevision: () => {},
     setSaving: () => {},
@@ -425,6 +453,8 @@ async function serviceSave({ id = null, drafts, existingVariants, status = "Acti
     servicePackages: drafts,
     packageStartingPrice: packages.servicePackageStartingPrice(drafts),
     packageImages: images,
+    packageImageReady: packages.servicePackagesHaveImage(drafts, Object.keys(images)),
+    servicePackageCoverImage: packages.servicePackageCoverImage,
     validateServicePackages: () => validation,
     parsePackagePrice: packages.parsePackagePrice,
     syncServicePackages,
@@ -472,6 +502,36 @@ test("a new service saves as a draft, writes its packages, then publishes", asyn
   assert.equal(calls.state.dirty, false);
   assert.deepEqual(calls.state.images, {});
   assert.equal(calls.state.variantCount, 2);
+  // The store only publishes a product with an image: the first package image
+  // (uploaded just before) becomes the product image in the publishing save.
+  assert.equal(calls.payloads[1].imageUrl, "https://cdn.test/default.webp");
+});
+
+test("a service with no package image is not published, and nothing is written", async () => {
+  const calls = await serviceSave({
+    drafts: [draft({ key: "touch-1" })],
+    existingVariants: [variant({ id: "default" })],
+    withImage: false,
+  });
+  assert.deepEqual(calls.sequence, []);
+  assert.equal(calls.errors.length, 1);
+  assert.match(calls.errors[0], /صورة لباقة/);
+});
+
+test("a saved draft service is published only after its package images are saved", async () => {
+  const calls = await serviceSave({
+    id: "product-id",
+    existingStatus: "Draft",
+    drafts: [draft({ key: "touch-1", variantId: "default" })],
+    existingVariants: [variant({ id: "default", price: 3.34 })],
+  });
+  assert.deepEqual(calls.errors, []);
+  assert.deepEqual(calls.sequence.filter((step) => step.startsWith("save:") || step.startsWith("image:")), [
+    "save:Draft",
+    "image:default",
+    "save:Active",
+  ]);
+  assert.equal(calls.payloads[1].imageUrl, "https://cdn.test/default.webp");
 });
 
 test("broken packages stop the save before anything is written", async () => {

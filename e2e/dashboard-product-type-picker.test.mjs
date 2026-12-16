@@ -133,6 +133,12 @@ test("existing service categories are recognised by Arabic or English names, so 
     // A category created next to an existing slug gets a numeric suffix.
     [{ name: "Something else", slug: "gift-cards-2" }, "gift-cards"],
     [{ name: "Something else", slug: "Alfa-Recharge" }, "alfa-recharge"],
+    // The live store's active category is named just "Alfa" with the slug "a".
+    [{ name: "Alfa", slug: "a" }, "alfa-recharge"],
+    [{ name: "ألفا", slug: "ألفا" }, "alfa-recharge"],
+    [{ name: "الفا", slug: "cat-3" }, "alfa-recharge"],
+    [{ name: "Touch", slug: "touch" }, "touch-recharge"],
+    [{ name: "تاتش", slug: "تاتش" }, "touch-recharge"],
   ];
   for (const [category, expected] of cases) {
     assert.equal(types.productTypeForCategory(category)?.id, expected, category.name);
@@ -143,6 +149,12 @@ test("existing service categories are recognised by Arabic or English names, so 
   ];
   assert.equal(types.categoryForProductType("gift-cards", existing)?.id, "gifts");
   assert.equal(types.categoryForProductType("alfa-recharge", existing), null);
+  // An active "Alfa" category wins over an inactive "Alfa recharge" one.
+  const alfa = [
+    { id: "old", name: "Alfa recharge", slug: "alfa-recharge", active: false, specTemplate: { sections: [] } },
+    { id: "live", name: "Alfa", slug: "a", active: true, specTemplate: { sections: [] } },
+  ];
+  assert.equal(types.categoryForProductType("alfa-recharge", alfa)?.id, "live");
 });
 
 test("service matching never takes over hardware categories", () => {
@@ -155,7 +167,7 @@ test("service matching never takes over hardware categories", () => {
   for (const [category, expected] of hardware) {
     assert.equal(types.productTypeForCategory(category)?.id, expected, category.name);
   }
-  for (const name of ["Touch screen protectors", "Internet routers", "Alfa", "Touch", "Cards", "Subscriptions"]) {
+  for (const name of ["Touch screen protectors", "Internet routers", "Alfa internet", "Cards", "Subscriptions"]) {
     assert.equal(types.productTypeForCategory({ name, slug: name })?.id ?? null, null, name);
   }
   for (const type of types.PRODUCT_TYPES.filter((entry) => types.isServiceType(entry))) {

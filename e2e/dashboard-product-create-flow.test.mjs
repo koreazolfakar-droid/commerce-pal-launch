@@ -52,7 +52,9 @@ test("new product images are queued locally, written to a draft then published",
   const save = form.indexOf("const savedProduct = await saveDashboardProduct(productInput);");
   const upload = form.indexOf("const uploaded = await uploadDashboardProductImage(");
   const variantUpdate = form.indexOf("await updateDashboardProductVariant(defaultVariant.id");
-  const publish = form.indexOf('status: "Active",\n          imageUrl: firstImageUrl');
+  // Products publish with their first uploaded image; services with their first package image.
+  const publish = form.indexOf('status: "Active",\n          imageUrl: servicePackagesMode');
+  assert.match(form, /\? packageCoverImage \|\| form\.imageUrl\s+: firstImageUrl \|\| form\.imageUrl/);
   assert.ok(
     save > 0 && upload > save && variantUpdate > upload && publish > variantUpdate,
     "draft save precedes uploads and option updates, then activation",
