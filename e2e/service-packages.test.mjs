@@ -332,6 +332,7 @@ function evaluate(source, dependencies, result) {
 async function serviceSave({
   id = null, drafts, existingVariants, status = "Active", automatic = false,
   existingStatus = "Active", withImage = true, uploadFails = false, formImage = "https://cdn.test/p.webp",
+  title = "Touch",
 }) {
   const page = await read("../src/dashboard/pages/ProductFormPage.tsx");
   const calls = { sequence: [], payloads: [], writes: [], errors: [], state: {} };
@@ -368,7 +369,7 @@ async function serviceSave({
     variantCount: existingVariants.length,
     variantLocked: existingVariants.length > 1,
     stockBaseline: 0,
-    form: { title: "Touch", description: "", brandId: "", categoryId: "c", status, price: "", compareAt: "", sku: "", barcode: "", stock: "", imageUrl: formImage, seoTitle: "", seoDescription: "", productType: "", tags: "", titleAr: "", descriptionAr: "" },
+    form: { title, description: "", brandId: "", categoryId: "c", status, price: "", compareAt: "", sku: "", barcode: "", stock: "", imageUrl: formImage, seoTitle: "", seoDescription: "", productType: "", tags: "", titleAr: "", descriptionAr: "" },
     pendingImages: [],
     partialDraftIdRef: { current: null },
     uploadedPreviewsRef: { current: new Set() },
@@ -412,8 +413,9 @@ async function serviceSave({
     persistedCollectionIds: [],
     brands: [],
     categories: [],
-    validateProductDraft: (_draft, _unpriced, variantManaged) => {
+    validateProductDraft: (draft, _unpriced, variantManaged) => {
       calls.variantManaged = variantManaged;
+      calls.validatedTitle = draft.title;
       return { valid: true, errors: {} };
     },
     validateSpecificationValue: () => null,
@@ -450,6 +452,8 @@ async function serviceSave({
     URL: { revokeObjectURL: (url) => calls.sequence.push(`revoke:${url}`) },
     servicePackagesMode: true,
     packagesNeedSync: true,
+    serviceDefaultTitle: "Alfa recharge",
+    serviceDefaultTitleAr: "تعبئة ألفا",
     servicePackages: drafts,
     packageStartingPrice: packages.servicePackageStartingPrice(drafts),
     packageImages: images,
@@ -505,6 +509,18 @@ test("a new service saves as a draft, writes its packages, then publishes", asyn
   // The store only publishes a product with an image: the first package image
   // (uploaded just before) becomes the product image in the publishing save.
   assert.equal(calls.payloads[1].imageUrl, "https://cdn.test/default.webp");
+});
+
+test("a service saved with no product name takes its type's name", async () => {
+  const calls = await serviceSave({
+    title: "",
+    drafts: [draft({ key: "touch-1" })],
+    existingVariants: [variant({ id: "default", price: 3.34 })],
+  });
+  assert.deepEqual(calls.errors, []);
+  assert.equal(calls.validatedTitle, "Alfa recharge");
+  assert.equal(calls.payloads[0].title, "Alfa recharge");
+  assert.equal(calls.payloads[0].organization.titleAr, "تعبئة ألفا");
 });
 
 test("a published service takes its new first package picture as the product image", async () => {
