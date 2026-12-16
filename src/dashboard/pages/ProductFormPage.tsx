@@ -57,7 +57,9 @@ import {
   parsePackagePrice,
   planServicePackageSync,
   servicePackagesFromVariants,
+  servicePackageCoverImage,
   servicePackageStartingPrice,
+  servicePackagesHaveImage,
   validateServicePackages,
   type ServicePackageDraft,
   type ServicePackageValidation,
@@ -605,6 +607,10 @@ export default function ProductFormPage({ id }: { id?: string }) {
       Object.keys(packageImages).length > 0 ||
       servicePackages.some((entry) => !entry.variantId));
   const packageStartingPrice = servicePackageStartingPrice(servicePackages);
+  // Services have no photo panel: the first package image is the service image,
+  // and publishing needs at least one package image (saved or waiting to upload).
+  const packageImageReady = servicePackagesMode &&
+    servicePackagesHaveImage(servicePackages, Object.keys(packageImages));
   // Keep legacy required attributes synchronized from the package editor.
   // Merchants must never enter the same package name twice.
   const fixedServiceProvider =
@@ -1044,8 +1050,13 @@ export default function ProductFormPage({ id }: { id?: string }) {
       }),
     ),
     isNew: !id || existing?.status !== "Active",
-    hasPublishImage: !showSection("media") || Boolean(form.imageUrl || existing?.image || pendingImages.length),
-    hasAnyImage: Boolean(form.imageUrl || existing?.image || pendingImages.length),
+    hasPublishImage: servicePackagesMode
+      ? packageImageReady
+      : !showSection("media") || Boolean(form.imageUrl || existing?.image || pendingImages.length),
+    hasAnyImage: servicePackagesMode
+      ? packageImageReady || Boolean(existing?.image)
+      : Boolean(form.imageUrl || existing?.image || pendingImages.length),
+    publishImageSource: servicePackagesMode ? "package" : "product",
     description: form.description,
     brandId: form.brandId,
     // A type without a brand (Alfa, Touch) gets no "select the brand" tip.
@@ -1241,7 +1252,14 @@ export default function ProductFormPage({ id }: { id?: string }) {
       });
       return;
     }
-    if (status === "Active" && existing?.status !== "Active" && !form.imageUrl && pendingImages.length === 0) {
+    if (servicePackagesMode && status === "Active" && existing?.status !== "Active" && !packageImageReady) {
+      setPublishError(ar
+        ? "أضف صورة لباقة واحدة على الأقل قبل النشر. أول صورة باقة بتصير صورة الخدمة."
+        : "Add an image to at least one package before publishing. The first package image becomes the service image.");
+      document.getElementById("product-variants")?.scrollIntoView({ block: "center" });
+      return;
+    }
+    if (!servicePackagesMode && status === "Active" && existing?.status !== "Active" && !form.imageUrl && pendingImages.length === 0) {
       setPublishError(t("Add at least one image before publishing."));
       document.getElementById("product-media")?.scrollIntoView({ block: "center" });
       return;
@@ -1334,7 +1352,11 @@ export default function ProductFormPage({ id }: { id?: string }) {
     const createWithImages = !id && pendingImages.length > 0;
     const createWithVariantOptions =
       !id && !servicePackagesMode && Boolean(variantColorValue.trim() || variantStorageValue.trim());
-    const createWithPackages = !id && servicePackagesMode;
+    // A service is saved as a draft first, then published once its packages and
+    // their images are saved, because the store only publishes a product that
+    // has an image, and a service's image is its first package image.
+    const createWithPackages =
+      servicePackagesMode && (!id || (status === "Active" && existing?.status !== "Active"));
     const createAsDraft = createWithImages || createWithVariantOptions || createWithPackages;
     const syncPackages = servicePackagesMode && !automatic && packagesNeedSync;
     let createdDraftId: string | null = partialDraftIdRef.current;
@@ -1347,14 +1369,18 @@ export default function ProductFormPage({ id }: { id?: string }) {
         description: form.description,
         brandId: sectionValues.brandId,
         categoryId: form.categoryId || null,
-        status: createAsDraft ? ("Draft" as const) : status,
+        // A saved product being published keeps its own status (Draft or
+        // Archived) until everything is saved; a new one starts as a draft.
+        status: createAsDraft ? (existing && existing.status !== "Active" ? existing.status : ("Draft" as const)) : status,
         price: nextPrice,
         compareAt: nextCompareAt,
         sku: form.sku,
         barcode: form.barcode,
         stock: nextStock,
         expectedStock: (id || partialDraftIdRef.current) && !variantLocked && !serialTracking && nextStock !== stockBaseline ? stockBaseline : null,
-        imageUrl: form.imageUrl,
+        imageUrl: servicePackagesMode
+          ? servicePackageCoverImage(servicePackages) || form.imageUrl
+          : form.imageUrl,
         seoTitle: form.seoTitle,
         seoDescription: form.seoDescription,
         specifications: cleanSpecifications,
@@ -1430,8 +1456,20 @@ export default function ProductFormPage({ id }: { id?: string }) {
           isActive: defaultVariant.isActive,
         });
       }
+      let packageCoverImage = servicePackagesMode ? servicePackageCoverImage(servicePackages) : "";
       if (syncPackages) {
         const synced = await syncServicePackages(savedProduct.id);
+        packageCoverImage = servicePackageCoverImage(synced.drafts);
+        // A saved service whose first package picture changed: the product
+        // image follows it now, since no publishing save comes after.
+        if (!createAsDraft && packageCoverImage && packageCoverImage !== productInput.imageUrl) {
+          await saveDashboardProduct({
+            ...productInput,
+            id: savedProduct.id,
+            imageUrl: packageCoverImage,
+            expectedStock: null,
+          });
+        }
         for (const image of Object.values(packageImages)) URL.revokeObjectURL(image.preview);
         setPackageImages({});
         setServicePackages(synced.drafts);
@@ -1440,12 +1478,20 @@ export default function ProductFormPage({ id }: { id?: string }) {
         setVariantCount(synced.variantCount);
       }
       // Publish only after images, variant options and packages are fully saved.
+      if (createAsDraft && status === "Active" && servicePackagesMode && !packageCoverImage && !form.imageUrl) {
+        // No package picture was saved, so the store would refuse to publish.
+        throw new Error(ar
+          ? "أضف صورة لباقة واحدة على الأقل قبل النشر. الخدمة انحفظت مسودة."
+          : "Add an image to at least one package before publishing. The service was saved as a draft.");
+      }
       if (createAsDraft && status === "Active") {
         await saveDashboardProduct({
           ...productInput,
           id: savedProduct.id,
           status: "Active",
-          imageUrl: firstImageUrl || form.imageUrl,
+          imageUrl: servicePackagesMode
+            ? packageCoverImage || form.imageUrl
+            : firstImageUrl || form.imageUrl,
           expectedStock: null,
         });
       }
@@ -1510,7 +1556,9 @@ export default function ProductFormPage({ id }: { id?: string }) {
                 barcode: savedProduct.variantManagedSeparately
                   ? current.barcode
                   : form.barcode.trim(),
-                image: form.imageUrl.trim(),
+                image: servicePackagesMode
+                  ? (packageCoverImage || form.imageUrl).trim()
+                  : form.imageUrl.trim(),
                 seoTitle: form.seoTitle.trim(),
                 seoDescription: form.seoDescription.trim(),
                 specifications: cleanSpecifications,

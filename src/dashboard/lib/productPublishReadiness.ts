@@ -30,6 +30,12 @@ export type ProductReviewInput = {
   isNew: boolean;
   hasPublishImage: boolean;
   hasAnyImage: boolean;
+  /**
+   * Where the publish image comes from. Services (Alfa, Touch) have no photo
+   * panel: their first package image becomes the product image, so the
+   * missing-image blocker points at the packages instead.
+   */
+  publishImageSource?: "product" | "package";
   description: string;
   brandId: string;
   /** False for types without a brand (Alfa, Touch recharge): no brand tip. */
@@ -93,7 +99,12 @@ export function buildProductPublishReadiness(input: ProductReviewInput): Product
     });
   }
   if (input.isNew && !input.hasPublishImage) {
-    blockers.push({
+    blockers.push(input.publishImageSource === "package" ? {
+      id: "missing-image", kind: "blocker", sectionId: "product-variants",
+      titleEn: "Package image", titleAr: "صورة الباقة",
+      detailEn: "Add an image to at least one package. The first package image becomes the service image.",
+      detailAr: "أضف صورة لباقة واحدة على الأقل. أول صورة باقة بتصير صورة الخدمة.",
+    } : {
       id: "missing-image", kind: "blocker", sectionId: "product-media",
       titleEn: "Product photo", titleAr: "صورة المنتج",
       detailEn: "New products need at least one queued image before publishing.",
@@ -143,11 +154,18 @@ export function buildProductPublishReadiness(input: ProductReviewInput): Product
     "Enter the exact barcode if the manufacturer supplies one; do not invent it.",
     "أدخل الباركود الحقيقي إذا كان متوفراً، ولا تستخدم رقماً افتراضياً.",
   );
-  if (!input.hasAnyImage && !input.isNew) addTip(
-    "image", "product-media", "Product image", "صورة المنتج",
-    "An image is strongly recommended for an existing product.",
-    "يُنصح بإضافة صورة للمنتج المحفوظ.",
-  );
+  if (!input.hasAnyImage && !input.isNew) {
+    if (input.publishImageSource === "package") addTip(
+      "image", "product-variants", "Package image", "صورة الباقة",
+      "Add an image to a package. The first package image is the service image.",
+      "أضف صورة لباقة. أول صورة باقة هي صورة الخدمة.",
+    );
+    else addTip(
+      "image", "product-media", "Product image", "صورة المنتج",
+      "An image is strongly recommended for an existing product.",
+      "يُنصح بإضافة صورة للمنتج المحفوظ.",
+    );
+  }
   if (input.specificationFields > 0 && input.filledSpecifications === 0) addTip(
     "specifications", "product-specifications", "Technical specifications", "المواصفات التقنية",
     "Add verified facts from the product's exact model.",

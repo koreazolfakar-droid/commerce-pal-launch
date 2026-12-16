@@ -190,7 +190,11 @@ test("product kind migration backfills old products without changing them, then 
 test("rollback removes the kind columns and functions", async () => {
   const db = await editorDatabase();
   try {
-    await db.exec("create schema supabase_migrations; create table supabase_migrations.schema_migrations(version text)");
+    await db.exec("create schema supabase_migrations; create table supabase_migrations.schema_migrations(version text, name text)");
+    // The live database recorded this migration under another version number,
+    // so the rollback has to find it by name, and leave other records alone.
+    await db.exec(`insert into supabase_migrations.schema_migrations values
+      ('20261216071218', 'product_kind_attributes'), ('20261215000000', 'earlier_migration')`);
     await db.exec(await sql("20261216090000_product_kind_attributes"));
     await db.exec(
       await readFile(new URL("../docs/products/product-kind-attributes-rollback.sql", import.meta.url), "utf8"),
@@ -200,6 +204,10 @@ test("rollback removes the kind columns and functions", async () => {
     )).rows;
     assert.deepEqual(columns, []);
     assert.equal((await one(db, "select to_regprocedure('save_store_typed_product(jsonb,jsonb,jsonb,numeric,text,boolean,text,jsonb)') as f")).f, null);
+    assert.deepEqual(
+      (await db.query("select version, name from supabase_migrations.schema_migrations order by version")).rows,
+      [{ version: "20261215000000", name: "earlier_migration" }],
+    );
   } finally {
     await db.close();
   }

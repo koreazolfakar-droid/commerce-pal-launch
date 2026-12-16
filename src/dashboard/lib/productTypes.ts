@@ -331,7 +331,8 @@ export const PRODUCT_TYPES: readonly ProductTypeProfile[] = [
     variantOption: null,
     serialTracking: false,
     kind: "service",
-    aliases: carrierRechargeAliases(["alfa", "ألفا", "الفا"]),
+    // The bare operator name too, so a category called just "Alfa" or "تاتش" works.
+    aliases: ["alfa", "ألفا", "الفا", ...carrierRechargeAliases(["alfa", "ألفا", "الفا"])],
     hiddenSections: OPERATOR_SERVICE_SECTIONS,
     examples: {
       title: ["تعبئة ألفا", "Alfa recharge"],
@@ -346,7 +347,9 @@ export const PRODUCT_TYPES: readonly ProductTypeProfile[] = [
     variantOption: null,
     serialTracking: false,
     kind: "service",
-    aliases: carrierRechargeAliases(["touch", "تاتش", "تتش"]),
+    // The bare Arabic name too, so a category called just "تاتش" works. The bare
+    // English "Touch" stays unmatched: it can be a touch-screen accessory.
+    aliases: ["تاتش", "تتش", ...carrierRechargeAliases(["touch", "تاتش", "تتش"])],
     hiddenSections: OPERATOR_SERVICE_SECTIONS,
     examples: {
       title: ["تعبئة تاتش", "Touch recharge"],

@@ -38,6 +38,24 @@ test("new product readiness faithfully blocks missing images without blocking dr
   assert.ok(!missingImage.recommendations.some((issue) => issue.id === "image"));
 });
 
+test("a service without a package image is sent to the packages, not to a hidden photo panel", () => {
+  const service = buildProductPublishReadiness(draft({
+    hasPublishImage: false, hasAnyImage: false, publishImageSource: "package",
+  }));
+  assert.equal(service.canPublish, false);
+  const blocker = service.blockers.find((issue) => issue.id === "missing-image");
+  assert.equal(blocker.sectionId, "product-variants");
+  assert.match(blocker.detailAr, /باقة/);
+  assert.equal(buildProductPublishReadiness(draft({ publishImageSource: "package" })).canPublish, true);
+  // A published service without a package picture gets a tip that opens the packages.
+  const saved = buildProductPublishReadiness(draft({
+    isNew: false, hasPublishImage: false, hasAnyImage: false, publishImageSource: "package",
+  }));
+  const tip = saved.recommendations.find((issue) => issue.id === "image");
+  assert.equal(tip.sectionId, "product-variants");
+  assert.equal(tip.titleAr, "صورة الباقة");
+});
+
 test("existing product image is only recommended because existing save never required it", () => {
   const review = buildProductPublishReadiness(draft({
     isNew: false, hasPublishImage: false, hasAnyImage: false,
