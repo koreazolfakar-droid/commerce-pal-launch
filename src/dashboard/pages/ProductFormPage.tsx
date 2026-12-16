@@ -2118,6 +2118,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
                 errors={showAttributeErrors ? attributeCheck.errors : []}
                 multiVariant={variantLocked}
                 ar={ar}
+                colorImageSources={[...pendingImages.map((image) => image.preview), form.imageUrl]}
               />
             </div>
           </Panel>

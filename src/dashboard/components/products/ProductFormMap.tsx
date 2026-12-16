@@ -16,7 +16,7 @@ const FORM_GROUPS = [
     ar: "ابدأ من هنا",
     hintEn: "Product details, price and stock",
     hintAr: "المعلومات والسعر والمخزون",
-    ids: ["product-information", "product-pricing", "product-inventory"],
+    ids: ["product-kind", "product-information", "product-pricing", "product-inventory"],
   },
   {
     id: "presentation",

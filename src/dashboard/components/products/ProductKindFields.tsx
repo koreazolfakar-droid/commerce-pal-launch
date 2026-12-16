@@ -1,3 +1,4 @@
+import ProductColorPicker from "@/dashboard/components/products/ProductColorPicker";
 import {
   PRODUCT_KINDS,
   productKindById,
@@ -20,6 +21,7 @@ export function ProductKindFields({
   errors,
   multiVariant,
   ar,
+  colorImageSources = [],
 }: {
   kindId: string;
   values: ProductAttributes;
@@ -28,6 +30,8 @@ export function ProductKindFields({
   errors: readonly ProductAttributeError[];
   multiVariant: boolean;
   ar: boolean;
+  /** Product images the colour picker can sample colours from. */
+  colorImageSources?: string[];
 }) {
   const kind = productKindById(kindId);
   const fields = visibleProductKindFields(kind.id, { multiVariant });
@@ -48,6 +52,7 @@ export function ProductKindFields({
         </label>
         <select
           id="product-kind"
+          aria-label={ar ? "النوع" : "Kind"}
           data-product-field="productKind"
           value={kind.id}
           onChange={(event) => onKindChange(event.target.value)}
@@ -74,6 +79,7 @@ export function ProductKindFields({
               onChange={(value) => onValueChange(field.key, value)}
               error={errorFor(field.key)}
               ar={ar}
+              colorImageSources={colorImageSources}
             />
           ))}
         </div>
@@ -99,12 +105,14 @@ function KindField({
   onChange,
   error,
   ar,
+  colorImageSources,
 }: {
   field: ProductKindField;
   value: string;
   onChange: (value: string) => void;
   error?: ProductAttributeError;
   ar: boolean;
+  colorImageSources: string[];
 }) {
   const id = `product-attribute-${field.key}`;
   const label = ar ? field.labelAr : field.label;
@@ -114,7 +122,7 @@ function KindField({
   return (
     <div className="block" data-attribute-field={field.key}>
       <label
-        htmlFor={id}
+        htmlFor={field.variantOption === "color" ? undefined : id}
         className="mb-1.5 flex items-center gap-2 text-sm font-semibold text-foreground"
       >
         {label}
@@ -128,9 +136,15 @@ function KindField({
           </span>
         )}
       </label>
-      {field.input === "select" ? (
+      {field.variantOption === "color" && field.input === "text" ? (
+        // The same swatch picker as the variant editor, so colours stay consistent.
+        <div data-product-field={`attribute:${field.key}`} tabIndex={-1} id={id}>
+          <ProductColorPicker value={value} onChange={onChange} imageSources={colorImageSources} />
+        </div>
+      ) : field.input === "select" ? (
         <select
           id={id}
+          aria-label={label}
           data-product-field={`attribute:${field.key}`}
           value={value}
           aria-invalid={Boolean(error)}
@@ -148,6 +162,7 @@ function KindField({
       ) : (
         <input
           id={id}
+          aria-label={label}
           data-product-field={`attribute:${field.key}`}
           value={value}
           maxLength={field.maxLength ?? 120}

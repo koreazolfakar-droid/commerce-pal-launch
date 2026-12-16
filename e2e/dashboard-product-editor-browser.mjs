@@ -42,11 +42,11 @@ await context.route("**/rest/v1/**", async route => {
   if(name==="check_store_product_csv_conflicts")return json([]);
   if(name==="import_store_product_drafts") { assert.equal(request.postDataJSON().p_rows[0].slug, "fixture-charger"); return json(1); }
   if(name==="store_product_expected_costs")return json(product?.expectedCost == null ? null : {expected_cost:product.expectedCost});
-  if(name==="save_store_advanced_product"){
+  if(name==="save_store_advanced_product"||name==="save_store_typed_product"){
     const body=request.postDataJSON();requests.push(body);
     if(failSave)return route.fulfill({status:503,json:{message:"Save unavailable. Retry."}});
     const p=body.p_editor,d=body.p_details;
-    product={id:productId,handle:body.p_slug || "qa-phone",catalog_details:body.p_catalog_details,serial_tracking:body.p_serial_tracking,expectedCost:body.p_expected_cost,title:p.p_title,description:p.p_description,title_ar:d.titleAr,description_ar:d.descriptionAr,product_type:d.productType,tags:d.tags,brand_id:p.p_brand_id,category_id:p.p_category_id,status:p.p_status,base_price:p.p_price,compare_at_price:p.p_compare_at_price,stock_quantity:p.p_stock,sku:p.p_sku,barcode:p.p_barcode,seo_title:p.p_seo_title,seo_description:p.p_seo_description,specifications:{values:p.p_specifications,keySpecs:[]},average_cost:65,collections:p.p_collection_ids};
+    product={id:productId,handle:body.p_slug || "qa-phone",catalog_details:body.p_catalog_details,serial_tracking:body.p_serial_tracking,expectedCost:body.p_expected_cost,title:p.p_title,description:p.p_description,title_ar:d.titleAr,description_ar:d.descriptionAr,product_type:d.productType,tags:d.tags,brand_id:p.p_brand_id,category_id:p.p_category_id,status:p.p_status,base_price:p.p_price,compare_at_price:p.p_compare_at_price,stock_quantity:p.p_stock,sku:p.p_sku,barcode:p.p_barcode,seo_title:p.p_seo_title,seo_description:p.p_seo_description,specifications:{values:p.p_specifications,keySpecs:[]},average_cost:65,collections:p.p_collection_ids,product_kind:body.p_kind,attributes:body.p_attributes};
     variant={...variant,price:p.p_price,compare_at_price:p.p_compare_at_price,sku:p.p_sku,barcode:p.p_barcode,stock_quantity:p.p_stock};
     return json({id:productId,handle:product.handle,stock:variant.stock_quantity,variant_managed_separately:false});
   }
@@ -56,7 +56,7 @@ await context.route("**/rest/v1/**", async route => {
   return route.fallback();
 });
 const GROUP_FOR_SECTION = {
-  General: "essentials", Pricing: "essentials", Inventory: "essentials",
+  Kind: "essentials", General: "essentials", Pricing: "essentials", Inventory: "essentials",
   Media: "presentation", Condition: "presentation", Variants: "presentation", Warranty: "presentation", Specifications: "presentation",
   Collections: "discovery", "Product organization": "discovery", SEO: "discovery",
   Publishing: "review", Shipping: "review", Advanced: "review",
@@ -93,14 +93,14 @@ try{
     });
     assert.ok(metrics.documentWidth<=width+1,`page overflow at ${width}px`);
     assert.ok(metrics.priceWidth>=159,`price field too narrow: ${metrics.priceWidth}px at ${width}px`);
-    for(const label of ["General","Media","Condition","Collections","Variants","Warranty","Specifications","SEO","Publishing","Pricing","Inventory","Shipping","Advanced","Product organization"]){
+    for(const label of ["Kind","General","Media","Condition","Collections","Variants","Warranty","Specifications","SEO","Publishing","Pricing","Inventory","Shipping","Advanced","Product organization"]){
       await jumpToProductSection(page, label);
     }
     if([320,390,768,980,1280,1440,1920].includes(width)){
       await page.evaluate(()=>scrollTo(0,0));
       await page.screenshot({path:`${evidence}/editor-${width}.png`,fullPage:true});
     }
-    results.push({case:"responsive editor and 14 section destinations",width,pass:true,...metrics});
+    results.push({case:"responsive editor and 15 section destinations",width,pass:true,...metrics});
     console.log(JSON.stringify(results.at(-1)));
   }
   await page.setViewportSize({width:1440,height:1000});
@@ -138,7 +138,9 @@ try{
   await page.getByLabel("Arabic title",{exact:true}).fill("هاتف للاختبار");
   await page.getByLabel("Arabic description",{exact:true}).fill("وصف عربي للاختبار");
   await page.getByRole("button",{name:"Color: Graphite",exact:true}).click();
-  await page.getByLabel("Storage / capacity",{exact:true}).fill("128GB");
+  // "Phones" starts the Phone kind: colour and storage live in its fields now.
+  assert.equal(await page.getByLabel("Kind",{exact:true}).inputValue(),"phone");
+  await page.getByLabel("Storage",{exact:true}).fill("128GB");
   await jumpToProductSection(page, "SEO");
   await page.getByLabel("SEO title",{exact:true}).fill("QA Phone | Space Call");
   await page.getByLabel("SEO description",{exact:true}).fill("QA Phone details and availability.");
@@ -160,6 +162,8 @@ try{
   assert.equal(product.expectedCost, 110);
   assert.equal(product.title_ar,"هاتف للاختبار");
   assert.deepEqual(variant.options,{color:"Graphite",storage:"128GB"});
+  assert.equal(requests.at(-1).p_kind,"phone");
+  assert.deepEqual(requests.at(-1).p_attributes,{storage:"128GB",color:"Graphite"});
   await page.reload();
   await page.getByLabel("Title",{exact:true}).waitFor();
   assert.equal(await page.getByLabel("Product type",{exact:true}).inputValue(),"Smartphone");
