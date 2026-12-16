@@ -2,8 +2,11 @@
  * Product kinds: the single place that says which extra fields each kind of
  * product has and which of them are required.
  *
- * - The add-product form draws its "kind fields" section from this list and
- *   redraws it as soon as the kind changes.
+ * - The add-product form draws its "kind fields" section from this list. The
+ *   kind follows the product type picked at the top of the page
+ *   (productKindForForm), and the section only shows when that kind has fields.
+ *   Which other sections each type shows is in src/dashboard/lib/productTypes.ts
+ *   (hiddenSections).
  * - The form checks the fields with validateProductAttributes() below.
  * - The database checks the same rules: the migration holds a copy of
  *   productKindServerDefinitions(). After editing this list, run
@@ -14,8 +17,8 @@
  * kind in store_products.product_kind. Fields that belong to another kind, or
  * that the form hides, are never sent and the database rejects them.
  *
- * Name, price, cost, stock, supplier, brand and kind stay common fields of
- * every product and are not listed here.
+ * Name, price, cost, stock, supplier and the product type stay common fields
+ * of every product and are not listed here.
  */
 
 export type ProductKindOption = { value: string; label: string; labelAr: string };
@@ -65,7 +68,11 @@ export const PRODUCT_KINDS: readonly ProductKind[] = [
     labelAr: "بطاقة نت",
     hint: "Recharge cards and internet bundles.",
     hintAr: "كروت التعبئة وباقات الإنترنت.",
-    productTypes: ["alfa-recharge", "touch-recharge", "internet-bundles"],
+    // No product type starts with this kind. Alfa, Touch and internet bundles
+    // are digital services: each package already holds its own value, price
+    // and validity, and the operator is the type itself, so asking for a
+    // provider and a value again would duplicate the packages. The kind stays
+    // here because the database accepts it (store_product_kind_definitions).
     serialTracking: false,
     fields: [
       {
@@ -187,6 +194,19 @@ export function productKindById(id: string | null | undefined): ProductKind {
 
 export function isProductKind(id: string | null | undefined): boolean {
   return PRODUCT_KINDS.some((kind) => kind.id === id);
+}
+
+/**
+ * The kind whose fields the add-product page shows. The product type picked
+ * at the top of the page decides it, so there is one choice, not two. A
+ * product whose category matches no type keeps the kind it was saved with.
+ */
+export function productKindForForm(
+  typeId: string | null | undefined,
+  savedKindId: string | null | undefined,
+): string {
+  if (typeId) return productKindForProductType(typeId);
+  return isProductKind(savedKindId) ? (savedKindId as string) : DEFAULT_PRODUCT_KIND;
 }
 
 /** The kind a product type starts with (phone type -> phone kind). */

@@ -1,6 +1,5 @@
 import ProductColorPicker from "@/dashboard/components/products/ProductColorPicker";
 import {
-  PRODUCT_KINDS,
   productKindById,
   visibleProductKindFields,
   type ProductAttributeError,
@@ -9,14 +8,14 @@ import {
 } from "@/lib/productKinds";
 
 /**
- * The "kind" choice and the fields of that kind, drawn from
- * src/lib/productKinds.ts. Nothing here names a kind or a field: adding one to
- * the config adds it to the form.
+ * The fields of a product's kind, drawn from src/lib/productKinds.ts. The kind
+ * itself follows the product type picked at the top of the page, so there is
+ * no second "kind" choice here. Nothing here names a kind or a field: adding
+ * one to the config adds it to the form.
  */
 export function ProductKindFields({
   kindId,
   values,
-  onKindChange,
   onValueChange,
   errors,
   multiVariant,
@@ -25,7 +24,6 @@ export function ProductKindFields({
 }: {
   kindId: string;
   values: ProductAttributes;
-  onKindChange: (kindId: string) => void;
   onValueChange: (key: string, value: string) => void;
   errors: readonly ProductAttributeError[];
   multiVariant: boolean;
@@ -40,35 +38,6 @@ export function ProductKindFields({
 
   return (
     <div className="grid gap-4" data-testid="product-kind-fields" data-kind={kind.id}>
-      <div className="dashboard-select-field block">
-        <label
-          htmlFor="product-kind-select"
-          className="mb-1.5 flex items-center gap-2 text-sm font-semibold text-foreground"
-        >
-          {ar ? "النوع" : "Kind"}
-          <span className="text-[11px] font-medium text-rose-700 dark:text-rose-300">
-            {ar ? "مطلوب" : "Required"}
-          </span>
-        </label>
-        <select
-          id="product-kind-select"
-          aria-label={ar ? "النوع" : "Kind"}
-          data-product-field="productKind"
-          value={kind.id}
-          onChange={(event) => onKindChange(event.target.value)}
-          className="h-11 w-full rounded-lg border border-border bg-card px-3 text-base text-foreground outline-none focus:border-primary"
-        >
-          {PRODUCT_KINDS.map((option) => (
-            <option key={option.id} value={option.id}>
-              {ar ? option.labelAr : option.label}
-            </option>
-          ))}
-        </select>
-        <span className="dashboard-field-hint mt-1 block text-xs leading-5 text-muted-foreground">
-          {ar ? kind.hintAr : kind.hint}
-        </span>
-      </div>
-
       {fields.length ? (
         <div className="grid gap-4 sm:grid-cols-2">
           {fields.map((field) => (

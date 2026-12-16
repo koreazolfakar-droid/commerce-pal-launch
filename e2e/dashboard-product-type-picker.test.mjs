@@ -271,3 +271,40 @@ test("specification examples fit the product type instead of always describing a
   }
   assert.ok(phone.sections.length);
 });
+
+test("each type shows only its own sections of the add-product page", () => {
+  const hidden = (id) => [...(types.productTypeById(id).hiddenSections ?? [])].sort();
+  const serviceOnly = ["condition", "shipping", "specifications", "warranty"];
+  // Alfa and Touch: the operator is the type, so no brand either.
+  assert.deepEqual(hidden("alfa-recharge"), ["brand", ...serviceOnly]);
+  assert.deepEqual(hidden("touch-recharge"), ["brand", ...serviceOnly]);
+  // Bundles, streaming and gift cards can name a brand (Alfa, Netflix, Apple).
+  for (const id of ["internet-bundles", "streaming-subscriptions", "gift-cards"])
+    assert.deepEqual(hidden(id), serviceOnly);
+  // Every physical type keeps every section.
+  for (const type of types.PRODUCT_TYPES.filter((entry) => !types.isServiceType(entry)))
+    assert.deepEqual(hidden(type.id), [], type.id);
+  // Products without a type keep everything.
+  assert.equal(types.productFormSectionVisible(null, "condition"), true);
+  assert.equal(types.productFormSectionVisible(types.productTypeById("alfa-recharge"), "condition"), false);
+});
+
+test("each type has its own name and description examples", () => {
+  for (const type of types.PRODUCT_TYPES) {
+    assert.ok(type.examples, type.id);
+    for (const pair of [type.examples.title, type.examples.description])
+      assert.ok(pair[0].trim() && pair[1].trim(), type.id);
+  }
+  const alfa = types.productTypeById("alfa-recharge");
+  assert.equal(types.productTypeExample(alfa, "title", "en"), "Alfa recharge");
+  assert.equal(types.productTypeExample(alfa, "titleAr", "en"), "تعبئة ألفا");
+  assert.doesNotMatch(types.productTypeExample(alfa, "description", "en"), /Samsung|AMOLED|Smartphone/);
+  // Other fields and untyped products keep the general examples.
+  assert.equal(types.productTypeExample(alfa, "sku", "en"), null);
+  assert.equal(types.productTypeExample(null, "title", "en"), null);
+});
+
+test("used-phone and wireless-earbuds categories match their types", () => {
+  assert.equal(types.productTypeForCategory({ slug: "used-phone", name: "Used Phone" })?.id, "smartphones");
+  assert.equal(types.productTypeForCategory({ slug: "wireless-earbuds", name: "Wireless Earbuds" })?.id, "headphones");
+});

@@ -14,6 +14,13 @@ assert.equal(diagnostics?.length ?? 0, 0);
 // Only type imports may remain in the shared module, so both bundles can use it.
 assert.doesNotMatch(outputText, /^import /m);
 const packages = await import(`data:text/javascript;base64,${Buffer.from(outputText).toString("base64")}`);
+const { valuesForHiddenSections } = await import(
+  `data:text/javascript;base64,${Buffer.from(
+    ts.transpileModule(await read("../src/dashboard/lib/productFormSections.ts"), {
+      compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+    }).outputText,
+  ).toString("base64")}`
+);
 
 const draft = (overrides = {}) => ({
   key: overrides.key ?? `k-${Math.random()}`,
@@ -326,8 +333,9 @@ async function serviceSave({ id = null, drafts, existingVariants, status = "Acti
     newVariantStorage: "",
     variantColorValue: "",
     variantStorageValue: "",
-    kind: { id: "internet-card" },
-    attributes: { provider: "touch", package: "$10" },
+    // A service follows the general kind: each package holds its own value.
+    kind: { id: "general" },
+    attributes: {},
     kindFieldVisibility: { multiVariant: false },
     attributeCheck: { valid: true, errors: [] },
     setShowAttributeErrors: () => {},
@@ -342,6 +350,10 @@ async function serviceSave({ id = null, drafts, existingVariants, status = "Acti
     specificationTemplate: { sections: [] },
     specifications: {},
     catalogDetails: {},
+    // Touch recharge hides brand, condition, warranty, specifications and shipping.
+    showSection: (section) => !["brand", "condition", "warranty", "specifications", "shipping"].includes(section),
+    valuesForHiddenSections,
+    EMPTY_CATALOG_DETAILS: {},
     expectedCost: "",
     productSlug: "",
     canonicalUrl: "",

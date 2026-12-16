@@ -62,7 +62,7 @@ await context.route("**/rest/v1/**", async route => {
   return route.fallback();
 });
 const GROUP_FOR_SECTION = {
-  Kind: "essentials", General: "essentials", Pricing: "essentials", Inventory: "essentials",
+  "Phone details": "essentials", General: "essentials", Pricing: "essentials", Inventory: "essentials",
   Media: "presentation", Condition: "presentation", Variants: "presentation", Warranty: "presentation", Specifications: "presentation",
   Collections: "discovery", "Product organization": "discovery", SEO: "discovery",
   Publishing: "review", Shipping: "review", Advanced: "review",
@@ -99,14 +99,15 @@ try{
     });
     assert.ok(metrics.documentWidth<=width+1,`page overflow at ${width}px`);
     assert.ok(metrics.priceWidth>=159,`price field too narrow: ${metrics.priceWidth}px at ${width}px`);
-    for(const label of ["Kind","General","Media","Condition","Collections","Variants","Warranty","Specifications","SEO","Publishing","Pricing","Inventory","Shipping","Advanced","Product organization"]){
+    // A new product has no category yet, so it is General and has no kind panel.
+    for(const label of ["General","Media","Condition","Collections","Variants","Warranty","Specifications","SEO","Publishing","Pricing","Inventory","Shipping","Advanced","Product organization"]){
       await jumpToProductSection(page, label);
     }
     if([320,390,768,980,1280,1440,1920].includes(width)){
       await page.evaluate(()=>scrollTo(0,0));
       await page.screenshot({path:`${evidence}/editor-${width}.png`,fullPage:true});
     }
-    results.push({case:"responsive editor and 15 section destinations",width,pass:true,...metrics});
+    results.push({case:"responsive editor and 14 section destinations",width,pass:true,...metrics});
     console.log(JSON.stringify(results.at(-1)));
   }
   // Before the kind migration is applied the editor keeps its previous fields,
@@ -156,8 +157,11 @@ try{
   await page.getByLabel("Arabic title",{exact:true}).fill("هاتف للاختبار");
   await page.getByLabel("Arabic description",{exact:true}).fill("وصف عربي للاختبار");
   await page.getByRole("button",{name:"Color: Graphite",exact:true}).click();
-  // "Phones" starts the Phone kind: colour and storage live in its fields now.
-  assert.equal(await page.getByLabel("Kind",{exact:true}).inputValue(),"phone");
+  // The "Phones" category is the Phone product type, so the Phone kind follows it:
+  // there is no separate Kind select, and colour and storage live in "Phone details".
+  assert.equal(await page.getByLabel("Kind",{exact:true}).count(),0,"the kind follows the product type");
+  await jumpToProductSection(page, "Phone details");
+  await page.locator("#product-kind").getByText("Phone details",{exact:true}).first().waitFor();
   await page.getByLabel("Storage",{exact:true}).fill("128GB");
   await jumpToProductSection(page, "SEO");
   await page.getByLabel("SEO title",{exact:true}).fill("QA Phone | Space Call");

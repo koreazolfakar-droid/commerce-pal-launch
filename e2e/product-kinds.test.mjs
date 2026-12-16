@@ -27,10 +27,20 @@ test("each kind lists its own fields and required flags from one config", () => 
 test("product types start with the matching kind", () => {
   assert.equal(kinds.productKindForProductType("smartphones"), "phone");
   assert.equal(kinds.productKindForProductType("headphones"), "headphones");
-  assert.equal(kinds.productKindForProductType("alfa-recharge"), "internet-card");
-  assert.equal(kinds.productKindForProductType("internet-bundles"), "internet-card");
+  // Digital services: their packages hold each value, so no provider/value fields.
+  for (const service of ["alfa-recharge", "touch-recharge", "internet-bundles", "streaming-subscriptions", "gift-cards"])
+    assert.equal(kinds.productKindForProductType(service), "general");
   assert.equal(kinds.productKindForProductType("chargers"), "general");
   assert.equal(kinds.productKindForProductType(null), "general");
+});
+
+test("the page asks for the type once: the kind follows it, or the saved kind without a type", () => {
+  assert.equal(kinds.productKindForForm("smartphones", "general"), "phone");
+  assert.equal(kinds.productKindForForm("alfa-recharge", "internet-card"), "general");
+  // A category that matches no type (e.g. an old custom one) keeps the saved kind.
+  assert.equal(kinds.productKindForForm(null, "headphones"), "headphones");
+  assert.equal(kinds.productKindForForm(undefined, "not-a-kind"), "general");
+  assert.equal(kinds.productKindForForm(null, null), "general");
 });
 
 test("only the chosen kind's visible fields are checked and sent", () => {
