@@ -100,7 +100,9 @@ select $json${
 }$json$::jsonb
 $kinds$;
 revoke all on function private.store_product_kind_definitions() from public, anon;
-grant execute on function private.store_product_kind_definitions() to authenticated;
+-- The check trigger calls this as whoever writes the row, so server jobs
+-- (service_role) need it too, or their product inserts would be refused.
+grant execute on function private.store_product_kind_definitions() to authenticated, service_role;
 -- product-kind-definitions:end
 
 -- Backfill, before the check trigger exists. Only products still at the

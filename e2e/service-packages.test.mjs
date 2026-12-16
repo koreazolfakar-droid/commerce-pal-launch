@@ -337,6 +337,8 @@ async function serviceSave({ id = null, drafts, existingVariants, status = "Acti
     saveProductPreferredSupplier: async () => {},
     setSupplierChoice: () => {},
     productKindFieldNames: () => ({}),
+    kindFeature: true,
+    setKindsAvailable: () => {},
     specificationTemplate: { sections: [] },
     specifications: {},
     catalogDetails: {},

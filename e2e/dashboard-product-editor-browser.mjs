@@ -18,12 +18,18 @@ const requests = [];
 let product = null;
 let failSave = false;
 let failAlt = false;
+// Simulates the live database before migration 20261216090000 (no kind columns or typed save).
+let noKindColumns = false;
 let variant = { id: variantId, product_id: productId, title: "Default", sku: "", barcode: "", price: 100, compare_at_price: null, stock_quantity: 3, track_inventory: true, allow_backorder: false, options: {}, image_url: "", sort_order: 0, is_active: true, created_at: now, updated_at: now };
 const images = [{ id: "image-1", product_id: productId, url: "https://example.test/photo.svg", alt_text: "Front view", sort_order: 0, is_primary: true, created_at: now }];
 await context.route("https://example.test/**", route => route.fulfill({contentType:"image/svg+xml", body:'<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200"><rect width="200" height="200" fill="#dbe4ef"/></svg>'}));
 await context.route("**/rest/v1/**", async route => {
   const request=route.request(); const url=new URL(request.url());const name=url.pathname.split("/").at(-1);
   const json=(value)=>route.fulfill({json:value,headers:{"content-range":"0-0/1"}});
+  if(noKindColumns&&name==="store_products"&&(url.searchParams.get("select")||"").includes("product_kind"))
+    return route.fulfill({status:400,json:{code:"42703",message:"column store_products.product_kind does not exist"}});
+  if(noKindColumns&&name==="save_store_typed_product")
+    return route.fulfill({status:404,json:{code:"PGRST202",message:"Could not find the function public.save_store_typed_product"}});
   if(name==="user_roles")return json({user_id:userId,role:"admin",mfa_required:true,mfa_enrolled_at:now});
   if(Number(url.searchParams.get("offset")||0)>0)return json([]);
   if(name==="cms_brands")return json([{id:brandId,name:"Space",slug:"space",is_visible:true}]);
@@ -103,7 +109,19 @@ try{
     results.push({case:"responsive editor and 15 section destinations",width,pass:true,...metrics});
     console.log(JSON.stringify(results.at(-1)));
   }
+  // Before the kind migration is applied the editor keeps its previous fields,
+  // so nothing typed into kind fields can be lost on save.
+  noKindColumns=true;
   await page.setViewportSize({width:1440,height:1000});
+  await page.goto(`${origin}/dashboard/products/new`);
+  await page.getByLabel("Title",{exact:true}).waitFor();
+  await page.getByLabel("Product type",{exact:true}).fill("Smartphone");
+  await page.waitForTimeout(300);
+  assert.equal(await page.locator("#product-kind").count(),0,"no Kind panel before the kind migration");
+  assert.equal(await page.getByRole("navigation",{name:"Product sections",exact:true}).getByRole("button",{name:"Kind",exact:true}).count(),0);
+  assert.equal(await page.locator('[data-testid="variant-options-from-kind"]').count(),0,"quick colour and storage stay before the migration");
+  results.push({case:"editor keeps previous fields until the kind migration is applied",pass:true});
+  noKindColumns=false;
   await page.goto(`${origin}/dashboard/products/new`);
   await page.getByRole("button",{name:"Save as Draft",exact:true}).first().click();
   assert.equal(await page.getByLabel("Title",{exact:true}).getAttribute("aria-invalid"),"true");

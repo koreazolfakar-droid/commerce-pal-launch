@@ -42,7 +42,7 @@ export function ProductKindFields({
     <div className="grid gap-4" data-testid="product-kind-fields" data-kind={kind.id}>
       <div className="dashboard-select-field block">
         <label
-          htmlFor="product-kind"
+          htmlFor="product-kind-select"
           className="mb-1.5 flex items-center gap-2 text-sm font-semibold text-foreground"
         >
           {ar ? "النوع" : "Kind"}
@@ -51,7 +51,7 @@ export function ProductKindFields({
           </span>
         </label>
         <select
-          id="product-kind"
+          id="product-kind-select"
           aria-label={ar ? "النوع" : "Kind"}
           data-product-field="productKind"
           value={kind.id}

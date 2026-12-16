@@ -33,6 +33,7 @@ import {
   listDashboardBrands,
   listDashboardCategories,
   listDashboardCollections,
+  productKindsAvailable,
   saveDashboardProduct,
   uploadDashboardProductImage,
   type DashboardProduct,
@@ -249,6 +250,9 @@ export default function ProductFormPage({ id }: { id?: string }) {
   // it follows the product type chosen in "What are you adding?".
   const [productKind, setProductKind] = useState(DEFAULT_PRODUCT_KIND);
   const [kindChosen, setKindChosen] = useState(false);
+  // false while the database has no kind columns yet: the editor then keeps
+  // its previous fields so nothing typed into kind fields is lost on save.
+  const [kindsAvailable, setKindsAvailable] = useState<boolean | null>(null);
   const [attributes, setAttributes] = useState<ProductAttributes>({});
   const [showAttributeErrors, setShowAttributeErrors] = useState(false);
   const [supplierChoice, setSupplierChoice] = useState<ProductSupplierChoice | null>(null);
@@ -431,6 +435,18 @@ export default function ProductFormPage({ id }: { id?: string }) {
     };
   }, [id, loadRevision]);
 
+  useEffect(() => {
+    let cancelled = false;
+    productKindsAvailable()
+      .then((available) => {
+        if (!cancelled) setKindsAvailable(available);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   // Supplier is optional and lives in its own table, so a failure here never
   // blocks the product form.
   useEffect(() => {
@@ -541,7 +557,8 @@ export default function ProductFormPage({ id }: { id?: string }) {
   useEffect(() => {
     if (!kindChosen) setProductKind(productKindForProductType(selectedProductType?.id));
   }, [kindChosen, selectedProductType?.id]);
-  const kind = productKindById(productKind);
+  const kindFeature = kindsAvailable !== false;
+  const kind = productKindById(kindFeature ? productKind : DEFAULT_PRODUCT_KIND);
   const kindVariantOptions = new Set(kind.fields.flatMap((field) => field.variantOption ?? []));
   // A kind with its own fields replaces the quick colour/storage inputs: its
   // colour and storage fill the first variant of a new product instead.
@@ -1323,7 +1340,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
           slug: productSlug,
           serialTracking,
         },
-        kind: { id: kind.id, attributes: savedAttributes },
+        ...(kindFeature ? { kind: { id: kind.id, attributes: savedAttributes } } : {}),
         organization: {
           productType: form.productType?.trim() ?? "",
           tags: [
@@ -1406,6 +1423,15 @@ export default function ProductFormPage({ id }: { id?: string }) {
           imageUrl: firstImageUrl || form.imageUrl,
           expectedStock: null,
         });
+      }
+      if (savedProduct.kindSaved === false) {
+        // The database cannot keep kind fields yet: go back to the previous fields.
+        setKindsAvailable(false);
+        if (!automatic) {
+          toast.error(ar
+            ? "انحفظ المنتج، بس حقول النوع ما انحفظت لأن تحديث قاعدة البيانات لسا ما انطبّق."
+            : "The product was saved, but its kind fields were not, because the database update is not applied yet.");
+        }
       }
       // The supplier link is saved after the product. If it fails the product is
       // still saved, so we only warn instead of failing the whole save.
@@ -2047,7 +2073,9 @@ export default function ProductFormPage({ id }: { id?: string }) {
       <ProductFormMap
         dirty={dirty}
         sections={[
-          { id: "product-kind", label: ar ? "النوع" : "Kind", complete: attributeCheck.valid },
+          ...(kindFeature
+            ? [{ id: "product-kind", label: ar ? "النوع" : "Kind", complete: attributeCheck.valid }]
+            : []),
           { id: "product-information", label: "General", complete: Boolean(form.title.trim()) },
           { id: "product-condition", label: ar ? "الحالة" : "Condition", complete: Boolean(catalogDetails.condition) },
           { id: "product-warranty", label: ar ? "الكفالة" : "Warranty", complete: catalogDetails.warranty.type === "none" || Boolean(catalogDetails.warranty.duration) },
@@ -2102,6 +2130,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
         className="dashboard-editor-grid grid min-w-0 items-start gap-5 xl:grid-cols-[minmax(0,1.5fr)_minmax(300px,1fr)]"
       >
         <div className="dashboard-product-main space-y-4">
+          {kindFeature ? (
           <Panel
             id="product-kind"
             title={ar ? "النوع وحقوله" : "Kind & its fields"}
@@ -2122,6 +2151,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
               />
             </div>
           </Panel>
+          ) : null}
           <Panel
             id="product-information"
             title={ar ? "المعلومات العامة" : "General Information"}

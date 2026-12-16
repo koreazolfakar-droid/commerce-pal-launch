@@ -219,6 +219,30 @@ function isProductKindUnavailable(error: { message?: string; code?: string } | n
   return error.code === "42703" || /product_kind|attributes/i.test(error.message ?? "");
 }
 
+// null until checked; false while migration 20261216090000 is not applied.
+let productKindsAvailableCache: boolean | null = null;
+
+/**
+ * Whether the database has the kind columns. Until the migration is applied
+ * the editor keeps its previous fields, so nothing typed into kind fields is lost.
+ */
+export async function productKindsAvailable(): Promise<boolean> {
+  if (productKindsAvailableCache !== null) return productKindsAvailableCache;
+  const { error } = await looseSupabase
+    .from("store_products")
+    // A GET, not HEAD: a HEAD error has no body, so the missing column could not be told apart.
+    .select("product_kind,attributes")
+    .limit(0);
+  if (isProductKindUnavailable(error)) {
+    productKindsAvailableCache = false;
+    return false;
+  }
+  // Another error (offline, expired session) says nothing about the columns: ask again next time.
+  if (error) return true;
+  productKindsAvailableCache = true;
+  return true;
+}
+
 function throwIfError(error: { message: string } | null, label: string) {
   if (error) throw new Error(`${label}: ${error.message}`);
 }
@@ -1462,7 +1486,13 @@ export async function saveDashboardProduct(input: DashboardProductInput) {
       /could not find the function public\.save_store_typed_product/i.test(typed.error.message))
   ) {
     typed = null;
+    productKindsAvailableCache = false;
   }
+  // False when kind fields were sent but the database cannot keep them yet.
+  const kindSaved =
+    Boolean(typed) ||
+    !input.kind ||
+    (input.kind.id === DEFAULT_PRODUCT_KIND && Object.keys(input.kind.attributes).length === 0);
   const { data, error } = typed
     ? typed
     : advancedArgs
@@ -1499,6 +1529,7 @@ export async function saveDashboardProduct(input: DashboardProductInput) {
     handle,
     variantManagedSeparately: result?.variant_managed_separately === true,
     stock,
+    kindSaved,
   };
 }
 

@@ -66,6 +66,8 @@ function editor({
   attributes = {},
   attributeErrors = [],
   supplier,
+  kindFeature = true,
+  kindSaved,
 } = {}) {
   const calls = {
     payload: [],
@@ -79,6 +81,7 @@ function editor({
     sequence: [],
     attributeErrorsShown: [],
     suppliers: [],
+    kindsAvailable: [],
   };
   const dependencies = {
     id,
@@ -113,6 +116,8 @@ function editor({
     },
     setSupplierChoice: () => {},
     productKindFieldNames: () => ({}),
+    kindFeature,
+    setKindsAvailable: (value) => calls.kindsAvailable.push(value),
     document: { getElementById: () => null, querySelector: () => null },
     requestAnimationFrame: (callback) => callback(),
     specificationTemplate: { sections: [] },
@@ -138,7 +143,7 @@ function editor({
       calls.payload.push(input);
       calls.sequence.push(`save:${input.status}`);
       if (error) throw error;
-      return { id: "product-id", stock: savedStock, variantManagedSeparately: variantCount > 1 };
+      return { id: "product-id", stock: savedStock, variantManagedSeparately: variantCount > 1, kindSaved };
     },
     loadDashboardProductVariants: async () => ({
       variants: [
@@ -595,6 +600,20 @@ test("the kind and only its filled fields are sent with the product", async () =
     attributes: { model: "iPhone 15", storage: "128GB" },
   });
   assert.deepEqual(calls.attributeErrorsShown, [false]);
+});
+
+test("before the kind migration is applied, no kind is sent with the product", async () => {
+  const { save, calls } = editor({ kindFeature: false });
+  await save();
+  assert.equal("kind" in calls.payload[0], false);
+  assert.deepEqual(calls.kindsAvailable, []);
+});
+
+test("kind fields the database could not keep are reported, not silently dropped", async () => {
+  const { save, calls } = editor({ kindId: "phone", attributes: { model: "iPhone 15" }, kindSaved: false });
+  await save();
+  assert.deepEqual(calls.kindsAvailable, [false]);
+  assert.ok(calls.errors.some((message) => /kind fields were not/.test(message)));
 });
 
 test("a changed supplier is saved after the product, and its failure does not undo the save", async () => {

@@ -169,6 +169,19 @@ test("product kind migration backfills old products without changing them, then 
     );
     // Changing other columns of a backfilled product does not re-check it.
     await db.query("update store_products set stock_quantity = 3 where title='Galaxy S24'");
+    // Server jobs (service_role) still insert products: the check trigger can
+    // read the kind definitions as that role too.
+    await db.exec(`
+      grant usage on schema private to service_role;
+      grant select, insert on store_products to service_role;
+      set role service_role;
+      insert into store_products(title, handle, status) values ('Server import', 'server-import', 'draft');
+      reset role;
+    `);
+    assert.equal(
+      (await one(db, "select product_kind from store_products where handle='server-import'")).product_kind,
+      "general",
+    );
   } finally {
     await db.close();
   }
