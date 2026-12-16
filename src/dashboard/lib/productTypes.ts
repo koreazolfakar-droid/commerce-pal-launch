@@ -30,7 +30,42 @@ export type ProductTypeProfile = {
   categoryLabelAr?: string;
   /** Category names or slugs, in English or Arabic, that mean this type. */
   aliases?: readonly string[];
+  /**
+   * Sections of the add-product page that do not apply to this type. They are
+   * hidden, never required, and their saved values are left as they are.
+   */
+  hiddenSections?: readonly ProductFormSection[];
+  /** Placeholder examples for the name and description, as [Arabic, English]. */
+  examples?: { title: readonly [string, string]; description: readonly [string, string] };
 };
+
+/**
+ * Sections of the add-product page a product type can leave out. Name, price,
+ * cost, stock (or packages), supplier and category apply to every type.
+ */
+export type ProductFormSection =
+  | "brand"
+  | "condition"
+  | "warranty"
+  | "specifications"
+  | "shipping"
+  | "media";
+
+/**
+ * Digital services have no physical condition, warranty, hardware
+ * specifications or delivery: their packages carry each value and price.
+ * Each package has its own image, so the product-level gallery is hidden too
+ * and publishing a service needs no product image.
+ */
+const SERVICE_SECTIONS: readonly ProductFormSection[] = [
+  "condition",
+  "warranty",
+  "specifications",
+  "shipping",
+  "media",
+];
+/** Alfa and Touch: the operator is the type itself, so no brand either. */
+const OPERATOR_SERVICE_SECTIONS: readonly ProductFormSection[] = ["brand", ...SERVICE_SECTIONS];
 
 const STORAGE = { label: "Storage / capacity", labelAr: "التخزين / السعة" };
 const CAPACITY = { label: "Capacity", labelAr: "السعة" };
@@ -53,6 +88,10 @@ export const PRODUCT_TYPES: readonly ProductTypeProfile[] = [
     icon: "Smartphone",
     variantOption: STORAGE,
     serialTracking: true,
+    examples: {
+      title: ["Samsung Galaxy S25 – 256GB – أسود", "Samsung Galaxy S25 – 256GB – Black"],
+      description: ["هاتف بشاشة AMOLED وذاكرة 256GB؛ اذكر المواصفات المؤكدة فقط", "Smartphone with AMOLED display and 256GB storage; include verified facts only"],
+    },
   },
   {
     id: "headphones",
@@ -61,6 +100,10 @@ export const PRODUCT_TYPES: readonly ProductTypeProfile[] = [
     icon: "Headphones",
     variantOption: null,
     serialTracking: false,
+    examples: {
+      title: ["Apple AirPods Pro 2 – أبيض", "Apple AirPods Pro 2 – White"],
+      description: ["سماعات لاسلكية مع إلغاء الضوضاء؛ اذكر المواصفات المؤكدة فقط", "Wireless earbuds with noise cancellation; include verified facts only"],
+    },
   },
   {
     id: "chargers",
@@ -69,6 +112,10 @@ export const PRODUCT_TYPES: readonly ProductTypeProfile[] = [
     icon: "PlugZap",
     variantOption: null,
     serialTracking: false,
+    examples: {
+      title: ["شاحن Anker USB-C بقوة 20W", "Anker 20W USB-C charger"],
+      description: ["شاحن جداري سريع بمنفذ USB-C؛ اذكر القوة والتوافق المؤكدين", "Fast wall charger with a USB-C port; include verified power and compatibility"],
+    },
   },
   {
     id: "power-banks",
@@ -77,6 +124,10 @@ export const PRODUCT_TYPES: readonly ProductTypeProfile[] = [
     icon: "BatteryCharging",
     variantOption: CAPACITY,
     serialTracking: false,
+    examples: {
+      title: ["باور بانك Anker بسعة 10000mAh", "Anker 10000mAh power bank"],
+      description: ["باور بانك صغير بشحن سريع؛ اذكر السعة والمنافذ المؤكدة", "Compact power bank with fast charging; include verified capacity and ports"],
+    },
   },
   {
     id: "cables",
@@ -85,6 +136,10 @@ export const PRODUCT_TYPES: readonly ProductTypeProfile[] = [
     icon: "Cable",
     variantOption: null,
     serialTracking: false,
+    examples: {
+      title: ["كابل USB-C إلى Lightning بطول 1 متر", "USB-C to Lightning cable, 1 m"],
+      description: ["كابل شحن ونقل بيانات؛ اذكر الطول والقوة المؤكدين", "Charging and data cable; include verified length and power"],
+    },
   },
   {
     id: "accessories",
@@ -93,6 +148,10 @@ export const PRODUCT_TYPES: readonly ProductTypeProfile[] = [
     icon: "Shapes",
     variantOption: null,
     serialTracking: false,
+    examples: {
+      title: ["كفر شفاف لـ iPhone 15", "Clear case for iPhone 15"],
+      description: ["كفر خفيف بيحمي من الخدوش؛ اذكر الموديلات المتوافقة", "Slim case that protects against scratches; list the compatible models"],
+    },
   },
   {
     id: "smartwatches",
@@ -101,6 +160,10 @@ export const PRODUCT_TYPES: readonly ProductTypeProfile[] = [
     icon: "Watch",
     variantOption: null,
     serialTracking: true,
+    examples: {
+      title: ["Apple Watch Series 10 – 46mm", "Apple Watch Series 10 – 46mm"],
+      description: ["ساعة ذكية لتتبع الصحة والإشعارات؛ اذكر المواصفات المؤكدة فقط", "Smartwatch for health tracking and notifications; include verified facts only"],
+    },
   },
   {
     id: "speakers",
@@ -109,6 +172,10 @@ export const PRODUCT_TYPES: readonly ProductTypeProfile[] = [
     icon: "Speaker",
     variantOption: null,
     serialTracking: false,
+    examples: {
+      title: ["سبيكر JBL Flip 6", "JBL Flip 6 speaker"],
+      description: ["سبيكر بلوتوث مقاوم للماء؛ اذكر المواصفات المؤكدة فقط", "Waterproof Bluetooth speaker; include verified facts only"],
+    },
   },
   {
     id: "tablets",
@@ -117,6 +184,10 @@ export const PRODUCT_TYPES: readonly ProductTypeProfile[] = [
     icon: "Tablet",
     variantOption: STORAGE,
     serialTracking: true,
+    examples: {
+      title: ["iPad Air 11 – 128GB", "iPad Air 11 – 128GB"],
+      description: ["تابلت للدراسة والشغل؛ اذكر المواصفات المؤكدة فقط", "Tablet for study and work; include verified facts only"],
+    },
   },
   {
     id: "laptops",
@@ -125,6 +196,10 @@ export const PRODUCT_TYPES: readonly ProductTypeProfile[] = [
     icon: "Laptop",
     variantOption: STORAGE,
     serialTracking: true,
+    examples: {
+      title: ["Lenovo IdeaPad Slim 5 – 16GB – 512GB", "Lenovo IdeaPad Slim 5 – 16GB – 512GB"],
+      description: ["لابتوب خفيف للشغل اليومي؛ اذكر المواصفات المؤكدة فقط", "Light laptop for everyday work; include verified facts only"],
+    },
   },
   {
     id: "tvs",
@@ -133,6 +208,10 @@ export const PRODUCT_TYPES: readonly ProductTypeProfile[] = [
     icon: "Tv",
     variantOption: null,
     serialTracking: true,
+    examples: {
+      title: ["تلفزيون Samsung 55 إنش 4K", "Samsung 55-inch 4K TV"],
+      description: ["تلفزيون ذكي بدقة 4K؛ اذكر المواصفات المؤكدة فقط", "4K smart TV; include verified facts only"],
+    },
   },
   {
     id: "monitors",
@@ -141,6 +220,10 @@ export const PRODUCT_TYPES: readonly ProductTypeProfile[] = [
     icon: "Monitor",
     variantOption: null,
     serialTracking: true,
+    examples: {
+      title: ["شاشة Dell 27 إنش", "Dell 27-inch monitor"],
+      description: ["شاشة كمبيوتر للشغل والألعاب؛ اذكر المواصفات المؤكدة فقط", "Monitor for work and gaming; include verified facts only"],
+    },
   },
   {
     id: "consoles",
@@ -149,6 +232,10 @@ export const PRODUCT_TYPES: readonly ProductTypeProfile[] = [
     icon: "Gamepad2",
     variantOption: STORAGE,
     serialTracking: true,
+    examples: {
+      title: ["PlayStation 5 Slim", "PlayStation 5 Slim"],
+      description: ["جهاز ألعاب مع يد تحكم؛ اذكر محتويات العلبة المؤكدة", "Game console with a controller; list the verified box contents"],
+    },
   },
   {
     id: "cameras",
@@ -157,6 +244,10 @@ export const PRODUCT_TYPES: readonly ProductTypeProfile[] = [
     icon: "Camera",
     variantOption: null,
     serialTracking: true,
+    examples: {
+      title: ["كاميرا Canon EOS R50", "Canon EOS R50 camera"],
+      description: ["كاميرا للصور والفيديو؛ اذكر المواصفات المؤكدة فقط", "Camera for photos and video; include verified facts only"],
+    },
   },
   {
     id: "routers",
@@ -165,6 +256,10 @@ export const PRODUCT_TYPES: readonly ProductTypeProfile[] = [
     icon: "Router",
     variantOption: null,
     serialTracking: true,
+    examples: {
+      title: ["راوتر TP-Link Archer AX55", "TP-Link Archer AX55 router"],
+      description: ["راوتر واي فاي 6 للبيت؛ اذكر المواصفات المؤكدة فقط", "Wi-Fi 6 home router; include verified facts only"],
+    },
   },
   {
     id: "peripherals",
@@ -173,6 +268,10 @@ export const PRODUCT_TYPES: readonly ProductTypeProfile[] = [
     icon: "Keyboard",
     variantOption: null,
     serialTracking: false,
+    examples: {
+      title: ["ماوس Logitech MX Master 3S", "Logitech MX Master 3S mouse"],
+      description: ["ماوس لاسلكي مريح للشغل؛ اذكر المواصفات المؤكدة فقط", "Comfortable wireless mouse for work; include verified facts only"],
+    },
   },
   {
     id: "storage-media",
@@ -181,6 +280,10 @@ export const PRODUCT_TYPES: readonly ProductTypeProfile[] = [
     icon: "MemoryStick",
     variantOption: CAPACITY,
     serialTracking: false,
+    examples: {
+      title: ["فلاشة SanDisk بسعة 64GB", "SanDisk 64GB flash drive"],
+      description: ["فلاشة USB لنقل الملفات؛ اذكر السعة والسرعة المؤكدتين", "USB flash drive for files; include verified capacity and speed"],
+    },
   },
   {
     id: "personal-care",
@@ -189,6 +292,10 @@ export const PRODUCT_TYPES: readonly ProductTypeProfile[] = [
     icon: "Wind",
     variantOption: null,
     serialTracking: false,
+    examples: {
+      title: ["ماكينة حلاقة Philips", "Philips shaver"],
+      description: ["ماكينة حلاقة بتنشحن؛ اذكر المواصفات المؤكدة فقط", "Rechargeable shaver; include verified facts only"],
+    },
   },
   {
     id: "scales",
@@ -197,6 +304,10 @@ export const PRODUCT_TYPES: readonly ProductTypeProfile[] = [
     icon: "Weight",
     variantOption: null,
     serialTracking: false,
+    examples: {
+      title: ["ميزان ذكي Xiaomi", "Xiaomi smart scale"],
+      description: ["ميزان رقمي بيتصل بالتطبيق؛ اذكر المواصفات المؤكدة فقط", "Digital scale that connects to an app; include verified facts only"],
+    },
   },
   {
     id: "projectors",
@@ -205,6 +316,10 @@ export const PRODUCT_TYPES: readonly ProductTypeProfile[] = [
     icon: "Projector",
     variantOption: null,
     serialTracking: true,
+    examples: {
+      title: ["بروجكتور XGIMI Halo+", "XGIMI Halo+ projector"],
+      description: ["بروجكتور محمول للبيت؛ اذكر المواصفات المؤكدة فقط", "Portable home projector; include verified facts only"],
+    },
   },
   // Digital services reuse the existing product record and editor; they only
   // skip hardware specifications, variants and serial tracking.
@@ -217,6 +332,11 @@ export const PRODUCT_TYPES: readonly ProductTypeProfile[] = [
     serialTracking: false,
     kind: "service",
     aliases: carrierRechargeAliases(["alfa", "ألفا", "الفا"]),
+    hiddenSections: OPERATOR_SERVICE_SECTIONS,
+    examples: {
+      title: ["تعبئة ألفا", "Alfa recharge"],
+      description: ["رصيد ألفا للخطوط المسبقة الدفع؛ كل قيمة ومدتها بتنكتب بقسم الباقات", "Alfa prepaid credit; each amount and validity goes in Packages"],
+    },
   },
   {
     id: "touch-recharge",
@@ -227,6 +347,11 @@ export const PRODUCT_TYPES: readonly ProductTypeProfile[] = [
     serialTracking: false,
     kind: "service",
     aliases: carrierRechargeAliases(["touch", "تاتش", "تتش"]),
+    hiddenSections: OPERATOR_SERVICE_SECTIONS,
+    examples: {
+      title: ["تعبئة تاتش", "Touch recharge"],
+      description: ["رصيد تاتش للخطوط المسبقة الدفع؛ كل قيمة ومدتها بتنكتب بقسم الباقات", "Touch prepaid credit; each amount and validity goes in Packages"],
+    },
   },
   {
     id: "internet-bundles",
@@ -243,6 +368,11 @@ export const PRODUCT_TYPES: readonly ProductTypeProfile[] = [
       "data-packages", "mobile-data", "باقات إنترنت", "باقة إنترنت", "باقات انترنت", "باقة انترنت",
       "باقات الإنترنت", "باقات الانترنت", "حزم إنترنت", "حزم انترنت",
     ],
+    hiddenSections: SERVICE_SECTIONS,
+    examples: {
+      title: ["باقات إنترنت ألفا", "Alfa internet bundles"],
+      description: ["باقات إنترنت للموبايل؛ كل حجم وسعره بينكتبوا بقسم الباقات", "Mobile data bundles; each size and price goes in Packages"],
+    },
   },
   {
     id: "streaming-subscriptions",
@@ -259,6 +389,11 @@ export const PRODUCT_TYPES: readonly ProductTypeProfile[] = [
       "اشتراك منصات رقمية", "اشتراكات منصات رقمية", "اشتراكات رقمية", "اشتراكات المنصات",
       "اشتراكات المنصات الرقمية", "منصات رقمية",
     ],
+    hiddenSections: SERVICE_SECTIONS,
+    examples: {
+      title: ["اشتراك Netflix", "Netflix subscription"],
+      description: ["اشتراك بمنصة رقمية؛ كل خطة ومدتها بتنكتب بقسم الباقات", "Streaming subscription; each plan and duration goes in Packages"],
+    },
   },
   {
     id: "gift-cards",
@@ -275,6 +410,11 @@ export const PRODUCT_TYPES: readonly ProductTypeProfile[] = [
       "egift-cards", "بطاقات هدايا", "بطاقة هدايا", "بطاقات هدايا رقمية", "بطاقة هدايا رقمية",
       "بطاقات الهدايا", "كروت هدايا", "كرت هدايا",
     ],
+    hiddenSections: SERVICE_SECTIONS,
+    examples: {
+      title: ["بطاقة iTunes", "iTunes gift card"],
+      description: ["بطاقة هدايا رقمية؛ كل قيمة بتنكتب بقسم الباقات", "Digital gift card; each value goes in Packages"],
+    },
   },
 ];
 
@@ -366,4 +506,29 @@ export function productTypeFieldPreview(
 /** Type name inside an English sentence: "TV" stays "TV", "Power bank" becomes "power bank". */
 export function productTypeInSentence(type: Pick<ProductTypeProfile, "label">): string {
   return /^[A-Z]{2,}/.test(type.label) ? type.label : type.label.toLowerCase();
+}
+
+/** Whether a section of the add-product page applies to a type. Unknown products keep every section. */
+export function productFormSectionVisible(
+  type: Pick<ProductTypeProfile, "hiddenSections"> | null | undefined,
+  section: ProductFormSection,
+): boolean {
+  return !(type?.hiddenSections ?? []).includes(section);
+}
+
+/**
+ * The placeholder example for the name or description of a type, so an Alfa
+ * recharge is not offered "Samsung Galaxy S25". Returns null for other keys and
+ * for products without a type, which keep the general examples.
+ */
+export function productTypeExample(
+  type: Pick<ProductTypeProfile, "examples"> | null | undefined,
+  key: string,
+  lang: "ar" | "en",
+): string | null {
+  const field = key === "title" || key === "titleAr" ? "title" : key === "description" || key === "descriptionAr" ? "description" : null;
+  if (!field || !type?.examples) return null;
+  // The Arabic name and description always take the Arabic example.
+  const arabic = lang === "ar" || key.endsWith("Ar");
+  return type.examples[field][arabic ? 0 : 1];
 }

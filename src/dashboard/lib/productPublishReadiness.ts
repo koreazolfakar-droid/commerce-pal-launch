@@ -32,6 +32,8 @@ export type ProductReviewInput = {
   hasAnyImage: boolean;
   description: string;
   brandId: string;
+  /** False for types without a brand (Alfa, Touch recharge): no brand tip. */
+  brandApplies?: boolean;
   categoryId: string;
   sku: string;
   barcode: string;
@@ -127,7 +129,7 @@ export function buildProductPublishReadiness(input: ProductReviewInput): Product
     "Choose the matching category to show the right specifications.",
     "اختر التصنيف الصحيح لعرض المواصفات المناسبة.",
   );
-  if (!input.brandId) addTip(
+  if (input.brandApplies !== false && !input.brandId) addTip(
     "brand", "product-information", "Brand", "العلامة التجارية",
     "Select the official brand when available.", "اختر العلامة الرسمية إذا كانت متوفرة.",
   );

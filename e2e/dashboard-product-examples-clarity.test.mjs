@@ -68,8 +68,11 @@ test("add/edit product displays examples as non-persisted placeholder and access
     read("../src/dashboard/components/products/ProductEditorFields.tsx"),
     read("../src/dashboard/components/products/ProductSeoPanel.tsx"),
   ]);
-  assert.match(form, /productFormExample\("description", ar \? "ar" : "en"\)/);
-  assert.match(form, /productFormExample\("descriptionAr", "ar"\)/);
+  // The product type's own example first, the general one otherwise.
+  assert.match(form, /productTypeExample\(selectedProductType, key, ar \? "ar" : "en"\) \?\?\s+productFormExample\(key,/);
+  assert.match(form, /placeholder=\{typeExample\("description"\)\}/);
+  assert.match(form, /placeholder=\{typeExample\("descriptionAr"\)\}/);
+  assert.match(form, /example=\{typeExample\("title"\)\}/);
   assert.match(seo, /productFormExample\("seoDescription", ar \? "ar" : "en"\)/);
   assert.match(seo, /exampleKey="seoTitle"/);
   assert.match(form, /exampleKey="compareAt"/);

@@ -74,6 +74,7 @@ export function Field({
   disabled = false,
   fieldKey,
   exampleKey,
+  example: exampleText,
   error,
 }: {
   label: string;
@@ -83,11 +84,13 @@ export function Field({
   disabled?: boolean;
   fieldKey?: string;
   exampleKey?: string;
+  /** Replaces the general example, e.g. with one for the chosen product type. */
+  example?: string;
   error?: string;
 }) {
   const { t, lang } = useLanguage();
   const key = exampleKey ?? fieldKey ?? "";
-  const example = productFormExample(key, lang === "ar" ? "ar" : "en");
+  const example = exampleText ?? productFormExample(key, lang === "ar" ? "ar" : "en");
   const hintId = key ? `product-example-${key}` : undefined;
   const describedBy = [
     error && fieldKey ? `product-${fieldKey}-error` : "",

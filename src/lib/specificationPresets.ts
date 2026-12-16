@@ -34,7 +34,7 @@ function section(title: string, titleAr: string, definitions: Field[]): ProductS
 export const SPECIFICATION_PRESETS: Preset[] = [
   {
     id: "smartphones", label: "Smartphones", labelAr: "الهواتف",
-    aliases: ["smartphone", "smartphones", "mobile-phones", "mobile-phone", "phones", "phone", "iphone", "used-phones", "foldable-smartphone", "هواتف", "هاتف"],
+    aliases: ["smartphone", "smartphones", "mobile-phones", "mobile-phone", "phones", "phone", "iphone", "used-phones", "used-phone", "foldable-smartphone", "هواتف", "هاتف"],
     template: { sections: [
       section("Display", "الشاشة", [["display_size", "Screen size", "حجم الشاشة", "inches"], ["display_type", "Panel technology", "تقنية الشاشة"], ["refresh_rate", "Refresh rate", "معدل التحديث", "Hz"], ["display_resolution", "Resolution", "الدقة"]]),
       section("Performance", "الأداء", [["chipset", "Chipset", "المعالج"], ["ram", "RAM", "الذاكرة العشوائية", "GB"], ["storage", "Built-in storage", "التخزين", "GB"], ["operating_system", "Operating system", "نظام التشغيل"]]),
@@ -62,7 +62,7 @@ export const SPECIFICATION_PRESETS: Preset[] = [
   },
   {
     id: "headphones", label: "Headphones & earbuds", labelAr: "السماعات",
-    aliases: ["headphones", "headphones-earbuds", "headphone", "earbuds", "earbud", "earphones", "headset", "tws", "airpods", "سماعات", "سماعة"],
+    aliases: ["headphones", "headphones-earbuds", "headphone", "earbuds", "earbud", "wireless-earbuds", "earphones", "headset", "tws", "airpods", "سماعات", "سماعة"],
     template: { sections: [
       section("Sound", "الصوت", [["form_factor", "Headphone type", "نوع السماعة"], ["driver_size", "Driver size", "قطر المشغّل", "mm"], ["noise_cancellation", "Noise cancellation", "إلغاء الضوضاء"], ["audio_codecs", "Audio codecs", "ترميزات الصوت"]]),
       section("Connection", "الاتصال", [["connectivity", "Connection type", "نوع الاتصال"], ["bluetooth_version", "Bluetooth version", "إصدار بلوتوث", "Bluetooth"], ["multipoint", "Multipoint support", "اتصال متعدد الأجهزة"]]),

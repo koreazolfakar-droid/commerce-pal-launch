@@ -82,7 +82,7 @@ import {
   productAttributesForSave,
   productKindById,
   productKindFieldNames,
-  productKindForProductType,
+  productKindForForm,
   validateProductAttributes,
   type ProductAttributes,
 } from "@/lib/productKinds";
@@ -96,12 +96,16 @@ import ProductSpecificationSetup from "@/dashboard/components/products/ProductSp
 import {
   categoryForProductType,
   isServiceType,
+  productFormSectionVisible,
+  productTypeExample,
   productTypeForCategory,
   productTypeTemplate,
   productTypeInSentence,
+  type ProductFormSection,
   type ProductTypeProfile,
 } from "@/dashboard/lib/productTypes";
 import { specificationPresetById } from "@/lib/specificationPresets";
+import { valuesForHiddenSections } from "@/dashboard/lib/productFormSections";
 import { getProductImageResolution } from "@/dashboard/lib/imageProcessing";
 import {
   aiSpecificationFieldKey,
@@ -246,10 +250,8 @@ export default function ProductFormPage({ id }: { id?: string }) {
   const [catalogDetails, setCatalogDetails] = useState<CatalogDetails>(EMPTY_CATALOG_DETAILS);
   const [expectedCost, setExpectedCost] = useState("");
   const [serialTracking, setSerialTracking] = useState(false);
-  // Kind and its fields (src/lib/productKinds.ts). Until someone picks a kind,
-  // it follows the product type chosen in "What are you adding?".
-  const [productKind, setProductKind] = useState(DEFAULT_PRODUCT_KIND);
-  const [kindChosen, setKindChosen] = useState(false);
+  // Kind fields (src/lib/productKinds.ts). The kind follows the product type
+  // chosen in "What are you adding?", so the page asks for the type once.
   // false while the database has no kind columns yet: the editor then keeps
   // its previous fields so nothing typed into kind fields is lost on save.
   const [kindsAvailable, setKindsAvailable] = useState<boolean | null>(null);
@@ -372,13 +374,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
           setProductSlug(product?.handle ?? "");
           setCanonicalUrl(product?.catalogDetails?.canonicalPath ?? "");
           setSerialTracking(product?.serialTracking ?? false);
-          setProductKind(product?.productKind ?? DEFAULT_PRODUCT_KIND);
           setAttributes(product?.attributes ?? {});
-          // A saved product at the defaults (general, no fields) still follows its category.
-          setKindChosen(
-            Boolean(product && (product.productKind ?? DEFAULT_PRODUCT_KIND) !== DEFAULT_PRODUCT_KIND) ||
-              Object.keys(product?.attributes ?? {}).length > 0,
-          );
           setShowAttributeErrors(false);
           setAutosavedDraft("");
           setAutosaveStatus("");
@@ -553,12 +549,22 @@ export default function ProductFormPage({ id }: { id?: string }) {
   );
   const [typeBusy, setTypeBusy] = useState<string | null>(null);
   // Known types hide options they never use; unknown products keep everything.
-  // Until a kind is picked, it follows the chosen product type.
-  useEffect(() => {
-    if (!kindChosen) setProductKind(productKindForProductType(selectedProductType?.id));
-  }, [kindChosen, selectedProductType?.id]);
+  // The kind follows the chosen product type; a category that matches no type
+  // keeps the kind the product was saved with.
   const kindFeature = kindsAvailable !== false;
-  const kind = productKindById(kindFeature ? productKind : DEFAULT_PRODUCT_KIND);
+  const kind = productKindById(
+    kindFeature ? productKindForForm(selectedProductType?.id, existing?.productKind) : DEFAULT_PRODUCT_KIND,
+  );
+  // The kind's own section only shows when the kind has fields: a general
+  // product or a digital service (whose packages hold each value) has none.
+  const showKindPanel = kindFeature && kind.fields.length > 0;
+  // Sections that do not apply to the type (src/dashboard/lib/productTypes.ts):
+  // hidden, never required, and their saved values are left as they are.
+  const showSection = (section: ProductFormSection) =>
+    productFormSectionVisible(selectedProductType, section);
+  const typeExample = (key: string) =>
+    productTypeExample(selectedProductType, key, ar ? "ar" : "en") ??
+    productFormExample(key, key.endsWith("Ar") || ar ? "ar" : "en");
   const kindVariantOptions = new Set(kind.fields.flatMap((field) => field.variantOption ?? []));
   // A kind with its own fields replaces the quick colour/storage inputs: its
   // colour and storage fill the first variant of a new product instead.
@@ -578,11 +584,6 @@ export default function ProductFormPage({ id }: { id?: string }) {
     kind.serialTracking !== undefined
       ? kind.serialTracking || serialTracking
       : !selectedProductType || selectedProductType.serialTracking || serialTracking;
-  const changeProductKind = (next: string) => {
-    setSaved(false);
-    setKindChosen(true);
-    setProductKind(next);
-  };
   const changeAttribute = (key: string, value: string) => {
     setSaved(false);
     setAttributes((current) => ({ ...current, [key]: value }));
@@ -1031,7 +1032,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
   const publishReadiness = buildProductPublishReadiness({
     kindFields: kindFieldsForReview,
     validationErrors: validateProductDraft(form, false, variantLocked || servicePackagesMode).errors,
-    invalidSpecifications: servicePackagesMode ? [] : specificationTemplate.sections.flatMap((section) =>
+    invalidSpecifications: (showSection("specifications") ? specificationTemplate.sections : []).flatMap((section) =>
       section.fields.flatMap((field) => {
         const message = validateSpecificationValue(field, specifications[field.key] ?? "");
         return message ? [{
@@ -1043,10 +1044,12 @@ export default function ProductFormPage({ id }: { id?: string }) {
       }),
     ),
     isNew: !id || existing?.status !== "Active",
-    hasPublishImage: servicePackagesMode || Boolean(form.imageUrl || existing?.image || pendingImages.length),
+    hasPublishImage: !showSection("media") || Boolean(form.imageUrl || existing?.image || pendingImages.length),
     hasAnyImage: Boolean(form.imageUrl || existing?.image || pendingImages.length),
     description: form.description,
     brandId: form.brandId,
+    // A type without a brand (Alfa, Touch) gets no "select the brand" tip.
+    brandApplies: showSection("brand"),
     categoryId: form.categoryId,
     // Services are priced and stocked per package, so product-level SKU and
     // stock tips would point at a hidden panel.
@@ -1055,7 +1058,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
     seoTitle: form.seoTitle,
     seoDescription: form.seoDescription,
     stock: servicePackagesMode ? "1" : form.stock,
-    specificationFields: specificationKeys(specificationTemplate).length,
+    specificationFields: showSection("specifications") ? specificationKeys(specificationTemplate).length : 0,
     filledSpecifications: specificationKeys(specificationTemplate).filter((key) =>
       Boolean(specifications[key]?.trim()),
     ).length,
@@ -1066,7 +1069,6 @@ export default function ProductFormPage({ id }: { id?: string }) {
     (canonicalProductPath(canonicalUrl, SITE_URL) ?? canonicalUrl) !== (existing?.catalogDetails?.canonicalPath ?? "") ||
     productSlug !== (existing?.handle ?? "") || serialTracking !== (existing?.serialTracking ?? false) ||
     // A kind that only follows the product type is not an edit by itself.
-    (kindChosen && kind.id !== (existing?.productKind ?? DEFAULT_PRODUCT_KIND)) ||
     JSON.stringify(productAttributesForSave(kind.id, effectiveAttributes, kindFieldVisibility)) !==
       JSON.stringify(productAttributesForSave(kind.id, existing?.attributes ?? {}, kindFieldVisibility)) ||
     Boolean(supplierChoice?.available && supplierId !== supplierChoice.preferredSupplierId);
@@ -1263,7 +1265,8 @@ export default function ProductFormPage({ id }: { id?: string }) {
     setShowAttributeErrors(false);
     const savedAttributes = productAttributesForSave(kind.id, effectiveAttributes, kindFieldVisibility);
 
-    if (!servicePackagesMode) for (const section of specificationTemplate.sections) {
+    // Hidden specifications are not checked: their saved values stay as they are.
+    for (const section of showSection("specifications") ? specificationTemplate.sections : []) {
       for (const field of section.fields) {
         const issue = validateSpecificationValue(field, specifications[field.key] ?? "");
         if (issue) {
@@ -1279,10 +1282,21 @@ export default function ProductFormPage({ id }: { id?: string }) {
       else toast.error(ar ? "يجب أن يكون الرابط الأساسي لمنتج على Space Call." : "Canonical URL must point to a Space Call product.");
       return;
     }
-    const cleanSpecifications = normalizeProductSpecifications(
-      specifications,
-      specificationTemplate,
+    // Sections the product type hides keep what the product already had.
+    const sectionValues = valuesForHiddenSections(
+      {
+        brandId: form.brandId || null,
+        specifications: normalizeProductSpecifications(specifications, specificationTemplate),
+        details: { ...catalogDetails, canonicalPath },
+      },
+      {
+        brandId: existing?.brandId ?? null,
+        specifications: existing?.specifications ?? {},
+        details: { ...(existing?.catalogDetails ?? EMPTY_CATALOG_DETAILS), canonicalPath },
+      },
+      showSection,
     );
+    const cleanSpecifications = sectionValues.specifications;
     // A service's product price is its cheapest package. With exactly one
     // variant the editor RPC copies it onto that variant, so pass the same
     // package's compare-at price too; with more, the RPC leaves variants alone.
@@ -1331,7 +1345,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
         id: id ?? partialDraftIdRef.current ?? undefined,
         title: form.title,
         description: form.description,
-        brandId: form.brandId || null,
+        brandId: sectionValues.brandId,
         categoryId: form.categoryId || null,
         status: createAsDraft ? ("Draft" as const) : status,
         price: nextPrice,
@@ -1346,7 +1360,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
         specifications: cleanSpecifications,
         collectionIds: nextCollectionIds,
         advanced: {
-          details: { ...catalogDetails, canonicalPath },
+          details: sectionValues.details,
           expectedCost: optionalNumber(expectedCost),
           slug: productSlug,
           serialTracking,
@@ -1470,7 +1484,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
       }
 
       if (id) {
-        const selectedBrand = brands.find((brand) => brand.id === form.brandId);
+        const selectedBrand = brands.find((brand) => brand.id === sectionValues.brandId);
         const selectedCategory = categories.find((category) => category.id === form.categoryId);
         setExisting((current) =>
           current
@@ -1478,7 +1492,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
                 ...current,
                 name: form.title.trim(),
                 description: form.description.trim(),
-                brandId: form.brandId || null,
+                brandId: sectionValues.brandId,
                 brand: selectedBrand?.name ?? "",
                 categoryId: form.categoryId || null,
                 category: selectedCategory?.name ?? "",
@@ -2084,12 +2098,16 @@ export default function ProductFormPage({ id }: { id?: string }) {
       <ProductFormMap
         dirty={dirty}
         sections={[
-          ...(kindFeature
-            ? [{ id: "product-kind", label: ar ? "النوع" : "Kind", complete: attributeCheck.valid }]
+          ...(showKindPanel
+            ? [{ id: "product-kind", label: ar ? `تفاصيل ${kind.labelAr}` : `${kind.label} details`, complete: attributeCheck.valid }]
             : []),
           { id: "product-information", label: "General", complete: Boolean(form.title.trim()) },
-          ...(!servicePackagesMode ? [{ id: "product-condition", label: ar ? "الحالة" : "Condition", complete: Boolean(catalogDetails.condition) }] : []),
-          ...(!servicePackagesMode ? [{ id: "product-warranty", label: ar ? "الكفالة" : "Warranty", complete: catalogDetails.warranty.type === "none" || Boolean(catalogDetails.warranty.duration) }] : []),
+          ...(showSection("condition")
+            ? [{ id: "product-condition", label: ar ? "الحالة" : "Condition", complete: Boolean(catalogDetails.condition) }]
+            : []),
+          ...(showSection("warranty")
+            ? [{ id: "product-warranty", label: ar ? "الكفالة" : "Warranty", complete: catalogDetails.warranty.type === "none" || Boolean(catalogDetails.warranty.duration) }]
+            : []),
           {
             id: "product-variants",
             label: servicePackagesMode ? (ar ? "الباقات" : "Packages") : "Variants",
@@ -2104,7 +2122,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
                 label: "Inventory",
                 complete: variantLocked || (form.stock.trim() !== "" && !validateProductDraft(form).errors.stock),
               }]),
-          ...(!servicePackagesMode ? [{
+          ...(showSection("media") ? [{
             id: "product-media",
             label: "Media",
             complete: Boolean(form.imageUrl || pendingImages.length || existing?.image),
@@ -2116,17 +2134,19 @@ export default function ProductFormPage({ id }: { id?: string }) {
             complete: Boolean(form.productType || form.tags),
           },
           { id: "product-publishing", label: "Publishing", complete: Boolean(id) },
-          ...(!servicePackagesMode ? [{
-            id: "product-specifications",
-            label: "Specifications",
-            complete: specificationKeys(specificationTemplate).some((key) => Boolean(specifications[key]?.trim())),
-          }] : []),
+          ...(showSection("specifications")
+            ? [{
+                id: "product-specifications",
+                label: "Specifications",
+                complete: specificationKeys(specificationTemplate).some((key) => Boolean(specifications[key]?.trim())),
+              }]
+            : []),
           {
             id: "product-seo",
             label: "SEO",
             complete: Boolean(form.seoTitle.trim() && form.seoDescription.trim()),
           },
-          { id: "product-shipping", label: "Shipping", complete: true },
+          ...(showSection("shipping") ? [{ id: "product-shipping", label: "Shipping", complete: true }] : []),
           {
             id: "product-pricing",
             label: "Pricing",
@@ -2141,19 +2161,16 @@ export default function ProductFormPage({ id }: { id?: string }) {
         className="dashboard-editor-grid grid min-w-0 items-start gap-5 xl:grid-cols-[minmax(0,1.5fr)_minmax(300px,1fr)]"
       >
         <div className="dashboard-product-main space-y-4">
-          {kindFeature ? (
+          {showKindPanel ? (
           <Panel
             id="product-kind"
-            title={ar ? "النوع وحقوله" : "Kind & its fields"}
-            subtitle={ar
-              ? "الحقول تحت بتتغيّر حسب النوع اللي بتختاره."
-              : "The fields below change with the kind you choose."}
+            title={ar ? `تفاصيل ${kind.labelAr}` : `${kind.label} details`}
+            subtitle={ar ? kind.hintAr : kind.hint}
           >
             <div className="p-5">
               <ProductKindFields
                 kindId={kind.id}
                 values={attributes}
-                onKindChange={changeProductKind}
                 onValueChange={changeAttribute}
                 errors={showAttributeErrors ? attributeCheck.errors : []}
                 multiVariant={variantLocked}
@@ -2175,6 +2192,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
                 value={form.title}
                 onChange={(value) => update("title", value)}
                 fieldKey="title"
+                example={typeExample("title")}
                 error={fieldErrors.title}
               />
               <label className="block">
@@ -2186,11 +2204,11 @@ export default function ProductFormPage({ id }: { id?: string }) {
                   value={form.description}
                   onChange={(event) => update("description", event.target.value)}
                   rows={6}
-                  placeholder={productFormExample("description", ar ? "ar" : "en")}
+                  placeholder={typeExample("description")}
                   className="w-full resize-y rounded-xl border border-border bg-card p-3 text-sm leading-6 text-foreground outline-none focus:border-primary placeholder:text-muted-foreground"
                 />
                 <span className="dashboard-field-hint mt-1 block text-xs leading-5 text-muted-foreground">
-                  {ar ? "مثال توضيحي: " : "Illustrative example: "}{productFormExample("description", ar ? "ar" : "en")}
+                  {ar ? "مثال توضيحي: " : "Illustrative example: "}{typeExample("description")}
                 </span>
               </label>
               <details className="rounded-lg border border-border p-3">
@@ -2203,6 +2221,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
                     value={form.titleAr}
                     onChange={(value) => update("titleAr", value)}
                     fieldKey="titleAr"
+                    example={typeExample("titleAr")}
                     error={fieldErrors.titleAr}
                   />
                   <label className="block text-sm font-semibold">
@@ -2215,12 +2234,12 @@ export default function ProductFormPage({ id }: { id?: string }) {
                       value={form.descriptionAr}
                       rows={4}
                       maxLength={5000}
-                      placeholder={productFormExample("descriptionAr", "ar")}
+                      placeholder={typeExample("descriptionAr")}
                       onChange={(event) => update("descriptionAr", event.target.value)}
                       className="mt-2 w-full resize-y rounded-lg border border-border bg-card p-3 text-sm leading-6 font-normal text-foreground placeholder:text-muted-foreground"
                     />
                     <span className="dashboard-field-hint mt-1 block text-xs font-normal leading-5 text-muted-foreground">
-                      مثال: {productFormExample("descriptionAr", "ar")}
+                      مثال: {typeExample("descriptionAr")}
                     </span>
                     {fieldErrors.descriptionAr ? (
                       <span id="product-descriptionAr-error" className="mt-1 block text-xs font-semibold text-rose-700 dark:text-rose-300">
@@ -2231,6 +2250,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
                 </div>
               </details>
               <div className="grid gap-4 sm:grid-cols-2">
+                {showSection("brand") ? (
                 <div className="space-y-1.5">
                   <SelectField
                     label={t("Brand")}
@@ -2288,6 +2308,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
                     </div>
                   ) : null}
                 </div>
+                ) : null}
                 <div className="space-y-1.5">
                   <SelectField
                     label={t("Category")}
@@ -2318,15 +2339,17 @@ export default function ProductFormPage({ id }: { id?: string }) {
             </div>
           </Panel>
 
-          {!servicePackagesMode ? <OptionalPanel
+          {showSection("condition") ? (
+          <OptionalPanel
             id="product-condition"
             title={ar ? "حالة المنتج" : "Product Condition"}
             defaultOpen={Boolean(catalogDetails.condition)}
           >
             <ConditionFields value={catalogDetails} onChange={setCatalogDetails} />
-          </OptionalPanel> : null}
+          </OptionalPanel>
+          ) : null}
 
-          {!servicePackagesMode ? <Panel
+          {showSection("media") ? <Panel
             id="product-media"
             title={ar ? "صور المنتج" : "Product Media"}
             subtitle={id ? t("Saved product gallery") : t("Images upload after save")}
@@ -2638,11 +2661,14 @@ export default function ProductFormPage({ id }: { id?: string }) {
           </Panel>
           )}
 
-          {!servicePackagesMode ? <OptionalPanel id="product-warranty" defaultOpen={false} title={ar ? "الكفالة" : "Warranty"}>
+          {showSection("warranty") ? (
+          <OptionalPanel id="product-warranty" defaultOpen={false} title={ar ? "الكفالة" : "Warranty"}>
             <WarrantyFields value={catalogDetails.warranty} onChange={(warranty) => setCatalogDetails((current) => ({ ...current, warranty }))} />
-          </OptionalPanel> : null}
+          </OptionalPanel>
+          ) : null}
 
-          {!servicePackagesMode ? <OptionalPanel
+          {showSection("specifications") ? (
+          <OptionalPanel
             id="product-specifications"
             title={ar ? "المواصفات التقنية" : "Technical Specifications"}
             subtitle={
@@ -2685,7 +2711,8 @@ export default function ProductFormPage({ id }: { id?: string }) {
               )}
             </div>
             <ProductCustomSpecifications ar={ar} catalogDetails={catalogDetails} setCatalogDetails={setCatalogDetails} />
-          </OptionalPanel> : null}
+          </OptionalPanel>
+          ) : null}
 
           <ProductSeoPanel
             id="product-seo"
@@ -2914,6 +2941,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
               </p>
             </div>
           </Panel>
+          {showSection("shipping") ? (
           <Panel
             id="product-shipping"
             title={t("Shipping")}
@@ -2931,6 +2959,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
               </a>
             </div>
           </Panel>
+          ) : null}
           {existing ? (
             <Panel id="product-advanced" title={t("Product settings")}>
               <div className="space-y-2 p-5 text-[10px] text-slate-500">

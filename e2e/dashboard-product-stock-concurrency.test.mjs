@@ -3,11 +3,19 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import ts from "typescript";
 
-const [pageSource, dataSource, rpcSource] = await Promise.all([
+const [pageSource, dataSource, rpcSource, sectionsSource] = await Promise.all([
   readFile(new URL("../src/dashboard/pages/ProductFormPage.tsx", import.meta.url), "utf8"),
   readFile(new URL("../src/dashboard/data/catalog.ts", import.meta.url), "utf8"),
   readFile(new URL("../src/dashboard/lib/rpcArgs.ts", import.meta.url), "utf8"),
+  readFile(new URL("../src/dashboard/lib/productFormSections.ts", import.meta.url), "utf8"),
 ]);
+const { valuesForHiddenSections } = await import(
+  `data:text/javascript;base64,${Buffer.from(
+    ts.transpileModule(sectionsSource, {
+      compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+    }).outputText,
+  ).toString("base64")}`
+);
 function extract(source, name) {
   const file = ts.createSourceFile(
     "source.tsx",
@@ -68,6 +76,9 @@ function editor({
   supplier,
   kindFeature = true,
   kindSaved,
+  hiddenSections = [],
+  saved = {},
+  typed = {},
 } = {}) {
   const calls = {
     payload: [],
@@ -85,11 +96,11 @@ function editor({
   };
   const dependencies = {
     id,
-    existing: { status: "Active", price: 100, compareAt: null, sku: "SKU", barcode: "", stock: baseline },
+    existing: { status: "Active", price: 100, compareAt: null, sku: "SKU", barcode: "", stock: baseline, ...saved },
     variantCount,
     variantLocked: variantCount > 1,
     stockBaseline: baseline,
-    form: { ...draft, stock, ...(id ? {} : { status: "Draft" }) },
+    form: { ...draft, stock, ...(id ? {} : { status: "Draft" }), ...(typed.brandId ? { brandId: typed.brandId } : {}) },
     pendingImages: images,
     partialDraftIdRef: { current: null },
     uploadedPreviewsRef: { current: new Set() },
@@ -122,8 +133,11 @@ function editor({
     document: { getElementById: () => null, querySelector: () => null },
     requestAnimationFrame: (callback) => callback(),
     specificationTemplate: { sections: [] },
-    specifications: {},
-    catalogDetails: {},
+    specifications: typed.specifications ?? {},
+    catalogDetails: typed.details ?? {},
+    showSection: (section) => !hiddenSections.includes(section),
+    valuesForHiddenSections,
+    EMPTY_CATALOG_DETAILS: {},
     expectedCost: "",
     productSlug: "",
     canonicalUrl: "",
@@ -601,6 +615,43 @@ test("the kind and only its filled fields are sent with the product", async () =
     attributes: { model: "iPhone 15", storage: "128GB" },
   });
   assert.deepEqual(calls.attributeErrorsShown, [false]);
+});
+
+test("sections the product type hides keep their saved values on save", async () => {
+  const savedDetails = { condition: "", grade: "", warranty: { type: "none" }, customSpecs: [], modelNumber: "" };
+  const { save, calls } = editor({
+    kindId: "general",
+    hiddenSections: ["brand", "condition", "warranty", "specifications", "shipping"],
+    saved: { brandId: "brand-saved", specifications: { storage: "128" }, catalogDetails: savedDetails },
+    // Typed before the type was switched to a digital service.
+    typed: {
+      brandId: "brand-typed",
+      specifications: { storage: "512" },
+      details: { condition: "used", grade: "A", warranty: { type: "store", duration: "12" }, customSpecs: [{ name: "x", value: "y" }], modelNumber: "M1", noindex: true },
+    },
+  });
+  await save();
+  const payload = calls.payload[0];
+  assert.equal(payload.brandId, "brand-saved");
+  assert.deepEqual(payload.specifications, { storage: "128" });
+  assert.equal(payload.advanced.details.condition, "");
+  assert.equal(payload.advanced.details.grade, "");
+  assert.equal(payload.advanced.details.modelNumber, "");
+  assert.deepEqual(payload.advanced.details.warranty, { type: "none" });
+  assert.deepEqual(payload.advanced.details.customSpecs, []);
+  // Settings outside the hidden sections still save as typed.
+  assert.equal(payload.advanced.details.noindex, true);
+});
+
+test("visible sections save what was typed", async () => {
+  const { save, calls } = editor({
+    saved: { brandId: "brand-saved", specifications: { storage: "128" } },
+    typed: { brandId: "brand-typed", specifications: { storage: "512" }, details: { condition: "used" } },
+  });
+  await save();
+  assert.equal(calls.payload[0].brandId, "brand-typed");
+  assert.deepEqual(calls.payload[0].specifications, { storage: "512" });
+  assert.equal(calls.payload[0].advanced.details.condition, "used");
 });
 
 test("before the kind migration is applied, no kind is sent with the product", async () => {

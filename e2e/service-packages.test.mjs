@@ -14,6 +14,13 @@ assert.equal(diagnostics?.length ?? 0, 0);
 // Only type imports may remain in the shared module, so both bundles can use it.
 assert.doesNotMatch(outputText, /^import /m);
 const packages = await import(`data:text/javascript;base64,${Buffer.from(outputText).toString("base64")}`);
+const { valuesForHiddenSections } = await import(
+  `data:text/javascript;base64,${Buffer.from(
+    ts.transpileModule(await read("../src/dashboard/lib/productFormSections.ts"), {
+      compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+    }).outputText,
+  ).toString("base64")}`
+);
 
 const draft = (overrides = {}) => ({
   key: overrides.key ?? `k-${Math.random()}`,
@@ -237,15 +244,16 @@ test("the product form edits services as packages and saves them on purpose", as
   assert.match(page, /package: servicePackages\[0\]\?\.label\?\.trim\(\) \?\? ""/);
   assert.match(page, /hiddenFields=\{hiddenKindFields\}/);
   assert.match(page, /\["package", \.\.\.\(fixedServiceProvider \? \["provider"\] : \[\]\)\]/);
-  // Hardware-only condition, warranty and specifications do not appear for services.
-  assert.match(page, /!servicePackagesMode \? <OptionalPanel\s+id="product-condition"/);
-  assert.match(page, /!servicePackagesMode \? <OptionalPanel id="product-warranty"/);
-  assert.match(page, /!servicePackagesMode \? <OptionalPanel\s+id="product-specifications"/);
-  assert.match(page, /!servicePackagesMode \? <Panel\s+id="product-media"/);
-  assert.match(page, /if \(!servicePackagesMode\) for \(const section of specificationTemplate\.sections\)/);
+  // Hardware-only condition, warranty, specifications and the product gallery
+  // follow the central section list, which hides them for every service.
+  assert.match(page, /\{showSection\("condition"\) \? \(\s+<OptionalPanel\s+id="product-condition"/);
+  assert.match(page, /\{showSection\("warranty"\) \? \(\s+<OptionalPanel id="product-warranty"/);
+  assert.match(page, /\{showSection\("specifications"\) \? \(\s+<OptionalPanel\s+id="product-specifications"/);
+  assert.match(page, /\{showSection\("media"\) \? <Panel\s+id="product-media"/);
+  assert.match(page, /for \(const section of showSection\("specifications"\) \? specificationTemplate\.sections : \[\]\)/);
   // New digital services do not need a product-level image or hardware specs to publish.
-  assert.match(page, /hasPublishImage: servicePackagesMode \|\| Boolean/);
-  assert.match(page, /invalidSpecifications: servicePackagesMode \? \[\] :/);
+  assert.match(page, /hasPublishImage: !showSection\("media"\) \|\| Boolean/);
+  assert.match(page, /invalidSpecifications: \(showSection\("specifications"\) \? specificationTemplate\.sections : \[\]\)/);
   assert.match(page, /<ServicePackagesEditor/);
   // Packages are validated before any write and never written by autosave.
   assert.match(page, /if \(automatic && packagesNeedSync\) return;\s+const packageCheck = validateServicePackages\(servicePackages\);/);
@@ -341,9 +349,10 @@ async function serviceSave({ id = null, drafts, existingVariants, status = "Acti
     newVariantStorage: "",
     variantColorValue: "",
     variantStorageValue: "",
-    kind: { id: "internet-card" },
-    attributes: { provider: "touch", package: "$10" },
-    effectiveAttributes: { provider: "touch", package: drafts[0]?.label ?? "$10" },
+    // A service follows the general kind: each package holds its own value.
+    kind: { id: "general" },
+    attributes: {},
+    effectiveAttributes: {},
     kindFieldVisibility: { multiVariant: false },
     attributeCheck: { valid: true, errors: [] },
     setShowAttributeErrors: () => {},
@@ -358,6 +367,10 @@ async function serviceSave({ id = null, drafts, existingVariants, status = "Acti
     specificationTemplate: { sections: [] },
     specifications: {},
     catalogDetails: {},
+    // Touch recharge hides brand, condition, warranty, specifications and shipping.
+    showSection: (section) => !["brand", "condition", "warranty", "specifications", "shipping"].includes(section),
+    valuesForHiddenSections,
+    EMPTY_CATALOG_DETAILS: {},
     expectedCost: "",
     productSlug: "",
     canonicalUrl: "",
