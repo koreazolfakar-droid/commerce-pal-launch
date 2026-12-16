@@ -343,6 +343,7 @@ async function serviceSave({ id = null, drafts, existingVariants, status = "Acti
     variantStorageValue: "",
     kind: { id: "internet-card" },
     attributes: { provider: "touch", package: "$10" },
+    effectiveAttributes: { provider: "touch", package: drafts[0]?.label ?? "$10" },
     kindFieldVisibility: { multiVariant: false },
     attributeCheck: { valid: true, errors: [] },
     setShowAttributeErrors: () => {},
