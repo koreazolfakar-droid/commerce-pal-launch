@@ -343,19 +343,22 @@ async function serviceSave({
     packageVariantIdsRef: { current: new Map() },
     planServicePackageSync: packages.planServicePackageSync,
     loadDashboardProductVariants: async () => ({ variants: existingVariants }),
-    updateDashboardProductVariant: async (variantId, input) => {
-      calls.sequence.push(`update:${variantId}`);
-      calls.writes.push(["update", variantId, input]);
+    saveAdvancedVariantBatch: async (productId, batch, options) => {
+      calls.sequence.push(`batch:${productId}`);
+      calls.writes.push(["batch", batch, options]);
+      return batch.map((entry, index) => ({
+        ...entry.input,
+        id: entry.id ?? `created-${index}`,
+        productId,
+        createdAt: "",
+        updatedAt: "",
+      }));
     },
-    createDashboardProductVariant: async (_productId, input) => {
-      const created = `created-${calls.writes.length}`;
-      calls.sequence.push(`create:${created}`);
-      calls.writes.push(["create", created, input]);
-      return { id: created };
-    },
+    refreshDashboardProductVariantCache: () => calls.sequence.push("refresh"),
     uploadDashboardVariantImage: async (_productId, variantId) => {
       calls.sequence.push(`image:${variantId}`);
-      return { url: uploadFails ? "" : `https://cdn.test/${variantId}.webp` };
+      if (uploadFails) throw new Error("upload failed");
+      return { url: `https://cdn.test/${variantId}.webp` };
     },
   };
   const syncServicePackages = evaluate(extract(page, "syncServicePackages"), syncDependencies, "syncServicePackages");
@@ -486,13 +489,15 @@ test("a new service saves as a draft, writes its packages, then publishes", asyn
   assert.equal(calls.variantManaged, true);
   assert.deepEqual(calls.sequence, [
     "save:Draft",
-    "update:default",
-    "create:created-1",
+    "batch:product-id",
     "image:default",
+    "refresh",
     "revoke:blob:card",
     "save:Active",
     "navigate:/dashboard/products/product-id",
   ]);
+  assert.equal(calls.writes.filter(([kind]) => kind === "batch").length, 1);
+  assert.equal(calls.writes.find(([kind]) => kind === "batch")[1].length, 2);
   // The product price is the cheapest package, with that package's compare-at.
   assert.equal(calls.payloads[0].price, 3.34);
   assert.equal(calls.payloads[0].compareAt, null);
@@ -531,9 +536,11 @@ test("a published service takes its new first package picture as the product ima
     existingVariants: [variant({ id: "default", price: 3.34 })],
   });
   assert.deepEqual(calls.errors, []);
-  assert.deepEqual(calls.sequence.filter((step) => step.startsWith("save:") || step.startsWith("image:")), [
+  assert.deepEqual(calls.sequence.filter((step) => step.startsWith("save:") || step.startsWith("batch:") || step.startsWith("image:") || step === "refresh"), [
     "save:Active",
+    "batch:product-id",
     "image:default",
+    "refresh",
     "save:Active",
   ]);
   assert.equal(calls.payloads[1].imageUrl, "https://cdn.test/default.webp");
@@ -569,9 +576,11 @@ test("a saved draft service is published only after its package images are saved
     existingVariants: [variant({ id: "default", price: 3.34 })],
   });
   assert.deepEqual(calls.errors, []);
-  assert.deepEqual(calls.sequence.filter((step) => step.startsWith("save:") || step.startsWith("image:")), [
+  assert.deepEqual(calls.sequence.filter((step) => step.startsWith("save:") || step.startsWith("batch:") || step.startsWith("image:") || step === "refresh"), [
     "save:Draft",
+    "batch:product-id",
     "image:default",
+    "refresh",
     "save:Active",
   ]);
   assert.equal(calls.payloads[1].imageUrl, "https://cdn.test/default.webp");
