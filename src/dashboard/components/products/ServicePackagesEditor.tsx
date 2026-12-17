@@ -258,6 +258,7 @@ export default function ServicePackagesEditor({
                 <div className="grid gap-3 sm:grid-cols-2">
                   <PackageInput
                     label={ar ? "اسم الباقة" : "Package name"}
+                    fieldKey={"package:" + index + ":label"}
                     required
                     ar={ar}
                     value={entry.label}
@@ -271,6 +272,7 @@ export default function ServicePackagesEditor({
                   />
                   <PackageInput
                     label={ar ? "التبويب" : "Tab"}
+                    fieldKey={"package:" + index + ":group"}
                     ar={ar}
                     value={entry.group}
                     placeholder={(ar ? "مثال: " : "e.g. ") + (examples?.group ?? (ar ? "كروت مسبقة الدفع" : "Prepaid vouchers"))}
@@ -284,6 +286,7 @@ export default function ServicePackagesEditor({
                   />
                   <PackageInput
                     label={ar ? "السعر" : "Price"}
+                    fieldKey={"package:" + index + ":price"}
                     required
                     ar={ar}
                     value={entry.price}
@@ -296,6 +299,7 @@ export default function ServicePackagesEditor({
                   />
                   <PackageInput
                     label={ar ? "السعر قبل الخصم" : "Compare-at price"}
+                    fieldKey={"package:" + index + ":compareAt"}
                     ar={ar}
                     value={entry.compareAt}
                     placeholder={examples?.compareAt ?? "3.50"}
@@ -343,6 +347,7 @@ export default function ServicePackagesEditor({
 
 function PackageInput({
   label,
+  fieldKey,
   value,
   onChange,
   placeholder,
@@ -357,6 +362,7 @@ function PackageInput({
   ar,
 }: {
   label: string;
+  fieldKey: string;
   value: string;
   onChange: (value: string) => void;
   placeholder: string;
@@ -381,6 +387,7 @@ function PackageInput({
       </span>
       <input
         value={value}
+        data-product-field={fieldKey}
         onChange={(event) => onChange(event.target.value)}
         placeholder={placeholder}
         disabled={disabled}
