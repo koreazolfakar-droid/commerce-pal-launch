@@ -48,6 +48,7 @@ import {
   setDashboardProductsStatus,
   updateDashboardProductVariant,
   uploadDashboardVariantImage,
+  type DashboardProductVariant,
   type DashboardProductVariantInput,
 } from "@/dashboard/data/productManagement";
 import ServicePackagesEditor, {
