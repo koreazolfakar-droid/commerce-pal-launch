@@ -76,6 +76,7 @@ export function Field({
   exampleKey,
   example: exampleText,
   error,
+  required,
 }: {
   label: string;
   value: string;
@@ -87,9 +88,12 @@ export function Field({
   /** Replaces the general example, e.g. with one for the chosen product type. */
   example?: string;
   error?: string;
+  /** Overrides the default: title, price and stock are required. */
+  required?: boolean;
 }) {
   const { t, lang } = useLanguage();
   const key = exampleKey ?? fieldKey ?? "";
+  const isRequired = required ?? ["title", "price", "stock"].includes(fieldKey ?? "");
   const example = exampleText ?? productFormExample(key, lang === "ar" ? "ar" : "en");
   const hintId = key ? `product-example-${key}` : undefined;
   const describedBy = [
@@ -100,7 +104,7 @@ export function Field({
     <label className="block">
       <span className="mb-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm font-semibold text-foreground">
         {t(label)}
-        {(["title", "price", "stock"].includes(fieldKey ?? "") && !disabled)
+        {(isRequired && !disabled)
           ? <span className="text-[11px] font-medium text-rose-700 dark:text-rose-300">{lang === "ar" ? "مطلوب" : "Required"}</span>
           : <span className="text-[11px] font-normal text-muted-foreground">{lang === "ar" ? "اختياري" : "Optional"}</span>}
       </span>

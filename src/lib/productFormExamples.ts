@@ -21,6 +21,13 @@ const PRODUCT_EXAMPLES: Readonly<Record<string, ExamplePair>> = {
   categoryId: ["الهواتف أو السماعات (اختر التصنيف الصحيح)", "Smartphones or Earbuds (choose the matching category)"],
   status: ["مسودة: مخفي، نشط: ظاهر، مؤرشف: غير معروض", "Draft: hidden, Active: public, Archived: removed from listing"],
   collection: ["منتجات جديدة أو عروض الأسبوع", "New arrivals or Weekly deals"],
+  categorySearch: ["هواتف", "Smartphones"],
+  brandSearch: ["Samsung", "Samsung"],
+  collectionSearch: ["أحدث المنتجات", "New arrivals"],
+  packageLabel: ["30 يوم + 1$ رصيد", "30 Days + $1 Credit"],
+  packageGroup: ["كروت مسبقة الدفع", "Prepaid vouchers"],
+  packagePrice: ["3.34", "3.34"],
+  packageCompareAt: ["3.50", "3.50"],
   image: ["صورة أمامية واضحة للمنتج بخلفية نظيفة", "Clear front-facing product photo on a clean background"],
 };
 
@@ -252,6 +259,54 @@ function generalExamples(entry: GeneralExamples): Readonly<Record<string, Exampl
     brandId: [`${entry.brands[0]} (اختر علامة موجودة)`, `${entry.brands[1]} (select an existing brand)`],
     categoryId: [`${entry.category[0]} (اختر التصنيف الصحيح)`, `${entry.category[1]} (choose the matching category)`],
     ...(entry.variant ? { variantStorage: [entry.variant, entry.variant] as const } : {}),
+    categorySearch: entry.category,
+    brandSearch: [firstChoice(entry.brands[0], " أو "), firstChoice(entry.brands[1], " or ")],
+  };
+}
+
+function firstChoice(text: string, separator: string): string {
+  return text.split(separator)[0].trim();
+}
+
+type ServiceExamples = {
+  /** Service name used in the SEO examples, as [Arabic, English]. */
+  name: ExamplePair;
+  productType: ExamplePair;
+  tags: string;
+  category: ExamplePair;
+  /** Brand choices, for services that have one (not Alfa or Touch). */
+  brands?: ExamplePair;
+  /** Package name, tab, price and compare-at price shown in Packages & prices. */
+  packageLabel: ExamplePair;
+  packageGroup: ExamplePair;
+  packagePrice: string;
+  packageCompareAt: string;
+};
+
+/**
+ * Digital services are sold by package, so their examples name a plan and a
+ * value instead of a phone, and the SEO text talks about buying the service.
+ */
+function serviceExamples(entry: ServiceExamples): Readonly<Record<string, ExamplePair>> {
+  return {
+    productType: entry.productType,
+    tags: [entry.tags, entry.tags],
+    seoTitle: [`${entry.name[0]} | Space Call`, `${entry.name[1]} | Space Call`],
+    seoDescription: [
+      `اشتري ${entry.name[0]} أونلاين، اختار الباقة وادفع بسهولة لدى Space Call`,
+      `Buy ${entry.name[1]} online: pick a package and pay easily at Space Call`,
+    ],
+    categoryId: [`${entry.category[0]} (اختر التصنيف الصحيح)`, `${entry.category[1]} (choose the matching category)`],
+    categorySearch: entry.category,
+    collectionSearch: entry.category,
+    ...(entry.brands ? {
+      brandId: [`${entry.brands[0]} (اختر علامة موجودة)`, `${entry.brands[1]} (select an existing brand)`] as const,
+      brandSearch: [firstChoice(entry.brands[0], " أو "), firstChoice(entry.brands[1], " or ")] as const,
+    } : {}),
+    packageLabel: entry.packageLabel,
+    packageGroup: entry.packageGroup,
+    packagePrice: [entry.packagePrice, entry.packagePrice],
+    packageCompareAt: [entry.packageCompareAt, entry.packageCompareAt],
   };
 }
 
@@ -261,6 +316,38 @@ function generalExamples(entry: GeneralExamples): Readonly<Record<string, Exampl
  * without a type keep the general (phone) examples above.
  */
 const TYPE_PRODUCT_EXAMPLES: Readonly<Record<string, Readonly<Record<string, ExamplePair>>>> = {
+  "alfa-recharge": serviceExamples({
+    name: ["تعبئة ألفا", "Alfa recharge"], productType: ["تعبئة رصيد", "Mobile recharge"],
+    tags: "Alfa, Recharge, Prepaid", category: ["ألفا", "Alfa"],
+    packageLabel: ["30 يوم + 1$ رصيد", "30 Days + $1 Credit"], packageGroup: ["كروت مسبقة الدفع", "Prepaid vouchers"],
+    packagePrice: "3.34", packageCompareAt: "3.50",
+  }),
+  "touch-recharge": serviceExamples({
+    name: ["تعبئة تاتش", "Touch recharge"], productType: ["تعبئة رصيد", "Mobile recharge"],
+    tags: "Touch, Recharge, Prepaid", category: ["تاتش", "Touch"],
+    packageLabel: ["30 يوم + 1$ رصيد", "30 Days + $1 Credit"], packageGroup: ["كروت مسبقة الدفع", "Prepaid vouchers"],
+    packagePrice: "3.34", packageCompareAt: "3.50",
+  }),
+  "internet-bundles": serviceExamples({
+    name: ["باقة إنترنت ألفا", "Alfa internet bundle"], productType: ["باقة إنترنت", "Internet bundle"],
+    tags: "Internet, Data, Alfa", category: ["باقات إنترنت", "Internet bundles"], brands: ["Alfa أو Touch", "Alfa or Touch"],
+    packageLabel: ["10 GB لمدة 30 يوم", "10 GB for 30 days"], packageGroup: ["باقات شهرية", "Monthly bundles"],
+    packagePrice: "9.00", packageCompareAt: "10.00",
+  }),
+  "streaming-subscriptions": serviceExamples({
+    name: ["اشتراك Netflix", "Netflix subscription"], productType: ["اشتراك منصة رقمية", "Streaming subscription"],
+    tags: "Netflix, Streaming, Subscription", category: ["اشتراكات المنصات الرقمية", "Streaming subscriptions"],
+    brands: ["Netflix أو Shahid", "Netflix or Shahid"],
+    packageLabel: ["Premium شهر واحد", "Premium 1 month"], packageGroup: ["Premium", "Premium"],
+    packagePrice: "9.99", packageCompareAt: "11.99",
+  }),
+  "gift-cards": serviceExamples({
+    name: ["بطاقة iTunes", "iTunes gift card"], productType: ["بطاقة هدايا رقمية", "Digital gift card"],
+    tags: "iTunes, Gift card, Apple", category: ["بطاقات هدايا رقمية", "Digital gift cards"],
+    brands: ["Apple أو Google Play", "Apple or Google Play"],
+    packageLabel: ["بطاقة 25$", "$25 card"], packageGroup: ["الحساب الأمريكي", "US account"],
+    packagePrice: "25.00", packageCompareAt: "27.00",
+  }),
   headphones: generalExamples({
     name: "Apple AirPods Pro 2", productType: ["سماعات لاسلكية", "Wireless earbuds"],
     tags: "Apple, Bluetooth, ANC", price: "249.00", compareAt: "279.00", sku: "AIRPODS-PRO2-WHT",

@@ -184,6 +184,7 @@ export async function updateDashboardProductVariant(
 export async function saveAdvancedVariantBatch(
   productId: string,
   batch: Array<{ input: DashboardProductVariantInput; id?: string; stockBaseline?: number; imageBaseline?: string }>,
+  options: { refresh?: boolean } = {},
 ): Promise<DashboardProductVariant[]> {
   await requireDashboardStaff();
   const { data, error } = await supabase.rpc("save_store_advanced_variants" as never, rpcArgs({
@@ -195,9 +196,17 @@ export async function saveAdvancedVariantBatch(
     })),
   }) as never);
   throwIfError(error, "Saving variants failed");
+  if (options.refresh !== false) {
+    invalidateNativeStoreCache();
+    broadcastStorefrontRefresh();
+  }
+  return ((data ?? []) as VariantRow[]).map(mapVariant);
+}
+
+/** Publish one storefront refresh after a multi-step service-package save completes. */
+export function refreshDashboardProductVariantCache() {
   invalidateNativeStoreCache();
   broadcastStorefrontRefresh();
-  return ((data ?? []) as VariantRow[]).map(mapVariant);
 }
 
 export async function reorderDashboardProductVariants(
@@ -233,6 +242,7 @@ export async function uploadDashboardVariantImage(
   productId: string,
   variantId: string,
   file: File,
+  options: { refresh?: boolean } = {},
 ): Promise<VariantImageUploadResult> {
   await requireDashboardStaff();
   const conversion = await convertProductImageToWebp(file, getProductImageResolution());
@@ -270,14 +280,17 @@ export async function uploadDashboardVariantImage(
     .eq("id", variantId)
     .eq("product_id", productId);
   throwIfError(updateError, "Linking variant image failed");
-  invalidateNativeStoreCache();
-  broadcastStorefrontRefresh();
+  if (options.refresh !== false) {
+    invalidateNativeStoreCache();
+    broadcastStorefrontRefresh();
+  }
   return { url, conversion };
 }
 
 export async function clearDashboardVariantImage(
   productId: string,
   variantId: string,
+  options: { refresh?: boolean } = {},
 ): Promise<void> {
   await requireDashboardStaff();
   const { error } = await supabase
@@ -286,8 +299,10 @@ export async function clearDashboardVariantImage(
     .eq("id", variantId)
     .eq("product_id", productId);
   throwIfError(error, "Clearing variant image failed");
-  invalidateNativeStoreCache();
-  broadcastStorefrontRefresh();
+  if (options.refresh !== false) {
+    invalidateNativeStoreCache();
+    broadcastStorefrontRefresh();
+  }
 }
 
 export async function loadDashboardProductCollectionIds(productId: string): Promise<string[]> {

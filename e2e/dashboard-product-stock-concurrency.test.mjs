@@ -219,6 +219,8 @@ function editor({
     navigate: (path) => calls.navigation.push(path),
     // Hardware products: the digital-service package path stays off.
     servicePackagesMode: false,
+    serviceDefaultTitle: "",
+    serviceDefaultTitleAr: "",
     packagesNeedSync: false,
     servicePackages: [],
     packageStartingPrice: null,

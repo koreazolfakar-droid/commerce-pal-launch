@@ -47,6 +47,11 @@ const ISSUE_TEXT: Record<ServicePackageField, Partial<Record<ServicePackageIssue
   },
 };
 
+/** The message shown under a package field, also used by the publish review. */
+export function servicePackageIssueText(issue: ServicePackageIssue, ar: boolean): string {
+  return issueText(issue, ar);
+}
+
 function issueText(issue: ServicePackageIssue | undefined, ar: boolean) {
   if (!issue) return "";
   const text = ISSUE_TEXT[issue.field][issue.code];
@@ -56,6 +61,7 @@ function issueText(issue: ServicePackageIssue | undefined, ar: boolean) {
 export default function ServicePackagesEditor({
   ar,
   serviceLabel,
+  examples,
   packages,
   pendingImages,
   validation,
@@ -67,6 +73,8 @@ export default function ServicePackagesEditor({
 }: {
   ar: boolean;
   serviceLabel: string;
+  /** Placeholders that fit the service: a plan for Alfa, a value for a gift card. */
+  examples?: { label: string; group: string; price: string; compareAt: string };
   packages: ServicePackageDraft[];
   pendingImages: Record<string, PendingPackageImage>;
   /** Shown only after a save attempt, so typing is never interrupted. */
@@ -118,8 +126,8 @@ export default function ServicePackagesEditor({
     <div className="space-y-4 p-5" data-testid="service-packages-editor">
       <p className="text-xs leading-5 text-muted-foreground">
         {ar
-          ? `كل باقة من ${serviceLabel} بتطلع بالمتجر كبطاقة فيها الصورة والسعر والاسم. التبويب اختياري، وبيجمع الباقات متل «كروت مسبقة الدفع» و«رصيد بالدولار».`
-          : `Each ${serviceLabel} package shows in the store as a card with its image, price and name. The tab is optional and groups packages, such as "Prepaid vouchers" and "Airtime".`}
+          ? `كل باقة من ${serviceLabel} بتطلع بالمتجر كبطاقة فيها الصورة والسعر والاسم. التبويب اختياري، وبيجمع الباقات متل «${examples?.group ?? "كروت مسبقة الدفع"}».`
+          : `Each ${serviceLabel} package shows in the store as a card with its image, price and name. The tab is optional and groups packages, such as "${examples?.group ?? "Prepaid vouchers"}".`}
       </p>
       {validation?.listIssue ? (
         <p role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700">
@@ -250,10 +258,11 @@ export default function ServicePackagesEditor({
                 <div className="grid gap-3 sm:grid-cols-2">
                   <PackageInput
                     label={ar ? "اسم الباقة" : "Package name"}
+                    fieldKey={"package:" + index + ":label"}
                     required
                     ar={ar}
                     value={entry.label}
-                    placeholder={ar ? "مثال: 30 يوم + 1$ رصيد" : "e.g. 30 Days + $1 Credit"}
+                    placeholder={(ar ? "مثال: " : "e.g. ") + (examples?.label ?? (ar ? "30 يوم + 1$ رصيد" : "30 Days + $1 Credit"))}
                     error={issueText(rowIssues.label, ar)}
                     disabled={disabled}
                     maxLength={SERVICE_PACKAGE_LABEL_MAX}
@@ -263,9 +272,10 @@ export default function ServicePackagesEditor({
                   />
                   <PackageInput
                     label={ar ? "التبويب" : "Tab"}
+                    fieldKey={"package:" + index + ":group"}
                     ar={ar}
                     value={entry.group}
-                    placeholder={ar ? "مثال: كروت مسبقة الدفع" : "e.g. Prepaid vouchers"}
+                    placeholder={(ar ? "مثال: " : "e.g. ") + (examples?.group ?? (ar ? "كروت مسبقة الدفع" : "Prepaid vouchers"))}
                     error={issueText(rowIssues.group, ar)}
                     disabled={disabled}
                     list={groupListId}
@@ -276,10 +286,11 @@ export default function ServicePackagesEditor({
                   />
                   <PackageInput
                     label={ar ? "السعر" : "Price"}
+                    fieldKey={"package:" + index + ":price"}
                     required
                     ar={ar}
                     value={entry.price}
-                    placeholder="3.34"
+                    placeholder={examples?.price ?? "3.34"}
                     numeric
                     error={issueText(rowIssues.price, ar)}
                     disabled={disabled}
@@ -288,9 +299,10 @@ export default function ServicePackagesEditor({
                   />
                   <PackageInput
                     label={ar ? "السعر قبل الخصم" : "Compare-at price"}
+                    fieldKey={"package:" + index + ":compareAt"}
                     ar={ar}
                     value={entry.compareAt}
-                    placeholder="3.50"
+                    placeholder={examples?.compareAt ?? "3.50"}
                     numeric
                     error={issueText(rowIssues.compareAt, ar)}
                     disabled={disabled}
@@ -335,6 +347,7 @@ export default function ServicePackagesEditor({
 
 function PackageInput({
   label,
+  fieldKey,
   value,
   onChange,
   placeholder,
@@ -349,6 +362,7 @@ function PackageInput({
   ar,
 }: {
   label: string;
+  fieldKey: string;
   value: string;
   onChange: (value: string) => void;
   placeholder: string;
@@ -373,6 +387,7 @@ function PackageInput({
       </span>
       <input
         value={value}
+        data-product-field={fieldKey}
         onChange={(event) => onChange(event.target.value)}
         placeholder={placeholder}
         disabled={disabled}

@@ -42,20 +42,26 @@ import {
   deleteDashboardProductSafe,
   duplicateDashboardProduct,
   loadDashboardProductCollectionIds,
-  createDashboardProductVariant,
   loadDashboardProductVariants,
+  saveAdvancedVariantBatch,
+  refreshDashboardProductVariantCache,
+  clearDashboardVariantImage,
   setDashboardProductsStatus,
   updateDashboardProductVariant,
   uploadDashboardVariantImage,
   type DashboardProductVariant,
+  type DashboardProductVariantInput,
 } from "@/dashboard/data/productManagement";
 import ServicePackagesEditor, {
+  servicePackageIssueText,
   type PendingPackageImage,
 } from "@/dashboard/components/products/ServicePackagesEditor";
 import {
   emptyServicePackage,
   parsePackagePrice,
   planServicePackageSync,
+  chunkVariantBatch,
+  servicePackageImagesToClear,
   servicePackagesFromVariants,
   servicePackageCoverImage,
   servicePackageStartingPrice,
@@ -98,6 +104,8 @@ import ProductSpecificationSetup from "@/dashboard/components/products/ProductSp
 import {
   categoryForProductType,
   isServiceType,
+  collectionFitsType,
+  PRODUCT_TYPES,
   productFormSectionVisible,
   productTypeExample,
   productTypeForCategory,
@@ -222,6 +230,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
   const [brandSearch, setBrandSearch] = useState("");
   const [categorySearch, setCategorySearch] = useState("");
   const [collectionSearch, setCollectionSearch] = useState("");
+  const [showAllCollections, setShowAllCollections] = useState(false);
   const [showBrandCreate, setShowBrandCreate] = useState(false);
   const [showCollectionCreate, setShowCollectionCreate] = useState(false);
   const [newBrandName, setNewBrandName] = useState("");
@@ -488,7 +497,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
       ),
     [categories, categorySearch, form.categoryId],
   );
-  const visibleCollections = useMemo(
+  const matchingCollections = useMemo(
     () =>
       collections.filter(
         (collection) =>
@@ -594,6 +603,16 @@ export default function ProductFormPage({ id }: { id?: string }) {
   // Digital services sell packages (variants with a Package option) instead of
   // colour/storage variants, product-level price and stock.
   const servicePackagesMode = isServiceType(selectedProductType);
+  // A service lists the collections about it first (an "Alfa" collection for
+  // Alfa recharge); the device collections wait behind "Show all".
+  const collectionsNarrowed = servicePackagesMode && !showAllCollections && !collectionSearch.trim();
+  const visibleCollections = collectionsNarrowed && selectedProductType
+    ? matchingCollections.filter((collection) =>
+        collectionIds.includes(collection.id) ||
+        collectionFitsType(collection.title, selectedProductType, selectedCategory?.name),
+      )
+    : matchingCollections;
+  const hiddenCollectionCount = matchingCollections.length - visibleCollections.length;
   const [servicePackages, setServicePackages] = useState<ServicePackageDraft[]>([]);
   const [packageImages, setPackageImages] = useState<Record<string, PendingPackageImage>>({});
   const [packagesDirty, setPackagesDirty] = useState(false);
@@ -609,6 +628,12 @@ export default function ProductFormPage({ id }: { id?: string }) {
   const packageStartingPrice = servicePackageStartingPrice(servicePackages);
   // Services have no photo panel: the first package image is the service image,
   // and publishing needs at least one package image (saved or waiting to upload).
+  // A digital service may be saved without a name: it is named after its
+  // type ("Alfa recharge" / "تعبئة ألفا"). Every other product needs one.
+  const serviceDefaultTitle = servicePackagesMode && selectedProductType ? selectedProductType.label : "";
+  const serviceDefaultTitleAr = servicePackagesMode && selectedProductType ? selectedProductType.labelAr : "";
+  const effectiveTitle = form.title.trim() || serviceDefaultTitle;
+  const effectiveTitleAr = form.titleAr?.trim() || (form.title.trim() ? "" : serviceDefaultTitleAr);
   const packageImageReady = servicePackagesMode &&
     servicePackagesHaveImage(servicePackages, Object.keys(packageImages));
   // Keep legacy required attributes synchronized from the package editor.
@@ -685,7 +710,11 @@ export default function ProductFormPage({ id }: { id?: string }) {
     setPackagesDirty(true);
   };
 
-  /** Writes the packages as variants, then uploads their new card images. */
+  /**
+   * Persist every package/variant change in one PostgreSQL transaction. Media
+   * uploads remain retryable external operations; cache refresh is deferred
+   * until all uploads have completed so the storefront never sees a half-sync.
+   */
   const syncServicePackages = async (productId: string) => {
     const drafts = servicePackages.map((entry) => ({
       ...entry,
@@ -693,26 +722,89 @@ export default function ProductFormPage({ id }: { id?: string }) {
     }));
     const { variants } = await loadDashboardProductVariants(productId);
     const plan = planServicePackageSync(variants, drafts);
+    const existingById = new Map(variants.map((variant) => [variant.id, variant]));
+    const batchEntries: Array<{
+      key?: string;
+      id?: string;
+      input: DashboardProductVariantInput;
+      stockBaseline?: number;
+      imageBaseline?: string;
+    }> = [
+      ...plan.updates.map((item) => {
+        const current = existingById.get(item.id);
+        if (!current) throw new Error("A service package variant no longer exists. Reload and try again.");
+        return {
+          key: item.key,
+          id: item.id,
+          stockBaseline: current.stock,
+          imageBaseline: current.imageUrl,
+          input: {
+            ...item.input,
+            details: current.details ?? null,
+            expectedCost: current.expectedCost ?? null,
+          } as DashboardProductVariantInput,
+        };
+      }),
+      ...plan.creates.map((item) => ({
+        key: item.key,
+        input: {
+          ...item.input,
+          details: null,
+          expectedCost: null,
+        } as DashboardProductVariantInput,
+      })),
+      ...plan.deactivate.map((item) => {
+        const current = existingById.get(item.id);
+        if (!current) throw new Error("A service package variant no longer exists. Reload and try again.");
+        return {
+          id: item.id,
+          stockBaseline: current.stock,
+          imageBaseline: current.imageUrl,
+          input: {
+            ...item.input,
+            details: current.details ?? null,
+            expectedCost: current.expectedCost ?? null,
+          } as DashboardProductVariantInput,
+        };
+      }),
+    ];
+
+    // Each RPC call is one DB transaction of at most 100 rows. Package rows come
+    // first, so all of them are saved together in the first call; any later
+    // call only switches old rows off. Existing variant IDs and order
+    // references are preserved; removed packages are deactivated, not deleted.
+    const savedVariants: DashboardProductVariant[] = [];
     const ids = new Map<string, string>();
-    for (const item of plan.updates) {
-      await updateDashboardProductVariant(item.id, item.input);
-      ids.set(item.key, item.id);
-      packageVariantIdsRef.current.set(item.key, item.id);
-    }
-    for (const item of plan.creates) {
-      const created = await createDashboardProductVariant(productId, item.input);
-      ids.set(item.key, created.id);
-      packageVariantIdsRef.current.set(item.key, created.id);
-    }
-    for (const item of plan.deactivate) {
-      await updateDashboardProductVariant(item.id, item.input);
-    }
     const uploadedUrls = new Map<string, string>();
-    for (const [key, pending] of Object.entries(packageImages)) {
-      const variantId = ids.get(key);
-      if (!variantId) continue;
-      const uploaded = await uploadDashboardVariantImage(productId, variantId, pending.file);
-      uploadedUrls.set(key, uploaded.url);
+    let wrote = false;
+    try {
+      for (const chunk of chunkVariantBatch(batchEntries)) {
+        savedVariants.push(...(await saveAdvancedVariantBatch(productId, chunk, { refresh: false })));
+        wrote = true;
+      }
+      batchEntries.forEach((entry, index) => {
+        if (entry.key && savedVariants[index]) {
+          ids.set(entry.key, savedVariants[index].id);
+          packageVariantIdsRef.current.set(entry.key, savedVariants[index].id);
+        }
+      });
+
+      // The batch keeps a saved picture when the new one is empty, so a
+      // picture the merchant removed is cleared here.
+      for (const variantId of servicePackageImagesToClear(plan.updates, variants, Object.keys(packageImages))) {
+        await clearDashboardVariantImage(productId, variantId, { refresh: false });
+      }
+
+      for (const [key, pending] of Object.entries(packageImages)) {
+        const variantId = ids.get(key) ?? drafts.find((entry) => entry.key === key)?.variantId;
+        if (!variantId) throw new Error("The package image could not be linked. Retry saving the packages.");
+        const uploaded = await uploadDashboardVariantImage(productId, variantId, pending.file, { refresh: false });
+        uploadedUrls.set(key, uploaded.url);
+      }
+    } finally {
+      // Refresh once, also when a later step failed after rows were saved,
+      // so the store never keeps showing the old packages.
+      if (wrote) refreshDashboardProductVariantCache();
     }
     return {
       drafts: drafts.map((entry) => ({
@@ -809,7 +901,12 @@ export default function ProductFormPage({ id }: { id?: string }) {
         );
       }
       changeCategory(category.id, template);
-      if (!(form.productType ?? "").trim()) update("productType", type.label);
+      // Fill the type when empty, and replace one that only came from an
+      // earlier tile (a service hides this field, so it can't be fixed by hand).
+      const currentType = (form.productType ?? "").trim();
+      if (!currentType || PRODUCT_TYPES.some((other) => other.label === currentType)) {
+        if (currentType !== type.label) update("productType", type.label);
+      }
     } catch (cause) {
       toast.error(
         cause instanceof Error
@@ -1035,9 +1132,19 @@ export default function ProductFormPage({ id }: { id?: string }) {
       };
     }),
   };
+  const servicePackageCheck = servicePackagesMode ? validateServicePackages(servicePackages) : null;
+  const servicePackageReview = servicePackageCheck ? {
+    listIssue: servicePackageCheck.listIssue,
+    invalid: servicePackageCheck.issues.map((issue) => ({
+      index: servicePackages.findIndex((entry) => entry.key === issue.key),
+      field: issue.field,
+      message: servicePackageIssueText(issue, false),
+      messageAr: servicePackageIssueText(issue, true),
+    })),
+  } : undefined;
   const publishReadiness = buildProductPublishReadiness({
     kindFields: kindFieldsForReview,
-    validationErrors: validateProductDraft(form, false, variantLocked || servicePackagesMode).errors,
+    validationErrors: validateProductDraft({ ...form, title: effectiveTitle }, false, variantLocked || servicePackagesMode).errors,
     invalidSpecifications: (showSection("specifications") ? specificationTemplate.sections : []).flatMap((section) =>
       section.fields.flatMap((field) => {
         const message = validateSpecificationValue(field, specifications[field.key] ?? "");
@@ -1069,6 +1176,8 @@ export default function ProductFormPage({ id }: { id?: string }) {
     seoTitle: form.seoTitle,
     seoDescription: form.seoDescription,
     stock: servicePackagesMode ? "1" : form.stock,
+    isService: servicePackagesMode,
+    servicePackages: servicePackagesMode ? servicePackageReview : undefined,
     specificationFields: showSection("specifications") ? specificationKeys(specificationTemplate).length : 0,
     filledSpecifications: specificationKeys(specificationTemplate).filter((key) =>
       Boolean(specifications[key]?.trim()),
@@ -1219,8 +1328,11 @@ export default function ProductFormPage({ id }: { id?: string }) {
   };
   const handleSave = async (statusOverride?: ProductStatus, automatic = false) => {
     const status = statusOverride ?? form.status;
+    // A service left without a name is saved under its type's name.
+    const saveTitle = form.title.trim() ? form.title : serviceDefaultTitle;
+    const saveTitleAr = form.titleAr?.trim() || (form.title.trim() ? "" : serviceDefaultTitleAr);
     const validation = validateProductDraft({
-      title: form.title,
+      title: saveTitle,
       price: form.price,
       compareAt: form.compareAt,
       sku: form.sku,
@@ -1365,7 +1477,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
     try {
       const productInput = {
         id: id ?? partialDraftIdRef.current ?? undefined,
-        title: form.title,
+        title: saveTitle,
         description: form.description,
         brandId: sectionValues.brandId,
         categoryId: form.categoryId || null,
@@ -1402,11 +1514,20 @@ export default function ProductFormPage({ id }: { id?: string }) {
                 .filter(Boolean),
             ),
           ].sort(),
-          titleAr: form.titleAr?.trim() ?? "",
+          titleAr: saveTitleAr,
           descriptionAr: form.descriptionAr?.trim() ?? "",
         },
       };
       const savedProduct = await saveDashboardProduct(productInput);
+      // The service was saved under its type's name: show that name too, so
+      // the form matches what was saved.
+      if (!form.title.trim() && saveTitle.trim()) {
+        setForm((current) => current.title.trim() ? current : {
+          ...current,
+          title: saveTitle,
+          titleAr: current.titleAr?.trim() ? current.titleAr : saveTitleAr,
+        });
+      }
       if (!id) {
         createdDraftId = savedProduct.id;
         partialDraftIdRef.current = savedProduct.id;
@@ -1419,7 +1540,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
             savedProduct.id,
             pending.file,
             getProductImageResolution(),
-            pending.altText || form.title,
+            pending.altText || saveTitle,
             position,
             position === 0,
           );
@@ -1536,7 +1657,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
           current
             ? {
                 ...current,
-                name: form.title.trim(),
+                name: saveTitle,
                 description: form.description.trim(),
                 brandId: sectionValues.brandId,
                 brand: selectedBrand?.name ?? "",
@@ -1659,7 +1780,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
   const canAutosave = dirty && !loading && !saving && !mediaBusy && !variantsBusy &&
     !creatingReference && pendingAction === null && pendingImages.length === 0 &&
     !variantColorValue.trim() && !variantStorageValue.trim() && form.status === "Draft" &&
-    (!id || existing?.status === "Draft") && Boolean(form.title.trim());
+    (!id || existing?.status === "Draft") && Boolean(effectiveTitle);
   useEffect(() => {
     if (!canAutosave || attemptedAutosave.current === draftSnapshot) return;
     const timer = window.setTimeout(() => {
@@ -2149,7 +2270,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
           ...(showKindPanel
             ? [{ id: "product-kind", label: ar ? `تفاصيل ${kind.labelAr}` : `${kind.label} details`, complete: attributeCheck.valid }]
             : []),
-          { id: "product-information", label: "General", complete: Boolean(form.title.trim()) },
+          { id: "product-information", label: "General", complete: Boolean(effectiveTitle.trim()) },
           ...(showSection("condition")
             ? [{ id: "product-condition", label: ar ? "الحالة" : "Condition", complete: Boolean(catalogDetails.condition) }]
             : []),
@@ -2242,6 +2363,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
                 fieldKey="title"
                 example={typeExample("title")}
                 error={fieldErrors.title}
+                required={!servicePackagesMode}
               />
               <label className="block">
                 <span className="mb-1.5 block text-sm font-semibold text-foreground">
@@ -2311,7 +2433,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
                         type="search"
                         value={brandSearch}
                         onChange={(event) => setBrandSearch(event.target.value)}
-                        placeholder={ar ? "ابحث مثل: Samsung" : "Search e.g. Samsung"}
+                        placeholder={(ar ? "ابحث مثل: " : "Search e.g. ") + typeExample("brandSearch")}
                         aria-label={t("Search brands...")}
                         className="dashboard-select-filter mb-1.5 h-9 w-full rounded-lg border border-border bg-card px-3 text-[12px] text-foreground outline-none focus:border-primary"
                       />
@@ -2370,7 +2492,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
                         type="search"
                         value={categorySearch}
                         onChange={(event) => setCategorySearch(event.target.value)}
-                        placeholder={ar ? "ابحث مثل: هواتف" : "Search e.g. Smartphones"}
+                        placeholder={(ar ? "ابحث مثل: " : "Search e.g. ") + typeExample("categorySearch")}
                         aria-label={t("Search categories...")}
                         className="dashboard-select-filter mb-1.5 h-9 w-full rounded-lg border border-border bg-card px-3 text-[12px] text-foreground outline-none focus:border-primary"
                       />
@@ -2554,11 +2676,17 @@ export default function ProductFormPage({ id }: { id?: string }) {
                 type="search"
                 value={collectionSearch}
                 onChange={(event) => setCollectionSearch(event.target.value)}
-                placeholder={ar ? "مثال: أحدث المنتجات" : "e.g. New arrivals"}
+                placeholder={(ar ? "مثال: " : "e.g. ") + typeExample("collectionSearch")}
                 aria-label={t("Search collections...")}
                 className="mb-3 h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-[12px] outline-none focus:border-indigo-400"
               />
-              <div className="grid max-h-72 gap-2 overflow-y-auto rounded-xl border border-slate-100 p-2 sm:grid-cols-2">
+              <div
+                className={
+                  visibleCollections.length === 0 && hiddenCollectionCount > 0
+                    ? "hidden"
+                    : "grid max-h-72 gap-2 overflow-y-auto rounded-xl border border-slate-100 p-2 sm:grid-cols-2"
+                }
+              >
                 {visibleCollections.map((collection) => {
                   const checked = collectionIds.includes(collection.id);
                   return (
@@ -2586,6 +2714,20 @@ export default function ProductFormPage({ id }: { id?: string }) {
                   );
                 })}
               </div>
+              {hiddenCollectionCount > 0 ? (
+                <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
+                  {visibleCollections.length === 0 ? (
+                    <span>{ar ? "ما في مجموعة إلها علاقة بهالخدمة بعد." : "No collection is about this service yet."}</span>
+                  ) : null}
+                  <button
+                    type="button"
+                    onClick={() => setShowAllCollections(true)}
+                    className="font-bold text-indigo-600"
+                  >
+                    {ar ? `اعرض كل المجموعات (${hiddenCollectionCount})` : `Show all collections (${hiddenCollectionCount})`}
+                  </button>
+                </div>
+              ) : null}
               {role === "admin" ? (
                 <div className="mt-3 space-y-2">
                   <button
@@ -2633,6 +2775,12 @@ export default function ProductFormPage({ id }: { id?: string }) {
               <ServicePackagesEditor
                 ar={ar}
                 serviceLabel={ar ? selectedProductType.labelAr : selectedProductType.label}
+                examples={{
+                  label: typeExample("packageLabel"),
+                  group: typeExample("packageGroup"),
+                  price: typeExample("packagePrice"),
+                  compareAt: typeExample("packageCompareAt"),
+                }}
                 packages={servicePackages}
                 pendingImages={packageImages}
                 validation={packageValidation}
@@ -2943,14 +3091,17 @@ export default function ProductFormPage({ id }: { id?: string }) {
           ) : null}
           <Panel id="product-organization" title={t("Product organization")}>
             <div className="space-y-4 p-5">
-              <Field
-                label={t("Product type")}
-                value={form.productType}
-                onChange={(value) => update("productType", value)}
-                fieldKey="productType"
-                example={typeExample("productType")}
-                error={fieldErrors.productType}
-              />
+              {/* A service's type is the tile picked above; it is saved without a second field. */}
+              {servicePackagesMode ? null : (
+                <Field
+                  label={t("Product type")}
+                  value={form.productType}
+                  onChange={(value) => update("productType", value)}
+                  fieldKey="productType"
+                  example={typeExample("productType")}
+                  error={fieldErrors.productType}
+                />
+              )}
               <Field
                 label={t("Tags")}
                 value={form.tags}

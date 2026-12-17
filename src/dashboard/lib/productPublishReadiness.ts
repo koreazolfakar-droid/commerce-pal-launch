@@ -27,6 +27,20 @@ export type ProductReviewInput = {
     total: number;
     invalid: { key: string; label: string; labelAr: string; message: string; messageAr: string }[];
   };
+  /**
+   * Package problems of a digital service, the same ones that stop its save,
+   * so the review never says "ready" while publishing would be refused.
+   */
+  servicePackages?: {
+    /** "empty" when no package exists. */
+    listIssue: "empty" | "too_many" | null;
+    invalid: { index: number; field: string; message: string; messageAr: string }[];
+  };
+  /**
+   * Digital services have no barcode, and the storefront falls back to the
+   * title when SEO is empty, so neither gets a tip for them.
+   */
+  isService?: boolean;
   isNew: boolean;
   hasPublishImage: boolean;
   hasAnyImage: boolean;
@@ -121,6 +135,35 @@ export function buildProductPublishReadiness(input: ProductReviewInput): Product
     });
   }
 
+  const packages = input.servicePackages;
+  if (packages?.listIssue) blockers.push({
+    id: "packages-" + packages.listIssue, kind: "blocker", sectionId: "product-variants",
+    titleEn: "Packages", titleAr: "الباقات",
+    detailEn: packages.listIssue === "empty" ? "Add at least one package." : "Remove packages to stay within the limit.",
+    detailAr: packages.listIssue === "empty" ? "زيد باقة وحدة على الأقل." : "شيل باقات لتضل ضمن الحد.",
+  });
+  // Report every invalid field, not merely the first error in each package.
+  // Each blocker carries a stable selector so the review can focus its exact input.
+  const packageFieldLabels: Record<string, { en: string; ar: string }> = {
+    label: { en: "Name", ar: "الاسم" },
+    group: { en: "Tab", ar: "التبويب" },
+    price: { en: "Price", ar: "السعر" },
+    compareAt: { en: "Compare-at price", ar: "السعر قبل الخصم" },
+  };
+  for (const issue of packages?.invalid ?? []) {
+    const fieldLabel = packageFieldLabels[issue.field] ?? { en: issue.field, ar: issue.field };
+    blockers.push({
+      id: `package-${issue.index}-${issue.field}`,
+      kind: "blocker",
+      sectionId: "product-variants",
+      fieldKey: `package:${issue.index}:${issue.field}`,
+      titleEn: `Package ${issue.index + 1} · ${fieldLabel.en}`,
+      titleAr: `الباقة ${issue.index + 1} · ${fieldLabel.ar}`,
+      detailEn: issue.message,
+      detailAr: issue.messageAr,
+    });
+  }
+
   for (const field of input.kindFields?.invalid ?? []) {
     blockers.push({
       id: "invalid-attribute-" + field.key, kind: "blocker",
@@ -149,7 +192,7 @@ export function buildProductPublishReadiness(input: ProductReviewInput): Product
     "An internal product code helps identify the right item.",
     "رمز داخلي يسهّل تمييز المنتج وتتبع المخزون.",
   );
-  if (!input.barcode.trim()) addTip(
+  if (!input.isService && !input.barcode.trim()) addTip(
     "barcode", "product-inventory", "Barcode", "الباركود",
     "Enter the exact barcode if the manufacturer supplies one; do not invent it.",
     "أدخل الباركود الحقيقي إذا كان متوفراً، ولا تستخدم رقماً افتراضياً.",
@@ -171,7 +214,7 @@ export function buildProductPublishReadiness(input: ProductReviewInput): Product
     "Add verified facts from the product's exact model.",
     "أدخل المواصفات المؤكدة للموديل نفسه.",
   );
-  if (!input.seoTitle.trim() || !input.seoDescription.trim()) addTip(
+  if (!input.isService && (!input.seoTitle.trim() || !input.seoDescription.trim())) addTip(
     "seo", "product-seo", "Search appearance", "ظهور المنتج في البحث",
     "A descriptive SEO title and description can improve how the listing appears.",
     "أضف عنوان SEO ووصفاً مختصراً لتحسين طريقة ظهور المنتج في البحث.",
@@ -187,11 +230,12 @@ export function buildProductPublishReadiness(input: ProductReviewInput): Product
     .filter((key) => !coreKeys.includes(key) && Boolean(input.validationErrors[key]));
   const checksTotal = coreKeys.length + extraValidation.length +
     Number(input.isNew) + Number(input.specificationFields > 0) +
-    Number(Boolean(input.kindFields?.total));
+    Number(Boolean(input.kindFields?.total)) + Number(Boolean(packages));
   const checksPassed = coreKeys.filter((key) => !input.validationErrors[key]).length +
     Number(input.isNew && input.hasPublishImage) +
     Number(input.specificationFields > 0 && input.invalidSpecifications.length === 0) +
-    Number(Boolean(input.kindFields?.total) && !input.kindFields?.invalid.length);
+    Number(Boolean(input.kindFields?.total) && !input.kindFields?.invalid.length) +
+    Number(Boolean(packages) && !packages?.listIssue && !packages?.invalid.length);
 
   return {
     blockers, recommendations, checksPassed, checksTotal,

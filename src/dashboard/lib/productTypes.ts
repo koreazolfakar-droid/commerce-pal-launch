@@ -559,3 +559,26 @@ export function productTypeExample(
   const arabic = lang === "ar" || key.endsWith("Ar");
   return type.examples[field][arabic ? 0 : 1];
 }
+
+/**
+ * Whether a collection's title is about this service type, so a service shows
+ * "Alfa" and not "POCO" first. Matches the type's names, its aliases and the
+ * chosen category's name in either direction ("Alfa" in "Alfa recharge").
+ */
+export function collectionFitsType(
+  title: string,
+  type: Pick<ProductTypeProfile, "label" | "labelAr" | "aliases" | "categoryLabel" | "categoryLabelAr">,
+  categoryName?: string | null,
+): boolean {
+  const key = categoryKey(title);
+  if (key.length < 2) return false;
+  const terms = [type.label, type.labelAr, type.categoryLabel, type.categoryLabelAr, categoryName, ...(type.aliases ?? [])]
+    .filter((term): term is string => Boolean(term))
+    .map(categoryKey)
+    .filter((term) => term.length >= 2);
+  return terms.some((term) =>
+    term === key ||
+    term.split("-").includes(key) ||
+    key.split("-").includes(term),
+  );
+}

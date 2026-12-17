@@ -332,6 +332,7 @@ function evaluate(source, dependencies, result) {
 async function serviceSave({
   id = null, drafts, existingVariants, status = "Active", automatic = false,
   existingStatus = "Active", withImage = true, uploadFails = false, formImage = "https://cdn.test/p.webp",
+  title = "Touch",
 }) {
   const page = await read("../src/dashboard/pages/ProductFormPage.tsx");
   const calls = { sequence: [], payloads: [], writes: [], errors: [], state: {} };
@@ -342,19 +343,28 @@ async function serviceSave({
     packageVariantIdsRef: { current: new Map() },
     planServicePackageSync: packages.planServicePackageSync,
     loadDashboardProductVariants: async () => ({ variants: existingVariants }),
-    updateDashboardProductVariant: async (variantId, input) => {
-      calls.sequence.push(`update:${variantId}`);
-      calls.writes.push(["update", variantId, input]);
+    saveAdvancedVariantBatch: async (productId, batch, options) => {
+      calls.sequence.push(`batch:${productId}`);
+      calls.writes.push(["batch", batch, options]);
+      return batch.map((entry, index) => ({
+        ...entry.input,
+        id: entry.id ?? `created-${index}`,
+        productId,
+        createdAt: "",
+        updatedAt: "",
+      }));
     },
-    createDashboardProductVariant: async (_productId, input) => {
-      const created = `created-${calls.writes.length}`;
-      calls.sequence.push(`create:${created}`);
-      calls.writes.push(["create", created, input]);
-      return { id: created };
+    refreshDashboardProductVariantCache: () => calls.sequence.push("refresh"),
+    chunkVariantBatch: packages.chunkVariantBatch,
+    servicePackageImagesToClear: packages.servicePackageImagesToClear,
+    clearDashboardVariantImage: async (_productId, variantId, options) => {
+      calls.sequence.push(`clear:${variantId}`);
+      calls.writes.push(["clear", variantId, options]);
     },
     uploadDashboardVariantImage: async (_productId, variantId) => {
       calls.sequence.push(`image:${variantId}`);
-      return { url: uploadFails ? "" : `https://cdn.test/${variantId}.webp` };
+      if (uploadFails) throw new Error("upload failed");
+      return { url: `https://cdn.test/${variantId}.webp` };
     },
   };
   const syncServicePackages = evaluate(extract(page, "syncServicePackages"), syncDependencies, "syncServicePackages");
@@ -368,7 +378,7 @@ async function serviceSave({
     variantCount: existingVariants.length,
     variantLocked: existingVariants.length > 1,
     stockBaseline: 0,
-    form: { title: "Touch", description: "", brandId: "", categoryId: "c", status, price: "", compareAt: "", sku: "", barcode: "", stock: "", imageUrl: formImage, seoTitle: "", seoDescription: "", productType: "", tags: "", titleAr: "", descriptionAr: "" },
+    form: { title, description: "", brandId: "", categoryId: "c", status, price: "", compareAt: "", sku: "", barcode: "", stock: "", imageUrl: formImage, seoTitle: "", seoDescription: "", productType: "", tags: "", titleAr: "", descriptionAr: "" },
     pendingImages: [],
     partialDraftIdRef: { current: null },
     uploadedPreviewsRef: { current: new Set() },
@@ -412,8 +422,9 @@ async function serviceSave({
     persistedCollectionIds: [],
     brands: [],
     categories: [],
-    validateProductDraft: (_draft, _unpriced, variantManaged) => {
+    validateProductDraft: (draft, _unpriced, variantManaged) => {
       calls.variantManaged = variantManaged;
+      calls.validatedTitle = draft.title;
       return { valid: true, errors: {} };
     },
     validateSpecificationValue: () => null,
@@ -450,6 +461,8 @@ async function serviceSave({
     URL: { revokeObjectURL: (url) => calls.sequence.push(`revoke:${url}`) },
     servicePackagesMode: true,
     packagesNeedSync: true,
+    serviceDefaultTitle: "Alfa recharge",
+    serviceDefaultTitleAr: "تعبئة ألفا",
     servicePackages: drafts,
     packageStartingPrice: packages.servicePackageStartingPrice(drafts),
     packageImages: images,
@@ -482,13 +495,15 @@ test("a new service saves as a draft, writes its packages, then publishes", asyn
   assert.equal(calls.variantManaged, true);
   assert.deepEqual(calls.sequence, [
     "save:Draft",
-    "update:default",
-    "create:created-1",
+    "batch:product-id",
     "image:default",
+    "refresh",
     "revoke:blob:card",
     "save:Active",
     "navigate:/dashboard/products/product-id",
   ]);
+  assert.equal(calls.writes.filter(([kind]) => kind === "batch").length, 1);
+  assert.equal(calls.writes.find(([kind]) => kind === "batch")[1].length, 2);
   // The product price is the cheapest package, with that package's compare-at.
   assert.equal(calls.payloads[0].price, 3.34);
   assert.equal(calls.payloads[0].compareAt, null);
@@ -507,6 +522,18 @@ test("a new service saves as a draft, writes its packages, then publishes", asyn
   assert.equal(calls.payloads[1].imageUrl, "https://cdn.test/default.webp");
 });
 
+test("a service saved with no product name takes its type's name", async () => {
+  const calls = await serviceSave({
+    title: "",
+    drafts: [draft({ key: "touch-1" })],
+    existingVariants: [variant({ id: "default", price: 3.34 })],
+  });
+  assert.deepEqual(calls.errors, []);
+  assert.equal(calls.validatedTitle, "Alfa recharge");
+  assert.equal(calls.payloads[0].title, "Alfa recharge");
+  assert.equal(calls.payloads[0].organization.titleAr, "تعبئة ألفا");
+});
+
 test("a published service takes its new first package picture as the product image", async () => {
   const calls = await serviceSave({
     id: "product-id",
@@ -515,9 +542,11 @@ test("a published service takes its new first package picture as the product ima
     existingVariants: [variant({ id: "default", price: 3.34 })],
   });
   assert.deepEqual(calls.errors, []);
-  assert.deepEqual(calls.sequence.filter((step) => step.startsWith("save:") || step.startsWith("image:")), [
+  assert.deepEqual(calls.sequence.filter((step) => step.startsWith("save:") || step.startsWith("batch:") || step.startsWith("image:") || step === "refresh"), [
     "save:Active",
+    "batch:product-id",
     "image:default",
+    "refresh",
     "save:Active",
   ]);
   assert.equal(calls.payloads[1].imageUrl, "https://cdn.test/default.webp");
@@ -553,9 +582,11 @@ test("a saved draft service is published only after its package images are saved
     existingVariants: [variant({ id: "default", price: 3.34 })],
   });
   assert.deepEqual(calls.errors, []);
-  assert.deepEqual(calls.sequence.filter((step) => step.startsWith("save:") || step.startsWith("image:")), [
+  assert.deepEqual(calls.sequence.filter((step) => step.startsWith("save:") || step.startsWith("batch:") || step.startsWith("image:") || step === "refresh"), [
     "save:Draft",
+    "batch:product-id",
     "image:default",
+    "refresh",
     "save:Active",
   ]);
   assert.equal(calls.payloads[1].imageUrl, "https://cdn.test/default.webp");
@@ -580,4 +611,81 @@ test("autosave never writes unsaved package edits", async () => {
     automatic: true,
   });
   assert.deepEqual(calls.sequence, []);
+});
+
+test("batches never exceed the 100 rows the database accepts", () => {
+  assert.deepEqual(packages.chunkVariantBatch([]), []);
+  const rows = Array.from({ length: 230 }, (_, index) => index);
+  assert.deepEqual(packages.chunkVariantBatch(rows).map((chunk) => chunk.length), [100, 100, 30]);
+  assert.deepEqual(packages.chunkVariantBatch(rows).flat(), rows);
+});
+
+test("a removed saved package picture is listed for clearing, a replaced one is not", () => {
+  const existing = [
+    variant({ id: "a", imageUrl: "https://cdn.test/a.webp" }),
+    variant({ id: "b", imageUrl: "https://cdn.test/b.webp" }),
+    variant({ id: "c", imageUrl: "" }),
+    variant({ id: "d", imageUrl: "https://cdn.test/d.webp" }),
+  ];
+  const plan = packages.planServicePackageSync(existing, [
+    draft({ key: "removed", variantId: "a", label: "A", imageUrl: "" }),
+    draft({ key: "replaced", variantId: "b", label: "B", imageUrl: "" }),
+    draft({ key: "never-had", variantId: "c", label: "C", imageUrl: "" }),
+    draft({ key: "kept", variantId: "d", label: "D", imageUrl: "https://cdn.test/d.webp" }),
+  ]);
+  assert.deepEqual(packages.servicePackageImagesToClear(plan.updates, existing, ["replaced"]), ["a"]);
+});
+
+test("removing a saved package picture clears it in the store", async () => {
+  const calls = await serviceSave({
+    id: "product-id",
+    drafts: [
+      draft({ key: "touch-1", variantId: "v2", label: "A", imageUrl: "https://cdn.test/v2.webp" }),
+      draft({ key: "touch-2", variantId: "default", label: "B", imageUrl: "" }),
+    ],
+    existingVariants: [
+      variant({ id: "v2", options: { Package: "A" }, imageUrl: "https://cdn.test/v2.webp" }),
+      variant({ id: "default", options: { Package: "B" }, imageUrl: "https://cdn.test/old.webp" }),
+    ],
+  });
+  assert.deepEqual(calls.errors, []);
+  assert.deepEqual(calls.sequence.filter((step) => /^(batch|clear|image):|^refresh$/.test(step)), [
+    "batch:product-id",
+    "clear:default",
+    "image:v2",
+    "refresh",
+  ]);
+  // One storefront refresh at the end, not one per cleared picture.
+  assert.deepEqual(calls.writes.find(([kind]) => kind === "clear")[2], { refresh: false });
+});
+
+test("a failed package picture upload still refreshes the store once", async () => {
+  const calls = await serviceSave({
+    drafts: [draft({ key: "touch-1" })],
+    existingVariants: [variant({ id: "default" })],
+    uploadFails: true,
+    formImage: "",
+  });
+  assert.equal(calls.errors.length, 1);
+  assert.deepEqual(calls.sequence.filter((step) => /^(batch|image):|^refresh$/.test(step)), [
+    "batch:product-id",
+    "image:default",
+    "refresh",
+  ]);
+});
+
+test("a service that replaces many old variants saves in batches the database accepts", async () => {
+  const drafts = Array.from({ length: 60 }, (_, index) =>
+    draft({ key: `p-${index}`, label: `Package ${index}`, price: "2" }),
+  );
+  const existingVariants = Array.from({ length: 110 }, (_, index) =>
+    variant({ id: `old-${index}`, sortOrder: index }),
+  );
+  const calls = await serviceSave({ id: "product-id", drafts, existingVariants });
+  assert.deepEqual(calls.errors, []);
+  const batches = calls.writes.filter(([kind]) => kind === "batch").map(([, rows]) => rows);
+  assert.deepEqual(batches.map((rows) => rows.length), [100, 10]);
+  // Every package is in the first batch; later batches only switch old rows off.
+  assert.equal(batches[0].filter((row) => row.key).length, 60);
+  assert.ok(batches[1].every((row) => row.input.isActive === false));
 });
