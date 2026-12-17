@@ -33,10 +33,11 @@ const examples = await import(
 const readiness = await import(
   dataUrl(transpile(await read("../src/dashboard/lib/productPublishReadiness.ts"), "readiness.ts")),
 );
-const [page, editorFields, packagesEditor] = await Promise.all([
+const [page, editorFields, packagesEditor, productManagement] = await Promise.all([
   read("../src/dashboard/pages/ProductFormPage.tsx"),
   read("../src/dashboard/components/products/ProductEditorFields.tsx"),
   read("../src/dashboard/components/products/ServicePackagesEditor.tsx"),
+  read("../src/dashboard/data/productManagement.ts"),
 ]);
 
 const SERVICES = ["alfa-recharge", "touch-recharge", "internet-bundles", "streaming-subscriptions", "gift-cards"];
@@ -84,8 +85,9 @@ test("a package with no name or price is a publish blocker, as publishing refuse
     },
   });
   assert.equal(result.canPublish, false);
-  assert.deepEqual(result.blockers.map((issue) => [issue.titleEn, issue.sectionId, issue.detailAr]), [
-    ["Package 1", "product-variants", "اكتب اسم الباقة."],
+  assert.deepEqual(result.blockers.map((issue) => [issue.titleEn, issue.sectionId, issue.fieldKey, issue.detailAr]), [
+    ["Package 1 · Name", "product-variants", "package:0:label", "اكتب اسم الباقة."],
+    ["Package 1 · Price", "product-variants", "package:0:price", "حطّ سعر الباقة."],
   ]);
   assert.equal(result.checksPassed, result.checksTotal - 1);
 });
@@ -157,6 +159,12 @@ test("the form wires the service examples, optional name and hidden type field",
   assert.match(page, /required=\{!servicePackagesMode\}/);
   assert.match(page, /const saveTitle = form\.title\.trim\(\) \? form\.title : serviceDefaultTitle;/);
   assert.match(page, /validateProductDraft\(\{ \.\.\.form, title: effectiveTitle \}/);
+  assert.match(page, /id: "product-information", label: "General", complete: Boolean\(effectiveTitle\.trim\(\)\)/);
+  assert.match(page, /saveAdvancedVariantBatch\(productId, batchEntries, \{ refresh: false \}\)/);
+  assert.match(page, /refreshDashboardProductVariantCache\(\)/);
+  assert.match(productManagement, /save_store_advanced_variants/);
+  assert.match(productManagement, /options: \{ refresh\?: boolean \}/);
+  assert.match(packagesEditor, /data-product-field=\{fieldKey\}/);
   assert.match(page, /servicePackagesMode \? null : \(\s+<Field\s+label=\{t\("Product type"\)\}/);
   assert.match(page, /typeExample\("categorySearch"\)/);
   assert.match(page, /typeExample\("brandSearch"\)/);
