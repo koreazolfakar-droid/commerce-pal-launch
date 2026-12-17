@@ -313,6 +313,40 @@ export function planServicePackageSync(
   return plan;
 }
 
+/** save_store_advanced_variants accepts 1 to 100 rows in one call. */
+export const VARIANT_BATCH_LIMIT = 100;
+
+/**
+ * Splits variant writes into batches the database accepts. The caller lists
+ * package rows first (at most SERVICE_PACKAGE_LIMIT), so every package lands
+ * in the first batch and later batches only switch old rows off. No batch is
+ * empty, so an empty list makes no call at all.
+ */
+export function chunkVariantBatch<T>(entries: readonly T[], size = VARIANT_BATCH_LIMIT): T[][] {
+  const chunks: T[][] = [];
+  for (let start = 0; start < entries.length; start += size) {
+    chunks.push(entries.slice(start, start + size));
+  }
+  return chunks;
+}
+
+/**
+ * The batch save keeps a variant's saved picture when the new URL is empty, so
+ * a package picture the merchant removed must be cleared on its own. Returns
+ * the variants whose saved picture was removed and not replaced by an upload.
+ */
+export function servicePackageImagesToClear(
+  updates: ServicePackageSyncPlan["updates"],
+  existing: readonly Pick<ExistingVariant, "id" | "imageUrl">[],
+  pendingKeys: Iterable<string>,
+): string[] {
+  const pending = new Set(pendingKeys);
+  const savedImage = new Map(existing.map((variant) => [variant.id, variant.imageUrl?.trim() ?? ""]));
+  return updates
+    .filter((item) => !pending.has(item.key) && !item.input.imageUrl?.trim() && savedImage.get(item.id))
+    .map((item) => item.id);
+}
+
 type StoreVariant = StoreProductNode["variants"]["edges"][number]["node"];
 
 export type StorefrontServicePackage = {

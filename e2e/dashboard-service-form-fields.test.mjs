@@ -160,8 +160,9 @@ test("the form wires the service examples, optional name and hidden type field",
   assert.match(page, /const saveTitle = form\.title\.trim\(\) \? form\.title : serviceDefaultTitle;/);
   assert.match(page, /validateProductDraft\(\{ \.\.\.form, title: effectiveTitle \}/);
   assert.match(page, /id: "product-information", label: "General", complete: Boolean\(effectiveTitle\.trim\(\)\)/);
-  assert.match(page, /saveAdvancedVariantBatch\(productId, batchEntries, \{ refresh: false \}\)/);
-  assert.match(page, /refreshDashboardProductVariantCache\(\)/);
+  assert.match(page, /for \(const chunk of chunkVariantBatch\(batchEntries\)\)/);
+  assert.match(page, /saveAdvancedVariantBatch\(productId, chunk, \{ refresh: false \}\)/);
+  assert.match(page, /finally \{[\s\S]*?if \(wrote\) refreshDashboardProductVariantCache\(\);/);
   assert.match(productManagement, /save_store_advanced_variants/);
   assert.match(productManagement, /options: \{ refresh\?: boolean \}/);
   assert.match(packagesEditor, /data-product-field=\{fieldKey\}/);

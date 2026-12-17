@@ -290,6 +290,7 @@ export async function uploadDashboardVariantImage(
 export async function clearDashboardVariantImage(
   productId: string,
   variantId: string,
+  options: { refresh?: boolean } = {},
 ): Promise<void> {
   await requireDashboardStaff();
   const { error } = await supabase
@@ -298,8 +299,10 @@ export async function clearDashboardVariantImage(
     .eq("id", variantId)
     .eq("product_id", productId);
   throwIfError(error, "Clearing variant image failed");
-  invalidateNativeStoreCache();
-  broadcastStorefrontRefresh();
+  if (options.refresh !== false) {
+    invalidateNativeStoreCache();
+    broadcastStorefrontRefresh();
+  }
 }
 
 export async function loadDashboardProductCollectionIds(productId: string): Promise<string[]> {

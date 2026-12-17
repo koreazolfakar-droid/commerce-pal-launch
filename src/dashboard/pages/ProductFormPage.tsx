@@ -45,6 +45,7 @@ import {
   loadDashboardProductVariants,
   saveAdvancedVariantBatch,
   refreshDashboardProductVariantCache,
+  clearDashboardVariantImage,
   setDashboardProductsStatus,
   updateDashboardProductVariant,
   uploadDashboardVariantImage,
@@ -59,6 +60,8 @@ import {
   emptyServicePackage,
   parsePackagePrice,
   planServicePackageSync,
+  chunkVariantBatch,
+  servicePackageImagesToClear,
   servicePackagesFromVariants,
   servicePackageCoverImage,
   servicePackageStartingPrice,
@@ -766,27 +769,43 @@ export default function ProductFormPage({ id }: { id?: string }) {
       }),
     ];
 
-    // This RPC wraps all creates, updates and deactivations in one DB transaction.
-    // Existing variant IDs and order references are preserved; removed packages
-    // are deactivated rather than deleted.
-    const savedVariants = await saveAdvancedVariantBatch(productId, batchEntries, { refresh: false });
+    // Each RPC call is one DB transaction of at most 100 rows. Package rows come
+    // first, so all of them are saved together in the first call; any later
+    // call only switches old rows off. Existing variant IDs and order
+    // references are preserved; removed packages are deactivated, not deleted.
+    const savedVariants: DashboardProductVariant[] = [];
     const ids = new Map<string, string>();
-    batchEntries.forEach((entry, index) => {
-      if (entry.key && savedVariants[index]) {
-        ids.set(entry.key, savedVariants[index].id);
-        packageVariantIdsRef.current.set(entry.key, savedVariants[index].id);
-      }
-    });
-
     const uploadedUrls = new Map<string, string>();
-    for (const [key, pending] of Object.entries(packageImages)) {
-      const variantId = ids.get(key) ?? drafts.find((entry) => entry.key === key)?.variantId;
-      if (!variantId) throw new Error("The package image could not be linked. Retry saving the packages.");
-      const uploaded = await uploadDashboardVariantImage(productId, variantId, pending.file, { refresh: false });
-      uploadedUrls.set(key, uploaded.url);
-    }
+    let wrote = false;
+    try {
+      for (const chunk of chunkVariantBatch(batchEntries)) {
+        savedVariants.push(...(await saveAdvancedVariantBatch(productId, chunk, { refresh: false })));
+        wrote = true;
+      }
+      batchEntries.forEach((entry, index) => {
+        if (entry.key && savedVariants[index]) {
+          ids.set(entry.key, savedVariants[index].id);
+          packageVariantIdsRef.current.set(entry.key, savedVariants[index].id);
+        }
+      });
 
-    refreshDashboardProductVariantCache();
+      // The batch keeps a saved picture when the new one is empty, so a
+      // picture the merchant removed is cleared here.
+      for (const variantId of servicePackageImagesToClear(plan.updates, variants, Object.keys(packageImages))) {
+        await clearDashboardVariantImage(productId, variantId, { refresh: false });
+      }
+
+      for (const [key, pending] of Object.entries(packageImages)) {
+        const variantId = ids.get(key) ?? drafts.find((entry) => entry.key === key)?.variantId;
+        if (!variantId) throw new Error("The package image could not be linked. Retry saving the packages.");
+        const uploaded = await uploadDashboardVariantImage(productId, variantId, pending.file, { refresh: false });
+        uploadedUrls.set(key, uploaded.url);
+      }
+    } finally {
+      // Refresh once, also when a later step failed after rows were saved,
+      // so the store never keeps showing the old packages.
+      if (wrote) refreshDashboardProductVariantCache();
+    }
     return {
       drafts: drafts.map((entry) => ({
         ...entry,
