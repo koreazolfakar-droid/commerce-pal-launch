@@ -42,8 +42,9 @@ import {
   deleteDashboardProductSafe,
   duplicateDashboardProduct,
   loadDashboardProductCollectionIds,
-  createDashboardProductVariant,
   loadDashboardProductVariants,
+  saveAdvancedVariantBatch,
+  refreshDashboardProductVariantCache,
   setDashboardProductsStatus,
   updateDashboardProductVariant,
   uploadDashboardVariantImage,
@@ -705,7 +706,11 @@ export default function ProductFormPage({ id }: { id?: string }) {
     setPackagesDirty(true);
   };
 
-  /** Writes the packages as variants, then uploads their new card images. */
+  /**
+   * Persist every package/variant change in one PostgreSQL transaction. Media
+   * uploads remain retryable external operations; cache refresh is deferred
+   * until all uploads have completed so the storefront never sees a half-sync.
+   */
   const syncServicePackages = async (productId: string) => {
     const drafts = servicePackages.map((entry) => ({
       ...entry,
@@ -713,27 +718,74 @@ export default function ProductFormPage({ id }: { id?: string }) {
     }));
     const { variants } = await loadDashboardProductVariants(productId);
     const plan = planServicePackageSync(variants, drafts);
+    const existingById = new Map(variants.map((variant) => [variant.id, variant]));
+    const batchEntries: Array<{
+      key?: string;
+      id?: string;
+      input: DashboardProductVariant;
+      stockBaseline?: number;
+      imageBaseline?: string;
+    }> = [
+      ...plan.updates.map((item) => {
+        const current = existingById.get(item.id);
+        if (!current) throw new Error("A service package variant no longer exists. Reload and try again.");
+        return {
+          key: item.key,
+          id: item.id,
+          stockBaseline: current.stock,
+          imageBaseline: current.imageUrl,
+          input: {
+            ...item.input,
+            details: current.details ?? null,
+            expectedCost: current.expectedCost ?? null,
+          } as DashboardProductVariant,
+        };
+      }),
+      ...plan.creates.map((item) => ({
+        key: item.key,
+        input: {
+          ...item.input,
+          details: null,
+          expectedCost: null,
+        } as DashboardProductVariant,
+      })),
+      ...plan.deactivate.map((item) => {
+        const current = existingById.get(item.id);
+        if (!current) throw new Error("A service package variant no longer exists. Reload and try again.");
+        return {
+          id: item.id,
+          stockBaseline: current.stock,
+          imageBaseline: current.imageUrl,
+          input: {
+            ...item.input,
+            details: current.details ?? null,
+            expectedCost: current.expectedCost ?? null,
+          } as DashboardProductVariant,
+        };
+      }),
+    ];
+
+    // This RPC wraps all creates, updates and deactivations in one DB transaction.
+    // Existing variant IDs and order references are preserved; removed packages
+    // are deactivated rather than deleted.
+    const savedVariants = await saveAdvancedVariantBatch(productId, batchEntries, { refresh: false });
     const ids = new Map<string, string>();
-    for (const item of plan.updates) {
-      await updateDashboardProductVariant(item.id, item.input);
-      ids.set(item.key, item.id);
-      packageVariantIdsRef.current.set(item.key, item.id);
-    }
-    for (const item of plan.creates) {
-      const created = await createDashboardProductVariant(productId, item.input);
-      ids.set(item.key, created.id);
-      packageVariantIdsRef.current.set(item.key, created.id);
-    }
-    for (const item of plan.deactivate) {
-      await updateDashboardProductVariant(item.id, item.input);
-    }
+    batchEntries.forEach((entry, index) => {
+      if (entry.key && savedVariants[index]) {
+        ids.set(entry.key, savedVariants[index].id);
+        packageVariantIdsRef.current.set(entry.key, savedVariants[index].id);
+      }
+    });
+
     const uploadedUrls = new Map<string, string>();
     for (const [key, pending] of Object.entries(packageImages)) {
-      const variantId = ids.get(key);
-      if (!variantId) continue;
-      const uploaded = await uploadDashboardVariantImage(productId, variantId, pending.file);
+      const variantId = ids.get(key) ?? drafts.find((entry) => entry.key === key)?.variantId;
+      if (!variantId) throw new Error("The package image could not be linked. Retry saving the packages.");
+      const uploaded = await uploadDashboardVariantImage(productId, variantId, pending.file, { refresh: false });
       uploadedUrls.set(key, uploaded.url);
     }
+
+    refreshDashboardProductVariantCache();
     return {
       drafts: drafts.map((entry) => ({
         ...entry,
@@ -2198,7 +2250,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
           ...(showKindPanel
             ? [{ id: "product-kind", label: ar ? `تفاصيل ${kind.labelAr}` : `${kind.label} details`, complete: attributeCheck.valid }]
             : []),
-          { id: "product-information", label: "General", complete: Boolean(form.title.trim()) },
+          { id: "product-information", label: "General", complete: Boolean(effectiveTitle.trim()) },
           ...(showSection("condition")
             ? [{ id: "product-condition", label: ar ? "الحالة" : "Condition", complete: Boolean(catalogDetails.condition) }]
             : []),
