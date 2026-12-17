@@ -747,7 +747,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
           ...item.input,
           details: null,
           expectedCost: null,
-        } as DashboardProductVariant,
+        } as DashboardProductVariantInput,
       })),
       ...plan.deactivate.map((item) => {
         const current = existingById.get(item.id);
@@ -760,7 +760,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
             ...item.input,
             details: current.details ?? null,
             expectedCost: current.expectedCost ?? null,
-          } as DashboardProductVariant,
+          } as DashboardProductVariantInput,
         };
       }),
     ];
