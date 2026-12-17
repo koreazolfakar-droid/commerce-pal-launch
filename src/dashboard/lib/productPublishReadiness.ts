@@ -142,15 +142,25 @@ export function buildProductPublishReadiness(input: ProductReviewInput): Product
     detailEn: packages.listIssue === "empty" ? "Add at least one package." : "Remove packages to stay within the limit.",
     detailAr: packages.listIssue === "empty" ? "زيد باقة وحدة على الأقل." : "شيل باقات لتضل ضمن الحد.",
   });
-  // One line per package: its first problem is enough to find it.
-  const seenPackages = new Set<number>();
+  // Report every invalid field, not merely the first error in each package.
+  // Each blocker carries a stable selector so the review can focus its exact input.
+  const packageFieldLabels: Record<string, { en: string; ar: string }> = {
+    label: { en: "Name", ar: "الاسم" },
+    group: { en: "Tab", ar: "التبويب" },
+    price: { en: "Price", ar: "السعر" },
+    compareAt: { en: "Compare-at price", ar: "السعر قبل الخصم" },
+  };
   for (const issue of packages?.invalid ?? []) {
-    if (seenPackages.has(issue.index)) continue;
-    seenPackages.add(issue.index);
+    const fieldLabel = packageFieldLabels[issue.field] ?? { en: issue.field, ar: issue.field };
     blockers.push({
-      id: `package-${issue.index}-${issue.field}`, kind: "blocker", sectionId: "product-variants",
-      titleEn: `Package ${issue.index + 1}`, titleAr: `الباقة ${issue.index + 1}`,
-      detailEn: issue.message, detailAr: issue.messageAr,
+      id: `package-${issue.index}-${issue.field}`,
+      kind: "blocker",
+      sectionId: "product-variants",
+      fieldKey: `package:${issue.index}:${issue.field}`,
+      titleEn: `Package ${issue.index + 1} · ${fieldLabel.en}`,
+      titleAr: `الباقة ${issue.index + 1} · ${fieldLabel.ar}`,
+      detailEn: issue.message,
+      detailAr: issue.messageAr,
     });
   }
 
