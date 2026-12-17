@@ -48,7 +48,7 @@ import {
   setDashboardProductsStatus,
   updateDashboardProductVariant,
   uploadDashboardVariantImage,
-  type DashboardProductVariant,
+  type DashboardProductVariantInput,
 } from "@/dashboard/data/productManagement";
 import ServicePackagesEditor, {
   servicePackageIssueText,
@@ -722,7 +722,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
     const batchEntries: Array<{
       key?: string;
       id?: string;
-      input: DashboardProductVariant;
+      input: DashboardProductVariantInput;
       stockBaseline?: number;
       imageBaseline?: string;
     }> = [
@@ -738,7 +738,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
             ...item.input,
             details: current.details ?? null,
             expectedCost: current.expectedCost ?? null,
-          } as DashboardProductVariant,
+          } as DashboardProductVariantInput,
         };
       }),
       ...plan.creates.map((item) => ({
