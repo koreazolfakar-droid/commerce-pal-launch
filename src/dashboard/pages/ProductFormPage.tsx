@@ -14,6 +14,7 @@ import {
 } from "@/dashboard/lib/productPublishReadiness";
 import { useLanguage } from "@/dashboard/i18n";
 import { useDashboardUnsavedChanges } from "@/dashboard/hooks/useDashboardUnsavedChanges";
+import { useMediaQuery } from "@/dashboard/hooks/useMediaQuery";
 import { Archive, Check, Copy, Loader2, Save, Sparkles, Trash2, UploadCloud } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import ProductCreatePreview from "@/dashboard/components/products/ProductCreatePreview";
@@ -1850,14 +1851,18 @@ export default function ProductFormPage({ id }: { id?: string }) {
     return `${collectionIds.length} collections selected`;
   }, [collectionIds, collections]);
 
+  // Matches the CSS breakpoint where the editor grid becomes one column.
+  const stackedLayout = useMediaQuery("(max-width: 1279px)");
+
   // Keep create actions inside the page flow. A fixed mobile action bar at
   // bottom: 0 competed with Dashboard's fixed bottom navigation (both z-40),
-  // hiding the buttons on narrow screens.
-  const renderCreateActions = (placement: "header" | "footer") => (
+  // hiding the buttons on narrow screens. They render once, in the sticky
+  // footer, so the header stays calm and they stay within reach.
+  const renderCreateActions = () => (
     <div
       role="group"
       aria-label={t("Product save actions")}
-      className={`flex w-full min-w-0 flex-wrap gap-2 ${placement === "header" ? "sm:w-auto" : ""}`}
+      className="flex w-full min-w-0 flex-wrap gap-2"
     >
       <button
         type="button"
@@ -1908,7 +1913,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
         onClick={() => submitProduct("Active")}
         disabled={saving || pendingAction !== null || mediaBusy || variantsBusy || creatingReference}
         aria-busy={saving}
-        className={`dashboard-button dashboard-button-primary inline-flex min-h-11 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-lg py-2 text-sm font-semibold disabled:cursor-wait disabled:opacity-60 sm:flex-none sm:px-4 ${placement === "header" ? "px-4 max-sm:basis-full" : "px-3"}`}
+        className="dashboard-button dashboard-button-primary inline-flex min-h-11 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-semibold disabled:cursor-wait disabled:opacity-60 sm:flex-none sm:px-4"
       >
         {saving ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />}
         {t("Publish Product")}
@@ -2063,11 +2068,162 @@ export default function ProductFormPage({ id }: { id?: string }) {
   ];
   const aiFillableCount = aiFields.filter((field) => !(aiCurrentData[field.key] ?? "").trim()).length;
 
+  // Price and stock sit in the sidebar on wide screens. When the layout stacks
+  // into one column, they move right after General information so the
+  // essentials stay together instead of landing below SEO.
+  const commercePanels = (
+    <>
+      <Panel
+        id="product-pricing"
+        title={ar ? "التسعير والربح" : "Pricing & Profit"}
+        subtitle={
+          servicePackagesMode
+            ? ar ? "من الباقات" : "From the packages"
+            : variantLocked ? t("Managed per variant") : t("Default / single variant")
+        }
+      >
+        {servicePackagesMode ? (
+          <p className="p-5 text-sm leading-6 text-muted-foreground" data-testid="service-pricing-note">
+            {ar
+              ? `كل باقة إلها سعرها بقسم «الباقات والأسعار». المتجر بيعرض الخدمة «بتبدأ من» أرخص باقة متوفرة${packageStartingPrice != null ? `: $${packageStartingPrice}` : ""}.`
+              : `Each package has its own price under Packages & prices. The store lists the service from its cheapest available package${packageStartingPrice != null ? `: $${packageStartingPrice}` : ""}.`}
+          </p>
+        ) : (
+        <>
+        <div className="grid gap-4 p-5 sm:grid-cols-2">
+          <Field
+            label={t("Price")}
+            type="number"
+            value={form.price}
+            onChange={(value) => update("price", value)}
+            disabled={variantLocked}
+            fieldKey="price"
+            example={typeExample("price")}
+            error={fieldErrors.price}
+          />
+          <Field
+            label={t("Compare-at price")}
+            exampleKey="compareAt"
+            example={typeExample("compareAt")}
+            type="number"
+            value={form.compareAt}
+            onChange={(value) => update("compareAt", value)}
+            disabled={variantLocked}
+            fieldKey="compareAt"
+            error={fieldErrors.compareAt}
+          />
+        </div>
+        <p className="px-5 pb-3 text-xs text-muted-foreground">
+          {ar ? "يستخدم هذا المنتج إعدادات الضرائب الحالية للمتجر." : "This product uses the store’s current tax settings."}
+        </p>
+        <ProfitDetails
+          price={variantLocked ? "" : form.price}
+          compareAt={variantLocked ? "" : form.compareAt}
+          expectedCost={expectedCost}
+          actualCost={existing?.averageCost}
+          onChange={setExpectedCost}
+        />
+        </>
+        )}
+        {supplierChoice?.available ? (
+          <div className="border-t border-border px-5 py-4">
+            <label htmlFor="product-supplier" className="mb-1.5 flex items-center gap-2 text-sm font-semibold text-foreground">
+              {ar ? "المورد" : "Supplier"}
+              <span className="text-[11px] font-normal text-muted-foreground">{ar ? "اختياري" : "Optional"}</span>
+            </label>
+            <select
+              id="product-supplier"
+              data-product-field="supplier"
+              value={supplierId}
+              onChange={(event) => {
+                setSaved(false);
+                setSupplierId(event.target.value);
+              }}
+              className="h-11 w-full rounded-lg border border-border bg-card px-3 text-base text-foreground outline-none focus:border-primary"
+            >
+              <option value="">{ar ? "بدون مورد" : "No supplier"}</option>
+              {supplierChoice.suppliers.map((supplier) => (
+                <option key={supplier.id} value={supplier.id}>{supplier.name}</option>
+              ))}
+            </select>
+          </div>
+        ) : null}
+      </Panel>
+      {servicePackagesMode ? null : (
+      <Panel
+        id="product-inventory"
+        title={ar ? "المخزون والأرقام التسلسلية" : "Inventory & Serial Numbers"}
+        subtitle={variantLocked ? t("Managed per variant") : t("SKU · barcode · stock")}
+      >
+        <div className="grid gap-4 p-5 sm:grid-cols-2">
+          <Field
+            label={t("SKU")}
+            exampleKey="sku"
+            example={typeExample("sku")}
+            value={form.sku}
+            onChange={(value) => update("sku", value)}
+            disabled={variantLocked}
+            fieldKey="sku"
+            error={fieldErrors.sku}
+          />
+          <Field
+            label={t("Barcode")}
+            exampleKey="barcode"
+            value={form.barcode}
+            onChange={(value) => update("barcode", value)}
+            disabled={variantLocked}
+          />
+          <Field
+            label={t("Stock")}
+            type="number"
+            value={form.stock}
+            onChange={(value) => update("stock", value)}
+            disabled={variantLocked || serialTracking}
+            fieldKey="stock"
+            error={fieldErrors.stock}
+          />
+        </div>
+        {variantLocked ? (
+          <div className="mx-5 mb-5 rounded-xl border border-primary/20 bg-primary/5 p-3 text-xs leading-5 text-foreground">
+            {t("This product has")} {variantCount}{" "}
+            {t(
+              "variants. Price, SKU, barcode and stock are controlled from Variant Manager below so one product-level save cannot overwrite them.",
+            )}
+          </div>
+        ) : null}
+
+        {showSerialTracking ? (
+        <div className="grid gap-2 border-t border-border p-5" data-testid="product-serial-tracking">
+          <label className="flex items-center gap-2 text-sm font-semibold">
+            <input type="checkbox" checked={serialTracking} onChange={(event) => {
+              setSerialTracking(event.target.checked);
+              if (event.target.checked && !id) update("stock", "0");
+            }} />
+            {ar ? "تتبّع IMEI والأرقام التسلسلية" : "Track IMEI and serial numbers"}
+          </label>
+          {serialTracking ? (
+            <>
+              <p className="text-xs leading-5 text-muted-foreground">
+                {ar ? "أدخل IMEI 1 أو IMEI 2 أو الرقم التسلسلي لكل وحدة في سند الاستلام. قارئ الباركود يعمل كلوحة مفاتيح."
+                  : "Enter IMEI 1, IMEI 2, or a serial number for each device on its receiving record. Barcode scanners can enter these values as keyboard input."}
+              </p>
+              <a href="/dashboard/receiving" className="w-fit text-sm font-semibold text-primary hover:underline">
+                {ar ? "فتح الاستلام" : "Open Receiving"}
+              </a>
+            </>
+          ) : null}
+        </div>
+        ) : null}
+      </Panel>
+      )}
+    </>
+  );
+
   return (
     <div className={`dashboard-product-editor ${id ? "" : "pb-24 lg:pb-0"}`}>
       <button
         onClick={() => navigate(dashboardListHref("/dashboard/products"))}
-        className="mb-5 text-[11px] font-bold text-slate-500 hover:text-indigo-600"
+        className="mb-4 inline-flex min-h-10 items-center rounded-lg text-sm font-semibold text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       >
         {t("← Back to products")}
       </button>
@@ -2106,7 +2262,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
                   type="button"
                   onClick={() => navigate("/dashboard/products/new")}
                   disabled={saving || pendingAction !== null || mediaBusy || variantsBusy || creatingReference}
-                  className="flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 text-[10px] font-bold text-slate-700 disabled:opacity-50"
+                  className="flex h-10 items-center gap-2 rounded-xl border border-border bg-card px-3.5 text-sm font-semibold text-foreground hover:bg-muted disabled:opacity-50"
                 >
                   {t("Add another product")}
                 </button>
@@ -2115,7 +2271,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
                     href={`/product/${encodeURIComponent(existing.handle)}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="flex h-10 items-center rounded-xl border border-indigo-200 bg-indigo-50 px-3.5 text-[10px] font-bold text-indigo-700"
+                    className="flex h-10 items-center rounded-xl border border-primary/30 bg-primary/5 px-3.5 text-sm font-semibold text-primary hover:bg-primary/10"
                   >
                     {t("View product")}
                   </a>
@@ -2123,7 +2279,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
                 <button
                   onClick={() => void duplicate()}
                   disabled={saving || pendingAction !== null || mediaBusy || variantsBusy || creatingReference}
-                  className="flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 text-[10px] font-bold text-slate-600 disabled:opacity-50"
+                  className="flex h-10 items-center gap-2 rounded-xl border border-border bg-card px-3.5 text-sm font-semibold text-foreground hover:bg-muted disabled:opacity-50"
                 >
                   {pendingAction === "duplicate" ? (
                     <Loader2 className="size-3.5 animate-spin" />
@@ -2135,7 +2291,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
                 <button
                   onClick={() => setConfirmAction("archive")}
                   disabled={saving || pendingAction !== null || mediaBusy || variantsBusy || creatingReference || form.status === "Archived"}
-                  className="flex h-10 items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3.5 text-[10px] font-bold text-amber-700 disabled:opacity-40"
+                  className="flex h-10 items-center gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3.5 text-sm font-semibold text-amber-800 hover:bg-amber-500/15 disabled:opacity-40 dark:text-amber-300"
                 >
                   <Archive className="size-3.5" /> {t("Archive")}
                 </button>
@@ -2143,7 +2299,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
                   <button
                     onClick={() => setConfirmAction("delete")}
                     disabled={saving || pendingAction !== null || mediaBusy || variantsBusy || creatingReference}
-                    className="flex h-10 items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 text-[10px] font-bold text-rose-700 disabled:opacity-50"
+                    className="flex h-10 items-center gap-2 rounded-xl border border-destructive/30 bg-destructive/10 px-3.5 text-sm font-semibold text-destructive hover:bg-destructive/15 disabled:opacity-50"
                   >
                     <Trash2 className="size-3.5" /> {t("Delete")}
                   </button>
@@ -2152,11 +2308,29 @@ export default function ProductFormPage({ id }: { id?: string }) {
             </details>
           ) : null}
           {!id ? (
-            <span className="inline-flex min-h-11 items-center rounded-xl border border-amber-200 bg-amber-50 px-3 text-xs font-semibold text-amber-700">
-              {t("Draft")}
-            </span>
+            <>
+              <span className="inline-flex min-h-11 items-center rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 text-xs font-semibold text-amber-800 dark:text-amber-300">
+                {t("Draft")}
+              </span>
+              <div className="flex flex-wrap gap-2" data-testid="product-new-secondary-actions">
+                <button
+                  type="button"
+                  className="dashboard-button min-h-11 rounded-lg border border-border bg-card px-4 text-sm font-semibold text-foreground"
+                  aria-expanded={importOpen}
+                  aria-controls="product-csv-import"
+                  onClick={() => setImportOpen(!importOpen)}
+                >
+                  {ar ? "استيراد المنتجات" : "Import Products"}
+                </button>
+                <a
+                  href="/dashboard/products?status=Draft"
+                  className="dashboard-button inline-flex min-h-11 items-center rounded-lg border border-border bg-card px-4 text-sm font-semibold text-foreground"
+                >
+                  {ar ? "متابعة المسودات" : "Resume drafts"}
+                </a>
+              </div>
+            </>
           ) : null}
-          {renderCreateActions("header")}
           <AiAssistPanel
             disabled={loading || saving || pendingAction !== null || mediaBusy || variantsBusy || creatingReference}
             entity="product"
@@ -2201,6 +2375,14 @@ export default function ProductFormPage({ id }: { id?: string }) {
           />
         </div>
       </div>
+
+      {!id && importOpen ? (
+        <div className="mb-6">
+          <Suspense fallback={<div role="status" className="text-xs">{t("Loading…")}</div>}>
+            <ProductCsvImport categories={categories} />
+          </Suspense>
+        </div>
+      ) : null}
 
       {!id || !form.categoryId ? (
         <ProductTypePicker
@@ -2256,6 +2438,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
         </div>
       </section>
       ) : null}
+      <div className="dashboard-product-overview">
       <ProductPublishReview
         result={publishReadiness}
         expanded={publishReviewExpanded}
@@ -2302,7 +2485,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
             label: "Product organization",
             complete: Boolean(form.productType || form.tags),
           },
-          { id: "product-publishing", label: "Publishing", complete: Boolean(id) },
+          ...(id ? [{ id: "product-publishing", label: "Publishing", complete: true }] : []),
           ...(showSection("specifications")
             ? [{
                 id: "product-specifications",
@@ -2315,15 +2498,16 @@ export default function ProductFormPage({ id }: { id?: string }) {
             label: "SEO",
             complete: Boolean(form.seoTitle.trim() && form.seoDescription.trim()),
           },
-          ...(showSection("shipping") ? [{ id: "product-shipping", label: "Shipping", complete: true }] : []),
+          ...(id && showSection("shipping") ? [{ id: "product-shipping", label: "Shipping", complete: true }] : []),
           {
             id: "product-pricing",
             label: "Pricing",
             complete: variantLocked || servicePackagesMode || (!validateProductDraft(form).errors.price && !validateProductDraft(form).errors.compareAt),
           },
-          { id: "product-advanced", label: "Advanced", complete: Boolean(id) },
+          ...(id ? [{ id: "product-advanced", label: "Advanced", complete: true }] : []),
         ]}
       />
+      </div>
 
       <fieldset
         disabled={saving || pendingAction !== null || creatingReference}
@@ -2510,6 +2694,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
               </div>
             </div>
           </Panel>
+          {stackedLayout ? commercePanels : null}
 
           {showSection("condition") ? (
           <OptionalPanel
@@ -2931,149 +3116,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
           />
         </div>
         <aside className="dashboard-product-aside space-y-4">
-          <Panel
-            id="product-pricing"
-            title={ar ? "التسعير والربح" : "Pricing & Profit"}
-            subtitle={
-              servicePackagesMode
-                ? ar ? "من الباقات" : "From the packages"
-                : variantLocked ? t("Managed per variant") : t("Default / single variant")
-            }
-          >
-            {servicePackagesMode ? (
-              <p className="p-5 text-sm leading-6 text-muted-foreground" data-testid="service-pricing-note">
-                {ar
-                  ? `كل باقة إلها سعرها بقسم «الباقات والأسعار». المتجر بيعرض الخدمة «بتبدأ من» أرخص باقة متوفرة${packageStartingPrice != null ? `: $${packageStartingPrice}` : ""}.`
-                  : `Each package has its own price under Packages & prices. The store lists the service from its cheapest available package${packageStartingPrice != null ? `: $${packageStartingPrice}` : ""}.`}
-              </p>
-            ) : (
-            <>
-            <div className="grid gap-4 p-5 sm:grid-cols-2">
-              <Field
-                label={t("Price")}
-                type="number"
-                value={form.price}
-                onChange={(value) => update("price", value)}
-                disabled={variantLocked}
-                fieldKey="price"
-                example={typeExample("price")}
-                error={fieldErrors.price}
-              />
-              <Field
-                label={t("Compare-at price")}
-                exampleKey="compareAt"
-                example={typeExample("compareAt")}
-                type="number"
-                value={form.compareAt}
-                onChange={(value) => update("compareAt", value)}
-                disabled={variantLocked}
-                fieldKey="compareAt"
-                error={fieldErrors.compareAt}
-              />
-            </div>
-            <p className="px-5 pb-3 text-xs text-muted-foreground">
-              {ar ? "يستخدم هذا المنتج إعدادات الضرائب الحالية للمتجر." : "This product uses the store’s current tax settings."}
-            </p>
-            <ProfitDetails
-              price={variantLocked ? "" : form.price}
-              compareAt={variantLocked ? "" : form.compareAt}
-              expectedCost={expectedCost}
-              actualCost={existing?.averageCost}
-              onChange={setExpectedCost}
-            />
-            </>
-            )}
-            {supplierChoice?.available ? (
-              <div className="border-t border-border px-5 py-4">
-                <label htmlFor="product-supplier" className="mb-1.5 flex items-center gap-2 text-sm font-semibold text-foreground">
-                  {ar ? "المورد" : "Supplier"}
-                  <span className="text-[11px] font-normal text-muted-foreground">{ar ? "اختياري" : "Optional"}</span>
-                </label>
-                <select
-                  id="product-supplier"
-                  data-product-field="supplier"
-                  value={supplierId}
-                  onChange={(event) => {
-                    setSaved(false);
-                    setSupplierId(event.target.value);
-                  }}
-                  className="h-11 w-full rounded-lg border border-border bg-card px-3 text-base text-foreground outline-none focus:border-primary"
-                >
-                  <option value="">{ar ? "بدون مورد" : "No supplier"}</option>
-                  {supplierChoice.suppliers.map((supplier) => (
-                    <option key={supplier.id} value={supplier.id}>{supplier.name}</option>
-                  ))}
-                </select>
-              </div>
-            ) : null}
-          </Panel>
-          {servicePackagesMode ? null : (
-          <Panel
-            id="product-inventory"
-            title={ar ? "المخزون والأرقام التسلسلية" : "Inventory & Serial Numbers"}
-            subtitle={variantLocked ? t("Managed per variant") : t("SKU · barcode · stock")}
-          >
-            <div className="grid gap-4 p-5 sm:grid-cols-2">
-              <Field
-                label={t("SKU")}
-                exampleKey="sku"
-                example={typeExample("sku")}
-                value={form.sku}
-                onChange={(value) => update("sku", value)}
-                disabled={variantLocked}
-                fieldKey="sku"
-                error={fieldErrors.sku}
-              />
-              <Field
-                label={t("Barcode")}
-                exampleKey="barcode"
-                value={form.barcode}
-                onChange={(value) => update("barcode", value)}
-                disabled={variantLocked}
-              />
-              <Field
-                label={t("Stock")}
-                type="number"
-                value={form.stock}
-                onChange={(value) => update("stock", value)}
-                disabled={variantLocked || serialTracking}
-                fieldKey="stock"
-                error={fieldErrors.stock}
-              />
-            </div>
-            {variantLocked ? (
-              <div className="mx-5 mb-5 rounded-xl border border-indigo-100 bg-indigo-50 p-3 text-[10px] leading-5 text-indigo-700">
-                {t("This product has")} {variantCount}{" "}
-                {t(
-                  "variants. Price, SKU, barcode and stock are controlled from Variant Manager below so one product-level save cannot overwrite them.",
-                )}
-              </div>
-            ) : null}
-
-            {showSerialTracking ? (
-            <div className="grid gap-2 border-t border-border p-5" data-testid="product-serial-tracking">
-              <label className="flex items-center gap-2 text-sm font-semibold">
-                <input type="checkbox" checked={serialTracking} onChange={(event) => {
-                  setSerialTracking(event.target.checked);
-                  if (event.target.checked && !id) update("stock", "0");
-                }} />
-                {ar ? "تتبّع IMEI والأرقام التسلسلية" : "Track IMEI and serial numbers"}
-              </label>
-              {serialTracking ? (
-                <>
-                  <p className="text-xs leading-5 text-muted-foreground">
-                    {ar ? "أدخل IMEI 1 أو IMEI 2 أو الرقم التسلسلي لكل وحدة في سند الاستلام. قارئ الباركود يعمل كلوحة مفاتيح."
-                      : "Enter IMEI 1, IMEI 2, or a serial number for each device on its receiving record. Barcode scanners can enter these values as keyboard input."}
-                  </p>
-                  <a href="/dashboard/receiving" className="w-fit text-sm font-semibold text-primary hover:underline">
-                    {ar ? "فتح الاستلام" : "Open Receiving"}
-                  </a>
-                </>
-              ) : null}
-            </div>
-            ) : null}
-          </Panel>
-          )}
+          {stackedLayout ? null : commercePanels}
           {previewOpen ? (
             <div id="product-preview" tabIndex={-1}>
             <ProductCreatePreview
@@ -3115,6 +3158,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
               </p>
             </div>
           </Panel>
+          {id ? (
           <Panel
             id="product-publishing"
             title={t("Publishing")}
@@ -3149,7 +3193,8 @@ export default function ProductFormPage({ id }: { id?: string }) {
               </p>
             </div>
           </Panel>
-          {showSection("shipping") ? (
+          ) : null}
+          {id && showSection("shipping") ? (
           <Panel
             id="product-shipping"
             title={t("Shipping")}
@@ -3170,55 +3215,28 @@ export default function ProductFormPage({ id }: { id?: string }) {
           ) : null}
           {existing ? (
             <Panel id="product-advanced" title={t("Product settings")}>
-              <div className="space-y-2 p-5 text-[10px] text-slate-500">
+              <dl className="space-y-2 p-5 text-sm text-muted-foreground">
                 <div className="flex justify-between gap-4">
-                  <span>{t("Handle")}</span>
-                  <span className="truncate font-mono text-slate-700">{existing.handle}</span>
+                  <dt>{t("Handle")}</dt>
+                  <dd className="truncate font-mono text-foreground" dir="ltr">{existing.handle}</dd>
                 </div>
                 <div className="flex justify-between gap-4">
-                  <span>{t("Variants")}</span>
-                  <span className="font-bold text-slate-700">{variantCount}</span>
+                  <dt>{t("Variants")}</dt>
+                  <dd className="font-semibold tabular-nums text-foreground">{variantCount}</dd>
                 </div>
                 <div className="flex justify-between gap-4">
-                  <span>{t("Collections")}</span>
-                  <span className="font-bold text-slate-700">{collectionIds.length}</span>
+                  <dt>{t("Collections")}</dt>
+                  <dd className="font-semibold tabular-nums text-foreground">{collectionIds.length}</dd>
                 </div>
                 <div className="flex justify-between gap-4">
-                  <span>{t("Current stock")}</span>
-                  <span className="font-bold text-slate-700">{existing.stock}</span>
+                  <dt>{t("Current stock")}</dt>
+                  <dd className="font-semibold tabular-nums text-foreground">{existing.stock}</dd>
                 </div>
-              </div>
-            </Panel>
-          ) : null}
-          {!existing ? (
-            <Panel
-              id="product-advanced"
-              title={t("Product settings")}
-              subtitle={t("Saved product details")}
-            >
-              <p className="p-5 text-sm leading-6 text-muted-foreground">
-                {t("Save the product to view its permanent handle and record details.")}
-              </p>
+              </dl>
             </Panel>
           ) : null}
         </aside>
       </fieldset>
-      {!id ? (
-        <div className="mt-6 grid gap-2" data-testid="product-new-secondary-actions">
-          <div className="flex flex-wrap gap-2">
-            <button type="button" className="dashboard-button min-h-10 rounded-lg border border-border bg-card px-3 text-xs font-semibold"
-              aria-expanded={importOpen} aria-controls="product-csv-import" onClick={() => setImportOpen(!importOpen)}>
-              {ar ? "استيراد المنتجات" : "Import Products"}
-            </button>
-            <a href="/dashboard/products?status=Draft" className="dashboard-button inline-flex min-h-10 items-center rounded-lg border border-border bg-card px-3 text-xs font-semibold">
-              {ar ? "متابعة المسودات" : "Resume drafts"}
-            </a>
-          </div>
-          {importOpen ? <Suspense fallback={<div role="status" className="text-xs">{t("Loading…")}</div>}>
-            <ProductCsvImport categories={categories} />
-          </Suspense> : null}
-        </div>
-      ) : null}
 
       <div className="dashboard-product-footer sticky bottom-[calc(3.75rem+env(safe-area-inset-bottom))] z-20 mt-6 rounded-xl border border-border bg-card/95 p-2 shadow-sm backdrop-blur md:bottom-3">
         {autosaveStatus ? <p className="mb-1 px-1 text-xs text-muted-foreground" role="status">
@@ -3226,7 +3244,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
             ? (ar ? "تم حفظ المسودة تلقائياً" : "Draft auto-saved")
             : autosaveStatus === "error" ? (ar ? "تعذّر الحفظ التلقائي. احفظ المسودة يدوياً." : "Auto-save failed. Save your draft manually.") : ""}
         </p> : null}
-        {renderCreateActions("footer")}
+        {renderCreateActions()}
       </div>
 
       <DashboardConfirmDialog

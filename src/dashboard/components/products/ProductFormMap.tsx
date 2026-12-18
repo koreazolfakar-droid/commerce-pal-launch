@@ -53,8 +53,10 @@ export default function ProductFormMap({
 }) {
   const { t, lang } = useLanguage();
   const ar = lang === "ar";
+  // Only "Start here" opens by default; the other groups stay one line each
+  // until the person opens them, which keeps the top of the form short.
   const [expanded, setExpanded] = useState<Set<string>>(
-    () => new Set(["essentials", "presentation"]),
+    () => new Set(["essentials"]),
   );
   const progressSections = sections.filter((section) => !NAVIGATION_ONLY.has(section.id));
   const prepared = progressSections.filter((section) => section.complete).length;

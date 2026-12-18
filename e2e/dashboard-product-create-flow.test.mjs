@@ -104,7 +104,7 @@ test("persisted primary media synchronizes both editor draft and original baseli
 
 test("new-product save and publish actions remain visible on mobile and desktop", () => {
   const actionStart = form.indexOf(
-    'const renderCreateActions = (placement: "header" | "footer") =>',
+    "const renderCreateActions = () =>",
   );
   assert.ok(actionStart > 0, "shared create action buttons must be rendered in the page flow");
   const actionEnd = form.indexOf("  if (loading) {", actionStart);
@@ -117,11 +117,13 @@ test("new-product save and publish actions remain visible on mobile and desktop"
   assert.ok(!actions.includes("fixed inset-"));
   assert.ok(!actions.includes("lg:hidden"));
 
-  // Creation actions come before the AI controls; they are also available after the fields.
-  const header = form.indexOf('renderCreateActions("header")');
-  const aiPanel = form.indexOf("<AiAssistPanel", header);
-  assert.ok(header > actionEnd && aiPanel > header, "header buttons appear before AI controls");
-  assert.ok(form.includes('renderCreateActions("footer")'));
+  // One set of creation actions, in the sticky footer that follows the person down the form.
+  assert.equal(form.split("{renderCreateActions()}").length - 1, 1, "save actions render once");
+  const footer = form.indexOf('className="dashboard-product-footer sticky');
+  const footerEnd = form.indexOf("\n      </div>", footer);
+  assert.ok(footer > 0 && footerEnd > footer, "sticky footer block is found");
+  assert.ok(form.slice(footer, footerEnd).includes("{renderCreateActions()}"), "actions live inside the sticky footer");
+  assert.ok(!form.includes('renderCreateActions("header")'), "no second save bar in the header");
 
   // Dashboard already owns the mobile bottom nav, so avoid a competing fixed action overlay.
   assert.ok(!form.includes("fixed inset-x-0 bottom-0 z-40 flex gap-2"));

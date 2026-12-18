@@ -18,7 +18,7 @@ test("product setup map organizes fourteen existing and new jump targets into fo
     "product-collections", "product-organization", "product-seo",
     "product-publishing", "product-shipping", "product-advanced",
   ]) assert.ok(ids.includes(required), "missing section: " + required);
-  assert.match(source, /new Set\(\["essentials", "presentation"\]\)/);
+  assert.match(source, /new Set\(\["essentials"\]\)/);
   assert.match(source, /aria-controls=\{/);
   assert.match(source, /aria-expanded=\{isOpen\}/);
   assert.match(source, /data-complete=\{section.complete\}/);
