@@ -1573,6 +1573,24 @@
 .dashboard-theme-scope .dashboard-product-editor .dashboard-product-footer {
   min-width: 0;
 }
+/* Readiness and the setup guide share one row on wide screens, so the fields
+ * start higher on the page. Each card keeps its own height. */
+.dashboard-theme-scope .dashboard-product-editor .dashboard-product-overview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  margin-block-end: 1.25rem;
+}
+.dashboard-theme-scope .dashboard-product-editor .dashboard-product-overview > * {
+  margin-block: 0;
+  min-width: 0;
+}
+@media (min-width: 1280px) {
+  .dashboard-theme-scope .dashboard-product-editor .dashboard-product-overview {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+    align-items: start;
+  }
+}
 @media (min-width: 1280px) {
   .dashboard-theme-scope .dashboard-product-editor .dashboard-editor-grid {
     grid-template-columns: minmax(0, 1.6fr) minmax(20rem, 0.9fr);

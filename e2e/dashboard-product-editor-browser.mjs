@@ -100,14 +100,18 @@ try{
     assert.ok(metrics.documentWidth<=width+1,`page overflow at ${width}px`);
     assert.ok(metrics.priceWidth>=159,`price field too narrow: ${metrics.priceWidth}px at ${width}px`);
     // A new product has no category yet, so it is General and has no kind panel.
-    for(const label of ["General","Media","Condition","Collections","Variants","Warranty","Specifications","SEO","Publishing","Pricing","Inventory","Shipping","Advanced","Product organization"]){
+    for(const label of ["General","Media","Condition","Collections","Variants","Warranty","Specifications","SEO","Pricing","Inventory","Product organization"]){
       await jumpToProductSection(page, label);
+    }
+    // Publishing, shipping and saved-product settings only apply once the product exists.
+    for(const id of ["product-publishing","product-shipping","product-advanced"]){
+      assert.equal(await page.locator(`#${id}`).count(),0,`${id} is hidden for a new product`);
     }
     if([320,390,768,980,1280,1440,1920].includes(width)){
       await page.evaluate(()=>scrollTo(0,0));
       await page.screenshot({path:`${evidence}/editor-${width}.png`,fullPage:true});
     }
-    results.push({case:"responsive editor and 14 section destinations",width,pass:true,...metrics});
+    results.push({case:"responsive editor and 11 section destinations",width,pass:true,...metrics});
     console.log(JSON.stringify(results.at(-1)));
   }
   // Before the kind migration is applied the editor keeps its previous fields,
@@ -223,6 +227,7 @@ try{
   await page.getByText("Alternative text saved.",{exact:true}).first().waitFor();
   assert.equal(images[0].alt_text,"Rear view");
   await page.getByLabel("Description",{exact:true}).fill("Updated description");
+  for(const label of ["Publishing","Advanced"]) await jumpToProductSection(page, label);
   await page.getByRole("button",{name:"Save changes",exact:true}).first().click();
   await page.getByRole("button",{name:"Save changes",exact:true}).first().isEnabled();
   await page.getByRole("button",{name:"Publish Product",exact:true}).first().click();

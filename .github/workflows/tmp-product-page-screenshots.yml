@@ -1,0 +1,63 @@
+# Temporary: captures before/after screenshots of the product editor for review.
+# Removed from the branch before the pull request is merged.
+name: Temporary product page screenshots
+
+on:
+  push:
+    branches: [feat/add-product-page-polish-20261218]
+
+permissions:
+  contents: write
+
+jobs:
+  screenshots:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6.1.0
+        with:
+          path: after
+          persist-credentials: false
+      - uses: actions/checkout@v6.1.0
+        with:
+          path: before
+          ref: main
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2.2.0
+        with:
+          bun-version: latest
+      - run: bun install --frozen-lockfile
+        working-directory: after
+      - run: bun install --frozen-lockfile
+        working-directory: before
+      - name: Remove unavailable Microsoft apt source on hosted runner
+        run: |
+          sudo find /etc/apt -type f \( -name '*.list' -o -name '*.sources' \) -exec grep -lZ 'packages.microsoft.com' {} + | xargs -0 -r sudo rm -f
+      - run: ./node_modules/.bin/playwright install --with-deps chromium
+        working-directory: after
+      - run: bun run build
+        working-directory: after
+      - run: bun run build
+        working-directory: before
+      - name: Serve both builds and capture
+        run: |
+          (cd before && SPACE_CALL_PREVIEW_PORT=4174 SPACE_CALL_VISUAL_FIXTURES=1 node --import ./e2e/helpers/storefront-fixture-fetch.mjs e2e/helpers/production-preview.mjs > /tmp/before.log 2>&1 &)
+          (cd after && SPACE_CALL_PREVIEW_PORT=4173 SPACE_CALL_VISUAL_FIXTURES=1 node --import ./e2e/helpers/storefront-fixture-fetch.mjs e2e/helpers/production-preview.mjs > /tmp/after.log 2>&1 &)
+          for port in 4173 4174; do
+            for attempt in {1..60}; do
+              if curl --fail --silent "http://127.0.0.1:$port/" > /dev/null; then break; fi
+              sleep 1
+            done
+          done
+          cd after && SHOTS_DIR="$GITHUB_WORKSPACE/shots" node e2e/product-page-screenshots.mjs
+      - name: Save screenshots on a separate branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd "$GITHUB_WORKSPACE/shots"
+          git init -q -b screenshots
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .
+          git commit -qm "Product page screenshots for ${GITHUB_SHA}"
+          git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "screenshots:refs/heads/ci-screenshots/add-product-page-${GITHUB_SHA::7}"

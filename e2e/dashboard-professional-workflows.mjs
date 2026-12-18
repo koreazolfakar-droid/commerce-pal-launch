@@ -241,6 +241,9 @@ try {
     assert.ok(measured.editor > 0, `product editor is hidden at ${width}px`);
   }
   await page.getByRole("button", { name: "Pricing", exact: true }).click();
+  // Only "Start here" opens by default; open "Product details" to reach variants and specifications.
+  const productDetailsGroup = page.locator('.dashboard-form-map-group-toggle[aria-controls="product-form-group-presentation"]');
+  if (await productDetailsGroup.getAttribute("aria-expanded") === "false") await productDetailsGroup.click();
   await page.getByRole("button", { name: "Variants", exact: true }).click();
   assert.equal(await page.evaluate(() => document.activeElement?.id), "product-variants");
   await page.getByRole("button", { name: "Pricing", exact: true }).click();
