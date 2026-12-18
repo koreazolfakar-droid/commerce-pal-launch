@@ -120,7 +120,10 @@ test("new-product save and publish actions remain visible on mobile and desktop"
   // One set of creation actions, in the sticky footer that follows the person down the form.
   assert.equal(form.split("{renderCreateActions()}").length - 1, 1, "save actions render once");
   const footer = form.indexOf('className="dashboard-product-footer sticky');
-  assert.ok(footer > 0 && form.indexOf("{renderCreateActions()}", footer) > footer, "actions live in the sticky footer");
+  const footerEnd = form.indexOf("\n      </div>", footer);
+  assert.ok(footer > 0 && footerEnd > footer, "sticky footer block is found");
+  assert.ok(form.slice(footer, footerEnd).includes("{renderCreateActions()}"), "actions live inside the sticky footer");
+  assert.ok(!form.includes('renderCreateActions("header")'), "no second save bar in the header");
 
   // Dashboard already owns the mobile bottom nav, so avoid a competing fixed action overlay.
   assert.ok(!form.includes("fixed inset-x-0 bottom-0 z-40 flex gap-2"));

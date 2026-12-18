@@ -241,6 +241,7 @@ test("dashboard design refresh stays scoped, theme-aware and responsive", async 
   assert.match(editor, /ProductEditorFields/);
   assert.match(await source("src/dashboard/components/products/ProductEditorFields.tsx"), /dashboard-editor-panel/);
   assert.match(editor, /dashboard-product-footer sticky[\s\S]*\{renderCreateActions\(\)\}/);
+  assert.doesNotMatch(editor, /renderCreateActions\("header"\)/);
   assert.match(products, /dashboard-metric-card/);
   assert.match(products, /dashboard-catalog-panel/);
   assert.match(products, /dashboard-filter-panel/);

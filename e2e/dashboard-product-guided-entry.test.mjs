@@ -44,6 +44,8 @@ test("on stacked layouts, price and stock follow General information instead of 
   const stacked = form.indexOf("{stackedLayout ? commercePanels : null}");
   const nextPanel = form.indexOf("{showSection(\"condition\")", info);
   assert.ok(info > 0 && stacked > info && stacked < nextPanel, "commerce panels render right after General information");
+  const seo = form.indexOf('<ProductSeoPanel\n            id="product-seo"');
+  assert.ok(seo > stacked, "price and stock come before SEO on stacked layouts");
 });
 
 test("review and settings sections appear only once the product exists", () => {

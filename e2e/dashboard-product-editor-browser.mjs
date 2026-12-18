@@ -227,7 +227,8 @@ try{
   await page.getByText("Alternative text saved.",{exact:true}).first().waitFor();
   assert.equal(images[0].alt_text,"Rear view");
   await page.getByLabel("Description",{exact:true}).fill("Updated description");
-  for(const label of ["Publishing","Advanced"]) await jumpToProductSection(page, label);
+  // A saved phone shows its publishing, shipping and settings sections again.
+  for(const label of ["Publishing","Shipping","Advanced"]) await jumpToProductSection(page, label);
   await page.getByRole("button",{name:"Save changes",exact:true}).first().click();
   await page.getByRole("button",{name:"Save changes",exact:true}).first().isEnabled();
   await page.getByRole("button",{name:"Publish Product",exact:true}).first().click();
