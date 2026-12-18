@@ -1851,13 +1851,13 @@ export default function ProductFormPage({ id }: { id?: string }) {
     return `${collectionIds.length} collections selected`;
   }, [collectionIds, collections]);
 
-  // Keep create actions inside the page flow. A fixed mobile action bar at
-  // bottom: 0 competed with Dashboard's fixed bottom navigation (both z-40),
-  // hiding the buttons on narrow screens.
-  // One set of save actions, in the sticky footer, so the header stays calm
-  // and the buttons are always within reach while scrolling a long form.
+  // Matches the CSS breakpoint where the editor grid becomes one column.
   const stackedLayout = useMediaQuery("(max-width: 1279px)");
 
+  // Keep create actions inside the page flow. A fixed mobile action bar at
+  // bottom: 0 competed with Dashboard's fixed bottom navigation (both z-40),
+  // hiding the buttons on narrow screens. They render once, in the sticky
+  // footer, so the header stays calm and they stay within reach.
   const renderCreateActions = () => (
     <div
       role="group"
@@ -1913,7 +1913,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
         onClick={() => submitProduct("Active")}
         disabled={saving || pendingAction !== null || mediaBusy || variantsBusy || creatingReference}
         aria-busy={saving}
-        className={`dashboard-button dashboard-button-primary inline-flex min-h-11 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-lg py-2 text-sm font-semibold disabled:cursor-wait disabled:opacity-60 sm:flex-none sm:px-4 px-3`}
+        className="dashboard-button dashboard-button-primary inline-flex min-h-11 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-semibold disabled:cursor-wait disabled:opacity-60 sm:flex-none sm:px-4"
       >
         {saving ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />}
         {t("Publish Product")}
