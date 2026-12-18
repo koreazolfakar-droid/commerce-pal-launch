@@ -14,6 +14,10 @@ const root = fileURLToPath(new URL("../", import.meta.url));
 const stackDir =
   process.env.SPACE_CALL_TEST_STACK_DIR || join(tmpdir(), "space-call-commerce-test");
 const status = JSON.parse(readFileSync(join(stackDir, "status.json"), "utf8"));
+const dbUrl = new URL(status.DB_URL);
+assert.ok(["postgresql:", "postgres:"].includes(dbUrl.protocol));
+assert.ok(["localhost", "127.0.0.1", "[::1]"].includes(dbUrl.hostname), "Acceptance SQL access is restricted to the local stack");
+const sql = postgres(dbUrl.href, { max: 1 });
 const api = new URL(status.API_URL);
 assert.ok(
   api.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(api.hostname),
@@ -993,6 +997,12 @@ try {
   const expiredAddition = data(await deliveryAddition(staff,"list"),"stale pending request after delivery").find(x=>x.id===pendingDeliveryAdditionId);
   assert.equal(expiredAddition.status,"expired");
   assert.equal(expiredAddition.order_status,"delivered");
+  const storedDeliveryRequestBeforeReplay = await sql`select status,order_version,previous_total from private.support_order_additions where id=${pendingDeliveryAdditionId}`;
+  const expiredReplay = data(await deliveryAddition(customer,"request",deliveryQuote),"replay after delivery");
+  assert.deepEqual(expiredReplay,{id:pendingDeliveryAdditionId,status:"expired"},"An idempotent retry must return the authoritative expired state");
+  const storedDeliveryRequestAfterReplay = await sql`select status,order_version,previous_total from private.support_order_additions where id=${pendingDeliveryAdditionId}`;
+  assert.deepEqual(storedDeliveryRequestAfterReplay,storedDeliveryRequestBeforeReplay,"Replay must not mutate the original request row");
+  assert.equal(Number((await row("store_orders",orderId)).total),Number(beforeDelivery.total),"Replay must not change the order total");
   assert.match((await deliveryAddition(staff,"approve",{p_id:pendingDeliveryAdditionId})).error?.message??"",/Only new or confirmed unpaid orders can be amended/);
   assert.match((await deliveryAddition(customer,"request",{...deliveryQuote,p_id:randomUUID()})).error?.message??"",/Only new or confirmed unpaid orders can be amended/);
   assert.equal(Number((await row("store_orders",orderId)).total),Number(beforeDelivery.total));
@@ -1474,10 +1484,7 @@ try {
   const oldHistory = await readRotation();
   assert.equal(oldHistory.length, 2);
   assert.ok(oldHistory.find(m => m.body === v1Product).product_context);
-  const dbUrl = new URL(status.DB_URL);
-  assert.ok(["postgresql:", "postgres:"].includes(dbUrl.protocol));
-  assert.ok(["localhost", "127.0.0.1", "[::1]"].includes(dbUrl.hostname), "Never rotate a remote database in acceptance");
-  const sql = postgres(dbUrl.href, { max: 1 });
+
   try {
     // The rollout flag defaults off. Test the supported V2 flow against the
     // same isolated Auth, PostgREST and PostgreSQL used by the legacy suite.
