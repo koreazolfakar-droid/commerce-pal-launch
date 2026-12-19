@@ -10,7 +10,8 @@ const env = {
   SUPABASE_SERVICE_ROLE_KEY: "fixture-server-only",
   CARE_TURNSTILE_SECRET_KEY: "fixture-turnstile-secret",
 };
-const goodKey = "0123456789abcdef0123456789abcdef";
+// Low-entropy on purpose: a fixture, not a credential (Gitleaks generic-api-key).
+const goodKey = "k".repeat(32);
 const submitBody = (overrides = {}) => ({
   action: "submit",
   payload: { device: { custom_name: "Fan" } },

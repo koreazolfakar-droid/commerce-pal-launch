@@ -1,3 +1,7 @@
 # False positive: a fixed idempotency key in a unit test, not a credential.
 # Pinned to the one commit that added it; the value was replaced afterwards.
 f83da6d5ade27bc9bf263f8e0eadec736edd11bb:e2e/pos-cart.test.mjs:generic-api-key:170
+
+# False positive: a fixed idempotency key in the care-public gateway test, not a
+# credential. Pinned to the one commit that added it; the value was replaced afterwards.
+c46c34ac7a500dcc2eb54f07c6a9f069b490ecfc:e2e/care-public-edge.test.mjs:generic-api-key:13
