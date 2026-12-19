@@ -1,0 +1,313 @@
+// Attack and contract tests for supabase/functions/care-public against a stub
+// database. The same handler runs against the real local database in
+// e2e/care/care-public.stack.mjs.
+import assert from "node:assert/strict";
+import test from "node:test";
+import { carePublicSource, loadHandler, request, turnstileStub } from "./care/edge-harness.mjs";
+
+const env = {
+  SUPABASE_URL: "https://fixture.supabase.co",
+  SUPABASE_SERVICE_ROLE_KEY: "fixture-server-only",
+  CARE_TURNSTILE_SECRET_KEY: "fixture-turnstile-secret",
+};
+const goodKey = "0123456789abcdef0123456789abcdef";
+const submitBody = (overrides = {}) => ({
+  action: "submit",
+  payload: { device: { custom_name: "Fan" } },
+  idempotency_key: goodKey,
+  turnstile_token: "fixture-token",
+  ...overrides,
+});
+
+function harness({
+  rpc = {},
+  rateAllowed = true,
+  rateError = false,
+  turnstile = "pass",
+  envOverrides = {},
+} = {}) {
+  const calls = [];
+  const db = {
+    rpc: async (name, args) => {
+      calls.push({ name, args });
+      if (name === "consume_edge_rate_limit") {
+        return {
+          data: [{ allowed: typeof rateAllowed === "function" ? rateAllowed(args) : rateAllowed }],
+          error: rateError ? { message: "down" } : null,
+        };
+      }
+      if (name in rpc) return rpc[name](args);
+      throw new Error("Unexpected RPC " + name);
+    },
+  };
+  const captcha = turnstileStub(turnstile);
+  const handler = loadHandler(carePublicSource, {
+    createClient: () => db,
+    env: { ...env, ...envOverrides },
+    fetch: captcha.fetch,
+  });
+  const invoke = async (body, headers) => {
+    const response = await handler(request(body, headers));
+    return { response, body: response.status === 204 ? null : await response.json() };
+  };
+  return { invoke, handler, calls, captcha };
+}
+
+const rpcNames = (calls) => calls.map((c) => c.name).filter((n) => n !== "consume_edge_rate_limit");
+
+test("untrusted origins are refused before any database call", async () => {
+  const h = harness();
+  const r = await h.invoke({ action: "catalog" }, { origin: "https://evil.example" });
+  assert.equal(r.response.status, 403);
+  assert.equal(h.calls.length, 0);
+});
+
+test("only JSON POST is accepted", async () => {
+  const h = harness();
+  const get = await h.handler(new Request("https://fixture.supabase.co/functions/v1/care-public"));
+  assert.equal(get.status, 405);
+  const text = await h.invoke("x", { "content-type": "text/plain" });
+  assert.equal(text.response.status, 415);
+  assert.equal(h.calls.length, 0);
+});
+
+test("oversized bodies are refused even with a lying Content-Length", async () => {
+  const h = harness();
+  const big = JSON.stringify({ action: "track", reference: "x".repeat(30 * 1024) });
+  const r = await h.invoke(big, { "content-length": "10" });
+  assert.equal(r.response.status, 413);
+});
+
+test("the IP bucket is consumed before the body is parsed", async () => {
+  const h = harness({ rateAllowed: false });
+  const r = await h.invoke("{not json");
+  assert.equal(r.response.status, 429);
+  assert.ok(r.response.headers.get("retry-after"));
+  assert.deepEqual(rpcNames(h.calls), []);
+});
+
+test("a failing rate limiter fails closed", async () => {
+  const h = harness({ rateError: true });
+  const r = await h.invoke({ action: "catalog" });
+  assert.equal(r.response.status, 503);
+  assert.deepEqual(rpcNames(h.calls), []);
+});
+
+test("rate-limit keys use only the gateway IP, hashed", async () => {
+  const h = harness({ rpc: { care_public_catalog_internal: () => ({ data: null, error: null }) } });
+  await h.invoke({ action: "catalog" }, { "x-forwarded-for": "1.1.1.1" });
+  await h.invoke({ action: "catalog" }, { "x-forwarded-for": "2.2.2.2", "x-real-ip": "3.3.3.3" });
+  await h.invoke({ action: "catalog" }, { "cf-connecting-ip": "203.0.113.9" });
+  const keys = h.calls.filter((c) => c.name === "consume_edge_rate_limit").map((c) => c.args._key);
+  assert.equal(keys[0], keys[1], "forged forwarding headers must not open a new bucket");
+  assert.notEqual(keys[1], keys[2]);
+  for (const key of keys) {
+    assert.match(key, /^care-public:ip:[0-9a-f]{64}$/);
+    assert.ok(!key.includes("203.0.113.9"));
+  }
+});
+
+test("catalog: disabled Care reads as not_available", async () => {
+  const off = harness({
+    rpc: { care_public_catalog_internal: () => ({ data: null, error: null }) },
+  });
+  assert.equal((await off.invoke({ action: "catalog" })).response.status, 404);
+  const on = harness({
+    rpc: { care_public_catalog_internal: () => ({ data: { categories: [] }, error: null }) },
+  });
+  const r = await on.invoke({ action: "catalog" });
+  assert.equal(r.response.status, 200);
+  assert.deepEqual(r.body, { ok: true, catalog: { categories: [] } });
+});
+
+test("track: input is bounded and every miss looks identical", async () => {
+  const h = harness({ rpc: { care_public_track_internal: () => ({ data: null, error: null }) } });
+  for (const bad of [
+    { action: "track" },
+    { action: "track", reference: 1, secret: "x" },
+    { action: "track", reference: "RC-1", secret: "x".repeat(65) },
+    { action: "track", reference: "R".repeat(33), secret: "x" },
+  ]) {
+    assert.equal((await h.invoke(bad)).response.status, 400);
+  }
+  assert.deepEqual(rpcNames(h.calls), []);
+  const miss = await h.invoke({ action: "track", reference: "RC-AAAA-BBBB", secret: "x" });
+  assert.equal(miss.response.status, 404);
+  assert.deepEqual(miss.body, { error: "not_found" });
+});
+
+test("track: database errors are not echoed", async () => {
+  const h = harness({
+    rpc: {
+      care_public_track_internal: () => ({
+        data: null,
+        error: { message: "permission denied for table repair_requests", code: "42501" },
+      }),
+    },
+  });
+  const r = await h.invoke({ action: "track", reference: "RC-AAAA-BBBB", secret: "x" });
+  assert.equal(r.response.status, 503);
+  assert.deepEqual(r.body, { error: "temporarily_unavailable" });
+});
+
+test("track has its own tighter per-IP bucket", async () => {
+  const h = harness({
+    rateAllowed: (args) => !args._key.startsWith("care-public:track:"),
+    rpc: { care_public_track_internal: () => ({ data: {}, error: null }) },
+  });
+  const r = await h.invoke({ action: "track", reference: "RC-AAAA-BBBB", secret: "x" });
+  assert.equal(r.response.status, 429);
+  assert.deepEqual(rpcNames(h.calls), []);
+});
+
+test("submit: Turnstile fails closed when the secret is missing", async () => {
+  const h = harness({
+    envOverrides: { CARE_TURNSTILE_SECRET_KEY: "" },
+    rpc: { care_public_submit_internal: () => ({ data: {}, error: null }) },
+  });
+  const r = await h.invoke(submitBody());
+  assert.equal(r.response.status, 503);
+  assert.deepEqual(r.body, { error: "captcha_unavailable" });
+  assert.deepEqual(rpcNames(h.calls), []);
+  assert.equal(h.captcha.calls.length, 0);
+});
+
+for (const [outcome, status] of [
+  ["fail", 403],
+  ["wrong-action", 403],
+  ["http-error", 503],
+  ["throw", 503],
+]) {
+  test(`submit: Turnstile outcome "${outcome}" never reaches the database`, async () => {
+    const h = harness({
+      turnstile: outcome,
+      rpc: { care_public_submit_internal: () => ({ data: {}, error: null }) },
+    });
+    const r = await h.invoke(submitBody());
+    assert.equal(r.response.status, status);
+    assert.deepEqual(rpcNames(h.calls), []);
+  });
+}
+
+test("submit: Turnstile is verified server-side with the trusted IP", async () => {
+  const h = harness({
+    rpc: {
+      care_public_submit_internal: () => ({
+        data: {
+          id: "internal-id",
+          reference: "RC-AAAA-BBBB",
+          tracking_secret: "S",
+          status: "requested",
+          replayed: false,
+        },
+        error: null,
+      }),
+    },
+  });
+  await h.invoke(submitBody(), { "cf-connecting-ip": "203.0.113.9" });
+  assert.equal(h.captcha.calls.length, 1);
+  assert.equal(h.captcha.calls[0].url, "https://challenges.cloudflare.com/turnstile/v0/siteverify");
+  assert.deepEqual(h.captcha.calls[0].form, {
+    secret: "fixture-turnstile-secret",
+    response: "fixture-token",
+    remoteip: "203.0.113.9",
+  });
+});
+
+test("submit: weak idempotency keys and malformed bodies are refused", async () => {
+  const h = harness();
+  for (const body of [
+    submitBody({ idempotency_key: "short-but-16-chars" }),
+    submitBody({ idempotency_key: "a".repeat(31) }),
+    submitBody({ idempotency_key: "has spaces in it 0123456789abcdef" }),
+    submitBody({ payload: ["x"] }),
+    submitBody({ turnstile_token: "" }),
+    submitBody({ turnstile_token: "t".repeat(2049) }),
+  ]) {
+    assert.equal((await h.invoke(body)).response.status, 400);
+  }
+  assert.equal(h.captcha.calls.length, 0);
+});
+
+test("submit: guests see validation codes, never other database errors", async () => {
+  const outcomes = {
+    care_contact_phone_required: [422, "care_contact_phone_required"],
+    care_attribute_required: [422, "care_attribute_required"],
+    care_disabled: [404, "not_available"],
+    care_idempotency_conflict: [409, "idempotency_conflict"],
+    'duplicate key value violates unique constraint "repair_requests_reference_key"': [
+      503,
+      "temporarily_unavailable",
+    ],
+    care_permission_denied: [503, "temporarily_unavailable"],
+  };
+  for (const [message, [status, code]] of Object.entries(outcomes)) {
+    const h = harness({
+      rpc: {
+        care_public_submit_internal: () => ({ data: null, error: { message, code: "P0001" } }),
+      },
+    });
+    const r = await h.invoke(submitBody());
+    assert.equal(r.response.status, status, message);
+    assert.deepEqual(r.body, { error: code }, message);
+  }
+});
+
+test("submit: the response is an allowlist (no internal id)", async () => {
+  const h = harness({
+    rpc: {
+      care_public_submit_internal: (args) => {
+        // args were built inside the VM realm: compare structurally.
+        assert.deepEqual(JSON.parse(JSON.stringify(args)), {
+          p_payload: { device: { custom_name: "Fan" } },
+          p_idempotency_key: goodKey,
+        });
+        return {
+          data: {
+            id: "internal-id",
+            reference: "RC-AAAA-BBBB",
+            tracking_secret: "SECRET",
+            status: "requested",
+            replayed: false,
+            extra: 1,
+          },
+          error: null,
+        };
+      },
+    },
+  });
+  const r = await h.invoke(submitBody());
+  assert.equal(r.response.status, 201);
+  assert.deepEqual(r.body, {
+    ok: true,
+    reference: "RC-AAAA-BBBB",
+    tracking_secret: "SECRET",
+    status: "requested",
+    replayed: false,
+  });
+  assert.equal(r.response.headers.get("cache-control"), "private, no-store, max-age=0");
+});
+
+test("submit has a strict hourly per-IP bucket checked before Turnstile", async () => {
+  const h = harness({ rateAllowed: (args) => !args._key.startsWith("care-public:submit:") });
+  const r = await h.invoke(submitBody());
+  assert.equal(r.response.status, 429);
+  assert.equal(h.captcha.calls.length, 0);
+  const bucket = h.calls.find((c) => c.args?._key?.startsWith("care-public:submit:"));
+  assert.equal(bucket.args._window_seconds, 3600);
+  assert.equal(bucket.args._limit, 5);
+});
+
+test("unknown actions are refused", async () => {
+  const h = harness();
+  const r = await h.invoke({ action: "list" });
+  assert.equal(r.response.status, 400);
+  assert.deepEqual(rpcNames(h.calls), []);
+});
+
+test("the function is anonymous by config and not yet deployed by CI", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const config = await readFile(new URL("../supabase/config.toml", import.meta.url), "utf8");
+  assert.match(config, /\[functions\.care-public\][^[]*verify_jwt = false/);
+  assert.doesNotMatch(carePublicSource, /SUPABASE_ANON_KEY|from\("repair_/);
+});

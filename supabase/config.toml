@@ -21,6 +21,12 @@ verify_jwt = true
 # Public storefront read gateway.
 verify_jwt = false
 
+[functions.care-public]
+# Space Call Care anonymous gateway (repair tracking, guest form, device catalog).
+# Not deployed in Phase 1. Fails closed: database feature flags default off,
+# guest submissions need a server-verified Turnstile token, IP rate limits.
+verify_jwt = false
+
 [functions.dashboard-auth-throttle]
 # Login throttling must run before authentication.
 verify_jwt = false
