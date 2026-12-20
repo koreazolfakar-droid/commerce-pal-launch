@@ -2,6 +2,8 @@
 // private.care_register_device so staff get feedback before sending; the
 // server still checks everything and its care_* code is the final word.
 
+import { isFilledCareValue } from "../../lib/care/fields.ts";
+
 export type CarePriority = "low" | "normal" | "high" | "urgent";
 export type CareContactChannel = "" | "phone" | "whatsapp" | "email" | "sms";
 
@@ -136,20 +138,15 @@ export function validateIntakeDraft(
   return problems;
 }
 
-function filled(value: unknown) {
-  if (value === null || value === undefined) return false;
-  if (typeof value === "string") return value.trim().length > 0;
-  if (Array.isArray(value)) return value.length > 0;
-  return true;
-}
-
 /** Keys of active required custom fields that have no value yet. */
 export function missingRequiredFields(
   fields: CareFieldRequirement[],
   attributes: Record<string, unknown>,
 ): string[] {
   return fields
-    .filter((field) => field.is_active && field.is_required && !filled(attributes[field.key]))
+    .filter(
+      (field) => field.is_active && field.is_required && !isFilledCareValue(attributes[field.key]),
+    )
     .map((field) => field.key);
 }
 
@@ -166,7 +163,7 @@ const optional = (value: string) => clean(value) || undefined;
 export function buildIntakePayload(draft: CareIntakeDraft): Record<string, unknown> {
   const { contact, device, problem } = draft;
   const attributes = Object.fromEntries(
-    Object.entries(device.attributes).filter(([, value]) => filled(value)),
+    Object.entries(device.attributes).filter(([, value]) => isFilledCareValue(value)),
   );
   const accessories = draft.accessories.map(clean).filter(Boolean);
   const notes = optional(draft.conditionNotes);

@@ -288,3 +288,116 @@ test("store copy is complete in both languages", () => {
   for (const key of ["track.notFound", "request.conflict", "link.notFound", "unavailable.title"])
     assert.ok(key in CARE_COPY.en, key);
 });
+
+const fieldsModule = await import("../src/lib/care/fields.ts");
+const { effectiveCareFields, checkCareFieldValue, missingRequiredCareFields } = fieldsModule;
+
+const field = (overrides) => ({
+  id: overrides.key,
+  category_id: null,
+  device_type_id: null,
+  label_en: overrides.key,
+  label_ar: overrides.key,
+  data_type: "text",
+  options: null,
+  is_required: false,
+  min_value: null,
+  max_value: null,
+  max_length: null,
+  sort_order: 0,
+  ...overrides,
+});
+
+test("effective fields: a type override beats its category, a child category beats its parent", () => {
+  const categories = [
+    { id: "root", parent_id: null },
+    { id: "child", parent_id: "root" },
+    { id: "grand", parent_id: "child" },
+    { id: "other", parent_id: null },
+  ];
+  const types = [{ id: "espresso", category_id: "grand" }];
+  const fields = [
+    field({ id: "cap-root", key: "capacity", category_id: "root", sort_order: 2 }),
+    field({ id: "cap-grand", key: "capacity", category_id: "grand", sort_order: 2 }),
+    field({ id: "volt-root", key: "voltage", category_id: "root", sort_order: 1 }),
+    field({ id: "grinder-type", key: "grinder", device_type_id: "espresso", sort_order: 3 }),
+    field({ id: "cap-type", key: "capacity", device_type_id: "espresso", sort_order: 2 }),
+    field({ id: "other", key: "other", category_id: "other" }),
+  ];
+  const ids = (categoryId, deviceTypeId) =>
+    effectiveCareFields({ fields, categories, types, categoryId, deviceTypeId }).map((f) => f.id);
+  assert.deepEqual(ids("grand", null), ["volt-root", "cap-grand"]);
+  assert.deepEqual(ids("child", null), ["volt-root", "cap-root"]);
+  assert.deepEqual(ids(null, "espresso"), ["volt-root", "cap-type", "grinder-type"]);
+  assert.deepEqual(ids("other", "espresso"), ["volt-root", "cap-type", "grinder-type"]);
+  assert.deepEqual(ids("missing", null), []);
+  const loop = [
+    { id: "a", parent_id: "b" },
+    { id: "b", parent_id: "a" },
+  ];
+  assert.deepEqual(
+    effectiveCareFields({
+      fields: [field({ key: "k", category_id: "b" })],
+      categories: loop,
+      types: [],
+      categoryId: "a",
+      deviceTypeId: null,
+    }).map((f) => f.key),
+    ["k"],
+  );
+});
+
+test("field values are checked like the database", () => {
+  const cases = [
+    [field({ key: "n", data_type: "integer" }), 2.5, "care_attribute_invalid"],
+    [field({ key: "n", data_type: "integer" }), 3, null],
+    [field({ key: "n", data_type: "number", min_value: 1 }), 0.5, "care_attribute_out_of_range"],
+    [field({ key: "n", data_type: "number", max_value: 10 }), 10, null],
+    [field({ key: "n", data_type: "number" }), "5", "care_attribute_invalid"],
+    [field({ key: "t", max_length: 3 }), "abcd", "care_attribute_too_long"],
+    [field({ key: "t", max_length: 3 }), "  abc  ", null],
+    [field({ key: "t", max_length: 2 }), "😀😀", null],
+    [
+      field({ key: "s", data_type: "select", options: ["a", { value: "b" }] }),
+      "c",
+      "care_attribute_invalid",
+    ],
+    [field({ key: "s", data_type: "select", options: ["a", { value: "b" }] }), "b", null],
+    [
+      field({ key: "m", data_type: "multiselect", options: ["a", "b"] }),
+      "a",
+      "care_attribute_invalid",
+    ],
+    [
+      field({ key: "m", data_type: "multiselect", options: ["a", "b"] }),
+      ["a", "a"],
+      "care_attribute_invalid",
+    ],
+    [field({ key: "m", data_type: "multiselect", options: ["a", "b"] }), ["b", "a"], null],
+    [field({ key: "b", data_type: "boolean" }), "yes", "care_attribute_invalid"],
+    [field({ key: "b", data_type: "boolean" }), false, null],
+    [field({ key: "d", data_type: "date" }), "2026-13-01", "care_attribute_invalid"],
+    [field({ key: "d", data_type: "date" }), "2026-02-30", "care_attribute_invalid"],
+    [field({ key: "d", data_type: "date" }), "2024-02-29", null],
+  ];
+  for (const [definition, value, expected] of cases) {
+    assert.equal(
+      checkCareFieldValue(definition, value),
+      expected,
+      `${definition.data_type} ${JSON.stringify(value)}`,
+    );
+  }
+});
+
+test("required custom fields are reported by key", () => {
+  const fields = [
+    field({ key: "storage", is_required: true }),
+    field({ key: "warranty", data_type: "boolean", is_required: true }),
+    field({ key: "colour" }),
+  ];
+  assert.deepEqual(missingRequiredCareFields(fields, { storage: "  ", colour: "red" }), [
+    "storage",
+    "warranty",
+  ]);
+  assert.deepEqual(missingRequiredCareFields(fields, { storage: "128 GB", warranty: false }), []);
+});
