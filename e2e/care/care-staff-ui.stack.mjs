@@ -603,6 +603,149 @@ describe("team and settings", () => {
   });
 });
 
+describe("diagnostics and quality checks", () => {
+  const assignTo = async (repair, actor) => {
+    const { repair: row } = await rpc(actors.admin.client, "care_get_repair", {
+      p_repair_id: repair.id,
+    });
+    await rpc(actors.admin.client, "care_assign_technician", {
+      p_repair_id: repair.id,
+      p_technician_user_id: actor.user.id,
+      p_expected_version: row.version,
+    });
+  };
+  const moveTo = async (repair, toStatus, extra = {}) => {
+    const { repair: row } = await rpc(actors.admin.client, "care_get_repair", {
+      p_repair_id: repair.id,
+    });
+    await rpc(actors.admin.client, "care_transition_status", {
+      p_repair_id: repair.id,
+      p_to_status: toStatus,
+      p_expected_version: row.version,
+      ...extra,
+    });
+  };
+
+  test("the technician drafts, edits and submits a diagnosis; finance sees none", async () => {
+    const repair = await receivedRepair("Diag Owner", "Battery swells");
+    await assignTo(repair, actors.techOne);
+    const page = await openRepair(actors.techOne, repair);
+    const card = page.getByTestId("care-diagnostics");
+    await card.getByText("No diagnosis recorded yet.").waitFor();
+    assert.equal(await page.getByTestId("care-quality-checks").count(), 0);
+
+    await card.getByRole("button", { name: "Save draft" }).click();
+    await card.getByText("Describe what you found (up to 4,000 characters).").waitFor();
+    await card.getByLabel("Findings").fill("Battery swollen, pushing the screen up");
+    await card.getByLabel("Show this summary to the customer once submitted").check();
+    await card.getByRole("button", { name: "Save draft" }).click();
+    await card
+      .getByText("Write a short summary (up to 1,000 characters) to show the customer.")
+      .waitFor();
+    await card
+      .getByLabel("Summary for the customer (optional)")
+      .fill("The battery needs replacing.");
+    await card.getByLabel("Labor estimate in minutes (optional)").fill("40");
+    await card.getByRole("button", { name: "Save draft" }).click();
+    const list = card.getByRole("list", { name: "Diagnoses" });
+    await list.getByText("Draft", { exact: true }).waitFor();
+
+    await list.getByRole("button", { name: "Edit draft" }).click();
+    await card.getByLabel("Findings").fill("Battery swollen; frame intact");
+    await card.getByRole("button", { name: "Submit diagnosis" }).click();
+    await list.getByText("Battery swollen; frame intact").waitFor();
+    await list.getByText(/^Submitted · /).waitFor();
+    assert.equal(await list.getByRole("button", { name: "Edit draft" }).count(), 0);
+    await list.getByText("40 min").waitFor();
+    await snap(page, "tech-desktop-en-diagnosis");
+    await page.context().close();
+
+    const finance = await staff("ui-finance", { role: "editor" });
+    await rpc(actors.admin.client, "care_save_staff", {
+      p_user_id: finance.user.id,
+      p_display_name: `Finance ${tag}`,
+      p_capabilities: ["care.finance"],
+      p_is_active: true,
+    });
+    const financePage = await openRepair(finance, repair);
+    assert.equal(await financePage.getByTestId("care-diagnostics").count(), 0);
+    assert.equal(
+      (await financePage.locator("body").innerText()).includes("Battery swollen"),
+      false,
+    );
+    await financePage.context().close();
+  });
+
+  test("a manager records quality checks and ready for pickup waits for a pass", async () => {
+    const repair = await receivedRepair("QC Owner", "Speaker crackles");
+    await assignTo(repair, actors.techOne);
+    await moveTo(repair, "inspection");
+    await moveTo(repair, "awaiting_approval");
+    await moveTo(repair, "in_repair", { p_reason: "Approved at the counter" });
+    await moveTo(repair, "quality_control");
+
+    const techPage = await openRepair(actors.techOne, repair);
+    const techCard = techPage.getByTestId("care-quality-checks");
+    await techCard
+      .getByText("Another manager checks your work before it goes back to the customer.")
+      .waitFor();
+    assert.equal(await techCard.getByRole("button", { name: "Record check" }).count(), 0);
+    await techPage.context().close();
+
+    const page = await openRepair(actors.manager, repair);
+    const card = page.getByTestId("care-quality-checks");
+    await card.getByText("Ready for pickup needs a passed quality check in this round.").waitFor();
+    await page
+      .getByText("Record a passed quality check before marking the device ready for pickup.")
+      .first()
+      .waitFor();
+
+    await card.getByRole("button", { name: "Record check" }).click();
+    await card.getByText("Choose pass or fail. A pass cannot include a failed item.").waitFor();
+    await card.getByLabel("Failed").check();
+    await card.getByLabel("Notes (optional)").fill("Left speaker still crackles");
+    await card.getByRole("button", { name: "Record check" }).click();
+    const checks = card.getByRole("list", { name: "Quality checks" });
+    await checks.getByText("Left speaker still crackles").waitFor();
+
+    await action(page, "Mark ready for pickup").click();
+    const dialog = page.getByRole("dialog", { name: "Mark ready for pickup" });
+    await dialog.getByRole("button", { name: "Confirm" }).click();
+    await dialog
+      .getByText("Record a passed quality check before marking the device ready for pickup.")
+      .waitFor();
+    await dialog.getByRole("button", { name: "Close" }).click();
+    await dialog.waitFor({ state: "detached" });
+
+    await card.getByLabel("Passed").check();
+    await card.getByRole("button", { name: "Record check" }).click();
+    await card
+      .getByText("The latest check passed. The device can be marked ready for pickup.")
+      .waitFor();
+    await snap(page, "manager-desktop-en-quality");
+    await action(page, "Mark ready for pickup").click();
+    await page
+      .getByRole("dialog", { name: "Mark ready for pickup" })
+      .getByRole("button", { name: "Confirm" })
+      .click();
+    await page.locator('header [data-status="ready_for_pickup"]').waitFor();
+    assert.equal(await card.getByRole("button", { name: "Record check" }).count(), 0);
+    await page.context().close();
+
+    const arabic = await openDashboard(actors.manager, `/dashboard/care/repairs/${repair.id}`, {
+      lang: "ar",
+      mobile: true,
+    });
+    await arabic.getByTestId("care-quality-checks").getByText("فحوصات الجودة").waitFor();
+    const overflow = await arabic.evaluate(
+      () => document.documentElement.scrollWidth - window.innerWidth,
+    );
+    assert.ok(overflow <= 0, `the repair page scrolls sideways by ${overflow}px`);
+    await snap(arabic, "manager-mobile-ar-quality");
+    await arabic.context().close();
+  });
+});
+
 describe("technician scope and Arabic phones", () => {
   test("technicians see only their repairs and actions", async () => {
     const mine = await receivedRepair("Scoped Owner", "Hinge creaks");

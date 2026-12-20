@@ -99,6 +99,22 @@ const MESSAGES: Record<string, Message> = {
     "The type does not belong to this category.",
     "النوع لا يتبع هذه الفئة.",
   ],
+  care_diagnostic_invalid: [
+    "Check the diagnosis: one of its fields is not valid.",
+    "تحقق من التشخيص: أحد الحقول غير صالح.",
+  ],
+  care_diagnostic_locked: [
+    "This diagnosis was submitted and cannot be changed. Add a new one instead.",
+    "تم إرسال هذا التشخيص ولا يمكن تعديله. أضف تشخيصًا جديدًا بدلًا منه.",
+  ],
+  care_diagnostic_not_found: [
+    "This diagnosis no longer exists on this repair.",
+    "هذا التشخيص لم يعد موجودًا في طلب الصيانة.",
+  ],
+  care_diagnostic_status_invalid: [
+    "Diagnoses can only be recorded while the device is being worked on.",
+    "لا يمكن تسجيل التشخيص إلا أثناء العمل على الجهاز.",
+  ],
   care_device_type_invalid: ["Choose an active device type.", "اختر نوع جهاز فعّالًا."],
   care_disabled: ["Care is switched off.", "خدمة الصيانة متوقفة."],
   // Given by the data layer to plain constraint errors on catalog writes.
@@ -148,6 +164,22 @@ const MESSAGES: Record<string, Message> = {
     "لا يمكن أن يكون تاريخ البدء في المستقبل.",
   ],
   care_problem_symptoms_invalid: ["The symptoms are too long.", "الأعراض طويلة جدًا."],
+  care_quality_check_invalid: [
+    "Check the quality check: one of its fields is not valid.",
+    "تحقق من فحص الجودة: أحد الحقول غير صالح.",
+  ],
+  care_quality_check_required: [
+    "Record a passed quality check before marking the device ready for pickup.",
+    "سجّل فحص جودة ناجحًا قبل تحديد الجهاز جاهزًا للاستلام.",
+  ],
+  care_quality_check_self_review: [
+    "Someone other than the repairing technician must check this repair.",
+    "يجب أن يفحص هذا الإصلاح شخص غير الفني الذي أصلحه.",
+  ],
+  care_quality_check_status_invalid: [
+    "Quality checks are recorded only during the quality check stage.",
+    "يُسجَّل فحص الجودة فقط خلال مرحلة فحص الجودة.",
+  ],
   care_reassignment_reason_required: [
     "Give a reason for the reassignment.",
     "اذكر سبب إعادة الإسناد.",

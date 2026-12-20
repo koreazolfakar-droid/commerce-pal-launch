@@ -1,7 +1,7 @@
 // Space Call Care staff data layer.
 //
 // Every read and write goes through careRpc or careTable, and only to the
-// functions and tables the Phase 1 migrations grant to signed-in users. The
+// functions and tables the Care migrations grant to signed-in users. The
 // database enforces every permission; this module never decides access.
 // A tracking secret returned by an RPC is handed to the caller once and is
 // never stored or logged here.
@@ -20,6 +20,11 @@ import {
   type CareTransitionRule,
 } from "@/dashboard/care/domain";
 import { isCareAuthError } from "@/dashboard/care/messages";
+import type {
+  CareChecklistTemplate,
+  CareDiagnostic,
+  CareQualityCheck,
+} from "@/dashboard/care/diagnostics";
 import type { CarePriority } from "@/dashboard/care/intake";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -33,6 +38,8 @@ type CareRpcName =
   | "care_transition_status"
   | "care_assign_technician"
   | "care_add_internal_note"
+  | "care_save_diagnostic"
+  | "care_record_quality_check"
   | "care_rotate_tracking_credential"
   | "care_revoke_tracking_credential"
   | "care_create_repair_request"
@@ -305,6 +312,10 @@ export type CareRepairDetail = {
   history: CareHistoryEntry[];
   assignments: CareAssignment[];
   internal_notes: CareInternalNote[];
+  /** Phase 3A. Empty for finance and reports, like internal notes. */
+  diagnostics?: CareDiagnostic[];
+  quality_checks?: CareQualityCheck[];
+  templates?: CareChecklistTemplate[];
   tracking: CareTrackingState | null;
 };
 
@@ -354,6 +365,30 @@ export async function addCareNote(repairId: string, body: string) {
   return careRpc<CareInternalNote>("care_add_internal_note", {
     p_repair_id: repairId,
     p_body: body,
+  });
+}
+
+/** Saves a diagnostic draft (new when diagnosticId is null), or submits it. */
+export async function saveCareDiagnostic(input: {
+  repairId: string;
+  diagnosticId: string | null;
+  expectedVersion: number | null;
+  payload: Record<string, unknown>;
+  submit: boolean;
+}) {
+  return careRpc<CareDiagnostic>("care_save_diagnostic", {
+    p_repair_id: input.repairId,
+    p_diagnostic_id: input.diagnosticId,
+    p_expected_version: input.expectedVersion,
+    p_payload: input.payload,
+    p_submit: input.submit,
+  });
+}
+
+export async function recordCareQualityCheck(repairId: string, payload: Record<string, unknown>) {
+  return careRpc<CareQualityCheck>("care_record_quality_check", {
+    p_repair_id: repairId,
+    p_payload: payload,
   });
 }
 
