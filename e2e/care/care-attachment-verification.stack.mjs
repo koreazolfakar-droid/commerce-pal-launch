@@ -32,7 +32,20 @@ const slug = (name) => `${prefix}-${name}`.toLowerCase();
 
 // A small, structurally valid JPEG (start marker, JFIF header, end marker).
 const JPEG = Uint8Array.from([
-  0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, ...new Array(48).fill(7), 0xff, 0xd9,
+  0xff,
+  0xd8,
+  0xff,
+  0xe0,
+  0x00,
+  0x10,
+  0x4a,
+  0x46,
+  0x49,
+  0x46,
+  0x00,
+  ...new Array(48).fill(7),
+  0xff,
+  0xd9,
 ]);
 const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
 
@@ -84,9 +97,14 @@ const prepare = (actor, repairId, overrides = {}) =>
 const put = (actor, path, bytes = JPEG, contentType = "image/jpeg", options = {}) =>
   (actor ? actors[actor].client : anon).storage
     .from(BUCKET)
-    .upload(path, new Blob([bytes], { type: contentType }), { contentType, upsert: false, ...options });
+    .upload(path, new Blob([bytes], { type: contentType }), {
+      contentType,
+      upsert: false,
+      ...options,
+    });
 
-const download = (actor, path) => (actor ? actors[actor].client : anon).storage.from(BUCKET).download(path);
+const download = (actor, path) =>
+  (actor ? actors[actor].client : anon).storage.from(BUCKET).download(path);
 
 async function readable(actor, path) {
   const { data, error } = await download(actor, path);
@@ -122,7 +140,10 @@ async function ready(actor, repairId) {
 
 before(async () => {
   const health = await fetch(new URL("/storage/v1/status", status.API_URL));
-  assert.ok(health.ok, "start the stack with SPACE_CALL_STACK_WITH_STORAGE=1 (Storage API missing)");
+  assert.ok(
+    health.ok,
+    "start the stack with SPACE_CALL_STACK_WITH_STORAGE=1 (Storage API missing)",
+  );
   await setSettings({
     care_enabled: true,
     public_tracking_enabled: true,
@@ -150,10 +171,21 @@ before(async () => {
     });
   }
   const save = (kind, payload) =>
-    rpc(actors.manager.client, "care_save_catalog_entry", { p_kind: kind, p_id: null, p_payload: payload });
-  ids.category = (await save("category", { slug: slug("tablets"), name_en: "Tablets", name_ar: "أجهزة لوحية" })).id;
+    rpc(actors.manager.client, "care_save_catalog_entry", {
+      p_kind: kind,
+      p_id: null,
+      p_payload: payload,
+    });
+  ids.category = (
+    await save("category", { slug: slug("tablets"), name_en: "Tablets", name_ar: "أجهزة لوحية" })
+  ).id;
   ids.tablet = (
-    await save("type", { category_id: ids.category, slug: slug("tablet"), name_en: "Tablet", name_ar: "جهاز لوحي" })
+    await save("type", {
+      category_id: ids.category,
+      slug: slug("tablet"),
+      name_en: "Tablet",
+      name_ar: "جهاز لوحي",
+    })
   ).id;
 });
 
@@ -171,7 +203,12 @@ describe("byte verification before confirmation", () => {
   test("a stored file cannot be confirmed until its bytes were verified", async () => {
     const row = await prepare("reception", repair.id);
     assert.ifError((await put("reception", row.storage_path)).error);
-    await failsWith(actors.reception.client, "care_confirm_attachment", { p_attachment_id: row.id }, "care_attachment_not_verified");
+    await failsWith(
+      actors.reception.client,
+      "care_confirm_attachment",
+      { p_attachment_id: row.id },
+      "care_attachment_not_verified",
+    );
     const verified = await verify(row.id);
     assert.ok(verified.verified_at);
     assert.equal(verified.verified_size_bytes, JPEG.length);
@@ -185,23 +222,41 @@ describe("byte verification before confirmation", () => {
     const row = await prepare("reception", repair.id);
     // Real Storage computes the size from the bytes it received.
     assert.ifError((await put("reception", row.storage_path)).error);
-    await failsWith(service, "care_record_attachment_verification",
+    await failsWith(
+      service,
+      "care_record_attachment_verification",
       { p_attachment_id: row.id, p_size_bytes: JPEG.length + 1, p_sha256: sha256(JPEG) },
-      "care_attachment_invalid", "verification");
-    await failsWith(service, "care_record_attachment_verification",
+      "care_attachment_invalid",
+      "verification",
+    );
+    await failsWith(
+      service,
+      "care_record_attachment_verification",
       { p_attachment_id: row.id, p_size_bytes: JPEG.length, p_sha256: "not-a-hash" },
-      "care_attachment_invalid", "verification");
+      "care_attachment_invalid",
+      "verification",
+    );
     const before = await prepare("reception", repair.id);
-    await failsWith(service, "care_record_attachment_verification",
+    await failsWith(
+      service,
+      "care_record_attachment_verification",
       { p_attachment_id: before.id, p_size_bytes: JPEG.length, p_sha256: sha256(JPEG) },
-      "care_attachment_not_uploaded");
+      "care_attachment_not_uploaded",
+    );
     // A declared PNG stored under a JPEG content type: Storage records the
     // type it was sent, and the database refuses the mismatch.
-    const png = await prepare("reception", repair.id, { mime_type: "image/png", file_name: "a.png" });
+    const png = await prepare("reception", repair.id, {
+      mime_type: "image/png",
+      file_name: "a.png",
+    });
     assert.ifError((await put("reception", png.storage_path, JPEG, "image/jpeg")).error);
-    await failsWith(service, "care_record_attachment_verification",
+    await failsWith(
+      service,
+      "care_record_attachment_verification",
       { p_attachment_id: png.id, p_size_bytes: JPEG.length, p_sha256: sha256(JPEG) },
-      "care_attachment_invalid", "verification");
+      "care_attachment_invalid",
+      "verification",
+    );
   });
 
   test("verification is recorded once and only by the service role", async () => {
@@ -210,14 +265,23 @@ describe("byte verification before confirmation", () => {
     const first = await verify(row.id);
     const again = await verify(row.id);
     assert.equal(again.verified_at, first.verified_at);
-    await failsWith(service, "care_record_attachment_verification",
+    await failsWith(
+      service,
+      "care_record_attachment_verification",
       { p_attachment_id: row.id, p_size_bytes: JPEG.length, p_sha256: "b".repeat(64) },
-      "care_attachment_immutable");
+      "care_attachment_immutable",
+    );
     for (const client of [actors.reception.client, actors.admin.client, anon]) {
       for (const [name, args] of [
-        ["care_record_attachment_verification", { p_attachment_id: row.id, p_size_bytes: 1, p_sha256: "c".repeat(64) }],
+        [
+          "care_record_attachment_verification",
+          { p_attachment_id: row.id, p_size_bytes: 1, p_sha256: "c".repeat(64) },
+        ],
         ["care_reject_attachment_upload", { p_attachment_id: row.id, p_reason: "truncated" }],
-        ["care_record_attachment_scan", { p_attachment_id: row.id, p_result: "clean", p_engine: "x" }],
+        [
+          "care_record_attachment_scan",
+          { p_attachment_id: row.id, p_result: "clean", p_engine: "x" },
+        ],
         ["care_attachments_awaiting_scan", { p_limit: 5 }],
       ]) {
         await rejects(client, name, args, /permission denied/);
@@ -235,7 +299,9 @@ describe("byte verification before confirmation", () => {
 
   test("the upload target answers only the uploader's own open reservation", async () => {
     const row = await prepare("techA", repair.id);
-    const target = await rpc(actors.techA.client, "care_attachment_upload_target", { p_attachment_id: row.id });
+    const target = await rpc(actors.techA.client, "care_attachment_upload_target", {
+      p_attachment_id: row.id,
+    });
     assert.deepEqual(target, {
       id: row.id,
       storage_path: row.storage_path,
@@ -244,25 +310,64 @@ describe("byte verification before confirmation", () => {
       verified: false,
     });
     for (const actor of ["reception", "manager", "techB", "finance", "customerA"]) {
-      await failsWith(actors[actor].client, "care_attachment_upload_target", { p_attachment_id: row.id }, "care_attachment_not_found");
+      await failsWith(
+        actors[actor].client,
+        "care_attachment_upload_target",
+        { p_attachment_id: row.id },
+        "care_attachment_not_found",
+      );
     }
-    await rejects(anon, "care_attachment_upload_target", { p_attachment_id: row.id }, /permission denied/);
+    await rejects(
+      anon,
+      "care_attachment_upload_target",
+      { p_attachment_id: row.id },
+      /permission denied/,
+    );
     const done = await ready("techA", repair.id);
-    await failsWith(actors.techA.client, "care_attachment_upload_target", { p_attachment_id: done.id }, "care_attachment_not_found");
+    await failsWith(
+      actors.techA.client,
+      "care_attachment_upload_target",
+      { p_attachment_id: done.id },
+      "care_attachment_not_found",
+    );
   });
 
   test("a refused upload is closed with its reason and its object can be removed", async () => {
     const row = await prepare("reception", repair.id);
-    assert.ifError((await put("reception", row.storage_path, new TextEncoder().encode("<script>x</script>"), "image/jpeg")).error);
-    await failsWith(service, "care_reject_attachment_upload", { p_attachment_id: row.id, p_reason: "made up" }, "care_attachment_invalid", "reason");
-    const rejected = await rpc(service, "care_reject_attachment_upload", { p_attachment_id: row.id, p_reason: "signature_mismatch" });
+    assert.ifError(
+      (
+        await put(
+          "reception",
+          row.storage_path,
+          new TextEncoder().encode("<script>x</script>"),
+          "image/jpeg",
+        )
+      ).error,
+    );
+    await failsWith(
+      service,
+      "care_reject_attachment_upload",
+      { p_attachment_id: row.id, p_reason: "made up" },
+      "care_attachment_invalid",
+      "reason",
+    );
+    const rejected = await rpc(service, "care_reject_attachment_upload", {
+      p_attachment_id: row.id,
+      p_reason: "signature_mismatch",
+    });
     assert.ok(rejected.archived_at);
     assert.equal(rejected.archive_reason, "Upload refused: signature_mismatch");
-    await failsWith(actors.reception.client, "care_confirm_attachment", { p_attachment_id: row.id }, "care_attachment_not_found");
+    await failsWith(
+      actors.reception.client,
+      "care_confirm_attachment",
+      { p_attachment_id: row.id },
+      "care_attachment_not_found",
+    );
     // The Edge Function removes the bytes with the service role.
     const removed = await service.storage.from(BUCKET).remove([row.storage_path]);
     assert.ifError(removed.error);
-    const [{ n }] = await sql`select count(*)::int as n from storage.objects where bucket_id = ${BUCKET} and name = ${row.storage_path}`;
+    const [{ n }] =
+      await sql`select count(*)::int as n from storage.objects where bucket_id = ${BUCKET} and name = ${row.storage_path}`;
     assert.equal(n, 0);
   });
 });
@@ -282,7 +387,8 @@ describe("quarantine: nothing reaches a customer before a clean scan", () => {
       },
       p_idempotency_key: idem(),
     });
-    const [row] = await sql`select id from public.repair_requests where reference = ${submitted.reference}`;
+    const [row] =
+      await sql`select id from public.repair_requests where reference = ${submitted.reference}`;
     owned = { id: row.id, reference: submitted.reference };
     await rpc(actors.reception.client, "care_transition_status", {
       p_repair_id: owned.id,
@@ -292,16 +398,30 @@ describe("quarantine: nothing reaches a customer before a clean scan", () => {
   });
 
   test("a file cannot be reserved as shared", async () => {
-    await failsWith(actors.reception.client, "care_prepare_attachment",
-      { p_repair_id: repair.id, p_payload: { kind: "damage", visibility: "customer", mime_type: "image/jpeg", size_bytes: 10, file_name: "a.jpg" } },
-      "care_attachment_not_scanned");
+    await failsWith(
+      actors.reception.client,
+      "care_prepare_attachment",
+      {
+        p_repair_id: repair.id,
+        p_payload: {
+          kind: "damage",
+          visibility: "customer",
+          mime_type: "image/jpeg",
+          size_bytes: 10,
+          file_name: "a.jpg",
+        },
+      },
+      "care_attachment_not_scanned",
+    );
   });
 
   test("sharing waits for a clean scan; a failed scan keeps it waiting", async () => {
     const file = await ready("reception", repair.id);
     const share = (row) =>
       actors.reception.client.rpc("care_set_attachment_visibility", {
-        p_attachment_id: row.id, p_visibility: "customer", p_expected_version: row.version,
+        p_attachment_id: row.id,
+        p_visibility: "customer",
+        p_expected_version: row.version,
       });
     assert.equal((await share(file)).error?.message, "care_attachment_not_scanned");
     const failed = await scan(file.id, "failed");
@@ -313,16 +433,21 @@ describe("quarantine: nothing reaches a customer before a clean scan", () => {
     assert.ifError(shared.error);
     assert.equal(shared.data.visibility, "customer");
     // A clean result is final.
-    await failsWith(service, "care_record_attachment_scan",
+    await failsWith(
+      service,
+      "care_record_attachment_scan",
       { p_attachment_id: file.id, p_result: "infected", p_engine: "x", p_signature: "Eicar" },
-      "care_attachment_not_found");
+      "care_attachment_not_found",
+    );
   });
 
   test("the owner view and the download path show only clean, shared files", async () => {
     const clean = await ready("reception", owned.id);
     const cleanScanned = await scan(clean.id, "clean");
     const shared = await rpc(actors.reception.client, "care_set_attachment_visibility", {
-      p_attachment_id: clean.id, p_visibility: "customer", p_expected_version: cleanScanned.version,
+      p_attachment_id: clean.id,
+      p_visibility: "customer",
+      p_expected_version: cleanScanned.version,
     });
     // Defence in depth: a row marked shared without a clean scan (only possible
     // with direct database access) is still hidden.
@@ -330,22 +455,36 @@ describe("quarantine: nothing reaches a customer before a clean scan", () => {
     await sql`update private.repair_attachments set visibility = 'customer' where id = ${pending.id}`;
 
     const view = await rpc(service, "care_customer_repair_internal", {
-      p_user_id: actors.customerA.user.id, p_reference: owned.reference,
+      p_user_id: actors.customerA.user.id,
+      p_reference: owned.reference,
     });
-    assert.deepEqual(view.attachments.map((a) => a.id), [shared.id]);
-    const ask = (id) => rpc(service, "care_customer_attachment_internal", {
-      p_user_id: actors.customerA.user.id, p_reference: owned.reference, p_attachment_id: id,
+    assert.deepEqual(
+      view.attachments.map((a) => a.id),
+      [shared.id],
+    );
+    const ask = (id) =>
+      rpc(service, "care_customer_attachment_internal", {
+        p_user_id: actors.customerA.user.id,
+        p_reference: owned.reference,
+        p_attachment_id: id,
+      });
+    assert.deepEqual(await ask(shared.id), {
+      storage_path: shared.storage_path,
+      mime_type: "image/jpeg",
     });
-    assert.deepEqual(await ask(shared.id), { storage_path: shared.storage_path, mime_type: "image/jpeg" });
     assert.equal(await ask(pending.id), null);
   });
 
   test("an infected file is archived, unshared and unreadable for everyone", async () => {
     await assign(repair.id, "techA");
     const file = await ready("techA", repair.id);
-    await failsWith(service, "care_record_attachment_scan",
+    await failsWith(
+      service,
+      "care_record_attachment_scan",
       { p_attachment_id: file.id, p_result: "infected", p_engine: "test-scanner" },
-      "care_attachment_invalid", "signature");
+      "care_attachment_invalid",
+      "signature",
+    );
     const infected = await scan(file.id, "infected", "Eicar-Test-Signature");
     assert.equal(infected.scan_status, "infected");
     assert.equal(infected.visibility, "internal");
@@ -379,7 +518,11 @@ describe("quarantine: nothing reaches a customer before a clean scan", () => {
     });
     assert.ok(queue.every((item) => ["pending", "failed"].includes(item.scan_status)));
     const unconfirmed = await prepare("reception", repair.id);
-    assert.ok(!(await rpc(service, "care_attachments_awaiting_scan", { p_limit: 100 })).some((i) => i.id === unconfirmed.id));
+    assert.ok(
+      !(await rpc(service, "care_attachments_awaiting_scan", { p_limit: 100 })).some(
+        (i) => i.id === unconfirmed.id,
+      ),
+    );
     assert.ok((await rpc(service, "care_attachments_awaiting_scan", { p_limit: 0 })).length <= 1);
   });
 });
@@ -399,15 +542,25 @@ describe("real Storage API", () => {
     assert.ifError((await put("techA", row.storage_path)).error);
     // Overwrite and upsert are refused.
     assert.ok((await put("techA", row.storage_path)).error, "second upload refused");
-    assert.ok((await put("techA", row.storage_path, JPEG, "image/jpeg", { upsert: true })).error, "upsert refused");
+    assert.ok(
+      (await put("techA", row.storage_path, JPEG, "image/jpeg", { upsert: true })).error,
+      "upsert refused",
+    );
     // Another person, another name, anonymous: refused.
     const other = await prepare("techA", repair.id);
     assert.ok((await put("reception", other.storage_path)).error, "not your reservation");
     assert.ok((await put(null, other.storage_path)).error, "anonymous");
-    assert.ok((await put("techA", `repairs/${repair.id}/${randomUUID()}.jpg`)).error, "unreserved name");
+    assert.ok(
+      (await put("techA", `repairs/${repair.id}/${randomUUID()}.jpg`)).error,
+      "unreserved name",
+    );
     // The bucket refuses types outside its allowlist, whatever the reservation.
     const svg = await prepare("techA", repair.id);
-    assert.ok((await put("techA", svg.storage_path, new TextEncoder().encode("<svg/>"), "image/svg+xml")).error, "svg refused");
+    assert.ok(
+      (await put("techA", svg.storage_path, new TextEncoder().encode("<svg/>"), "image/svg+xml"))
+        .error,
+      "svg refused",
+    );
   });
 
   test("download: the uploader before confirmation; the internal-notes group after", async () => {
@@ -420,7 +573,11 @@ describe("real Storage API", () => {
     await verify(row.id);
     await confirm("techA", row.id);
     const { data } = await download("reception", row.storage_path);
-    assert.deepEqual(new Uint8Array(await data.arrayBuffer()), JPEG, "the bytes come back unchanged");
+    assert.deepEqual(
+      new Uint8Array(await data.arrayBuffer()),
+      JPEG,
+      "the bytes come back unchanged",
+    );
     for (const actor of ["techA", "reception", "manager", "admin"]) {
       assert.equal(await readable(actor, row.storage_path), true, actor);
     }
@@ -436,19 +593,25 @@ describe("real Storage API", () => {
     assert.equal(await readable("techA", theirs.storage_path), false);
     assert.equal(await readable("techB", theirs.storage_path), true);
     assert.equal(await readable("techB", mine.storage_path), false);
-    const { data: listed } = await actors.techA.client.storage.from(BUCKET).list(`repairs/${otherRepair.id}`);
+    const { data: listed } = await actors.techA.client.storage
+      .from(BUCKET)
+      .list(`repairs/${otherRepair.id}`);
     assert.deepEqual(listed ?? [], [], "listing another repair shows nothing");
   });
 
   test("signed links: staff who can read get one that works; others get none", async () => {
     const file = await ready("reception", repair.id);
-    const signed = await actors.reception.client.storage.from(BUCKET).createSignedUrl(file.storage_path, 60);
+    const signed = await actors.reception.client.storage
+      .from(BUCKET)
+      .createSignedUrl(file.storage_path, 60);
     assert.ifError(signed.error);
     const response = await fetch(signed.data.signedUrl);
     assert.equal(response.status, 200);
     assert.deepEqual(new Uint8Array(await response.arrayBuffer()), JPEG);
     for (const actor of ["techB", "finance", "customerA"]) {
-      const denied = await actors[actor].client.storage.from(BUCKET).createSignedUrl(file.storage_path, 60);
+      const denied = await actors[actor].client.storage
+        .from(BUCKET)
+        .createSignedUrl(file.storage_path, 60);
       assert.ok(denied.error, actor);
     }
     const tampered = signed.data.signedUrl.replace(/token=[^&]+/, "token=forged");
@@ -459,10 +622,13 @@ describe("real Storage API", () => {
     const file = await ready("techA", repair.id);
     for (const actor of ["techA", "reception", "manager", "admin"]) {
       await actors[actor].client.storage.from(BUCKET).remove([file.storage_path]);
-      const [{ n }] = await sql`select count(*)::int as n from storage.objects where bucket_id = ${BUCKET} and name = ${file.storage_path}`;
+      const [{ n }] =
+        await sql`select count(*)::int as n from storage.objects where bucket_id = ${BUCKET} and name = ${file.storage_path}`;
       assert.equal(n, 1, `${actor} could not delete`);
     }
-    const moved = await actors.manager.client.storage.from(BUCKET).move(file.storage_path, `repairs/${repair.id}/moved.jpg`);
+    const moved = await actors.manager.client.storage
+      .from(BUCKET)
+      .move(file.storage_path, `repairs/${repair.id}/moved.jpg`);
     assert.ok(moved.error, "no move");
     assert.ifError((await service.storage.from(BUCKET).remove([file.storage_path])).error);
     assert.equal(await readable("reception", file.storage_path), false);
@@ -472,7 +638,10 @@ describe("real Storage API", () => {
 describe("rollback", () => {
   test("the rollback restores the Phase 3B functions and removes only what this migration added", async () => {
     const rollback = await readFile(
-      new URL("../../supabase/rollbacks/20261220210000_care_attachment_verification.down.sql", import.meta.url),
+      new URL(
+        "../../supabase/rollbacks/20261220210000_care_attachment_verification.down.sql",
+        import.meta.url,
+      ),
       "utf8",
     );
     const ABORT = new Error("abort");

@@ -70,7 +70,8 @@ function checkJpeg(bytes: Uint8Array): Verdict {
 }
 
 function checkPng(bytes: Uint8Array): Verdict {
-  if (!startsWith(bytes, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) return "signature_mismatch";
+  if (!startsWith(bytes, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))
+    return "signature_mismatch";
   let at = 8;
   while (at < bytes.length) {
     if (at + 8 > bytes.length) return "truncated";
@@ -97,8 +98,27 @@ function checkWebp(bytes: Uint8Array): Verdict {
 const HEIC_BRANDS = new Set(["heic", "heix", "heim", "heis", "hevc", "hevx"]);
 const HEIF_BRANDS = new Set(["mif1", "msf1", "heif"]);
 const MP4_BRANDS = new Set([
-  "isom", "iso2", "iso3", "iso4", "iso5", "iso6", "iso7", "iso8", "iso9",
-  "mp41", "mp42", "mp71", "avc1", "dash", "M4V ", "mmp4", "3gp4", "3gp5", "3gp6", "MSNV", "f4v ",
+  "isom",
+  "iso2",
+  "iso3",
+  "iso4",
+  "iso5",
+  "iso6",
+  "iso7",
+  "iso8",
+  "iso9",
+  "mp41",
+  "mp42",
+  "mp71",
+  "avc1",
+  "dash",
+  "M4V ",
+  "mmp4",
+  "3gp4",
+  "3gp5",
+  "3gp6",
+  "MSNV",
+  "f4v ",
 ]);
 const QUICKTIME_LEGACY_FIRST_BOXES = new Set(["moov", "mdat", "wide", "free", "skip", "pnot"]);
 
@@ -113,7 +133,8 @@ function checkIsoBmff(bytes: Uint8Array): { verdict: Verdict; kind?: IsoKind } {
     const size = u32be(bytes, 0);
     if (size < 16) return { verdict: "signature_mismatch" };
     const brands = [ascii(bytes, 8, 4)];
-    for (let at = 16; at + 4 <= Math.min(size, bytes.length); at += 4) brands.push(ascii(bytes, at, 4));
+    for (let at = 16; at + 4 <= Math.min(size, bytes.length); at += 4)
+      brands.push(ascii(bytes, at, 4));
     if (brands.includes("qt  ")) kind = "video/quicktime";
     else if (brands.some((brand) => HEIC_BRANDS.has(brand))) kind = "image/heic";
     else if (brands.some((brand) => HEIF_BRANDS.has(brand))) kind = "image/heif";
@@ -148,7 +169,10 @@ function checkIsoBmff(bytes: Uint8Array): { verdict: Verdict; kind?: IsoKind } {
 }
 
 /** Reads an EBML variable-length integer; unknown sizes come back as null. */
-function readVint(bytes: Uint8Array, at: number): { length: number; value: number | null } | undefined {
+function readVint(
+  bytes: Uint8Array,
+  at: number,
+): { length: number; value: number | null } | undefined {
   const first = bytes[at];
   if (first === undefined || first === 0) return undefined;
   let length = 1;
@@ -204,7 +228,10 @@ function checkPdf(bytes: Uint8Array): Verdict | "active_content" {
   return PDF_ACTIVE_CONTENT.test(text) ? "active_content" : "ok";
 }
 
-export function inspectAttachmentBytes(bytes: Uint8Array, declaredMime: string): AttachmentInspection {
+export function inspectAttachmentBytes(
+  bytes: Uint8Array,
+  declaredMime: string,
+): AttachmentInspection {
   if (!(CARE_ATTACHMENT_TYPES as readonly string[]).includes(declaredMime)) {
     return { ok: false, reason: "unsupported_type" };
   }

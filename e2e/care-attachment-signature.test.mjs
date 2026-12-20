@@ -16,12 +16,20 @@ const { outputText } = ts.transpileModule(source, {
   compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
 });
 const mod = { exports: {} };
-vm.runInNewContext(outputText, { exports: mod.exports, module: mod, TextDecoder, Uint8Array, DataView });
+vm.runInNewContext(outputText, {
+  exports: mod.exports,
+  module: mod,
+  TextDecoder,
+  Uint8Array,
+  DataView,
+});
 const { inspectAttachmentBytes, CARE_ATTACHMENT_TYPES, careAttachmentMaxBytes } = mod.exports;
 
 const enc = (text) => new TextEncoder().encode(text);
 const cat = (...parts) => {
-  const arrays = parts.map((p) => (typeof p === "string" ? enc(p) : p instanceof Uint8Array ? p : Uint8Array.from(p)));
+  const arrays = parts.map((p) =>
+    typeof p === "string" ? enc(p) : p instanceof Uint8Array ? p : Uint8Array.from(p),
+  );
   const out = new Uint8Array(arrays.reduce((n, a) => n + a.length, 0));
   let at = 0;
   for (const a of arrays) {
@@ -36,21 +44,33 @@ const box = (type, body = new Uint8Array(8)) => cat(u32be(8 + body.length), type
 const ftyp = (major, ...compatible) => box("ftyp", cat(major, [0, 0, 0, 0], ...compatible));
 
 const files = {
-  "image/jpeg": () => cat([0xff, 0xd8, 0xff, 0xe0, 0, 16], "JFIF\0", new Uint8Array(64), [0xff, 0xd9]),
+  "image/jpeg": () =>
+    cat([0xff, 0xd8, 0xff, 0xe0, 0, 16], "JFIF\0", new Uint8Array(64), [0xff, 0xd9]),
   "image/png": () =>
     cat(
       [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a],
-      u32be(13), "IHDR", new Uint8Array(13), [0, 0, 0, 0],
-      u32be(4), "IDAT", [1, 2, 3, 4], [0, 0, 0, 0],
-      u32be(0), "IEND", [0xae, 0x42, 0x60, 0x82],
+      u32be(13),
+      "IHDR",
+      new Uint8Array(13),
+      [0, 0, 0, 0],
+      u32be(4),
+      "IDAT",
+      [1, 2, 3, 4],
+      [0, 0, 0, 0],
+      u32be(0),
+      "IEND",
+      [0xae, 0x42, 0x60, 0x82],
     ),
   "image/webp": () => {
     const body = cat("WEBP", "VP8 ", u32le(10), new Uint8Array(10));
     return cat("RIFF", u32le(body.length), body);
   },
-  "image/heic": () => cat(ftyp("heic", "mif1", "heic"), box("meta"), box("mdat", new Uint8Array(32))),
-  "image/heif": () => cat(ftyp("mif1", "mif1", "heif"), box("meta"), box("mdat", new Uint8Array(32))),
-  "video/mp4": () => cat(ftyp("isom", "isom", "mp41"), box("moov"), box("mdat", new Uint8Array(64))),
+  "image/heic": () =>
+    cat(ftyp("heic", "mif1", "heic"), box("meta"), box("mdat", new Uint8Array(32))),
+  "image/heif": () =>
+    cat(ftyp("mif1", "mif1", "heif"), box("meta"), box("mdat", new Uint8Array(32))),
+  "video/mp4": () =>
+    cat(ftyp("isom", "isom", "mp41"), box("moov"), box("mdat", new Uint8Array(64))),
   "video/quicktime": () => cat(ftyp("qt  ", "qt  "), box("moov"), box("mdat", new Uint8Array(64))),
   "video/webm": () => {
     // EBML header with DocType "webm", then a Segment of known size.
@@ -59,7 +79,8 @@ const files = {
     const payload = new Uint8Array(20);
     return cat(header, [0x18, 0x53, 0x80, 0x67, 0x80 | payload.length], payload);
   },
-  "application/pdf": () => cat("%PDF-1.7\n1 0 obj\n<< /Type /Catalog >>\nendobj\ntrailer\n<<>>\n%%EOF"),
+  "application/pdf": () =>
+    cat("%PDF-1.7\n1 0 obj\n<< /Type /Catalog >>\nendobj\ntrailer\n<<>>\n%%EOF"),
 };
 
 // The module runs in another realm; copy results so deepEqual compares plain objects.
@@ -172,8 +193,17 @@ test("an unknown declared type is refused", () => {
 });
 
 test("PDFs with scripts, launch actions or embedded files are refused", () => {
-  for (const marker of ["/JavaScript", "/JS (app.alert(1))", "/Launch", "/EmbeddedFile", "/RichMedia", "/XFA"]) {
-    const pdf = cat(`%PDF-1.7\n1 0 obj\n<< /Type /Catalog /OpenAction << ${marker} >> >>\nendobj\n%%EOF\n`);
+  for (const marker of [
+    "/JavaScript",
+    "/JS (app.alert(1))",
+    "/Launch",
+    "/EmbeddedFile",
+    "/RichMedia",
+    "/XFA",
+  ]) {
+    const pdf = cat(
+      `%PDF-1.7\n1 0 obj\n<< /Type /Catalog /OpenAction << ${marker} >> >>\nendobj\n%%EOF\n`,
+    );
     const result = check(pdf, "application/pdf");
     assert.equal(result.ok, false, marker);
     assert.equal(result.reason, "active_content", marker);

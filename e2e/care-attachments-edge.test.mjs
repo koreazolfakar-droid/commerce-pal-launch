@@ -25,7 +25,13 @@ const JPEG = Uint8Array.from([0xff, 0xd8, 0xff, 0xe0, 0, 16, ...new Array(40).fi
 const HTML = new TextEncoder().encode("<html><script>alert(1)</script></html>");
 
 function harness({
-  target = { id: attachmentId, storage_path: storagePath, mime_type: "image/jpeg", declared_size_bytes: JPEG.length, verified: false },
+  target = {
+    id: attachmentId,
+    storage_path: storagePath,
+    mime_type: "image/jpeg",
+    declared_size_bytes: JPEG.length,
+    verified: false,
+  },
   targetError = null,
   stored = JPEG,
   downloadError = null,
@@ -36,7 +42,11 @@ function harness({
   logs,
 } = {}) {
   const calls = [];
-  const confirmed = { id: attachmentId, confirmed_at: "2026-12-20T00:00:00Z", scan_status: "pending" };
+  const confirmed = {
+    id: attachmentId,
+    confirmed_at: "2026-12-20T00:00:00Z",
+    scan_status: "pending",
+  };
   const makeClient = (who) => ({
     auth: {
       getUser: async (token) => {
@@ -59,16 +69,24 @@ function harness({
     },
     rpc: async (name, args) => {
       calls.push({ who, name, args: JSON.parse(JSON.stringify(args)) });
-      if (name === "consume_edge_rate_limit") return { data: [{ allowed: rateAllowed }], error: null };
+      if (name === "consume_edge_rate_limit")
+        return { data: [{ allowed: rateAllowed }], error: null };
       if (name === "care_attachment_upload_target") {
-        return targetError ? { data: null, error: { message: targetError } } : { data: target, error: null };
+        return targetError
+          ? { data: null, error: { message: targetError } }
+          : { data: target, error: null };
       }
       if (name === "care_record_attachment_verification") {
-        return verifyError ? { data: null, error: { message: verifyError, details: "verification" } } : { data: { id: attachmentId }, error: null };
+        return verifyError
+          ? { data: null, error: { message: verifyError, details: "verification" } }
+          : { data: { id: attachmentId }, error: null };
       }
-      if (name === "care_reject_attachment_upload") return { data: { id: attachmentId }, error: null };
+      if (name === "care_reject_attachment_upload")
+        return { data: { id: attachmentId }, error: null };
       if (name === "care_confirm_attachment") {
-        return confirmError ? { data: null, error: { message: confirmError } } : { data: confirmed, error: null };
+        return confirmError
+          ? { data: null, error: { message: confirmError } }
+          : { data: confirmed, error: null };
       }
       throw new Error("Unexpected RPC " + name);
     },
@@ -94,7 +112,10 @@ function harness({
   return { invoke, calls };
 }
 
-const named = (calls) => calls.filter((c) => c.name !== "consume_edge_rate_limit" && c.name !== "auth.getUser").map((c) => `${c.who}:${c.name}`);
+const named = (calls) =>
+  calls
+    .filter((c) => c.name !== "consume_edge_rate_limit" && c.name !== "auth.getUser")
+    .map((c) => `${c.who}:${c.name}`);
 
 test("a matching file is verified with the service role and confirmed as the caller", async () => {
   const { invoke, calls } = harness();
@@ -128,7 +149,10 @@ test("spoofed bytes are refused, the reservation closed and the object removed",
     "service:care_reject_attachment_upload",
     "service:storage.remove",
   ]);
-  assert.deepEqual(calls.find((c) => c.name === "storage.remove").args, { bucket: "repair-private", paths: [storagePath] });
+  assert.deepEqual(calls.find((c) => c.name === "storage.remove").args, {
+    bucket: "repair-private",
+    paths: [storagePath],
+  });
   assert.ok(!named(calls).includes("user:care_confirm_attachment"));
 });
 
@@ -136,17 +160,30 @@ test("truncated, empty and PDF-with-script files are refused with their reason",
   const cases = [
     [JPEG.slice(0, -1), "image/jpeg", "truncated"],
     [new Uint8Array(0), "image/jpeg", "empty"],
-    [new TextEncoder().encode("%PDF-1.7\n<< /OpenAction << /JavaScript (x) >> >>\n%%EOF"), "application/pdf", "active_content"],
+    [
+      new TextEncoder().encode("%PDF-1.7\n<< /OpenAction << /JavaScript (x) >> >>\n%%EOF"),
+      "application/pdf",
+      "active_content",
+    ],
   ];
   for (const [stored, mime, reason] of cases) {
     const { invoke, calls } = harness({
       stored,
-      target: { id: attachmentId, storage_path: storagePath, mime_type: mime, declared_size_bytes: 10, verified: false },
+      target: {
+        id: attachmentId,
+        storage_path: storagePath,
+        mime_type: mime,
+        declared_size_bytes: 10,
+        verified: false,
+      },
     });
     const { response, body } = await invoke({ action: "verify", attachment_id: attachmentId });
     assert.equal(response.status, 422, reason);
     assert.equal(body.reason, reason);
-    assert.equal(calls.find((c) => c.name === "care_reject_attachment_upload").args.p_reason, reason);
+    assert.equal(
+      calls.find((c) => c.name === "care_reject_attachment_upload").args.p_reason,
+      reason,
+    );
   }
 });
 
@@ -177,7 +214,12 @@ test("nothing stored yet answers not_uploaded and changes nothing", async () => 
 test("requests without a real session, with bad input or over the limit are refused before any read", async () => {
   const cases = [
     [{}, { action: "verify", attachment_id: attachmentId }, {}, 401],
-    [{ user: { id: staffUser, is_anonymous: true } }, { action: "verify", attachment_id: attachmentId }, auth, 403],
+    [
+      { user: { id: staffUser, is_anonymous: true } },
+      { action: "verify", attachment_id: attachmentId },
+      auth,
+      403,
+    ],
     [{}, { action: "verify", attachment_id: "../../etc/passwd" }, auth, 400],
     [{}, { action: "verify" }, auth, 400],
     [{}, { action: "delete", attachment_id: attachmentId }, auth, 400],
@@ -188,20 +230,36 @@ test("requests without a real session, with bad input or over the limit are refu
     const { invoke, calls } = harness(options);
     const { response } = await invoke(body, headers);
     assert.equal(response.status, status, JSON.stringify(body));
-    assert.ok(!named(calls).some((n) => /download|verification|confirm|reject/.test(n)), JSON.stringify(body));
+    assert.ok(
+      !named(calls).some((n) => /download|verification|confirm|reject/.test(n)),
+      JSON.stringify(body),
+    );
   }
 });
 
 test("large request bodies and other methods are refused", async () => {
   const { invoke } = harness();
-  const { response } = await invoke({ action: "verify", attachment_id: attachmentId, pad: "x".repeat(5000) });
+  const { response } = await invoke({
+    action: "verify",
+    attachment_id: attachmentId,
+    pad: "x".repeat(5000),
+  });
   assert.equal(response.status, 413);
 });
 
 test("the storage path, the bytes and the token are never logged", async () => {
   const lines = [];
-  const logs = { warn: (...a) => lines.push(a.join(" ")), error: (...a) => lines.push(a.join(" ")), log: (...a) => lines.push(a.join(" ")) };
-  for (const options of [{}, { stored: HTML }, { downloadError: "x" }, { confirmError: "care_unexpected_boom" }]) {
+  const logs = {
+    warn: (...a) => lines.push(a.join(" ")),
+    error: (...a) => lines.push(a.join(" ")),
+    log: (...a) => lines.push(a.join(" ")),
+  };
+  for (const options of [
+    {},
+    { stored: HTML },
+    { downloadError: "x" },
+    { confirmError: "care_unexpected_boom" },
+  ]) {
     const { invoke } = harness({ ...options, logs });
     await invoke({ action: "verify", attachment_id: attachmentId });
   }
@@ -213,14 +271,19 @@ test("the storage path, the bytes and the token are never logged", async () => {
 
 test("only care-attachments calls the service-only verification paths, behind verify_jwt", () => {
   const dir = new URL("../supabase/functions/", import.meta.url);
-  const servicePaths = /care_record_attachment_verification|care_reject_attachment_upload|care_record_attachment_scan|care_attachments_awaiting_scan/;
+  const servicePaths =
+    /care_record_attachment_verification|care_reject_attachment_upload|care_record_attachment_scan|care_attachments_awaiting_scan/;
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    if (!entry.isDirectory() || entry.name.startsWith("_") || entry.name === "care-attachments") continue;
+    if (!entry.isDirectory() || entry.name.startsWith("_") || entry.name === "care-attachments")
+      continue;
     const source = readFileSync(new URL(`${entry.name}/index.ts`, dir), "utf8");
     assert.doesNotMatch(source, servicePaths, entry.name);
   }
   const config = readFileSync(new URL("../supabase/config.toml", import.meta.url), "utf8");
   assert.match(config, /\[functions\.care-attachments\][^[]*verify_jwt\s*=\s*true/);
-  const workflow = readFileSync(new URL("../.github/workflows/security-pentest.yml", import.meta.url), "utf8");
+  const workflow = readFileSync(
+    new URL("../.github/workflows/security-pentest.yml", import.meta.url),
+    "utf8",
+  );
   assert.match(workflow, /deno check[^\n]*supabase\/functions\/care-attachments\/index\.ts/);
 });

@@ -6,7 +6,9 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { deflateSync } from "node:zlib";
 import { chromium } from "@playwright/test";
+import { createClient } from "@supabase/supabase-js";
 
+import { careAttachmentsSource, loadHandler } from "./edge-harness.mjs";
 import { sql, status } from "./stack.mjs";
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
@@ -213,12 +215,40 @@ async function asCaller(claims, work) {
 export const emulatedSignedPath = (bucket, path) =>
   `/object/sign/${bucket}/${path}?token=emulated-${Date.now()}`;
 
+/** Bytes the emulator received, by bucket/name, so the service role can read them back. */
+const storedBytes = new Map();
+
 /**
- * Answers /storage/v1 upload, sign and download calls for a page. Returns the
- * list of storage requests seen (method, path, upsert header).
+ * Answers /storage/v1 upload, sign and download calls for a page, and runs the
+ * care-attachments Edge Function in Node against the emulator (it reads the
+ * stored bytes with the service role). Returns the list of storage requests
+ * seen (method, path, upsert header).
  */
 export async function routeCareStorage(page, { image = solidPng() } = {}) {
   const requests = [];
+  const attachments = loadHandler(careAttachmentsSource, {
+    createClient: withEmulatedStorage(createClient),
+    env: {
+      SUPABASE_URL: status.API_URL,
+      SUPABASE_SERVICE_ROLE_KEY: status.SERVICE_ROLE_KEY,
+      SUPABASE_ANON_KEY: status.ANON_KEY,
+    },
+  });
+  await page.route("**/functions/v1/care-attachments**", async (route) => {
+    const original = route.request();
+    const response = await attachments(
+      new Request("https://fixture.supabase.co/functions/v1/care-attachments", {
+        method: original.method(),
+        headers: { ...(await original.allHeaders()), "cf-connecting-ip": "203.0.113.250" },
+        body: original.method() === "POST" ? (original.postData() ?? "") : undefined,
+      }),
+    );
+    return route.fulfill({
+      status: response.status,
+      headers: Object.fromEntries(response.headers.entries()),
+      body: response.status === 204 ? "" : await response.text(),
+    });
+  });
   await page.route("**/__test-supabase/storage/v1/**", async (route) => {
     const request = route.request();
     const url = new URL(request.url());
@@ -249,6 +279,7 @@ export async function routeCareStorage(page, { image = solidPng() } = {}) {
       const body = request.postDataBuffer() ?? Buffer.alloc(0);
       let mimetype = headers["content-type"] ?? "application/octet-stream";
       let size = body.length;
+      let bytes = new Uint8Array(body);
       if (mimetype.startsWith("multipart/form-data")) {
         const form = await new Request("http://local/upload", {
           method: "POST",
@@ -258,6 +289,7 @@ export async function routeCareStorage(page, { image = solidPng() } = {}) {
         const file = [...form.values()].find((value) => typeof value === "object");
         mimetype = file?.type || "application/octet-stream";
         size = file?.size ?? 0;
+        bytes = file ? new Uint8Array(await file.arrayBuffer()) : new Uint8Array(0);
       }
       const claims = claimsFrom(headers);
       try {
@@ -268,6 +300,7 @@ export async function routeCareStorage(page, { image = solidPng() } = {}) {
             values (${bucket}, ${name}, ${claims.sub ?? null}, ${tx.json({ size, mimetype })})
             returning id`,
         );
+        storedBytes.set(`${bucket}/${name}`, bytes);
         return json(200, { Id: row.id, Key: `${bucket}/${name}` });
       } catch (error) {
         return json(400, { statusCode: "403", error: "Unauthorized", message: error.message });
@@ -297,6 +330,20 @@ export function withEmulatedStorage(createClient) {
             },
             error: null,
           };
+        },
+        // Service-role reads and removals, as the Storage API does them.
+        download: async (name) => {
+          const bytes = storedBytes.get(`${bucket}/${name}`);
+          if (!bytes) return { data: null, error: { message: "Object not found" } };
+          return { data: new Blob([bytes]), error: null };
+        },
+        remove: async (names) => {
+          await sql.begin(async (tx) => {
+            await tx`select set_config('storage.allow_delete_query', 'true', true)`;
+            await tx`delete from storage.objects where bucket_id = ${bucket} and name = any(${names})`;
+          });
+          for (const name of names) storedBytes.delete(`${bucket}/${name}`);
+          return { data: [], error: null };
         },
       }),
     };

@@ -433,7 +433,7 @@ test("the browser calls only Care functions granted to signed-in users", () => {
     "care_add_internal_note",
     "care_archive_attachment",
     "care_assign_technician",
-    "care_confirm_attachment",
+    // care_confirm_attachment runs through the care-attachments Edge Function.
     "care_create_repair_request",
     "care_device_fields",
     "care_get_repair",
