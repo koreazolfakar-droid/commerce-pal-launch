@@ -183,3 +183,19 @@ test("the rollback removes every Care table and function without CASCADE", () =>
     assert.match(rollback, new RegExp(`drop function if exists ${fn.qualified}\\(`), fn.qualified);
   absent(rollback, /user_roles|store_/, "rollback");
 });
+
+test("the rollback clears every Care rate-limit bucket", async () => {
+  const gateway = await readFile(
+    new URL("../supabase/functions/care-public/index.ts", import.meta.url),
+    "utf8",
+  );
+  // Bucket families: the first segment of each key, e.g. care-track-ref: or
+  // care-public: (the gateway's per-IP buckets).
+  const families = new Set(
+    [...`${all}\n${gateway}`.matchAll(/['`](care-[a-z-]+:)/g)].map(([, family]) => family),
+  );
+  assert.ok(families.size >= 3, [...families].join(", "));
+  for (const family of families) {
+    assert.ok(rollback.includes(`key like '${family}%'`), `rollback must delete ${family}*`);
+  }
+});

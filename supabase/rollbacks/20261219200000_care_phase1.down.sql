@@ -51,7 +51,10 @@ drop function if exists private.care_owner_repair_json(uuid);
 drop function if exists private.care_public_repair_json(uuid);
 drop function if exists private.care_customer_timeline(uuid);
 drop function if exists private.care_require_user(uuid);
-delete from public.edge_rate_limits where key like 'care-track-ref:%' or key like 'care-claim-user:%';
+-- Rate-limit buckets: the database's (tracking lock, claim throttle) and the
+-- care-public gateway's (per IP).
+delete from public.edge_rate_limits
+where key like 'care-track-ref:%' or key like 'care-claim-user:%' or key like 'care-public:%';
 
 -- 2/3 repairs
 drop function if exists public.care_device_fields(uuid, uuid);
