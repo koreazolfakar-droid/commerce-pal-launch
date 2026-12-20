@@ -231,6 +231,7 @@ const loginPage = lazyPage(() => import("@/dashboard/pages/LoginPage"));
 const careQueuePage = lazyPage(() => import("@/dashboard/pages/care/CareQueuePage"));
 const careRepairPage = lazyPage(() => import("@/dashboard/pages/care/CareRepairPage"));
 const careIntakePage = lazyPage(() => import("@/dashboard/pages/care/CareIntakePage"));
+const careSetupPage = lazyPage(() => import("@/dashboard/pages/care/CareSetupPage"));
 
 function staticRoute(
   definition: Omit<DashboardRouteDefinition, "match"> & { path: string },
@@ -867,6 +868,22 @@ const routes: DashboardRouteDefinition[] = [
       label: "New repair",
       icon: "ClipboardPlus",
       order: 1,
+    },
+  }),
+  staticRoute({
+    id: "care-setup",
+    path: "/dashboard/care/setup",
+    page: careSetupPage,
+    meta: {
+      eyebrow: "Care / Setup",
+      title: "Repair setup",
+      description: "Device categories, types, brands, models and the questions asked at intake.",
+    },
+    navigation: {
+      section: "Repairs",
+      label: "Repair setup",
+      icon: "Shapes",
+      order: 2,
     },
   }),
   {

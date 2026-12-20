@@ -14,6 +14,17 @@ import {
   presetForCapabilities,
   statusesForTab,
 } from "../src/dashboard/care/domain.ts";
+import {
+  CARE_CATALOG_MESSAGES,
+  careFieldKey,
+  careSlug,
+  catalogDraft,
+  catalogPayload,
+  categoryChoicesForParent,
+  formatFieldOptions,
+  parseFieldOptions,
+  validateCatalogDraft,
+} from "../src/dashboard/care/catalog.ts";
 import { CARE_ALL_LABELS } from "../src/dashboard/care/labels.ts";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
@@ -349,7 +360,7 @@ test("every Care interface string has Arabic", () => {
   const missing = new Set();
   for (const file of careSources()) {
     const source = read(file);
-    for (const [, key] of source.matchAll(/\bt\(\s*"((?:[^"\\]|\\.)+)"\s*\)/g)) {
+    for (const [, key] of source.matchAll(/\bt\(\s*"((?:[^"\\]|\\.)+)"\s*,?\s*\)/g)) {
       if (!(key in careArabic)) missing.add(`${file}: ${key}`);
     }
   }
@@ -561,10 +572,240 @@ test("existing dashboard paths are unchanged", () => {
   );
 });
 
+const TYPE_ID = "33333333-3333-4333-8333-333333333333";
+const CATEGORY_ID = "44444444-4444-4444-8444-444444444444";
+const BRAND_ID = "55555555-5555-4555-8555-555555555555";
+
+test("catalog slugs and field keys follow the server patterns", () => {
+  assert.equal(careSlug("  Smart Watches!! 2 "), "smart-watches-2");
+  assert.equal(careSlug("Café Machines"), "cafe-machines");
+  assert.equal(careSlug("هواتف"), "");
+  const long = careSlug(`${"a".repeat(79)} b`);
+  assert.ok(long.length <= 80 && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(long), long);
+  assert.equal(careFieldKey("Strap size"), "strap_size");
+  assert.equal(careFieldKey("2nd SIM"), "f_2nd_sim");
+  assert.equal(careFieldKey("لون"), "");
+  assert.match(careFieldKey("x".repeat(60)), /^[a-z][a-z0-9_]{1,40}$/);
+});
+
+test("custom field options keep their labels", () => {
+  const parsed = parseFieldOptions("64 GB\n 128 GB | 128 GB | ١٢٨ غيغابايت \n\n");
+  assert.deepEqual(parsed, {
+    options: ["64 GB", { value: "128 GB", label_en: "128 GB", label_ar: "١٢٨ غيغابايت" }],
+    error: null,
+  });
+  assert.equal(formatFieldOptions(parsed.options), "64 GB\n128 GB | 128 GB | ١٢٨ غيغابايت");
+  assert.equal(parseFieldOptions("S\nS").error, CARE_CATALOG_MESSAGES.optionsDuplicate);
+  assert.equal(parseFieldOptions(" \n").error, CARE_CATALOG_MESSAGES.optionsRequired);
+  const many = Array.from({ length: 201 }, (_, index) => `o${index}`).join("\n");
+  assert.equal(parseFieldOptions(many).error, CARE_CATALOG_MESSAGES.optionsTooMany);
+});
+
+test("catalog drafts are checked before saving", () => {
+  const keys = (errors) => Object.keys(errors).sort();
+  assert.deepEqual(keys(validateCatalogDraft(catalogDraft("category", null), false)), [
+    "nameAr",
+    "nameEn",
+    "slug",
+  ]);
+  assert.deepEqual(keys(validateCatalogDraft(catalogDraft("type", null), false)), [
+    "categoryId",
+    "nameAr",
+    "nameEn",
+    "slug",
+  ]);
+  assert.deepEqual(keys(validateCatalogDraft(catalogDraft("brand", null), false)), [
+    "name",
+    "slug",
+  ]);
+  assert.deepEqual(keys(validateCatalogDraft(catalogDraft("model", null), false)), [
+    "brandId",
+    "name",
+  ]);
+  assert.deepEqual(keys(validateCatalogDraft(catalogDraft("field", null), false)), [
+    "key",
+    "labelAr",
+    "labelEn",
+    "scope",
+  ]);
+
+  const category = { ...catalogDraft("category", null), nameEn: "Phones", nameAr: "هواتف" };
+  for (const [slug, ok] of [
+    ["phones", true],
+    ["smart-phones-2", true],
+    ["Phones", false],
+    ["phones--2", false],
+    ["-phones", false],
+    ["a".repeat(81), false],
+  ]) {
+    const errors = validateCatalogDraft({ ...category, slug }, false);
+    assert.equal(!errors.slug, ok, slug);
+  }
+  assert.equal(
+    validateCatalogDraft({ ...category, slug: "phones", nameEn: "x".repeat(121) }, false).nameEn,
+    CARE_CATALOG_MESSAGES.tooLong,
+  );
+
+  const field = {
+    ...catalogDraft("field", null),
+    scope: `type:${TYPE_ID}`,
+    key: "strap_size",
+    labelEn: "Strap size",
+    labelAr: "مقاس السوار",
+  };
+  assert.deepEqual(validateCatalogDraft(field, false), {});
+  assert.equal(
+    validateCatalogDraft({ ...field, key: "Strap" }, false).key,
+    CARE_CATALOG_MESSAGES.key,
+  );
+  assert.equal(
+    validateCatalogDraft({ ...field, dataType: "select", options: "" }, false).options,
+    CARE_CATALOG_MESSAGES.optionsRequired,
+  );
+  assert.equal(
+    validateCatalogDraft({ ...field, dataType: "integer", minValue: "1.5" }, false).minValue,
+    CARE_CATALOG_MESSAGES.integer,
+  );
+  assert.equal(
+    validateCatalogDraft({ ...field, dataType: "number", minValue: "5", maxValue: "2" }, false)
+      .maxValue,
+    CARE_CATALOG_MESSAGES.range,
+  );
+  assert.equal(
+    validateCatalogDraft({ ...field, dataType: "text", maxLength: "0" }, false).maxLength,
+    CARE_CATALOG_MESSAGES.maxLength,
+  );
+  // A saved field's key and scope are fixed, so they are not checked again.
+  assert.deepEqual(validateCatalogDraft({ ...field, key: "", scope: "" }, true), {});
+});
+
+test("catalog payloads use the server's names and keep a field's identity on edit", () => {
+  const type = {
+    ...catalogDraft("type", null),
+    categoryId: CATEGORY_ID,
+    nameEn: " Smartwatch ",
+    nameAr: "ساعة ذكية",
+    slug: "smartwatch",
+    imeiPolicy: "required",
+  };
+  assert.deepEqual(catalogPayload(type, false), {
+    category_id: CATEGORY_ID,
+    name_en: "Smartwatch",
+    name_ar: "ساعة ذكية",
+    slug: "smartwatch",
+    imei_policy: "required",
+    serial_policy: "optional",
+    sort_order: 0,
+    is_active: true,
+  });
+  const record = {
+    id: TYPE_ID,
+    category_id: CATEGORY_ID,
+    slug: "laptop",
+    name_en: "Laptop",
+    name_ar: "حاسوب محمول",
+    imei_policy: "hidden",
+    serial_policy: "required",
+    is_active: false,
+    sort_order: 3,
+  };
+  const { id: _id, ...saved } = record;
+  assert.deepEqual(catalogPayload(catalogDraft("type", record), true), saved);
+
+  assert.deepEqual(
+    catalogPayload(
+      { ...catalogDraft("category", null), nameEn: "Phones", nameAr: "هواتف", slug: "phones" },
+      false,
+    ),
+    {
+      parent_id: null,
+      name_en: "Phones",
+      name_ar: "هواتف",
+      slug: "phones",
+      description: null,
+      sort_order: 0,
+      is_active: true,
+    },
+  );
+  assert.deepEqual(
+    catalogPayload({ ...catalogDraft("model", null), brandId: BRAND_ID, name: "Fenix 7" }, false),
+    { brand_id: BRAND_ID, device_type_id: null, name: "Fenix 7", is_active: true },
+  );
+
+  const field = {
+    ...catalogDraft("field", null),
+    scope: `type:${TYPE_ID}`,
+    key: "strap_size",
+    labelEn: "Strap size",
+    labelAr: "مقاس السوار",
+    dataType: "select",
+    options: "S\nM",
+    isRequired: true,
+    minValue: "1",
+  };
+  assert.deepEqual(catalogPayload(field, false), {
+    category_id: null,
+    device_type_id: TYPE_ID,
+    key: "strap_size",
+    label_en: "Strap size",
+    label_ar: "مقاس السوار",
+    data_type: "select",
+    options: ["S", "M"],
+    is_required: true,
+    min_value: null,
+    max_value: null,
+    max_length: null,
+    sort_order: 0,
+    is_active: true,
+  });
+  const edited = catalogPayload(field, true);
+  for (const key of ["key", "data_type", "category_id", "device_type_id"]) {
+    assert.ok(!(key in edited), key);
+  }
+  assert.deepEqual(
+    catalogPayload(
+      {
+        ...field,
+        scope: `category:${CATEGORY_ID}`,
+        dataType: "integer",
+        minValue: "1",
+        maxValue: "",
+      },
+      false,
+    ),
+    {
+      ...catalogPayload(field, false),
+      category_id: CATEGORY_ID,
+      device_type_id: null,
+      data_type: "integer",
+      options: [],
+      min_value: 1,
+    },
+  );
+});
+
+test("a category cannot become its own ancestor", () => {
+  const categories = [
+    { id: "a", parent_id: null },
+    { id: "b", parent_id: "a" },
+    { id: "c", parent_id: "b" },
+    { id: "d", parent_id: null },
+  ];
+  assert.deepEqual(
+    categoryChoicesForParent(categories, "b").map((item) => item.id),
+    ["a", "d"],
+  );
+  assert.deepEqual(
+    categoryChoicesForParent(categories, null).map((item) => item.id),
+    ["a", "b", "c", "d"],
+  );
+});
+
 // Each Care page joins this list in the task that builds it.
 const carePages = [
   { page: "CareQueuePage", path: "/dashboard/care" },
   { page: "CareIntakePage", path: "/dashboard/care/new" },
+  { page: "CareSetupPage", path: "/dashboard/care/setup" },
   {
     page: "CareRepairPage",
     pattern: 'pattern(/^\\/dashboard\\/care\\/repairs\\/([^/]+)$/, ["id"])',

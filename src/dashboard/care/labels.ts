@@ -2,6 +2,8 @@
 // unit tests require an Arabic entry in careArabic for every one of them.
 import type { CareCapability, CareStaffPresetId, CareStatus, CareTab } from "./domain.ts";
 import type { CareContactChannel, CarePriority } from "./intake.ts";
+import type { CareFieldType, CareIdentifierRule } from "../data/care.ts";
+import { CARE_CATALOG_MESSAGES, type CareCatalogSection, type CatalogKind } from "./catalog.ts";
 
 export const CARE_STATUS_LABELS: Record<CareStatus, string> = {
   requested: "Requested",
@@ -118,6 +120,63 @@ export const CARE_ACTOR_LABELS: Record<string, string> = {
   system: "System",
 };
 
+export const CARE_CATALOG_SECTION_LABELS: Record<CareCatalogSection, string> = {
+  categories: "Categories",
+  types: "Device types",
+  brands: "Brands",
+  models: "Models",
+  fields: "Custom fields",
+};
+
+export const CARE_CATALOG_SECTION_HINTS: Record<CareCatalogSection, string> = {
+  categories:
+    "Broad groups such as phones, laptops or home appliances. Every device belongs to one.",
+  types: "Kinds of device within a category, with their IMEI and serial number rules.",
+  brands: "Manufacturers staff can pick at intake.",
+  models: "Models of a brand, optionally tied to one device type.",
+  fields: "Extra questions asked at intake for a category or a device type.",
+};
+
+export const CARE_CATALOG_ADD_LABELS: Record<CatalogKind, string> = {
+  category: "Add category",
+  type: "Add device type",
+  brand: "Add brand",
+  model: "Add model",
+  field: "Add field",
+};
+
+export const CARE_CATALOG_NEW_TITLES: Record<CatalogKind, string> = {
+  category: "New category",
+  type: "New device type",
+  brand: "New brand",
+  model: "New model",
+  field: "New field",
+};
+
+export const CARE_CATALOG_EDIT_TITLES: Record<CatalogKind, string> = {
+  category: "Edit category",
+  type: "Edit device type",
+  brand: "Edit brand",
+  model: "Edit model",
+  field: "Edit field",
+};
+
+export const CARE_FIELD_TYPE_LABELS: Record<CareFieldType, string> = {
+  text: "Text",
+  number: "Number",
+  integer: "Whole number",
+  boolean: "Yes or no",
+  date: "Date",
+  select: "One choice",
+  multiselect: "Several choices",
+};
+
+export const CARE_IDENTIFIER_RULE_LABELS: Record<CareIdentifierRule, string> = {
+  hidden: "Not asked",
+  optional: "Optional",
+  required: "Required",
+};
+
 /** Every label above, for the translation completeness test. */
 export const CARE_ALL_LABELS = [
   CARE_STATUS_LABELS,
@@ -131,4 +190,12 @@ export const CARE_ALL_LABELS = [
   CARE_ACTION_LABELS,
   CARE_ACTION_OVERRIDES,
   CARE_ACTOR_LABELS,
+  CARE_CATALOG_SECTION_LABELS,
+  CARE_CATALOG_SECTION_HINTS,
+  CARE_CATALOG_ADD_LABELS,
+  CARE_CATALOG_NEW_TITLES,
+  CARE_CATALOG_EDIT_TITLES,
+  CARE_FIELD_TYPE_LABELS,
+  CARE_IDENTIFIER_RULE_LABELS,
+  CARE_CATALOG_MESSAGES,
 ].flatMap((labels) => Object.values(labels));

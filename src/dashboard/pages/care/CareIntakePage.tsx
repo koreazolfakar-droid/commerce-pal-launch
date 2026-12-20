@@ -5,6 +5,7 @@ import { Link, useLocation } from "wouter";
 
 import { PageHeader } from "@/dashboard/components/layout/PageTitle";
 import { CareFieldInput, careInputClass } from "@/dashboard/components/care/CareFieldInput";
+import { CareFormField } from "@/dashboard/components/care/CareFormField";
 import { CareGate } from "@/dashboard/components/care/CareGate";
 import { CareSecretDialog } from "@/dashboard/components/care/CareSecretDialog";
 import { useCareAccess } from "@/dashboard/care/CareAccessContext";
@@ -107,45 +108,6 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
       </h2>
       <div className="grid gap-4 px-5 py-4 sm:grid-cols-2">{children}</div>
     </section>
-  );
-}
-
-function Field({
-  id,
-  label,
-  required = false,
-  error,
-  wide = false,
-  children,
-}: {
-  id: string;
-  label: string;
-  required?: boolean;
-  error?: string;
-  wide?: boolean;
-  children: ReactNode;
-}) {
-  return (
-    <div className={`min-w-0 ${wide ? "sm:col-span-2" : ""}`}>
-      <label htmlFor={id} className="block text-[12px] font-semibold">
-        {label}
-        {required ? (
-          <span className="text-rose-600" aria-hidden="true">
-            {" "}
-            *
-          </span>
-        ) : null}
-      </label>
-      {children}
-      {error ? (
-        <p
-          id={`${id}-error`}
-          className="mt-1 text-[11px] font-semibold text-rose-700 dark:text-rose-300"
-        >
-          {error}
-        </p>
-      ) : null}
-    </div>
   );
 }
 
@@ -493,7 +455,7 @@ function CareIntake() {
                   </div>
                 )}
               </div>
-              <Field
+              <CareFormField
                 id="care-contact-name"
                 label={t("Customer name")}
                 required
@@ -508,8 +470,12 @@ function CareIntake() {
                   className={careInputClass}
                   {...invalidProps("contact.name", "care-contact-name")}
                 />
-              </Field>
-              <Field id="care-contact-phone" label={t("Phone")} error={errorFor("contact.phone")}>
+              </CareFormField>
+              <CareFormField
+                id="care-contact-phone"
+                label={t("Phone")}
+                error={errorFor("contact.phone")}
+              >
                 <input
                   id="care-contact-phone"
                   type="tel"
@@ -521,8 +487,12 @@ function CareIntake() {
                   className={careInputClass}
                   {...invalidProps("contact.phone", "care-contact-phone")}
                 />
-              </Field>
-              <Field id="care-contact-email" label={t("Email")} error={errorFor("contact.email")}>
+              </CareFormField>
+              <CareFormField
+                id="care-contact-email"
+                label={t("Email")}
+                error={errorFor("contact.email")}
+              >
                 <input
                   id="care-contact-email"
                   type="email"
@@ -534,8 +504,8 @@ function CareIntake() {
                   className={careInputClass}
                   {...invalidProps("contact.email", "care-contact-email")}
                 />
-              </Field>
-              <Field
+              </CareFormField>
+              <CareFormField
                 id="care-contact-channel"
                 label={t("Preferred contact")}
                 error={errorFor("contact.preferredChannel")}
@@ -555,14 +525,14 @@ function CareIntake() {
                     </option>
                   ))}
                 </select>
-              </Field>
+              </CareFormField>
               <p className="text-[11px] text-muted-foreground sm:col-span-2">
                 {t("Add a phone, an email or a store customer so the customer can be reached.")}
               </p>
             </Section>
 
             <Section title={t("Device")}>
-              <Field
+              <CareFormField
                 id="care-device-category"
                 label={t("Device category")}
                 required
@@ -589,8 +559,8 @@ function CareIntake() {
                     </option>
                   ))}
                 </select>
-              </Field>
-              <Field
+              </CareFormField>
+              <CareFormField
                 id="care-device-type"
                 label={t("Device type")}
                 error={errorFor("device.deviceTypeId")}
@@ -613,8 +583,12 @@ function CareIntake() {
                     </option>
                   ))}
                 </select>
-              </Field>
-              <Field id="care-device-brand" label={t("Brand")} error={errorFor("device.brandId")}>
+              </CareFormField>
+              <CareFormField
+                id="care-device-brand"
+                label={t("Brand")}
+                error={errorFor("device.brandId")}
+              >
                 <select
                   id="care-device-brand"
                   value={brandId}
@@ -628,8 +602,12 @@ function CareIntake() {
                     </option>
                   ))}
                 </select>
-              </Field>
-              <Field id="care-device-model" label={t("Model")} error={errorFor("device.modelId")}>
+              </CareFormField>
+              <CareFormField
+                id="care-device-model"
+                label={t("Model")}
+                error={errorFor("device.modelId")}
+              >
                 <select
                   id="care-device-model"
                   value={draft.device.modelId}
@@ -649,8 +627,8 @@ function CareIntake() {
                     </option>
                   ))}
                 </select>
-              </Field>
-              <Field
+              </CareFormField>
+              <CareFormField
                 id="care-device-name"
                 label={t("Device name")}
                 required={!deviceTypeId && !draft.device.modelId}
@@ -666,9 +644,9 @@ function CareIntake() {
                   className={careInputClass}
                   {...invalidProps("device.customName", "care-device-name")}
                 />
-              </Field>
+              </CareFormField>
               {serialPolicy !== "hidden" ? (
-                <Field
+                <CareFormField
                   id="care-device-serial"
                   label={t("Serial number")}
                   required={serialPolicy === "required"}
@@ -684,10 +662,10 @@ function CareIntake() {
                     className={careInputClass}
                     {...invalidProps("device.serialNumber", "care-device-serial")}
                   />
-                </Field>
+                </CareFormField>
               ) : null}
               {imeiPolicy !== "hidden" ? (
-                <Field
+                <CareFormField
                   id="care-device-imei"
                   label="IMEI"
                   required={imeiPolicy === "required"}
@@ -704,7 +682,7 @@ function CareIntake() {
                     className={careInputClass}
                     {...invalidProps("device.imei", "care-device-imei")}
                   />
-                </Field>
+                </CareFormField>
               ) : null}
               {activeFields.map((field) => (
                 <CareFieldInput
@@ -717,7 +695,7 @@ function CareIntake() {
                   }
                 />
               ))}
-              <Field
+              <CareFormField
                 id="care-device-description"
                 label={t("Device description")}
                 error={errorFor("device.description")}
@@ -731,11 +709,11 @@ function CareIntake() {
                   rows={2}
                   className={`${careInputClass} h-auto py-2`}
                 />
-              </Field>
+              </CareFormField>
             </Section>
 
             <Section title={t("Problem")}>
-              <Field
+              <CareFormField
                 id="care-problem-description"
                 label={t("Problem description")}
                 required
@@ -751,8 +729,8 @@ function CareIntake() {
                   className={`${careInputClass} h-auto py-2`}
                   {...invalidProps("problem.description", "care-problem-description")}
                 />
-              </Field>
-              <Field
+              </CareFormField>
+              <CareFormField
                 id="care-problem-category"
                 label={t("Problem category")}
                 error={errorFor("problem.category")}
@@ -765,8 +743,8 @@ function CareIntake() {
                   placeholder={t("For example: screen, battery, water damage")}
                   className={careInputClass}
                 />
-              </Field>
-              <Field
+              </CareFormField>
+              <CareFormField
                 id="care-problem-started"
                 label={t("Problem started on")}
                 error={errorFor("problem.startedOn")}
@@ -780,8 +758,8 @@ function CareIntake() {
                   className={careInputClass}
                   {...invalidProps("problem.startedOn", "care-problem-started")}
                 />
-              </Field>
-              <Field
+              </CareFormField>
+              <CareFormField
                 id="care-problem-symptoms"
                 label={t("Symptoms")}
                 error={errorFor("problem.symptoms")}
@@ -795,11 +773,11 @@ function CareIntake() {
                   rows={2}
                   className={`${careInputClass} h-auto py-2`}
                 />
-              </Field>
+              </CareFormField>
             </Section>
 
             <Section title={t("Intake")}>
-              <Field
+              <CareFormField
                 id="care-condition"
                 label={t("Condition at intake")}
                 error={errorFor("conditionNotes")}
@@ -816,7 +794,7 @@ function CareIntake() {
                   placeholder={t("Scratches, dents, missing screws…")}
                   className={`${careInputClass} h-auto py-2`}
                 />
-              </Field>
+              </CareFormField>
               <div className="min-w-0 sm:col-span-2">
                 <label htmlFor="care-accessory" className="block text-[12px] font-semibold">
                   {t("Accessories")}
@@ -880,7 +858,7 @@ function CareIntake() {
                   </p>
                 ) : null}
               </div>
-              <Field
+              <CareFormField
                 id="care-customer-note"
                 label={t("Customer note")}
                 error={errorFor("customerNote")}
@@ -896,8 +874,8 @@ function CareIntake() {
                   rows={2}
                   className={`${careInputClass} h-auto py-2`}
                 />
-              </Field>
-              <Field id="care-priority" label={t("Priority")} error={errorFor("priority")}>
+              </CareFormField>
+              <CareFormField id="care-priority" label={t("Priority")} error={errorFor("priority")}>
                 <select
                   id="care-priority"
                   value={draft.priority}
@@ -915,7 +893,7 @@ function CareIntake() {
                     </option>
                   ))}
                 </select>
-              </Field>
+              </CareFormField>
             </Section>
           </div>
 

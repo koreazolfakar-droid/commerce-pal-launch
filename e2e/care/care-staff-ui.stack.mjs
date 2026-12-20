@@ -94,10 +94,12 @@ before(async () => {
   actors.techOne = await staff("ui-tech-one", { role: "editor" });
   actors.techTwo = await staff("ui-tech-two", { role: "editor" });
   actors.reception = await staff("ui-reception", { role: "editor" });
+  actors.manager = await staff("ui-manager", { role: "editor" });
   for (const [user, name, capabilities] of [
     [actors.techOne, `Tech One ${tag}`, ["care.technician"]],
     [actors.techTwo, `Tech Two ${tag}`, ["care.technician"]],
     [actors.reception, `Front Desk ${tag}`, ["care.reception"]],
+    [actors.manager, `Repair Manager ${tag}`, ["care.manage"]],
   ]) {
     await rpc(actors.admin.client, "care_save_staff", {
       p_user_id: user.user.id,
@@ -349,6 +351,119 @@ describe("intake", () => {
     await page.getByRole("heading", { name: "Repairs are not available to you" }).waitFor();
     assert.equal(await sidebar(page).locator(`button[title="New repair"]`).count(), 0);
     await sidebar(page).locator(`button[title="Repairs"]`).waitFor();
+    await page.context().close();
+  });
+});
+
+describe("catalog setup", () => {
+  const lower = tag.toLowerCase();
+  const panel = (page) => page.getByRole("tabpanel");
+  const row = (page, text) => panel(page).getByRole("row").filter({ hasText: text });
+  const openSection = (page, name) => page.getByRole("tab", { name }).click();
+  async function save(dialog) {
+    await dialog.getByRole("button", { name: "Save" }).click();
+    await dialog.waitFor({ state: "detached" });
+  }
+
+  test("managers build the device catalog", async () => {
+    const page = await openDashboard(actors.manager, "/dashboard/care/setup");
+    await page.getByRole("heading", { level: 1, name: "Repair setup" }).waitFor();
+
+    // Category, with the slug suggested from the English name.
+    await page.getByRole("button", { name: "Add category" }).click();
+    let dialog = page.getByRole("dialog", { name: "New category" });
+    await dialog.getByLabel("Name in English").fill(`Watches ${tag}`);
+    await dialog.getByLabel("Name in Arabic").fill("ساعات");
+    assert.equal(await dialog.getByLabel("Slug").inputValue(), `watches-${lower}`);
+    await save(dialog);
+    await row(page, `Watches ${tag}`).waitFor();
+    const [category] =
+      await sql`select id, name_ar from public.repair_device_categories where slug = ${`watches-${lower}`}`;
+    assert.equal(category.name_ar, "ساعات");
+
+    // The same slug again is refused with a readable message.
+    await page.getByRole("button", { name: "Add category" }).click();
+    dialog = page.getByRole("dialog", { name: "New category" });
+    await dialog.getByLabel("Name in English").fill(`Watches ${tag}`);
+    await dialog.getByLabel("Name in Arabic").fill("ساعات");
+    await dialog.getByRole("button", { name: "Save" }).click();
+    await dialog.getByText("This value is already used.").first().waitFor();
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+
+    // Device type that requires an IMEI.
+    await openSection(page, "Device types");
+    await page.getByRole("button", { name: "Add device type" }).click();
+    dialog = page.getByRole("dialog", { name: "New device type" });
+    await dialog.getByLabel("Device category").selectOption(category.id);
+    await dialog.getByLabel("Name in English").fill(`Smartwatch ${tag}`);
+    await dialog.getByLabel("Name in Arabic").fill("ساعة ذكية");
+    await dialog.getByLabel("IMEI").selectOption("required");
+    await save(dialog);
+    await row(page, `Smartwatch ${tag}`).waitFor();
+    const [type] =
+      await sql`select id, imei_policy, slug from public.repair_device_types where slug = ${`smartwatch-${lower}`}`;
+    assert.equal(type.imei_policy, "required");
+
+    // Brand and model.
+    await openSection(page, "Brands");
+    await page.getByRole("button", { name: "Add brand" }).click();
+    dialog = page.getByRole("dialog", { name: "New brand" });
+    await dialog.getByLabel("Name").fill(`Garmin ${tag}`);
+    await save(dialog);
+    await row(page, `Garmin ${tag}`).waitFor();
+
+    await openSection(page, "Models");
+    await page.getByRole("button", { name: "Add model" }).click();
+    dialog = page.getByRole("dialog", { name: "New model" });
+    await dialog.getByLabel("Brand").selectOption({ label: `Garmin ${tag}` });
+    await dialog.getByLabel("Device type").selectOption(type.id);
+    await dialog.getByLabel("Name").fill(`Fenix 7 ${tag}`);
+    await save(dialog);
+    await row(page, `Fenix 7 ${tag}`).waitFor();
+
+    // A required choice field on the new type.
+    await openSection(page, "Custom fields");
+    await page.getByRole("button", { name: "Add field" }).click();
+    dialog = page.getByRole("dialog", { name: "New field" });
+    await dialog.getByLabel("Applies to").selectOption(`type:${type.id}`);
+    await dialog.getByLabel("Label in English").fill("Strap size");
+    await dialog.getByLabel("Label in Arabic").fill("مقاس السوار");
+    assert.equal(await dialog.getByLabel("Key").inputValue(), "strap_size");
+    await dialog.getByLabel("Answer type").selectOption("select");
+    await dialog.getByLabel("Options").fill("S\nM");
+    await dialog.getByLabel("Required at intake").check();
+    await save(dialog);
+    await row(page, "strap_size")
+      .filter({ hasText: `Smartwatch ${tag}` })
+      .waitFor();
+    const [field] = await sql`select options, is_required from public.repair_field_definitions
+        where device_type_id = ${type.id} and key = 'strap_size'`;
+    assert.deepEqual(field, { options: ["S", "M"], is_required: true });
+    await snap(page, "manager-desktop-en-setup-fields");
+
+    // Deactivating the type keeps it but hides it from intake.
+    await openSection(page, "Device types");
+    await row(page, `Smartwatch ${tag}`).getByRole("button", { name: "Deactivate" }).click();
+    await row(page, `Smartwatch ${tag}`).getByText("Inactive").waitFor();
+    const [{ is_active }] =
+      await sql`select is_active from public.repair_device_types where id = ${type.id}`;
+    assert.equal(is_active, false);
+    await page.context().close();
+
+    const intake = await openDashboard(actors.manager, "/dashboard/care/new");
+    await intake.getByLabel("Device category").selectOption(category.id);
+    await intake.getByLabel("Device type").locator("option").first().waitFor({ state: "attached" });
+    assert.equal(
+      await intake.getByLabel("Device type").locator(`option[value="${type.id}"]`).count(),
+      0,
+    );
+    await intake.context().close();
+  });
+
+  test("reception cannot open setup", async () => {
+    const page = await openDashboard(actors.reception, "/dashboard/care/setup");
+    await page.getByRole("heading", { name: "Repairs are not available to you" }).waitFor();
+    assert.equal(await sidebar(page).locator(`button[title="Repair setup"]`).count(), 0);
     await page.context().close();
   });
 });
