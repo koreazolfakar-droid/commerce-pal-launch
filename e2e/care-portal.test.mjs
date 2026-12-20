@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import vm from "node:vm";
 
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 
 import { CARE_STATUSES } from "../src/dashboard/care/domain.ts";
 import { CareApiError, careApiError } from "../src/lib/care/apiErrors.ts";
@@ -686,4 +686,29 @@ test("the Care API layer keeps codes out of URLs and calls only the Care functio
     "care-public",
     "care-public/features",
   ]);
+});
+
+test("no Care source puts the code in a query string, and Care routes are noindex", () => {
+  const root = new URL("../", import.meta.url);
+  const list = (dir, match = () => true) =>
+    readdirSync(new URL(dir, root))
+      .filter(match)
+      .map((name) => `${dir}${name}`);
+  const files = [
+    ...list("src/lib/care/"),
+    ...list("src/components/care/"),
+    ...list("src/routes/", (name) => /^(repairs\.|my-repairs)/.test(name)),
+  ];
+  const routes = files.filter((file) => file.startsWith("src/routes/"));
+  assert.ok(routes.length >= 1, "Care routes exist");
+  const queryCode = /\?[^#"'`\s]*code=|searchParams\.(set|append)\(["']code/;
+  for (const file of files) {
+    const source = readFileSync(new URL(file, root), "utf8");
+    assert.doesNotMatch(source, queryCode, file);
+  }
+  for (const file of routes) {
+    assert.match(readFileSync(new URL(file, root), "utf8"), /noindex/, `${file} is noindex`);
+  }
+  const sitemap = readFileSync(new URL("src/routes/sitemap[.]xml.ts", root), "utf8");
+  assert.doesNotMatch(sitemap, /repairs/);
 });

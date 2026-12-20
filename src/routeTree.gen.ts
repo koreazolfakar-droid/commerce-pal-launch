@@ -41,6 +41,7 @@ import { Route as DashboardSplatRouteImport } from './routes/dashboard.$'
 import { Route as MyOrdersOrderIdRouteImport } from './routes/my-orders_.$orderId'
 import { Route as ProductHandleRouteImport } from './routes/product.$handle'
 import { Route as RepairsIndexRouteImport } from './routes/repairs.index'
+import { Route as RepairsTrackRouteImport } from './routes/repairs.track'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -202,6 +203,11 @@ const RepairsIndexRoute = RepairsIndexRouteImport.update({
   path: '/repairs/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const RepairsTrackRoute = RepairsTrackRouteImport.update({
+  id: '/repairs/track',
+  path: '/repairs/track',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -233,6 +239,7 @@ export interface FileRoutesByFullPath {
   '/dashboard/$': typeof DashboardSplatRoute
   '/my-orders/$orderId': typeof MyOrdersOrderIdRoute
   '/product/$handle': typeof ProductHandleRoute
+  '/repairs/track': typeof RepairsTrackRoute
   '/collections/': typeof CollectionsIndexRoute
   '/dashboard/': typeof DashboardIndexRoute
   '/repairs/': typeof RepairsIndexRoute
@@ -267,6 +274,7 @@ export interface FileRoutesByTo {
   '/dashboard/$': typeof DashboardSplatRoute
   '/my-orders/$orderId': typeof MyOrdersOrderIdRoute
   '/product/$handle': typeof ProductHandleRoute
+  '/repairs/track': typeof RepairsTrackRoute
   '/collections': typeof CollectionsIndexRoute
   '/dashboard': typeof DashboardIndexRoute
   '/repairs': typeof RepairsIndexRoute
@@ -302,6 +310,7 @@ export interface FileRoutesById {
   '/dashboard/$': typeof DashboardSplatRoute
   '/my-orders_/$orderId': typeof MyOrdersOrderIdRoute
   '/product/$handle': typeof ProductHandleRoute
+  '/repairs/track': typeof RepairsTrackRoute
   '/collections/': typeof CollectionsIndexRoute
   '/dashboard/': typeof DashboardIndexRoute
   '/repairs/': typeof RepairsIndexRoute
@@ -338,6 +347,7 @@ export interface FileRouteTypes {
     | '/dashboard/$'
     | '/my-orders/$orderId'
     | '/product/$handle'
+    | '/repairs/track'
     | '/collections/'
     | '/dashboard/'
     | '/repairs/'
@@ -372,6 +382,7 @@ export interface FileRouteTypes {
     | '/dashboard/$'
     | '/my-orders/$orderId'
     | '/product/$handle'
+    | '/repairs/track'
     | '/collections'
     | '/dashboard'
     | '/repairs'
@@ -406,6 +417,7 @@ export interface FileRouteTypes {
     | '/dashboard/$'
     | '/my-orders_/$orderId'
     | '/product/$handle'
+    | '/repairs/track'
     | '/collections/'
     | '/dashboard/'
     | '/repairs/'
@@ -441,6 +453,7 @@ export interface RootRouteChildren {
   DashboardSplatRoute: typeof DashboardSplatRoute
   MyOrdersOrderIdRoute: typeof MyOrdersOrderIdRoute
   ProductHandleRoute: typeof ProductHandleRoute
+  RepairsTrackRoute: typeof RepairsTrackRoute
   CollectionsIndexRoute: typeof CollectionsIndexRoute
   DashboardIndexRoute: typeof DashboardIndexRoute
   RepairsIndexRoute: typeof RepairsIndexRoute
@@ -672,6 +685,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RepairsIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/repairs/track': {
+      id: '/repairs/track'
+      path: '/repairs/track'
+      fullPath: '/repairs/track'
+      preLoaderRoute: typeof RepairsTrackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -705,6 +725,7 @@ const rootRouteChildren: RootRouteChildren = {
   DashboardSplatRoute: DashboardSplatRoute,
   MyOrdersOrderIdRoute: MyOrdersOrderIdRoute,
   ProductHandleRoute: ProductHandleRoute,
+  RepairsTrackRoute: RepairsTrackRoute,
   CollectionsIndexRoute: CollectionsIndexRoute,
   DashboardIndexRoute: DashboardIndexRoute,
   RepairsIndexRoute: RepairsIndexRoute,

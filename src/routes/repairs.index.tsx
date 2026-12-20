@@ -9,7 +9,7 @@ import { useCareCopy } from "@/components/care/useCareCopy";
 import { useCareEntries } from "@/components/care/useCareEntries";
 import { StoreLayout } from "@/components/StoreLayout";
 import { Button } from "@/components/ui/button";
-import { CARE_TRACK_PATH, storeCareTrack } from "@/lib/care/trackingLink";
+import { storeCareTrack } from "@/lib/care/trackingLink";
 import { STORE_NAME } from "@/lib/storeConfig";
 
 export const Route = createFileRoute("/repairs/")({
@@ -93,7 +93,7 @@ function RepairsHub() {
                 compact
                 onTracked={(_repair, pair) => {
                   storeCareTrack(window.sessionStorage, pair);
-                  void navigate({ href: CARE_TRACK_PATH });
+                  void navigate({ to: "/repairs/track" });
                 }}
               />
             </HubCard>

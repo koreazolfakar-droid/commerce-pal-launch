@@ -11,6 +11,7 @@ import {
 } from "@tanstack/react-router";
 import { Suspense, lazy, useEffect, type ReactNode } from "react";
 import { LANGUAGE_INIT_SCRIPT, LanguageProvider, useLanguage } from "@/lib/i18n";
+import { CARE_TRACK_FRAGMENT_SCRIPT } from "@/lib/care/trackingLink";
 
 import { absoluteUrl } from "@/lib/seo";
 
@@ -174,6 +175,8 @@ function RootShell({ children }: { children: ReactNode }) {
       <head>
         <ScriptOnce>{THEME_INIT_SCRIPT}</ScriptOnce>
         <ScriptOnce>{LANGUAGE_INIT_SCRIPT}</ScriptOnce>
+        {/* Moves a Care tracking link's code out of the address bar before the router starts. */}
+        <ScriptOnce>{CARE_TRACK_FRAGMENT_SCRIPT}</ScriptOnce>
         <HeadContent />
       </head>
       <body>
