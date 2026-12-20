@@ -692,9 +692,13 @@ test("the Care API layer keeps codes out of URLs and calls only the Care functio
 test("no Care source puts the code in a query string, and Care routes are noindex", () => {
   const root = new URL("../", import.meta.url);
   const list = (dir, match = () => true) =>
-    readdirSync(new URL(dir, root))
-      .filter(match)
-      .map((name) => `${dir}${name}`);
+    readdirSync(new URL(dir, root), { withFileTypes: true }).flatMap((entry) =>
+      entry.isDirectory()
+        ? list(`${dir}${entry.name}/`)
+        : match(entry.name)
+          ? [`${dir}${entry.name}`]
+          : [],
+    );
   const files = [
     ...list("src/lib/care/"),
     ...list("src/components/care/"),
