@@ -79,6 +79,9 @@ const NAVIGATION_GROUPS: { label: string; items: string[] }[] = [
     ],
   },
   { label: "Administration", items: ["Users", "Activity logs", "Security", "Billing settings", "Settings"] },
+  // Space Call Care. Shown only to Care staff: navigation consumers filter
+  // these items with canSeeCareHref and drop the group when none remain.
+  { label: "Repairs", items: ["Repairs", "New repair", "Repair setup", "Repair settings"] },
 ];
 
 const DASHBOARD_ROUTE_CHUNK_RELOAD_KEY = "space-call:dashboard-route-chunk-reload";
@@ -225,6 +228,7 @@ const productFeedbackPage = lazyPage(() => import("@/dashboard/pages/ProductFeed
 const workspacePage = lazyPage(() => import("@/dashboard/pages/WorkspacePage"));
 const supportMessagesPage = lazyPage(() => import("@/dashboard/pages/SupportMessagesPage"));
 const loginPage = lazyPage(() => import("@/dashboard/pages/LoginPage"));
+const careQueuePage = lazyPage(() => import("@/dashboard/pages/care/CareQueuePage"));
 
 function staticRoute(
   definition: Omit<DashboardRouteDefinition, "match"> & { path: string },
@@ -829,6 +833,22 @@ const routes: DashboardRouteDefinition[] = [
       label: "Settings",
       icon: "Settings2",
       order: 3,
+    },
+  }),
+  staticRoute({
+    id: "care-queue",
+    path: "/dashboard/care",
+    page: careQueuePage,
+    meta: {
+      eyebrow: "Care / Repairs",
+      title: "Repairs queue",
+      description: "Every device in for service, by stage.",
+    },
+    navigation: {
+      section: "Repairs",
+      label: "Repairs",
+      icon: "Wrench",
+      order: 0,
     },
   }),
 ];

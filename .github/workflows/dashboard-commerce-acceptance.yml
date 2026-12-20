@@ -47,7 +47,7 @@ jobs:
         run: node e2e/helpers/prepare-commerce-stack.mjs
       - name: Staff, orders, payment, cancellation, purchasing and stock
         run: node e2e/dashboard-commerce-acceptance.mjs
-      - name: Space Call Care Phase 1 (RLS, IDOR, lifecycle, tracking, public gateway)
+      - name: Space Call Care (RLS, IDOR, lifecycle, tracking, public gateway, staff interface)
         run: bun run test:care
       - name: Remove local test services and data
         if: always()

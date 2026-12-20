@@ -5,6 +5,8 @@ import { useLocation } from "wouter";
 import { ArrowUpRight, Command, CornerDownLeft, Loader2, Search, X } from "lucide-react";
 import { useLanguage } from "@/dashboard/i18n";
 import { useDashboardIdentity } from "@/dashboard/contexts/DashboardIdentityContext";
+import { useCareAccess } from "@/dashboard/care/CareAccessContext";
+import { canSeeCareHref } from "@/dashboard/care/domain";
 import { useDashboardModal } from "@/dashboard/hooks/useDashboardModal";
 import { navSections } from "@/dashboard/config/navigation";
 import { preloadDashboardRoute } from "@/dashboard/config/routes";
@@ -20,6 +22,7 @@ const recentKey = "spacecall-recent-sections";
 export default function DashboardCommandCenter() {
   const { t, lang } = useLanguage();
   const { role } = useDashboardIdentity();
+  const { capabilities: careCapabilities } = useCareAccess();
   const [path, navigate] = useLocation();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -42,9 +45,10 @@ export default function DashboardCommandCenter() {
         .filter(
           (item) =>
             !unavailableDashboardRoutes.has(item.href) &&
-            (item.href !== "/dashboard/users" || role === "admin"),
+            (item.href !== "/dashboard/users" || role === "admin") &&
+            canSeeCareHref(item.href, careCapabilities),
         ),
-    [role],
+    [careCapabilities, role],
   );
   useEffect(() => {
     let stored: unknown;

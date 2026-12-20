@@ -5,6 +5,8 @@ import { Link, useLocation } from "wouter";
 import { ArrowLeft, ChevronRight } from "lucide-react";
 import { useLanguage } from "@/dashboard/i18n";
 import { useDashboardIdentity } from "@/dashboard/contexts/DashboardIdentityContext";
+import { useCareAccess } from "@/dashboard/care/CareAccessContext";
+import { canSeeCareHref } from "@/dashboard/care/domain";
 import { dashboardNavigationSections, normalizeDashboardPath } from "@/dashboard/config/routes";
 
 const workflows = [
@@ -13,6 +15,7 @@ const workflows = [
   ["inventory", "purchase-orders", "receiving", "suppliers", "procurement"],
   ["homepage", "homepage/hero", "navigation", "media", "seo", "promotions", "marketing"],
   ["settings", "security", "activity", "users"],
+  ["care", "care/new", "care/setup", "care/settings"],
 ];
 const navigation = dashboardNavigationSections.flatMap((section) => section.items);
 
@@ -20,6 +23,7 @@ export default function DashboardSectionLinks() {
   const [location] = useLocation();
   const { t } = useLanguage();
   const { role } = useDashboardIdentity();
+  const { capabilities: careCapabilities } = useCareAccess();
   const path = normalizeDashboardPath(location).replace(
     /^\/dashboard\/receivings\//,
     "/dashboard/receiving/",
@@ -44,7 +48,8 @@ export default function DashboardSectionLinks() {
         item &&
         !unavailableDashboardRoutes.has(item.href) &&
         item.href !== current?.href &&
-        (item.href !== "/dashboard/users" || role === "admin"),
+        (item.href !== "/dashboard/users" || role === "admin") &&
+        canSeeCareHref(item.href, careCapabilities),
     );
   const detail = Boolean(current && path !== current.href);
   useEffect(() => {

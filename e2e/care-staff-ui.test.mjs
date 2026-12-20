@@ -14,6 +14,7 @@ import {
   presetForCapabilities,
   statusesForTab,
 } from "../src/dashboard/care/domain.ts";
+import { CARE_ALL_LABELS } from "../src/dashboard/care/labels.ts";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const repairsSql = read("supabase/migrations/20261219200100_care_phase1_repairs.sql");
@@ -352,6 +353,9 @@ test("every Care interface string has Arabic", () => {
       if (!(key in careArabic)) missing.add(`${file}: ${key}`);
     }
   }
+  for (const label of CARE_ALL_LABELS) {
+    if (!(label in careArabic)) missing.add(`labels: ${label}`);
+  }
   const routes = read("src/dashboard/config/routes.tsx");
   for (const block of routes.matchAll(/id: "care-[\s\S]+?\n  \}\),/g)) {
     for (const [, key] of block[0].matchAll(
@@ -461,4 +465,143 @@ test("device labels prefer brand and model, then the custom name, then type and 
   assert.equal(careDeviceLabel(base, "ar"), "هاتف ذكي");
   assert.equal(careDeviceLabel({ ...base, type_en: null, type_ar: null }, "en"), "Phones");
   assert.equal(careDeviceLabel(null, "en"), "—");
+});
+
+// ---------------------------------------------------------------------------
+// Regressions: the Care module must leave the existing dashboard as it was.
+// ---------------------------------------------------------------------------
+
+const routesSource = read("src/dashboard/config/routes.tsx");
+
+test("existing navigation groups are unchanged and Repairs comes last", () => {
+  const block = routesSource.match(/const NAVIGATION_GROUPS[^=]*=\s*(\[[\s\S]+?\n\]);/);
+  assert.ok(block, "NAVIGATION_GROUPS not found");
+  const groups = Function(`"use strict"; return (${block[1]});`)();
+  assert.deepEqual(groups.slice(0, 6), [
+    { label: "Overview", items: ["Dashboard", "Analytics"] },
+    {
+      label: "Sales & customers",
+      items: ["Point of sale", "Orders", "Invoices", "Customers", "Messages", "Sales"],
+    },
+    {
+      label: "Stock & purchasing",
+      items: ["Inventory", "Purchase Orders", "Receiving", "Suppliers", "Procurement"],
+    },
+    {
+      label: "Catalog",
+      items: ["Add New Product", "Products", "Brands", "Collections", "Categories"],
+    },
+    {
+      label: "Storefront & marketing",
+      items: [
+        "Homepage",
+        "Deals",
+        "Hero banners",
+        "Navigation",
+        "Media library",
+        "Promotions",
+        "Campaigns",
+        "Coupons",
+        "SEO",
+        "Reviews",
+      ],
+    },
+    {
+      label: "Administration",
+      items: ["Users", "Activity logs", "Security", "Billing settings", "Settings"],
+    },
+  ]);
+  assert.deepEqual(groups[6], {
+    label: "Repairs",
+    items: ["Repairs", "New repair", "Repair setup", "Repair settings"],
+  });
+  assert.equal(groups.length, 7);
+});
+
+test("existing dashboard paths are unchanged", () => {
+  const paths = [...routesSource.matchAll(/^\s+path: "([^"]+)"/gm)].map((match) => match[1]);
+  assert.deepEqual(
+    paths.filter((path) => !path.startsWith("/dashboard/care")),
+    [
+      "/dashboard",
+      "/dashboard/analytics",
+      "/dashboard/orders",
+      "/dashboard/sales",
+      "/dashboard/pos",
+      "/dashboard/invoices",
+      "/dashboard/billing-settings",
+      "/dashboard/products/new",
+      "/dashboard/products",
+      "/dashboard/collections",
+      "/dashboard/categories",
+      "/dashboard/inventory",
+      "/dashboard/procurement",
+      "/dashboard/purchase-orders/new",
+      "/dashboard/purchase-orders",
+      "/dashboard/receiving",
+      "/dashboard/suppliers",
+      "/dashboard/customers",
+      "/dashboard/homepage",
+      "/dashboard/deals",
+      "/dashboard/homepage/hero",
+      "/dashboard/brands",
+      "/dashboard/navigation",
+      "/dashboard/promotions",
+      "/dashboard/marketing",
+      "/dashboard/coupons",
+      "/dashboard/seo",
+      "/dashboard/messages",
+      "/dashboard/reviews",
+      "/dashboard/media",
+      "/dashboard/users",
+      "/dashboard/activity",
+      "/dashboard/security",
+      "/dashboard/settings",
+    ],
+  );
+});
+
+// Each Care page joins this list in the task that builds it.
+const carePages = [{ page: "CareQueuePage", path: "/dashboard/care" }];
+
+test("Care routes are lazy and namespaced", () => {
+  for (const { page, path, pattern } of carePages) {
+    assert.match(
+      routesSource,
+      new RegExp(`lazyPage\\(\\(\\) => import\\("@/dashboard/pages/care/${page}"\\)\\)`),
+    );
+    if (path) {
+      assert.ok(path.startsWith("/dashboard/care"));
+      assert.ok(routesSource.includes(`path: "${path}"`), `${path} is not registered`);
+    }
+    if (pattern) assert.ok(routesSource.includes(pattern), `${page} pattern is not registered`);
+  }
+});
+
+test("every navigation consumer filters Care by capability", () => {
+  for (const file of [
+    "src/dashboard/components/layout/DashboardSidebar.tsx",
+    "src/dashboard/components/layout/DashboardCommandCenter.tsx",
+    "src/dashboard/components/layout/DashboardSectionLinks.tsx",
+  ]) {
+    const source = read(file);
+    assert.match(source, /useCareAccess\(\)/, `${file} does not read Care access`);
+    assert.match(source, /canSeeCareHref\(/, `${file} does not filter Care links`);
+  }
+  const app = read("src/dashboard/App.tsx");
+  assert.match(app, /<CareAccessProvider>\s*<DashboardLayout/);
+});
+
+test("Care Arabic is merged without replacing existing translations", () => {
+  const i18n = read("src/dashboard/i18n.ts");
+  assert.match(i18n, /\.\.\.careArabic,\s*\.\.\.dashboardUiArabic/);
+});
+
+test("Care pages translate with the Care dictionary first", () => {
+  for (const file of careSources()) {
+    const source = read(file);
+    if (!/\bt\(/.test(source)) continue;
+    assert.match(source, /useCareText\(\)/, `${file} must translate with useCareText`);
+    assert.doesNotMatch(source, /useLanguage\(\)/, `${file} must not use the shared translator`);
+  }
 });

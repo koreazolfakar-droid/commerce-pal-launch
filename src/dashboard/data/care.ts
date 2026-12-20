@@ -131,8 +131,19 @@ export type CareRepairFilters = {
   priority?: CarePriority | null;
   technicianId?: string | null;
   categoryId?: string | null;
+  /** Local calendar days (YYYY-MM-DD), both inclusive. */
+  from?: string;
+  to?: string;
   sort?: CareSort;
 };
+
+/** Local midnight of a YYYY-MM-DD day, moved by `days`, as an ISO instant. */
+function localDayStart(day: string | undefined, days = 0) {
+  if (!day || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return null;
+  const [year, month, date] = day.split("-").map(Number);
+  const start = new Date(year, month - 1, date + days);
+  return Number.isNaN(start.getTime()) ? null : start.toISOString();
+}
 
 export type CareRepairListRow = {
   id: string;
@@ -165,6 +176,11 @@ function filterPayload(filters: CareRepairFilters) {
   if (filters.priority) payload.priority = filters.priority;
   if (filters.technicianId) payload.technician_id = filters.technicianId;
   if (filters.categoryId) payload.category_id = filters.categoryId;
+  const from = localDayStart(filters.from);
+  if (from) payload.from = from;
+  // The server's upper bound is exclusive: send the start of the next day.
+  const to = localDayStart(filters.to, 1);
+  if (to) payload.to = to;
   if (filters.sort) payload.sort = filters.sort;
   return payload;
 }
