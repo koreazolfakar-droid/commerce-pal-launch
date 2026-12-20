@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { Wrench } from "lucide-react";
 
 import { listMyCareRepairs } from "@/lib/care/api";
@@ -28,8 +29,8 @@ export function CareRepairsTile({ onClick }: { onClick: () => void }) {
   const active = counts ? counts.active + counts.ready_for_pickup : 0;
 
   return (
-    <a
-      href="/my-repairs"
+    <Link
+      to="/my-repairs"
       onClick={onClick}
       className="col-span-2 flex min-h-[92px] flex-col rounded-xl border border-border bg-card p-3.5 transition-colors hover:border-foreground/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       data-testid="care-entry-account"
@@ -59,6 +60,6 @@ export function CareRepairsTile({ onClick }: { onClick: () => void }) {
           </span>
         </>
       )}
-    </a>
+    </Link>
   );
 }

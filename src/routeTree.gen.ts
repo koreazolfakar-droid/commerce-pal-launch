@@ -22,6 +22,7 @@ import { Route as ContactRouteImport } from './routes/contact'
 import { Route as FaqRouteImport } from './routes/faq'
 import { Route as HelpRouteImport } from './routes/help'
 import { Route as MyOrdersRouteImport } from './routes/my-orders'
+import { Route as MyRepairsRouteImport } from './routes/my-repairs'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as ReturnsRouteImport } from './routes/returns'
 import { Route as SearchRouteImport } from './routes/search'
@@ -39,6 +40,7 @@ import { Route as CollectionsHandleRouteImport } from './routes/collections.$han
 import { Route as DashboardIndexRouteImport } from './routes/dashboard.index'
 import { Route as DashboardSplatRouteImport } from './routes/dashboard.$'
 import { Route as MyOrdersOrderIdRouteImport } from './routes/my-orders_.$orderId'
+import { Route as MyRepairsReferenceRouteImport } from './routes/my-repairs_.$reference'
 import { Route as ProductHandleRouteImport } from './routes/product.$handle'
 import { Route as RepairsIndexRouteImport } from './routes/repairs.index'
 import { Route as RepairsNewRouteImport } from './routes/repairs.new'
@@ -107,6 +109,11 @@ const HelpRoute = HelpRouteImport.update({
 const MyOrdersRoute = MyOrdersRouteImport.update({
   id: '/my-orders',
   path: '/my-orders',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MyRepairsRoute = MyRepairsRouteImport.update({
+  id: '/my-repairs',
+  path: '/my-repairs',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PrivacyRoute = PrivacyRouteImport.update({
@@ -194,6 +201,11 @@ const MyOrdersOrderIdRoute = MyOrdersOrderIdRouteImport.update({
   path: '/my-orders/$orderId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const MyRepairsReferenceRoute = MyRepairsReferenceRouteImport.update({
+  id: '/my-repairs_/$reference',
+  path: '/my-repairs/$reference',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ProductHandleRoute = ProductHandleRouteImport.update({
   id: '/product/$handle',
   path: '/product/$handle',
@@ -229,6 +241,7 @@ export interface FileRoutesByFullPath {
   '/faq': typeof FaqRoute
   '/help': typeof HelpRoute
   '/my-orders': typeof MyOrdersRoute
+  '/my-repairs': typeof MyRepairsRoute
   '/privacy': typeof PrivacyRoute
   '/returns': typeof ReturnsRoute
   '/search': typeof SearchRoute
@@ -244,6 +257,7 @@ export interface FileRoutesByFullPath {
   '/collections/$handle': typeof CollectionsHandleRoute
   '/dashboard/$': typeof DashboardSplatRoute
   '/my-orders/$orderId': typeof MyOrdersOrderIdRoute
+  '/my-repairs/$reference': typeof MyRepairsReferenceRoute
   '/product/$handle': typeof ProductHandleRoute
   '/repairs/new': typeof RepairsNewRoute
   '/repairs/track': typeof RepairsTrackRoute
@@ -265,6 +279,7 @@ export interface FileRoutesByTo {
   '/faq': typeof FaqRoute
   '/help': typeof HelpRoute
   '/my-orders': typeof MyOrdersRoute
+  '/my-repairs': typeof MyRepairsRoute
   '/privacy': typeof PrivacyRoute
   '/returns': typeof ReturnsRoute
   '/search': typeof SearchRoute
@@ -280,6 +295,7 @@ export interface FileRoutesByTo {
   '/collections/$handle': typeof CollectionsHandleRoute
   '/dashboard/$': typeof DashboardSplatRoute
   '/my-orders/$orderId': typeof MyOrdersOrderIdRoute
+  '/my-repairs/$reference': typeof MyRepairsReferenceRoute
   '/product/$handle': typeof ProductHandleRoute
   '/repairs/new': typeof RepairsNewRoute
   '/repairs/track': typeof RepairsTrackRoute
@@ -302,6 +318,7 @@ export interface FileRoutesById {
   '/faq': typeof FaqRoute
   '/help': typeof HelpRoute
   '/my-orders': typeof MyOrdersRoute
+  '/my-repairs': typeof MyRepairsRoute
   '/privacy': typeof PrivacyRoute
   '/returns': typeof ReturnsRoute
   '/search': typeof SearchRoute
@@ -317,6 +334,7 @@ export interface FileRoutesById {
   '/collections/$handle': typeof CollectionsHandleRoute
   '/dashboard/$': typeof DashboardSplatRoute
   '/my-orders_/$orderId': typeof MyOrdersOrderIdRoute
+  '/my-repairs_/$reference': typeof MyRepairsReferenceRoute
   '/product/$handle': typeof ProductHandleRoute
   '/repairs/new': typeof RepairsNewRoute
   '/repairs/track': typeof RepairsTrackRoute
@@ -340,6 +358,7 @@ export interface FileRouteTypes {
     | '/faq'
     | '/help'
     | '/my-orders'
+    | '/my-repairs'
     | '/privacy'
     | '/returns'
     | '/search'
@@ -355,6 +374,7 @@ export interface FileRouteTypes {
     | '/collections/$handle'
     | '/dashboard/$'
     | '/my-orders/$orderId'
+    | '/my-repairs/$reference'
     | '/product/$handle'
     | '/repairs/new'
     | '/repairs/track'
@@ -376,6 +396,7 @@ export interface FileRouteTypes {
     | '/faq'
     | '/help'
     | '/my-orders'
+    | '/my-repairs'
     | '/privacy'
     | '/returns'
     | '/search'
@@ -391,6 +412,7 @@ export interface FileRouteTypes {
     | '/collections/$handle'
     | '/dashboard/$'
     | '/my-orders/$orderId'
+    | '/my-repairs/$reference'
     | '/product/$handle'
     | '/repairs/new'
     | '/repairs/track'
@@ -412,6 +434,7 @@ export interface FileRouteTypes {
     | '/faq'
     | '/help'
     | '/my-orders'
+    | '/my-repairs'
     | '/privacy'
     | '/returns'
     | '/search'
@@ -427,6 +450,7 @@ export interface FileRouteTypes {
     | '/collections/$handle'
     | '/dashboard/$'
     | '/my-orders_/$orderId'
+    | '/my-repairs_/$reference'
     | '/product/$handle'
     | '/repairs/new'
     | '/repairs/track'
@@ -449,6 +473,7 @@ export interface RootRouteChildren {
   FaqRoute: typeof FaqRoute
   HelpRoute: typeof HelpRoute
   MyOrdersRoute: typeof MyOrdersRoute
+  MyRepairsRoute: typeof MyRepairsRoute
   PrivacyRoute: typeof PrivacyRoute
   ReturnsRoute: typeof ReturnsRoute
   SearchRoute: typeof SearchRoute
@@ -464,6 +489,7 @@ export interface RootRouteChildren {
   CollectionsHandleRoute: typeof CollectionsHandleRoute
   DashboardSplatRoute: typeof DashboardSplatRoute
   MyOrdersOrderIdRoute: typeof MyOrdersOrderIdRoute
+  MyRepairsReferenceRoute: typeof MyRepairsReferenceRoute
   ProductHandleRoute: typeof ProductHandleRoute
   RepairsNewRoute: typeof RepairsNewRoute
   RepairsTrackRoute: typeof RepairsTrackRoute
@@ -563,6 +589,13 @@ declare module '@tanstack/react-router' {
       path: '/my-orders'
       fullPath: '/my-orders'
       preLoaderRoute: typeof MyOrdersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/my-repairs': {
+      id: '/my-repairs'
+      path: '/my-repairs'
+      fullPath: '/my-repairs'
+      preLoaderRoute: typeof MyRepairsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/privacy': {
@@ -684,6 +717,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MyOrdersOrderIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/my-repairs_/$reference': {
+      id: '/my-repairs_/$reference'
+      path: '/my-repairs/$reference'
+      fullPath: '/my-repairs/$reference'
+      preLoaderRoute: typeof MyRepairsReferenceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/product/$handle': {
       id: '/product/$handle'
       path: '/product/$handle'
@@ -729,6 +769,7 @@ const rootRouteChildren: RootRouteChildren = {
   FaqRoute: FaqRoute,
   HelpRoute: HelpRoute,
   MyOrdersRoute: MyOrdersRoute,
+  MyRepairsRoute: MyRepairsRoute,
   PrivacyRoute: PrivacyRoute,
   ReturnsRoute: ReturnsRoute,
   SearchRoute: SearchRoute,
@@ -744,6 +785,7 @@ const rootRouteChildren: RootRouteChildren = {
   CollectionsHandleRoute: CollectionsHandleRoute,
   DashboardSplatRoute: DashboardSplatRoute,
   MyOrdersOrderIdRoute: MyOrdersOrderIdRoute,
+  MyRepairsReferenceRoute: MyRepairsReferenceRoute,
   ProductHandleRoute: ProductHandleRoute,
   RepairsNewRoute: RepairsNewRoute,
   RepairsTrackRoute: RepairsTrackRoute,

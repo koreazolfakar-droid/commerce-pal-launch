@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router";
 import { Check, Copy } from "lucide-react";
 import { useState } from "react";
 
@@ -106,7 +107,7 @@ export function CareRequestDone({
         </div>
       ) : (
         <Button asChild className="h-11 justify-self-start">
-          <a href="/my-repairs">{copy["request.viewInAccount"]}</a>
+          <Link to="/my-repairs">{copy["request.viewInAccount"]}</Link>
         </Button>
       )}
     </section>

@@ -118,7 +118,7 @@ function RepairsHub() {
               testId="care-hub-mine"
             >
               <Button asChild variant="outline" className="h-11 self-start">
-                <a href="/my-repairs">{copy["hub.mineAction"]}</a>
+                <Link to="/my-repairs">{copy["hub.mineAction"]}</Link>
               </Button>
             </HubCard>
           ) : null}

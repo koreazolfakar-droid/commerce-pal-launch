@@ -675,3 +675,124 @@ test("a deactivated category sends the customer back to step 1 with answers kept
   assert.equal(draft.value.draft.contact.name, "Karim Saad");
   await page.context().close();
 });
+
+// ---------------------------------------------------------------------------
+// My repairs (Task 11)
+// ---------------------------------------------------------------------------
+
+async function openMine(client, path = "/my-repairs", routes = handlers) {
+  const page = await customerPage(ui.browser, client);
+  const requests = await routeCareFunctions(page, routes);
+  await page.goto(`${BASE_URL}${path}`, { waitUntil: "networkidle" });
+  return { page, requests };
+}
+
+test("linking a counter repair adds it to My repairs; another customer cannot see or link it", async () => {
+  await flags(true, false, true);
+  const repair = await staffRepair();
+  const nadia = await signedInUser("mine-nadia");
+  const { page } = await openMine(nadia.client);
+  await page.getByText(CARE_COPY.en["mine.empty"]).waitFor();
+  const form = page.getByTestId("care-link-form");
+  await form.getByLabel("Reference").fill(repair.reference);
+  await form.getByLabel("Tracking code").fill(repair.code);
+  await form.getByRole("button", { name: CARE_COPY.en["link.submit"] }).click();
+  await page.getByText(CARE_COPY.en["link.done"]).waitFor();
+  await page.getByTestId("care-repair-card").filter({ hasText: repair.reference }).waitFor();
+  await snap(page, "mine-list-en-1440");
+  await page.context().close();
+
+  const other = await signedInUser("mine-other");
+  const second = await openMine(other.client, `/my-repairs/${repair.reference}`);
+  await second.page.getByText(CARE_COPY.en["mine.notFound"]).waitFor();
+  await second.page.goto(`${BASE_URL}/my-repairs`, { waitUntil: "networkidle" });
+  const otherForm = second.page.getByTestId("care-link-form");
+  await otherForm.getByLabel("Reference").fill(repair.reference);
+  await otherForm.getByLabel("Tracking code").fill(repair.code);
+  await otherForm.getByRole("button", { name: CARE_COPY.en["link.submit"] }).click();
+  await second.page.getByText(CARE_COPY.en["link.notFound"]).waitFor();
+  assert.equal(await second.page.getByTestId("care-repair-card").count(), 0);
+  await second.page.context().close();
+});
+
+test("the detail page shows the contact and identifiers only partly", async () => {
+  await flags(true, false, true);
+  const repair = await staffRepair();
+  const hadi = await signedInUser("mine-hadi");
+  await rpc(service, "care_claim_repair_internal", {
+    p_user_id: hadi.user.id,
+    p_reference: repair.reference,
+    p_secret: repair.code,
+  });
+  for (const mobile of [false, true]) {
+    const page = await customerPage(ui.browser, hadi.client, { mobile });
+    await routeCareFunctions(page, handlers);
+    await page.goto(`${BASE_URL}/my-repairs/${repair.reference}`, { waitUntil: "networkidle" });
+    await page.getByTestId("care-owner-details").waitFor();
+    const text = await page.locator("body").innerText();
+    assert.ok(text.includes("•••567"), "phone ends");
+    assert.ok(text.includes("•••3809"), "IMEI ends");
+    for (const full of ["234 567", "234567", imei, contact.email]) {
+      assert.equal(text.includes(full), false, `${full} must not be shown`);
+    }
+    await snap(page, `mine-detail-en-${mobile ? 390 : 1440}`);
+    await page.context().close();
+  }
+});
+
+test("filters count from the database and load more pages of 20", async () => {
+  await flags(true, true, true);
+  const many = await signedInUser("mine-many");
+  await seedWizardCatalog();
+  for (let i = 0; i < 25; i++) {
+    await rpc(service, "care_customer_submit_internal", {
+      p_user_id: many.user.id,
+      p_idempotency_key: idem(),
+      p_payload: {
+        device: {
+          category_id: wizard.child,
+          custom_name: `Machine ${i}`,
+          attributes: { power: "220V" },
+        },
+        contact: { name: "Many", phone: "+961 70 000 000" },
+        problem: { description: "Broken" },
+        terms_accepted: true,
+      },
+    });
+  }
+  const { page } = await openMine(many.client);
+  await page.getByTestId("care-repair-card").first().waitFor();
+  assert.equal(await page.getByTestId("care-repair-card").count(), 20);
+  await page.getByRole("button", { name: /All\s*25/ }).waitFor();
+  await page.getByRole("button", { name: CARE_COPY.en["mine.loadMore"] }).click();
+  await page.waitForFunction(
+    () => document.querySelectorAll('[data-testid="care-repair-card"]').length === 25,
+  );
+  assert.equal(await page.getByRole("button", { name: CARE_COPY.en["mine.loadMore"] }).count(), 0);
+  await page.getByRole("button", { name: /Completed\s*0/ }).click();
+  await page.getByText(CARE_COPY.en["mine.empty"]).waitFor();
+  await page.context().close();
+});
+
+test("the account renders as today when the repairs list fails", async () => {
+  await flags(true, true, true);
+  const failingList = {
+    ...handlers,
+    customer: async (request) => {
+      const body = await request.clone().json();
+      if (body.action === "list") {
+        return new Response(JSON.stringify({ error: "temporarily_unavailable" }), {
+          status: 503,
+          headers: { "content-type": "application/json", "access-control-allow-origin": "*" },
+        });
+      }
+      return handlers.customer(request);
+    },
+  };
+  const { page } = await openMine(customer.client, "/account", failingList);
+  await page.getByTestId("account-orders-shortcut").waitFor();
+  await page.getByTestId("account-wishlist-shortcut").waitFor();
+  await page.waitForTimeout(800);
+  assert.equal(await page.getByTestId("care-entry-account").count(), 0);
+  await page.context().close();
+});

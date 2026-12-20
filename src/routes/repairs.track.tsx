@@ -181,9 +181,13 @@ function TrackResult({
           linkState.kind === "done" ? (
             <p className="text-sm font-medium text-emerald-700 dark:text-emerald-400" role="status">
               {copy["track.added"]}{" "}
-              <a href="/my-repairs" className="underline underline-offset-4">
+              <Link
+                to="/my-repairs/$reference"
+                params={{ reference: repair.reference }}
+                className="underline underline-offset-4"
+              >
                 {copy["nav.myRepairs"]}
-              </a>
+              </Link>
             </p>
           ) : (
             <div className="grid gap-1.5">
