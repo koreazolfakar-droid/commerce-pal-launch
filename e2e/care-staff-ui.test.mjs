@@ -564,6 +564,7 @@ test("existing dashboard paths are unchanged", () => {
 // Each Care page joins this list in the task that builds it.
 const carePages = [
   { page: "CareQueuePage", path: "/dashboard/care" },
+  { page: "CareIntakePage", path: "/dashboard/care/new" },
   {
     page: "CareRepairPage",
     pattern: 'pattern(/^\\/dashboard\\/care\\/repairs\\/([^/]+)$/, ["id"])',

@@ -78,17 +78,31 @@ before(async () => {
 
   actors.admin = await staff("ui-admin", { role: "admin" });
   actors.editor = await staff("ui-editor", { role: "editor" });
+  // Intake types: a tablet with an optional IMEI and a required custom field,
+  // and a laptop that has no IMEI.
+  [{ id: ids.tablet }] = await sql`insert into public.repair_device_types
+      (category_id, slug, name_en, name_ar, imei_policy)
+    values (${ids.category}, ${`${slug}-tablet`}, 'Tablet', 'جهاز لوحي', 'optional') returning id`;
+  [{ id: ids.laptop }] = await sql`insert into public.repair_device_types
+      (category_id, slug, name_en, name_ar, imei_policy)
+    values (${ids.category}, ${`${slug}-laptop`}, 'Laptop', 'حاسوب محمول', 'hidden') returning id`;
+  await sql`insert into public.repair_field_definitions
+      (device_type_id, key, label_en, label_ar, data_type, options, is_required)
+    values (${ids.tablet}, 'storage', 'Storage', 'السعة', 'select', ${sql.json(["64 GB", "128 GB"])}, true)`;
+
   // Technicians are dashboard editors given Care capabilities by an admin.
   actors.techOne = await staff("ui-tech-one", { role: "editor" });
   actors.techTwo = await staff("ui-tech-two", { role: "editor" });
-  for (const [user, name] of [
-    [actors.techOne, `Tech One ${tag}`],
-    [actors.techTwo, `Tech Two ${tag}`],
+  actors.reception = await staff("ui-reception", { role: "editor" });
+  for (const [user, name, capabilities] of [
+    [actors.techOne, `Tech One ${tag}`, ["care.technician"]],
+    [actors.techTwo, `Tech Two ${tag}`, ["care.technician"]],
+    [actors.reception, `Front Desk ${tag}`, ["care.reception"]],
   ]) {
     await rpc(actors.admin.client, "care_save_staff", {
       p_user_id: user.user.id,
       p_display_name: name,
-      p_capabilities: ["care.technician"],
+      p_capabilities: capabilities,
       p_is_active: true,
     });
   }
@@ -264,6 +278,77 @@ describe("repair detail", () => {
       "/dashboard/care/repairs/00000000-0000-4000-8000-000000000000",
     );
     await page.getByRole("heading", { name: "Repair not found" }).waitFor();
+    await page.context().close();
+  });
+});
+
+describe("intake", () => {
+  async function fillWalkIn(page, name) {
+    await page.getByLabel("Customer name").fill(name);
+    await page.getByLabel("Phone", { exact: true }).fill("+961 3 123 456");
+    await page.getByLabel("Device category").selectOption(ids.category);
+    await page.getByLabel("Problem description").fill("Screen flickers");
+  }
+
+  test("reception receives a device", async () => {
+    const page = await openDashboard(actors.reception, "/dashboard/care/new");
+    await page.getByRole("heading", { level: 1, name: "Receive a device" }).waitFor();
+    await fillWalkIn(page, `Hadi Saleh ${tag}`);
+
+    await page.getByLabel("Device type").selectOption(ids.laptop);
+    await page
+      .getByLabel("Storage")
+      .waitFor({ state: "detached" })
+      .catch(() => undefined);
+    assert.equal(await page.getByLabel("IMEI").count(), 0, "a laptop has no IMEI");
+    await page.getByLabel("Device type").selectOption(ids.tablet);
+    await page.getByLabel("IMEI").waitFor();
+    await page.getByLabel("Storage").waitFor();
+    await page.getByLabel("Accessories").fill("Charger");
+    await page.getByRole("button", { name: "Add accessory" }).click();
+    await page.getByRole("list", { name: "Accessories received" }).getByText("Charger").waitFor();
+
+    await page.getByRole("button", { name: "Receive device" }).click();
+    await page.getByText("Fill in the required device details.").first().waitFor();
+    const [{ count: none }] =
+      await sql`select count(*)::int as count from public.repair_requests where contact_name = ${`Hadi Saleh ${tag}`}`;
+    assert.equal(none, 0);
+
+    await page.getByLabel("Storage").selectOption("128 GB");
+    await page.getByRole("button", { name: "Receive device" }).click();
+    const dialog = page.getByRole("dialog", { name: "Tracking code" });
+    const reference = (await dialog.locator("dd").first().innerText()).trim();
+    assert.match(reference, /^RC-[0-9A-Z]{4}-[0-9A-Z]{4}$/);
+    assert.match((await dialog.locator("[data-secret]").innerText()).trim(), /^[A-Z0-9-]{10,}$/);
+    await snap(page, "reception-desktop-en-intake-secret");
+    await dialog.getByRole("button", { name: "Done" }).click();
+    await page.getByRole("heading", { level: 1, name: reference }).waitFor();
+    await page.locator('header [data-status="received"]').waitFor();
+    const [repair] = await sql`select r.accessories, d.attributes from public.repair_requests r
+        join public.repair_devices d on d.id = r.device_id where r.reference = ${reference}`;
+    assert.deepEqual(repair.accessories, ["Charger"]);
+    assert.deepEqual(repair.attributes, { storage: "128 GB" });
+    await page.context().close();
+  });
+
+  test("a double submit creates one repair", async () => {
+    const page = await openDashboard(actors.reception, "/dashboard/care/new");
+    const name = `Double Click ${tag}`;
+    await fillWalkIn(page, name);
+    await page.getByLabel("Device name").fill("Kitchen radio");
+    await page.getByRole("button", { name: "Receive device" }).dblclick();
+    await page.getByRole("dialog", { name: "Tracking code" }).waitFor();
+    const [{ count }] =
+      await sql`select count(*)::int as count from public.repair_requests where contact_name = ${name}`;
+    assert.equal(count, 1);
+    await page.context().close();
+  });
+
+  test("a technician cannot open intake", async () => {
+    const page = await openDashboard(actors.techOne, "/dashboard/care/new");
+    await page.getByRole("heading", { name: "Repairs are not available to you" }).waitFor();
+    assert.equal(await sidebar(page).locator(`button[title="New repair"]`).count(), 0);
+    await sidebar(page).locator(`button[title="Repairs"]`).waitFor();
     await page.context().close();
   });
 });

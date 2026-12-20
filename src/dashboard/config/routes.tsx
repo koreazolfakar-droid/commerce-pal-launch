@@ -230,6 +230,7 @@ const supportMessagesPage = lazyPage(() => import("@/dashboard/pages/SupportMess
 const loginPage = lazyPage(() => import("@/dashboard/pages/LoginPage"));
 const careQueuePage = lazyPage(() => import("@/dashboard/pages/care/CareQueuePage"));
 const careRepairPage = lazyPage(() => import("@/dashboard/pages/care/CareRepairPage"));
+const careIntakePage = lazyPage(() => import("@/dashboard/pages/care/CareIntakePage"));
 
 function staticRoute(
   definition: Omit<DashboardRouteDefinition, "match"> & { path: string },
@@ -850,6 +851,22 @@ const routes: DashboardRouteDefinition[] = [
       label: "Repairs",
       icon: "Wrench",
       order: 0,
+    },
+  }),
+  staticRoute({
+    id: "care-intake",
+    path: "/dashboard/care/new",
+    page: careIntakePage,
+    meta: {
+      eyebrow: "Care / Intake",
+      title: "Receive a device",
+      description: "Register the customer, the device and the problem.",
+    },
+    navigation: {
+      section: "Repairs",
+      label: "New repair",
+      icon: "ClipboardPlus",
+      order: 1,
     },
   }),
   {
