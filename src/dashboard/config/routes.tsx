@@ -232,6 +232,7 @@ const careQueuePage = lazyPage(() => import("@/dashboard/pages/care/CareQueuePag
 const careRepairPage = lazyPage(() => import("@/dashboard/pages/care/CareRepairPage"));
 const careIntakePage = lazyPage(() => import("@/dashboard/pages/care/CareIntakePage"));
 const careSetupPage = lazyPage(() => import("@/dashboard/pages/care/CareSetupPage"));
+const careSettingsPage = lazyPage(() => import("@/dashboard/pages/care/CareSettingsPage"));
 
 function staticRoute(
   definition: Omit<DashboardRouteDefinition, "match"> & { path: string },
@@ -884,6 +885,22 @@ const routes: DashboardRouteDefinition[] = [
       label: "Repair setup",
       icon: "Shapes",
       order: 2,
+    },
+  }),
+  staticRoute({
+    id: "care-settings",
+    path: "/dashboard/care/settings",
+    page: careSettingsPage,
+    meta: {
+      eyebrow: "Care / Settings",
+      title: "Repair settings",
+      description: "Who works in Care, and how repairs are received.",
+    },
+    navigation: {
+      section: "Repairs",
+      label: "Repair settings",
+      icon: "ShieldCheck",
+      order: 3,
     },
   }),
   {

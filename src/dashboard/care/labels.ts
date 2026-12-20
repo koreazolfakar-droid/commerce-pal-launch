@@ -4,6 +4,7 @@ import type { CareCapability, CareStaffPresetId, CareStatus, CareTab } from "./d
 import type { CareContactChannel, CarePriority } from "./intake.ts";
 import type { CareFieldType, CareIdentifierRule } from "../data/care.ts";
 import { CARE_CATALOG_MESSAGES, type CareCatalogSection, type CatalogKind } from "./catalog.ts";
+import { CARE_TEAM_MESSAGES } from "./team.ts";
 
 export const CARE_STATUS_LABELS: Record<CareStatus, string> = {
   requested: "Requested",
@@ -60,6 +61,21 @@ export const CARE_PRESET_LABELS: Record<CareStaffPresetId | "custom", string> = 
   technician: "Technician",
   accountant: "Accountant",
   custom: "Custom",
+};
+
+export const CARE_PRESET_HINTS: Record<CareStaffPresetId | "custom", string> = {
+  admin: "Everything in Care, including the team and these settings.",
+  manager:
+    "Runs the queue: assigns technicians, receives devices, keeps the catalog and sees reports.",
+  reception: "Receives devices and follows repairs at the counter.",
+  technician: "Works on the repairs assigned to them.",
+  accountant: "Finance and reports, for the billing phase.",
+  custom: "Choose individual permissions.",
+};
+
+export const CARE_DASHBOARD_ROLE_LABELS: Record<string, string> = {
+  admin: "Administrator",
+  editor: "Editor",
 };
 
 export const CARE_SOURCE_LABELS: Record<string, string> = {
@@ -198,4 +214,7 @@ export const CARE_ALL_LABELS = [
   CARE_FIELD_TYPE_LABELS,
   CARE_IDENTIFIER_RULE_LABELS,
   CARE_CATALOG_MESSAGES,
+  CARE_PRESET_HINTS,
+  CARE_DASHBOARD_ROLE_LABELS,
+  CARE_TEAM_MESSAGES,
 ].flatMap((labels) => Object.values(labels));

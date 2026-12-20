@@ -468,6 +468,103 @@ describe("catalog setup", () => {
   });
 });
 
+describe("team and settings", () => {
+  const switchFor = (scope, name) => scope.getByRole("switch", { name });
+
+  test("admins manage Care staff with presets", async () => {
+    const recruit = await staff("ui-recruit", { role: "editor" });
+    const page = await openDashboard(actors.admin, "/dashboard/care/settings");
+    await page.getByRole("heading", { level: 1, name: "Repair settings" }).waitFor();
+    const team = page.getByRole("region", { name: "Care team" });
+    await team.getByRole("row").filter({ hasText: "Dashboard administrator" }).first().waitFor();
+
+    await team.getByRole("button", { name: "Add staff member" }).click();
+    const dialog = page.getByRole("dialog", { name: "Add staff member" });
+    await dialog.getByLabel("Dashboard account").selectOption(recruit.user.id);
+    await dialog.getByLabel("Display name").fill(`Recruit ${tag}`);
+    await dialog.getByLabel("Role").selectOption("technician");
+    await dialog.getByRole("button", { name: "Save" }).click();
+    await dialog.waitFor({ state: "detached" });
+    const row = team.getByRole("row").filter({ hasText: `Recruit ${tag}` });
+    await row.getByText("Technician").first().waitFor();
+    const [saved] =
+      await sql`select capabilities, is_active from public.repair_staff where user_id = ${recruit.user.id}`;
+    assert.deepEqual(saved, { capabilities: ["care.technician"], is_active: true });
+
+    const before = await openDashboard(recruit, "/dashboard/care");
+    await sidebar(before).locator(`button[title="Repairs"]`).waitFor();
+    await before.context().close();
+
+    await row.getByRole("button", { name: "Deactivate" }).click();
+    await row.getByText("Inactive").waitFor();
+    const afterwards = await openDashboard(recruit, "/dashboard/care");
+    await afterwards.getByRole("heading", { name: "Repairs are not available to you" }).waitFor();
+    assert.equal(await sidebar(afterwards).locator(`button[title="Repairs"]`).count(), 0);
+    await afterwards.context().close();
+    await page.context().close();
+  });
+
+  test("only the staff switch and internal settings are editable", async () => {
+    const [{ tracking_secret_ttl_days: ttl }] =
+      await sql`select tracking_secret_ttl_days from public.repair_settings where id`;
+    const page = await openDashboard(actors.admin, "/dashboard/care/settings");
+    const operations = page.getByRole("region", { name: "Operations" });
+    const customer = page.getByRole("region", { name: "Customer features" });
+    const intakeSwitch = switchFor(operations, "Accept new repairs");
+    await intakeSwitch.waitFor();
+    assert.equal(await intakeSwitch.getAttribute("aria-checked"), "true");
+    for (const name of [
+      "Public tracking",
+      "Guest repair requests",
+      "Customer portal",
+      "Pickup and delivery",
+    ]) {
+      assert.equal(await switchFor(customer, name).isDisabled(), true, name);
+    }
+    assert.equal(
+      await switchFor(customer, "Public tracking").getAttribute("aria-checked"),
+      "false",
+    );
+
+    await intakeSwitch.click();
+    await operations.getByRole("button", { name: "Save settings" }).click();
+    await page.getByText("Settings saved.").first().waitFor();
+    let [settings] = await sql`select care_enabled from public.repair_settings where id`;
+    assert.equal(settings.care_enabled, false);
+    const queue = await openDashboard(actors.admin, "/dashboard/care");
+    await queue.getByText("Repair intake is switched off.", { exact: false }).waitFor();
+    await queue.context().close();
+
+    // Someone else saves first: this page must not overwrite their change.
+    await setSettings({ tracking_secret_ttl_days: ttl + 1 });
+    await intakeSwitch.click();
+    await operations.getByRole("button", { name: "Save settings" }).click();
+    await page.getByText("Someone else changed these settings", { exact: false }).first().waitFor();
+    await operations
+      .getByLabel("Tracking code lifetime (days)")
+      .and(page.locator(`[value="${ttl + 1}"]`))
+      .waitFor();
+    assert.equal(await intakeSwitch.getAttribute("aria-checked"), "false");
+    [settings] = await sql`select care_enabled from public.repair_settings where id`;
+    assert.equal(settings.care_enabled, false);
+
+    await intakeSwitch.click();
+    await operations.getByRole("button", { name: "Save settings" }).click();
+    await page.getByText("Settings saved.").first().waitFor();
+    [settings] = await sql`select care_enabled from public.repair_settings where id`;
+    assert.equal(settings.care_enabled, true);
+    await setSettings({ tracking_secret_ttl_days: ttl });
+    await page.context().close();
+  });
+
+  test("editors with Care roles cannot open settings", async () => {
+    const page = await openDashboard(actors.manager, "/dashboard/care/settings");
+    await page.getByRole("heading", { name: "Repairs are not available to you" }).waitFor();
+    assert.equal(await sidebar(page).locator(`button[title="Repair settings"]`).count(), 0);
+    await page.context().close();
+  });
+});
+
 async function assertTabCount(tab, count) {
   await tab
     .locator("[data-count]")

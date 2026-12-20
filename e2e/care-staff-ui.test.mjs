@@ -26,6 +26,19 @@ import {
   validateCatalogDraft,
 } from "../src/dashboard/care/catalog.ts";
 import { CARE_ALL_LABELS } from "../src/dashboard/care/labels.ts";
+import {
+  CARE_MANUAL_ACCOUNT,
+  CARE_TEAM_MESSAGES,
+  addableAccounts,
+  careTeamRows,
+  settingsChange,
+  settingsDraft,
+  staffAccountId,
+  staffCapabilities,
+  staffDraft,
+  validateSettingsDraft,
+  validateStaffDraft,
+} from "../src/dashboard/care/team.ts";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const repairsSql = read("supabase/migrations/20261219200100_care_phase1_repairs.sql");
@@ -801,11 +814,139 @@ test("a category cannot become its own ancestor", () => {
   );
 });
 
+const USER_A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+const USER_B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+const ADMIN_1 = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+const ADMIN_2 = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+const member = (user_id, display_name, capabilities, is_active = true) => ({
+  user_id,
+  display_name,
+  capabilities,
+  is_active,
+  created_at: "2026-12-20T08:00:00Z",
+  updated_at: "2026-12-20T08:00:00Z",
+});
+
+test("the team lists Care staff, then dashboard admins as implicit administrators", () => {
+  const staff = [
+    member(ADMIN_2, "Boss", ["care.manage"]),
+    member(USER_A, "Tech", ["care.technician"], false),
+  ];
+  const roles = [
+    { user_id: ADMIN_1, role: "admin", created_at: "2026-01-01T00:00:00Z" },
+    { user_id: ADMIN_2, role: "admin", created_at: "2026-01-02T00:00:00Z" },
+    { user_id: USER_A, role: "editor", created_at: "2026-01-03T00:00:00Z" },
+    { user_id: USER_B, role: "editor", created_at: "2026-01-04T00:00:00Z" },
+  ];
+  assert.deepEqual(
+    careTeamRows(staff, roles).map((row) => [row.userId, row.kind, row.dashboardAdmin]),
+    [
+      [ADMIN_2, "staff", true],
+      [USER_A, "staff", false],
+      [ADMIN_1, "implicit_admin", true],
+    ],
+  );
+  // Admins already hold every capability; existing staff are edited instead.
+  assert.deepEqual(
+    addableAccounts(roles, staff).map((account) => account.user_id),
+    [USER_B],
+  );
+});
+
+test("staff drafts map presets to capabilities and check the account", () => {
+  const keys = (errors) => Object.keys(errors).sort();
+  const empty = staffDraft(null);
+  assert.deepEqual(keys(validateStaffDraft(empty, false)), ["account", "displayName"]);
+
+  const draft = { ...empty, userId: USER_B, displayName: " Hadi ", preset: "technician" };
+  assert.deepEqual(validateStaffDraft(draft, false), {});
+  assert.equal(staffAccountId(draft), USER_B);
+  assert.deepEqual(staffCapabilities(draft), ["care.technician"]);
+  assert.deepEqual(staffCapabilities({ ...draft, preset: "manager" }), [
+    "care.manage",
+    "care.reception",
+    "care.reports",
+  ]);
+
+  const manual = { ...draft, userId: CARE_MANUAL_ACCOUNT, manualUserId: "not-a-uuid" };
+  assert.equal(validateStaffDraft(manual, false).account, CARE_TEAM_MESSAGES.userId);
+  assert.equal(staffAccountId({ ...manual, manualUserId: ` ${USER_A} ` }), USER_A);
+  assert.deepEqual(
+    validateStaffDraft({ ...manual, manualUserId: USER_A.toUpperCase() }, false),
+    {},
+  );
+
+  const custom = { ...draft, preset: "custom", capabilities: [] };
+  assert.equal(validateStaffDraft(custom, false).capabilities, CARE_TEAM_MESSAGES.capabilities);
+  // Custom permissions come back in the canonical capability order.
+  assert.deepEqual(
+    staffCapabilities({ ...custom, capabilities: ["care.reports", "care.technician"] }),
+    ["care.technician", "care.reports"],
+  );
+  assert.equal(
+    validateStaffDraft({ ...draft, displayName: "x".repeat(121) }, false).displayName,
+    CARE_TEAM_MESSAGES.tooLong,
+  );
+  // An existing member keeps its account; only name, permissions and state change.
+  assert.deepEqual(validateStaffDraft({ ...draft, userId: "" }, true), {});
+
+  assert.equal(
+    staffDraft(member(USER_A, "M", ["care.reports", "care.manage", "care.reception"])).preset,
+    "manager",
+  );
+  const mixed = staffDraft(member(USER_A, "Mixed", ["care.technician", "care.reports"], false));
+  assert.deepEqual(
+    [mixed.userId, mixed.displayName, mixed.preset, mixed.capabilities, mixed.isActive],
+    [USER_A, "Mixed", "custom", ["care.technician", "care.reports"], false],
+  );
+});
+
+test("settings send only the internal values that changed", () => {
+  const settings = {
+    care_enabled: true,
+    public_tracking_enabled: false,
+    guest_submissions_enabled: false,
+    customer_portal_enabled: false,
+    pickup_enabled: false,
+    reference_prefix: "RC",
+    tracking_secret_ttl_days: 730,
+    terms_version: "2026-12",
+    version: 4,
+    updated_at: "2026-12-20T08:00:00Z",
+  };
+  const draft = settingsDraft(settings);
+  assert.deepEqual(draft, { careEnabled: true, referencePrefix: "RC", ttlDays: "730" });
+  assert.deepEqual(settingsChange(draft, settings), {});
+  assert.deepEqual(
+    settingsChange({ careEnabled: false, referencePrefix: "RCX", ttlDays: "365" }, settings),
+    { care_enabled: false, reference_prefix: "RCX", tracking_secret_ttl_days: 365 },
+  );
+  for (const prefix of ["R", "RCXYZ", "rc", "R1", ""]) {
+    assert.equal(
+      validateSettingsDraft({ ...draft, referencePrefix: prefix }).referencePrefix,
+      CARE_TEAM_MESSAGES.prefix,
+      prefix,
+    );
+  }
+  for (const days of ["0", "3651", "1.5", "", "abc"]) {
+    assert.equal(
+      validateSettingsDraft({ ...draft, ttlDays: days }).ttlDays,
+      CARE_TEAM_MESSAGES.ttl,
+      days,
+    );
+  }
+  assert.deepEqual(
+    validateSettingsDraft({ ...draft, referencePrefix: "SCRP", ttlDays: "3650" }),
+    {},
+  );
+});
+
 // Each Care page joins this list in the task that builds it.
 const carePages = [
   { page: "CareQueuePage", path: "/dashboard/care" },
   { page: "CareIntakePage", path: "/dashboard/care/new" },
   { page: "CareSetupPage", path: "/dashboard/care/setup" },
+  { page: "CareSettingsPage", path: "/dashboard/care/settings" },
   {
     page: "CareRepairPage",
     pattern: 'pattern(/^\\/dashboard\\/care\\/repairs\\/([^/]+)$/, ["id"])',

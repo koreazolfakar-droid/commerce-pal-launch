@@ -361,4 +361,70 @@ export const careArabic: Record<string, string> = {
   Save: "حفظ",
   "The key, where the field applies and its answer type cannot change after it is created. Create a new field instead.":
     "لا يمكن تغيير المفتاح ومكان تطبيق الحقل ونوع إجابته بعد إنشائه. أنشئ حقلًا جديدًا بدلًا من ذلك.",
+
+  // Team and settings
+  "Who works in Care, and how repairs are received.": "من يعمل في قسم الصيانة، وكيف تُستلم الأجهزة.",
+  "Someone else changed these settings. The latest values are shown; review them and save again.":
+    "قام شخص آخر بتعديل هذه الإعدادات. تظهر الآن أحدث القيم؛ راجعها واحفظ مجددًا.",
+  Operations: "التشغيل",
+  "Care team": "فريق الصيانة",
+  "Add staff member": "إضافة موظف",
+  "Care staff must also be dashboard staff in this version. Dashboard administrators are Care administrators automatically.":
+    "يجب أن يكون موظفو الصيانة من موظفي لوحة التحكم في هذا الإصدار. مسؤولو لوحة التحكم مسؤولون عن الصيانة تلقائيًا.",
+  "Dashboard role": "الدور في لوحة التحكم",
+  "Care role": "الدور في الصيانة",
+  Permissions: "الصلاحيات",
+  "Dashboard administrator": "مسؤول لوحة التحكم",
+  "Automatic, from the dashboard role": "تلقائيًا من دور لوحة التحكم",
+  "All Care permissions": "كل صلاحيات الصيانة",
+  "Managed in dashboard roles": "يُدار من أدوار لوحة التحكم",
+  "Edit staff member": "تعديل الموظف",
+  Account: "الحساب",
+  "Dashboard account": "حساب لوحة التحكم",
+  "Only dashboard staff can open Care in this version.":
+    "في هذا الإصدار، يستطيع موظفو لوحة التحكم فقط فتح قسم الصيانة.",
+  "Another account (enter its user ID)": "حساب آخر (أدخل معرّف المستخدم)",
+  "User ID": "معرّف المستخدم",
+  "Display name": "الاسم المعروض",
+  "Shown on repairs and assignments.": "يظهر على طلبات الصيانة والإسنادات.",
+  Role: "الدور",
+  "These are your own permissions. Without Administrator you will lose access to this page.":
+    "هذه صلاحياتك أنت. بدون دور المسؤول ستفقد الوصول إلى هذه الصفحة.",
+  "Settings saved.": "تم حفظ الإعدادات.",
+  "Accept new repairs": "استقبال طلبات صيانة جديدة",
+  "When off, nobody can create a repair and every customer path stays closed. Staff can still open and progress existing repairs.":
+    "عند الإيقاف لا يمكن لأحد إنشاء طلب صيانة وتبقى كل مسارات العملاء مغلقة. يبقى بإمكان الموظفين فتح الطلبات الحالية ومتابعتها.",
+  On: "مفعّل",
+  Off: "متوقف",
+  "Reference prefix": "بادئة المرجع",
+  "New references look like:": "ستبدو المراجع الجديدة هكذا:",
+  "Tracking code lifetime (days)": "مدة صلاحية رمز التتبع (بالأيام)",
+  "Applies to tracking codes issued from now on.":
+    "تنطبق على رموز التتبع التي تصدر من الآن فصاعدًا.",
+  "Last changed": "آخر تعديل",
+  "Discard changes": "تجاهل التغييرات",
+  "Save settings": "حفظ الإعدادات",
+  "Public tracking": "التتبع العام",
+  "Guest repair requests": "طلبات الصيانة من الزوار",
+  "Customer portal": "بوابة العملاء",
+  "Pickup and delivery": "الاستلام والتوصيل",
+  "Customer features": "ميزات العملاء",
+  "These open Care to customers. They are released in a later phase and cannot be changed here.":
+    "هذه الميزات تفتح قسم الصيانة للعملاء. ستُطلق في مرحلة لاحقة ولا يمكن تغييرها من هنا.",
+  "Available in a later phase.": "متاح في مرحلة لاحقة.",
+  "Terms version": "إصدار الشروط",
+  "Everything in Care, including the team and these settings.":
+    "كل شيء في الصيانة، بما في ذلك الفريق وهذه الإعدادات.",
+  "Runs the queue: assigns technicians, receives devices, keeps the catalog and sees reports.":
+    "يدير قائمة الطلبات: يُسند الفنيين ويستلم الأجهزة ويحدّث الكتالوج ويطّلع على التقارير.",
+  "Receives devices and follows repairs at the counter.":
+    "يستلم الأجهزة ويتابع طلبات الصيانة عند الاستقبال.",
+  "Works on the repairs assigned to them.": "يعمل على طلبات الصيانة المُسندة إليه.",
+  "Finance and reports, for the billing phase.": "المالية والتقارير، لمرحلة الفوترة.",
+  "Choose individual permissions.": "اختر الصلاحيات واحدة واحدة.",
+  Editor: "محرر",
+  "Enter a valid user ID.": "أدخل معرّف مستخدم صحيحًا.",
+  "Choose at least one permission.": "اختر صلاحية واحدة على الأقل.",
+  "Use 2 to 4 capital English letters.": "استخدم من 2 إلى 4 أحرف إنجليزية كبيرة.",
+  "Enter a whole number of days from 1 to 3650.": "أدخل عدد أيام صحيحًا من 1 إلى 3650.",
 };
