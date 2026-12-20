@@ -579,6 +579,9 @@ describe("team and settings", () => {
     [settings] = await sql`select care_enabled from public.repair_settings where id`;
     assert.equal(settings.care_enabled, false);
 
+    // The first save's toast can still be showing (CI runs this test in under
+    // 4 seconds). Wait for it to go, so the next one belongs to this save.
+    await waitForToastToClear(page, "Settings saved.");
     await intakeSwitch.click();
     await operations.getByRole("button", { name: "Save settings" }).click();
     await page.getByText("Settings saved.").first().waitFor();
@@ -675,6 +678,14 @@ describe("technician scope and Arabic phones", () => {
     }
   });
 });
+
+async function waitForToastToClear(page, text) {
+  const toasts = page.getByText(text, { exact: true });
+  for (let waited = 0; waited < 10_000 && (await toasts.count()) > 0; waited += 100) {
+    await page.waitForTimeout(100);
+  }
+  assert.equal(await toasts.count(), 0, `the "${text}" toast did not clear`);
+}
 
 async function assertTabCount(tab, count) {
   await tab
