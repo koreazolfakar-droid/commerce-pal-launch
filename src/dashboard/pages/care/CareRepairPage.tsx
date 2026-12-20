@@ -19,6 +19,7 @@ import {
   CareReasonDialog,
   type CareReasonValues,
 } from "@/dashboard/components/care/CareReasonDialog";
+import { CareAttachmentsCard } from "@/dashboard/components/care/CareAttachmentsCard";
 import { CareDiagnosticsCard } from "@/dashboard/components/care/CareDiagnosticsCard";
 import { CareQualityCheckCard } from "@/dashboard/components/care/CareQualityCheckCard";
 import { CareSecretDialog } from "@/dashboard/components/care/CareSecretDialog";
@@ -505,6 +506,38 @@ function CareRepair({ id }: { id: string }) {
                       quality_checks: [...(current.quality_checks ?? []), check],
                     },
                 )
+              }
+            />
+          ) : null}
+
+          {canUseInternalNotes(capabilities) ? (
+            <CareAttachmentsCard
+              repairId={repair.id}
+              status={repair.status}
+              attachments={detail.attachments ?? []}
+              capabilities={capabilities}
+              assignedToMe={assignedToMe}
+              userId={userId}
+              staffName={staffName}
+              formatDate={formatDate}
+              onConflict={reloadAfterConflict}
+              onChanged={(changed) =>
+                setDetail((current) => {
+                  if (!current) return current;
+                  const others = (current.attachments ?? []).filter(
+                    (item) => item.id !== changed.id,
+                  );
+                  if (changed.archived_at) return { ...current, attachments: others };
+                  const exists = others.length !== (current.attachments ?? []).length;
+                  return {
+                    ...current,
+                    attachments: exists
+                      ? (current.attachments ?? []).map((item) =>
+                          item.id === changed.id ? changed : item,
+                        )
+                      : [...others, changed],
+                  };
+                })
               }
             />
           ) : null}

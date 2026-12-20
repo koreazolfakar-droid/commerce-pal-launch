@@ -42,9 +42,20 @@ function harness({
   user = { id: tokenUser, is_anonymous: false },
   authError = null,
   logs,
+  sign = async () => {
+    throw new Error("Unexpected signing");
+  },
 } = {}) {
   const calls = [];
   const db = {
+    storage: {
+      from: (bucket) => ({
+        createSignedUrl: async (path, expiresIn) => {
+          calls.push({ name: "storage.sign", args: { bucket, path, expiresIn } });
+          return sign(bucket, path, expiresIn);
+        },
+      }),
+    },
     auth: {
       getUser: async (token) => {
         calls.push({ name: "auth.getUser", args: { token } });
@@ -77,7 +88,13 @@ function harness({
 }
 
 const rpcCalls = (calls) =>
-  calls.filter((c) => c.name !== "consume_edge_rate_limit" && c.name !== "auth.getUser");
+  calls.filter(
+    (c) =>
+      c.name !== "consume_edge_rate_limit" &&
+      c.name !== "auth.getUser" &&
+      c.name !== "storage.sign",
+  );
+const signCalls = (calls) => calls.filter((c) => c.name === "storage.sign");
 const rateKeys = (calls) =>
   calls.filter((c) => c.name === "consume_edge_rate_limit").map((c) => c.args);
 
@@ -544,4 +561,125 @@ test("the source never puts the tracking code into a URL or reads a user id from
   assert.doesNotMatch(careCustomerSource, /tracking_secret\s*[:,]/);
   assert.doesNotMatch(careCustomerSource, /searchParams|URLSearchParams/);
   assert.doesNotMatch(careCustomerSource, /body\??\.(user_id|p_user_id|userId)/);
+});
+
+// ---------------------------------------------------------------------------
+// Phase 3B: files the shop shared with the customer
+// ---------------------------------------------------------------------------
+
+const fileId = "33333333-3333-4333-8333-333333333333";
+const filePath = `repairs/44444444-4444-4444-8444-444444444444/${fileId}.jpg`;
+const signedUrl = `https://fixture.supabase.co/storage/v1/object/sign/repair-private/${filePath}?token=fixture-signed`;
+
+test("attachment: the reference and the id are checked before the database", async () => {
+  const h = harness();
+  for (const bad of [
+    { reference: "SC-R-1" },
+    { reference: "SC-R-1", attachment_id: "not-a-uuid" },
+    { reference: "SC-R-1", attachment_id: `${fileId}x` },
+    { reference: "SC-R-1", attachment_id: 42 },
+    { reference: "x".repeat(33), attachment_id: fileId },
+    { attachment_id: fileId },
+  ]) {
+    const r = await h.invoke({ action: "attachment", ...bad });
+    assert.equal(r.response.status, 400, JSON.stringify(bad).slice(0, 60));
+    assert.equal(r.body.error, "invalid_request");
+  }
+  assert.equal(rpcCalls(h.calls).length, 0);
+  assert.equal(signCalls(h.calls).length, 0);
+});
+
+test("attachment: not yours, not shared or missing is one 404, and nothing is signed", async () => {
+  const h = harness({
+    rpc: { care_customer_attachment_internal: async () => ({ data: null, error: null }) },
+  });
+  const r = await h.invoke({ action: "attachment", reference: "SC-R-1", attachment_id: fileId });
+  assert.equal(r.response.status, 404);
+  assert.deepEqual(r.body, { error: "not_found" });
+  assert.deepEqual(rpcCalls(h.calls)[0], {
+    name: "care_customer_attachment_internal",
+    args: { p_user_id: tokenUser, p_reference: "SC-R-1", p_attachment_id: fileId },
+  });
+  assert.equal(signCalls(h.calls).length, 0);
+});
+
+test("attachment: the owner's shared file gets a 5-minute signed link, never the path", async () => {
+  const h = harness({
+    rpc: {
+      care_customer_attachment_internal: async () => ({
+        data: { storage_path: filePath, mime_type: "image/jpeg" },
+        error: null,
+      }),
+    },
+    sign: async () => ({ data: { signedUrl }, error: null }),
+  });
+  const r = await h.invoke({ action: "attachment", reference: "SC-R-1", attachment_id: fileId });
+  assert.equal(r.response.status, 200);
+  assert.deepEqual(r.body, {
+    ok: true,
+    url: signedUrl,
+    expires_in: 300,
+    mime_type: "image/jpeg",
+  });
+  assert.match(r.response.headers.get("cache-control"), /private, no-store/);
+  assert.deepEqual(signCalls(h.calls)[0].args, {
+    bucket: "repair-private",
+    path: filePath,
+    expiresIn: 300,
+  });
+  assert.ok(!("storage_path" in r.body));
+});
+
+test("attachment: a malformed answer or a signing failure is generic and logs no path or link", async () => {
+  const lines = [];
+  const capture = (...args) => lines.push(args.map(String).join(" "));
+  const logs = { log: capture, warn: capture, error: capture, info: capture, debug: capture };
+  const found = async () => ({
+    data: { storage_path: filePath, mime_type: "image/jpeg" },
+    error: null,
+  });
+  for (const sign of [
+    async () => ({ data: null, error: { message: `cannot sign ${filePath}` } }),
+    async () => ({ data: { signedUrl: "" }, error: null }),
+    async () => {
+      throw new Error(`network ${signedUrl}`);
+    },
+  ]) {
+    const h = harness({ logs, rpc: { care_customer_attachment_internal: found }, sign });
+    const r = await h.invoke({ action: "attachment", reference: "SC-R-1", attachment_id: fileId });
+    assert.equal(r.response.status, 503);
+    assert.deepEqual(r.body, { error: "temporarily_unavailable" });
+  }
+  const odd = harness({
+    logs,
+    rpc: {
+      care_customer_attachment_internal: async () => ({
+        data: { mime_type: "image/jpeg" },
+        error: null,
+      }),
+    },
+  });
+  const r = await odd.invoke({ action: "attachment", reference: "SC-R-1", attachment_id: fileId });
+  assert.equal(r.response.status, 503);
+  assert.equal(signCalls(odd.calls).length, 0);
+  assert.ok(lines.length > 0, "failures are logged");
+  const all = lines.join("\n");
+  for (const secret of [filePath, signedUrl, "fixture-signed", bearer]) {
+    assert.equal(all.includes(secret), false, `${secret} must not be logged`);
+  }
+});
+
+test("attachment: the portal off reads as not_available", async () => {
+  const h = harness({
+    rpc: {
+      care_customer_attachment_internal: async () => ({
+        data: null,
+        error: { message: "care_disabled", code: "55000" },
+      }),
+    },
+  });
+  const r = await h.invoke({ action: "attachment", reference: "SC-R-1", attachment_id: fileId });
+  assert.equal(r.response.status, 404);
+  assert.deepEqual(r.body, { error: "not_available" });
+  assert.equal(signCalls(h.calls).length, 0);
 });
