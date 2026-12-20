@@ -160,6 +160,31 @@ describe("Care staff interface", () => {
     await page.context().close();
   });
 
+  test("before the Care migrations exist, even administrators see no Care entry", async () => {
+    // Production until the Care migrations are applied: care_my_access is missing.
+    const page = await staffPage(ui.browser, actors.admin.client);
+    await page.route("**/rpc/care_my_access", (route) =>
+      route.fulfill({
+        status: 404,
+        contentType: "application/json",
+        body: JSON.stringify({
+          code: "PGRST202",
+          message: "Could not find the function public.care_my_access without parameters",
+        }),
+      }),
+    );
+    await page.goto(`${BASE_URL}/dashboard/care`);
+    await page.locator("#dashboard-main").waitFor({ timeout: 90_000 });
+    // The panel appears only once access has resolved, so the sidebar check below is real.
+    await page.getByRole("heading", { name: "Repairs are not available to you" }).waitFor();
+    assert.equal(await page.getByRole("table").count(), 0);
+    assert.equal(await sidebar(page).getByText("Repairs", { exact: true }).count(), 0);
+
+    await page.goto(`${BASE_URL}/dashboard/orders`);
+    await page.getByRole("heading", { level: 1, name: "Orders" }).waitFor();
+    await page.context().close();
+  });
+
   test("the queue lists repairs by tab with counts", async () => {
     const page = await openDashboard(actors.admin, "/dashboard/care");
     await sidebar(page).locator(`button[title="Repairs"]`).waitFor();
