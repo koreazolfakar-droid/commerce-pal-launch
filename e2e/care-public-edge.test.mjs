@@ -63,6 +63,63 @@ test("untrusted origins are refused before any database call", async () => {
   assert.equal(h.calls.length, 0);
 });
 
+const preflight = (h, origin) =>
+  h.handler(
+    new Request("https://fixture.supabase.co/functions/v1/care-public", {
+      method: "OPTIONS",
+      headers: { origin },
+    }),
+  );
+
+test("production origins are allowed and echoed exactly", async () => {
+  const h = harness();
+  for (const origin of ["https://spacecallapp.store", "https://www.spacecallapp.store"]) {
+    const r = await preflight(h, origin);
+    assert.equal(r.status, 204, origin);
+    assert.equal(r.headers.get("access-control-allow-origin"), origin);
+  }
+});
+
+test("no hosting suffix is trusted: other apps on shared preview domains are refused", async () => {
+  const h = harness();
+  for (const origin of [
+    "https://attacker.lovable.app",
+    "https://anything.lovableproject.com",
+    "https://anything.lovableproject-dev.com",
+    "https://anything.gpt-eng.com",
+    "https://anything.gptengineer.run",
+    "https://spacecallapp.store.evil.example",
+    "http://spacecallapp.store",
+  ]) {
+    const r = await preflight(h, origin);
+    assert.equal(r.status, 403, origin);
+    assert.equal(r.headers.get("access-control-allow-origin"), null, origin);
+  }
+  assert.equal(h.calls.length, 0);
+});
+
+test("extra origins come only as exact https entries in CARE_PUBLIC_ALLOWED_ORIGINS", async () => {
+  const h = harness({
+    envOverrides: {
+      CARE_PUBLIC_ALLOWED_ORIGINS:
+        " https://preview-1234.lovable.app , https://staging.example.com/, *.lovable.app, http://plain.example, https://path.example/app",
+    },
+  });
+  for (const origin of ["https://preview-1234.lovable.app", "https://staging.example.com"]) {
+    const r = await preflight(h, origin);
+    assert.equal(r.status, 204, origin);
+    assert.equal(r.headers.get("access-control-allow-origin"), origin);
+  }
+  for (const origin of [
+    "https://other.lovable.app",
+    "https://x.lovable.app",
+    "http://plain.example",
+    "https://path.example",
+  ]) {
+    assert.equal((await preflight(h, origin)).status, 403, origin);
+  }
+});
+
 test("only JSON POST is accepted", async () => {
   const h = harness();
   const get = await h.handler(new Request("https://fixture.supabase.co/functions/v1/care-public"));

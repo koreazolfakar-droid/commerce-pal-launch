@@ -11,6 +11,12 @@ import { createClient } from "npm:@supabase/supabase-js@2.116.0";
 // - responses never echo database errors, internal ids, or whether a
 //   reference exists.
 
+// Browser origins allowed to call this endpoint: exact matches only. No
+// hosting suffix is trusted, because a suffix such as .lovable.app also
+// matches every other app hosted there. A preview or staging host is added
+// one at a time, as an exact https origin, through the comma-separated
+// CARE_PUBLIC_ALLOWED_ORIGINS secret. Entries that are not a bare https
+// origin (wildcards, paths, plain http) are ignored.
 const ALLOWED_ORIGINS = new Set([
   "https://spacecallapp.store",
   "https://www.spacecallapp.store",
@@ -19,13 +25,21 @@ const ALLOWED_ORIGINS = new Set([
   "http://localhost:5173",
 ]);
 
-const TRUSTED_PREVIEW_SUFFIXES = [
-  ".lovable.app",
-  ".lovableproject.com",
-  ".lovableproject-dev.com",
-  ".gpt-eng.com",
-  ".gptengineer.run",
-];
+function configuredOrigins(raw: string | undefined) {
+  const origins = new Set<string>();
+  for (const entry of (raw ?? "").split(",")) {
+    const value = entry.trim().replace(/\/$/, "");
+    try {
+      const url = new URL(value);
+      if (url.protocol === "https:" && url.origin === value) origins.add(value);
+    } catch {
+      // Not an origin: ignored.
+    }
+  }
+  return origins;
+}
+
+const EXTRA_ORIGINS = configuredOrigins(Deno.env.get("CARE_PUBLIC_ALLOWED_ORIGINS"));
 
 const MAX_BODY_BYTES = 24 * 1024;
 const RATE_WINDOW_SECONDS = 10 * 60;
@@ -94,17 +108,7 @@ const SUBMIT_ERRORS = new Set([
 ]);
 
 function isAllowedOrigin(origin: string) {
-  if (!origin) return true;
-  if (ALLOWED_ORIGINS.has(origin)) return true;
-  try {
-    const url = new URL(origin);
-    return (
-      url.protocol === "https:" &&
-      TRUSTED_PREVIEW_SUFFIXES.some((suffix) => url.hostname.endsWith(suffix))
-    );
-  } catch {
-    return false;
-  }
+  return !origin || ALLOWED_ORIGINS.has(origin) || EXTRA_ORIGINS.has(origin);
 }
 
 function serviceKey() {
