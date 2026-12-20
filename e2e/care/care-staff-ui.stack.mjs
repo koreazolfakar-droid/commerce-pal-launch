@@ -14,7 +14,14 @@ import {
   signedInUser,
   sql,
 } from "./stack.mjs";
-import { BASE_URL, snap, staffPage, startCareUi } from "./ui-harness.mjs";
+import {
+  BASE_URL,
+  routeCareStorage,
+  snap,
+  solidPng,
+  staffPage,
+  startCareUi,
+} from "./ui-harness.mjs";
 
 // A tag in every contact name keeps this file's repairs apart from others.
 const tag = `UI${randomBytes(3).toString("hex").toUpperCase()}`;
@@ -743,6 +750,181 @@ describe("diagnostics and quality checks", () => {
     assert.ok(overflow <= 0, `the repair page scrolls sideways by ${overflow}px`);
     await snap(arabic, "manager-mobile-ar-quality");
     await arabic.context().close();
+  });
+});
+
+describe("attachments", () => {
+  const assignTo = async (repair, actor) => {
+    const { repair: row } = await rpc(actors.admin.client, "care_get_repair", {
+      p_repair_id: repair.id,
+    });
+    await rpc(actors.admin.client, "care_assign_technician", {
+      p_repair_id: repair.id,
+      p_technician_user_id: actor.user.id,
+      p_expected_version: row.version,
+      p_reason: "Shift change",
+    });
+  };
+  const files = (repair) =>
+    sql`select id, storage_path, visibility, confirmed_at, archived_at, archive_reason, mime_type
+      from private.repair_attachments where repair_request_id = ${repair.id} order by created_at`;
+
+  test("a technician attaches and shares a photo; a manager archives it; finance sees none", async () => {
+    const repair = await receivedRepair("Files Owner", "Back glass shattered");
+    await assignTo(repair, actors.techOne);
+    const page = await openRepair(actors.techOne, repair);
+    const storage = await routeCareStorage(page);
+    const card = page.getByTestId("care-attachments");
+    await card.getByText("No files yet.").waitFor();
+    assert.equal(await card.getByRole("button", { name: "Archive" }).count(), 0);
+
+    await card.getByRole("button", { name: "Attach file" }).click();
+    await card.getByText("Choose a file to attach.").waitFor();
+
+    // A type the bucket refuses never reaches the server.
+    await card.getByLabel("File", { exact: true }).setInputFiles({
+      name: "notes.txt",
+      mimeType: "text/plain",
+      buffer: Buffer.from("not a photo"),
+    });
+    await card.getByLabel("What it shows").selectOption({ label: "Damage" });
+    await card.getByRole("button", { name: "Attach file" }).click();
+    await card
+      .getByText("Use a photo (JPEG, PNG, WebP, HEIC), a video (MP4, WebM, MOV) or a PDF.")
+      .waitFor();
+    assert.equal((await files(repair)).length, 0);
+
+    await card.getByLabel("File", { exact: true }).setInputFiles({
+      name: "cracked-back.png",
+      mimeType: "image/png",
+      buffer: solidPng(),
+    });
+    await card.getByLabel("Caption (optional)").fill("Back glass cracked in two places");
+    await card.getByRole("button", { name: "Attach file" }).click();
+    const row = card.getByTestId("care-attachment");
+    await row.getByText("Back glass cracked in two places").waitFor();
+    await row.getByText("Staff only").waitFor();
+    let [saved] = await files(repair);
+    assert.ok(saved.confirmed_at, "the upload was confirmed");
+    assert.equal(saved.mime_type, "image/png");
+    assert.equal(saved.storage_path, `repairs/${repair.id}/${saved.id}.png`);
+    const upload = storage.find((r) => r.method === "POST" && !r.path.startsWith("/object/sign"));
+    assert.equal(upload.path, `/object/repair-private/${saved.storage_path}`);
+    assert.equal(upload.upsert, "false");
+
+    await row.getByRole("button", { name: "View" }).click();
+    const preview = row.getByRole("img", { name: "Back glass cracked in two places" });
+    await preview.waitFor();
+    assert.equal(await preview.getAttribute("referrerpolicy"), "no-referrer");
+    await row.getByRole("button", { name: "Share with the customer" }).click();
+    await row.getByText("Shared with the customer").waitFor();
+    [saved] = await files(repair);
+    assert.equal(saved.visibility, "customer");
+    await snap(page, "tech-desktop-en-attachments");
+    await page.context().close();
+
+    const managerPage = await openRepair(actors.manager, repair);
+    await routeCareStorage(managerPage);
+    const managerCard = managerPage.getByTestId("care-attachments");
+    await managerCard.getByRole("button", { name: "Archive" }).click();
+    await managerCard.getByRole("button", { name: "Archive file" }).click();
+    await managerCard.getByText("Give a reason of up to 500 characters.").waitFor();
+    await managerCard.getByLabel("Why archive this file?").fill("Shows the customer's face");
+    await managerCard.getByRole("button", { name: "Archive file" }).click();
+    await managerCard.getByText("No files yet.").waitFor();
+    [saved] = await files(repair);
+    assert.ok(saved.archived_at);
+    assert.equal(saved.archive_reason, "Shows the customer's face");
+    await managerPage.context().close();
+
+    const finance = await staff("ui-finance-files", { role: "editor" });
+    await rpc(actors.admin.client, "care_save_staff", {
+      p_user_id: finance.user.id,
+      p_display_name: `Finance Files ${tag}`,
+      p_capabilities: ["care.finance"],
+      p_is_active: true,
+    });
+    const financePage = await openRepair(finance, repair);
+    assert.equal(await financePage.getByTestId("care-attachments").count(), 0);
+    await financePage.context().close();
+  });
+
+  test("another technician's file cannot be opened, and Arabic labels read right", async () => {
+    const repair = await receivedRepair("Files Scope", "Charging port loose");
+    await assignTo(repair, actors.techOne);
+    const prepared = await rpc(actors.techOne.client, "care_prepare_attachment", {
+      p_repair_id: repair.id,
+      p_payload: {
+        kind: "intake",
+        mime_type: "image/png",
+        size_bytes: 1024,
+        file_name: "intake.png",
+        caption: "صورة الاستلام",
+      },
+    });
+    // Uploaded by the technician through the emulator's rules: as them.
+    const page = await openRepair(actors.techOne, repair, { lang: "ar", mobile: true });
+    await routeCareStorage(page);
+    await page.evaluate(async (path) => {
+      const session = JSON.parse(sessionStorage.getItem("sb-localhost-auth-token"));
+      const form = new FormData();
+      form.append("", new Blob([new Uint8Array(1024)], { type: "image/png" }), "intake.png");
+      const response = await fetch(`/__test-supabase/storage/v1/object/repair-private/${path}`, {
+        method: "POST",
+        headers: { authorization: `Bearer ${session.access_token}`, "x-upsert": "false" },
+        body: form,
+      });
+      if (!response.ok) throw new Error(await response.text());
+    }, prepared.storage_path);
+    await rpc(actors.techOne.client, "care_confirm_attachment", { p_attachment_id: prepared.id });
+    await page.reload();
+    const card = page.getByTestId("care-attachments");
+    await card.getByRole("heading", { name: "المرفقات" }).waitFor();
+    const arabicRow = card.getByTestId("care-attachment");
+    await arabicRow.getByText("صورة الاستلام").waitFor();
+    await arabicRow.getByText("حالة الاستلام").waitFor();
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    assert.ok(overflow <= 1, `sideways scroll of ${overflow}px`);
+    await snap(page, "tech-phone-ar-attachments");
+    await page.context().close();
+
+    // Reassigned away: the storage policy refuses the link.
+    await assignTo(repair, actors.techTwo);
+    const otherPage = await openRepair(actors.techTwo, repair);
+    await routeCareStorage(otherPage);
+    const otherCard = otherPage.getByTestId("care-attachments");
+    await otherCard.getByRole("button", { name: "View" }).click();
+    await otherCard.getByRole("img").waitFor();
+    await otherPage.context().close();
+
+    const formerPage = await staffPage(ui.browser, actors.techOne.client);
+    await routeCareStorage(formerPage);
+    await formerPage.goto(`${BASE_URL}/dashboard/care/repairs/${repair.id}`);
+    await formerPage.locator("#dashboard-main").waitFor({ timeout: 90_000 });
+    assert.equal(
+      (await formerPage.locator("body").innerText()).includes("صورة الاستلام"),
+      false,
+      "the former technician no longer sees the file",
+    );
+    const denied = await formerPage.evaluate(async (path) => {
+      const session = JSON.parse(sessionStorage.getItem("sb-localhost-auth-token"));
+      const response = await fetch(
+        `/__test-supabase/storage/v1/object/sign/repair-private/${path}`,
+        {
+          method: "POST",
+          headers: {
+            authorization: `Bearer ${session.access_token}`,
+            "content-type": "application/json",
+          },
+          body: JSON.stringify({ expiresIn: 60 }),
+        },
+      );
+      return response.status;
+    }, prepared.storage_path);
+    assert.equal(denied, 400, "no link for a repair they no longer work on");
+    await formerPage.context().close();
   });
 });
 
