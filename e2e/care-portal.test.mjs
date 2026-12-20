@@ -4,6 +4,10 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import vm from "node:vm";
 
+import { CARE_STATUSES } from "../src/dashboard/care/domain.ts";
+import { CARE_COPY, careCopy } from "../src/lib/care/copy.ts";
+import { CUSTOMER_STATUS_KEYS, customerStatusView } from "../src/lib/care/customerStatus.ts";
+
 import { CARE_FEATURES_OFF, careEntryRules, parseCareFeatures } from "../src/lib/care/features.ts";
 import {
   CARE_TRACK_FRAGMENT_SCRIPT,
@@ -225,4 +229,62 @@ test("WhatsApp recipients are international numbers or nothing", () => {
   }
   assert.equal(careWhatsAppChatUrl("96170123456"), "https://wa.me/96170123456");
   assert.throws(() => careWhatsAppChatUrl("96170123456?text=x"));
+});
+
+test("every status has customer wording and the spec's stage", () => {
+  const stages = {
+    requested: 0,
+    received: 1,
+    inspection: 2,
+    awaiting_approval: 2,
+    waiting_parts: 3,
+    in_repair: 3,
+    quality_control: 3,
+    ready_for_pickup: 4,
+    delivered: 5,
+    on_hold: null,
+    rejected: null,
+    unrepairable: null,
+    cancelled: null,
+  };
+  assert.deepEqual([...CARE_STATUSES].sort(), Object.keys(stages).sort());
+  for (const status of CARE_STATUSES) {
+    const view = customerStatusView(status, []);
+    assert.equal(view.key, status);
+    assert.equal(view.stage, stages[status], status);
+  }
+  assert.deepEqual(customerStatusView("weird", []), { key: "unknown", stage: null, reason: null });
+  assert.deepEqual(customerStatusView("__proto__", []).key, "unknown");
+});
+
+test("an unrepaired device is never shown as fixed", () => {
+  assert.deepEqual(
+    customerStatusView("ready_for_pickup", [
+      { status: "received" },
+      { status: "unrepairable" },
+      { status: "ready_for_pickup" },
+    ]),
+    { key: "unrepaired_ready", stage: null, reason: "unrepairable" },
+  );
+  assert.deepEqual(
+    customerStatusView("delivered", [{ status: "cancelled" }, { status: "ready_for_pickup" }]),
+    { key: "unrepaired_collected", stage: null, reason: "cancelled" },
+  );
+  assert.equal(customerStatusView("ready_for_pickup", [{ status: "in_repair" }]).stage, 4);
+});
+
+test("store copy is complete in both languages", () => {
+  const enKeys = Object.keys(CARE_COPY.en).sort();
+  assert.deepEqual(Object.keys(CARE_COPY.ar).sort(), enKeys);
+  for (const lang of ["en", "ar"]) {
+    for (const [key, value] of Object.entries(careCopy(lang))) {
+      const text = typeof value === "function" ? value(3, 4) : value;
+      assert.equal(typeof text, "string", key);
+      assert.ok(text.trim().length > 0, `${lang} ${key}`);
+      if (lang === "ar") assert.match(text, /[\u0600-\u06FF]/, `ar ${key}`);
+    }
+  }
+  for (const key of CUSTOMER_STATUS_KEYS) assert.ok(`status.${key}` in CARE_COPY.en, key);
+  for (const key of ["track.notFound", "request.conflict", "link.notFound", "unavailable.title"])
+    assert.ok(key in CARE_COPY.en, key);
 });
