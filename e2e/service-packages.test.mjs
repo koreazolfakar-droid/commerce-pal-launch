@@ -131,6 +131,74 @@ test("the first package image is the service image, and any package image is eno
   assert.equal(packages.servicePackagesHaveImage([draft({ imageUrl: "https://cdn.test/a.webp" })]), true);
 });
 
+const STORE = "https://shop.supabase.co/storage/v1/object/public/cms-media";
+const galleryImage = (overrides = {}) => ({
+  id: "img-1",
+  url: `${STORE}/products/product-id/photo.webp`,
+  isPrimary: true,
+  sortOrder: 0,
+  ...overrides,
+});
+
+test("a service with no gallery image gets its first package picture as one", () => {
+  const cover = `${STORE}/variants/product-id/v1.webp?v=1`;
+  assert.deepEqual(packages.planServiceGalleryImage([], cover, "product-id"), { action: "insert", url: cover });
+  // Nothing to add without a package picture.
+  assert.deepEqual(packages.planServiceGalleryImage([], "  ", "product-id"), { action: "none" });
+  // A blank gallery row does not count as an image (the store refuses to publish).
+  assert.deepEqual(
+    packages.planServiceGalleryImage([galleryImage({ url: " " })], cover, "product-id"),
+    { action: "update", imageId: "img-1", url: cover },
+  );
+});
+
+test("a service gallery image already showing the package picture is kept", () => {
+  const cover = `${STORE}/variants/product-id/v1.webp?v=1`;
+  assert.deepEqual(
+    packages.planServiceGalleryImage([galleryImage({ url: cover })], ` ${cover} `, "product-id"),
+    { action: "none" },
+  );
+  // Any row with that picture is enough, primary or not.
+  assert.deepEqual(
+    packages.planServiceGalleryImage(
+      [galleryImage({ id: "a" }), galleryImage({ id: "b", url: cover, isPrimary: false, sortOrder: 1 })],
+      cover,
+      "product-id",
+    ),
+    { action: "none" },
+  );
+});
+
+test("a service image that came from an older package picture follows the new one", () => {
+  const old = `${STORE}/variants/product-id/v1.webp?v=1`;
+  const cover = `${STORE}/variants/product-id/v2.webp?v=2`;
+  assert.deepEqual(
+    packages.planServiceGalleryImage(
+      [galleryImage({ id: "late", url: "x", isPrimary: false, sortOrder: 3 }), galleryImage({ id: "first", url: old })],
+      cover,
+      "product-id",
+    ),
+    { action: "update", imageId: "first", url: cover },
+  );
+});
+
+test("a photo the merchant uploaded, or another product's picture, is never replaced", () => {
+  const cover = `${STORE}/variants/product-id/v2.webp?v=2`;
+  assert.deepEqual(packages.planServiceGalleryImage([galleryImage()], cover, "product-id"), { action: "none" });
+  assert.deepEqual(
+    packages.planServiceGalleryImage(
+      [galleryImage({ url: `${STORE}/variants/other-product/v1.webp?v=1` })],
+      cover,
+      "product-id",
+    ),
+    { action: "none" },
+  );
+  assert.deepEqual(
+    packages.planServiceGalleryImage([galleryImage({ url: "https://elsewhere.test/variants/product-id/v1.webp" })], cover, "product-id"),
+    { action: "none" },
+  );
+});
+
 test("the first save turns the default variant into the first package", () => {
   const plan = packages.planServicePackageSync(
     [variant({ id: "default", sku: "ALFA-1", stock: 4, options: { color: "Red" } })],
@@ -332,7 +400,7 @@ function evaluate(source, dependencies, result) {
 async function serviceSave({
   id = null, drafts, existingVariants, status = "Active", automatic = false,
   existingStatus = "Active", withImage = true, uploadFails = false, formImage = "https://cdn.test/p.webp",
-  title = "Touch",
+  title = "Touch", needSync = true, db = null, uploadBase = "https://cdn.test",
 }) {
   const page = await read("../src/dashboard/pages/ProductFormPage.tsx");
   const calls = { sequence: [], payloads: [], writes: [], errors: [], state: {} };
@@ -364,7 +432,7 @@ async function serviceSave({
     uploadDashboardVariantImage: async (_productId, variantId) => {
       calls.sequence.push(`image:${variantId}`);
       if (uploadFails) throw new Error("upload failed");
-      return { url: `https://cdn.test/${variantId}.webp` };
+      return { url: `${uploadBase}/${variantId}.webp` };
     },
   };
   const syncServicePackages = evaluate(extract(page, "syncServicePackages"), syncDependencies, "syncServicePackages");
@@ -432,6 +500,16 @@ async function serviceSave({
     saveDashboardProduct: async (input) => {
       calls.sequence.push(`save:${input.status}`);
       calls.payloads.push(input);
+      if (db) {
+        // The live database: the editor adds a gallery image only for a new
+        // product, and publishing needs a gallery image (deferred trigger).
+        if (!input.id && input.imageUrl.trim()) {
+          db.gallery.push({ id: `g-${db.gallery.length}`, url: input.imageUrl.trim(), isPrimary: true, sortOrder: 0 });
+        }
+        if (input.status === "Active" && !db.gallery.some((image) => image.url.trim())) {
+          throw new Error("publication requires a title, an image and positive prices for active variants");
+        }
+      }
       return { id: "product-id", handle: "touch", stock: 0, variantManagedSeparately: true };
     },
     loadDashboardProductVariants: async () => ({ variants: existingVariants }),
@@ -460,7 +538,18 @@ async function serviceSave({
     document: { getElementById: () => ({ scrollIntoView: () => {} }) },
     URL: { revokeObjectURL: (url) => calls.sequence.push(`revoke:${url}`) },
     servicePackagesMode: true,
-    packagesNeedSync: true,
+    packagesNeedSync: needSync,
+    ensureDashboardServiceProductImage: async (productId, url) => {
+      calls.sequence.push(`gallery:${url}`);
+      if (!db) return;
+      const plan = packages.planServiceGalleryImage(db.gallery, url, productId);
+      calls.writes.push(["gallery", plan]);
+      if (plan.action === "insert") {
+        db.gallery.push({ id: `g-${db.gallery.length}`, url: plan.url, isPrimary: db.gallery.length === 0, sortOrder: 0 });
+      } else if (plan.action === "update") {
+        db.gallery = db.gallery.map((image) => image.id === plan.imageId ? { ...image, url: plan.url } : image);
+      }
+    },
     serviceDefaultTitle: "Alfa recharge",
     serviceDefaultTitleAr: "تعبئة ألفا",
     servicePackages: drafts,
@@ -499,6 +588,8 @@ test("a new service saves as a draft, writes its packages, then publishes", asyn
     "image:default",
     "refresh",
     "revoke:blob:card",
+    // The store needs a gallery image to publish: the first package picture.
+    "gallery:https://cdn.test/default.webp",
     "save:Active",
     "navigate:/dashboard/products/product-id",
   ]);
@@ -590,6 +681,104 @@ test("a saved draft service is published only after its package images are saved
     "save:Active",
   ]);
   assert.equal(calls.payloads[1].imageUrl, "https://cdn.test/default.webp");
+});
+
+test("a new service publishes under the store's real image rule", async () => {
+  const db = { gallery: [] };
+  const calls = await serviceSave({
+    drafts: [draft({ key: "touch-1" }), draft({ key: "touch-2", label: "10 Days + $3.79 Credits", price: "5" })],
+    existingVariants: [variant({ id: "default", price: 3.34 })],
+    formImage: "",
+    uploadBase: `${STORE}/variants/product-id`,
+    db,
+  });
+  assert.deepEqual(calls.errors, []);
+  const cover = `${STORE}/variants/product-id/default.webp`;
+  assert.deepEqual(calls.sequence, [
+    "save:Draft",
+    "batch:product-id",
+    "image:default",
+    "refresh",
+    "revoke:blob:card",
+    `gallery:${cover}`,
+    "save:Active",
+    "navigate:/dashboard/products/product-id",
+  ]);
+  assert.deepEqual(db.gallery.map(({ url, isPrimary }) => [url, isPrimary]), [[cover, true]]);
+});
+
+test("a draft service saved before the fix publishes from its saved package picture", async () => {
+  const cover = `${STORE}/variants/product-id/default.webp?v=1`;
+  const db = { gallery: [] };
+  const calls = await serviceSave({
+    id: "product-id",
+    existingStatus: "Draft",
+    drafts: [draft({ key: "touch-1", variantId: "default", imageUrl: cover })],
+    existingVariants: [variant({ id: "default", price: 3.34, imageUrl: cover })],
+    withImage: false,
+    needSync: false,
+    formImage: "",
+    db,
+  });
+  assert.deepEqual(calls.errors, []);
+  assert.deepEqual(calls.sequence.filter((step) => !step.startsWith("navigate:")), [
+    "save:Draft",
+    `gallery:${cover}`,
+    "save:Active",
+  ]);
+  assert.equal(db.gallery.length, 1);
+  assert.equal(db.gallery[0].url, cover);
+});
+
+test("a published service that already shows its package picture writes no image", async () => {
+  // Alfa Recharge Cards: its gallery image is its first package picture.
+  const cover = `${STORE}/variants/product-id/default.webp?v=1`;
+  const db = { gallery: [galleryImage({ id: "alfa", url: cover })] };
+  const calls = await serviceSave({
+    id: "product-id",
+    existingStatus: "Active",
+    drafts: [draft({ key: "touch-1", variantId: "default", imageUrl: cover })],
+    existingVariants: [variant({ id: "default", price: 3.34, imageUrl: cover })],
+    withImage: false,
+    needSync: false,
+    formImage: "",
+    db,
+  });
+  assert.deepEqual(calls.errors, []);
+  assert.deepEqual(calls.writes.filter(([kind]) => kind === "gallery"), [["gallery", { action: "none" }]]);
+  assert.deepEqual(db.gallery, [galleryImage({ id: "alfa", url: cover })]);
+});
+
+test("a published service's image follows a new first package picture", async () => {
+  const old = `${STORE}/variants/product-id/default.webp?v=1`;
+  const db = { gallery: [galleryImage({ id: "alfa", url: old })] };
+  const calls = await serviceSave({
+    id: "product-id",
+    existingStatus: "Active",
+    drafts: [draft({ key: "touch-1", variantId: "default", imageUrl: old })],
+    existingVariants: [variant({ id: "default", price: 3.34, imageUrl: old })],
+    formImage: "",
+    uploadBase: `${STORE}/variants/product-id`,
+    db,
+  });
+  assert.deepEqual(calls.errors, []);
+  assert.deepEqual(db.gallery.map(({ id, url }) => [id, url]), [["alfa", `${STORE}/variants/product-id/default.webp`]]);
+});
+
+test("autosave and broken packages never touch the service image", async () => {
+  const db = { gallery: [] };
+  const autosave = await serviceSave({
+    id: "product-id",
+    existingStatus: "Draft",
+    status: "Draft",
+    drafts: [draft({ key: "ok", variantId: "default", imageUrl: `${STORE}/variants/product-id/default.webp` })],
+    existingVariants: [variant({ id: "default" })],
+    automatic: true,
+    needSync: false,
+    db,
+  });
+  assert.equal(autosave.sequence.some((step) => step.startsWith("gallery:")), false);
+  assert.deepEqual(db.gallery, []);
 });
 
 test("broken packages stop the save before anything is written", async () => {
@@ -688,4 +877,21 @@ test("a service that replaces many old variants saves in batches the database ac
   // Every package is in the first batch; later batches only switch old rows off.
   assert.equal(batches[0].filter((row) => row.key).length, 60);
   assert.ok(batches[1].every((row) => row.input.isActive === false));
+});
+
+test("the service image is written only as a gallery row, never by moving or deleting files", async () => {
+  const catalog = await read("../src/dashboard/data/catalog.ts");
+  const start = catalog.indexOf("export async function ensureDashboardServiceProductImage(");
+  assert.ok(start > 0, "catalog exports ensureDashboardServiceProductImage");
+  const body = catalog.slice(start, catalog.indexOf("\nexport async function", start + 10));
+  assert.match(body, /await requireDashboardRole\(\)/);
+  assert.match(body, /planServiceGalleryImage\(images, coverUrl, productId\)/);
+  assert.match(body, /\.from\("store_product_images"\)\s*\.insert\(/);
+  // An update is scoped to this product's own row.
+  assert.match(body, /\.eq\("id", plan\.imageId\)\s*\.eq\("product_id", productId\)/);
+  assert.doesNotMatch(body, /\.storage|\.remove\(|\.delete\(/);
+  const form = await read("../src/dashboard/pages/ProductFormPage.tsx");
+  const ensure = form.indexOf("await ensureDashboardServiceProductImage(savedProduct.id, packageCoverImage, saveTitle)");
+  const publish = form.indexOf('status: "Active",\n          imageUrl: servicePackagesMode');
+  assert.ok(ensure > 0 && publish > ensure, "the gallery image is saved before the publishing save");
 });

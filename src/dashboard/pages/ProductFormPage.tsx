@@ -29,6 +29,7 @@ import ProductSpecificationEditor, {
   extractSpecificationAiPatch,
 } from "@/dashboard/components/products/ProductSpecificationEditor";
 import {
+  ensureDashboardServiceProductImage,
   getDashboardProduct,
   getDashboardRole,
   listDashboardBrands,
@@ -1638,6 +1639,13 @@ export default function ProductFormPage({ id }: { id?: string }) {
         setPackagesDirty(false);
         setPackageValidation(null);
         setVariantCount(synced.variantCount);
+      }
+      // The store publishes only a product with a gallery image, and the editor
+      // adds one only when a product is created, before package pictures are
+      // uploaded. So a service gets its first package picture as its gallery
+      // image here, before it is published (drafts saved earlier included).
+      if (servicePackagesMode && !automatic && packageCoverImage) {
+        await ensureDashboardServiceProductImage(savedProduct.id, packageCoverImage, saveTitle);
       }
       // Publish only after images, variant options and packages are fully saved.
       if (createAsDraft && status === "Active" && servicePackagesMode && !packageCoverImage && !form.imageUrl) {
