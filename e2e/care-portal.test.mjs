@@ -410,6 +410,7 @@ const {
   buildCareRequestPayload,
   careDraftStorageKey,
   emptyCareRequestDraft,
+  keepOnlyCareDraftFor,
   newCareIdempotencyKey,
   parseStoredCareDraft,
   stepForCareError,
@@ -711,4 +712,24 @@ test("no Care source puts the code in a query string, and Care routes are noinde
   }
   const sitemap = readFileSync(new URL("src/routes/sitemap[.]xml.ts", root), "utf8");
   assert.doesNotMatch(sitemap, /repairs/);
+});
+
+test("only the current identity's repair draft survives a session change", () => {
+  const storage = memoryStorage();
+  const withKeys = Object.defineProperties(storage, {
+    length: { get: () => storage.map.size },
+    key: { value: (index) => [...storage.map.keys()][index] ?? null },
+  });
+  withKeys.setItem("space-call:care-request:user-a", "{}");
+  withKeys.setItem("space-call:care-request:guest", "{}");
+  withKeys.setItem("space-call:care-track", "{}");
+  withKeys.setItem("other", "1");
+  keepOnlyCareDraftFor(withKeys, "guest");
+  assert.deepEqual([...storage.map.keys()].sort(), [
+    "other",
+    "space-call:care-request:guest",
+    "space-call:care-track",
+  ]);
+  keepOnlyCareDraftFor(withKeys, "user-b");
+  assert.deepEqual([...storage.map.keys()].sort(), ["other", "space-call:care-track"]);
 });

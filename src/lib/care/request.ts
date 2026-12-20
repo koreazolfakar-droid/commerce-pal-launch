@@ -338,3 +338,28 @@ export function parseStoredCareDraft(raw: string | null, identity: string): Stor
     return null;
   }
 }
+
+type DraftStorage = {
+  readonly length: number;
+  key(index: number): string | null;
+  removeItem(key: string): void;
+};
+
+/**
+ * Keeps only the draft of the identity now using the tab (the account id, or
+ * "guest" when signed out). Called whenever the session changes, so signing
+ * out or switching accounts removes the other identity's contact details.
+ */
+export function keepOnlyCareDraftFor(storage: DraftStorage, identity: string): void {
+  try {
+    const keep = careDraftStorageKey(identity);
+    const remove: string[] = [];
+    for (let index = 0; index < storage.length; index += 1) {
+      const key = storage.key(index);
+      if (key && key.startsWith("space-call:care-request:") && key !== keep) remove.push(key);
+    }
+    for (const key of remove) storage.removeItem(key);
+  } catch {
+    // Storage unavailable: nothing was kept either.
+  }
+}

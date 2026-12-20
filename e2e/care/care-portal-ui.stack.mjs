@@ -348,3 +348,330 @@ test("signed-in customers can add a tracked repair to their account", async () =
   assert.equal(row.customer_user_id, customer.user.id);
   await page.context().close();
 });
+
+// ---------------------------------------------------------------------------
+// Request wizard (Task 10)
+// ---------------------------------------------------------------------------
+
+const wizard = {};
+
+async function seedWizardCatalog() {
+  if (wizard.typeId) return;
+  const insert = async (table, row) =>
+    (await sql`insert into ${sql(table)} ${sql(row)} returning id`)[0].id;
+  wizard.root = await insert("repair_device_categories", {
+    slug: `${prefix}-home-appliances`,
+    name_en: `Home appliances ${prefix}`,
+    name_ar: `أجهزة منزلية ${prefix}`,
+  });
+  wizard.child = await insert("repair_device_categories", {
+    slug: `${prefix}-coffee`,
+    name_en: "Coffee machines",
+    name_ar: "ماكينات القهوة",
+    parent_id: wizard.root,
+  });
+  wizard.typeId = await insert("repair_device_types", {
+    category_id: wizard.child,
+    slug: `${prefix}-espresso`,
+    name_en: "Espresso machine",
+    name_ar: "ماكينة إسبريسو",
+    imei_policy: "hidden",
+    serial_policy: "optional",
+  });
+  const field = (row) =>
+    insert("repair_field_definitions", { label_ar: row.label_en, sort_order: 0, ...row });
+  await field({
+    category_id: wizard.root,
+    key: "power",
+    label_en: "Power supply",
+    data_type: "select",
+    options: sql.json(["220V", "110V"]),
+    is_required: true,
+    sort_order: 1,
+  });
+  await field({
+    category_id: wizard.child,
+    key: "pressure",
+    label_en: "Pump pressure (bar)",
+    data_type: "number",
+    min_value: 1,
+    max_value: 20,
+    sort_order: 2,
+  });
+  await field({
+    device_type_id: wizard.typeId,
+    key: "grinder",
+    label_en: "Built-in grinder",
+    data_type: "boolean",
+    sort_order: 3,
+  });
+  await field({
+    device_type_id: wizard.typeId,
+    key: "extras",
+    label_en: "Extras",
+    data_type: "multiselect",
+    options: sql.json(["Milk frother", "Water filter"]),
+    sort_order: 4,
+  });
+}
+
+const draftOf = (page) =>
+  page.evaluate(() => {
+    const key = Object.keys(sessionStorage).find((k) => k.startsWith("space-call:care-request:"));
+    return key ? { key, value: JSON.parse(sessionStorage.getItem(key)) } : null;
+  });
+
+async function fillDevice(page) {
+  await page
+    .getByLabel("Category", { exact: true })
+    .selectOption({ label: `Home appliances ${prefix}` });
+  await page.getByLabel("Sub-category").selectOption({ label: "Coffee machines" });
+  await page.getByLabel("Device type").selectOption({ label: "Espresso machine" });
+  await page.getByLabel("Power supply").selectOption("220V");
+  await page.getByLabel("Pump pressure (bar)").fill("15");
+  await page.getByLabel("Built-in grinder").selectOption("true");
+  await page.getByRole("checkbox", { name: "Water filter" }).check();
+  await page.getByRole("button", { name: "Next" }).click();
+}
+
+async function fillProblemAndContact(page, { name = "Karim Saad" } = {}) {
+  await page.getByLabel("What's wrong?").fill("Leaks water from the group head");
+  await page.getByRole("button", { name: "Next" }).click();
+  await page.getByLabel("Your name").fill(name);
+  await page.getByLabel("Phone number").fill("+961 70 111 222");
+  await page.getByRole("button", { name: "Next" }).click();
+  await page.getByLabel("I agree to the repair terms").check();
+}
+
+const submitCalls = (requests) => requests.filter((r) => /"action":"submit"/.test(r.body));
+
+async function startWizard({ signedIn = true, routes = handlers, mobile = false, client } = {}) {
+  await seedWizardCatalog();
+  const page = await customerPage(ui.browser, signedIn ? (client ?? customer.client) : null, {
+    mobile,
+  });
+  await page.addInitScript(() => {
+    window.turnstile = {
+      render: (_el, options) => {
+        setTimeout(() => options.callback("stub-token"), 50);
+        return "stub-widget";
+      },
+      reset() {},
+      remove() {},
+    };
+    window.__copied = [];
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText: async (text) => window.__copied.push(text) },
+      configurable: true,
+    });
+  });
+  const requests = await routeCareFunctions(page, routes);
+  await page.goto(`${BASE_URL}/repairs/new`, { waitUntil: "networkidle" });
+  return { page, requests };
+}
+
+test("a signed-in customer requests a repair for a non-phone device with nested custom fields", async () => {
+  await flags(true, true, true);
+  const karim = await signedInUser("wizard-karim");
+  const { page, requests } = await startWizard({ client: karim.client });
+  await fillDevice(page);
+  await fillProblemAndContact(page);
+  await snap(page, "wizard-review-en-1440");
+  await page.getByRole("button", { name: "Send request" }).click();
+  await page.getByTestId("care-request-done").waitFor();
+  const done = await page.getByTestId("care-request-done").innerText();
+  const reference = done.match(/[A-Z]{2,4}-[0-9A-Z]{4}-[0-9A-Z]{4}/)?.[0];
+  assert.ok(reference, done);
+  assert.equal(await page.getByTestId("care-request-code").count(), 0, "no code for an account");
+  await snap(page, "wizard-done-signed-in-en-1440");
+  const [row] = await sql`
+    select r.status, r.customer_user_id, d.attributes, d.category_id, d.device_type_id
+    from public.repair_requests r join public.repair_devices d on d.id = r.device_id
+    where r.reference = ${reference}`;
+  assert.equal(row.status, "requested");
+  assert.equal(row.customer_user_id, karim.user.id);
+  assert.equal(row.device_type_id, wizard.typeId);
+  assert.deepEqual(row.attributes, {
+    power: "220V",
+    pressure: 15,
+    grinder: true,
+    extras: ["Water filter"],
+  });
+  assert.equal(submitCalls(requests).length, 1);
+  assert.equal(await draftOf(page), null, "the draft is removed after sending");
+  await page.context().close();
+});
+
+test("a guest request with Turnstile shows the code once and its link tracks it", async () => {
+  await flags(true, true, false);
+  const { page, requests } = await startWizard({ signedIn: false, mobile: true });
+  await fillDevice(page);
+  await fillProblemAndContact(page);
+  await page.getByRole("button", { name: "Send request" }).click();
+  await page.getByTestId("care-request-code").waitFor();
+  await snap(page, "wizard-done-guest-en-390");
+  const submit = submitCalls(requests)[0];
+  assert.match(submit.body, /"turnstile_token":"stub-token"/);
+  await page.getByRole("button", { name: "Copy tracking link" }).click();
+  const [link] = await page.evaluate(() => window.__copied);
+  const url = new URL(link);
+  assert.equal(url.pathname, "/repairs/track");
+  assert.match(url.hash, /^#ref=.+&code=.+$/);
+  const local = `${BASE_URL}${url.pathname}${url.hash}`;
+  const fresh = await customerPage(ui.browser, null);
+  await routeCareFunctions(fresh, handlers);
+  await fresh.goto(local);
+  await fresh.getByTestId("care-track-result").waitFor();
+  await fresh.context().close();
+  await page.context().close();
+});
+
+test("a server field error returns to its step and field", async () => {
+  await flags(true, true, true);
+  const failing = {
+    ...handlers,
+    customer: async (request) => {
+      const body = await request.clone().json();
+      if (body.action !== "submit") return handlers.customer(request);
+      return new Response(JSON.stringify({ error: "care_attribute_required", field: "grinder" }), {
+        status: 422,
+        headers: { "content-type": "application/json", "access-control-allow-origin": "*" },
+      });
+    },
+  };
+  const { page } = await startWizard({ routes: failing });
+  await fillDevice(page);
+  await fillProblemAndContact(page);
+  await page.getByRole("button", { name: "Send request" }).click();
+  const grinder = page.getByLabel("Built-in grinder");
+  await grinder.waitFor();
+  assert.equal(await grinder.getAttribute("aria-invalid"), "true");
+  assert.equal(await grinder.evaluate((el) => el === document.activeElement), true);
+  await page.context().close();
+});
+
+test("an expired session keeps the draft", async () => {
+  await flags(true, true, true);
+  let first = true;
+  const expiring = {
+    ...handlers,
+    customer: async (request) => {
+      const body = await request.clone().json();
+      if (body.action === "submit" && first) {
+        first = false;
+        return new Response(JSON.stringify({ error: "invalid_session" }), {
+          status: 401,
+          headers: { "content-type": "application/json", "access-control-allow-origin": "*" },
+        });
+      }
+      return handlers.customer(request);
+    },
+  };
+  const { page } = await startWizard({ routes: expiring });
+  await fillDevice(page);
+  await fillProblemAndContact(page, { name: "Maya Saliba" });
+  await page.getByRole("button", { name: "Send request" }).click();
+  await page.getByText(CARE_COPY.en["error.sessionExpired"]).waitFor();
+  await page.getByRole("button", { name: CARE_COPY.en["request.signIn"] }).waitFor();
+  // Signing in again brings the customer back to the same tab and identity.
+  await page.reload({ waitUntil: "networkidle" });
+  const draft = await draftOf(page);
+  assert.equal(draft.value.draft.contact.name, "Maya Saliba");
+  assert.equal(draft.value.draft.device.attributes.power, "220V");
+  await page.getByText("Maya Saliba").first().waitFor();
+  await page.context().close();
+});
+
+test("a 409 offers a new request", async () => {
+  await flags(true, true, true);
+  const conflicting = {
+    ...handlers,
+    customer: async (request) => {
+      const body = await request.clone().json();
+      if (body.action !== "submit") return handlers.customer(request);
+      return new Response(JSON.stringify({ error: "idempotency_conflict" }), {
+        status: 409,
+        headers: { "content-type": "application/json", "access-control-allow-origin": "*" },
+      });
+    },
+  };
+  const { page, requests } = await startWizard({ routes: conflicting });
+  await fillDevice(page);
+  await fillProblemAndContact(page);
+  await page.getByRole("button", { name: "Send request" }).click();
+  await page.getByText(CARE_COPY.en["request.conflict"]).waitFor();
+  const before = (await draftOf(page)).value.idempotencyKey;
+  await page.getByRole("button", { name: CARE_COPY.en["request.startOver"] }).click();
+  const after = await draftOf(page);
+  assert.notEqual(after.value.idempotencyKey, before, "a new key");
+  assert.equal(after.value.draft.problem.description, "Leaks water from the group head");
+  assert.equal(submitCalls(requests).length, 1);
+  await page.context().close();
+});
+
+test("signing out clears the draft", async () => {
+  await flags(true, true, true);
+  const leila = await signedInUser("wizard-leila");
+  const { page } = await startWizard({ client: leila.client });
+  await fillDevice(page);
+  assert.ok(await draftOf(page));
+  await page.goto(`${BASE_URL}/account`, { waitUntil: "networkidle" });
+  await page.getByRole("button", { name: "Sign out" }).last().click();
+  await page.waitForTimeout(800);
+  const left = await page.evaluate(
+    (id) => sessionStorage.getItem(`space-call:care-request:${id}`),
+    leila.user.id,
+  );
+  assert.equal(left, null);
+  await page.context().close();
+});
+
+test("a double tap sends one request", async () => {
+  await flags(true, true, true);
+  const omar = await signedInUser("wizard-omar");
+  const { page, requests } = await startWizard({ client: omar.client });
+  await fillDevice(page);
+  await fillProblemAndContact(page);
+  await page.getByRole("button", { name: "Send request" }).dblclick();
+  await page.getByTestId("care-request-done").waitFor();
+  await page.waitForTimeout(500);
+  assert.equal(submitCalls(requests).length, 1);
+  await page.context().close();
+});
+
+test("refresh after success neither resends nor shows the code", async () => {
+  await flags(true, true, false);
+  const { page, requests } = await startWizard({ signedIn: false });
+  await fillDevice(page);
+  await fillProblemAndContact(page);
+  await page.getByRole("button", { name: "Send request" }).click();
+  const code = (await page.getByTestId("care-request-code").innerText()).trim();
+  await page.reload({ waitUntil: "networkidle" });
+  await page.waitForTimeout(500);
+  assert.equal((await page.locator("body").innerText()).includes(code), false);
+  assert.equal(submitCalls(requests).length, 1);
+  await page.context().close();
+});
+
+test("a deactivated category sends the customer back to step 1 with answers kept", async () => {
+  await flags(true, true, true);
+  const sami = await signedInUser("wizard-sami");
+  const extra = (
+    await sql`insert into public.repair_device_categories (slug, name_en, name_ar)
+      values (${`${prefix}-fans`}, ${`Fans ${prefix}`}, 'مراوح') returning id`
+  )[0].id;
+  const { page } = await startWizard({ client: sami.client });
+  await page.getByLabel("Category", { exact: true }).selectOption({ label: `Fans ${prefix}` });
+  await page.getByLabel("Device name").fill("Ceiling fan");
+  await page.getByRole("button", { name: "Next" }).click();
+  await fillProblemAndContact(page);
+  await sql`update public.repair_device_categories set is_active = false where id = ${extra}`;
+  await page.getByRole("button", { name: "Send request" }).click();
+  await page.getByLabel("Category", { exact: true }).waitFor();
+  await page.getByRole("alert").first().waitFor();
+  const draft = await draftOf(page);
+  assert.equal(draft.value.step, 1);
+  assert.equal(draft.value.draft.problem.description, "Leaks water from the group head");
+  assert.equal(draft.value.draft.contact.name, "Karim Saad");
+  await page.context().close();
+});

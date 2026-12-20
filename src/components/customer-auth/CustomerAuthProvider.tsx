@@ -11,6 +11,7 @@ import type { Session, User } from "@supabase/supabase-js";
 
 import { supabase } from "@/integrations/supabase/client";
 import { setSupportDraftAccount } from "@/lib/supportDrafts";
+import { keepOnlyCareDraftFor } from "@/lib/care/request";
 import { supportOutbox } from "@/lib/supportOutbox";
 import { useSupportOutboxWorker } from "@/components/support/useSupportOutboxWorker";
 
@@ -31,6 +32,12 @@ type CustomerAuthContextValue = {
 
 const CustomerAuthContext = createContext<CustomerAuthContextValue | null>(null);
 const RETURN_PATH_KEY = "space-call:customer-auth-return-path";
+
+/** Care repair drafts follow the signed-in account like support drafts do. */
+function setCareDraftAccount(account: string | null) {
+  if (typeof window !== "undefined")
+    keepOnlyCareDraftFor(window.sessionStorage, account ?? "guest");
+}
 
 function restorePostAuthPath() {
   if (typeof window === "undefined") return;
@@ -114,6 +121,7 @@ export function CustomerAuthProvider({ children }: { children: ReactNode }) {
 
       if (!mounted) return;
       setSupportDraftAccount(nextSession?.user.id ?? null);
+      setCareDraftAccount(nextSession?.user.id ?? null);
       setSession(nextSession);
       setLoading(false);
       if (nextSession) restorePostAuthPath();
@@ -123,6 +131,7 @@ export function CustomerAuthProvider({ children }: { children: ReactNode }) {
       } = supabase.auth.onAuthStateChange((_event, sessionAfterChange) => {
         if (!mounted) return;
         setSupportDraftAccount(sessionAfterChange?.user.id ?? null);
+        setCareDraftAccount(sessionAfterChange?.user.id ?? null);
         setSession(sessionAfterChange);
         setLoading(false);
         if (sessionAfterChange) restorePostAuthPath();
@@ -146,6 +155,7 @@ export function CustomerAuthProvider({ children }: { children: ReactNode }) {
     const { error } = await supabase.auth.signOut();
     if (error) throw error;
     setSupportDraftAccount(null);
+    setCareDraftAccount(null);
   }, []);
 
   const value = useMemo<CustomerAuthContextValue>(

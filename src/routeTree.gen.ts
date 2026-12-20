@@ -41,6 +41,7 @@ import { Route as DashboardSplatRouteImport } from './routes/dashboard.$'
 import { Route as MyOrdersOrderIdRouteImport } from './routes/my-orders_.$orderId'
 import { Route as ProductHandleRouteImport } from './routes/product.$handle'
 import { Route as RepairsIndexRouteImport } from './routes/repairs.index'
+import { Route as RepairsNewRouteImport } from './routes/repairs.new'
 import { Route as RepairsTrackRouteImport } from './routes/repairs.track'
 
 const IndexRoute = IndexRouteImport.update({
@@ -203,6 +204,11 @@ const RepairsIndexRoute = RepairsIndexRouteImport.update({
   path: '/repairs/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const RepairsNewRoute = RepairsNewRouteImport.update({
+  id: '/repairs/new',
+  path: '/repairs/new',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const RepairsTrackRoute = RepairsTrackRouteImport.update({
   id: '/repairs/track',
   path: '/repairs/track',
@@ -239,6 +245,7 @@ export interface FileRoutesByFullPath {
   '/dashboard/$': typeof DashboardSplatRoute
   '/my-orders/$orderId': typeof MyOrdersOrderIdRoute
   '/product/$handle': typeof ProductHandleRoute
+  '/repairs/new': typeof RepairsNewRoute
   '/repairs/track': typeof RepairsTrackRoute
   '/collections/': typeof CollectionsIndexRoute
   '/dashboard/': typeof DashboardIndexRoute
@@ -274,6 +281,7 @@ export interface FileRoutesByTo {
   '/dashboard/$': typeof DashboardSplatRoute
   '/my-orders/$orderId': typeof MyOrdersOrderIdRoute
   '/product/$handle': typeof ProductHandleRoute
+  '/repairs/new': typeof RepairsNewRoute
   '/repairs/track': typeof RepairsTrackRoute
   '/collections': typeof CollectionsIndexRoute
   '/dashboard': typeof DashboardIndexRoute
@@ -310,6 +318,7 @@ export interface FileRoutesById {
   '/dashboard/$': typeof DashboardSplatRoute
   '/my-orders_/$orderId': typeof MyOrdersOrderIdRoute
   '/product/$handle': typeof ProductHandleRoute
+  '/repairs/new': typeof RepairsNewRoute
   '/repairs/track': typeof RepairsTrackRoute
   '/collections/': typeof CollectionsIndexRoute
   '/dashboard/': typeof DashboardIndexRoute
@@ -347,6 +356,7 @@ export interface FileRouteTypes {
     | '/dashboard/$'
     | '/my-orders/$orderId'
     | '/product/$handle'
+    | '/repairs/new'
     | '/repairs/track'
     | '/collections/'
     | '/dashboard/'
@@ -382,6 +392,7 @@ export interface FileRouteTypes {
     | '/dashboard/$'
     | '/my-orders/$orderId'
     | '/product/$handle'
+    | '/repairs/new'
     | '/repairs/track'
     | '/collections'
     | '/dashboard'
@@ -417,6 +428,7 @@ export interface FileRouteTypes {
     | '/dashboard/$'
     | '/my-orders_/$orderId'
     | '/product/$handle'
+    | '/repairs/new'
     | '/repairs/track'
     | '/collections/'
     | '/dashboard/'
@@ -453,6 +465,7 @@ export interface RootRouteChildren {
   DashboardSplatRoute: typeof DashboardSplatRoute
   MyOrdersOrderIdRoute: typeof MyOrdersOrderIdRoute
   ProductHandleRoute: typeof ProductHandleRoute
+  RepairsNewRoute: typeof RepairsNewRoute
   RepairsTrackRoute: typeof RepairsTrackRoute
   CollectionsIndexRoute: typeof CollectionsIndexRoute
   DashboardIndexRoute: typeof DashboardIndexRoute
@@ -685,6 +698,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RepairsIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/repairs/new': {
+      id: '/repairs/new'
+      path: '/repairs/new'
+      fullPath: '/repairs/new'
+      preLoaderRoute: typeof RepairsNewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/repairs/track': {
       id: '/repairs/track'
       path: '/repairs/track'
@@ -725,6 +745,7 @@ const rootRouteChildren: RootRouteChildren = {
   DashboardSplatRoute: DashboardSplatRoute,
   MyOrdersOrderIdRoute: MyOrdersOrderIdRoute,
   ProductHandleRoute: ProductHandleRoute,
+  RepairsNewRoute: RepairsNewRoute,
   RepairsTrackRoute: RepairsTrackRoute,
   CollectionsIndexRoute: CollectionsIndexRoute,
   DashboardIndexRoute: DashboardIndexRoute,
@@ -733,13 +754,3 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
-  }
-}

@@ -119,14 +119,18 @@ export async function customerPage(browser, client, { lang = "en", mobile = fals
  * does not serve Edge Functions). Every request's URL and body is recorded.
  * A handler may be a function (Request) => Response | Promise<Response>.
  */
+let ipCounter = 0;
 export async function routeCareFunctions(page, { public: publicHandler, customer } = {}) {
   const requests = [];
+  // What Cloudflare would set: one address per page, so tests do not share
+  // the per-IP buckets.
+  const ip = `203.0.113.${(ipCounter++ % 250) + 1}`;
   const serve = (handler) => async (route) => {
     const original = route.request();
     const body = original.postData() ?? "";
     requests.push({ url: original.url(), body, method: original.method() });
     if (!handler) return route.fulfill({ status: 404, body: "{}" });
-    const headers = await original.allHeaders();
+    const headers = { ...(await original.allHeaders()), "cf-connecting-ip": ip };
     const url = new URL(original.url());
     const response = await handler(
       new Request("https://fixture.supabase.co" + url.pathname.replace(/^\/__test-supabase/, ""), {
