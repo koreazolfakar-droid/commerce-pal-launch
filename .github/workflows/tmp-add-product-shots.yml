@@ -46,6 +46,14 @@ jobs:
           shoot after
           git checkout "origin/$BASE_REF" -- src
           shoot before
+      - name: Print screenshots into the log (the artifact host is not reachable from the review session)
+        run: |
+          for f in /tmp/shots/*/*.png; do
+            echo "SHOT-BEGIN ${f#/tmp/shots/}"
+            base64 -w0 "$f"
+            echo
+            echo "SHOT-END"
+          done
       - uses: actions/upload-artifact@v4
         with:
           name: add-product-shots
