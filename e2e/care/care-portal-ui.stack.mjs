@@ -633,6 +633,25 @@ test("signing out clears the draft", async () => {
   await page.context().close();
 });
 
+test("signing out forgets a tracking link opened in this tab", async () => {
+  // On a shared phone the next person signs in in the same tab; they must not
+  // find the previous visitor's reference and code waiting to be linked.
+  await flags(true, true, true);
+  const rana = await signedInUser("track-rana");
+  const page = await customerPage(ui.browser, rana.client);
+  await page.goto(`${BASE_URL}/account`, { waitUntil: "networkidle" });
+  await page.evaluate(() =>
+    sessionStorage.setItem(
+      "space-call:care-track",
+      JSON.stringify({ reference: "RC-7A3K-9QX2", code: "ABCDEF-GHJKMN-PQRSTV-WXYZ23" }),
+    ),
+  );
+  await page.getByRole("button", { name: "Sign out" }).last().click();
+  await page.waitForTimeout(800);
+  assert.equal(await trackStorage(page), null);
+  await page.context().close();
+});
+
 test("a double tap sends one request", async () => {
   await flags(true, true, true);
   const omar = await signedInUser("wizard-omar");
