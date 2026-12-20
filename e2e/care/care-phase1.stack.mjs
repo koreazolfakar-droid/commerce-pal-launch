@@ -80,6 +80,8 @@ before(async () => {
     "techA",
     "techB",
     "techNoMfa",
+    "finance",
+    "reports",
     "customerA",
     "customerB",
   ]) {
@@ -87,7 +89,16 @@ before(async () => {
   }
   await dashboardRole(actors.admin.user.id, "admin");
   await dashboardRole(actors.editor.user.id, "editor");
-  for (const name of ["admin", "editor", "manager", "reception", "techA", "techB"]) {
+  for (const name of [
+    "admin",
+    "editor",
+    "manager",
+    "reception",
+    "techA",
+    "techB",
+    "finance",
+    "reports",
+  ]) {
     await elevateToAal2(actors[name].client);
   }
   const grant = (name, capabilities) =>
@@ -102,6 +113,8 @@ before(async () => {
   await grant("techA", ["care.technician"]);
   await grant("techB", ["care.technician"]);
   await grant("techNoMfa", ["care.technician"]);
+  await grant("finance", ["care.finance"]);
+  await grant("reports", ["care.reports"]);
 });
 
 after(async () => {
@@ -928,7 +941,9 @@ describe("tracking credentials", () => {
     const text = JSON.stringify(result);
     for (const secret of [
       "Walk-in Customer",
-      "961",
+      // The contact phone (+961 70 000 000); bare "961" can occur in a timestamp.
+      "+961",
+      "70 000 000",
       "Board corrosion",
       "QC failed",
       "LAP-1",
@@ -1490,6 +1505,143 @@ describe("staff search", () => {
     // A reference such as RC-7A3K-9QX2 used to search phones for "739" too.
     assert.ok(!(await search(`RC-${digits}`)).includes(repair.id), "letters and digits");
     assert.ok(!(await search(`Probe ${digits}`)).includes(repair.id), "name and digits");
+  });
+});
+
+describe("finance and reports are read-only and never see internal notes", () => {
+  test("they read repairs, but every write is refused and changes nothing", async () => {
+    const repair = await staffRepair(actors.reception.client, {
+      category_id: ids.other,
+      custom_name: "Read-only probe",
+    });
+    await rpc(actors.reception.client, "care_add_internal_note", {
+      p_repair_id: repair.id,
+      p_body: "Customer said the screen was already cracked",
+    });
+    const before = await repairVersion(repair.id);
+    const [notesBefore] =
+      await sql`select count(*)::int as n from private.repair_internal_notes where repair_request_id = ${repair.id}`;
+
+    for (const name of ["finance", "reports"]) {
+      const { client } = actors[name];
+      const view = await rpc(client, "care_get_repair", { p_repair_id: repair.id });
+      assert.equal(view.repair.id, repair.id, `${name} reads the repair`);
+      assert.deepEqual(view.internal_notes, [], `${name} sees no internal notes`);
+      const list = await rpc(client, "care_list_repairs", { p_page_size: 100 });
+      assert.ok(
+        list.rows.some((row) => row.id === repair.id),
+        `${name} lists repairs`,
+      );
+
+      await rejects(
+        client,
+        "care_add_internal_note",
+        { p_repair_id: repair.id, p_body: "x" },
+        /care_permission_denied/,
+      );
+      assert.equal(before.status, "received");
+      for (const to of ["inspection", "cancelled"]) {
+        await transitionFails(client, repair.id, to, /care_transition_not_permitted/, {
+          p_reason: "probe",
+          p_internal_note: "should not be written",
+        });
+      }
+      await rejects(
+        client,
+        "care_assign_technician",
+        {
+          p_repair_id: repair.id,
+          p_technician_user_id: actors.techA.user.id,
+          p_expected_version: before.version,
+        },
+        /care_permission_denied/,
+      );
+      await rejects(
+        client,
+        "care_rotate_tracking_credential",
+        { p_repair_id: repair.id },
+        /care_permission_denied/,
+      );
+      await rejects(
+        client,
+        "care_revoke_tracking_credential",
+        { p_repair_id: repair.id },
+        /care_permission_denied/,
+      );
+      await rejects(
+        client,
+        "care_create_repair_request",
+        {
+          p_payload: {
+            device: { category_id: ids.other, custom_name: "x" },
+            contact: { name: "x", phone: "+961 70 000 000" },
+            problem: { description: "x" },
+          },
+          p_idempotency_key: idem(),
+        },
+        /care_permission_denied/,
+      );
+      await rejects(
+        client,
+        "care_save_catalog_entry",
+        {
+          p_kind: "category",
+          p_id: null,
+          p_payload: { slug: slug(`no-${name}`), name_en: "x", name_ar: "x" },
+        },
+        /care_permission_denied/,
+      );
+      await rejects(
+        client,
+        "care_update_settings",
+        { p_settings: { care_enabled: false }, p_expected_version: 1 },
+        /care_permission_denied/,
+      );
+      await rejects(
+        client,
+        "care_save_staff",
+        {
+          p_user_id: actors[name].user.id,
+          p_display_name: name,
+          p_capabilities: ["care.admin"],
+          p_is_active: true,
+        },
+        /care_permission_denied/,
+      );
+      const direct = await client
+        .from("repair_requests")
+        .update({ status: "received" })
+        .eq("id", repair.id);
+      assert.ok(direct.error, `${name} cannot update the table directly`);
+    }
+
+    assert.deepEqual(await repairVersion(repair.id), before);
+    const [notesAfter] =
+      await sql`select count(*)::int as n from private.repair_internal_notes where repair_request_id = ${repair.id}`;
+    assert.equal(notesAfter.n, notesBefore.n);
+    const [tracking] =
+      await sql`select count(*)::int as n from private.repair_tracking_credentials where repair_request_id = ${repair.id} and revoked_at is null`;
+    assert.equal(tracking.n, 1, "the tracking credential was neither rotated nor revoked");
+    const staff = await rpc(actors.admin.client, "care_my_access");
+    assert.ok(staff.capabilities.includes("care.admin"));
+    const [financeRow] =
+      await sql`select capabilities from public.repair_staff where user_id = ${actors.finance.user.id}`;
+    assert.deepEqual(financeRow.capabilities, ["care.finance"]);
+  });
+
+  test("staff who work the repair still read and write notes", async () => {
+    const repair = await staffRepair(actors.reception.client, {
+      category_id: ids.other,
+      custom_name: "Notes probe",
+    });
+    for (const name of ["reception", "manager", "admin"]) {
+      await rpc(actors[name].client, "care_add_internal_note", {
+        p_repair_id: repair.id,
+        p_body: `note from ${name}`,
+      });
+    }
+    const view = await rpc(actors.manager.client, "care_get_repair", { p_repair_id: repair.id });
+    assert.equal(view.internal_notes.length, 3);
   });
 });
 

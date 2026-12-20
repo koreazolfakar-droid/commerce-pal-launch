@@ -290,6 +290,28 @@ as $$
     );
 $$;
 
+-- Internal notes are for the people who work the repair: reception, managers,
+-- admins and the assigned technician. care.finance and care.reports read
+-- repairs but never read or write internal notes.
+create function private.care_can_use_internal_notes(p_repair_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select private.care_capabilities() && array['care.admin', 'care.manage', 'care.reception']::text[]
+    or (
+      (select private.has_care_capability('care.technician'))
+      and exists (
+        select 1 from public.repair_assignments a
+        where a.repair_request_id = p_repair_id
+          and a.status = 'active'
+          and a.assignee_user_id = (select auth.uid())
+      )
+    );
+$$;
+
 -- ---------------------------------------------------------------------------
 -- RLS: staff read with technician scoping; customers and anon read nothing
 -- directly (customer access goes through allowlisted functions only).
@@ -878,10 +900,10 @@ as $$
       select jsonb_agg(to_jsonb(a) order by a.assigned_at, a.id)
       from public.repair_assignments a where a.repair_request_id = r.id
     ), '[]'::jsonb),
-    'internal_notes', coalesce((
+    'internal_notes', case when private.care_can_use_internal_notes(r.id) then coalesce((
       select jsonb_agg(to_jsonb(n) order by n.created_at, n.id)
       from private.repair_internal_notes n where n.repair_request_id = r.id
-    ), '[]'::jsonb),
+    ), '[]'::jsonb) else '[]'::jsonb end,
     'tracking', (
       select jsonb_build_object('active', true, 'issued_at', c.issued_at, 'expires_at', c.expires_at, 'last_used_at', c.last_used_at)
       from private.repair_tracking_credentials c
@@ -1270,6 +1292,9 @@ begin
     or not exists (select 1 from public.repair_requests r where r.id = p_repair_id) then
     raise exception using errcode = 'P0002', message = 'care_repair_not_found';
   end if;
+  if not private.care_can_use_internal_notes(p_repair_id) then
+    raise exception using errcode = '42501', message = 'care_permission_denied';
+  end if;
   if nullif(btrim(coalesce(p_body, '')), '') is null then
     raise exception using errcode = '22023', message = 'care_note_required';
   end if;
@@ -1385,6 +1410,7 @@ revoke all on function
   private.care_device_label(uuid),
   private.care_create_repair(text, text, uuid, jsonb, text),
   private.care_staff_repair_json(uuid),
+  private.care_can_use_internal_notes(uuid),
   private.care_create_repair_request_impl(jsonb, text),
   private.care_get_repair_impl(uuid),
   private.care_list_repairs_impl(jsonb, integer, integer),

@@ -92,6 +92,7 @@ drop table if exists public.repair_status_history;
 drop table if exists public.repair_status_transitions;
 drop table if exists public.repair_requests;
 drop table if exists public.repair_devices;
+drop function if exists private.care_can_use_internal_notes(uuid);
 drop function if exists private.can_access_repair(uuid);
 drop function if exists private.care_sees_all_repairs();
 drop function if exists private.care_forbid_mutation();

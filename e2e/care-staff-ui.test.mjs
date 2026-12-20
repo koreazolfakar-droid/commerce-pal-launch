@@ -9,6 +9,7 @@ import {
   availableTransitions,
   canSeeCareHref,
   canUseCareArea,
+  canUseInternalNotes,
   CARE_STAFF_PRESETS,
   parseCareAccess,
   presetForCapabilities,
@@ -100,6 +101,13 @@ test("area visibility follows capabilities", () => {
   assert.equal(canSeeCareHref("/dashboard/care/new", ["care.technician"]), false);
   assert.equal(canSeeCareHref("/dashboard/care/settings", ["care.manage"]), false);
   assert.equal(canSeeCareHref("/dashboard/care/settings", ["care.admin"]), true);
+});
+
+test("internal notes are for the staff who work the repair, not finance or reports", () => {
+  for (const caps of [["care.admin"], ["care.manage"], ["care.reception"], ["care.technician"]])
+    assert.equal(canUseInternalNotes(caps), true, caps.join());
+  for (const caps of [[], ["care.finance"], ["care.reports"], ["care.finance", "care.reports"]])
+    assert.equal(canUseInternalNotes(caps), false, caps.join());
 });
 
 test("transitions follow the seeded rules", () => {

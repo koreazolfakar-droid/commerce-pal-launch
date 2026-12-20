@@ -26,6 +26,7 @@ import {
   availableTransitions,
   canAssignTechnician,
   canManageTracking,
+  canUseInternalNotes,
   careDeviceLabel,
   type CareTransitionOption,
   type CareTransitionRule,
@@ -455,18 +456,20 @@ function CareRepair({ id }: { id: string }) {
             </ol>
           </Card>
 
-          <NotesCard
-            repairId={repair.id}
-            notes={notes}
-            staffName={staffName}
-            formatDate={formatDate}
-            onAdded={(note) =>
-              setDetail(
-                (current) =>
-                  current && { ...current, internal_notes: [...current.internal_notes, note] },
-              )
-            }
-          />
+          {canUseInternalNotes(capabilities) ? (
+            <NotesCard
+              repairId={repair.id}
+              notes={notes}
+              staffName={staffName}
+              formatDate={formatDate}
+              onAdded={(note) =>
+                setDetail(
+                  (current) =>
+                    current && { ...current, internal_notes: [...current.internal_notes, note] },
+                )
+              }
+            />
+          ) : null}
         </div>
 
         <div className="grid min-w-0 content-start gap-4">

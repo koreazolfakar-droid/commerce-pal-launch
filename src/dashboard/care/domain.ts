@@ -111,6 +111,13 @@ export function canAssignTechnician(caps: readonly string[]) {
   return hasCareCapability(caps, "care.manage");
 }
 
+/** Mirrors private.care_can_use_internal_notes; the server also requires a technician's assignment. */
+export function canUseInternalNotes(caps: readonly string[]) {
+  return (["care.reception", "care.manage", "care.technician"] as const).some((cap) =>
+    hasCareCapability(caps, cap),
+  );
+}
+
 export function canManageTracking(caps: readonly string[]) {
   return hasCareCapability(caps, "care.reception") || hasCareCapability(caps, "care.manage");
 }
