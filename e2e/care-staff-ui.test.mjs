@@ -1,6 +1,6 @@
 // Space Call Care staff interface: pure rules, guards and regressions.
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import test from "node:test";
 
 import {
@@ -154,4 +154,214 @@ test("access parsing fails closed", () => {
     capabilities: ["care.admin"],
   });
   assert.deepEqual(parseCareAccess({ capabilities: [] }), { status: "ready", capabilities: [] });
+});
+
+// --- Task 2: intake rules, error messages and Arabic text -------------------
+
+const { emptyIntakeDraft, validateIntakeDraft, buildIntakePayload, missingRequiredFields } =
+  await import("../src/dashboard/care/intake.ts");
+const { careErrorMessage, isCareAuthError } = await import("../src/dashboard/care/messages.ts");
+const { careArabic } = await import("../src/dashboard/care/i18n.ts");
+
+const TODAY = "2026-12-20";
+const codes = (problems) => problems.map((problem) => problem.code).sort();
+const filledDraft = () => {
+  const draft = emptyIntakeDraft();
+  draft.contact.name = "Rami Haddad";
+  draft.contact.phone = "+961 70 111 222";
+  draft.device.categoryId = "11111111-1111-4111-8111-111111111111";
+  draft.device.customName = "Office printer";
+  draft.problem.description = "Paper jams on every page";
+  return draft;
+};
+
+test("intake validation mirrors the server limits", () => {
+  assert.deepEqual(codes(validateIntakeDraft(emptyIntakeDraft(), TODAY)), [
+    "care_contact_name_required",
+    "care_contact_required",
+    "care_device_category_invalid",
+    "care_device_name_required",
+    "care_problem_description_required",
+  ]);
+  assert.deepEqual(validateIntakeDraft(filledDraft(), TODAY), []);
+  const cases = [
+    [(d) => (d.contact.name = "x".repeat(121)), "care_contact_name_invalid"],
+    [(d) => (d.contact.phone = "1".repeat(33)), "care_contact_phone_invalid"],
+    [(d) => (d.contact.phone = "call me"), "care_contact_phone_invalid"],
+    [(d) => (d.contact.email = `${"a".repeat(195)}@x.com`), "care_contact_email_invalid"],
+    [(d) => (d.contact.email = "not-an-email"), "care_contact_email_invalid"],
+    [(d) => (d.problem.description = "x".repeat(4001)), "care_problem_description_invalid"],
+    [(d) => (d.problem.category = "x".repeat(81)), "care_problem_category_invalid"],
+    [(d) => (d.problem.symptoms = "x".repeat(2001)), "care_problem_symptoms_invalid"],
+    [(d) => (d.problem.startedOn = "2026-12-21"), "care_problem_started_on_invalid"],
+    [
+      (d) => (d.accessories = Array.from({ length: 51 }, () => "Case")),
+      "care_intake_accessories_invalid",
+    ],
+    [(d) => (d.accessories = ["x".repeat(121)]), "care_intake_accessories_invalid"],
+    [(d) => (d.conditionNotes = "x".repeat(4001)), "care_intake_condition_invalid"],
+    [(d) => (d.customerNote = "x".repeat(2001)), "care_customer_note_invalid"],
+    [(d) => (d.device.customName = "x".repeat(161)), "care_device_name_invalid"],
+    [(d) => (d.device.customName = ""), "care_device_name_required"],
+    [(d) => (d.device.serialNumber = "x".repeat(121)), "care_device_serial_invalid"],
+    [(d) => (d.device.description = "x".repeat(2001)), "care_device_description_invalid"],
+    [(d) => (d.device.imei = "12345"), "care_device_imei_invalid"],
+  ];
+  for (const [change, code] of cases) {
+    const draft = filledDraft();
+    change(draft);
+    assert.deepEqual(codes(validateIntakeDraft(draft, TODAY)), [code], code);
+  }
+  const linked = filledDraft();
+  linked.contact.phone = "";
+  linked.storeCustomerId = "22222222-2222-4222-8222-222222222222";
+  assert.deepEqual(validateIntakeDraft(linked, TODAY), []);
+
+  const typed = filledDraft();
+  typed.device.deviceTypeId = "33333333-3333-4333-8333-333333333333";
+  typed.device.customName = "";
+  const policy = { imei_policy: "required", serial_policy: "hidden" };
+  assert.deepEqual(codes(validateIntakeDraft(typed, TODAY, policy)), ["care_device_imei_required"]);
+  typed.device.imei = "35-209900-176148-1";
+  typed.device.serialNumber = "SN1";
+  assert.deepEqual(codes(validateIntakeDraft(typed, TODAY, policy)), [
+    "care_device_serial_not_applicable",
+  ]);
+  typed.device.serialNumber = "";
+  assert.deepEqual(validateIntakeDraft(typed, TODAY, policy), []);
+  assert.deepEqual(
+    codes(validateIntakeDraft(typed, TODAY, { imei_policy: "hidden", serial_policy: "optional" })),
+    ["care_device_imei_not_applicable"],
+  );
+});
+
+test("required custom fields are reported by key", () => {
+  const fields = [
+    { key: "storage", data_type: "select", is_required: true, is_active: true },
+    { key: "color", data_type: "text", is_required: false, is_active: true },
+    { key: "warranty", data_type: "boolean", is_required: true, is_active: true },
+    { key: "old", data_type: "text", is_required: true, is_active: false },
+  ];
+  assert.deepEqual(missingRequiredFields(fields, {}), ["storage", "warranty"]);
+  assert.deepEqual(missingRequiredFields(fields, { storage: "128 GB", warranty: false }), []);
+  assert.deepEqual(missingRequiredFields(fields, { storage: "  ", warranty: true }), ["storage"]);
+});
+
+test("intake payload uses the server's field names", () => {
+  const draft = filledDraft();
+  draft.contact.preferredChannel = "whatsapp";
+  draft.device.deviceTypeId = "33333333-3333-4333-8333-333333333333";
+  draft.device.attributes = { storage: "128 GB", blank: "" };
+  draft.problem.startedOn = "2026-12-01";
+  draft.problem.symptoms = "  ";
+  draft.conditionNotes = "Scratched lid";
+  draft.accessories = ["Charger", " "];
+  draft.priority = "high";
+  const payload = buildIntakePayload(draft);
+  assert.deepEqual(Object.keys(payload).sort(), [
+    "contact",
+    "device",
+    "intake",
+    "priority",
+    "problem",
+    "service_mode",
+  ]);
+  assert.deepEqual(payload.contact, {
+    name: "Rami Haddad",
+    phone: "+961 70 111 222",
+    preferred_channel: "whatsapp",
+  });
+  assert.deepEqual(payload.problem, {
+    description: "Paper jams on every page",
+    started_on: "2026-12-01",
+  });
+  assert.deepEqual(payload.intake, {
+    condition: { notes: "Scratched lid" },
+    accessories: ["Charger"],
+  });
+  assert.deepEqual(payload.device, {
+    category_id: "11111111-1111-4111-8111-111111111111",
+    device_type_id: "33333333-3333-4333-8333-333333333333",
+    custom_name: "Office printer",
+    attributes: { storage: "128 GB" },
+  });
+  assert.equal(payload.service_mode, "drop_off");
+  assert.equal(payload.priority, "high");
+
+  draft.storeCustomerId = "22222222-2222-4222-8222-222222222222";
+  draft.customerNote = "Call before 5 pm";
+  const linked = buildIntakePayload(draft);
+  assert.equal(linked.store_customer_id, "22222222-2222-4222-8222-222222222222");
+  assert.equal(linked.customer_note, "Call before 5 pm");
+});
+
+function migrationErrorCodes() {
+  const sources = [
+    "supabase/migrations/20261219200000_care_phase1_foundation.sql",
+    "supabase/migrations/20261219200100_care_phase1_repairs.sql",
+    "supabase/migrations/20261219200200_care_phase1_access_paths.sql",
+  ].map(read);
+  const names = new Set();
+  for (const source of sources) {
+    for (const [, name] of source.matchAll(/'(care_[a-z_]+)'/g)) names.add(name);
+  }
+  // Setting keys, not error codes.
+  for (const key of ["care_enabled"]) names.delete(key);
+  return [...names].sort();
+}
+
+test("every Care error code has English and Arabic text", () => {
+  const all = migrationErrorCodes();
+  assert.ok(all.length > 60, `only ${all.length} codes found`);
+  const genericEn = careErrorMessage("care_unknown_code_for_test", "en");
+  const genericAr = careErrorMessage("care_unknown_code_for_test", "ar");
+  for (const code of all) {
+    const en = careErrorMessage(code, "en");
+    const ar = careErrorMessage(code, "ar");
+    assert.notEqual(en, genericEn, `${code} has no English message`);
+    assert.notEqual(ar, genericAr, `${code} has no Arabic message`);
+    assert.notEqual(en, ar, code);
+    assert.match(ar, /[\u0600-\u06FF]/, `${code} Arabic text`);
+  }
+});
+
+test("auth failures hand over to sign-in", () => {
+  assert.equal(isCareAuthError({ code: "PGRST301" }), true);
+  assert.equal(isCareAuthError({ code: "PGRST303" }), true);
+  assert.equal(isCareAuthError({ message: "care_authentication_required" }), true);
+  assert.equal(isCareAuthError({ message: "JWT expired" }), true);
+  assert.equal(isCareAuthError({ message: "care_permission_denied" }), false);
+  assert.equal(isCareAuthError({}), false);
+});
+
+function careSources() {
+  const files = [];
+  for (const dir of ["src/dashboard/pages/care", "src/dashboard/components/care"]) {
+    const url = new URL(`../${dir}/`, import.meta.url);
+    if (!existsSync(url)) continue;
+    for (const name of readdirSync(url)) if (name.endsWith(".tsx")) files.push(`${dir}/${name}`);
+  }
+  return files;
+}
+
+test("every Care interface string has Arabic", () => {
+  const missing = new Set();
+  for (const file of careSources()) {
+    const source = read(file);
+    for (const [, key] of source.matchAll(/\bt\(\s*"((?:[^"\\]|\\.)+)"\s*\)/g)) {
+      if (!(key in careArabic)) missing.add(`${file}: ${key}`);
+    }
+  }
+  const routes = read("src/dashboard/config/routes.tsx");
+  for (const block of routes.matchAll(/id: "care-[\s\S]+?\n  \}\),/g)) {
+    for (const [, key] of block[0].matchAll(
+      /(?:eyebrow|title|description|label|section): "([^"]+)"/g,
+    )) {
+      if (!(key in careArabic)) missing.add(`routes: ${key}`);
+    }
+  }
+  assert.deepEqual([...missing], []);
+  for (const [key, value] of Object.entries(careArabic)) {
+    assert.match(value, /[\u0600-\u06FF]/, `"${key}" is not translated`);
+  }
 });
