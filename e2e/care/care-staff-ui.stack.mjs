@@ -274,6 +274,10 @@ describe("repair detail", () => {
     const secret = (await secretDialog.locator("[data-secret]").innerText()).trim();
     assert.match(secret, /^[A-Z0-9-]{10,}$/);
     await snap(page, "admin-desktop-en-secret");
+    // With the build switch off (this file's default) the dialog offers no link.
+    assert.equal(await secretDialog.getByRole("button", { name: "Copy link" }).count(), 0);
+    assert.equal(await secretDialog.getByRole("button", { name: /WhatsApp/ }).count(), 0);
+    assert.equal(await secretDialog.getByText("Online tracking is off.").count(), 0);
     await secretDialog.getByRole("button", { name: "Done" }).click();
     await secretDialog.waitFor({ state: "detached" });
     assert.equal((await page.content()).includes(secret), false, "the secret stays in the page");

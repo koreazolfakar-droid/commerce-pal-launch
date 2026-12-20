@@ -11,7 +11,14 @@ import {
   loadHandler,
   turnstileStub,
 } from "./edge-harness.mjs";
-import { BASE_URL, customerPage, routeCareFunctions, snap, startCareUi } from "./ui-harness.mjs";
+import {
+  BASE_URL,
+  customerPage,
+  routeCareFunctions,
+  snap,
+  staffPage,
+  startCareUi,
+} from "./ui-harness.mjs";
 import { CARE_COPY } from "../../src/lib/care/copy.ts";
 import { buildCareTrackingLink } from "../../src/lib/care/trackingLink.ts";
 import {
@@ -198,7 +205,7 @@ const contact = {
 };
 const imei = "356938035643809";
 
-async function staffRepair() {
+async function staffRepair(overrides = {}) {
   if (!admin) {
     admin = await signedInUser("care-admin");
     await dashboardRole(admin.user.id, "admin");
@@ -210,7 +217,7 @@ async function staffRepair() {
   const created = await rpc(admin.client, "care_create_repair_request", {
     p_payload: {
       device: { category_id: categoryId, custom_name: "Galaxy S22", imei },
-      contact,
+      contact: { ...contact, ...overrides },
       problem: { description: "Screen flickers" },
     },
     p_idempotency_key: idem(),
@@ -794,5 +801,94 @@ test("the account renders as today when the repairs list fails", async () => {
   await page.getByTestId("account-wishlist-shortcut").waitFor();
   await page.waitForTimeout(800);
   assert.equal(await page.getByTestId("care-entry-account").count(), 0);
+  await page.context().close();
+});
+
+// ---------------------------------------------------------------------------
+// Staff tracking-code dialog (Task 12)
+// ---------------------------------------------------------------------------
+
+async function staffSecretDialog(repair) {
+  const page = await staffPage(ui.browser, admin.client);
+  await page.addInitScript(() => {
+    window.__opened = [];
+    window.open = (...args) => {
+      window.__opened.push(args);
+      return null;
+    };
+    window.__copied = [];
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText: async (text) => window.__copied.push(text) },
+      configurable: true,
+    });
+    // Every frame, the print slip's included.
+    window.print = () => window.top.__printed?.push(document.documentElement.outerHTML);
+    if (window === window.top) window.__printed = [];
+  });
+  await page.goto(`${BASE_URL}/dashboard/care/repairs/${repair.id}`);
+  await page.locator("#dashboard-main").waitFor({ timeout: 90_000 });
+  const tracking = page.getByRole("region", { name: "Customer tracking" });
+  await tracking.getByRole("button", { name: "Issue a new tracking code" }).click();
+  await page
+    .getByRole("dialog", { name: "Issue a new tracking code" })
+    .getByRole("button", { name: "Confirm" })
+    .click();
+  const dialog = page.getByRole("dialog", { name: "Tracking code" });
+  const code = (await dialog.locator("[data-secret]").innerText()).trim();
+  return { page, dialog, code };
+}
+
+test("staff Copy link and WhatsApp give the link and the chat, never the code in a URL", async () => {
+  await flags(true, false, false);
+  const repair = await staffRepair({ phone: "+961 70 123 456" });
+  const { page, dialog, code } = await staffSecretDialog(repair);
+  const link = buildCareTrackingLink("https://spacecallapp.store", repair.reference, code);
+  await dialog.getByRole("button", { name: "Copy link" }).click();
+  assert.deepEqual(await page.evaluate(() => window.__copied), [link]);
+
+  await dialog.getByRole("button", { name: /WhatsApp/ }).click();
+  const state = await page.evaluate(() => ({ copied: window.__copied, opened: window.__opened }));
+  assert.deepEqual(state.copied, [link, link]);
+  assert.equal(state.opened.length, 1);
+  assert.equal(state.opened[0][0], "https://wa.me/96170123456");
+  assert.match(state.opened[0][2], /noopener/);
+  assert.match(state.opened[0][2], /noreferrer/);
+  for (const [url] of state.opened) assert.equal(url.includes(code), false);
+
+  const message = await dialog.getByTestId("care-suggested-message").innerText();
+  assert.ok(message.includes(repair.reference) && message.includes(link), message);
+  await dialog.getByRole("button", { name: "Copy message" }).click();
+  assert.equal((await page.evaluate(() => window.__copied)).at(-1), message.trim());
+
+  await dialog.getByRole("button", { name: "Print" }).click();
+  await page.waitForFunction(() => window.__printed.length > 0);
+  const slip = await page.evaluate(() => window.__printed[0]);
+  assert.match(slip, /spacecallapp\.store\/repairs\/track/);
+  await snap(page, "staff-secret-tracking-on-en-1440");
+  await page.context().close();
+});
+
+test("WhatsApp with an unreadable number only copies the link", async () => {
+  await flags(true, false, false);
+  const repair = await staffRepair({ phone: "12345" });
+  const { page, dialog } = await staffSecretDialog(repair);
+  await dialog.getByRole("button", { name: /WhatsApp/ }).click();
+  await dialog.getByText("Open the customer's chat in WhatsApp and paste it.").waitFor();
+  assert.deepEqual(await page.evaluate(() => window.__opened), []);
+  assert.equal((await page.evaluate(() => window.__copied)).length, 1);
+  await page.context().close();
+});
+
+test("the dialog says online tracking is off", async () => {
+  await flags(false, false, true);
+  await setSettings({ care_enabled: true });
+  const repair = await staffRepair();
+  const { page, dialog } = await staffSecretDialog(repair);
+  await dialog.getByText("Online tracking is off.").waitFor();
+  assert.equal(await dialog.getByRole("button", { name: "Copy link" }).count(), 0);
+  assert.equal(await dialog.getByRole("button", { name: /WhatsApp/ }).count(), 0);
+  await dialog.getByRole("button", { name: "Print" }).click();
+  await page.waitForFunction(() => window.__printed.length > 0);
+  assert.doesNotMatch(await page.evaluate(() => window.__printed[0]), /repairs\/track/);
   await page.context().close();
 });

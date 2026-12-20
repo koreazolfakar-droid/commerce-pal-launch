@@ -39,6 +39,7 @@ import {
   careActionLabel,
 } from "@/dashboard/care/labels";
 import { careErrorMessage } from "@/dashboard/care/messages";
+import { CARE_PORTAL_BUILD_ENABLED } from "@/lib/care/env";
 import { useCareText } from "@/dashboard/care/useCareText";
 import {
   CareError,
@@ -46,6 +47,7 @@ import {
   assignCareTechnician,
   getCareDeviceFields,
   getCareRepair,
+  getCareSettings,
   listCareStaff,
   listCareTransitionRules,
   revokeCareTracking,
@@ -150,6 +152,7 @@ function CareRepair({ id }: { id: string }) {
   const [fields, setFields] = useState<CareFieldDefinition[]>([]);
   const [dialog, setDialog] = useState<Dialog>(null);
   const [secret, setSecret] = useState<{ reference: string; secret: string } | null>(null);
+  const [trackingOn, setTrackingOn] = useState(false);
   const requestVersion = useRef(0);
 
   const load = useCallback(async () => {
@@ -183,6 +186,16 @@ function CareRepair({ id }: { id: string }) {
     void listCareTransitionRules()
       .then((next) => active && setRules(next))
       .catch(() => undefined);
+    // The tracking link is offered only while customers can open it.
+    if (CARE_PORTAL_BUILD_ENABLED) {
+      void getCareSettings()
+        .then(
+          (settings) =>
+            active &&
+            setTrackingOn(Boolean(settings?.care_enabled && settings.public_tracking_enabled)),
+        )
+        .catch(() => undefined);
+    }
     // Only managers and administrators may read the whole team.
     void listCareStaff()
       .then((next) => active && setStaff(next))
@@ -632,6 +645,8 @@ function CareRepair({ id }: { id: string }) {
         <CareSecretDialog
           reference={secret.reference}
           secret={secret.secret}
+          contactPhone={detail?.repair.contact_phone ?? null}
+          trackingOn={trackingOn}
           onClose={() => setSecret(null)}
         />
       ) : null}

@@ -120,6 +120,9 @@ export function CareReasonDialog({
                 rows={2}
                 className={field}
               />
+              <span className="mt-1 block text-[11px] font-normal text-muted-foreground">
+                {t("Shown to the customer and to anyone with the tracking link.")}
+              </span>
             </label>
             <label className="block text-[12px] font-semibold">
               {t("Internal note (optional)")}

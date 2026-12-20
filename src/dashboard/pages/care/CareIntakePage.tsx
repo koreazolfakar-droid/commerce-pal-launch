@@ -8,6 +8,7 @@ import { CareFieldInput, careInputClass } from "@/dashboard/components/care/Care
 import { CareFormField } from "@/dashboard/components/care/CareFormField";
 import { CareGate } from "@/dashboard/components/care/CareGate";
 import { CareSecretDialog } from "@/dashboard/components/care/CareSecretDialog";
+import { CARE_PORTAL_BUILD_ENABLED } from "@/lib/care/env";
 import { useCareAccess } from "@/dashboard/care/CareAccessContext";
 import { CARE_HREFS, careRepairHref, hasCareCapability } from "@/dashboard/care/domain";
 import {
@@ -124,6 +125,8 @@ function CareIntake() {
   const [summary, setSummary] = useState("");
   const [busy, setBusy] = useState(false);
   const [created, setCreated] = useState<CareCreatedRepair | null>(null);
+  const [createdPhone, setCreatedPhone] = useState<string | null>(null);
+  const [trackingOn, setTrackingOn] = useState(false);
   const [linked, setLinked] = useState<DashboardCustomerListItem | null>(null);
   const [customerSearch, setCustomerSearch] = useState("");
   const [customerResults, setCustomerResults] = useState<DashboardCustomerListItem[]>([]);
@@ -149,7 +152,15 @@ function CareIntake() {
           ),
       );
     void getCareSettings()
-      .then((settings) => active && setCareEnabled(settings?.care_enabled ?? null))
+      .then((settings) => {
+        if (!active) return;
+        setCareEnabled(settings?.care_enabled ?? null);
+        // The tracking link is offered only while customers can open it.
+        setTrackingOn(
+          CARE_PORTAL_BUILD_ENABLED &&
+            Boolean(settings?.care_enabled && settings.public_tracking_enabled),
+        );
+      })
       .catch(() => undefined);
     return () => {
       active = false;
@@ -303,6 +314,8 @@ function CareIntake() {
       const result = await createCareRepair(payload, idempotency.current.key);
       markSaved();
       idempotency.current = null;
+      const phone = (payload as { contact?: { phone?: unknown } }).contact?.phone;
+      setCreatedPhone(typeof phone === "string" ? phone : null);
       setCreated(result);
       if (!result.tracking_secret) {
         toast.success(t("Device received."));
@@ -927,6 +940,8 @@ function CareIntake() {
         <CareSecretDialog
           reference={created.reference}
           secret={created.tracking_secret}
+          contactPhone={createdPhone}
+          trackingOn={trackingOn}
           onClose={() => {
             const id = created.id;
             setCreated(null);
