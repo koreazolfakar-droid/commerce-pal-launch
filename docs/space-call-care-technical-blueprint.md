@@ -612,3 +612,56 @@ status windows, self-review, gate, visibility, rollback),
 own after the Phase 1 migrations, then deploy the storefront. Repairs already
 in `quality_control` at that moment need a recorded passed check before they
 can be marked ready for pickup.
+
+## Appendix E — Attachments (Phase 3B) as built (local only, not applied)
+
+Design: `docs/superpowers/specs/2026-12-20-care-phase3b-attachments-design.md`.
+Migration `20261220200000_care_phase3b_attachments.sql`, rollback
+`supabase/rollbacks/20261220200000_care_phase3b.down.sql` (run it before the 3A
+rollback).
+
+**Storage.** Private bucket `repair-private` (50 MB limit, nine MIME types;
+images and PDF up to 15 MB, video up to 50 MB). Storage policies exist only
+for SELECT and INSERT by `authenticated`; there is no UPDATE or DELETE policy,
+so files cannot be overwritten or removed through the API. Objects live at
+`repairs/<repair id>/<attachment id>.<ext>`, a name the server chooses.
+
+**Records.** `private.repair_attachments` holds kind, visibility, MIME type,
+sizes, file name, caption, uploader, confirmation and archive fields, with a
+version. A guard trigger blocks deletes and any change other than
+confirmation, visibility and archive.
+
+**Flow.** `care_prepare_attachment` reserves a row (staff with internal-notes
+access, repair not `requested` or `cancelled`; 30 pending per user per hour,
+200 per repair). The upload policy accepts only that exact name, by the
+uploader, within an hour, while it is pending and not archived, while the
+uploader still has access, and only if no object exists yet.
+`care_confirm_attachment` checks the object is there and its real size and
+type. Visibility changes and archiving need the version; archiving needs a
+reason and never deletes the file. Reading follows internal-notes access,
+so finance and reports see no files.
+
+**Customers.** The owner view lists shared, confirmed, unarchived files with
+only id, kind, MIME type, caption and date. `care-customer` action
+`attachment` returns a 300-second signed link after
+`care_customer_attachment_internal` confirms the verified user owns the repair
+and the file is shared; anything else is a 404. Public tracking shows no
+files.
+
+**Interface.** Attachments card on the staff repair page (upload, view through
+120-second links, share or hide, archive with a reason); "Files from the shop"
+on My repairs. Images load with `referrerPolicy="no-referrer"` and links open
+with `noopener noreferrer`.
+
+**Tests.** `e2e/care/care-phase3b.stack.mjs` (policies run as the real
+user's JWT claims, role matrix, limits, overwrite and expiry refusals, archive,
+owner path, rollback), `e2e/care-phase3b-migrations.test.mjs`,
+`e2e/care-phase3b-ui.test.mjs`, the care-customer gateway tests, and browser
+tests in `care-staff-ui.stack.mjs` and `care-portal-ui.stack.mjs`. Storage API
+is not part of the local stack, so browser tests use an emulator that applies
+the same storage policies as the calling user; a staging check against real
+Storage remains before production.
+
+**Production steps (owner's approval needed).** After 3A: apply the 3B
+migration, deploy the updated `care-customer` function, then the storefront.
+Open item: no virus scanning of uploaded files yet.
