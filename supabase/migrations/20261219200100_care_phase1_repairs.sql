@@ -935,6 +935,7 @@ declare
   v_uid uuid := auth.uid();
   v_search text;
   v_pattern text;
+  v_phone_digits text;
   v_statuses text[];
   v_sort text;
   v_priority text;
@@ -987,6 +988,12 @@ begin
   v_all := private.care_sees_all_repairs();
   if v_search is not null then
     v_pattern := '%' || replace(replace(replace(v_search, '\', '\\'), '%', '\%'), '_', '\_') || '%';
+    -- Only a search shaped like a phone number (the intake rule's characters)
+    -- searches phones. Otherwise the digits of a reference such as RC-7A3K-9QX2
+    -- would match every phone containing 739.
+    if v_search ~ '^\+?[0-9\s().-]+$' then
+      v_phone_digits := nullif(regexp_replace(v_search, '\D', '', 'g'), '');
+    end if;
   end if;
 
   with scoped as (
@@ -1008,7 +1015,7 @@ begin
       and (v_pattern is null
         or r.reference ilike v_pattern
         or r.contact_name ilike v_pattern
-        or r.contact_phone_normalized like '%' || regexp_replace(v_search, '\D', '', 'g') || '%' and regexp_replace(v_search, '\D', '', 'g') <> ''
+        or (v_phone_digits is not null and r.contact_phone_normalized like '%' || v_phone_digits || '%')
         or exists (
           select 1 from public.repair_devices d
           where d.id = r.device_id and (d.serial_number ilike v_pattern or d.imei = v_search)

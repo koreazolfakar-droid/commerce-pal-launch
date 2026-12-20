@@ -1467,6 +1467,32 @@ describe("malformed input gets a stable care_* code, never a raw database error"
   });
 });
 
+describe("staff search", () => {
+  test("phones match by digits, but a reference or name never matches by its digits", async () => {
+    const digits = String(Date.now()).slice(-7);
+    const repair = await staffRepair(
+      actors.reception.client,
+      { category_id: ids.other, custom_name: "Search probe" },
+      { contact: { name: `Search Probe ${prefix}`, phone: `+961 ${digits}` } },
+    );
+    const search = async (text) => {
+      const list = await rpc(actors.manager.client, "care_list_repairs", {
+        p_filters: { search: text },
+        p_page_size: 100,
+      });
+      return list.rows.map((row) => row.id);
+    };
+
+    assert.ok((await search(digits)).includes(repair.id), "plain digits");
+    const spaced = `${digits.slice(0, 2)} ${digits.slice(2, 5)}-${digits.slice(5)}`;
+    assert.ok((await search(spaced)).includes(repair.id), "formatted phone");
+    assert.deepEqual(await search(repair.reference), [repair.id], "reference");
+    // A reference such as RC-7A3K-9QX2 used to search phones for "739" too.
+    assert.ok(!(await search(`RC-${digits}`)).includes(repair.id), "letters and digits");
+    assert.ok(!(await search(`Probe ${digits}`)).includes(repair.id), "name and digits");
+  });
+});
+
 describe("database hygiene for Care objects", () => {
   test("every Care table has RLS and no anon privileges", async () => {
     const rows = await sql`
