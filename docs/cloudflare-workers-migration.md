@@ -87,3 +87,15 @@ Official references:
 - https://developers.cloudflare.com/workers/configuration/routing/custom-domains/
 - https://developers.cloudflare.com/workers/configuration/secrets/
 - https://developers.cloudflare.com/workflows/reference/pricing/
+
+## Release safety
+
+- `wrangler.jsonc` is named `space-call-staging`, but its `routes` are the three production custom domains
+  (`spacecallapp.store`, `www.` and `app.`). Any `wrangler deploy` with this file is a production release.
+- The only deploy path is Cloudflare Workers Builds on `main`, configured in the Cloudflare dashboard, not in
+  this repository. Every merge to `main` is therefore a production frontend release. It does not apply Supabase
+  migrations or deploy Edge Functions; those stay separate manual steps.
+- The GitHub workflow "Cloudflare Workers Staging Build" only builds and runs a local `workerd` preview.
+  `e2e/cloudflare-release-guard.test.mjs` fails CI if any workflow or package script gains a deploy command,
+  a Cloudflare deploy action or Cloudflare or Supabase management credentials, or if the staging workflow
+  starts running on push or with write permissions.
