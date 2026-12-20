@@ -77,6 +77,47 @@ export const CARE_SORT_LABELS: Record<
   priority: "Highest priority",
 };
 
+/** The button that moves a repair to a status. */
+export const CARE_ACTION_LABELS: Record<CareStatus, string> = {
+  requested: "Reopen request",
+  received: "Receive device",
+  inspection: "Start inspection",
+  awaiting_approval: "Send for customer approval",
+  waiting_parts: "Wait for parts",
+  in_repair: "Start repair",
+  quality_control: "Send to quality check",
+  ready_for_pickup: "Mark ready for pickup",
+  delivered: "Hand over to customer",
+  on_hold: "Put on hold",
+  rejected: "Customer declined",
+  unrepairable: "Mark as unrepairable",
+  cancelled: "Cancel repair",
+};
+
+// Where the same target means something different, the source decides.
+const CARE_ACTION_OVERRIDES: Record<string, string> = {
+  "awaiting_approval>waiting_parts": "Approved: wait for parts",
+  "awaiting_approval>in_repair": "Approved: start repair",
+  "quality_control>in_repair": "Back to repair",
+  "in_repair>inspection": "Back to inspection",
+  "on_hold>inspection": "Resume inspection",
+  "on_hold>waiting_parts": "Resume waiting for parts",
+  "on_hold>in_repair": "Resume repair",
+  "rejected>ready_for_pickup": "Return device to customer",
+  "unrepairable>ready_for_pickup": "Return device to customer",
+  "cancelled>ready_for_pickup": "Return device to customer",
+};
+
+export function careActionLabel(from: CareStatus, to: CareStatus) {
+  return CARE_ACTION_OVERRIDES[`${from}>${to}`] ?? CARE_ACTION_LABELS[to];
+}
+
+export const CARE_ACTOR_LABELS: Record<string, string> = {
+  staff: "Staff",
+  customer: "Customer",
+  system: "System",
+};
+
 /** Every label above, for the translation completeness test. */
 export const CARE_ALL_LABELS = [
   CARE_STATUS_LABELS,
@@ -87,4 +128,7 @@ export const CARE_ALL_LABELS = [
   CARE_PRESET_LABELS,
   CARE_SOURCE_LABELS,
   CARE_SORT_LABELS,
+  CARE_ACTION_LABELS,
+  CARE_ACTION_OVERRIDES,
+  CARE_ACTOR_LABELS,
 ].flatMap((labels) => Object.values(labels));

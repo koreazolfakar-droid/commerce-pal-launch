@@ -562,7 +562,13 @@ test("existing dashboard paths are unchanged", () => {
 });
 
 // Each Care page joins this list in the task that builds it.
-const carePages = [{ page: "CareQueuePage", path: "/dashboard/care" }];
+const carePages = [
+  { page: "CareQueuePage", path: "/dashboard/care" },
+  {
+    page: "CareRepairPage",
+    pattern: 'pattern(/^\\/dashboard\\/care\\/repairs\\/([^/]+)$/, ["id"])',
+  },
+];
 
 test("Care routes are lazy and namespaced", () => {
   for (const { page, path, pattern } of carePages) {

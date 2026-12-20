@@ -312,6 +312,12 @@ export async function getCareRepair(id: string): Promise<CareRepairDetail> {
   return careRpc<CareRepairDetail>("care_get_repair", { p_repair_id: id });
 }
 
+/** The signed-in user's id, from the local session (no network call). */
+export async function getCareUserId(): Promise<string | null> {
+  const { data } = await supabase.auth.getSession();
+  return data.session?.user.id ?? null;
+}
+
 export async function transitionCareRepair(input: {
   repairId: string;
   toStatus: CareStatus;
@@ -320,7 +326,7 @@ export async function transitionCareRepair(input: {
   customerMessage?: string;
   internalNote?: string;
 }) {
-  return careRpc<unknown>("care_transition_status", {
+  return careRpc<CareRepairDetail>("care_transition_status", {
     p_repair_id: input.repairId,
     p_to_status: input.toStatus,
     p_expected_version: input.expectedVersion,
@@ -336,7 +342,7 @@ export async function assignCareTechnician(input: {
   expectedVersion: number;
   reason?: string;
 }) {
-  return careRpc<unknown>("care_assign_technician", {
+  return careRpc<CareRepairDetail>("care_assign_technician", {
     p_repair_id: input.repairId,
     p_technician_user_id: input.technicianUserId,
     p_expected_version: input.expectedVersion,

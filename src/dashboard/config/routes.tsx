@@ -229,6 +229,7 @@ const workspacePage = lazyPage(() => import("@/dashboard/pages/WorkspacePage"));
 const supportMessagesPage = lazyPage(() => import("@/dashboard/pages/SupportMessagesPage"));
 const loginPage = lazyPage(() => import("@/dashboard/pages/LoginPage"));
 const careQueuePage = lazyPage(() => import("@/dashboard/pages/care/CareQueuePage"));
+const careRepairPage = lazyPage(() => import("@/dashboard/pages/care/CareRepairPage"));
 
 function staticRoute(
   definition: Omit<DashboardRouteDefinition, "match"> & { path: string },
@@ -851,6 +852,12 @@ const routes: DashboardRouteDefinition[] = [
       order: 0,
     },
   }),
+  {
+    id: "care-repair",
+    page: careRepairPage,
+    match: pattern(/^\/dashboard\/care\/repairs\/([^/]+)$/, ["id"]),
+    render: (Page, match) => createElement(Page, { id: match.params.id }),
+  },
 ];
 
 function routeMatches(definition: DashboardRouteDefinition, path: string) {
