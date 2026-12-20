@@ -84,6 +84,24 @@ const prepare = (actor, repairId, overrides = {}) =>
 const confirm = (actor, attachmentId) =>
   rpc(actors[actor].client, "care_confirm_attachment", { p_attachment_id: attachmentId });
 
+const SHA256 = "a".repeat(64);
+
+/** What the care-attachments Edge Function records once the stored bytes check out. */
+const verify = (attachmentId, size) =>
+  rpc(service, "care_record_attachment_verification", {
+    p_attachment_id: attachmentId,
+    p_size_bytes: size,
+    p_sha256: SHA256,
+  });
+
+/** A clean malware-scan result, as a scanner would record it. */
+const markClean = (attachmentId) =>
+  rpc(service, "care_record_attachment_scan", {
+    p_attachment_id: attachmentId,
+    p_result: "clean",
+    p_engine: "test-scanner",
+  });
+
 /** Asserts the RPC fails with exactly this code and, when given, this detail. */
 async function failsWith(client, name, args, code, detail) {
   const { error } = await client.rpc(name, args);
@@ -140,15 +158,27 @@ const objectCount = async (name) =>
     await sql`select count(*)::int as n from storage.objects where bucket_id = ${BUCKET} and name = ${name}`
   )[0].n;
 
-/** Reserve, upload and confirm: a ready attachment. */
+/**
+ * Reserve, upload, verify and confirm: a ready attachment. A file asked for as
+ * "customer" is scanned clean and then shared, since nothing starts shared.
+ */
 async function attached(actor, repairId, overrides = {}) {
-  const row = await prepare(actor, repairId, overrides);
-  const declared = photo(overrides);
+  const { visibility, ...rest } = overrides;
+  const row = await prepare(actor, repairId, rest);
+  const declared = photo(rest);
   await upload(actor, row.storage_path, {
     size: declared.size_bytes,
     mimetype: declared.mime_type,
   });
-  return confirm(actor, row.id);
+  await verify(row.id, declared.size_bytes);
+  const confirmed = await confirm(actor, row.id);
+  if (visibility !== "customer") return confirmed;
+  const clean = await markClean(confirmed.id);
+  return rpc(actors[actor].client, "care_set_attachment_visibility", {
+    p_attachment_id: clean.id,
+    p_visibility: "customer",
+    p_expected_version: clean.version,
+  });
 }
 
 before(async () => {
@@ -412,10 +442,11 @@ describe("reserving an upload", () => {
     await sql`
       insert into private.repair_attachments
         (repair_request_id, kind, visibility, storage_path, mime_type, declared_size_bytes,
-         size_bytes, file_name, uploaded_by, confirmed_at)
+         size_bytes, file_name, uploaded_by, confirmed_at,
+         verified_at, verified_size_bytes, verified_sha256)
       select ${full.id}, 'progress', 'internal',
         'repairs/' || ${full.id} || '/' || gen_random_uuid() || '.jpg', 'image/jpeg', 10, 10,
-        'seed.jpg', ${actors.reception.user.id}, now()
+        'seed.jpg', ${actors.reception.user.id}, now(), now(), 10, ${SHA256}
       from generate_series(1, 200)`;
     await failsWith(
       actors.manager.client,
@@ -580,6 +611,7 @@ describe("confirming an upload", () => {
   test("confirm records the real size and is idempotent", async () => {
     const row = await prepare("reception", repair.id, { size_bytes: 1000 });
     await upload("reception", row.storage_path, { size: 2048 });
+    await verify(row.id, 2048);
     const first = await confirm("reception", row.id);
     assert.ok(first.confirmed_at);
     assert.equal(first.size_bytes, 2048);
@@ -606,11 +638,14 @@ describe("reading files", () => {
     for (const actor of ["finance", "reports", "techB", "customerA", null]) {
       assert.equal(await canRead(actor, file.storage_path), false, String(actor));
     }
-    // A pending reservation is readable by the same people (insert ... returning).
+    // An unconfirmed upload has not had its bytes checked: only its uploader
+    // reads it (insert ... returning needs that), nobody else.
     const pending = await prepare("techA", repair.id);
     await upload("techA", pending.storage_path);
-    assert.equal(await canRead("reception", pending.storage_path), true);
-    assert.equal(await canRead("finance", pending.storage_path), false);
+    assert.equal(await canRead("techA", pending.storage_path), true);
+    for (const actor of ["reception", "manager", "admin", "finance"]) {
+      assert.equal(await canRead(actor, pending.storage_path), false, actor);
+    }
   });
 
   test("reassignment moves read access, and an archived file is readable by nobody", async () => {
@@ -639,7 +674,7 @@ describe("sharing and archiving", () => {
   });
 
   test("the uploader or a manager changes visibility; others cannot; versions are checked", async () => {
-    const file = await attached("techA", repair.id);
+    const file = await markClean((await attached("techA", repair.id)).id);
     const shared = await rpc(actors.techA.client, "care_set_attachment_visibility", {
       p_attachment_id: file.id,
       p_visibility: "customer",
@@ -848,10 +883,7 @@ describe("views", () => {
       file_name: "secret-name.jpg",
     });
     customerRepair.internal = await attached("reception", id, { caption: "Internal only" });
-    customerRepair.pending = await prepare("reception", id, {
-      visibility: "customer",
-      caption: "Pending",
-    });
+    customerRepair.pending = await prepare("reception", id, { caption: "Pending" });
     const withdrawn = await attached("reception", id, {
       visibility: "customer",
       caption: "Withdrawn",
@@ -972,6 +1004,7 @@ describe("rollback", () => {
   test("3B rolls back cleanly and leaves 3A in place; then 3A and Phase 1 follow", async () => {
     const [repair] = await sql`select id from public.repair_requests limit 1`;
     await inAbortedTransaction(async (tx) => {
+      await tx.unsafe(await rollbackFile("20261220210000_care_attachment_verification.down.sql"));
       await tx.unsafe(await rollbackFile("20261220200000_care_phase3b.down.sql"));
       const [left] = await tx`
         select
@@ -1007,6 +1040,7 @@ describe("rollback", () => {
     await inAbortedTransaction(async (tx) => {
       await tx`select set_config('storage.allow_delete_query', 'true', true)`;
       await tx`delete from storage.objects where bucket_id = 'repair-private'`;
+      await tx.unsafe(await rollbackFile("20261220210000_care_attachment_verification.down.sql"));
       await tx.unsafe(await rollbackFile("20261220200000_care_phase3b.down.sql"));
       const [left] =
         await tx`select count(*)::int as n from storage.buckets where id = 'repair-private'`;
