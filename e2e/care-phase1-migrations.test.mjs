@@ -124,6 +124,14 @@ test("public SECURITY DEFINER functions are reachable by service_role only", () 
   }
 });
 
+test("optimistic concurrency checks are null-safe", () => {
+  // `version <> null` is NULL, which an IF treats as false: a caller who
+  // omitted the version would skip the conflict check entirely.
+  absent(all, /version\s*(<>|!=)\s*p_expected_version/i, "null-unsafe version check");
+  const checks = all.match(/version is distinct from p_expected_version/g) ?? [];
+  assert.equal(checks.length, 3, "settings, transition and assignment each check the version");
+});
+
 test("Care ships switched off", () => {
   for (const flag of [
     "care_enabled",

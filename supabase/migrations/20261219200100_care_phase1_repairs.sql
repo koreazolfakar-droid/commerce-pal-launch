@@ -989,7 +989,7 @@ begin
   if not found or not private.can_access_repair(p_repair_id) then
     raise exception using errcode = 'P0002', message = 'care_repair_not_found';
   end if;
-  if v_repair.version <> p_expected_version then
+  if v_repair.version is distinct from p_expected_version then
     raise exception using errcode = '40001', message = 'care_version_conflict';
   end if;
 
@@ -1100,7 +1100,7 @@ begin
   if not found then
     raise exception using errcode = 'P0002', message = 'care_repair_not_found';
   end if;
-  if v_repair.version <> p_expected_version then
+  if v_repair.version is distinct from p_expected_version then
     raise exception using errcode = '40001', message = 'care_version_conflict';
   end if;
   if v_repair.status in ('delivered', 'cancelled') then

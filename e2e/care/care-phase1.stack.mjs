@@ -632,6 +632,43 @@ describe("lifecycle engine and technician scoping", () => {
     );
   });
 
+  test("a null expected version is a conflict, never a bypass", async () => {
+    const probe = await staffRepair(actors.reception.client, {
+      category_id: ids.other,
+      custom_name: "Version probe",
+    });
+    const repairBefore = await repairVersion(probe.id);
+    const [settingsBefore] = await sql`select version from public.repair_settings where id`;
+    await rejects(
+      actors.admin.client,
+      "care_transition_status",
+      { p_repair_id: probe.id, p_to_status: "inspection", p_expected_version: null },
+      /care_version_conflict/,
+    );
+    await rejects(
+      actors.manager.client,
+      "care_assign_technician",
+      {
+        p_repair_id: probe.id,
+        p_technician_user_id: actors.techA.user.id,
+        p_expected_version: null,
+      },
+      /care_version_conflict/,
+    );
+    await rejects(
+      actors.admin.client,
+      "care_update_settings",
+      { p_settings: { care_enabled: true }, p_expected_version: null },
+      /care_version_conflict/,
+    );
+    assert.deepEqual(await repairVersion(probe.id), repairBefore);
+    const [settingsAfter] = await sql`select version from public.repair_settings where id`;
+    assert.equal(settingsAfter.version, settingsBefore.version);
+    const assignments =
+      await sql`select count(*)::int as n from public.repair_assignments where repair_request_id = ${probe.id}`;
+    assert.equal(assignments[0].n, 0);
+  });
+
   test("full happy path with hold, QC failure and delivery", async () => {
     const id = repairs.laptop.id;
     await transition(actors.techA.client, id, "inspection", {

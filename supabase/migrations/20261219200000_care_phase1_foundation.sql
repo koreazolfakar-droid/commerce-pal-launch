@@ -621,7 +621,7 @@ begin
     end if;
   end loop;
   select * into v_row from public.repair_settings where id for update;
-  if v_row.version <> p_expected_version then
+  if v_row.version is distinct from p_expected_version then
     raise exception using errcode = '40001', message = 'care_version_conflict';
   end if;
   update public.repair_settings set
