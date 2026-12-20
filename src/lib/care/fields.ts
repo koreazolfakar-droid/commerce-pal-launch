@@ -149,3 +149,7 @@ export function missingRequiredCareFields(
     .filter((field) => field.is_required && !isFilledCareValue(attributes[field.key]))
     .map((field) => field.key);
 }
+
+export function effectiveCareFieldKeys(fields: Pick<CareFieldDefinition, "key">[]): Set<string> {
+  return new Set(fields.map((field) => field.key));
+}

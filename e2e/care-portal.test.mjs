@@ -401,3 +401,220 @@ test("required custom fields are reported by key", () => {
   ]);
   assert.deepEqual(missingRequiredCareFields(fields, { storage: "128 GB", warranty: false }), []);
 });
+
+const requestModule = await import("../src/lib/care/request.ts");
+const {
+  buildCareRequestPayload,
+  careDraftStorageKey,
+  emptyCareRequestDraft,
+  newCareIdempotencyKey,
+  parseStoredCareDraft,
+  stepForCareError,
+  validateCareRequestStep,
+} = requestModule;
+
+const TODAY = "2026-12-20";
+const ctx = (overrides = {}) => ({ fields: [], identifiers: null, today: TODAY, ...overrides });
+const fullDraft = () => {
+  const draft = emptyCareRequestDraft({
+    fullName: " Lina Haddad ",
+    phone: "+961 70 123 456",
+    email: "Lina@Example.com ",
+  });
+  Object.assign(draft.device, {
+    categoryId: "cat",
+    deviceTypeId: "type",
+    brandId: "brand",
+    modelId: "model",
+    customName: "My neighbour's phone",
+    serialNumber: " SN-1 ",
+    imei: "35-209900-176148-1",
+    attributes: { storage: " 128 GB ", empty: " ", ghost: "x", tags: [] },
+  });
+  Object.assign(draft.problem, {
+    description: " Screen cracked ",
+    symptoms: "",
+    startedOn: "2026-12-01",
+  });
+  draft.customerNote = "Call after 5";
+  return draft;
+};
+
+test("the payload is exactly what the database expects and nothing more", () => {
+  const fields = [
+    field({ key: "storage" }),
+    field({ key: "empty" }),
+    field({ key: "tags", data_type: "multiselect" }),
+  ];
+  const payload = buildCareRequestPayload(fullDraft(), fields);
+  assert.deepEqual(payload, {
+    device: {
+      category_id: "cat",
+      device_type_id: "type",
+      model_id: "model",
+      serial_number: "SN-1",
+      imei: "352099001761481",
+      attributes: { storage: "128 GB" },
+    },
+    problem: { description: "Screen cracked", started_on: "2026-12-01" },
+    contact: {
+      name: "Lina Haddad",
+      phone: "+961 70 123 456",
+      email: "lina@example.com",
+      preferred_channel: "whatsapp",
+    },
+    customer_note: "Call after 5",
+    service_mode: "drop_off",
+    terms_accepted: true,
+  });
+  const text = JSON.stringify(payload);
+  for (const key of [
+    "priority",
+    "store_customer_id",
+    "status",
+    "assigned_technician_id",
+    "device_id",
+    "brand_id",
+    "custom_name",
+  ])
+    assert.ok(!text.includes(`"${key}"`), key);
+
+  const noModel = fullDraft();
+  noModel.device.modelId = "";
+  const custom = buildCareRequestPayload(noModel, fields);
+  assert.equal(custom.device.brand_id, "brand");
+  assert.equal(custom.device.custom_name, "My neighbour's phone");
+});
+
+test("limits count characters like Postgres", () => {
+  const draft = fullDraft();
+  draft.contact.name = "😀".repeat(120);
+  assert.deepEqual(validateCareRequestStep(3, draft, ctx()), []);
+  draft.contact.name = "😀".repeat(121);
+  assert.deepEqual(validateCareRequestStep(3, draft, ctx()), [
+    { field: "contact.name", code: "care_contact_name_invalid" },
+  ]);
+});
+
+test("each step reports the database's codes", () => {
+  const codes = (step, draft, c = ctx()) => validateCareRequestStep(step, draft, c);
+  const draft = fullDraft();
+  draft.contact.phone = "";
+  assert.deepEqual(codes(3, draft), [
+    { field: "contact.phone", code: "care_contact_phone_required" },
+  ]);
+  draft.contact.phone = "abc";
+  assert.deepEqual(codes(3, draft), [
+    { field: "contact.phone", code: "care_contact_phone_invalid" },
+  ]);
+  draft.contact.phone = "٠٣ ١٢٣ ٤٥٦";
+  assert.deepEqual(codes(3, draft), []);
+  draft.contact.email = "not-an-email";
+  assert.deepEqual(codes(3, draft), [
+    { field: "contact.email", code: "care_contact_email_invalid" },
+  ]);
+
+  const problem = fullDraft();
+  problem.problem.startedOn = "2026-12-21";
+  assert.deepEqual(codes(2, problem), [
+    { field: "problem.startedOn", code: "care_problem_started_on_invalid" },
+  ]);
+  problem.problem.startedOn = "";
+  problem.problem.description = "  ";
+  assert.deepEqual(codes(2, problem), [
+    { field: "problem.description", code: "care_problem_description_required" },
+  ]);
+
+  const device = fullDraft();
+  device.device.attributes = {};
+  assert.deepEqual(
+    codes(
+      1,
+      device,
+      ctx({ fields: [field({ key: "grinder", data_type: "boolean", is_required: true })] }),
+    ),
+    [{ field: "attributes.grinder", code: "care_attribute_required" }],
+  );
+  device.device.imei = "";
+  assert.deepEqual(
+    codes(1, device, ctx({ identifiers: { imei_policy: "required", serial_policy: "optional" } })),
+    [{ field: "device.imei", code: "care_device_imei_required" }],
+  );
+  device.device.imei = "123";
+  assert.deepEqual(codes(1, device, ctx()), [
+    { field: "device.imei", code: "care_device_imei_invalid" },
+  ]);
+  device.device.imei = "";
+  device.device.serialNumber = "S";
+  assert.deepEqual(
+    codes(1, device, ctx({ identifiers: { imei_policy: "hidden", serial_policy: "hidden" } })),
+    [{ field: "device.serialNumber", code: "care_device_serial_not_applicable" }],
+  );
+  const unnamed = emptyCareRequestDraft();
+  unnamed.device.categoryId = "cat";
+  assert.deepEqual(codes(1, unnamed), [
+    { field: "device.customName", code: "care_device_name_required" },
+  ]);
+  assert.deepEqual(codes(1, emptyCareRequestDraft()), [
+    { field: "device.categoryId", code: "care_device_category_invalid" },
+    { field: "device.customName", code: "care_device_name_required" },
+  ]);
+  assert.deepEqual(codes(4, emptyCareRequestDraft()), []);
+});
+
+test("server codes send the customer back to the right step", () => {
+  const table = {
+    care_device_imei_invalid: 1,
+    care_attribute_required: 1,
+    care_attribute_invalid: 1,
+    care_service_mode_unavailable: 1,
+    care_problem_description_required: 2,
+    care_customer_note_invalid: 2,
+    care_contact_phone_invalid: 3,
+    care_terms_required: 4,
+    care_idempotency_conflict: 4,
+    anything_else: 4,
+  };
+  for (const [code, step] of Object.entries(table))
+    assert.equal(stepForCareError(code), step, code);
+});
+
+test("idempotency keys are long and random; drafts are bound to one identity", () => {
+  const a = newCareIdempotencyKey();
+  const b = newCareIdempotencyKey();
+  assert.match(a, /^[A-Za-z0-9_-]{32}$/);
+  assert.notEqual(a, b);
+  assert.equal(
+    newCareIdempotencyKey((bytes) => bytes.fill(255)),
+    "_".repeat(32),
+  );
+
+  assert.equal(careDraftStorageKey("user-a"), "space-call:care-request:user-a");
+  const stored = JSON.stringify({
+    identity: "user-a",
+    idempotencyKey: a,
+    step: 3,
+    draft: fullDraft(),
+  });
+  assert.equal(parseStoredCareDraft(stored, "guest"), null);
+  const parsed = parseStoredCareDraft(stored, "user-a");
+  assert.equal(parsed.step, 3);
+  assert.equal(parsed.draft.contact.email, "Lina@Example.com ");
+  assert.equal(parseStoredCareDraft("{bad", "user-a"), null);
+  assert.equal(
+    parseStoredCareDraft(JSON.stringify({ identity: "user-a", idempotencyKey: "short" }), "user-a"),
+    null,
+  );
+  const odd = parseStoredCareDraft(
+    JSON.stringify({
+      identity: "guest",
+      idempotencyKey: a,
+      step: 9,
+      draft: { contact: { preferredChannel: "fax", name: 5 } },
+    }),
+    "guest",
+  );
+  assert.equal(odd.step, 1);
+  assert.equal(odd.draft.contact.preferredChannel, "whatsapp");
+  assert.equal(odd.draft.contact.name, "");
+});
