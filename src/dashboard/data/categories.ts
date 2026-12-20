@@ -277,6 +277,29 @@ export async function attachDashboardCategorySpecTemplate(
   return updateDashboardCategory({ ...current, specTemplate: template });
 }
 
+/**
+ * Turn a hidden category on so it shows in the store's category menu and
+ * page. Only `active` changes; name, slug, image, order and fields are written
+ * back as they are now in the database.
+ */
+export async function showDashboardCategoryInStore(categoryId: string): Promise<CatalogCategory> {
+  await requireDashboardStaff();
+  const { data, error } = await supabase
+    .from("store_categories")
+    .select("*")
+    .eq("id", categoryId)
+    .single();
+  throwIfError(error, "Loading category failed");
+  if (!data) throw new Error("Category not found.");
+  const current = mapCategory(data as CategoryRow);
+  if (current.active) return current;
+  if (normalizeCategorySlug(current.slug) !== current.slug) {
+    // Saving through the category RPC would rewrite this slug (and its URL).
+    throw new Error("Open this category in Categories to show it in the store.");
+  }
+  return updateDashboardCategory({ ...current, active: true });
+}
+
 export async function uploadDashboardCategoryImage(
   category: CatalogCategory,
   source: File,

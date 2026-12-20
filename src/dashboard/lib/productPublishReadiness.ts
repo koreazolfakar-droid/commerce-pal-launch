@@ -55,6 +55,11 @@ export type ProductReviewInput = {
   /** False for types without a brand (Alfa, Touch recharge): no brand tip. */
   brandApplies?: boolean;
   categoryId: string;
+  /**
+   * The chosen category is switched off in the store. The product still lists
+   * in search and All products, but not under the category, so it is a tip.
+   */
+  categoryHidden?: boolean;
   sku: string;
   barcode: string;
   seoTitle: string;
@@ -182,6 +187,11 @@ export function buildProductPublishReadiness(input: ProductReviewInput): Product
     "category", "product-information", "Category", "التصنيف",
     "Choose the matching category to show the right specifications.",
     "اختر التصنيف الصحيح لعرض المواصفات المناسبة.",
+  );
+  if (input.categoryId && input.categoryHidden) addTip(
+    "category-hidden", "product-information", "Hidden category", "فئة مخفية",
+    "This category is hidden from the store, so the product won't show under it. Show the category in the store from the type picker or Categories.",
+    "هالفئة مخفية عن المتجر، فالمنتج ما بيطلع تحتها. أظهر الفئة بالمتجر من اختيار النوع أو من صفحة الفئات.",
   );
   if (input.brandApplies !== false && !input.brandId) addTip(
     "brand", "product-information", "Brand", "العلامة التجارية",

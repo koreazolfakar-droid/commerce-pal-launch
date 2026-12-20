@@ -1,0 +1,51 @@
+# Temporary: before/after screenshots for the add-product fixes PR.
+# Removed again before the PR is merged.
+name: Temporary add-product screenshots
+
+on:
+  pull_request:
+    branches: [main]
+    paths: [".github/workflows/tmp-add-product-shots.yml", "e2e/shots/add-product-three-fixes.mjs"]
+
+permissions:
+  contents: read
+
+jobs:
+  shots:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6.1.0
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: oven-sh/setup-bun@v2.2.0
+        with:
+          bun-version: latest
+      - run: bun install --frozen-lockfile
+      - name: Remove unavailable Microsoft apt source on hosted runner
+        run: |
+          sudo find /etc/apt -type f \( -name '*.list' -o -name '*.sources' \) -exec grep -lZ 'packages.microsoft.com' {} + | xargs -0 -r sudo rm -f
+      - run: ./node_modules/.bin/playwright install --with-deps chromium
+      - name: Screenshots after (this branch) and before (main)
+        run: |
+          shoot() {
+            bun run build
+            SPACE_CALL_VISUAL_FIXTURES=1 node --import ./e2e/helpers/storefront-fixture-fetch.mjs e2e/helpers/production-preview.mjs > /tmp/preview-$1.log 2>&1 &
+            PID=$!
+            for attempt in {1..60}; do
+              if curl --fail --silent http://127.0.0.1:4173/ > /dev/null; then break; fi
+              sleep 1
+            done
+            SHOTS_DIR=/tmp/shots/$1 SPACE_CALL_DASHBOARD_ORIGIN=http://127.0.0.1:4173 node e2e/shots/add-product-three-fixes.mjs
+            kill $PID
+            sleep 1
+          }
+          shoot after
+          git checkout "origin/${{ github.base_ref }}" -- src
+          shoot before
+      - uses: actions/upload-artifact@v4
+        with:
+          name: add-product-shots
+          path: /tmp/shots
+          retention-days: 3

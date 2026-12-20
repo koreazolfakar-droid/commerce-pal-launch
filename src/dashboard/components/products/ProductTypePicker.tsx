@@ -108,6 +108,8 @@ export function ProductTypePicker({
   disabled,
   onPick,
   onFillWithAi,
+  onShowCategory,
+  showingCategory = false,
 }: {
   ar: boolean;
   categories: readonly PickerCategory[];
@@ -116,6 +118,9 @@ export function ProductTypePicker({
   disabled: boolean;
   onPick: (type: ProductTypeProfile) => void;
   onFillWithAi: () => void;
+  /** Turns the selected hidden category on. Omitted: the warning only explains. */
+  onShowCategory?: () => void;
+  showingCategory?: boolean;
 }) {
   const selectedCategory =
     categories.find((category) => category.id === selectedCategoryId) ?? null;
@@ -256,11 +261,6 @@ export function ProductTypePicker({
             <span className="text-muted-foreground">
               {" "}
               · {ar ? "الفئة" : "Category"}: {selectedCategory.name}
-              {selectedCategory.active === false
-                ? ar
-                  ? " (مخفية عن المتجر)"
-                  : " (hidden from storefront)"
-                : ""}
             </span>
           </p>
         ) : selectedType && selectedCategory && selectedService ? (
@@ -277,11 +277,6 @@ export function ProductTypePicker({
             <span className="text-muted-foreground">
               {" "}
               · {ar ? "الفئة" : "Category"}: {selectedCategory.name}
-              {selectedCategory.active === false
-                ? ar
-                  ? " (مخفية عن المتجر)"
-                  : " (hidden from storefront)"
-                : ""}
             </span>
           </p>
         ) : selectedCategory && !selectedType ? (
@@ -296,6 +291,36 @@ export function ProductTypePicker({
               ? "ما لقيت النوع؟ كمّل عادي واختار الفئة من تحت."
               : "Not listed? Carry on and choose the category below."}
           </p>
+        ) : null}
+        {selectedCategory && selectedCategory.active === false ? (
+          <div
+            role="note"
+            data-testid="product-type-hidden-category"
+            className="mt-2 flex flex-col gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-amber-900 dark:text-amber-200 sm:flex-row sm:items-center sm:justify-between"
+          >
+            <p>
+              <span className="font-semibold">
+                {ar
+                  ? `فئة «${selectedCategory.name}» مخفية عن المتجر. `
+                  : `The “${selectedCategory.name}” category is hidden from the store. `}
+              </span>
+              {ar
+                ? "المنتج بيطلع بالبحث وبكل المنتجات، بس ما بيطلع بقائمة الفئات ولا بصفحة الفئة."
+                : "The product still shows in search and All products, but not in the category menu or the category's page."}
+            </p>
+            {onShowCategory ? (
+              <button
+                type="button"
+                onClick={onShowCategory}
+                disabled={disabled || showingCategory}
+                aria-busy={showingCategory}
+                className="dashboard-button inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-lg border border-amber-500/50 bg-card px-3 text-xs font-semibold text-foreground disabled:opacity-60"
+              >
+                {showingCategory ? <Loader2 className="size-3.5 animate-spin" aria-hidden="true" /> : null}
+                {ar ? "أظهر الفئة بالمتجر" : "Show it in the store"}
+              </button>
+            ) : null}
+          </div>
         ) : null}
       </div>
     </section>
