@@ -15,6 +15,7 @@ import { parseDashboardThrottleDecision, type DashboardThrottleDecision } from "
 import type { User } from "@supabase/supabase-js";
 import type { Tables } from "@/integrations/supabase/types";
 import { broadcastStorefrontRefresh, invalidateNativeStoreCache } from "@/lib/nativeStore";
+import { planServiceGalleryImage } from "@/lib/servicePackages";
 import {
   convertProductImageToWebp,
   convertProductThumbnailToWebp,
@@ -1704,6 +1705,51 @@ export async function uploadDashboardProductImage(
       .remove([uploaded.objectPath, uploaded.thumbnailObjectPath]);
     throw error;
   }
+}
+
+/**
+ * A digital service has no photo panel: its image is its first package
+ * picture. The store publishes only a product with a gallery image, and the
+ * product editor adds one only when the product is first created, which for a
+ * service is before its package pictures are uploaded. This gives the
+ * service's gallery that picture (or points an older package picture at the
+ * new one). A photo the merchant uploaded is never replaced, and the package
+ * file itself is never copied, moved or deleted.
+ */
+export async function ensureDashboardServiceProductImage(
+  productId: string,
+  coverUrl: string,
+  altText: string,
+): Promise<DashboardProductImage | null> {
+  await requireDashboardRole();
+  const images = await listDashboardProductImages(productId);
+  const plan = planServiceGalleryImage(images, coverUrl, productId);
+  if (plan.action === "none") return null;
+  const { data, error } =
+    plan.action === "insert"
+      ? await supabase
+          .from("store_product_images")
+          .insert({
+            product_id: productId,
+            url: plan.url,
+            alt_text: altText.trim().slice(0, 500),
+            sort_order: 0,
+            is_primary: !images.some((image) => image.isPrimary),
+          })
+          .select("*")
+          .single()
+      : await supabase
+          .from("store_product_images")
+          .update({ url: plan.url, thumbnail_url: null })
+          .eq("id", plan.imageId)
+          .eq("product_id", productId)
+          .select("*")
+          .single();
+  throwIfError(error, "Saving the service image failed");
+  if (!data) throw new Error("Saving the service image returned no row.");
+  invalidateNativeStoreCache();
+  broadcastStorefrontRefresh();
+  return mapProductImage(data as ImageRow);
 }
 
 export async function replaceDashboardProductImage(

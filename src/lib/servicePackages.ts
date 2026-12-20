@@ -200,6 +200,55 @@ export function servicePackageCoverImage(drafts: readonly ServicePackageDraft[])
   return (withImage.find((draft) => draft.available) ?? withImage[0])?.imageUrl.trim() ?? "";
 }
 
+/** A product gallery row, as far as choosing the service image needs it. */
+export type ServiceGalleryImage = {
+  id: string;
+  url: string;
+  isPrimary: boolean;
+  sortOrder: number;
+};
+
+export type ServiceGalleryImagePlan =
+  | { action: "none" }
+  | { action: "insert"; url: string }
+  | { action: "update"; imageId: string; url: string };
+
+/** True for a package picture stored for this product (cms-media/variants/<product id>/...). */
+function isOwnPackageImage(url: string, productId: string): boolean {
+  const path = url.trim().split(/[?#]/)[0];
+  return path.includes(`/storage/v1/object/public/cms-media/variants/${productId}/`);
+}
+
+/**
+ * The store publishes a product only when its gallery has an image, but the
+ * editor adds the gallery image only when a product is first created, and a
+ * service is created before its package pictures are uploaded. This decides
+ * how the service's gallery gets its first package picture:
+ * - no usable gallery image: add the package picture;
+ * - the picture is already in the gallery: change nothing;
+ * - the first gallery image is an older package picture of this product, or
+ *   blank: point it at the current one, so the service image follows its
+ *   first package;
+ * - anything else (a photo the merchant uploaded): leave it alone.
+ */
+export function planServiceGalleryImage(
+  images: readonly ServiceGalleryImage[],
+  coverUrl: string,
+  productId: string,
+): ServiceGalleryImagePlan {
+  const url = coverUrl.trim();
+  if (!url) return { action: "none" };
+  if (images.some((image) => image.url.trim() === url)) return { action: "none" };
+  const first = [...images].sort(
+    (left, right) => Number(right.isPrimary) - Number(left.isPrimary) || left.sortOrder - right.sortOrder,
+  )[0];
+  if (!first) return { action: "insert", url };
+  if (!first.url.trim() || isOwnPackageImage(first.url, productId)) {
+    return { action: "update", imageId: first.id, url };
+  }
+  return { action: "none" };
+}
+
 /** True when at least one package has a saved image or one waiting to upload. */
 export function servicePackagesHaveImage(
   drafts: readonly ServicePackageDraft[],
