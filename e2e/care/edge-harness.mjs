@@ -8,7 +8,11 @@ import ts from "typescript";
 
 const read = (path) => readFile(new URL("../../" + path, import.meta.url), "utf8");
 export const carePublicSource = await read("supabase/functions/care-public/index.ts");
+export const careCustomerSource = await read("supabase/functions/care-customer/index.ts").catch(
+  () => "",
+);
 const bodySource = await read("supabase/functions/_shared/requestBody.ts");
+const careSharedSource = await read("supabase/functions/_shared/care.ts");
 
 function evaluate(source, require, extra = {}) {
   const exports = {};
@@ -37,27 +41,34 @@ function evaluate(source, require, extra = {}) {
   return exports;
 }
 
-const bodyModule = evaluate(bodySource, () => {
+const noDependencies = () => {
   throw new Error("Unexpected dependency");
-});
+};
+const bodyModule = evaluate(bodySource, noDependencies);
 
 /**
  * @param {object} options
  * @param {(url: string, key: string) => unknown} options.createClient
  * @param {Record<string, string>} options.env
  * @param {typeof fetch} [options.fetch]
+ * @param {Partial<Console>} [options.console] receives the function's log calls
  */
-export function loadHandler(source, { createClient, env, fetch: fetchImpl }) {
+export function loadHandler(source, { createClient, env, fetch: fetchImpl, console: logger }) {
   let handler;
+  const consoleImpl = { warn() {}, error() {}, log() {}, ...(logger ?? {}) };
+  // A fresh copy per handler so its console is the one this test passes.
+  const careModule = evaluate(careSharedSource, noDependencies, { console: consoleImpl });
   evaluate(
     source,
     (name) => {
       if (name === "../_shared/requestBody.ts") return bodyModule;
+      if (name === "../_shared/care.ts") return careModule;
       if (name.startsWith("npm:@supabase/supabase-js")) return { createClient };
       if (name.startsWith("jsr:")) return {};
       throw new Error("Unexpected dependency " + name);
     },
     {
+      console: consoleImpl,
       fetch:
         fetchImpl ??
         (async () => {
@@ -92,8 +103,8 @@ export function turnstileStub(outcome) {
   return { fetch: fetchImpl, calls };
 }
 
-export function request(body, headers = {}) {
-  return new Request("https://fixture.supabase.co/functions/v1/care-public", {
+export function request(body, headers = {}, path = "/functions/v1/care-public") {
+  return new Request("https://fixture.supabase.co" + path, {
     method: "POST",
     headers: { "content-type": "application/json", ...headers },
     body: typeof body === "string" ? body : JSON.stringify(body),

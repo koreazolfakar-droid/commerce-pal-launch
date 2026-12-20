@@ -26,9 +26,19 @@ function harness({
   rateError = false,
   turnstile = "pass",
   envOverrides = {},
+  settings = { data: null, error: null },
 } = {}) {
   const calls = [];
   const db = {
+    from: (table) => ({
+      select: (columns) => ({
+        maybeSingle: async () => {
+          calls.push({ name: `from:${table}`, args: { columns } });
+          if (typeof settings === "function") return settings();
+          return settings;
+        },
+      }),
+    }),
     rpc: async (name, args) => {
       calls.push({ name, args });
       if (name === "consume_edge_rate_limit") {
@@ -47,8 +57,8 @@ function harness({
     env: { ...env, ...envOverrides },
     fetch: captcha.fetch,
   });
-  const invoke = async (body, headers) => {
-    const response = await handler(request(body, headers));
+  const invoke = async (body, headers, path) => {
+    const response = await handler(request(body, headers, path));
     return { response, body: response.status === 204 ? null : await response.json() };
   };
   return { invoke, handler, calls, captcha };
@@ -367,5 +377,137 @@ test("the function is anonymous by config and not yet deployed by CI", async () 
   const { readFile } = await import("node:fs/promises");
   const config = await readFile(new URL("../supabase/config.toml", import.meta.url), "utf8");
   assert.match(config, /\[functions\.care-public\][^[]*verify_jwt = false/);
-  assert.doesNotMatch(carePublicSource, /SUPABASE_ANON_KEY|from\("repair_/);
+  assert.doesNotMatch(carePublicSource, /SUPABASE_ANON_KEY/);
+});
+
+test("the only table read is the four settings flags", () => {
+  const reads = carePublicSource.match(/\.from\(/g) ?? [];
+  assert.equal(reads.length, 1);
+  assert.match(
+    carePublicSource,
+    /\.from\("repair_settings"\)\.select\(FEATURE_FLAGS\)\.maybeSingle\(\)/,
+  );
+  assert.match(
+    carePublicSource,
+    /FEATURE_FLAGS =\s*"care_enabled, public_tracking_enabled, guest_submissions_enabled, customer_portal_enabled";/,
+  );
+});
+
+const FEATURES_PATH = "/functions/v1/care-public/features";
+const flags = (overrides = {}) => ({
+  data: {
+    care_enabled: true,
+    public_tracking_enabled: true,
+    guest_submissions_enabled: false,
+    customer_portal_enabled: true,
+    ...overrides,
+  },
+  error: null,
+});
+
+test("features: only the four flags, its own bucket, and all false on error", async () => {
+  const h = harness({ settings: flags() });
+  const r = await h.invoke("", {}, FEATURES_PATH);
+  assert.equal(r.response.status, 200);
+  assert.deepEqual(r.body, {
+    ok: true,
+    features: { tracking: true, guest_requests: false, portal: true },
+  });
+  const buckets = h.calls.filter((c) => c.name === "consume_edge_rate_limit");
+  assert.equal(buckets.length, 1, "only the features bucket");
+  assert.match(buckets[0].args._key, /^care-public:features:[0-9a-f]{64}$/);
+  assert.equal(buckets[0].args._limit, 300);
+  assert.equal(buckets[0].args._window_seconds, 600);
+
+  const off = harness({ settings: flags({ care_enabled: false }) });
+  assert.deepEqual((await off.invoke("", {}, FEATURES_PATH)).body.features, {
+    tracking: false,
+    guest_requests: false,
+    portal: false,
+  });
+  for (const settings of [
+    { data: null, error: { message: "permission denied" } },
+    { data: null, error: null },
+    flags({ public_tracking_enabled: "true" }),
+  ]) {
+    const failing = harness({ settings });
+    const result = await failing.invoke("", {}, FEATURES_PATH);
+    assert.equal(result.response.status, 200);
+    assert.equal(result.body.features.tracking, false);
+  }
+  const limited = harness({ settings: flags(), rateAllowed: false });
+  const blocked = await limited.invoke("", {}, FEATURES_PATH);
+  assert.equal(blocked.response.status, 429);
+  assert.ok(!limited.calls.some((c) => c.name === "from:repair_settings"));
+});
+
+test("features: the origin check and the method still apply", async () => {
+  const h = harness({ settings: flags() });
+  assert.equal(
+    (await h.invoke("", { origin: "https://evil.example" }, FEATURES_PATH)).response.status,
+    403,
+  );
+  const get = await h.handler(new Request("https://fixture.supabase.co" + FEATURES_PATH));
+  assert.equal(get.status, 405);
+  assert.equal(h.calls.length, 0);
+});
+
+test("submit: attribute errors name the field, and only a clean key", async () => {
+  for (const [details, expected] of [
+    ["grinder", { error: "care_attribute_required", field: "grinder" }],
+    ["x; y", { error: "care_attribute_required" }],
+    [null, { error: "care_attribute_required" }],
+  ]) {
+    const h = harness({
+      rpc: {
+        care_public_submit_internal: () => ({
+          data: null,
+          error: { message: "care_attribute_required", code: "22023", details },
+        }),
+      },
+    });
+    const r = await h.invoke(submitBody());
+    assert.equal(r.response.status, 422);
+    assert.deepEqual(r.body, expected, String(details));
+  }
+  const other = harness({
+    rpc: {
+      care_public_submit_internal: () => ({
+        data: null,
+        error: { message: "care_contact_phone_invalid", details: "phone" },
+      }),
+    },
+  });
+  assert.deepEqual((await other.invoke(submitBody())).body, {
+    error: "care_contact_phone_invalid",
+  });
+});
+
+test("track: a free-text device name is dropped when a model is known", async () => {
+  const device = (model) => ({ brand: "Apple", model, custom_name: "Lina's phone" });
+  for (const [model, expected] of [
+    ["iPhone 13", null],
+    [null, "Lina's phone"],
+  ]) {
+    const h = harness({
+      rpc: {
+        care_public_track_internal: () => ({
+          data: {
+            reference: "RC-AAAA-BBBB",
+            status: "received",
+            device: device(model),
+            timeline: [],
+          },
+          error: null,
+        }),
+      },
+    });
+    const r = await h.invoke({
+      action: "track",
+      reference: "RC-AAAA-BBBB",
+      secret: "S".repeat(24),
+    });
+    assert.equal(r.response.status, 200);
+    assert.equal(r.body.repair.device.custom_name, expected);
+  }
 });

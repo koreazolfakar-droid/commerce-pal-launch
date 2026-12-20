@@ -7,7 +7,7 @@ import { after, before, test } from "node:test";
 import { createClient } from "@supabase/supabase-js";
 import { carePublicSource, loadHandler, request, turnstileStub } from "./edge-harness.mjs";
 import { malformedGuestPayloads } from "./malformed-payloads.mjs";
-import { prefix, service, setSettings, sql, status } from "./stack.mjs";
+import { prefix, service, setSettings, signedInUser, sql, status, anon } from "./stack.mjs";
 
 const captcha = turnstileStub("pass");
 const handler = loadHandler(carePublicSource, {
@@ -203,4 +203,47 @@ test("switching Care off again closes every path immediately", async () => {
     { care_enabled: false, public_tracking_enabled: false, guest_submissions_enabled: false },
   );
   assert.ok(service);
+});
+
+test("features follows each flag and the master switch", async () => {
+  const features = async () => {
+    const response = await handler(
+      request(
+        "",
+        { "cf-connecting-ip": newIp(), origin: "http://localhost:3000" },
+        "/functions/v1/care-public/features",
+      ),
+    );
+    assert.equal(response.status, 200);
+    return (await response.json()).features;
+  };
+  const off = { tracking: false, guest_requests: false, portal: false };
+  const all = {
+    public_tracking_enabled: true,
+    guest_submissions_enabled: true,
+    customer_portal_enabled: true,
+  };
+  await setSettings({ care_enabled: false, ...all });
+  assert.deepEqual(await features(), off, "the master switch wins");
+  await setSettings({ care_enabled: true, ...all });
+  assert.deepEqual(await features(), { tracking: true, guest_requests: true, portal: true });
+  for (const [flag, name] of [
+    ["public_tracking_enabled", "tracking"],
+    ["guest_submissions_enabled", "guest_requests"],
+    ["customer_portal_enabled", "portal"],
+  ]) {
+    await setSettings({ care_enabled: true, ...all, [flag]: false });
+    const result = await features();
+    assert.equal(result[name], false, flag);
+    assert.equal(Object.values(result).filter(Boolean).length, 2, flag);
+  }
+  await setSettings({ care_enabled: false, ...all });
+});
+
+test("anon and signed-in customers still cannot read repair_settings", async () => {
+  const customer = await signedInUser("settings-reader");
+  for (const client of [anon, customer.client]) {
+    const { data, error } = await client.from("repair_settings").select("care_enabled");
+    assert.ok(error || (Array.isArray(data) && data.length === 0), JSON.stringify({ data, error }));
+  }
 });

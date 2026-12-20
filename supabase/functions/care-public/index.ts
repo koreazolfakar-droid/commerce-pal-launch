@@ -1,3 +1,18 @@
+import {
+  CARE_SUBMIT_ERRORS,
+  careAttributeField,
+  careClientIp,
+  careExtraOrigins,
+  careIpFingerprint,
+  careJson,
+  careRateLimit,
+  careResponseHeaders,
+  careServiceKey,
+  careWithoutRedundantName,
+  type CareRpcDb,
+  isCareOriginAllowed,
+  isPlainObject,
+} from "../_shared/care.ts";
 import { readBoundedText, RequestBodyTooLargeError } from "../_shared/requestBody.ts";
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.116.0";
@@ -11,40 +26,13 @@ import { createClient } from "npm:@supabase/supabase-js@2.116.0";
 // - responses never echo database errors, internal ids, or whether a
 //   reference exists.
 
-// Browser origins allowed to call this endpoint: exact matches only. No
-// hosting suffix is trusted, because a suffix such as .lovable.app also
-// matches every other app hosted there. A preview or staging host is added
-// one at a time, as an exact https origin, through the comma-separated
-// CARE_PUBLIC_ALLOWED_ORIGINS secret. Entries that are not a bare https
-// origin (wildcards, paths, plain http) are ignored.
-const ALLOWED_ORIGINS = new Set([
-  "https://spacecallapp.store",
-  "https://www.spacecallapp.store",
-  "https://app.spacecallapp.store",
-  "http://localhost:3000",
-  "http://localhost:5173",
-]);
-
-function configuredOrigins(raw: string | undefined) {
-  const origins = new Set<string>();
-  for (const entry of (raw ?? "").split(",")) {
-    const value = entry.trim().replace(/\/$/, "");
-    try {
-      const url = new URL(value);
-      if (url.protocol === "https:" && url.origin === value) origins.add(value);
-    } catch {
-      // Not an origin: ignored.
-    }
-  }
-  return origins;
-}
-
-const EXTRA_ORIGINS = configuredOrigins(Deno.env.get("CARE_PUBLIC_ALLOWED_ORIGINS"));
+const EXTRA_ORIGINS = careExtraOrigins(Deno.env.get("CARE_PUBLIC_ALLOWED_ORIGINS"));
 
 const MAX_BODY_BYTES = 24 * 1024;
 const RATE_WINDOW_SECONDS = 10 * 60;
 const RATE_LIMIT_PER_IP = 60;
 const TRACK_LIMIT_PER_IP = 20;
+const FEATURES_LIMIT_PER_IP = 300;
 const SUBMIT_WINDOW_SECONDS = 60 * 60;
 const SUBMIT_LIMIT_PER_IP = 5;
 const TURNSTILE_VERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
@@ -52,116 +40,11 @@ const TURNSTILE_ACTION = "care_submit";
 // Guest idempotency keys double as the right to re-issue a lost tracking
 // secret, so they must be long random values (crypto.randomUUID() or better).
 const IDEMPOTENCY_KEY = /^[A-Za-z0-9_-]{32,128}$/;
+const FEATURE_FLAGS =
+  "care_enabled, public_tracking_enabled, guest_submissions_enabled, customer_portal_enabled";
 
-// Validation outcomes a guest may see. Anything else is reported generically.
-const SUBMIT_ERRORS = new Set([
-  "care_payload_must_be_object",
-  "care_payload_too_large",
-  "care_terms_required",
-  "care_contact_invalid",
-  "care_contact_name_required",
-  "care_contact_name_invalid",
-  "care_contact_phone_required",
-  "care_contact_phone_invalid",
-  "care_contact_email_invalid",
-  "care_contact_channel_invalid",
-  "care_text_too_long",
-  "care_problem_invalid",
-  "care_problem_category_invalid",
-  "care_problem_description_required",
-  "care_problem_description_invalid",
-  "care_problem_symptoms_invalid",
-  "care_problem_started_on_invalid",
-  "care_intake_invalid",
-  "care_intake_condition_invalid",
-  "care_intake_accessories_invalid",
-  "care_customer_note_invalid",
-  "care_service_mode_unavailable",
-  "care_field_not_allowed",
-  "care_device_required",
-  "care_device_not_allowed",
-  "care_device_category_invalid",
-  "care_device_type_invalid",
-  "care_device_type_category_mismatch",
-  "care_device_brand_invalid",
-  "care_device_model_invalid",
-  "care_device_model_brand_mismatch",
-  "care_device_model_type_mismatch",
-  "care_device_name_required",
-  "care_device_name_invalid",
-  "care_device_description_invalid",
-  "care_device_purchase_flag_invalid",
-  "care_device_imei_invalid",
-  "care_device_imei_required",
-  "care_device_imei_not_applicable",
-  "care_device_serial_invalid",
-  "care_device_serial_required",
-  "care_device_serial_not_applicable",
-  "care_device_purchase_date_invalid",
-  "care_attributes_must_be_object",
-  "care_attributes_too_large",
-  "care_attribute_unknown",
-  "care_attribute_invalid",
-  "care_attribute_too_long",
-  "care_attribute_out_of_range",
-  "care_attribute_required",
-]);
-
-function isAllowedOrigin(origin: string) {
-  return !origin || ALLOWED_ORIGINS.has(origin) || EXTRA_ORIGINS.has(origin);
-}
-
-function serviceKey() {
-  const raw = Deno.env.get("SUPABASE_SECRET_KEYS");
-  if (raw) {
-    try {
-      const parsed = JSON.parse(raw) as Record<string, unknown>;
-      const value = parsed.default ?? Object.values(parsed)[0];
-      if (typeof value === "string" && value.trim()) return value.trim();
-    } catch {
-      // Fall back to the standard service-role secret.
-    }
-  }
-  return Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")?.trim() || "";
-}
-
-function responseHeaders(req: Request) {
-  const origin = req.headers.get("origin")?.trim() || "";
-  return {
-    ...(origin && isAllowedOrigin(origin)
-      ? { "Access-Control-Allow-Origin": origin, Vary: "Origin" }
-      : {}),
-    "Access-Control-Allow-Headers": "content-type, apikey, authorization, x-client-info",
-    "Access-Control-Allow-Methods": "POST, OPTIONS",
-    "Content-Type": "application/json; charset=utf-8",
-    "Cache-Control": "private, no-store, max-age=0",
-    "X-Content-Type-Options": "nosniff",
-    "Referrer-Policy": "no-referrer",
-  };
-}
-
-function json(req: Request, status: number, body: Record<string, unknown>, extra?: HeadersInit) {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { ...responseHeaders(req), ...(extra ?? {}) },
-  });
-}
-
-function clientIp(req: Request) {
-  // Only the gateway-set Cloudflare header is trusted; X-Forwarded-For and
-  // X-Real-IP are client-controlled. Missing values share one bucket.
-  const trustedIp = req.headers.get("cf-connecting-ip")?.trim() ?? "";
-  return trustedIp && trustedIp.length <= 64 && !trustedIp.includes(",") ? trustedIp : "unknown";
-}
-
-async function sha256(value: string) {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
-  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
-}
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
-}
+const json = (req: Request, status: number, body: Record<string, unknown>) =>
+  careJson(req, EXTRA_ORIGINS, status, body);
 
 async function verifyTurnstile(token: string, ip: string) {
   const secret = Deno.env.get("CARE_TURNSTILE_SECRET_KEY")?.trim() || "";
@@ -188,43 +71,46 @@ async function verifyTurnstile(token: string, ip: string) {
   }
 }
 
-// The only database surface this function uses: service-role RPCs.
-type RpcResult = { data: unknown; error: { message: string; code?: string } | null };
-type Db = { rpc(fn: string, args?: Record<string, unknown>): PromiseLike<RpcResult> };
-type RateRow = { allowed?: boolean; reset_at?: string } | null | undefined;
+// The only database surface this function uses: service-role RPCs, plus one
+// read of the four customer-facing flags.
+type FlagsResult = { data: Record<string, unknown> | null; error: { message: string } | null };
+type Db = CareRpcDb & {
+  from(table: "repair_settings"): {
+    select(columns: typeof FEATURE_FLAGS): { maybeSingle(): PromiseLike<FlagsResult> };
+  };
+};
 
-async function rateLimit(req: Request, db: Db, key: string, windowSeconds: number, limit: number) {
-  const { data, error } = await db.rpc("consume_edge_rate_limit", {
-    _key: key,
-    _window_seconds: windowSeconds,
-    _limit: limit,
-  });
-  if (error) {
-    console.error("care-public rate limiter failed", error.message);
-    return json(req, 503, { error: "temporarily_unavailable" });
+const rateLimit = (req: Request, db: Db, key: string, windowSeconds: number, limit: number) =>
+  careRateLimit(req, EXTRA_ORIGINS, db, "care-public", key, windowSeconds, limit);
+
+async function features(req: Request, db: Db) {
+  const { data, error } = await db.from("repair_settings").select(FEATURE_FLAGS).maybeSingle();
+  if (error || !data) {
+    if (error) console.error("care-public features failed");
+    return json(req, 200, {
+      ok: true,
+      features: { tracking: false, guest_requests: false, portal: false },
+    });
   }
-  const rate = (Array.isArray(data) ? data[0] : data) as RateRow;
-  if (rate?.allowed) return null;
-  const resetAt = typeof rate?.reset_at === "string" ? Date.parse(rate.reset_at) : NaN;
-  const retryAfter = Number.isFinite(resetAt)
-    ? Math.max(1, Math.ceil((resetAt - Date.now()) / 1000))
-    : windowSeconds;
-  return json(
-    req,
-    429,
-    { error: "rate_limited", retry_after: retryAfter },
-    { "Retry-After": String(retryAfter) },
-  );
+  const on = data.care_enabled === true;
+  return json(req, 200, {
+    ok: true,
+    features: {
+      tracking: on && data.public_tracking_enabled === true,
+      guest_requests: on && data.guest_submissions_enabled === true,
+      portal: on && data.customer_portal_enabled === true,
+    },
+  });
 }
 
 Deno.serve(async (req: Request) => {
   const origin = req.headers.get("origin")?.trim() || "";
-  if (!isAllowedOrigin(origin)) {
+  if (!isCareOriginAllowed(origin, EXTRA_ORIGINS)) {
     console.warn("care-public rejected origin");
     return json(req, 403, { error: "origin_not_allowed" });
   }
   if (req.method === "OPTIONS") {
-    return new Response(null, { status: 204, headers: responseHeaders(req) });
+    return new Response(null, { status: 204, headers: careResponseHeaders(req, EXTRA_ORIGINS) });
   }
   if (req.method !== "POST") return json(req, 405, { error: "method_not_allowed" });
 
@@ -238,15 +124,29 @@ Deno.serve(async (req: Request) => {
   }
 
   const url = Deno.env.get("SUPABASE_URL")?.trim() || "";
-  const secret = serviceKey();
+  const secret = careServiceKey((name) => Deno.env.get(name));
   if (!url || !secret) return json(req, 500, { error: "server_not_configured" });
 
   const db: Db = createClient(url, secret, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 
-  const ip = clientIp(req);
-  const ipFingerprint = await sha256(ip);
+  const ip = careClientIp(req);
+  const ipFingerprint = await careIpFingerprint(ip);
+
+  // The store asks for the flags on page load: own bucket, no body read, so
+  // it can never use up the tracking or general budget.
+  if (new URL(req.url).pathname.split("/").filter(Boolean).pop() === "features") {
+    const limited = await rateLimit(
+      req,
+      db,
+      `care-public:features:${ipFingerprint}`,
+      RATE_WINDOW_SECONDS,
+      FEATURES_LIMIT_PER_IP,
+    );
+    return limited ?? features(req, db);
+  }
+
   const ipLimited = await rateLimit(
     req,
     db,
@@ -310,7 +210,7 @@ Deno.serve(async (req: Request) => {
     // Wrong secret, unknown reference, expired, revoked, locked and disabled
     // all look the same to the caller.
     if (!isPlainObject(data)) return json(req, 404, { error: "not_found" });
-    return json(req, 200, { ok: true, repair: data });
+    return json(req, 200, { ok: true, repair: careWithoutRedundantName(data) });
   }
 
   if (body.action === "submit") {
@@ -347,7 +247,10 @@ Deno.serve(async (req: Request) => {
       if (error.message === "care_idempotency_conflict") {
         return json(req, 409, { error: "idempotency_conflict" });
       }
-      if (SUBMIT_ERRORS.has(error.message)) return json(req, 422, { error: error.message });
+      if (CARE_SUBMIT_ERRORS.has(error.message)) {
+        const field = careAttributeField(error);
+        return json(req, 422, field ? { error: error.message, field } : { error: error.message });
+      }
       console.error("care-public submit failed", error.code ?? "");
       return json(req, 503, { error: "temporarily_unavailable" });
     }
