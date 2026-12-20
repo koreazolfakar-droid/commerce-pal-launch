@@ -397,7 +397,7 @@ function CareQueue() {
                   <tr
                     key={row.id}
                     onClick={() => navigate(careRepairHref(row.id))}
-                    className="cursor-pointer border-b border-border hover:bg-muted"
+                    className="cursor-pointer border-b border-border hover:bg-muted max-md:!grid-cols-1"
                   >
                     <td className="px-5 py-4">
                       <Link
@@ -409,12 +409,12 @@ function CareQueue() {
                         {row.reference}
                       </Link>
                     </td>
-                    <td className="max-w-[240px] px-3 py-4 text-[12px] font-semibold text-foreground">
+                    <td className="px-3 py-4 text-[12px] font-semibold text-foreground md:max-w-[240px]">
                       <span className="line-clamp-2 break-words">
                         {careDeviceLabel(row.device, lang)}
                       </span>
                     </td>
-                    <td className="max-w-[200px] px-3 py-4 text-[12px] text-muted-foreground">
+                    <td className="px-3 py-4 text-[12px] text-muted-foreground md:max-w-[200px]">
                       <span className="line-clamp-2 break-words">{row.contact_name}</span>
                     </td>
                     <td className="px-3 py-4">

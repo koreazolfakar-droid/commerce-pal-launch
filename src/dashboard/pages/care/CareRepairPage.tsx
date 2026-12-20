@@ -544,7 +544,7 @@ function CareRepair({ id }: { id: string }) {
                   [t("Expires"), formatDate(tracking?.expires_at ?? null)],
                   [
                     t("Last used"),
-                    tracking ? (formatDate(tracking.last_used_at) ?? t("Never")) : null,
+                    tracking ? (formatDate(tracking.last_used_at) ?? t("Not used yet")) : null,
                   ],
                 ]}
               />

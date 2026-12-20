@@ -65,9 +65,15 @@ const action = (page, name) =>
   page.getByRole("region", { name: "Next steps" }).getByRole("button", { name, exact: true });
 
 before(async () => {
+  // Set every flag the tests read, so they do not depend on what another file left.
   [savedSettings] =
-    await sql`select care_enabled, guest_submissions_enabled from public.repair_settings where id`;
-  await setSettings({ care_enabled: true, guest_submissions_enabled: true });
+    await sql`select care_enabled, guest_submissions_enabled, public_tracking_enabled
+    from public.repair_settings where id`;
+  await setSettings({
+    care_enabled: true,
+    guest_submissions_enabled: true,
+    public_tracking_enabled: false,
+  });
   const slug = `ui-${tag.toLowerCase()}`;
   [{ id: ids.category }] =
     await sql`insert into public.repair_device_categories (slug, name_en, name_ar)
@@ -593,7 +599,10 @@ describe("technician scope and Arabic phones", () => {
     assert.equal(await action(detail, "Cancel repair").count(), 0);
     assert.equal(await detail.getByLabel("Choose a technician").count(), 0);
     assert.equal(await detail.getByRole("region", { name: "Customer tracking" }).count(), 0);
-    assert.equal(await detail.getByRole("button", { name: "Issue a new tracking code" }).count(), 0);
+    assert.equal(
+      await detail.getByRole("button", { name: "Issue a new tracking code" }).count(),
+      0,
+    );
     await detail.context().close();
   });
 
@@ -615,6 +624,23 @@ describe("technician scope and Arabic phones", () => {
       }));
       assert.equal(layout.dir, "rtl", path);
       assert.ok(layout.overflow <= 0, `${path} scrolls sideways by ${layout.overflow}px`);
+      // Table rows become cards on a phone. A cell squeezed into half a card
+      // breaks words such as "iPhone" in the middle, so every cell spans the card.
+      if (path === "/dashboard/care" || path.endsWith("/setup") || path.endsWith("/settings")) {
+        await page.locator("#dashboard-main tbody tr").first().waitFor();
+      }
+      const narrowest = await page.evaluate(() =>
+        Math.min(
+          1,
+          ...[...document.querySelectorAll("#dashboard-main tbody tr")].flatMap((row) => {
+            const width = row.getBoundingClientRect().width;
+            return [...row.querySelectorAll("td")].map(
+              (cell) => cell.getBoundingClientRect().width / width,
+            );
+          }),
+        ),
+      );
+      assert.ok(narrowest > 0.8, `${path} squeezes a card cell to ${Math.round(narrowest * 100)}%`);
       if (path === "/dashboard/care") {
         await page.getByRole("button", { name: "فتح قائمة لوحة التحكم" }).click();
         await sidebar(page).getByText("الصيانة", { exact: true }).first().waitFor();

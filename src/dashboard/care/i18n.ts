@@ -213,7 +213,7 @@ export const careArabic: Record<string, string> = {
   Issued: "تاريخ الإصدار",
   Expires: "ينتهي في",
   "Last used": "آخر استخدام",
-  Never: "أبدًا",
+  "Not used yet": "لم يُستخدم بعد",
   "Issue a new tracking code": "إصدار رمز تتبع جديد",
   "Any earlier code stops working. The new code is shown once.":
     "يتوقف أي رمز سابق عن العمل. يُعرض الرمز الجديد مرة واحدة.",
