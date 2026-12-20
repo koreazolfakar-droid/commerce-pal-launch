@@ -521,6 +521,7 @@ server flags from `care-public` `features` (`tracking`, `guest_requests`,
 every entry point; anything unexpected reads as off.
 
 **Edge Functions.**
+
 - `care-public` (extended): `features` subpath (own per-IP bucket, fails
   closed), the custom-field key on `care_attribute_*` errors, no free-text
   device name once a model is known. Shared helpers in
@@ -562,3 +563,52 @@ the updated `care-public`; confirm the `care-public/features` subpath
 routes in production; set `VITE_CARE_TURNSTILE_SITE_KEY` and
 `CARE_TURNSTILE_SECRET_KEY`; switch the server flags on from the dashboard;
 then build with `VITE_CARE_PORTAL_ENABLED=true`.
+
+## Appendix D — Diagnostics and quality checks (Phase 3A) as built (local only, not applied)
+
+Spec: `docs/superpowers/specs/2026-12-20-care-phase3a-diagnostics-quality-design.md`.
+Phase 3 is split into 3A (this), 3B (attachments and storage) and 3C
+(service centers, custody, labor).
+
+**Migration.** `20261220190000_care_phase3a_diagnostics_quality.sql`, additive.
+Rollback: `supabase/rollbacks/20261220190000_care_phase3a.down.sql`, which
+restores the Phase 1 staff and owner views word for word (static test) and
+must run before the Phase 1 rollback. The stack suite runs both rollbacks in
+a transaction it then aborts.
+
+**Data.** `private.repair_diagnostics` (drafts with optimistic concurrency;
+locked once submitted; no delete) and `private.repair_quality_checks`
+(append-only). RLS on, no grant to any client role.
+
+**Rules.** `care_save_diagnostic`: admin, manage, or the active technician,
+while the repair is `received` through `on_hold` (not `requested` or
+finished); drafts by their author or a manager. `care_record_quality_check`:
+admin or manage, only in `quality_control`, never by the repair's active
+technician; a pass cannot hold a failed item. Optional checklist templates
+must be active, of the right kind, and global or for the device's category
+or type.
+
+**Quality gate.** A trigger on `repair_requests.status` refuses
+`quality_control → ready_for_pickup` unless the latest check since the
+repair last entered quality control passed (`care_quality_check_required`).
+Unrepaired hand-backs (`rejected`, `unrepairable`, `cancelled`) are unchanged.
+
+**Views.** Staff JSON adds `diagnostics`, `quality_checks` and applicable
+`templates` for the people who use internal notes (finance and reports get
+empty lists). The owner view adds `findings` (kind, summary, date) from
+submitted, customer-visible diagnoses. Public tracking is unchanged.
+
+**Interface.** Diagnosis and Quality checks cards on the staff repair page;
+"Technician's findings" on My repairs. No Edge Function change: `care-customer`
+passes the owner view through.
+
+**Tests.** `e2e/care/care-phase3a.stack.mjs` (role matrix, validation,
+status windows, self-review, gate, visibility, rollback),
+`e2e/care-phase3a-migrations.test.mjs` and `e2e/care-phase3a-ui.test.mjs`
+(unit), browser tests in `care-staff-ui.stack.mjs` and
+`care-portal-ui.stack.mjs`.
+
+**Production steps (owner's approval needed).** Apply the 3A migration on its
+own after the Phase 1 migrations, then deploy the storefront. Repairs already
+in `quality_control` at that moment need a recorded passed check before they
+can be marked ready for pickup.
