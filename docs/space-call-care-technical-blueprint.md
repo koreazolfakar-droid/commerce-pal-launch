@@ -478,3 +478,33 @@ Approved on 2026-12-19 with all four decisions in §3.6. Implemented and tested 
 **Tests:** `bun run test:care` (62 tests on the local stack: authorization, RLS/IDOR, universal devices, lifecycle, concurrency, tracking, customer/guest isolation, malformed-input matrix, the real `care-public` handler) and in `bun run test:unit`: `e2e/care-phase1-migrations.test.mjs` (static SQL guards), `e2e/care-public-edge.test.mjs` (gateway attack and CORS tests) and `e2e/care-customer-gate.test.mjs` (customer-portal launch gate).
 
 **Not in Phase 1:** UI, inventory (`repair_usage`, Phase 4), billing (`repair` channel, Phase 5), storage, notifications.
+
+## Appendix B — Staff interface (Phase 3, first slice; local only, not published)
+
+Approved on 2026-12-20 (Option A: staff interface first). Design: `docs/superpowers/specs/2026-12-20-care-staff-ui-design.md`. Plan: `docs/superpowers/plans/2026-12-20-care-staff-ui.md`. Phase 1 audit: `docs/space-call-care-phase1-security-audit.md`.
+
+**Pages** (lazy-loaded, in a new "Repairs" navigation group after the existing groups):
+
+| Page            | Route                         | Who can open it                                        | What staff do there                                                                                                                                        |
+| --------------- | ----------------------------- | ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Repairs queue   | `/dashboard/care`             | any Care capability                                    | Tabs by stage with counts, search, priority/category/date filters, sort, pages of 25.                                                                      |
+| New repair      | `/dashboard/care/new`         | `care.reception`, `care.manage`                        | Receive a device for a store customer or a walk-in contact, with the device type's identifier rules and intake questions; the tracking code is shown once. |
+| Repair detail   | `/dashboard/care/repairs/:id` | any Care capability; technicians only assigned repairs | Allowed status changes (with reasons where the rule needs one), timeline, internal notes, technician assignment, tracking code issue and revoke.           |
+| Repair setup    | `/dashboard/care/setup`       | `care.manage`                                          | Device categories, types, brands, models and intake questions; deactivate instead of delete.                                                               |
+| Repair settings | `/dashboard/care/settings`    | `care.admin`                                           | Care staff with role presets or custom permissions; the staff intake switch, reference prefix and tracking code lifetime.                                  |
+
+**Access.** `CareAccessProvider` reads `care_my_access()` once per session; any error, including a database without the Care migrations, hides Care for everyone (tested by answering `care_my_access` with PostgREST's missing-function error). Navigation, the command center and section links show only the pages a user may open, and each page shows a "not available" panel on a direct link. The server stays authoritative: every read and write is a Phase 1 RPC or RLS-protected table that checks capability, AAL2/passkey assurance, technician assignment and version. The interface offers only the status changes the server would accept for that user.
+
+**Existing dashboard.** No existing route, page, navigation group, permission, table or RPC changed. The edits to existing files are the route registry (five routes, one group), the App shell (the provider), the sidebar, command center and section links (Care filtering and icons) and the Arabic dictionary (Care strings merged in); for tests, `test:care` in `package.json` and the CI step name.
+
+**Customer features stay off.** Public tracking, guest requests, the customer portal, pickup and the terms version are shown read-only as "Available in a later phase"; this interface cannot switch them on.
+
+**Correction to Phase 1 found by the interface tests.** `care_list_repairs` matched phones on the digits of any search, so a reference such as `RC-7A3K-9QX2` also returned every repair whose phone contained `739`. Phones are now searched only when the text looks like a phone number (the intake rule's characters). The migration had not been applied to any hosted database and is corrected in place.
+
+**Language and layout.** Arabic (right-to-left) and English (left-to-right) on desktop and phone. A unit test fails if any Care string lacks Arabic; a browser test opens every Care page in Arabic on a phone and fails on sideways scrolling or a squeezed card cell.
+
+**Tests.** `e2e/care-staff-ui.test.mjs` (in `test:unit`): tab groups, transitions per capability and assignment, presets, intake, catalog and team rules, error messages and translations. `e2e/care/care-staff-ui.stack.mjs` (in `test:care`): the pages in a real browser against the local stack, as an editor without Care, an administrator, a manager, a receptionist and an assigned technician.
+
+**Not in this slice:** the customer portal and public tracking page, guest request form, attachments, quotations (approval stays a recorded reason until Phase 5), inventory (Phase 4), billing (Phase 5), notifications and pickup (Phase 6), and Care-only staff without a dashboard role (§5.2 item 8).
+
+**Before production.** Nothing here has been applied or published. Publishing the dashboard alone shows no Care entry until the migrations exist. Using Care in production needs, each with the owner's approval: the three migrations applied one at a time, Care staff added, and `care_enabled` switched on. Confirm before merging whether the Lovable Git sync applies migration files that reach `main` (audit, open condition 2).
