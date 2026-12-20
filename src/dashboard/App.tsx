@@ -11,6 +11,7 @@ import "@/dashboard/components/layout/SidebarPolish.css";
 import "@/dashboard/overview.css";
 import "@/dashboard/pro.css";
 import { DashboardIdentityProvider } from "@/dashboard/contexts/DashboardIdentityContext";
+import { CareAccessProvider } from "@/dashboard/care/CareAccessContext";
 import { installDashboardNavigationGuard } from "@/dashboard/lib/unsavedChanges";
 import { readPreference, writePreference } from "@/dashboard/lib/preferenceStorage";
 import {
@@ -156,7 +157,9 @@ function DashboardGate() {
   }
   return (
     <DashboardIdentityProvider>
-      <DashboardLayout />
+      <CareAccessProvider>
+        <DashboardLayout />
+      </CareAccessProvider>
     </DashboardIdentityProvider>
   );
 }

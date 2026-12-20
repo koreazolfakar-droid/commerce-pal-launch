@@ -3,6 +3,8 @@ import { useCustomerAuth } from "@/components/customer-auth/CustomerAuthProvider
 import { loadSupportUnreadCount } from "@/lib/supportChat";
 import { unavailableDashboardRoutes } from "@/dashboard/config/capabilities";
 import { useDashboardIdentity } from "@/dashboard/contexts/DashboardIdentityContext";
+import { useCareAccess } from "@/dashboard/care/CareAccessContext";
+import { canSeeCareHref } from "@/dashboard/care/domain";
 import { useDashboardDialogFocus } from "@/dashboard/hooks/useDashboardDialogFocus";
 import { readPreference, writePreference } from "@/dashboard/lib/preferenceStorage";
 import { navSections } from "@/dashboard/config/navigation";
@@ -14,6 +16,7 @@ import {
   Boxes,
   ChevronDown,
   ClipboardList,
+  ClipboardPlus,
   ExternalLink,
   FileText,
   FolderOpen,
@@ -32,6 +35,8 @@ import {
   Receipt,
   SearchCheck,
   Settings2,
+  Shapes,
+  ShieldCheck,
   ShoppingBag,
   Star,
   Store,
@@ -39,6 +44,7 @@ import {
   TicketPercent,
   UserCog,
   Users,
+  Wrench,
   X,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -72,6 +78,10 @@ const iconMap: Record<string, typeof LayoutDashboard> = {
   LockKeyhole,
   Store,
   Receipt,
+  Wrench,
+  ClipboardPlus,
+  Shapes,
+  ShieldCheck,
 };
 
 // Keep one canonical destination in the sidebar even if the route registry
@@ -129,6 +139,7 @@ export default function Sidebar({
   const { t, lang } = useLanguage();
   const [location, navigate] = useLocation();
   const identity = useDashboardIdentity();
+  const careAccess = useCareAccess();
   const { user } = useCustomerAuth();
   const unread = useQuery({
     queryKey: ["support-unread", user?.id],
@@ -242,7 +253,13 @@ export default function Sidebar({
           </button>
         </div>
         <nav aria-label={t("Workspace navigation")} className="dashboard-sidebar-scroll flex-1 overflow-y-auto overscroll-contain px-3 py-4 scrollbar-none lg:py-5">
-          {(smallSidebar ? mobileSections : uniqueNavigationSections).map((section) => (
+          {(smallSidebar ? mobileSections : uniqueNavigationSections)
+            .map((section) => ({
+              ...section,
+              items: section.items.filter((item) => canSeeCareHref(item.href, careAccess.capabilities)),
+            }))
+            .filter((section) => section.items.length > 0)
+            .map((section) => (
             <section key={section.label} className="dashboard-sidebar-group mb-5"
               data-active-section={section.items.some((item) => isActive(item.href)) ? "true" : undefined}>
               <button

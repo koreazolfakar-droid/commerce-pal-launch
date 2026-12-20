@@ -13,6 +13,7 @@ import {
   Gamepad2,
   Headphones,
   Heart,
+  Wrench,
   Laptop,
   LifeBuoy,
   LogOut,
@@ -34,6 +35,8 @@ import {
 
 import { useCustomerAccount } from "@/components/customer-account/CustomerAccountProvider";
 import { useCustomerAuth } from "@/components/customer-auth/CustomerAuthProvider";
+import { useCareEntries } from "@/components/care/useCareEntries";
+import { careCopy } from "@/lib/care/copy";
 import { LanguageToggle } from "@/components/LanguageToggle";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import {
@@ -150,6 +153,7 @@ export function MobileMenu({
   const { data: catalog } = useQuery(navigationCatalogQueryOptions());
   const { data: cms } = useQuery(cmsQueryOptions());
   const { user, loading: authLoading, openAuth, signOut } = useCustomerAuth();
+  const careEntries = useCareEntries();
   const { profile, openAccountHub } = useCustomerAccount();
 
   const close = () => setOpen(false);
@@ -344,7 +348,9 @@ export function MobileMenu({
               <span className="min-w-0 flex-1">
                 <span className="block text-[14px] font-bold">{signInLabel}</span>
                 <span className="mt-0.5 block text-[10px] text-muted-foreground">
-                  {ar ? "احفظ عناوينك وتابع طلباتك بسهولة" : "Save addresses and follow your orders"}
+                  {ar
+                    ? "احفظ عناوينك وتابع طلباتك بسهولة"
+                    : "Save addresses and follow your orders"}
                 </span>
               </span>
               <ChevronRight
@@ -355,7 +361,10 @@ export function MobileMenu({
           )}
         </div>
 
-        <nav aria-label={t("menuTitle")} className="grid min-w-0 max-w-full gap-3.5 overflow-x-hidden px-3 py-3">
+        <nav
+          aria-label={t("menuTitle")}
+          className="grid min-w-0 max-w-full gap-3.5 overflow-x-hidden px-3 py-3"
+        >
           <section>
             <SectionHeading title={accountTitle} onClick={close} />
             <div className="grid gap-0.5">
@@ -389,6 +398,23 @@ export function MobileMenu({
                   className="h-3.5 w-3.5 shrink-0 text-muted-foreground/80 rtl:rotate-180"
                 />
               </Link>
+              {careEntries.anyCare ? (
+                <Link
+                  to="/repairs"
+                  onClick={close}
+                  className={rowClass}
+                  data-testid="care-entry-menu"
+                >
+                  <Wrench aria-hidden="true" className={rowIconClass} strokeWidth={1.8} />
+                  <span className="min-w-0 flex-1 truncate text-[12px] font-semibold">
+                    {careCopy(ar ? "ar" : "en")["nav.repairs"]}
+                  </span>
+                  <ChevronRight
+                    aria-hidden="true"
+                    className="h-3.5 w-3.5 shrink-0 text-muted-foreground/80 rtl:rotate-180"
+                  />
+                </Link>
+              ) : null}
             </div>
           </section>
 
@@ -514,7 +540,11 @@ export function MobileMenu({
                     onClick={close}
                     className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-xl border border-border/45 bg-card/25 px-3 text-[11px] font-semibold transition-colors hover:bg-accent/45"
                   >
-                    <Tags aria-hidden="true" className="h-3.5 w-3.5 text-muted-foreground" strokeWidth={1.8} />
+                    <Tags
+                      aria-hidden="true"
+                      className="h-3.5 w-3.5 text-muted-foreground"
+                      strokeWidth={1.8}
+                    />
                     <span>{brand.label}</span>
                   </Link>
                 ))}

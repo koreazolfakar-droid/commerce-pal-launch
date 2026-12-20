@@ -11,6 +11,8 @@ import type { Session, User } from "@supabase/supabase-js";
 
 import { supabase } from "@/integrations/supabase/client";
 import { setSupportDraftAccount } from "@/lib/supportDrafts";
+import { keepOnlyCareDraftFor } from "@/lib/care/request";
+import { clearStoredCareTrack } from "@/lib/care/trackingLink";
 import { supportOutbox } from "@/lib/supportOutbox";
 import { useSupportOutboxWorker } from "@/components/support/useSupportOutboxWorker";
 
@@ -31,6 +33,20 @@ type CustomerAuthContextValue = {
 
 const CustomerAuthContext = createContext<CustomerAuthContextValue | null>(null);
 const RETURN_PATH_KEY = "space-call:customer-auth-return-path";
+
+/** Care repair drafts follow the signed-in account like support drafts do. */
+function setCareDraftAccount(account: string | null) {
+  if (typeof window !== "undefined")
+    keepOnlyCareDraftFor(window.sessionStorage, account ?? "guest");
+}
+
+/**
+ * A tracking link opened in this tab is forgotten on sign-out, so the next
+ * person on a shared device cannot link that repair to their own account.
+ */
+function forgetCareTrackingLink() {
+  if (typeof window !== "undefined") clearStoredCareTrack(window.sessionStorage);
+}
 
 function restorePostAuthPath() {
   if (typeof window === "undefined") return;
@@ -65,13 +81,18 @@ export function CustomerAuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [authOpen, setAuthOpen] = useState(false);
   const [oauthError, setOAuthError] = useState<CustomerOAuthError>(null);
-  useSupportOutboxWorker(session?.user.id??null);
+  useSupportOutboxWorker(session?.user.id ?? null);
 
-  useEffect(()=>{
-    const warn=(event:BeforeUnloadEvent)=>{if(supportOutbox.hasUnsent()){event.preventDefault();event.returnValue="";}};
-    window.addEventListener("beforeunload",warn);
-    return ()=>window.removeEventListener("beforeunload",warn);
-  },[]);
+  useEffect(() => {
+    const warn = (event: BeforeUnloadEvent) => {
+      if (supportOutbox.hasUnsent()) {
+        event.preventDefault();
+        event.returnValue = "";
+      }
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, []);
   useEffect(() => {
     let mounted = true;
     let subscription: { unsubscribe: () => void } | null = null;
@@ -114,15 +135,18 @@ export function CustomerAuthProvider({ children }: { children: ReactNode }) {
 
       if (!mounted) return;
       setSupportDraftAccount(nextSession?.user.id ?? null);
+      setCareDraftAccount(nextSession?.user.id ?? null);
       setSession(nextSession);
       setLoading(false);
       if (nextSession) restorePostAuthPath();
 
       const {
         data: { subscription: authSubscription },
-      } = supabase.auth.onAuthStateChange((_event, sessionAfterChange) => {
+      } = supabase.auth.onAuthStateChange((event, sessionAfterChange) => {
         if (!mounted) return;
+        if (event === "SIGNED_OUT") forgetCareTrackingLink();
         setSupportDraftAccount(sessionAfterChange?.user.id ?? null);
+        setCareDraftAccount(sessionAfterChange?.user.id ?? null);
         setSession(sessionAfterChange);
         setLoading(false);
         if (sessionAfterChange) restorePostAuthPath();
@@ -146,6 +170,8 @@ export function CustomerAuthProvider({ children }: { children: ReactNode }) {
     const { error } = await supabase.auth.signOut();
     if (error) throw error;
     setSupportDraftAccount(null);
+    setCareDraftAccount(null);
+    forgetCareTrackingLink();
   }, []);
 
   const value = useMemo<CustomerAuthContextValue>(

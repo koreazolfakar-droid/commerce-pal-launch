@@ -79,6 +79,9 @@ const NAVIGATION_GROUPS: { label: string; items: string[] }[] = [
     ],
   },
   { label: "Administration", items: ["Users", "Activity logs", "Security", "Billing settings", "Settings"] },
+  // Space Call Care. Shown only to Care staff: navigation consumers filter
+  // these items with canSeeCareHref and drop the group when none remain.
+  { label: "Repairs", items: ["Repairs", "New repair", "Repair setup", "Repair settings"] },
 ];
 
 const DASHBOARD_ROUTE_CHUNK_RELOAD_KEY = "space-call:dashboard-route-chunk-reload";
@@ -225,6 +228,11 @@ const productFeedbackPage = lazyPage(() => import("@/dashboard/pages/ProductFeed
 const workspacePage = lazyPage(() => import("@/dashboard/pages/WorkspacePage"));
 const supportMessagesPage = lazyPage(() => import("@/dashboard/pages/SupportMessagesPage"));
 const loginPage = lazyPage(() => import("@/dashboard/pages/LoginPage"));
+const careQueuePage = lazyPage(() => import("@/dashboard/pages/care/CareQueuePage"));
+const careRepairPage = lazyPage(() => import("@/dashboard/pages/care/CareRepairPage"));
+const careIntakePage = lazyPage(() => import("@/dashboard/pages/care/CareIntakePage"));
+const careSetupPage = lazyPage(() => import("@/dashboard/pages/care/CareSetupPage"));
+const careSettingsPage = lazyPage(() => import("@/dashboard/pages/care/CareSettingsPage"));
 
 function staticRoute(
   definition: Omit<DashboardRouteDefinition, "match"> & { path: string },
@@ -831,6 +839,76 @@ const routes: DashboardRouteDefinition[] = [
       order: 3,
     },
   }),
+  staticRoute({
+    id: "care-queue",
+    path: "/dashboard/care",
+    page: careQueuePage,
+    meta: {
+      eyebrow: "Care / Repairs",
+      title: "Repairs queue",
+      description: "Every device in for service, by stage.",
+    },
+    navigation: {
+      section: "Repairs",
+      label: "Repairs",
+      icon: "Wrench",
+      order: 0,
+    },
+  }),
+  staticRoute({
+    id: "care-intake",
+    path: "/dashboard/care/new",
+    page: careIntakePage,
+    meta: {
+      eyebrow: "Care / Intake",
+      title: "Receive a device",
+      description: "Register the customer, the device and the problem.",
+    },
+    navigation: {
+      section: "Repairs",
+      label: "New repair",
+      icon: "ClipboardPlus",
+      order: 1,
+    },
+  }),
+  staticRoute({
+    id: "care-setup",
+    path: "/dashboard/care/setup",
+    page: careSetupPage,
+    meta: {
+      eyebrow: "Care / Setup",
+      title: "Repair setup",
+      description: "Device categories, types, brands, models and the questions asked at intake.",
+    },
+    navigation: {
+      section: "Repairs",
+      label: "Repair setup",
+      icon: "Shapes",
+      order: 2,
+    },
+  }),
+  staticRoute({
+    id: "care-settings",
+    path: "/dashboard/care/settings",
+    page: careSettingsPage,
+    meta: {
+      eyebrow: "Care / Settings",
+      title: "Repair settings",
+      description: "Who works in Care, and how repairs are received.",
+    },
+    navigation: {
+      section: "Repairs",
+      label: "Repair settings",
+      icon: "ShieldCheck",
+      order: 3,
+    },
+  }),
+  {
+    id: "care-repair",
+    page: careRepairPage,
+    match: pattern(/^\/dashboard\/care\/repairs\/([^/]+)$/, ["id"]),
+    render: (Page, match) => createElement(Page, { id: match.params.id }),
+  },
 ];
 
 function routeMatches(definition: DashboardRouteDefinition, path: string) {
