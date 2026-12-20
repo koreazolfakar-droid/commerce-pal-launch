@@ -1086,6 +1086,29 @@ describe("customers, guests and account linking", () => {
     );
   });
 
+  test("banned and deleted accounts cannot use any customer path", async () => {
+    const { user } = await signedInUser("customerGone");
+    const paths = [
+      ["care_customer_submit_internal", { p_payload: guestPayload(), p_idempotency_key: idem() }],
+      ["care_customer_repairs_internal", {}],
+      ["care_customer_repair_internal", { p_reference: "RC-AAAA-BBBB" }],
+      [
+        "care_claim_repair_internal",
+        { p_reference: "RC-AAAA-BBBB", p_secret: "AAAAAA-AAAAAA-AAAAAA-AAAAAA" },
+      ],
+    ];
+    const refusesAll = async (state) => {
+      for (const [fn, args] of paths) {
+        const { error } = await service.rpc(fn, { p_user_id: user.id, ...args });
+        assert.equal(error?.message, "care_authentication_required", `${state}: ${fn}`);
+      }
+    };
+    await sql`update auth.users set banned_until = now() + interval '1 day' where id = ${user.id}`;
+    await refusesAll("banned");
+    await sql`update auth.users set banned_until = null, deleted_at = now() where id = ${user.id}`;
+    await refusesAll("deleted");
+  });
+
   test("guest submission: validation, idempotent replay rotates the secret", async () => {
     await rejects(
       service,

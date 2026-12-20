@@ -9,6 +9,9 @@
 -- All of them refuse to work while the corresponding setting is disabled.
 -- Rollback: supabase/rollbacks/20261219200000_care_phase1.down.sql
 
+-- p_user_id must come from a JWT the calling Edge Function has verified
+-- (auth.getUser), never from the request body: these functions trust it.
+-- This check only refuses ids that no longer belong to a usable account.
 create function private.care_require_user(p_user_id uuid)
 returns void
 language plpgsql
@@ -17,7 +20,12 @@ security definer
 set search_path = ''
 as $$
 begin
-  if p_user_id is null or not exists (select 1 from auth.users u where u.id = p_user_id) then
+  if p_user_id is null or not exists (
+    select 1 from auth.users u
+    where u.id = p_user_id
+      and u.deleted_at is null
+      and (u.banned_until is null or u.banned_until <= now())
+  ) then
     raise exception using errcode = '42501', message = 'care_authentication_required';
   end if;
 end;
