@@ -565,6 +565,66 @@ describe("team and settings", () => {
   });
 });
 
+describe("technician scope and Arabic phones", () => {
+  test("technicians see only their repairs and actions", async () => {
+    const mine = await receivedRepair("Scoped Owner", "Hinge creaks");
+    const other = await receivedRepair("Hidden Owner", "Fan is loud");
+    const { repair } = await rpc(actors.admin.client, "care_get_repair", { p_repair_id: mine.id });
+    await rpc(actors.admin.client, "care_assign_technician", {
+      p_repair_id: mine.id,
+      p_technician_user_id: actors.techOne.user.id,
+      p_expected_version: repair.version,
+    });
+
+    const page = await openDashboard(actors.techOne, `/dashboard/care?tab=all&search=${tag}`);
+    const rows = page.getByRole("table").getByRole("row");
+    await rows.filter({ hasText: mine.reference }).waitFor();
+    assert.equal(await rows.filter({ hasText: other.reference }).count(), 0);
+    assert.equal(await rows.filter({ hasText: "Hidden Owner" }).count(), 0);
+    assert.equal(await page.getByRole("link", { name: "Receive a device" }).count(), 0);
+    await page.context().close();
+
+    const hidden = await openDashboard(actors.techOne, `/dashboard/care/repairs/${other.id}`);
+    await hidden.getByRole("heading", { level: 1, name: "Repair not found" }).waitFor();
+    await hidden.context().close();
+
+    const detail = await openRepair(actors.techOne, mine);
+    await action(detail, "Start inspection").waitFor();
+    assert.equal(await action(detail, "Cancel repair").count(), 0);
+    assert.equal(await detail.getByLabel("Choose a technician").count(), 0);
+    assert.equal(await detail.getByRole("region", { name: "Customer tracking" }).count(), 0);
+    assert.equal(await detail.getByRole("button", { name: "Issue a new tracking code" }).count(), 0);
+    await detail.context().close();
+  });
+
+  test("Arabic phone layout has no sideways scrolling", async () => {
+    const paths = [
+      "/dashboard/care",
+      `/dashboard/care/repairs/${ids.received.id}`,
+      "/dashboard/care/new",
+      "/dashboard/care/setup",
+      "/dashboard/care/settings",
+    ];
+    for (const path of paths) {
+      const page = await openDashboard(actors.admin, path, { lang: "ar", mobile: true });
+      await page.getByRole("heading", { level: 1 }).first().waitFor();
+      await page.waitForLoadState("networkidle").catch(() => undefined);
+      const layout = await page.evaluate(() => ({
+        dir: document.documentElement.dir,
+        overflow: document.documentElement.scrollWidth - window.innerWidth,
+      }));
+      assert.equal(layout.dir, "rtl", path);
+      assert.ok(layout.overflow <= 0, `${path} scrolls sideways by ${layout.overflow}px`);
+      if (path === "/dashboard/care") {
+        await page.getByRole("button", { name: "فتح قائمة لوحة التحكم" }).click();
+        await sidebar(page).getByText("الصيانة", { exact: true }).first().waitFor();
+        await snap(page, "admin-mobile-ar-sidebar-care");
+      }
+      await page.context().close();
+    }
+  });
+});
+
 async function assertTabCount(tab, count) {
   await tab
     .locator("[data-count]")
