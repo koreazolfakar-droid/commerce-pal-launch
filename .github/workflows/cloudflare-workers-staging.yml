@@ -2,7 +2,8 @@ name: Cloudflare Workers Staging Build
 
 on:
   pull_request:
-    branches: [main]
+    # claude/** lets stacked pull requests (based on another branch) run CI too.
+    branches: [main, "claude/**"]
     paths:
       - "src/**"
       - "public/**"
@@ -13,7 +14,7 @@ on:
       - "vite.cloudflare.config.ts"
       - "wrangler.jsonc"
       - "e2e/cloudflare-*.mjs"
-      - ".github/workflows/cloudflare-workers-staging.yml"
+      - ".github/workflows/**"
   workflow_dispatch:
 
 permissions:
@@ -34,6 +35,8 @@ jobs:
         run: bun install --frozen-lockfile
       - name: Migration safety regression
         run: node --test e2e/cloudflare-workers-migration.test.mjs
+      - name: Release guard (no workflow or script may deploy)
+        run: node --test e2e/cloudflare-release-guard.test.mjs
       - name: TypeScript and security gate
         run: |
           bun run typecheck
