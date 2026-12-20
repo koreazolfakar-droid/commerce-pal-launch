@@ -42,6 +42,8 @@ const en = {
   "hub.requestBody": "Tell us about the device and the problem, then bring it to the store.",
   "hub.requestAction": "Request a repair",
   "hub.mineAction": "My repairs",
+  "hub.mineTitle": "My repairs",
+  "hub.mineBody": "Repairs you requested online or added from a store receipt.",
 
   "unavailable.title": "Repair service isn't available online yet",
   "unavailable.body":
@@ -133,6 +135,8 @@ const en = {
   "mine.empty": "No repairs yet.",
   "mine.emptyBody": "Repairs you request online or add with a tracking code appear here.",
   "mine.loadMore": "Show more",
+  "mine.inProgress": (n: number) => (n === 1 ? "1 in progress" : `${n} in progress`),
+  "mine.noneActive": "Nothing in progress",
   "mine.updated": "Updated",
   "mine.back": "My repairs",
   "mine.contact": "Contact on file",
@@ -155,7 +159,7 @@ const en = {
 };
 
 export type CareCopyKey = keyof typeof en;
-type CareCopy = { [K in CareCopyKey]: (typeof en)[K] };
+export type CareCopy = { [K in CareCopyKey]: (typeof en)[K] };
 
 const ar: CareCopy = {
   "nav.repairs": "الصيانة",
@@ -197,6 +201,8 @@ const ar: CareCopy = {
   "hub.requestBody": "أخبرنا عن الجهاز والمشكلة، ثم أحضره إلى المحل.",
   "hub.requestAction": "اطلب صيانة",
   "hub.mineAction": "صياناتي",
+  "hub.mineTitle": "صياناتي",
+  "hub.mineBody": "الصيانات التي طلبتها أونلاين أو أضفتها من إيصال المحل.",
 
   "unavailable.title": "خدمة الصيانة غير متاحة أونلاين بعد",
   "unavailable.body": "تواصل معنا على واتساب أو زر المحل وسنساعدك في صيانة جهازك.",
@@ -286,6 +292,8 @@ const ar: CareCopy = {
   "mine.empty": "لا توجد صيانات بعد.",
   "mine.emptyBody": "تظهر هنا الصيانات التي تطلبها أونلاين أو تضيفها برمز التتبع.",
   "mine.loadMore": "عرض المزيد",
+  "mine.inProgress": (n: number) => (n === 1 ? "صيانة واحدة قيد العمل" : `${n} قيد العمل`),
+  "mine.noneActive": "لا شيء قيد العمل",
   "mine.updated": "آخر تحديث",
   "mine.back": "صياناتي",
   "mine.contact": "بيانات التواصل المسجلة",

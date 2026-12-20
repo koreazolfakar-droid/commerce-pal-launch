@@ -3,6 +3,8 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { Facebook, Instagram, MessageCircle, Youtube, Twitter } from "lucide-react";
 
+import { useCareEntries } from "@/components/care/useCareEntries";
+import { careCopy } from "@/lib/care/copy";
 import { generalWhatsAppUrl } from "@/lib/whatsapp";
 import { cmsQueryOptions } from "@/lib/cmsQuery";
 import { useLanguage } from "@/lib/i18n";
@@ -28,6 +30,7 @@ const FOOTER_BRAND_LINKS = [
 export function SiteFooter() {
   const { language, t } = useLanguage();
   const { data: cms } = useQuery(cmsQueryOptions());
+  const careEntries = useCareEntries();
   const isAr = language === "ar";
   const cmsStoreName = cms?.settings["site_name"];
   const cmsLogoUrl = cms?.settings["logo_url"];
@@ -197,6 +200,17 @@ export function SiteFooter() {
                   </Link>
                 </li>
               ))}
+              {careEntries.anyCare ? (
+                <li>
+                  <Link
+                    to="/repairs"
+                    className="text-sm text-muted-foreground hover:text-primary"
+                    data-testid="care-entry-footer"
+                  >
+                    {careCopy(isAr ? "ar" : "en")["nav.repairs"]}
+                  </Link>
+                </li>
+              ) : null}
             </FooterColumn>
             <FooterColumn title={isAr ? "الشركة" : "Company"}>
               {company.map(([label, href]) => (

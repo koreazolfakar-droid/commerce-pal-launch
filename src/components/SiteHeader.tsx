@@ -14,6 +14,8 @@ import { lazy, Suspense, useState } from "react";
 import { BrandLogo } from "@/components/BrandLogo";
 import { CustomerAddressSelector } from "@/components/customer-account/CustomerAddressSelector";
 import { CustomerAccountButton } from "@/components/customer-auth/CustomerAccountButton";
+import { useCareEntries } from "@/components/care/useCareEntries";
+import { careCopy } from "@/lib/care/copy";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { LanguageToggle } from "@/components/LanguageToggle";
 import { applyCmsBrands, buildStoreBrands } from "@/lib/brandDirectory";
@@ -60,6 +62,7 @@ export function SiteHeader() {
   const [brandsOpen, setBrandsOpen] = useState(false);
   const [categoriesOpen, setCategoriesOpen] = useState(false);
   const { t, direction, language } = useLanguage();
+  const careEntries = useCareEntries();
   const hydrated = useHydrated();
   const wishlistCount = useWishlistStore((state) => state.handles.length);
   const cartCount = useCartStore((state) =>
@@ -102,6 +105,17 @@ export function SiteHeader() {
                 {t("trackOrder")}
               </Link>
             </li>
+            {careEntries.anyCare ? (
+              <li>
+                <Link
+                  to="/repairs"
+                  className="flex items-center gap-1.5 whitespace-nowrap hover:text-primary"
+                  data-testid="care-entry-header"
+                >
+                  {careCopy(language === "ar" ? "ar" : "en")["nav.repairs"]}
+                </Link>
+              </li>
+            ) : null}
             <li>
               <CustomerAccountButton variant="utility" />
             </li>

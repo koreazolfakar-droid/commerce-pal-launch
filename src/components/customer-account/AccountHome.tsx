@@ -50,6 +50,7 @@ import type { Theme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import { useRecentlyViewedStore } from "@/stores/recentlyViewedStore";
 import { useWishlistStore } from "@/stores/wishlistStore";
+import { CareRepairsTile } from "@/components/care/CareRepairsTile";
 import { whatsappUrl } from "@/lib/whatsapp";
 
 /** Latin digits so dates match counts and order numbers on the same card. */
@@ -464,6 +465,7 @@ export function AccountHome({
             hint={wishlistCount ? copy.wishlistSaved : copy.wishlistHint}
             testId="account-wishlist-shortcut"
           />
+          <CareRepairsTile onClick={onClose} />
         </div>
 
         {/* Help sits with the orders it is usually about, not at the bottom of a list */}
