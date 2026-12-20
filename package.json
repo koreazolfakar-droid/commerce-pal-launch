@@ -20,7 +20,7 @@
     "test:commerce:setup": "node e2e/helpers/prepare-commerce-stack.mjs",
     "test:commerce": "node e2e/dashboard-commerce-acceptance.mjs",
     "test:commerce:stop": "node e2e/helpers/prepare-commerce-stack.mjs --stop",
-    "test:care": "node --test --test-concurrency=1 e2e/care/care-phase1.stack.mjs e2e/care/care-public.stack.mjs e2e/care/care-customer.stack.mjs e2e/care/care-staff-ui.stack.mjs e2e/care/care-portal.stack.mjs e2e/care/care-portal-off.stack.mjs e2e/care/care-portal-ui.stack.mjs",
+    "test:care": "node --test --test-concurrency=1 e2e/care/care-phase1.stack.mjs e2e/care/care-public.stack.mjs e2e/care/care-customer.stack.mjs e2e/care/care-staff-ui.stack.mjs e2e/care/care-portal.stack.mjs e2e/care/care-phase3a.stack.mjs e2e/care/care-portal-off.stack.mjs e2e/care/care-portal-ui.stack.mjs",
     "test:dashboard:professional": "node --test e2e/dashboard-professional-workflows.test.mjs && node e2e/dashboard-professional-workflows.mjs",
     "test:dashboard:ai": "node --test e2e/dashboard-ai-form-fill.test.mjs e2e/dashboard-ai-assist.test.mjs e2e/dashboard-product-specifications.test.mjs && node e2e/dashboard-ai-form-fill-browser.mjs",
     "test:e2e:ui": "playwright test --ui",
