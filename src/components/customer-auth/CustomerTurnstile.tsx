@@ -14,6 +14,7 @@ type TurnstileApi = {
     element: HTMLElement,
     options: {
       sitekey: string;
+      action?: string;
       theme: "auto";
       size: "flexible";
       callback: (token: string) => void;
@@ -65,15 +66,21 @@ function ensureScript(): Promise<void> {
 export default function CustomerTurnstile({
   onTokenChange,
   resetNonce,
+  siteKey = customerTurnstileSiteKey,
+  action,
 }: {
   onTokenChange: (token: string | null) => void;
   resetNonce: number;
+  /** Defaults to the SMS sign-in key; Care passes its own. */
+  siteKey?: string;
+  /** Turnstile action the server checks, e.g. "care_submit". */
+  action?: string;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const widgetIdRef = useRef<string | null>(null);
 
   useEffect(() => {
-    if (!customerTurnstileSiteKey || !containerRef.current) return;
+    if (!siteKey || !containerRef.current) return;
     let cancelled = false;
 
     void ensureScript()
@@ -81,7 +88,8 @@ export default function CustomerTurnstile({
         const api = turnstileApi();
         if (cancelled || !containerRef.current || !api) return;
         widgetIdRef.current = api.render(containerRef.current, {
-          sitekey: customerTurnstileSiteKey,
+          sitekey: siteKey,
+          ...(action ? { action } : {}),
           theme: "auto",
           size: "flexible",
           callback: (token) => onTokenChange(token),
@@ -101,18 +109,18 @@ export default function CustomerTurnstile({
       }
       onTokenChange(null);
     };
-  }, [onTokenChange]);
+  }, [onTokenChange, siteKey, action]);
 
   useEffect(() => {
-    if (!customerTurnstileSiteKey) return;
+    if (!siteKey) return;
     onTokenChange(null);
     const api = turnstileApi();
     if (widgetIdRef.current && api) {
       api.reset(widgetIdRef.current);
     }
-  }, [resetNonce, onTokenChange]);
+  }, [resetNonce, onTokenChange, siteKey]);
 
-  if (!customerTurnstileSiteKey) return null;
+  if (!siteKey) return null;
 
   return (
     <div className="min-h-8 overflow-hidden rounded-xl" aria-label="Security verification">

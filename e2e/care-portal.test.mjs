@@ -4,7 +4,10 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import vm from "node:vm";
 
+import { readFileSync } from "node:fs";
+
 import { CARE_STATUSES } from "../src/dashboard/care/domain.ts";
+import { CareApiError, careApiError } from "../src/lib/care/apiErrors.ts";
 import { CARE_COPY, careCopy } from "../src/lib/care/copy.ts";
 import { CUSTOMER_STATUS_KEYS, customerStatusView } from "../src/lib/care/customerStatus.ts";
 
@@ -617,4 +620,70 @@ test("idempotency keys are long and random; drafts are bound to one identity", (
   assert.equal(odd.step, 1);
   assert.equal(odd.draft.contact.preferredChannel, "whatsapp");
   assert.equal(odd.draft.contact.name, "");
+});
+
+test("API errors keep only what the UI needs", () => {
+  const limited = careApiError(429, { error: "rate_limited", retry_after: 120, extra: "x" });
+  assert.ok(limited instanceof CareApiError);
+  assert.ok(limited instanceof Error);
+  assert.equal(limited.status, 429);
+  assert.equal(limited.code, "rate_limited");
+  assert.equal(limited.retryAfter, 120);
+  assert.equal("extra" in limited, false);
+
+  const field = careApiError(422, { error: "care_attribute_required", field: "battery_health" });
+  assert.equal(field.code, "care_attribute_required");
+  assert.equal(field.field, "battery_health");
+  assert.equal(
+    careApiError(422, { error: "care_attribute_required", field: "<b>" }).field,
+    undefined,
+  );
+
+  for (const body of [null, "boom", [], { error: 7 }, { error: "<script>" }, {}]) {
+    const unknown = careApiError(500, body);
+    assert.equal(unknown.code, "temporarily_unavailable", JSON.stringify(body));
+    assert.equal(unknown.field, undefined);
+    assert.equal(unknown.retryAfter, undefined);
+  }
+  assert.equal(careApiError(429, { error: "rate_limited", retry_after: -3 }).retryAfter, undefined);
+  assert.equal(
+    careApiError(429, { error: "rate_limited", retry_after: "9" }).retryAfter,
+    undefined,
+  );
+
+  const network = careApiError(0, null);
+  assert.equal(network.status, 0);
+  assert.equal(network.code, "network");
+  assert.equal(careApiError(404, { error: "not_found" }).code, "not_found");
+});
+
+test("SMS sign-in Turnstile is unchanged", () => {
+  const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
+  const turnstile = read("src/components/customer-auth/CustomerTurnstile.tsx");
+  const dialog = read("src/components/customer-auth/CustomerAuthDialog.tsx");
+  const keyDecl = turnstile.match(/export const customerTurnstileSiteKey =[^;]+;/)?.[0] ?? "";
+  assert.match(keyDecl, /VITE_CUSTOMER_TURNSTILE_ENABLED === "true"/);
+  assert.match(keyDecl, /VITE_TURNSTILE_SITE_KEY/);
+  assert.doesNotMatch(keyDecl, /CARE/);
+  for (const tag of dialog.match(/<CustomerTurnstile[^>]*>/g) ?? []) {
+    assert.doesNotMatch(
+      tag,
+      /siteKey|action=/,
+      "the SMS dialog keeps the default key and no action",
+    );
+  }
+  assert.match(turnstile, /siteKey\?: string/);
+  assert.match(turnstile, /action\?: string/);
+});
+
+test("the Care API layer keeps codes out of URLs and calls only the Care functions", () => {
+  const api = readFileSync(new URL("../src/lib/care/api.ts", import.meta.url), "utf8");
+  assert.doesNotMatch(api, /searchParams|URLSearchParams|\?code=|\?secret=|localStorage/);
+  assert.equal(api.match(/functions\.invoke\(/g)?.length, 1, "one place calls the functions");
+  const names = [...api.matchAll(/callCare\(\s*"([^"]+)"/g)].map((m) => m[1]);
+  assert.deepEqual([...new Set(names)].sort(), [
+    "care-customer",
+    "care-public",
+    "care-public/features",
+  ]);
 });
