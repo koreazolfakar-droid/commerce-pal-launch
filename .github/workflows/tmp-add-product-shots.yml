@@ -28,6 +28,8 @@ jobs:
           sudo find /etc/apt -type f \( -name '*.list' -o -name '*.sources' \) -exec grep -lZ 'packages.microsoft.com' {} + | xargs -0 -r sudo rm -f
       - run: ./node_modules/.bin/playwright install --with-deps chromium
       - name: Screenshots after (this branch) and before (main)
+        env:
+          BASE_REF: ${{ github.base_ref }}
         run: |
           shoot() {
             bun run build
@@ -42,7 +44,7 @@ jobs:
             sleep 1
           }
           shoot after
-          git checkout "origin/${{ github.base_ref }}" -- src
+          git checkout "origin/$BASE_REF" -- src
           shoot before
       - uses: actions/upload-artifact@v4
         with:
