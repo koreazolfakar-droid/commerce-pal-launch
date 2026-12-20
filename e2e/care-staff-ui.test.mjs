@@ -408,8 +408,6 @@ const careMigrations = [
   "supabase/migrations/20261219200000_care_phase1_foundation.sql",
   "supabase/migrations/20261219200100_care_phase1_repairs.sql",
   "supabase/migrations/20261219200200_care_phase1_access_paths.sql",
-  "supabase/migrations/20261220190000_care_phase3a_diagnostics_quality.sql",
-  "supabase/migrations/20261220200000_care_phase3b_attachments.sql",
 ]
   .map(read)
   .join("\n");
@@ -431,22 +429,16 @@ test("the browser calls only Care functions granted to signed-in users", () => {
   );
   assert.deepEqual([...new Set(called)].sort(), [
     "care_add_internal_note",
-    "care_archive_attachment",
     "care_assign_technician",
-    "care_confirm_attachment",
     "care_create_repair_request",
     "care_device_fields",
     "care_get_repair",
     "care_list_repairs",
     "care_my_access",
-    "care_prepare_attachment",
-    "care_record_quality_check",
     "care_revoke_tracking_credential",
     "care_rotate_tracking_credential",
     "care_save_catalog_entry",
-    "care_save_diagnostic",
     "care_save_staff",
-    "care_set_attachment_visibility",
     "care_transition_status",
     "care_update_settings",
   ]);

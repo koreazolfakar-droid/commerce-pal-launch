@@ -8,7 +8,6 @@
 -- WARNING: this deletes all Care data. Take a backup first if Care was used.
 -- After running, delete the three versions from supabase_migrations.schema_migrations.
 -- Safe to run twice: every statement is IF EXISTS.
--- If Phase 3A was applied, run 20261220190000_care_phase3a.down.sql first.
 
 -- Policies first: some reference other Care tables (repair_devices -> repair_requests),
 -- which would otherwise block DROP TABLE without CASCADE. CASCADE is never used.

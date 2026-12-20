@@ -1,7 +1,7 @@
 // Space Call Care staff data layer.
 //
 // Every read and write goes through careRpc or careTable, and only to the
-// functions and tables the Care migrations grant to signed-in users. The
+// functions and tables the Phase 1 migrations grant to signed-in users. The
 // database enforces every permission; this module never decides access.
 // A tracking secret returned by an RPC is handed to the caller once and is
 // never stored or logged here.
@@ -20,12 +20,6 @@ import {
   type CareTransitionRule,
 } from "@/dashboard/care/domain";
 import { isCareAuthError } from "@/dashboard/care/messages";
-import type { CareAttachment } from "@/dashboard/care/attachments";
-import type {
-  CareChecklistTemplate,
-  CareDiagnostic,
-  CareQualityCheck,
-} from "@/dashboard/care/diagnostics";
 import type { CarePriority } from "@/dashboard/care/intake";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -39,12 +33,6 @@ type CareRpcName =
   | "care_transition_status"
   | "care_assign_technician"
   | "care_add_internal_note"
-  | "care_save_diagnostic"
-  | "care_record_quality_check"
-  | "care_prepare_attachment"
-  | "care_confirm_attachment"
-  | "care_set_attachment_visibility"
-  | "care_archive_attachment"
   | "care_rotate_tracking_credential"
   | "care_revoke_tracking_credential"
   | "care_create_repair_request"
@@ -317,12 +305,6 @@ export type CareRepairDetail = {
   history: CareHistoryEntry[];
   assignments: CareAssignment[];
   internal_notes: CareInternalNote[];
-  /** Phase 3A. Empty for finance and reports, like internal notes. */
-  diagnostics?: CareDiagnostic[];
-  quality_checks?: CareQualityCheck[];
-  templates?: CareChecklistTemplate[];
-  /** Phase 3B. Confirmed, live files; empty for finance and reports. */
-  attachments?: CareAttachment[];
   tracking: CareTrackingState | null;
 };
 
@@ -372,89 +354,6 @@ export async function addCareNote(repairId: string, body: string) {
   return careRpc<CareInternalNote>("care_add_internal_note", {
     p_repair_id: repairId,
     p_body: body,
-  });
-}
-
-/** Saves a diagnostic draft (new when diagnosticId is null), or submits it. */
-export async function saveCareDiagnostic(input: {
-  repairId: string;
-  diagnosticId: string | null;
-  expectedVersion: number | null;
-  payload: Record<string, unknown>;
-  submit: boolean;
-}) {
-  return careRpc<CareDiagnostic>("care_save_diagnostic", {
-    p_repair_id: input.repairId,
-    p_diagnostic_id: input.diagnosticId,
-    p_expected_version: input.expectedVersion,
-    p_payload: input.payload,
-    p_submit: input.submit,
-  });
-}
-
-export async function recordCareQualityCheck(repairId: string, payload: Record<string, unknown>) {
-  return careRpc<CareQualityCheck>("care_record_quality_check", {
-    p_repair_id: repairId,
-    p_payload: payload,
-  });
-}
-
-// Repair files live in the private repair-private bucket. The server reserves
-// the object name; the storage policy accepts only that name, from this user,
-// once. Links are signed for two minutes and never stored.
-const CARE_FILES_BUCKET = "repair-private";
-const CARE_FILE_LINK_SECONDS = 120;
-
-/** Reserve, upload and confirm one file. A failed upload leaves an unused reservation. */
-export async function attachCareFile(input: {
-  repairId: string;
-  file: File;
-  payload: Record<string, unknown>;
-}): Promise<CareAttachment> {
-  const prepared = await careRpc<CareAttachment>("care_prepare_attachment", {
-    p_repair_id: input.repairId,
-    p_payload: input.payload,
-  });
-  const file = input.file;
-  const { error } = await db.storage.from(CARE_FILES_BUCKET).upload(prepared.storage_path, file, {
-    contentType: file.type,
-    upsert: false,
-    cacheControl: "0",
-  });
-  if (error) throw new CareError("care_attachment_upload_failed");
-  return careRpc<CareAttachment>("care_confirm_attachment", { p_attachment_id: prepared.id });
-}
-
-/** A short-lived link to one file; the storage policy decides who gets one. */
-export async function careFileLink(path: string): Promise<string> {
-  const { data, error } = await db.storage
-    .from(CARE_FILES_BUCKET)
-    .createSignedUrl(path, CARE_FILE_LINK_SECONDS);
-  if (error || !data?.signedUrl) throw new CareError("care_attachment_link_failed");
-  return data.signedUrl;
-}
-
-export async function setCareAttachmentVisibility(input: {
-  attachmentId: string;
-  visibility: "internal" | "customer";
-  expectedVersion: number;
-}) {
-  return careRpc<CareAttachment>("care_set_attachment_visibility", {
-    p_attachment_id: input.attachmentId,
-    p_visibility: input.visibility,
-    p_expected_version: input.expectedVersion,
-  });
-}
-
-export async function archiveCareAttachment(input: {
-  attachmentId: string;
-  reason: string;
-  expectedVersion: number;
-}) {
-  return careRpc<CareAttachment>("care_archive_attachment", {
-    p_attachment_id: input.attachmentId,
-    p_reason: input.reason.trim() || null,
-    p_expected_version: input.expectedVersion,
   });
 }
 

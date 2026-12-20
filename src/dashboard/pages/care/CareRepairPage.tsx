@@ -2,6 +2,7 @@ import { ExternalLink, KeyRound, Loader2, RefreshCw, SearchX } from "lucide-reac
 import {
   useCallback,
   useEffect,
+  useId,
   useMemo,
   useRef,
   useState,
@@ -13,15 +14,11 @@ import { Link } from "wouter";
 
 import { PageHeader } from "@/dashboard/components/layout/PageTitle";
 import { CarePriorityBadge, CareStatusBadge } from "@/dashboard/components/care/CareBadges";
-import { CareCard as Card } from "@/dashboard/components/care/CareCard";
 import { CareGate } from "@/dashboard/components/care/CareGate";
 import {
   CareReasonDialog,
   type CareReasonValues,
 } from "@/dashboard/components/care/CareReasonDialog";
-import { CareAttachmentsCard } from "@/dashboard/components/care/CareAttachmentsCard";
-import { CareDiagnosticsCard } from "@/dashboard/components/care/CareDiagnosticsCard";
-import { CareQualityCheckCard } from "@/dashboard/components/care/CareQualityCheckCard";
 import { CareSecretDialog } from "@/dashboard/components/care/CareSecretDialog";
 import { useCareAccess } from "@/dashboard/care/CareAccessContext";
 import {
@@ -41,11 +38,6 @@ import {
   CARE_STATUS_LABELS,
   careActionLabel,
 } from "@/dashboard/care/labels";
-import {
-  canRecordQualityCheck,
-  canWriteDiagnostics,
-  qualityGateMet,
-} from "@/dashboard/care/diagnostics";
 import { careErrorMessage } from "@/dashboard/care/messages";
 import { CARE_PORTAL_BUILD_ENABLED } from "@/lib/care/env";
 import { useCareText } from "@/dashboard/care/useCareText";
@@ -82,6 +74,34 @@ export default function CareRepairPage({ id }: { id: string }) {
     <CareGate area="detail">
       <CareRepair id={id} key={id} />
     </CareGate>
+  );
+}
+
+function Card({
+  title,
+  children,
+  actions,
+  region = false,
+}: {
+  title: string;
+  children: ReactNode;
+  actions?: ReactNode;
+  region?: boolean;
+}) {
+  const headingId = useId();
+  return (
+    <section
+      aria-labelledby={region ? headingId : undefined}
+      className="dashboard-catalog-panel min-w-0 rounded-2xl border border-border bg-card"
+    >
+      <div className="flex items-center justify-between gap-3 border-b border-border px-5 py-3">
+        <h2 id={headingId} className="text-[13px] font-bold text-foreground">
+          {title}
+        </h2>
+        {actions}
+      </div>
+      <div className="px-5 py-4">{children}</div>
+    </section>
   );
 }
 
@@ -255,8 +275,6 @@ function CareRepair({ id }: { id: string }) {
       ? new Date(`${value}T00:00:00`).toLocaleDateString(locale, { dateStyle: "medium" })
       : null;
   const label = careDeviceLabel(device.label, lang);
-  const assignedToMe = Boolean(userId) && repair.assigned_technician_id === userId;
-  const gateMet = qualityGateMet(history, detail.quality_checks ?? []);
   const conditionNotes =
     typeof repair.intake_condition?.notes === "string" ? repair.intake_condition.notes : null;
 
@@ -347,13 +365,6 @@ function CareRepair({ id }: { id: string }) {
                 {t("No status change is available to you at this stage.")}
               </p>
             )}
-            {repair.status === "quality_control" &&
-            !gateMet &&
-            options.some((option) => option.to === "ready_for_pickup") ? (
-              <p className="mt-3 text-[12px] text-muted-foreground">
-                {t("Record a passed quality check before marking the device ready for pickup.")}
-              </p>
-            ) : null}
             {repair.status === "on_hold" && repair.hold_from_status ? (
               <p className="mt-3 text-[12px] text-muted-foreground">
                 {t("Paused during:")} {t(CARE_STATUS_LABELS[repair.hold_from_status])}
@@ -457,90 +468,6 @@ function CareRepair({ id }: { id: string }) {
               ))}
             </ol>
           </Card>
-
-          {canUseInternalNotes(capabilities) ? (
-            <CareDiagnosticsCard
-              repairId={repair.id}
-              status={repair.status}
-              diagnostics={detail.diagnostics ?? []}
-              templates={detail.templates ?? []}
-              canWrite={canWriteDiagnostics(capabilities, assignedToMe)}
-              isManager={canAssignTechnician(capabilities)}
-              userId={userId}
-              staffName={staffName}
-              formatDate={formatDate}
-              onConflict={reloadAfterConflict}
-              onSaved={(saved) =>
-                setDetail((current) => {
-                  if (!current) return current;
-                  const list = current.diagnostics ?? [];
-                  const exists = list.some((item) => item.id === saved.id);
-                  return {
-                    ...current,
-                    diagnostics: exists
-                      ? list.map((item) => (item.id === saved.id ? saved : item))
-                      : [...list, saved],
-                  };
-                })
-              }
-            />
-          ) : null}
-
-          {canUseInternalNotes(capabilities) &&
-          (repair.status === "quality_control" || (detail.quality_checks ?? []).length > 0) ? (
-            <CareQualityCheckCard
-              repairId={repair.id}
-              status={repair.status}
-              checks={detail.quality_checks ?? []}
-              templates={detail.templates ?? []}
-              canRecord={canRecordQualityCheck(capabilities, assignedToMe)}
-              assignedToMe={assignedToMe}
-              gateMet={gateMet}
-              staffName={staffName}
-              formatDate={formatDate}
-              onRecorded={(check) =>
-                setDetail(
-                  (current) =>
-                    current && {
-                      ...current,
-                      quality_checks: [...(current.quality_checks ?? []), check],
-                    },
-                )
-              }
-            />
-          ) : null}
-
-          {canUseInternalNotes(capabilities) ? (
-            <CareAttachmentsCard
-              repairId={repair.id}
-              status={repair.status}
-              attachments={detail.attachments ?? []}
-              capabilities={capabilities}
-              assignedToMe={assignedToMe}
-              userId={userId}
-              staffName={staffName}
-              formatDate={formatDate}
-              onConflict={reloadAfterConflict}
-              onChanged={(changed) =>
-                setDetail((current) => {
-                  if (!current) return current;
-                  const others = (current.attachments ?? []).filter(
-                    (item) => item.id !== changed.id,
-                  );
-                  if (changed.archived_at) return { ...current, attachments: others };
-                  const exists = others.length !== (current.attachments ?? []).length;
-                  return {
-                    ...current,
-                    attachments: exists
-                      ? (current.attachments ?? []).map((item) =>
-                          item.id === changed.id ? changed : item,
-                        )
-                      : [...others, changed],
-                  };
-                })
-              }
-            />
-          ) : null}
 
           {canUseInternalNotes(capabilities) ? (
             <NotesCard

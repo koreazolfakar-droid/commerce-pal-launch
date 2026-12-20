@@ -706,25 +706,10 @@ describe("lifecycle engine and technician scoping", () => {
       "ready_for_pickup",
       /care_transition_not_permitted/,
     );
-    // Phase 3A: leaving quality control for pickup needs a passed check.
-    await rpc(actors.manager.client, "care_record_quality_check", {
-      p_repair_id: id,
-      p_payload: { passed: false, notes: "Battery not charging" },
-    });
     await transition(actors.manager.client, id, "in_repair", {
       p_reason: "QC failed: battery not charging",
     });
     await transition(actors.techA.client, id, "quality_control");
-    await transitionFails(
-      actors.manager.client,
-      id,
-      "ready_for_pickup",
-      /care_quality_check_required/,
-    );
-    await rpc(actors.manager.client, "care_record_quality_check", {
-      p_repair_id: id,
-      p_payload: { passed: true },
-    });
     await transition(actors.manager.client, id, "ready_for_pickup", {
       p_customer_message: "Ready",
     });

@@ -134,19 +134,4 @@ export async function linkCareRepair(
   };
 }
 
-/** A link to one shared file, valid for a few minutes. Fetched on demand, never stored. */
-export async function getMyCareAttachmentLink(
-  reference: string,
-  attachmentId: string,
-): Promise<{ url: string; mimeType: string | null }> {
-  const data = await callCare("care-customer", {
-    action: "attachment",
-    reference,
-    attachment_id: attachmentId,
-  });
-  const url = text(data.url);
-  if (!url.startsWith("https://") && !url.startsWith("http://")) throw careApiError(503, null);
-  return { url, mimeType: typeof data.mime_type === "string" ? data.mime_type : null };
-}
-
 export { CareApiError };
