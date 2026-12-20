@@ -21,6 +21,12 @@ verify_jwt = true
 # Public storefront read gateway.
 verify_jwt = false
 
+[functions.care-customer]
+# Space Call Care customer portal (signed-in customers' own repairs). Not deployed
+# yet. The user id comes only from the verified JWT; the database answers only
+# while Care and the customer portal are on; per-user and per-IP limits.
+verify_jwt = true
+
 [functions.care-public]
 # Space Call Care anonymous gateway (repair tracking, guest form, device catalog).
 # Not deployed in Phase 1. Fails closed: database feature flags default off,
