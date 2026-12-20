@@ -29,6 +29,7 @@ import ProductSpecificationEditor, {
   extractSpecificationAiPatch,
 } from "@/dashboard/components/products/ProductSpecificationEditor";
 import {
+  ensureDashboardServiceProductImage,
   getDashboardProduct,
   getDashboardRole,
   listDashboardBrands,
@@ -82,6 +83,7 @@ import { createDashboardBrand, normalizeBrandSlug } from "@/dashboard/data/brand
 import { createDashboardCollection } from "@/dashboard/data/collections";
 import {
   attachDashboardCategorySpecTemplate,
+  showDashboardCategoryInStore,
   createDashboardCategory,
 } from "@/dashboard/data/categories";
 import { ProductTypePicker } from "@/dashboard/components/products/ProductTypePicker";
@@ -834,8 +836,11 @@ export default function ProductFormPage({ id }: { id?: string }) {
     if (!selectedCategory || typeBusy) return;
     setTypeBusy(type.id);
     try {
-      await prepareCategoryFields(selectedCategory.id, type);
-      toast.success(ar ? `انضافت حقول ${type.labelAr}.` : `${type.label} fields added.`);
+      const added = await prepareCategoryFields(selectedCategory.id, type);
+      // Services have no ready-made fields: say nothing rather than "added".
+      if (added?.sections.length) {
+        toast.success(ar ? `انضافت حقول ${type.labelAr}.` : `${type.label} fields added.`);
+      }
     } catch (cause) {
       toast.error(
         cause instanceof Error
@@ -846,6 +851,36 @@ export default function ProductFormPage({ id }: { id?: string }) {
       );
     } finally {
       setTypeBusy(null);
+    }
+  };
+
+  const [showingCategory, setShowingCategory] = useState(false);
+  /** Turns the selected hidden category on, so its products show under it in the store. */
+  const showSelectedCategoryInStore = async () => {
+    if (!selectedCategory || selectedCategory.active !== false || showingCategory) return;
+    setShowingCategory(true);
+    try {
+      const updated = await showDashboardCategoryInStore(selectedCategory.id);
+      setCategories((current) =>
+        current.map((category) =>
+          category.id === updated.id ? { ...category, active: updated.active } : category,
+        ),
+      );
+      toast.success(
+        ar
+          ? `صارت فئة «${updated.nameAr || updated.name}» ظاهرة بالمتجر.`
+          : `The “${updated.name}” category now shows in the store.`,
+      );
+    } catch (cause) {
+      toast.error(
+        cause instanceof Error
+          ? cause.message
+          : ar
+            ? "ما قدرنا نظهر الفئة. جرّب مرة تانية."
+            : "The category could not be shown. Try again.",
+      );
+    } finally {
+      setShowingCategory(false);
     }
   };
 
@@ -894,12 +929,17 @@ export default function ProductFormPage({ id }: { id?: string }) {
             : `Created the “${created.name}” category with ready-made fields. It stays hidden from the storefront until you turn it on in Categories.`,
         );
       } else if (!category.specTemplate.sections.length) {
-        template = (await prepareCategoryFields(category.id, type)) ?? template;
-        toast.success(
-          ar
-            ? `جهّزنا حقول ${type.labelAr} لفئة «${category.name}».`
-            : `Added ${productTypeInSentence(type)} fields to “${category.name}”.`,
-        );
+        const added = await prepareCategoryFields(category.id, type);
+        template = added ?? template;
+        // Only when the category really got fields. Services (Alfa, internet,
+        // streaming…) have no ready-made fields, so nothing changes for them.
+        if (added?.sections.length) {
+          toast.success(
+            ar
+              ? `جهّزنا حقول ${type.labelAr} لفئة «${category.name}».`
+              : `Added ${productTypeInSentence(type)} fields to “${category.name}”.`,
+          );
+        }
       }
       changeCategory(category.id, template);
       // Fill the type when empty, and replace one that only came from an
@@ -1170,6 +1210,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
     // A type without a brand (Alfa, Touch) gets no "select the brand" tip.
     brandApplies: showSection("brand"),
     categoryId: form.categoryId,
+    categoryHidden: selectedCategory?.active === false,
     // Services are priced and stocked per package, so product-level SKU and
     // stock tips would point at a hidden panel.
     sku: servicePackagesMode ? "service" : form.sku,
@@ -1598,6 +1639,13 @@ export default function ProductFormPage({ id }: { id?: string }) {
         setPackagesDirty(false);
         setPackageValidation(null);
         setVariantCount(synced.variantCount);
+      }
+      // The store publishes only a product with a gallery image, and the editor
+      // adds one only when a product is created, before package pictures are
+      // uploaded. So a service gets its first package picture as its gallery
+      // image here, before it is published (drafts saved earlier included).
+      if (servicePackagesMode && !automatic && packageCoverImage) {
+        await ensureDashboardServiceProductImage(savedProduct.id, packageCoverImage, saveTitle);
       }
       // Publish only after images, variant options and packages are fully saved.
       if (createAsDraft && status === "Active" && servicePackagesMode && !packageCoverImage && !form.imageUrl) {
@@ -2233,9 +2281,20 @@ export default function ProductFormPage({ id }: { id?: string }) {
           <div className="dashboard-page-eyebrow mb-2">
             {t("Catalog /")} {id ? t("Edit product") : t("New product")}
           </div>
-          <h1 className="dashboard-page-title break-words text-foreground">
-            {id ? form.title || t("Edit product") : t("Add a product")}
-          </h1>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <h1 className="dashboard-page-title min-w-0 break-words text-foreground">
+              {id ? form.title || t("Edit product") : t("Add a product")}
+            </h1>
+            {!id ? (
+              // A small status pill beside the title, not a bar of its own.
+              <span
+                data-testid="product-new-status"
+                className="inline-flex shrink-0 items-center rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 text-xs font-semibold text-amber-800 dark:text-amber-300"
+              >
+                {t("Draft")}
+              </span>
+            ) : null}
+          </div>
           <p className="dashboard-page-description mt-2 max-w-2xl">
             {t(
               "Pick what you are adding, fill the essentials, and save. Everything else is optional.",
@@ -2309,9 +2368,6 @@ export default function ProductFormPage({ id }: { id?: string }) {
           ) : null}
           {!id ? (
             <>
-              <span className="inline-flex min-h-11 items-center rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 text-xs font-semibold text-amber-800 dark:text-amber-300">
-                {t("Draft")}
-              </span>
               <div className="flex flex-wrap gap-2" data-testid="product-new-secondary-actions">
                 <button
                   type="button"
@@ -2393,6 +2449,8 @@ export default function ProductFormPage({ id }: { id?: string }) {
           disabled={loading || saving || pendingAction !== null || mediaBusy || variantsBusy || creatingReference}
           onPick={(type) => void pickProductType(type)}
           onFillWithAi={() => setAiOpenSignal((value) => value + 1)}
+          onShowCategory={() => void showSelectedCategoryInStore()}
+          showingCategory={showingCategory}
         />
       ) : null}
       {id ? (
