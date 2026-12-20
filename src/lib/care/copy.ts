@@ -164,6 +164,10 @@ const en = {
   "mine.signIn": "Sign in to see the repairs in your account.",
   "mine.accessories": "Left with the device",
   "mine.identifiers": "Device identifiers",
+  "mine.findings": "Technician's findings",
+  "mine.finding.initial": "Diagnosis",
+  "mine.finding.additional": "Further finding",
+  "mine.finding.final_verification": "Final check",
   "mine.loadFailed": "We couldn't load your repairs.",
 
   "link.title": "Add a repair to my account",
@@ -343,6 +347,10 @@ const ar: CareCopy = {
   "mine.signIn": "سجّل الدخول لرؤية الصيانات في حسابك.",
   "mine.accessories": "ما تُرك مع الجهاز",
   "mine.identifiers": "معرّفات الجهاز",
+  "mine.findings": "ملاحظات الفني",
+  "mine.finding.initial": "التشخيص",
+  "mine.finding.additional": "ملاحظة إضافية",
+  "mine.finding.final_verification": "الفحص النهائي",
   "mine.loadFailed": "تعذّر تحميل صياناتك.",
 
   "link.title": "أضف صيانة إلى حسابي",

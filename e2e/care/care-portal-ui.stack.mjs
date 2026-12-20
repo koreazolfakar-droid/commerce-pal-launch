@@ -766,6 +766,59 @@ test("the detail page shows the contact and identifiers only partly", async () =
   }
 });
 
+test("the owner sees only the findings the technician shared; tracking shows none", async () => {
+  await flags(true, false, true);
+  const repair = await staffRepair();
+  const owner = await signedInUser("mine-findings");
+  await rpc(service, "care_claim_repair_internal", {
+    p_user_id: owner.user.id,
+    p_reference: repair.reference,
+    p_secret: repair.code,
+  });
+  const shared = "The screen connector was loose; we reseated it.";
+  await rpc(admin.client, "care_save_diagnostic", {
+    p_repair_id: repair.id,
+    p_payload: {
+      findings: "Backlight connector loose",
+      customer_summary: shared,
+      customer_visible: true,
+    },
+    p_submit: true,
+  });
+  await rpc(admin.client, "care_save_diagnostic", {
+    p_repair_id: repair.id,
+    p_payload: {
+      kind: "additional",
+      findings: "Internal only finding",
+      customer_summary: "Hidden summary",
+      customer_visible: false,
+    },
+    p_submit: true,
+  });
+  const hidden = ["Backlight connector loose", "Internal only finding", "Hidden summary"];
+  for (const lang of ["en", "ar"]) {
+    const page = await customerPage(ui.browser, owner.client, { lang });
+    await routeCareFunctions(page, handlers);
+    await page.goto(`${BASE_URL}/my-repairs/${repair.reference}`, { waitUntil: "networkidle" });
+    const section = page.getByTestId("care-owner-findings");
+    await section.getByRole("heading", { name: CARE_COPY[lang]["mine.findings"] }).waitFor();
+    await section.getByText(shared).waitFor();
+    await section.getByText(CARE_COPY[lang]["mine.finding.initial"]).waitFor();
+    assert.equal(await section.locator("li").count(), 1);
+    const text = await page.locator("body").innerText();
+    for (const value of hidden) assert.equal(text.includes(value), false, `${value} leaked`);
+    await snap(page, `mine-findings-${lang}-1440`);
+    await page.context().close();
+  }
+
+  const { page } = await openStore({});
+  await page.goto(buildCareTrackingLink(BASE_URL, repair.reference, repair.code));
+  await page.getByTestId("care-track-result").waitFor();
+  const tracked = await page.locator("body").innerText();
+  for (const value of [shared, ...hidden]) assert.equal(tracked.includes(value), false, value);
+  await page.context().close();
+});
+
 test("filters count from the database and load more pages of 20", async () => {
   await flags(true, true, true);
   const many = await signedInUser("mine-many");
