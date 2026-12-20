@@ -101,6 +101,8 @@ const MESSAGES: Record<string, Message> = {
   ],
   care_device_type_invalid: ["Choose an active device type.", "اختر نوع جهاز فعّالًا."],
   care_disabled: ["Care is switched off.", "خدمة الصيانة متوقفة."],
+  // Given by the data layer to plain constraint errors on catalog writes.
+  care_duplicate: ["This value is already used.", "هذه القيمة مستخدمة مسبقًا."],
   care_field_identity_immutable: [
     "A field's key, scope and type cannot change after creation.",
     "لا يمكن تغيير مفتاح الحقل أو نطاقه أو نوعه بعد إنشائه.",
@@ -118,6 +120,7 @@ const MESSAGES: Record<string, Message> = {
     "حتى 50 ملحقًا، كل منها من 1 إلى 120 حرفًا.",
   ],
   care_intake_condition_invalid: ["The condition notes are too long.", "ملاحظات الحالة طويلة جدًا."],
+  care_invalid_value: ["Check the values and try again.", "تحقق من القيم وحاول مجددًا."],
   care_intake_invalid: [
     "Intake details have the wrong format.",
     "تفاصيل الاستلام بصيغة غير صحيحة.",

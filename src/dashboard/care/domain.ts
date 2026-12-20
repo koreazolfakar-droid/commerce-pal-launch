@@ -193,3 +193,23 @@ export function parseCareAccess(raw: unknown): CareAccess {
     ),
   };
 }
+
+export type CareDeviceLabel = {
+  category_en: string | null;
+  category_ar: string | null;
+  type_en: string | null;
+  type_ar: string | null;
+  brand: string | null;
+  model: string | null;
+  custom_name: string | null;
+};
+
+export function careDeviceLabel(label: CareDeviceLabel | null | undefined, lang: "en" | "ar") {
+  if (!label) return "—";
+  const brandModel = [label.brand, label.model].filter(Boolean).join(" ");
+  if (label.model) return brandModel;
+  if (label.custom_name) return label.custom_name;
+  const type = lang === "ar" ? label.type_ar : label.type_en;
+  const category = lang === "ar" ? label.category_ar : label.category_en;
+  return [label.brand, type ?? category].filter(Boolean).join(" ") || "—";
+}

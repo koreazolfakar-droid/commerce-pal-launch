@@ -365,3 +365,100 @@ test("every Care interface string has Arabic", () => {
     assert.match(value, /[\u0600-\u06FF]/, `"${key}" is not translated`);
   }
 });
+
+// --- Task 3: data layer guards ---------------------------------------------
+
+const careMigrations = [
+  "supabase/migrations/20261219200000_care_phase1_foundation.sql",
+  "supabase/migrations/20261219200100_care_phase1_repairs.sql",
+  "supabase/migrations/20261219200200_care_phase1_access_paths.sql",
+]
+  .map(read)
+  .join("\n");
+
+function grantedTo(kind, role) {
+  const names = new Set();
+  const pattern = new RegExp(`grant ${kind} on (?:function|table)([\\s\\S]+?)\\bto ${role};`, "g");
+  for (const [, list] of careMigrations.matchAll(pattern)) {
+    for (const [, name] of list.matchAll(/public\.([a-z_]+)/g)) names.add(name);
+  }
+  return names;
+}
+
+test("the browser calls only Care functions granted to signed-in users", () => {
+  const source = read("src/dashboard/data/care.ts");
+  const allowed = grantedTo("execute", "authenticated");
+  const called = [...source.matchAll(/careRpc(?:<[^>]+>)?\(\s*"([a-z_]+)"/g)].map(
+    (match) => match[1],
+  );
+  assert.deepEqual([...new Set(called)].sort(), [
+    "care_add_internal_note",
+    "care_assign_technician",
+    "care_create_repair_request",
+    "care_device_fields",
+    "care_get_repair",
+    "care_list_repairs",
+    "care_my_access",
+    "care_revoke_tracking_credential",
+    "care_rotate_tracking_credential",
+    "care_save_catalog_entry",
+    "care_save_staff",
+    "care_transition_status",
+    "care_update_settings",
+  ]);
+  for (const name of called) {
+    assert.ok(allowed.has(name), `${name} is not granted to authenticated`);
+    assert.doesNotMatch(name, /_internal$/);
+  }
+  assert.doesNotMatch(source, /\.rpc\(\s*"/, "Care RPCs go through careRpc only");
+});
+
+test("the browser reads only Care tables it may select", () => {
+  const source = read("src/dashboard/data/care.ts");
+  const allowed = grantedTo("select", "authenticated");
+  allowed.add("user_roles");
+  const tables = [...source.matchAll(/careTable\(\s*"([a-z_]+)"/g)].map((match) => match[1]);
+  assert.ok(tables.length >= 5);
+  for (const table of tables) assert.ok(allowed.has(table), `${table} is not readable`);
+  assert.doesNotMatch(source, /\.from\(\s*"/, "Care tables go through careTable only");
+  assert.doesNotMatch(
+    source,
+    /\.(insert|update|upsert|delete)\(/,
+    "Care writes go through RPCs only",
+  );
+});
+
+test("the tracking secret is never stored", () => {
+  const files = [
+    "src/dashboard/data/care.ts",
+    ...readdirSync(new URL("../src/dashboard/care/", import.meta.url)).map(
+      (name) => `src/dashboard/care/${name}`,
+    ),
+    ...careSources(),
+  ];
+  for (const file of files) {
+    const source = read(file);
+    assert.doesNotMatch(source, /localStorage|sessionStorage|writePreference|console\./, file);
+  }
+});
+
+test("device labels prefer brand and model, then the custom name, then type and category", async () => {
+  const { careDeviceLabel } = await import("../src/dashboard/care/domain.ts");
+  const base = {
+    category_en: "Phones",
+    category_ar: "هواتف",
+    type_en: "Smartphone",
+    type_ar: "هاتف ذكي",
+    brand: null,
+    model: null,
+    custom_name: null,
+  };
+  assert.equal(
+    careDeviceLabel({ ...base, brand: "Apple", model: "iPhone 13" }, "en"),
+    "Apple iPhone 13",
+  );
+  assert.equal(careDeviceLabel({ ...base, custom_name: "Office printer" }, "ar"), "Office printer");
+  assert.equal(careDeviceLabel(base, "ar"), "هاتف ذكي");
+  assert.equal(careDeviceLabel({ ...base, type_en: null, type_ar: null }, "en"), "Phones");
+  assert.equal(careDeviceLabel(null, "en"), "—");
+});
