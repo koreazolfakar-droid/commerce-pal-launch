@@ -202,11 +202,7 @@ export function CareSecretDialog({
             <p className="text-[11px] font-semibold text-muted-foreground">
               {t("Suggested message")}
             </p>
-            <p
-              className="break-words text-[12px]"
-              dir="auto"
-              data-testid="care-suggested-message"
-            >
+            <p className="break-words text-[12px]" dir="auto" data-testid="care-suggested-message">
               {message}
             </p>
             <button

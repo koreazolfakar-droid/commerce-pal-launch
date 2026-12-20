@@ -892,3 +892,103 @@ test("the dialog says online tracking is off", async () => {
   assert.doesNotMatch(await page.evaluate(() => window.__printed[0]), /repairs\/track/);
   await page.context().close();
 });
+
+// ---------------------------------------------------------------------------
+// Quality (Task 13)
+// ---------------------------------------------------------------------------
+
+test("Care pages work in both languages on phones and desktops", async () => {
+  await flags(true, true, true);
+  await seedWizardCatalog();
+  const longName = `${"مكيّف هواء بغرفة الجلوس 🌀❄️ ".repeat(6)}`.slice(0, 160);
+  const owner = await signedInUser("quality");
+  const created = await rpc(service, "care_customer_submit_internal", {
+    p_user_id: owner.user.id,
+    p_idempotency_key: idem(),
+    p_payload: {
+      device: { category_id: wizard.child, custom_name: longName, attributes: { power: "220V" } },
+      contact: { name: "Quality", phone: "+961 70 999 888" },
+      problem: { description: `${"وصف طويل للمشكلة مع رموز 🔧 ".repeat(20)}` },
+      terms_accepted: true,
+    },
+  });
+  const tracked = await staffRepair();
+
+  const unlabelled = (page) =>
+    page.evaluate(() =>
+      [...document.querySelectorAll("main input, main select, main textarea")]
+        .filter((el) => el.type !== "hidden" && el.offsetParent !== null)
+        .filter((el) => {
+          const labelled =
+            el.getAttribute("aria-label") ||
+            el.getAttribute("aria-labelledby") ||
+            el.closest("label") ||
+            (el.id && document.querySelector(`label[for="${CSS.escape(el.id)}"]`));
+          return !labelled;
+        })
+        .map((el) => el.outerHTML.slice(0, 120)),
+    );
+  const overflow = (page) =>
+    page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+
+  for (const lang of ["en", "ar"]) {
+    for (const mobile of [true, false]) {
+      const size = mobile ? 390 : 1440;
+      const page = await customerPage(ui.browser, owner.client, { lang, mobile });
+      await routeCareFunctions(page, handlers);
+      const hydration = [];
+      page.on("console", (message) => {
+        if (/hydrat/i.test(message.text())) hydration.push(message.text());
+      });
+      const visit = async (path, ready, name) => {
+        await page.goto(`${BASE_URL}${path}`, { waitUntil: "networkidle" });
+        await ready();
+        await page.waitForTimeout(300);
+        assert.ok((await overflow(page)) <= 0, `${name} ${lang} ${size} overflows`);
+        assert.deepEqual(await unlabelled(page), [], `${name} ${lang} ${size} labels`);
+        await snap(page, `quality-${name}-${lang}-${size}`);
+      };
+      await visit("/repairs", () => page.getByTestId("care-hub-track").waitFor(), "hub");
+      await visit(
+        `/my-repairs/${created.reference}`,
+        () => page.getByTestId("care-owner-details").waitFor(),
+        "detail",
+      );
+      await visit(
+        "/my-repairs",
+        () => page.getByTestId("care-repair-card").first().waitFor(),
+        "mine",
+      );
+      await page.goto(`${BASE_URL}/repairs/track`, { waitUntil: "networkidle" });
+      await page.evaluate(
+        (pair) => sessionStorage.setItem("space-call:care-track", JSON.stringify(pair)),
+        { reference: tracked.reference, code: tracked.code },
+      );
+      await visit("/repairs/track", () => page.getByTestId("care-track-result").waitFor(), "track");
+
+      await visit("/repairs/new", () => page.locator("form select").first().waitFor(), "wizard-1");
+      // Keyboard: from the first field, Tab reaches Next.
+      await page.locator("form select").first().focus();
+      let reached = false;
+      for (let i = 0; i < 25 && !reached; i++) {
+        await page.keyboard.press("Tab");
+        reached = await page.evaluate(
+          () => document.activeElement?.getAttribute("type") === "submit",
+        );
+      }
+      assert.ok(reached, `Tab reaches Next (${lang} ${size})`);
+      await page.getByLabel(lang === "ar" ? "الفئة" : "Category", { exact: true }).selectOption({
+        label: lang === "ar" ? `أجهزة منزلية ${prefix}` : `Home appliances ${prefix}`,
+      });
+      await page
+        .getByLabel(lang === "ar" ? "الفئة الفرعية" : "Sub-category")
+        .selectOption({ label: lang === "ar" ? "ماكينات القهوة" : "Coffee machines" });
+      await page.getByLabel(lang === "ar" ? "اسم الجهاز" : "Device name").fill(longName);
+      await page.waitForTimeout(200);
+      assert.ok((await overflow(page)) <= 0, `wizard long name ${lang} ${size}`);
+      await snap(page, `quality-wizard-1-long-${lang}-${size}`);
+      assert.deepEqual(hydration, [], `hydration ${lang} ${size}`);
+      await page.context().close();
+    }
+  }
+});

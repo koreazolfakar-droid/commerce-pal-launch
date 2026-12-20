@@ -25,12 +25,16 @@ export function CareRepairStatus({ repair }: { repair: CarePublicRepair | CareOw
   return (
     <div className="grid gap-6">
       <header>
-        <p className="text-sm text-muted-foreground">
-          {device ? <bdi className="font-medium text-foreground">{device}</bdi> : null}
-          {device ? <span aria-hidden="true"> · </span> : null}
-          <span dir="ltr" className="font-mono">
-            {repair.reference}
-          </span>
+        {device ? (
+          <p className="break-words text-base font-medium">
+            <bdi>{device}</bdi>
+          </p>
+        ) : null}
+        <p
+          dir="ltr"
+          className="mt-0.5 whitespace-nowrap text-start font-mono text-sm text-muted-foreground rtl:text-end"
+        >
+          {repair.reference}
         </p>
         <div
           className={`mt-3 flex items-start gap-3 rounded-xl border p-4 ${

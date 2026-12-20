@@ -508,3 +508,57 @@ Approved on 2026-12-20 (Option A: staff interface first). Design: `docs/superpow
 **Not in this slice:** the customer portal and public tracking page, guest request form, attachments, quotations (approval stays a recorded reason until Phase 5), inventory (Phase 4), billing (Phase 5), notifications and pickup (Phase 6), and Care-only staff without a dashboard role (§5.2 item 8).
 
 **Before production.** Nothing here has been applied or published. Publishing the dashboard alone shows no Care entry until the migrations exist. Using Care in production needs, each with the owner's approval: the three migrations applied one at a time, Care staff added, and `care_enabled` switched on. Confirm before merging whether the Lovable Git sync applies migration files that reach `main` (audit, open condition 2).
+
+## Appendix C — Customer portal (Phase 2) as built (local only, not deployed)
+
+Plan: `docs/superpowers/plans/2026-12-20-care-customer-portal.md`. Spec:
+`docs/superpowers/specs/2026-12-20-care-customer-portal-design.md`. No
+migration: the Phase 1 SQL, RLS and grants are unchanged.
+
+**Switches.** `VITE_CARE_PORTAL_ENABLED` (build, default `false`) and the
+server flags from `care-public` `features` (`tracking`, `guest_requests`,
+`portal`, each gated by `care_enabled`). One rule (`careEntryRules`) decides
+every entry point; anything unexpected reads as off.
+
+**Edge Functions.**
+- `care-public` (extended): `features` subpath (own per-IP bucket, fails
+  closed), the custom-field key on `care_attribute_*` errors, no free-text
+  device name once a model is known. Shared helpers in
+  `supabase/functions/_shared/care.ts`.
+- `care-customer` (new, `verify_jwt = true`): `list`, `get` (owner view
+  masked on the server), `submit` (never returns the tracking code) and
+  `claim` (uniform `404 not_found`). The user id comes only from
+  `auth.getUser(token)`; anonymous users get `403 account_required`.
+  Per-user 120/10 min, plus 5/h submit and 20/h claim per user and
+  10/h submit and 30/h claim per hashed IP. Logs carry codes only.
+
+**Store.** `/repairs` (hub), `/repairs/track`, `/repairs/new` (wizard),
+`/my-repairs`, `/my-repairs/$reference`; all `noindex, nofollow`, none in
+the sitemap, data loaded in the browser only. Entry points: header utility
+link, mobile menu row, footer Support link, account "My repairs" tile.
+
+**Tracking link.** `https://spacecallapp.store/repairs/track#ref=…&code=…`.
+A head script (`CARE_TRACK_FRAGMENT_SCRIPT`, root shell) moves the pair to
+session storage (`space-call:care-track`) and strips the fragment before
+the router starts. The code travels only in POST bodies and is never in a
+URL, local storage or a log.
+
+**Drafts.** Request drafts live in session storage under the identity
+(`space-call:care-request:<user id | guest>`) with one idempotency key; the
+auth provider keeps only the current identity's draft, so signing out
+removes it.
+
+**Staff.** The tracking-code dialog adds Copy link, WhatsApp (copies the
+link, opens `wa.me/<number>` with no text) and a suggested message when the
+build switch, `care_enabled` and `public_tracking_enabled` are on, and the
+printed slip adds the tracking address.
+
+**Tests.** `e2e/care-customer-edge.test.mjs`, `e2e/care-portal.test.mjs`
+(unit), `e2e/care/care-customer.stack.mjs`, `e2e/care/care-portal-off.stack.mjs`
+and `e2e/care/care-portal-ui.stack.mjs` (local stack and browser).
+
+**Production steps (owner's approval needed).** Deploy `care-customer` and
+the updated `care-public`; confirm the `care-public/features` subpath
+routes in production; set `VITE_CARE_TURNSTILE_SITE_KEY` and
+`CARE_TURNSTILE_SECRET_KEY`; switch the server flags on from the dashboard;
+then build with `VITE_CARE_PORTAL_ENABLED=true`.
