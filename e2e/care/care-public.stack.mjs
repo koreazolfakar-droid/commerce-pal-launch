@@ -6,6 +6,7 @@ import { randomUUID } from "node:crypto";
 import { after, before, test } from "node:test";
 import { createClient } from "@supabase/supabase-js";
 import { carePublicSource, loadHandler, request, turnstileStub } from "./edge-harness.mjs";
+import { malformedGuestPayloads } from "./malformed-payloads.mjs";
 import { prefix, service, setSettings, sql, status } from "./stack.mjs";
 
 const captcha = turnstileStub("pass");
@@ -154,6 +155,16 @@ test("database validation reaches the guest as a stable code", async () => {
     },
   });
   assert.deepEqual(staffOnly, { status: 422, body: { error: "care_field_not_allowed" } });
+});
+
+test("every malformed payload is a 422 with its exact code, never a 503", async () => {
+  const [{ n: before }] = await sql`select count(*)::int as n from public.repair_requests`;
+  for (const { name, payload, code } of malformedGuestPayloads(categoryId)) {
+    // A fresh IP per case keeps the per-IP submit limit out of the way.
+    assert.deepEqual(await submit({ payload }), { status: 422, body: { error: code } }, name);
+  }
+  const [{ n: after }] = await sql`select count(*)::int as n from public.repair_requests`;
+  assert.equal(after, before);
 });
 
 test("the real rate limiter caps guest submissions per IP", async () => {

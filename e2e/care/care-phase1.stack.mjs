@@ -17,6 +17,7 @@ import {
   signedInUser,
   sql,
 } from "./stack.mjs";
+import { malformedGuestPayloads, validGuestPayload } from "./malformed-payloads.mjs";
 
 const actors = {};
 const ids = {};
@@ -1279,6 +1280,167 @@ describe("customers, guests and account linking", () => {
     const catalog = await rpc(service, "care_public_catalog_internal");
     assert.ok(catalog.categories.some((c) => c.id === ids.other));
     assert.ok(!catalog.categories.some((c) => c.slug === slug("temp")));
+  });
+});
+
+describe("malformed input gets a stable care_* code, never a raw database error", () => {
+  const exactly = (code) => new RegExp(`^${code}$`);
+  const repairCount = async () =>
+    (await sql`select count(*)::int as n from public.repair_requests`)[0].n;
+
+  before(async () => {
+    await setSettings({ care_enabled: true, guest_submissions_enabled: true });
+  });
+
+  test("guest payloads: every field is validated before anything is written", async () => {
+    const before = await repairCount();
+    for (const { name, payload, code } of malformedGuestPayloads(ids.other)) {
+      const { error } = await service.rpc("care_public_submit_internal", {
+        p_payload: payload,
+        p_idempotency_key: idem(),
+      });
+      assert.ok(error, `${name}: should fail with ${code}`);
+      assert.equal(error.message, code, `${name}`);
+    }
+    assert.equal(await repairCount(), before);
+  });
+
+  test("customer payloads use the same validation; foreign device ids are not found", async () => {
+    for (const device_id of ["not-a-uuid", 7]) {
+      const { error } = await service.rpc("care_customer_submit_internal", {
+        p_user_id: actors.customerA.user.id,
+        p_payload: { ...validGuestPayload(ids.other), device: { device_id } },
+        p_idempotency_key: idem(),
+      });
+      assert.equal(error?.message, "care_device_not_found");
+    }
+    const { error } = await service.rpc("care_customer_submit_internal", {
+      p_user_id: actors.customerA.user.id,
+      p_payload: { ...validGuestPayload(ids.other), contact: { phone: "+961 70 111 222" } },
+      p_idempotency_key: idem(),
+    });
+    assert.equal(error?.message, "care_contact_name_required");
+  });
+
+  test("staff intake: priority, store customer and a reachable contact are checked", async () => {
+    const base = validGuestPayload(ids.other);
+    const cases = [
+      [{ priority: "asap" }, "care_priority_invalid"],
+      [{ priority: 1 }, "care_priority_invalid"],
+      [{ store_customer_id: "x" }, "care_store_customer_not_found"],
+      [{ contact: { name: "Walk-in" } }, "care_contact_required"],
+      [{ problem: { description: "   " } }, "care_problem_description_required"],
+    ];
+    for (const [extra, code] of cases) {
+      await rejects(
+        actors.reception.client,
+        "care_create_repair_request",
+        { p_payload: { ...base, ...extra }, p_idempotency_key: idem() },
+        exactly(code),
+      );
+    }
+  });
+
+  test("internal notes need a body of at most 4000 characters", async () => {
+    for (const [body, code] of [
+      ["", "care_note_required"],
+      ["   ", "care_note_required"],
+      [null, "care_note_required"],
+      ["x".repeat(4001), "care_text_too_long"],
+    ]) {
+      await rejects(
+        actors.manager.client,
+        "care_add_internal_note",
+        { p_repair_id: repairs.washer.id, p_body: body },
+        exactly(code),
+      );
+    }
+  });
+
+  test("list filters are type-checked", async () => {
+    for (const filters of [
+      { technician_id: "x" },
+      { store_customer_id: 5 },
+      { category_id: "x" },
+      { from: "yesterday" },
+      { to: "2026-13-01" },
+      { priority: "asap" },
+      { statuses: "received" },
+      { statuses: [1] },
+      { search: {} },
+    ]) {
+      await rejects(
+        actors.manager.client,
+        "care_list_repairs",
+        { p_filters: filters },
+        exactly("care_filter_invalid"),
+      );
+    }
+    const ok = await rpc(actors.manager.client, "care_list_repairs", {
+      p_filters: {
+        from: "2026-01-01",
+        to: "2999-01-01T00:00:00Z",
+        priority: "normal",
+        statuses: ["received"],
+        category_id: ids.other,
+      },
+    });
+    assert.ok(ok.total >= 1);
+  });
+
+  test("settings values are type-checked and the row is left unchanged", async () => {
+    const [{ version }] = await sql`select version from public.repair_settings where id`;
+    for (const settings of [
+      { care_enabled: "yes" },
+      { pickup_enabled: 1 },
+      { tracking_secret_ttl_days: "30" },
+      { tracking_secret_ttl_days: 0 },
+      { tracking_secret_ttl_days: 1.5 },
+      { reference_prefix: "rc" },
+      { reference_prefix: 7 },
+      { terms_version: "" },
+      { terms_version: "x".repeat(41) },
+    ]) {
+      await rejects(
+        actors.admin.client,
+        "care_update_settings",
+        { p_settings: settings, p_expected_version: version },
+        exactly("care_setting_invalid"),
+      );
+    }
+    const [after] = await sql`select version from public.repair_settings where id`;
+    assert.equal(after.version, version);
+  });
+
+  test("catalog values are type-checked", async () => {
+    const cases = [
+      ["category", null, { parent_id: "x", slug: slug("bad-parent"), name_en: "A", name_ar: "ا" }],
+      ["category", ids.other, { is_active: "yes" }],
+      ["category", ids.other, { sort_order: 1.5 }],
+      ["type", null, { category_id: "x", slug: slug("bad-type"), name_en: "A", name_ar: "ا" }],
+      ["brand", null, { slug: slug("bad-brand"), name: "B", cms_brand_id: 3 }],
+      ["model", null, { brand_id: "x", name: "M" }],
+      [
+        "field",
+        null,
+        {
+          category_id: ids.other,
+          key: "bad_range",
+          label_en: "L",
+          label_ar: "ل",
+          data_type: "number",
+          min_value: "low",
+        },
+      ],
+    ];
+    for (const [kind, id, payload] of cases) {
+      await rejects(
+        actors.manager.client,
+        "care_save_catalog_entry",
+        { p_kind: kind, p_id: id, p_payload: payload },
+        exactly("care_catalog_value_invalid"),
+      );
+    }
   });
 });
 

@@ -105,6 +105,13 @@ drop function if exists private.care_save_staff_impl(uuid, text, text[], boolean
 drop function if exists private.care_my_access_impl();
 drop function if exists private.care_validate_attributes(uuid, uuid, jsonb, jsonb);
 drop function if exists private.care_effective_field_definitions(uuid, uuid);
+drop function if exists private.care_json_timestamptz(jsonb, text, text);
+drop function if exists private.care_json_date(jsonb, text, text);
+drop function if exists private.care_json_text(jsonb, integer, text, text);
+drop function if exists private.care_json_int(jsonb, text, text);
+drop function if exists private.care_json_numeric(jsonb, text, text);
+drop function if exists private.care_json_bool(jsonb, text, text);
+drop function if exists private.care_json_uuid(jsonb, text, text);
 drop table if exists public.repair_checklist_templates;
 drop table if exists public.repair_field_definitions;
 drop table if exists public.repair_device_models;

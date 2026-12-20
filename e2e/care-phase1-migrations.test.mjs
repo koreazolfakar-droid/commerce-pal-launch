@@ -132,6 +132,16 @@ test("optimistic concurrency checks are null-safe", () => {
   assert.equal(checks.length, 3, "settings, transition and assignment each check the version");
 });
 
+test("payload values are read through the strict JSON readers, never cast raw", () => {
+  // A raw cast such as (payload ->> 'id')::uuid turns a client typo into an
+  // unhandled database error (a 503 at the gateway) instead of a care_* code.
+  absent(
+    all,
+    /->>?\s*'[^']+'\s*(,\s*''\s*)?\)\s*::\s*(uuid|boolean|bool|int|integer|bigint|smallint|numeric|date|timestamptz|timestamp)\b/i,
+    "raw JSON cast",
+  );
+});
+
 test("Care ships switched off", () => {
   for (const flag of [
     "care_enabled",

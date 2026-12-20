@@ -360,6 +360,154 @@ create policy repair_checklist_templates_care_read on public.repair_checklist_te
   for select to authenticated using ((select private.care_is_staff()));
 
 -- ---------------------------------------------------------------------------
+-- Strict JSON readers. Every value a Care RPC takes from a JSON payload goes
+-- through one of these, so a wrong JSON type or a malformed value raises the
+-- caller's stable care_* code (SQLSTATE 22023) instead of a raw cast error.
+-- A missing key and JSON null read as SQL null; for uuid, text, date and
+-- timestamp an empty string does too. Text is trimmed; blank reads as null.
+-- ---------------------------------------------------------------------------
+
+create function private.care_json_uuid(p_value jsonb, p_error text, p_detail text default '')
+returns uuid
+language plpgsql
+immutable
+set search_path = ''
+as $$
+begin
+  if p_value is null or p_value in ('null'::jsonb, '""'::jsonb) then
+    return null;
+  end if;
+  if jsonb_typeof(p_value) <> 'string'
+    or (p_value #>> '{}') !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then
+    raise exception using errcode = '22023', message = p_error, detail = p_detail;
+  end if;
+  return (p_value #>> '{}')::uuid;
+end;
+$$;
+
+create function private.care_json_bool(p_value jsonb, p_error text, p_detail text default '')
+returns boolean
+language plpgsql
+immutable
+set search_path = ''
+as $$
+begin
+  if p_value is null or p_value = 'null'::jsonb then
+    return null;
+  end if;
+  if jsonb_typeof(p_value) <> 'boolean' then
+    raise exception using errcode = '22023', message = p_error, detail = p_detail;
+  end if;
+  return p_value::boolean;
+end;
+$$;
+
+create function private.care_json_numeric(p_value jsonb, p_error text, p_detail text default '')
+returns numeric
+language plpgsql
+immutable
+set search_path = ''
+as $$
+begin
+  if p_value is null or p_value = 'null'::jsonb then
+    return null;
+  end if;
+  if jsonb_typeof(p_value) <> 'number' then
+    raise exception using errcode = '22023', message = p_error, detail = p_detail;
+  end if;
+  return p_value::numeric;
+end;
+$$;
+
+create function private.care_json_int(p_value jsonb, p_error text, p_detail text default '')
+returns integer
+language plpgsql
+immutable
+set search_path = ''
+as $$
+declare
+  v_number numeric := private.care_json_numeric(p_value, p_error, p_detail);
+begin
+  if v_number is not null
+    and (v_number <> trunc(v_number) or v_number not between -2147483648 and 2147483647) then
+    raise exception using errcode = '22023', message = p_error, detail = p_detail;
+  end if;
+  return v_number::integer;
+end;
+$$;
+
+create function private.care_json_text(p_value jsonb, p_max_length integer, p_error text, p_detail text default '')
+returns text
+language plpgsql
+immutable
+set search_path = ''
+as $$
+declare
+  v_text text;
+begin
+  if p_value is null or p_value = 'null'::jsonb then
+    return null;
+  end if;
+  if jsonb_typeof(p_value) <> 'string' then
+    raise exception using errcode = '22023', message = p_error, detail = p_detail;
+  end if;
+  v_text := nullif(btrim(p_value #>> '{}'), '');
+  if char_length(v_text) > p_max_length then
+    raise exception using errcode = '22023', message = p_error, detail = p_detail;
+  end if;
+  return v_text;
+end;
+$$;
+
+-- Calendar date, YYYY-MM-DD only.
+create function private.care_json_date(p_value jsonb, p_error text, p_detail text default '')
+returns date
+language plpgsql
+stable
+set search_path = ''
+as $$
+declare
+  v_text text := private.care_json_text(p_value, 10, p_error, p_detail);
+begin
+  if v_text is null then
+    return null;
+  end if;
+  if v_text !~ '^\d{4}-\d{2}-\d{2}$' then
+    raise exception using errcode = '22023', message = p_error, detail = p_detail;
+  end if;
+  begin
+    return v_text::date;
+  exception when others then
+    raise exception using errcode = '22023', message = p_error, detail = p_detail;
+  end;
+end;
+$$;
+
+-- ISO 8601 date or date-time, with an optional UTC offset.
+create function private.care_json_timestamptz(p_value jsonb, p_error text, p_detail text default '')
+returns timestamptz
+language plpgsql
+stable
+set search_path = ''
+as $$
+declare
+  v_text text := private.care_json_text(p_value, 40, p_error, p_detail);
+begin
+  if v_text is null then
+    return null;
+  end if;
+  if v_text !~ '^\d{4}-\d{2}-\d{2}([T ]\d{2}:\d{2}(:\d{2}(\.\d{1,6})?)?(Z|[+-]\d{2}(:?\d{2})?)?)?$' then
+    raise exception using errcode = '22023', message = p_error, detail = p_detail;
+  end if;
+  begin
+    return v_text::timestamptz;
+  exception when others then
+    raise exception using errcode = '22023', message = p_error, detail = p_detail;
+  end;
+end;
+$$;
+
+-- ---------------------------------------------------------------------------
 -- Attribute validation against the active definitions of a category/type.
 -- Unknown keys are rejected, except keys already stored on the device with an
 -- unchanged value (definitions that were later deactivated stay readable).
@@ -606,12 +754,16 @@ as $$
 declare
   v_row public.repair_settings%rowtype;
   v_key text;
+  v_value jsonb;
+  v_ttl integer;
+  v_valid boolean;
 begin
   perform private.care_require(array['care.admin']);
-  if jsonb_typeof(p_settings) <> 'object' then
+  if p_settings is null or jsonb_typeof(p_settings) <> 'object' then
     raise exception using errcode = '22023', message = 'care_settings_must_be_object';
   end if;
-  for v_key in select jsonb_object_keys(p_settings) loop
+  -- Every key present must carry a valid value; omit a key to leave it as is.
+  for v_key, v_value in select key, value from jsonb_each(p_settings) loop
     if v_key not in (
       'care_enabled', 'public_tracking_enabled', 'guest_submissions_enabled',
       'customer_portal_enabled', 'pickup_enabled', 'reference_prefix',
@@ -619,20 +771,33 @@ begin
     ) then
       raise exception using errcode = '22023', message = 'care_setting_unknown', detail = v_key;
     end if;
+    if v_key like '%\_enabled' then
+      v_valid := jsonb_typeof(v_value) = 'boolean';
+    elsif v_key = 'reference_prefix' then
+      v_valid := jsonb_typeof(v_value) = 'string' and (v_value #>> '{}') ~ '^[A-Z]{2,4}$';
+    elsif v_key = 'terms_version' then
+      v_valid := private.care_json_text(v_value, 40, 'care_setting_invalid', v_key) is not null;
+    else -- tracking_secret_ttl_days
+      v_ttl := private.care_json_int(v_value, 'care_setting_invalid', v_key);
+      v_valid := v_ttl between 1 and 3650;
+    end if;
+    if v_valid is not true then
+      raise exception using errcode = '22023', message = 'care_setting_invalid', detail = v_key;
+    end if;
   end loop;
   select * into v_row from public.repair_settings where id for update;
   if v_row.version is distinct from p_expected_version then
     raise exception using errcode = '40001', message = 'care_version_conflict';
   end if;
   update public.repair_settings set
-    care_enabled = coalesce((p_settings ->> 'care_enabled')::boolean, care_enabled),
-    public_tracking_enabled = coalesce((p_settings ->> 'public_tracking_enabled')::boolean, public_tracking_enabled),
-    guest_submissions_enabled = coalesce((p_settings ->> 'guest_submissions_enabled')::boolean, guest_submissions_enabled),
-    customer_portal_enabled = coalesce((p_settings ->> 'customer_portal_enabled')::boolean, customer_portal_enabled),
-    pickup_enabled = coalesce((p_settings ->> 'pickup_enabled')::boolean, pickup_enabled),
-    reference_prefix = coalesce(p_settings ->> 'reference_prefix', reference_prefix),
-    tracking_secret_ttl_days = coalesce((p_settings ->> 'tracking_secret_ttl_days')::integer, tracking_secret_ttl_days),
-    terms_version = coalesce(p_settings ->> 'terms_version', terms_version),
+    care_enabled = coalesce(private.care_json_bool(p_settings -> 'care_enabled', 'care_setting_invalid'), care_enabled),
+    public_tracking_enabled = coalesce(private.care_json_bool(p_settings -> 'public_tracking_enabled', 'care_setting_invalid'), public_tracking_enabled),
+    guest_submissions_enabled = coalesce(private.care_json_bool(p_settings -> 'guest_submissions_enabled', 'care_setting_invalid'), guest_submissions_enabled),
+    customer_portal_enabled = coalesce(private.care_json_bool(p_settings -> 'customer_portal_enabled', 'care_setting_invalid'), customer_portal_enabled),
+    pickup_enabled = coalesce(private.care_json_bool(p_settings -> 'pickup_enabled', 'care_setting_invalid'), pickup_enabled),
+    reference_prefix = coalesce(private.care_json_text(p_settings -> 'reference_prefix', 4, 'care_setting_invalid'), reference_prefix),
+    tracking_secret_ttl_days = coalesce(v_ttl, tracking_secret_ttl_days),
+    terms_version = coalesce(private.care_json_text(p_settings -> 'terms_version', 40, 'care_setting_invalid'), terms_version),
     version = version + 1,
     updated_by = auth.uid(),
     updated_at = now()
@@ -671,23 +836,23 @@ begin
         insert into public.repair_device_categories
           (parent_id, slug, name_en, name_ar, description, store_category_id, is_active, sort_order, created_by)
         values (
-          nullif(p_payload ->> 'parent_id', '')::uuid, p_payload ->> 'slug',
+          private.care_json_uuid(p_payload -> 'parent_id', 'care_catalog_value_invalid', 'parent_id'), p_payload ->> 'slug',
           btrim(p_payload ->> 'name_en'), btrim(p_payload ->> 'name_ar'),
           nullif(btrim(p_payload ->> 'description'), ''),
-          nullif(p_payload ->> 'store_category_id', '')::uuid,
-          coalesce((p_payload ->> 'is_active')::boolean, true),
-          coalesce((p_payload ->> 'sort_order')::integer, 0), auth.uid())
+          private.care_json_uuid(p_payload -> 'store_category_id', 'care_catalog_value_invalid', 'store_category_id'),
+          coalesce(private.care_json_bool(p_payload -> 'is_active', 'care_catalog_value_invalid', 'is_active'), true),
+          coalesce(private.care_json_int(p_payload -> 'sort_order', 'care_catalog_value_invalid', 'sort_order'), 0), auth.uid())
         returning id into v_id;
       else
         update public.repair_device_categories set
-          parent_id = case when p_payload ? 'parent_id' then nullif(p_payload ->> 'parent_id', '')::uuid else parent_id end,
+          parent_id = case when p_payload ? 'parent_id' then private.care_json_uuid(p_payload -> 'parent_id', 'care_catalog_value_invalid', 'parent_id') else parent_id end,
           slug = coalesce(p_payload ->> 'slug', slug),
           name_en = coalesce(btrim(p_payload ->> 'name_en'), name_en),
           name_ar = coalesce(btrim(p_payload ->> 'name_ar'), name_ar),
           description = case when p_payload ? 'description' then nullif(btrim(p_payload ->> 'description'), '') else description end,
-          store_category_id = case when p_payload ? 'store_category_id' then nullif(p_payload ->> 'store_category_id', '')::uuid else store_category_id end,
-          is_active = coalesce((p_payload ->> 'is_active')::boolean, is_active),
-          sort_order = coalesce((p_payload ->> 'sort_order')::integer, sort_order)
+          store_category_id = case when p_payload ? 'store_category_id' then private.care_json_uuid(p_payload -> 'store_category_id', 'care_catalog_value_invalid', 'store_category_id') else store_category_id end,
+          is_active = coalesce(private.care_json_bool(p_payload -> 'is_active', 'care_catalog_value_invalid', 'is_active'), is_active),
+          sort_order = coalesce(private.care_json_int(p_payload -> 'sort_order', 'care_catalog_value_invalid', 'sort_order'), sort_order)
         where id = p_id
         returning id into v_id;
       end if;
@@ -697,22 +862,22 @@ begin
         insert into public.repair_device_types
           (category_id, slug, name_en, name_ar, imei_policy, serial_policy, is_active, sort_order, created_by)
         values (
-          (p_payload ->> 'category_id')::uuid, p_payload ->> 'slug',
+          private.care_json_uuid(p_payload -> 'category_id', 'care_catalog_value_invalid', 'category_id'), p_payload ->> 'slug',
           btrim(p_payload ->> 'name_en'), btrim(p_payload ->> 'name_ar'),
           coalesce(p_payload ->> 'imei_policy', 'hidden'), coalesce(p_payload ->> 'serial_policy', 'optional'),
-          coalesce((p_payload ->> 'is_active')::boolean, true),
-          coalesce((p_payload ->> 'sort_order')::integer, 0), auth.uid())
+          coalesce(private.care_json_bool(p_payload -> 'is_active', 'care_catalog_value_invalid', 'is_active'), true),
+          coalesce(private.care_json_int(p_payload -> 'sort_order', 'care_catalog_value_invalid', 'sort_order'), 0), auth.uid())
         returning id into v_id;
       else
         update public.repair_device_types set
-          category_id = coalesce((p_payload ->> 'category_id')::uuid, category_id),
+          category_id = coalesce(private.care_json_uuid(p_payload -> 'category_id', 'care_catalog_value_invalid', 'category_id'), category_id),
           slug = coalesce(p_payload ->> 'slug', slug),
           name_en = coalesce(btrim(p_payload ->> 'name_en'), name_en),
           name_ar = coalesce(btrim(p_payload ->> 'name_ar'), name_ar),
           imei_policy = coalesce(p_payload ->> 'imei_policy', imei_policy),
           serial_policy = coalesce(p_payload ->> 'serial_policy', serial_policy),
-          is_active = coalesce((p_payload ->> 'is_active')::boolean, is_active),
-          sort_order = coalesce((p_payload ->> 'sort_order')::integer, sort_order)
+          is_active = coalesce(private.care_json_bool(p_payload -> 'is_active', 'care_catalog_value_invalid', 'is_active'), is_active),
+          sort_order = coalesce(private.care_json_int(p_payload -> 'sort_order', 'care_catalog_value_invalid', 'sort_order'), sort_order)
         where id = p_id
         returning id into v_id;
       end if;
@@ -721,15 +886,15 @@ begin
       if p_id is null then
         insert into public.repair_device_brands (slug, name, cms_brand_id, is_active, created_by)
         values (p_payload ->> 'slug', btrim(p_payload ->> 'name'),
-          nullif(p_payload ->> 'cms_brand_id', '')::uuid,
-          coalesce((p_payload ->> 'is_active')::boolean, true), auth.uid())
+          private.care_json_uuid(p_payload -> 'cms_brand_id', 'care_catalog_value_invalid', 'cms_brand_id'),
+          coalesce(private.care_json_bool(p_payload -> 'is_active', 'care_catalog_value_invalid', 'is_active'), true), auth.uid())
         returning id into v_id;
       else
         update public.repair_device_brands set
           slug = coalesce(p_payload ->> 'slug', slug),
           name = coalesce(btrim(p_payload ->> 'name'), name),
-          cms_brand_id = case when p_payload ? 'cms_brand_id' then nullif(p_payload ->> 'cms_brand_id', '')::uuid else cms_brand_id end,
-          is_active = coalesce((p_payload ->> 'is_active')::boolean, is_active)
+          cms_brand_id = case when p_payload ? 'cms_brand_id' then private.care_json_uuid(p_payload -> 'cms_brand_id', 'care_catalog_value_invalid', 'cms_brand_id') else cms_brand_id end,
+          is_active = coalesce(private.care_json_bool(p_payload -> 'is_active', 'care_catalog_value_invalid', 'is_active'), is_active)
         where id = p_id
         returning id into v_id;
       end if;
@@ -737,15 +902,15 @@ begin
     when 'model' then
       if p_id is null then
         insert into public.repair_device_models (brand_id, device_type_id, name, is_active, created_by)
-        values ((p_payload ->> 'brand_id')::uuid, nullif(p_payload ->> 'device_type_id', '')::uuid,
-          btrim(p_payload ->> 'name'), coalesce((p_payload ->> 'is_active')::boolean, true), auth.uid())
+        values (private.care_json_uuid(p_payload -> 'brand_id', 'care_catalog_value_invalid', 'brand_id'), private.care_json_uuid(p_payload -> 'device_type_id', 'care_catalog_value_invalid', 'device_type_id'),
+          btrim(p_payload ->> 'name'), coalesce(private.care_json_bool(p_payload -> 'is_active', 'care_catalog_value_invalid', 'is_active'), true), auth.uid())
         returning id into v_id;
       else
         update public.repair_device_models set
-          brand_id = coalesce((p_payload ->> 'brand_id')::uuid, brand_id),
-          device_type_id = case when p_payload ? 'device_type_id' then nullif(p_payload ->> 'device_type_id', '')::uuid else device_type_id end,
+          brand_id = coalesce(private.care_json_uuid(p_payload -> 'brand_id', 'care_catalog_value_invalid', 'brand_id'), brand_id),
+          device_type_id = case when p_payload ? 'device_type_id' then private.care_json_uuid(p_payload -> 'device_type_id', 'care_catalog_value_invalid', 'device_type_id') else device_type_id end,
           name = coalesce(btrim(p_payload ->> 'name'), name),
-          is_active = coalesce((p_payload ->> 'is_active')::boolean, is_active)
+          is_active = coalesce(private.care_json_bool(p_payload -> 'is_active', 'care_catalog_value_invalid', 'is_active'), is_active)
         where id = p_id
         returning id into v_id;
       end if;
@@ -756,14 +921,14 @@ begin
           (category_id, device_type_id, key, label_en, label_ar, data_type, options, is_required,
            min_value, max_value, max_length, is_active, sort_order, created_by)
         values (
-          nullif(p_payload ->> 'category_id', '')::uuid, nullif(p_payload ->> 'device_type_id', '')::uuid,
+          private.care_json_uuid(p_payload -> 'category_id', 'care_catalog_value_invalid', 'category_id'), private.care_json_uuid(p_payload -> 'device_type_id', 'care_catalog_value_invalid', 'device_type_id'),
           p_payload ->> 'key', btrim(p_payload ->> 'label_en'), btrim(p_payload ->> 'label_ar'),
           p_payload ->> 'data_type', coalesce(p_payload -> 'options', '[]'::jsonb),
-          coalesce((p_payload ->> 'is_required')::boolean, false),
-          (p_payload ->> 'min_value')::numeric, (p_payload ->> 'max_value')::numeric,
-          (p_payload ->> 'max_length')::integer,
-          coalesce((p_payload ->> 'is_active')::boolean, true),
-          coalesce((p_payload ->> 'sort_order')::integer, 0), auth.uid())
+          coalesce(private.care_json_bool(p_payload -> 'is_required', 'care_catalog_value_invalid', 'is_required'), false),
+          private.care_json_numeric(p_payload -> 'min_value', 'care_catalog_value_invalid', 'min_value'), private.care_json_numeric(p_payload -> 'max_value', 'care_catalog_value_invalid', 'max_value'),
+          private.care_json_int(p_payload -> 'max_length', 'care_catalog_value_invalid', 'max_length'),
+          coalesce(private.care_json_bool(p_payload -> 'is_active', 'care_catalog_value_invalid', 'is_active'), true),
+          coalesce(private.care_json_int(p_payload -> 'sort_order', 'care_catalog_value_invalid', 'sort_order'), 0), auth.uid())
         returning id into v_id;
       else
         -- key, scope and data type are immutable: changing them would silently
@@ -775,12 +940,12 @@ begin
           label_en = coalesce(btrim(p_payload ->> 'label_en'), label_en),
           label_ar = coalesce(btrim(p_payload ->> 'label_ar'), label_ar),
           options = coalesce(p_payload -> 'options', options),
-          is_required = coalesce((p_payload ->> 'is_required')::boolean, is_required),
-          min_value = case when p_payload ? 'min_value' then (p_payload ->> 'min_value')::numeric else min_value end,
-          max_value = case when p_payload ? 'max_value' then (p_payload ->> 'max_value')::numeric else max_value end,
-          max_length = case when p_payload ? 'max_length' then (p_payload ->> 'max_length')::integer else max_length end,
-          is_active = coalesce((p_payload ->> 'is_active')::boolean, is_active),
-          sort_order = coalesce((p_payload ->> 'sort_order')::integer, sort_order),
+          is_required = coalesce(private.care_json_bool(p_payload -> 'is_required', 'care_catalog_value_invalid', 'is_required'), is_required),
+          min_value = case when p_payload ? 'min_value' then private.care_json_numeric(p_payload -> 'min_value', 'care_catalog_value_invalid', 'min_value') else min_value end,
+          max_value = case when p_payload ? 'max_value' then private.care_json_numeric(p_payload -> 'max_value', 'care_catalog_value_invalid', 'max_value') else max_value end,
+          max_length = case when p_payload ? 'max_length' then private.care_json_int(p_payload -> 'max_length', 'care_catalog_value_invalid', 'max_length') else max_length end,
+          is_active = coalesce(private.care_json_bool(p_payload -> 'is_active', 'care_catalog_value_invalid', 'is_active'), is_active),
+          sort_order = coalesce(private.care_json_int(p_payload -> 'sort_order', 'care_catalog_value_invalid', 'sort_order'), sort_order),
           version = version + 1
         where id = p_id
         returning id into v_id;
@@ -815,6 +980,13 @@ revoke all on function
   private.care_is_staff(),
   private.care_require(text[]),
   private.care_guard_category_cycle(),
+  private.care_json_uuid(jsonb, text, text),
+  private.care_json_bool(jsonb, text, text),
+  private.care_json_numeric(jsonb, text, text),
+  private.care_json_int(jsonb, text, text),
+  private.care_json_text(jsonb, integer, text, text),
+  private.care_json_date(jsonb, text, text),
+  private.care_json_timestamptz(jsonb, text, text),
   private.care_effective_field_definitions(uuid, uuid),
   private.care_validate_attributes(uuid, uuid, jsonb, jsonb),
   private.care_my_access_impl(),

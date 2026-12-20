@@ -467,15 +467,19 @@ security definer
 set search_path = ''
 as $$
 declare
-  v_device_id uuid := nullif(p_device ->> 'device_id', '')::uuid;
+  v_device_id uuid;
   v_existing public.repair_devices%rowtype;
-  v_category_id uuid := nullif(p_device ->> 'category_id', '')::uuid;
+  v_category_id uuid;
+  v_type_id uuid;
   v_type public.repair_device_types%rowtype;
-  v_brand_id uuid := nullif(p_device ->> 'brand_id', '')::uuid;
+  v_brand_id uuid;
+  v_model_id uuid;
   v_model public.repair_device_models%rowtype;
-  v_imei text := nullif(regexp_replace(coalesce(p_device ->> 'imei', ''), '[\s-]', '', 'g'), '');
-  v_serial text := nullif(btrim(coalesce(p_device ->> 'serial_number', '')), '');
-  v_custom_name text := nullif(btrim(coalesce(p_device ->> 'custom_name', '')), '');
+  v_imei text;
+  v_serial text;
+  v_custom_name text;
+  v_description text;
+  v_purchased_here boolean;
   v_imei_policy text := 'optional';
   v_serial_policy text := 'optional';
   v_purchase_date date;
@@ -485,10 +489,13 @@ begin
     raise exception using errcode = '22023', message = 'care_device_required';
   end if;
 
-  if v_device_id is not null then
+  -- An existing device: staff and signed-in customers only, and customers
+  -- only their own. A malformed id reads as "not found" (no oracle).
+  if coalesce(p_device -> 'device_id', 'null'::jsonb) not in ('null'::jsonb, '""'::jsonb) then
     if not p_allow_existing then
       raise exception using errcode = '42501', message = 'care_device_not_allowed';
     end if;
+    v_device_id := private.care_json_uuid(p_device -> 'device_id', 'care_device_not_found');
     select * into v_existing from public.repair_devices d where d.id = v_device_id;
     if not found or (p_owner_user_id is not null and v_existing.owner_user_id is distinct from p_owner_user_id) then
       raise exception using errcode = 'P0002', message = 'care_device_not_found';
@@ -496,9 +503,26 @@ begin
     return v_existing.id;
   end if;
 
-  if nullif(p_device ->> 'device_type_id', '') is not null then
+  -- Read and type-check every field before any lookup or write.
+  v_category_id := private.care_json_uuid(p_device -> 'category_id', 'care_device_category_invalid');
+  v_type_id := private.care_json_uuid(p_device -> 'device_type_id', 'care_device_type_invalid');
+  v_brand_id := private.care_json_uuid(p_device -> 'brand_id', 'care_device_brand_invalid');
+  v_model_id := private.care_json_uuid(p_device -> 'model_id', 'care_device_model_invalid');
+  v_custom_name := private.care_json_text(p_device -> 'custom_name', 160, 'care_device_name_invalid');
+  v_serial := private.care_json_text(p_device -> 'serial_number', 120, 'care_device_serial_invalid');
+  v_imei := nullif(regexp_replace(
+    private.care_json_text(p_device -> 'imei', 40, 'care_device_imei_invalid'), '[\s-]', '', 'g'
+  ), '');
+  v_description := private.care_json_text(p_device -> 'description', 2000, 'care_device_description_invalid');
+  v_purchased_here := private.care_json_bool(p_device -> 'purchased_from_space_call', 'care_device_purchase_flag_invalid');
+  v_purchase_date := private.care_json_date(p_device -> 'purchase_date', 'care_device_purchase_date_invalid');
+  if v_purchase_date > current_date or v_purchase_date < date '1970-01-01' then
+    raise exception using errcode = '22023', message = 'care_device_purchase_date_invalid';
+  end if;
+
+  if v_type_id is not null then
     select * into v_type from public.repair_device_types t
-    where t.id = (p_device ->> 'device_type_id')::uuid and t.is_active;
+    where t.id = v_type_id and t.is_active;
     if not found then
       raise exception using errcode = '22023', message = 'care_device_type_invalid';
     end if;
@@ -516,9 +540,9 @@ begin
     raise exception using errcode = '22023', message = 'care_device_category_invalid';
   end if;
 
-  if nullif(p_device ->> 'model_id', '') is not null then
+  if v_model_id is not null then
     select * into v_model from public.repair_device_models m
-    where m.id = (p_device ->> 'model_id')::uuid and m.is_active;
+    where m.id = v_model_id and m.is_active;
     if not found then
       raise exception using errcode = '22023', message = 'care_device_model_invalid';
     end if;
@@ -557,20 +581,6 @@ begin
   if v_serial is null and v_serial_policy = 'required' then
     raise exception using errcode = '22023', message = 'care_device_serial_required';
   end if;
-  if v_serial is not null and char_length(v_serial) > 120 then
-    raise exception using errcode = '22023', message = 'care_device_serial_invalid';
-  end if;
-
-  if nullif(p_device ->> 'purchase_date', '') is not null then
-    begin
-      v_purchase_date := (p_device ->> 'purchase_date')::date;
-    exception when others then
-      raise exception using errcode = '22023', message = 'care_device_purchase_date_invalid';
-    end;
-    if v_purchase_date > current_date then
-      raise exception using errcode = '22023', message = 'care_device_purchase_date_invalid';
-    end if;
-  end if;
 
   v_attributes := private.care_validate_attributes(
     v_category_id, v_type.id, coalesce(p_device -> 'attributes', '{}'::jsonb), '{}'::jsonb
@@ -582,9 +592,8 @@ begin
     description, attributes, created_by
   ) values (
     p_owner_user_id, p_store_customer_id, v_category_id, v_type.id, v_brand_id, v_model.id,
-    v_custom_name, v_serial, v_imei, v_purchase_date,
-    (p_device ->> 'purchased_from_space_call')::boolean,
-    nullif(btrim(coalesce(p_device ->> 'description', '')), ''), v_attributes, auth.uid()
+    v_custom_name, v_serial, v_imei, v_purchase_date, v_purchased_here,
+    v_description, v_attributes, auth.uid()
   )
   returning id into v_device_id;
   return v_device_id;
@@ -633,20 +642,28 @@ declare
   v_settings public.repair_settings%rowtype;
   v_hash bytea;
   v_existing public.repair_requests%rowtype;
-  v_contact jsonb := coalesce(p_payload -> 'contact', '{}'::jsonb);
-  v_problem jsonb := coalesce(p_payload -> 'problem', '{}'::jsonb);
-  v_intake jsonb := coalesce(p_payload -> 'intake', '{}'::jsonb);
+  v_contact jsonb := coalesce(nullif(p_payload -> 'contact', 'null'::jsonb), '{}'::jsonb);
+  v_problem jsonb := coalesce(nullif(p_payload -> 'problem', 'null'::jsonb), '{}'::jsonb);
+  v_intake jsonb := coalesce(nullif(p_payload -> 'intake', 'null'::jsonb), '{}'::jsonb);
   v_is_staff boolean := p_actor_kind = 'staff';
   v_store_customer_id uuid;
-  v_service_mode text := coalesce(nullif(p_payload ->> 'service_mode', ''), 'drop_off');
+  v_service_mode text;
   v_priority text := 'normal';
   v_status text;
   v_device_id uuid;
   v_repair public.repair_requests%rowtype;
   v_secret text;
-  v_phone text := nullif(btrim(coalesce(v_contact ->> 'phone', '')), '');
-  v_email text := nullif(lower(btrim(coalesce(v_contact ->> 'email', ''))), '');
+  v_name text;
+  v_phone text;
+  v_email text;
+  v_channel text;
+  v_problem_category text;
+  v_description text;
+  v_symptoms text;
   v_issue_started date;
+  v_condition jsonb;
+  v_accessories jsonb;
+  v_customer_note text;
 begin
   if p_payload is null or jsonb_typeof(p_payload) <> 'object' then
     raise exception using errcode = '22023', message = 'care_payload_must_be_object';
@@ -680,14 +697,22 @@ begin
     );
   end if;
 
+  -- Every field is read and checked here, before anything is written, so a
+  -- client mistake is a stable care_* code and never a constraint violation.
+  v_service_mode := coalesce(
+    private.care_json_text(p_payload -> 'service_mode', 40, 'care_service_mode_unavailable'), 'drop_off'
+  );
   if v_service_mode not in ('drop_off', 'pickup')
     or (v_service_mode = 'pickup' and not v_settings.pickup_enabled) then
     raise exception using errcode = '22023', message = 'care_service_mode_unavailable';
   end if;
 
   if v_is_staff then
-    v_priority := coalesce(nullif(p_payload ->> 'priority', ''), 'normal');
-    v_store_customer_id := nullif(p_payload ->> 'store_customer_id', '')::uuid;
+    v_priority := coalesce(private.care_json_text(p_payload -> 'priority', 20, 'care_priority_invalid'), 'normal');
+    if v_priority not in ('low', 'normal', 'high', 'urgent') then
+      raise exception using errcode = '22023', message = 'care_priority_invalid';
+    end if;
+    v_store_customer_id := private.care_json_uuid(p_payload -> 'store_customer_id', 'care_store_customer_not_found');
     if v_store_customer_id is not null and not exists (
       select 1 from public.store_customers sc where sc.id = v_store_customer_id
     ) then
@@ -695,7 +720,8 @@ begin
     end if;
     v_status := 'received';
   else
-    if coalesce((p_payload ->> 'terms_accepted')::boolean, false) is not true then
+    -- Only a JSON true counts as accepting the terms.
+    if p_payload -> 'terms_accepted' is distinct from 'true'::jsonb then
       raise exception using errcode = '22023', message = 'care_terms_required';
     end if;
     if p_payload ?| array['priority', 'store_customer_id', 'status', 'assigned_technician_id'] then
@@ -704,22 +730,66 @@ begin
     v_status := 'requested';
   end if;
 
+  if jsonb_typeof(v_contact) <> 'object' then
+    raise exception using errcode = '22023', message = 'care_contact_invalid';
+  end if;
+  v_name := private.care_json_text(v_contact -> 'name', 120, 'care_contact_name_invalid');
+  if v_name is null then
+    raise exception using errcode = '22023', message = 'care_contact_name_required';
+  end if;
+  v_phone := private.care_json_text(v_contact -> 'phone', 32, 'care_contact_phone_invalid');
+  v_email := lower(private.care_json_text(v_contact -> 'email', 200, 'care_contact_email_invalid'));
+  v_channel := coalesce(
+    private.care_json_text(v_contact -> 'preferred_channel', 20, 'care_contact_channel_invalid'), 'phone'
+  );
+  if v_channel not in ('phone', 'whatsapp', 'email', 'sms') then
+    raise exception using errcode = '22023', message = 'care_contact_channel_invalid';
+  end if;
   if p_actor_kind <> 'staff' and v_phone is null then
     raise exception using errcode = '22023', message = 'care_contact_phone_required';
   end if;
-  if v_phone is not null and (char_length(v_phone) > 32 or v_phone !~ '^\+?[0-9\s().-]{3,32}$') then
+  if v_phone is not null and v_phone !~ '^\+?[0-9\s().-]{3,32}$' then
     raise exception using errcode = '22023', message = 'care_contact_phone_invalid';
   end if;
-  if v_email is not null and (char_length(v_email) > 200 or v_email !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$') then
+  if v_email is not null and v_email !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' then
     raise exception using errcode = '22023', message = 'care_contact_email_invalid';
   end if;
-  if nullif(v_problem ->> 'started_on', '') is not null then
-    begin
-      v_issue_started := (v_problem ->> 'started_on')::date;
-    exception when others then
-      raise exception using errcode = '22023', message = 'care_problem_started_on_invalid';
-    end;
+  if v_phone is null and v_email is null and v_store_customer_id is null then
+    raise exception using errcode = '22023', message = 'care_contact_required';
   end if;
+
+  if jsonb_typeof(v_problem) <> 'object' then
+    raise exception using errcode = '22023', message = 'care_problem_invalid';
+  end if;
+  v_problem_category := private.care_json_text(v_problem -> 'category', 80, 'care_problem_category_invalid');
+  v_description := private.care_json_text(v_problem -> 'description', 4000, 'care_problem_description_invalid');
+  if v_description is null then
+    raise exception using errcode = '22023', message = 'care_problem_description_required';
+  end if;
+  v_symptoms := private.care_json_text(v_problem -> 'symptoms', 2000, 'care_problem_symptoms_invalid');
+  v_issue_started := private.care_json_date(v_problem -> 'started_on', 'care_problem_started_on_invalid');
+  if v_issue_started > current_date then
+    raise exception using errcode = '22023', message = 'care_problem_started_on_invalid';
+  end if;
+
+  if jsonb_typeof(v_intake) <> 'object' then
+    raise exception using errcode = '22023', message = 'care_intake_invalid';
+  end if;
+  v_condition := coalesce(nullif(v_intake -> 'condition', 'null'::jsonb), '{}'::jsonb);
+  if jsonb_typeof(v_condition) <> 'object' or octet_length(v_condition::text) > 8192 then
+    raise exception using errcode = '22023', message = 'care_intake_condition_invalid';
+  end if;
+  v_accessories := coalesce(nullif(v_intake -> 'accessories', 'null'::jsonb), '[]'::jsonb);
+  if jsonb_typeof(v_accessories) <> 'array' then
+    raise exception using errcode = '22023', message = 'care_intake_accessories_invalid';
+  end if;
+  if jsonb_array_length(v_accessories) > 50 or exists (
+    select 1 from jsonb_array_elements(v_accessories) a
+    where jsonb_typeof(a) <> 'string' or char_length(btrim(a #>> '{}')) not between 1 and 120
+  ) then
+    raise exception using errcode = '22023', message = 'care_intake_accessories_invalid';
+  end if;
+  v_customer_note := private.care_json_text(p_payload -> 'customer_note', 2000, 'care_customer_note_invalid');
 
   v_device_id := private.care_register_device(
     p_payload -> 'device', p_customer_user_id, v_store_customer_id,
@@ -736,16 +806,12 @@ begin
     received_at, created_by
   ) values (
     private.care_new_reference(), v_device_id, p_customer_user_id, v_store_customer_id,
-    btrim(coalesce(v_contact ->> 'name', '')), v_phone,
+    v_name, v_phone,
     case when v_phone is null then null else private.normalize_customer_phone(v_phone) end,
-    v_email, coalesce(nullif(v_contact ->> 'preferred_channel', ''), 'phone'),
+    v_email, v_channel,
     v_status, v_priority, p_source, v_service_mode,
-    nullif(btrim(coalesce(v_problem ->> 'category', '')), ''),
-    btrim(coalesce(v_problem ->> 'description', '')),
-    nullif(btrim(coalesce(v_problem ->> 'symptoms', '')), ''),
-    v_issue_started,
-    coalesce(v_intake -> 'condition', '{}'::jsonb), coalesce(v_intake -> 'accessories', '[]'::jsonb),
-    nullif(btrim(coalesce(p_payload ->> 'customer_note', '')), ''),
+    v_problem_category, v_description, v_symptoms, v_issue_started,
+    v_condition, v_accessories, v_customer_note,
     case when v_is_staff then null else v_settings.terms_version end,
     case when v_is_staff then null else now() end,
     v_hash,
@@ -867,10 +933,16 @@ declare
   v_size integer := least(greatest(coalesce(p_page_size, 25), 1), 100);
   v_all boolean;
   v_uid uuid := auth.uid();
-  v_search text := nullif(btrim(coalesce(v_filters ->> 'search', '')), '');
+  v_search text;
   v_pattern text;
   v_statuses text[];
-  v_sort text := coalesce(v_filters ->> 'sort', 'created_desc');
+  v_sort text;
+  v_priority text;
+  v_technician_id uuid;
+  v_store_customer_id uuid;
+  v_category_id uuid;
+  v_from timestamptz;
+  v_to timestamptz;
   v_total bigint;
   v_rows jsonb;
 begin
@@ -879,6 +951,32 @@ begin
   end if;
   if jsonb_typeof(v_filters) <> 'object' then
     raise exception using errcode = '22023', message = 'care_filters_must_be_object';
+  end if;
+  -- Every filter is type-checked; a malformed one is care_filter_invalid
+  -- (detail names it) rather than a raw cast error.
+  if jsonb_typeof(v_filters -> 'search') not in ('string', 'null') then
+    raise exception using errcode = '22023', message = 'care_filter_invalid', detail = 'search';
+  end if;
+  v_search := nullif(btrim(coalesce(v_filters ->> 'search', '')), '');
+  v_sort := coalesce(private.care_json_text(v_filters -> 'sort', 20, 'care_sort_invalid'), 'created_desc');
+  v_priority := private.care_json_text(v_filters -> 'priority', 20, 'care_filter_invalid', 'priority');
+  if v_priority is not null and v_priority not in ('low', 'normal', 'high', 'urgent') then
+    raise exception using errcode = '22023', message = 'care_filter_invalid', detail = 'priority';
+  end if;
+  v_technician_id := private.care_json_uuid(v_filters -> 'technician_id', 'care_filter_invalid', 'technician_id');
+  v_store_customer_id := private.care_json_uuid(v_filters -> 'store_customer_id', 'care_filter_invalid', 'store_customer_id');
+  v_category_id := private.care_json_uuid(v_filters -> 'category_id', 'care_filter_invalid', 'category_id');
+  v_from := private.care_json_timestamptz(v_filters -> 'from', 'care_filter_invalid', 'from');
+  v_to := private.care_json_timestamptz(v_filters -> 'to', 'care_filter_invalid', 'to');
+  if v_filters ? 'statuses' and v_filters -> 'statuses' <> 'null'::jsonb then
+    if jsonb_typeof(v_filters -> 'statuses') <> 'array' then
+      raise exception using errcode = '22023', message = 'care_filter_invalid', detail = 'statuses';
+    end if;
+    if jsonb_array_length(v_filters -> 'statuses') > 20
+      or exists (select 1 from jsonb_array_elements(v_filters -> 'statuses') e where jsonb_typeof(e) <> 'string') then
+      raise exception using errcode = '22023', message = 'care_filter_invalid', detail = 'statuses';
+    end if;
+    select array_agg(value) into v_statuses from jsonb_array_elements_text(v_filters -> 'statuses');
   end if;
   if v_sort not in ('created_desc', 'created_asc', 'updated_desc', 'priority') then
     raise exception using errcode = '22023', message = 'care_sort_invalid';
@@ -890,9 +988,6 @@ begin
   if v_search is not null then
     v_pattern := '%' || replace(replace(replace(v_search, '\', '\\'), '%', '\%'), '_', '\_') || '%';
   end if;
-  if jsonb_typeof(v_filters -> 'statuses') = 'array' then
-    select array_agg(value) into v_statuses from jsonb_array_elements_text(v_filters -> 'statuses');
-  end if;
 
   with scoped as (
     select r.*
@@ -902,14 +997,14 @@ begin
         where a.repair_request_id = r.id and a.status = 'active' and a.assignee_user_id = v_uid
       ))
       and (v_statuses is null or r.status = any (v_statuses))
-      and (v_filters ->> 'priority' is null or r.priority = v_filters ->> 'priority')
-      and (v_filters ->> 'technician_id' is null or r.assigned_technician_id = (v_filters ->> 'technician_id')::uuid)
-      and (v_filters ->> 'store_customer_id' is null or r.store_customer_id = (v_filters ->> 'store_customer_id')::uuid)
-      and (v_filters ->> 'category_id' is null or exists (
-        select 1 from public.repair_devices d where d.id = r.device_id and d.category_id = (v_filters ->> 'category_id')::uuid
+      and (v_priority is null or r.priority = v_priority)
+      and (v_technician_id is null or r.assigned_technician_id = v_technician_id)
+      and (v_store_customer_id is null or r.store_customer_id = v_store_customer_id)
+      and (v_category_id is null or exists (
+        select 1 from public.repair_devices d where d.id = r.device_id and d.category_id = v_category_id
       ))
-      and (v_filters ->> 'from' is null or r.created_at >= (v_filters ->> 'from')::timestamptz)
-      and (v_filters ->> 'to' is null or r.created_at < (v_filters ->> 'to')::timestamptz)
+      and (v_from is null or r.created_at >= v_from)
+      and (v_to is null or r.created_at < v_to)
       and (v_pattern is null
         or r.reference ilike v_pattern
         or r.contact_name ilike v_pattern
@@ -1168,8 +1263,14 @@ begin
     or not exists (select 1 from public.repair_requests r where r.id = p_repair_id) then
     raise exception using errcode = 'P0002', message = 'care_repair_not_found';
   end if;
+  if nullif(btrim(coalesce(p_body, '')), '') is null then
+    raise exception using errcode = '22023', message = 'care_note_required';
+  end if;
+  if char_length(btrim(p_body)) > 4000 then
+    raise exception using errcode = '22023', message = 'care_text_too_long';
+  end if;
   insert into private.repair_internal_notes (repair_request_id, author_user_id, body)
-  values (p_repair_id, auth.uid(), btrim(coalesce(p_body, '')))
+  values (p_repair_id, auth.uid(), btrim(p_body))
   returning * into v_note;
   return to_jsonb(v_note);
 end;
