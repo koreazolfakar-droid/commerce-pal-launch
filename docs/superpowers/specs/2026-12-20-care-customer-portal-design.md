@@ -313,6 +313,10 @@ hint like "1 in progress" from the list summary; hidden if the list fails.
 - The code travels only in the body of an HTTPS POST to `care-public`
   (`track`) or `care-customer` (`claim`), which verify it against the stored
   hash. It is never placed in a URL or a log.
+- Typed or pasted values are forgiving: spaces, lowercase and Arabic-Indic
+  digits are accepted, and in the code (and the two random groups of the
+  reference) the look-alike letters O, I and L are read as 0, 1 and 1,
+  because the code alphabet has no O, I, L or U.
 - Wrong reference, wrong code, expired, revoked, locked or disabled all show
   the same message: "We couldn't find a repair with that reference and
   code."
@@ -328,11 +332,12 @@ two actions beside Copy code and Print, only when `trackingOn`:
   `noreferrer`), and tells the staff member to paste. The link is never in
   a `wa.me` query parameter or the staff browser history. The number is the
   repair's contact phone converted to international digits: kept when it
-  starts with `+`, `00` or `961` (11 digits); a Lebanese local number (7 or
-  8 digits after removing a leading 0) gets `961`; anything else opens
-  WhatsApp without a recipient so the staff member picks the chat. The
-  button shows the number it will use. The store's own number is never a
-  fallback; the builder is a new helper in `src/lib/care/`, not
+  starts with `+` or `00`, or with `961` followed by 7 or 8 digits; a
+  Lebanese local number (7 or 8 digits after removing a leading 0) gets
+  `961`. For anything else the button only copies the link and says "Open
+  the customer's chat in WhatsApp and paste it" (WhatsApp has no reliable
+  way to open a chat without a number). The button shows the number it will
+  use. The store's own number is never a fallback; the builder is a new helper in `src/lib/care/`, not
   `whatsappUrl()`.
 - A suggested message (store name, reference, "keep this link private")
   is shown with its own copy button for staff who want to send text with the
