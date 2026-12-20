@@ -11,8 +11,12 @@ export const carePublicSource = await read("supabase/functions/care-public/index
 export const careCustomerSource = await read("supabase/functions/care-customer/index.ts").catch(
   () => "",
 );
+export const careAttachmentsSource = await read(
+  "supabase/functions/care-attachments/index.ts",
+).catch(() => "");
 const bodySource = await read("supabase/functions/_shared/requestBody.ts");
 const careSharedSource = await read("supabase/functions/_shared/care.ts");
+const fileSignatureSource = await read("supabase/functions/_shared/fileSignature.ts");
 
 function evaluate(source, require, extra = {}) {
   const exports = {};
@@ -45,6 +49,7 @@ const noDependencies = () => {
   throw new Error("Unexpected dependency");
 };
 const bodyModule = evaluate(bodySource, noDependencies);
+const fileSignatureModule = evaluate(fileSignatureSource, noDependencies);
 
 /**
  * @param {object} options
@@ -63,6 +68,7 @@ export function loadHandler(source, { createClient, env, fetch: fetchImpl, conso
     (name) => {
       if (name === "../_shared/requestBody.ts") return bodyModule;
       if (name === "../_shared/care.ts") return careModule;
+      if (name === "../_shared/fileSignature.ts") return fileSignatureModule;
       if (name.startsWith("npm:@supabase/supabase-js")) return { createClient };
       if (name.startsWith("jsr:")) return {};
       throw new Error("Unexpected dependency " + name);
