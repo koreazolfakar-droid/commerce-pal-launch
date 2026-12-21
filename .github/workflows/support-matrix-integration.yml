@@ -1,7 +1,8 @@
 name: Support Matrix E2EE integration (experimental)
 on:
   pull_request:
-    branches: [main]
+    # claude/** lets stacked pull requests (based on another branch) run CI too.
+    branches: [main, "claude/**"]
     paths:
       - 'src/lib/supportE2ee*.mjs'
       - 'e2e/support-e2ee*.test.mjs'

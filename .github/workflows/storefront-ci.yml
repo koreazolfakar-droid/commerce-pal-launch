@@ -7,6 +7,8 @@ on:
   pull_request:
     branches:
       - main
+      # Stacked pull requests based on another branch run CI too.
+      - "claude/**"
   workflow_dispatch:
 
 permissions:

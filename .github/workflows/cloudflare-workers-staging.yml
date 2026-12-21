@@ -2,7 +2,8 @@ name: Cloudflare Workers Staging Build
 
 on:
   pull_request:
-    branches: [main]
+    # claude/** lets stacked pull requests (based on another branch) run CI too.
+    branches: [main, "claude/**"]
     paths:
       - "src/**"
       - "public/**"
