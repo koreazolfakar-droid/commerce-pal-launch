@@ -1,4 +1,6 @@
-import { PageTitle } from "@/dashboard/components/layout/PageTitle";
+import "@/dashboard/styles/catalog.css";
+import { PageHeader, PageTitle } from "@/dashboard/components/layout/PageTitle";
+import ListStatusTabs from "@/dashboard/components/layout/ListStatusTabs";
 import { useLanguage } from "@/dashboard/i18n";
 import DashboardModal from "@/dashboard/components/DashboardModal";
 import {
@@ -24,7 +26,6 @@ import CategoryForm, {
   type CategoryImageChange,
 } from "@/dashboard/components/categories/CategoryForm";
 import { CategoryIcon } from "@/dashboard/components/categories/CategoryIcon";
-import CategoryKpiCards from "@/dashboard/components/categories/CategoryKpiCards";
 import CategoryList from "@/dashboard/components/categories/CategoryList";
 import CategoryPreview from "@/dashboard/components/categories/CategoryPreview";
 import CategoryToolbar from "@/dashboard/components/categories/CategoryToolbar";
@@ -53,15 +54,8 @@ type EditState = {
 
 function ProductStatus({ status }: { status: DashboardProduct["status"] }) {
   const { t } = useLanguage();
-  const classes =
-    status === "Active"
-      ? "bg-emerald-50 text-emerald-700"
-      : status === "Draft"
-        ? "bg-amber-50 text-amber-700"
-        : "bg-slate-100 text-slate-500";
-
   return (
-    <span className={"rounded-full px-2 py-1 text-[8px] font-black " + classes}>{t(status)}</span>
+    <span className={"sc-catalog-status " + (status === "Active" ? "is-on" : "is-off")}>{t(status)}</span>
   );
 }
 
@@ -86,11 +80,11 @@ function ToggleControl({
       aria-checked={checked}
       disabled={disabled}
       onClick={() => onChange(!checked)}
-      className="flex w-full items-center justify-between gap-4 rounded-xl border border-border bg-card px-3.5 py-3 text-start transition hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50"
+      className="flex w-full items-center justify-between gap-4 rounded-lg border border-border bg-card px-3.5 py-3 text-start transition hover:bg-muted/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50"
     >
       <span className="min-w-0">
-        <span className="block text-[11px] font-bold text-foreground">{t(title)}</span>
-        <span className="mt-0.5 block text-[10px] leading-4 text-muted-foreground">{t(description)}</span>
+        <span className="block text-[13px] font-medium text-foreground">{t(title)}</span>
+        <span className="mt-0.5 block text-xs leading-4 text-muted-foreground">{t(description)}</span>
       </span>
       <span
         className={
@@ -525,7 +519,7 @@ export default function CategoriesPage() {
 
   if (loading) {
     return (
-      <div role="status" aria-label={lang === "ar" ? "جارٍ تحميل التصنيفات" : "Loading categories"} className="grid min-h-[360px] place-items-center rounded-2xl border border-border bg-card">
+      <div role="status" aria-label={lang === "ar" ? "جارٍ تحميل التصنيفات" : "Loading categories"} className="sc-catalog grid min-h-[360px] place-items-center rounded-xl border border-border bg-card">
         <Loader2 className="size-6 animate-spin text-primary" aria-hidden="true" />
       </div>
     );
@@ -545,21 +539,21 @@ export default function CategoriesPage() {
 
   if (!categories.length) {
     return (
-      <div>
+      <div className="sc-catalog">
         <div className="mb-6">
-          <PageTitle eyebrow="Commerce / Catalog" title="Categories Management" description="Manage Space Call browsing categories, icons, visibility, order, and product assignments." />
+          <PageTitle eyebrow="Commerce / Catalog" title="Categories" description="Manage Space Call browsing categories, icons, visibility, order, and product assignments." />
         </div>
-        <div className="grid min-h-[320px] place-items-center rounded-2xl border border-dashed border-slate-200 bg-white p-8 text-center">
+        <div className="grid min-h-[320px] place-items-center rounded-xl border border-dashed border-border bg-card p-8 text-center">
           <div>
-            <CategoryIcon name="LayoutGrid" className="mx-auto size-8 text-slate-300" />
-            <h2 className="mt-4 text-[14px] font-black text-slate-700">{t("No categories yet")}</h2>
-            <p className="mt-1 text-[10px] text-slate-400">
+            <CategoryIcon name="LayoutGrid" className="mx-auto size-8 text-muted-foreground" />
+            <h2 className="mt-4 text-sm font-semibold text-foreground">{t("No categories yet")}</h2>
+            <p className="mt-1 text-[13px] text-muted-foreground">
               {t("Create the first browsing category for the Space Call catalog.")}
             </p>
             <button
               type="button"
               onClick={openCreate}
-              className="mt-4 inline-flex h-10 items-center gap-2 rounded-xl bg-[#5968ea] px-4 text-[11px] font-bold text-white"
+              className="dashboard-button dashboard-button-primary mt-4"
             >
               <Plus className="size-4" />
               {t("Add Category")}
@@ -583,36 +577,31 @@ export default function CategoriesPage() {
   }
 
   return (
-    <div className="pb-4 sm:pb-8" aria-busy={mutationPending}>
+    <div className="sc-catalog pb-4 sm:pb-8" aria-busy={mutationPending}>
       {mutationPending && (
-        <div role="status" className="mb-3 flex items-center gap-2 rounded-xl border border-border bg-muted/50 p-3 text-xs text-muted-foreground">
+        <div role="status" className="mb-3 flex items-center gap-2 rounded-lg border border-border bg-muted/50 px-3 py-2 text-[13px] text-muted-foreground">
           <Loader2 className="size-4 animate-spin" aria-hidden="true" />
           {lang === "ar" ? "جارٍ حفظ تغييرات التصنيفات…" : "Saving category changes…"}
         </div>
       )}
       <fieldset disabled={mutationPending} className="contents">
-      <div className="mb-5 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div className="min-w-0">
-          <PageTitle eyebrow="Commerce / Catalog" title="Categories Management" description="Manage Space Call browsing categories, icons, visibility, order, and product assignments." />
-        </div>
-
-        <div className="grid w-full shrink-0 grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap">
+      <PageHeader eyebrow="Commerce / Catalog" title="Categories" description="Manage Space Call browsing categories, icons, visibility, order, and product assignments.">
           {!reorderMode ? (
             <>
               <button
                 type="button"
                 onClick={startReorder}
-                className="flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-[11px] font-bold text-slate-600 transition hover:bg-slate-50 sm:w-auto"
+                className="dashboard-button"
               >
-                <GripVertical className="size-4" />
+                <GripVertical className="size-4" aria-hidden="true" />
                 {t("Reorder")}
               </button>
               <button
                 type="button"
                 onClick={openCreate}
-                className="flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-[#5968ea] px-4 text-[11px] font-bold text-white shadow-[0_8px_18px_rgba(89,104,234,.22)] sm:w-auto"
+                className="dashboard-button dashboard-button-primary"
               >
-                <Plus className="size-4" />
+                <Plus className="size-4" aria-hidden="true" />
                 {t("Add Category")}
               </button>
             </>
@@ -624,51 +613,95 @@ export default function CategoriesPage() {
                   setReorderMode(false);
                   setReorderDraft([]);
                 }}
-                className="h-10 w-full rounded-xl border border-slate-200 bg-white px-4 text-[11px] font-bold text-slate-600 sm:w-auto"
+                className="dashboard-button"
               >
                 {t("Cancel")}
               </button>
               <button
                 type="button"
                 onClick={saveReorder}
-                className="flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-[#5968ea] px-4 text-[11px] font-bold text-white sm:w-auto"
+                className="dashboard-button dashboard-button-primary"
               >
-                <Check className="size-4" />
+                <Check className="size-4" aria-hidden="true" />
                 {t("Save Order")}
               </button>
             </>
           )}
-        </div>
-      </div>
+      </PageHeader>
 
-      <CategoryKpiCards
-        total={categories.length}
-        active={activeCount}
-        hidden={categories.length - activeCount}
-        assignedProducts={assignedValidCount}
-      />
-
-      <section
-        id="storefront-category-grid"
-        className="mb-4 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_8px_24px_rgba(33,47,82,.04)] sm:p-5"
-      >
-        <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <div className="text-[12px] font-black text-[#14203a]">
-              {t("Storefront Category Grid")}
-            </div>
-            <div className="mt-1 text-[10px] leading-4 text-slate-400">
-              {t(
-                "This mirrors the public Categories page. Tap any tile to edit its name, image, visibility, order, or assigned products.",
+      {!reorderMode && (
+        <div className="sc-list-panel">
+          <ListStatusTabs
+            label={lang === "ar" ? "حالة التصنيفات" : "Category status"}
+            value={statusFilter}
+            onChange={setStatusFilter}
+            tabs={[
+              { value: "all", label: lang === "ar" ? "كل التصنيفات" : "All categories", count: categories.length },
+              { value: "active", label: "Active", count: activeCount },
+              { value: "hidden", label: "Hidden", count: categories.length - activeCount },
+            ]}
+          />
+          <CategoryToolbar
+            query={query}
+            onQueryChange={setQuery}
+            homepage={homepageFilter}
+            onHomepageChange={setHomepageFilter}
+            sort={sortMode}
+            onSortChange={setSortMode}
+            onReset={resetFilters}
+          />
+          <div className="sc-list-statusbar">
+            <span className="sc-catalog-summary">
+              {lang === "ar" ? (
+                <>
+                  <b>{assignedValidCount.toLocaleString()}</b> منتجاً مرتبطاً بالتصنيفات
+                </>
+              ) : (
+                <>
+                  <b>{assignedValidCount.toLocaleString()}</b> products assigned to categories
+                </>
               )}
-            </div>
+              {filteredCategories.length !== categories.length ? (
+                <>
+                  {" · "}
+                  {lang === "ar"
+                    ? `${filteredCategories.length} من ${categories.length} ظاهرة`
+                    : `${filteredCategories.length} of ${categories.length} shown`}
+                </>
+              ) : null}
+            </span>
           </div>
+        </div>
+      )}
+
+      <details
+        id="storefront-category-grid"
+        className="sc-catalog-storefront sc-catalog-card mb-4"
+      >
+        <summary>
+          <span className="min-w-0">
+            <span className="sc-catalog-card-title block">
+              {t("Storefront Category Grid")}{" "}
+              <span className="sc-list-tab-count ms-1 inline-block">{categories.length}</span>
+            </span>
+            <span className="sc-catalog-card-sub block">
+              {lang === "ar"
+                ? "تطابق صفحة التصنيفات في المتجر. اضغط أي مربع لتعديل اسمه أو صورته أو ظهوره أو ترتيبه أو منتجاته."
+                : t(
+                    "This mirrors the public Categories page. Tap any tile to edit its name, image, visibility, order, or assigned products.",
+                  )}
+            </span>
+          </span>
+          <ChevronDown className="sc-catalog-chevron shrink-0" aria-hidden="true" />
+        </summary>
+        <div className="sc-catalog-storefront-body">
+        <div className="flex justify-end py-2">
           <button
             type="button"
             onClick={openCreate}
-            className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-3 text-[10px] font-bold text-indigo-700"
+            className="sc-catalog-button"
           >
-            <Plus className="size-3.5" />
+            <Plus className="size-3.5" aria-hidden="true" />
             {t("Add Category")}
           </button>
         </div>
@@ -680,19 +713,19 @@ export default function CategoriesPage() {
               type="button"
               onClick={() => openEdit(category)}
               className={
-                "group flex min-w-0 flex-col items-center gap-2 rounded-2xl px-1.5 py-2 text-center transition hover:-translate-y-0.5 hover:bg-slate-50 " +
+                "group flex min-w-0 flex-col items-center gap-2 rounded-lg px-1.5 py-2 text-center transition hover:bg-muted/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary " +
                 (!category.active ? "opacity-45" : "")
               }
               title={category.active ? t("Visible in storefront") : t("Hidden from storefront")}
             >
-              <span className="relative grid h-[4.6rem] w-[4.6rem] shrink-0 place-items-center overflow-hidden rounded-[1.35rem] border border-slate-200 bg-white shadow-sm sm:h-[5.1rem] sm:w-[5.1rem]">
+              <span className="relative grid h-[4.6rem] w-[4.6rem] shrink-0 place-items-center overflow-hidden rounded-xl border border-border bg-card sm:h-[5.1rem] sm:w-[5.1rem]">
                 {category.image ? (
                   <img
                     src={category.image}
                     alt=""
                     loading="lazy"
                     decoding="async"
-                    className="h-full w-full object-contain p-1.5 transition-transform duration-300 group-hover:scale-[1.05]"
+                    className="h-full w-full object-contain p-1.5"
                   />
                 ) : (
                   <CategoryGlyph
@@ -701,38 +734,26 @@ export default function CategoriesPage() {
                   />
                 )}
                 {!category.active && (
-                  <span className="absolute inset-x-1 bottom-1 rounded-md bg-slate-900/75 px-1 py-0.5 text-[7px] font-black uppercase tracking-wide text-white">
+                  <span className="absolute inset-x-1 bottom-1 rounded-md bg-slate-900/75 px-1 py-0.5 text-xs font-medium text-white">
                     {t("Hidden")}
                   </span>
                 )}
               </span>
-              <span className="line-clamp-2 min-h-[2rem] max-w-full text-[11px] font-extrabold leading-[1.15] text-slate-800">
+              <span className="line-clamp-2 min-h-[2rem] max-w-full text-[13px] font-medium leading-tight text-foreground">
                 {category.name}
               </span>
             </button>
           ))}
         </div>
-      </section>
-
-      {!reorderMode && (
-        <CategoryToolbar
-          query={query}
-          onQueryChange={setQuery}
-          status={statusFilter}
-          onStatusChange={setStatusFilter}
-          homepage={homepageFilter}
-          onHomepageChange={setHomepageFilter}
-          sort={sortMode}
-          onSortChange={setSortMode}
-        />
-      )}
+        </div>
+      </details>
 
       {reorderMode && (
-        <div className="mb-3 flex items-start gap-3 rounded-2xl border border-indigo-100 bg-indigo-50/60 p-3.5">
-          <GripVertical className="mt-0.5 size-4 shrink-0 text-indigo-500" />
+        <div role="status" className="mb-3 flex items-start gap-3 rounded-xl border border-border bg-card p-3.5">
+          <GripVertical className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
           <div>
-            <div className="text-[11px] font-bold text-indigo-800">{t("Reorder Categories")}</div>
-            <div className="mt-0.5 text-[9px] leading-4 text-indigo-600">
+            <div className="text-[13px] font-semibold text-foreground">{t("Reorder Categories")}</div>
+            <div className="mt-0.5 text-xs leading-5 text-muted-foreground">
               {t(
                 "Use the Up and Down controls on any screen size. Save Order normalizes positions to 1, 2, 3…",
               )}
@@ -744,7 +765,7 @@ export default function CategoriesPage() {
       <div className="grid items-start gap-4 lg:grid-cols-[320px_minmax(0,1fr)] xl:grid-cols-[340px_minmax(0,1fr)]">
         <section
           id="category-list"
-          className="self-start scroll-mt-[6.5rem] rounded-2xl border border-slate-200/80 bg-white p-2.5 shadow-[0_8px_24px_rgba(33,47,82,.04)] lg:sticky lg:top-[6.5rem]"
+          className="sc-catalog-master self-start scroll-mt-[6.5rem] rounded-xl border border-border bg-card lg:sticky lg:top-[6.5rem]"
         >
           {listCategories.length ? (
             <CategoryList
@@ -781,14 +802,14 @@ export default function CategoriesPage() {
           ) : (
             <div className="grid min-h-56 place-items-center p-5 text-center">
               <div>
-                <SearchX className="mx-auto size-7 text-slate-300" />
-                <div className="mt-3 text-[11px] font-bold text-slate-600">
+                <SearchX className="mx-auto size-7 text-muted-foreground" aria-hidden="true" />
+                <div className="mt-3 text-[13px] font-semibold text-foreground">
                   {t("No categories match these filters")}
                 </div>
                 <button
                   type="button"
                   onClick={resetFilters}
-                  className="mt-3 inline-flex items-center gap-1.5 text-[10px] font-bold text-[#5968ea]"
+                  className="sc-list-text-button mt-2 inline-flex items-center gap-1.5"
                 >
                   <RotateCcw className="size-3.5" />
                   {t("Reset filters")}
@@ -809,16 +830,16 @@ export default function CategoriesPage() {
                     block: "start",
                   })
                 }
-                className="flex h-9 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-[10px] font-bold text-slate-600 shadow-sm"
+                className="sc-catalog-button"
               >
-                <ChevronDown className="size-3.5 rotate-90" />
+                <ChevronDown className="size-3.5 rotate-90 rtl:-rotate-90" aria-hidden="true" />
                 {t("Back to categories")}
               </button>
             </div>
-            <section className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_8px_24px_rgba(33,47,82,.04)] sm:p-5">
+            <section className="sc-catalog-card p-4 sm:p-5">
               <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
                 <div className="flex min-w-0 items-start gap-3">
-                  <span className="grid size-12 shrink-0 place-items-center overflow-hidden rounded-2xl border border-slate-100 bg-white text-indigo-600 shadow-sm">
+                  <span className="grid size-12 shrink-0 place-items-center overflow-hidden rounded-xl border border-border bg-card">
                     {selected.image ? (
                       <img src={selected.image} alt="" className="size-full object-contain p-1" />
                     ) : (
@@ -827,27 +848,24 @@ export default function CategoriesPage() {
                   </span>
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <h2 className="truncate text-[18px] font-black tracking-[-.03em] text-[#14203a]">
+                      <h2 className="truncate text-lg font-semibold text-foreground">
                         {selected.name}
                       </h2>
                       <span
                         className={
-                          "rounded-full px-2 py-1 text-[8px] font-black " +
-                          (selected.active
-                            ? "bg-emerald-50 text-emerald-700"
-                            : "bg-slate-100 text-slate-500")
+                          "sc-catalog-status " + (selected.active ? "is-on" : "is-off")
                         }
                       >
                         {selected.active ? t("Active") : t("Hidden")}
                       </span>
                       {selected.featured && (
-                        <span className="rounded-full bg-violet-50 px-2 py-1 text-[8px] font-black text-violet-700">
+                        <span className="sc-catalog-flag">
                           {t("Featured")}
                         </span>
                       )}
                     </div>
-                    <p className="mt-1 text-[10px] text-slate-400">
-                      /{selected.slug} · {assignedProducts.length} {t("assigned products")}
+                    <p className="mt-1 text-[13px] text-muted-foreground">
+                      <bdi dir="ltr">/{selected.slug}</bdi> · <span className="tabular-nums">{assignedProducts.length}</span> {t("assigned products")}
                     </p>
                   </div>
                 </div>
@@ -856,7 +874,7 @@ export default function CategoriesPage() {
                   <button
                     type="button"
                     onClick={() => openEdit(selected)}
-                    className="flex h-9 items-center justify-center gap-1.5 rounded-xl border border-slate-200 px-3 text-[10px] font-bold text-slate-600"
+                    className="sc-catalog-button"
                   >
                     <Pencil className="size-3.5" />
                     {t("Edit Category")}
@@ -868,7 +886,7 @@ export default function CategoriesPage() {
                         .getElementById("category-homepage-preview")
                         ?.scrollIntoView({ behavior: "smooth", block: "center" })
                     }
-                    className="flex h-9 items-center justify-center gap-1.5 rounded-xl border border-slate-200 px-3 text-[10px] font-bold text-slate-600"
+                    className="sc-catalog-button"
                   >
                     <Eye className="size-3.5" />
                     {t("Preview")}
@@ -881,7 +899,7 @@ export default function CategoriesPage() {
                         "Product assignment and movement are available below. Custom per-category product ordering is not stored in the current Product model.",
                       );
                     }}
-                    className="col-span-2 flex h-9 items-center justify-center gap-1.5 rounded-xl border border-slate-200 px-3 text-[10px] font-bold text-slate-600 sm:col-auto"
+                    className="sc-catalog-button col-span-2 sm:col-auto"
                   >
                     <MoveRight className="size-3.5" />
                     {t("Reorder Products")}
@@ -890,36 +908,36 @@ export default function CategoriesPage() {
               </div>
 
               <div className="mt-5 grid gap-3 xl:grid-cols-[1.4fr_.8fr]">
-                <div className="rounded-2xl border border-slate-100 bg-slate-50/60 p-4">
-                  <div className="text-[9px] font-black uppercase tracking-[.13em] text-slate-400">
+                <div className="rounded-lg border border-border bg-muted/30 p-4">
+                  <div className="sc-catalog-field-label">
                     {t("Description")}
                   </div>
-                  <p className="mt-2 text-[11px] leading-5 text-slate-600">
+                  <p className="mt-1 text-[13px] leading-5 text-foreground">
                     {selected.description ||
                       t("No description has been added for this category yet.")}
                   </p>
                   <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
                     <div>
-                      <div className="text-[8px] font-bold uppercase tracking-wide text-slate-400">
+                      <div className="sc-catalog-field-label">
                         {t("Status")}
                       </div>
-                      <div className="mt-1 text-[10px] font-bold text-slate-700">
+                      <div className="sc-catalog-field-value">
                         {selected.active ? t("Active") : t("Hidden")}
                       </div>
                     </div>
                     <div>
-                      <div className="text-[8px] font-bold uppercase tracking-wide text-slate-400">
+                      <div className="sc-catalog-field-label">
                         {t("Homepage")}
                       </div>
-                      <div className="mt-1 text-[10px] font-bold text-slate-700">
+                      <div className="sc-catalog-field-value">
                         {selected.featured ? t("Featured") : t("Not Featured")}
                       </div>
                     </div>
                     <div>
-                      <div className="text-[8px] font-bold uppercase tracking-wide text-slate-400">
+                      <div className="sc-catalog-field-label">
                         {t("Sort Order")}
                       </div>
-                      <div className="mt-1 text-[10px] font-bold text-slate-700">
+                      <div className="sc-catalog-field-value">
                         {selected.order}
                       </div>
                     </div>
@@ -940,7 +958,7 @@ export default function CategoriesPage() {
                     description="Show this category in homepage sections"
                   />
                   {!selected.active && selected.featured && (
-                    <div className="rounded-xl bg-amber-50 px-3 py-2 text-[9px] leading-4 text-amber-700">
+                    <div className="rounded-lg bg-amber-500/10 px-3 py-2 text-xs leading-5 text-amber-800 dark:text-amber-300">
                       {t(
                         "Hidden status takes precedence. Featured remains saved but is not effectively visible.",
                       )}
@@ -952,14 +970,15 @@ export default function CategoriesPage() {
 
             <section
               id="category-products"
-              className="scroll-mt-5 overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_8px_24px_rgba(33,47,82,.04)]"
+              className="sc-catalog-card scroll-mt-5 overflow-hidden"
             >
-              <div className="flex flex-col gap-3 border-b border-slate-100 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+              <div className="sc-catalog-card-head">
                 <div>
-                  <div className="text-[13px] font-black text-[#14203a]">
-                    {t("Products in")} {selected.name}
-                  </div>
-                  <div className="mt-1 text-[10px] text-slate-400">
+                  <h3 className="sc-catalog-card-title">
+                    {t("Products in")} {selected.name}{" "}
+                    <span className="sc-list-tab-count ms-1 inline-block">{assignedProducts.length}</span>
+                  </h3>
+                  <div className="sc-catalog-card-sub">
                     {t(
                       "Each product belongs to one category.",
                     )}
@@ -968,22 +987,22 @@ export default function CategoriesPage() {
                 <button
                   type="button"
                   onClick={() => setAssignmentOpen(true)}
-                  className="flex h-9 items-center justify-center gap-1.5 rounded-xl bg-[#5968ea] px-3 text-[10px] font-bold text-white"
+                  className="sc-catalog-button is-primary"
                 >
-                  <Plus className="size-3.5" />
+                  <Plus className="size-3.5" aria-hidden="true" />
                   {t("Assign Products")}
                 </button>
               </div>
 
               {assignedProducts.length ? (
-                <div className="divide-y divide-slate-100">
+                <div className="divide-y divide-border">
                   {assignedProducts.map((product) => (
                     <div
                       key={product.id}
                       className="relative grid gap-3 p-4 xl:grid-cols-[minmax(0,1.5fr)_minmax(90px,.8fr)_80px_80px_82px_36px] xl:items-center xl:px-5"
                     >
                       <div className="flex min-w-0 items-center gap-3 pe-12 xl:pe-0">
-                        <div className="grid size-14 shrink-0 place-items-center overflow-hidden rounded-2xl bg-slate-50 xl:size-11 xl:rounded-xl">
+                        <div className="grid size-14 shrink-0 place-items-center overflow-hidden rounded-lg border border-border bg-muted/40 xl:size-10">
                           {product.image ? (
                             <img
                               src={product.image}
@@ -991,48 +1010,48 @@ export default function CategoriesPage() {
                               className="h-full w-full object-contain p-1.5 xl:p-1"
                             />
                           ) : (
-                            <div className="text-[9px] font-bold text-slate-300">
+                            <div className="text-xs font-bold text-muted-foreground">
                               {t("No image")}
                             </div>
                           )}
                         </div>
                         <div className="min-w-0 flex-1">
-                          <div className="line-clamp-2 text-[13px] font-black leading-5 text-slate-700 xl:truncate xl:text-[11px] xl:leading-normal">
+                          <div className="line-clamp-2 text-[13px] font-medium leading-5 text-foreground xl:truncate xl:leading-normal">
                             {product.name}
                           </div>
-                          <div className="mt-1 truncate text-[10px] font-medium text-slate-400 xl:text-[9px]">
+                          <div className="mt-0.5 truncate text-xs text-muted-foreground">
                             {product.brand || "—"}
                           </div>
                         </div>
                       </div>
 
-                      <div className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-2xl bg-slate-50/70 p-3 xl:contents">
+                      <div className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-lg bg-muted/40 p-3 xl:contents">
                         <div className="min-w-0">
-                          <div className="text-[8px] font-bold uppercase tracking-wide text-slate-400 xl:hidden">
+                          <div className="sc-catalog-field-label xl:hidden">
                             {t("SKU")}
                           </div>
-                          <div className="mt-1 truncate font-mono text-[10px] font-semibold text-slate-600 xl:mt-0 xl:text-[9px] xl:font-normal xl:text-slate-500">
+                          <div className="mt-1 truncate text-xs tabular-nums text-muted-foreground xl:mt-0" dir="ltr">
                             {product.sku || "—"}
                           </div>
                         </div>
 
                         <div className="min-w-0">
-                          <div className="text-[8px] font-bold uppercase tracking-wide text-slate-400 xl:hidden">
+                          <div className="sc-catalog-field-label xl:hidden">
                             {t("Price")}
                           </div>
-                          <div className="mt-1 text-[11px] font-black text-slate-700 xl:mt-0 xl:text-[10px] xl:font-bold">
+                          <div className="mt-1 text-[13px] font-medium tabular-nums text-foreground xl:mt-0">
                             {"$" + product.price.toLocaleString()}
                           </div>
                         </div>
 
                         <div className="min-w-0">
-                          <div className="text-[8px] font-bold uppercase tracking-wide text-slate-400 xl:hidden">
+                          <div className="sc-catalog-field-label xl:hidden">
                             {t("Stock")}
                           </div>
                           <div
                             className={
-                              "mt-1 text-[11px] font-black xl:mt-0 xl:text-[10px] xl:font-bold " +
-                              (product.stock < 10 ? "text-rose-600" : "text-slate-700")
+                              "mt-1 text-[13px] font-medium tabular-nums xl:mt-0 " +
+                              (product.stock < 10 ? "text-rose-600 dark:text-rose-400" : "text-foreground")
                             }
                           >
                             {product.stock}
@@ -1040,7 +1059,7 @@ export default function CategoriesPage() {
                         </div>
 
                         <div className="min-w-0">
-                          <div className="text-[8px] font-bold uppercase tracking-wide text-slate-400 xl:hidden">
+                          <div className="sc-catalog-field-label xl:hidden">
                             {t("Status")}
                           </div>
                           <div className="mt-1 xl:mt-0">
@@ -1058,7 +1077,7 @@ export default function CategoriesPage() {
                               current === product.id ? null : product.id,
                             )
                           }
-                          className="grid size-11 place-items-center rounded-xl text-slate-400 transition hover:bg-slate-100 lg:size-8 lg:rounded-lg"
+                          className="grid size-11 place-items-center rounded-lg text-muted-foreground transition hover:bg-muted lg:size-8"
                         >
                           <MoreHorizontal className="size-4" />
                         </button>
@@ -1074,14 +1093,14 @@ export default function CategoriesPage() {
                             <div
                               role="menu"
                               aria-label={"Actions for " + product.name}
-                              className="fixed inset-x-3 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-[80] max-h-[70dvh] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-2 shadow-2xl lg:absolute lg:inset-x-auto lg:bottom-auto lg:end-12 lg:top-1/2 lg:z-50 lg:max-h-none lg:w-44 lg:-translate-y-1/2 lg:overflow-hidden lg:rounded-xl lg:p-1.5 lg:shadow-xl"
+                              className="fixed inset-x-3 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-[80] max-h-[70dvh] overflow-y-auto rounded-2xl border border-border bg-card p-2 shadow-2xl lg:absolute lg:inset-x-auto lg:bottom-auto lg:end-12 lg:top-1/2 lg:z-50 lg:max-h-none lg:w-52 lg:-translate-y-1/2 lg:overflow-hidden lg:rounded-xl lg:p-1.5 lg:shadow-xl"
                             >
                               <div className="px-2.5 pb-2 pt-1 lg:hidden">
-                                <div className="mx-auto mb-3 h-1 w-9 rounded-full bg-slate-200" />
-                                <div className="truncate text-[11px] font-black text-slate-700">
+                                <div className="mx-auto mb-3 h-1 w-9 rounded-full bg-muted" />
+                                <div className="truncate text-[13px] font-semibold text-foreground">
                                   {product.name}
                                 </div>
-                                <div className="mt-0.5 text-[9px] text-slate-400">
+                                <div className="mt-0.5 text-xs text-muted-foreground">
                                   {t("Product actions")}
                                 </div>
                               </div>
@@ -1093,9 +1112,9 @@ export default function CategoriesPage() {
                                   setProductMenuId(null);
                                   navigate("/dashboard/products/" + product.id);
                                 }}
-                                className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2.5 text-start text-[11px] font-semibold text-slate-600 hover:bg-slate-50 lg:min-h-0 lg:gap-2 lg:rounded-lg lg:px-2.5 lg:py-2 lg:text-[10px]"
+                                className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2.5 text-start text-[13px] font-semibold text-foreground hover:bg-muted lg:min-h-0 lg:gap-2 lg:rounded-lg lg:px-2.5 lg:py-2 lg:text-[13px]"
                               >
-                                <Eye className="size-4 text-slate-400 lg:size-3.5" />
+                                <Eye className="size-4 text-muted-foreground lg:size-3.5" />
                                 {t("View Product")}
                               </button>
                               <button
@@ -1105,9 +1124,9 @@ export default function CategoriesPage() {
                                   setProductMenuId(null);
                                   navigate("/dashboard/products/" + product.id);
                                 }}
-                                className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2.5 text-start text-[11px] font-semibold text-slate-600 hover:bg-slate-50 lg:min-h-0 lg:gap-2 lg:rounded-lg lg:px-2.5 lg:py-2 lg:text-[10px]"
+                                className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2.5 text-start text-[13px] font-semibold text-foreground hover:bg-muted lg:min-h-0 lg:gap-2 lg:rounded-lg lg:px-2.5 lg:py-2 lg:text-[13px]"
                               >
-                                <Pencil className="size-4 text-slate-400 lg:size-3.5" />
+                                <Pencil className="size-4 text-muted-foreground lg:size-3.5" />
                                 {t("Edit Product")}
                               </button>
                               <button
@@ -1118,19 +1137,19 @@ export default function CategoriesPage() {
                                   setMoveProduct(product);
                                   setMoveDestination("");
                                 }}
-                                className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2.5 text-start text-[11px] font-semibold text-slate-600 hover:bg-slate-50 lg:min-h-0 lg:gap-2 lg:rounded-lg lg:px-2.5 lg:py-2 lg:text-[10px]"
+                                className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2.5 text-start text-[13px] font-semibold text-foreground hover:bg-muted lg:min-h-0 lg:gap-2 lg:rounded-lg lg:px-2.5 lg:py-2 lg:text-[13px]"
                               >
-                                <MoveRight className="size-4 text-slate-400 lg:size-3.5" />
+                                <MoveRight className="size-4 text-muted-foreground lg:size-3.5" />
                                 {t("Move to Category")}
                               </button>
 
-                              <div className="my-1 border-t border-slate-100" />
+                              <div className="my-1 border-t border-border" />
 
                               <button
                                 type="button"
                                 role="menuitem"
                                 onClick={() => removeProductFromCategory(product)}
-                                className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2.5 text-start text-[11px] font-semibold text-amber-700 hover:bg-amber-50 lg:min-h-0 lg:gap-2 lg:rounded-lg lg:px-2.5 lg:py-2 lg:text-[10px]"
+                                className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2.5 text-start text-[13px] font-semibold text-amber-700 hover:bg-amber-50 lg:min-h-0 lg:gap-2 lg:rounded-lg lg:px-2.5 lg:py-2 lg:text-[13px]"
                               >
                                 <X className="size-4 lg:size-3.5" />
                                 {t("Remove from Category")}
@@ -1145,14 +1164,14 @@ export default function CategoriesPage() {
               ) : (
                 <div className="grid min-h-52 place-items-center p-6 text-center">
                   <div>
-                    <CategoryIcon name={selected.icon} className="mx-auto size-7 text-slate-300" />
-                    <div className="mt-3 text-[11px] font-bold text-slate-600">
+                    <CategoryIcon name={selected.icon} className="mx-auto size-7 text-muted-foreground" />
+                    <div className="mt-3 text-[13px] font-semibold text-foreground">
                       {t("No products are assigned to")} {selected.name} {t("yet.")}
                     </div>
                     <button
                       type="button"
                       onClick={() => setAssignmentOpen(true)}
-                      className="mt-3 inline-flex h-9 items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-3 text-[10px] font-bold text-indigo-700"
+                      className="sc-catalog-button mt-3"
                     >
                       <Plus className="size-3.5" />
                       {t("Assign Products")}
@@ -1203,7 +1222,7 @@ export default function CategoriesPage() {
         >
           {getCategoryProductCount(products, deleteTarget) > 0 ? (
             <div className="space-y-4">
-              <div className="rounded-xl bg-amber-50 p-3 text-[10px] leading-5 text-amber-800">
+              <div className="rounded-lg bg-amber-500/10 p-3 text-xs leading-5 text-amber-800 dark:text-amber-300">
                 <b>
                   {getCategoryProductCount(products, deleteTarget)} {t("products")}
                 </b>{" "}
@@ -1212,7 +1231,7 @@ export default function CategoriesPage() {
                 )}
               </div>
               <label className="block">
-                <span className="mb-1.5 block text-[10px] font-bold text-slate-600">
+                <span className="mb-1.5 block text-xs font-bold text-foreground">
                   {t("Move products to")}
                 </span>
                 <div className="relative">
@@ -1220,7 +1239,7 @@ export default function CategoriesPage() {
                     value={deleteDestination}
                     onChange={(event) => setDeleteDestination(event.target.value)}
                     disabled={mutationPending || deleting}
-                    className="h-11 w-full appearance-none rounded-xl border border-slate-200 bg-white ps-3 pe-9 text-[11px] text-slate-700 outline-none disabled:cursor-not-allowed disabled:opacity-60"
+                    className="h-11 w-full appearance-none rounded-xl border border-border bg-card ps-3 pe-9 text-[13px] text-foreground outline-none disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     <option value="uncategorized">{t("Uncategorized")}</option>
                     {categories
@@ -1231,12 +1250,12 @@ export default function CategoriesPage() {
                         </option>
                       ))}
                   </select>
-                  <ChevronDown className="pointer-events-none absolute end-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
+                  <ChevronDown className="pointer-events-none absolute end-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
                 </div>
               </label>
             </div>
           ) : (
-            <div className="rounded-xl bg-slate-50 p-3 text-[10px] leading-5 text-slate-600">
+            <div className="rounded-xl bg-muted/50 p-3 text-xs leading-5 text-foreground">
               {t("This category is empty, so no product reassignment is required.")}
             </div>
           )}
@@ -1246,7 +1265,7 @@ export default function CategoriesPage() {
               type="button"
               onClick={() => setDeleteTarget(null)}
               disabled={mutationPending || deleting}
-              className="h-10 rounded-xl border border-slate-200 px-4 text-[11px] font-bold text-slate-600 disabled:cursor-not-allowed disabled:opacity-50"
+              className="h-10 rounded-xl border border-border px-4 text-[13px] font-bold text-foreground disabled:cursor-not-allowed disabled:opacity-50"
             >
               {t("Cancel")}
             </button>
@@ -1255,7 +1274,7 @@ export default function CategoriesPage() {
               onClick={confirmDelete}
               disabled={mutationPending || deleting}
               aria-busy={deleting}
-              className="flex h-10 items-center gap-2 rounded-xl bg-rose-600 px-4 text-[11px] font-bold text-white disabled:cursor-not-allowed disabled:opacity-60"
+              className="flex h-10 items-center gap-2 rounded-xl bg-rose-600 px-4 text-[13px] font-bold text-white disabled:cursor-not-allowed disabled:opacity-60"
             >
               {deleting ? (
                 <Loader2 className="size-4 animate-spin" />
@@ -1281,7 +1300,7 @@ export default function CategoriesPage() {
           }}
         >
           <label className="block">
-            <span className="mb-1.5 block text-[10px] font-bold text-slate-600">
+            <span className="mb-1.5 block text-xs font-bold text-foreground">
               {t("Destination")}
             </span>
             <div className="relative">
@@ -1289,7 +1308,7 @@ export default function CategoriesPage() {
                 value={moveDestination}
                 disabled={mutationPending}
                 onChange={(event) => setMoveDestination(event.target.value)}
-                className="h-11 w-full appearance-none rounded-xl border border-slate-200 bg-white ps-3 pe-9 text-[11px] text-slate-700 outline-none"
+                className="h-11 w-full appearance-none rounded-xl border border-border bg-card ps-3 pe-9 text-[13px] text-foreground outline-none"
               >
                 <option value="">{t("Choose category")}</option>
                 {categories
@@ -1301,7 +1320,7 @@ export default function CategoriesPage() {
                   ))}
                 <option value="uncategorized">{t("Uncategorized")}</option>
               </select>
-              <ChevronDown className="pointer-events-none absolute end-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
+              <ChevronDown className="pointer-events-none absolute end-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
             </div>
           </label>
 
@@ -1314,7 +1333,7 @@ export default function CategoriesPage() {
                 setMoveProduct(null);
                 setMoveDestination("");
               }}
-              className="h-10 rounded-xl border border-slate-200 px-4 text-[11px] font-bold text-slate-600"
+              className="h-10 rounded-xl border border-border px-4 text-[13px] font-bold text-foreground"
             >
               {t("Cancel")}
             </button>
@@ -1323,7 +1342,7 @@ export default function CategoriesPage() {
               disabled={mutationPending || !moveDestination}
               aria-busy={mutationPending}
               onClick={confirmMoveProduct}
-              className="flex h-10 items-center gap-2 rounded-xl bg-[#5968ea] px-4 text-[11px] font-bold text-white disabled:cursor-not-allowed disabled:opacity-50"
+              className="flex h-10 items-center gap-2 rounded-xl bg-primary px-4 text-[13px] font-bold text-white disabled:cursor-not-allowed disabled:opacity-50"
             >
               <MoveRight className="size-4" />
               {t("Move Product")}

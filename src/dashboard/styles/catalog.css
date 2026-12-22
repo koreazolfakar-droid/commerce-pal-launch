@@ -1,0 +1,679 @@
+/*
+ * Catalog area: Collections, Collection detail, Categories, Brands.
+ * Builds on list-pages.css (sc-list-*): one panel holds tabs, toolbar and
+ * rows. Neutral surfaces, 1px borders, 13px controls, 12px minimum text,
+ * primary colour only for the primary action and the active state.
+ */
+
+.dashboard-theme-scope .sc-catalog {
+  --sc-cat-line: var(--color-border);
+  --sc-cat-ink: var(--color-foreground);
+  --sc-cat-quiet: var(--color-muted-foreground);
+  --sc-cat-soft: color-mix(in oklab, var(--color-muted) 55%, var(--color-card));
+  --sc-cat-radius: 0.75rem;
+  --sc-cat-radius-sm: 0.5rem;
+  /* list-pages.css controls read these; set them outside .sc-list-panel too. */
+  --sc-list-line: var(--color-border);
+  --sc-list-ink: var(--color-foreground);
+  --sc-list-quiet: var(--color-muted-foreground);
+  --sc-list-accent: var(--color-primary);
+}
+
+/* ---------- Table (Collections) ---------- */
+.dashboard-theme-scope .sc-catalog-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.8125rem;
+  color: var(--sc-cat-ink);
+}
+.dashboard-theme-scope .sc-catalog-table th {
+  padding-inline: 0.75rem;
+  text-align: start;
+}
+.dashboard-theme-scope .sc-catalog-table th:first-child,
+.dashboard-theme-scope .sc-catalog-table td:first-child {
+  padding-inline-start: 1rem;
+}
+.dashboard-theme-scope .sc-catalog-table th:last-child,
+.dashboard-theme-scope .sc-catalog-table td:last-child {
+  padding-inline-end: 1rem;
+}
+.dashboard-theme-scope .sc-catalog-table td {
+  padding: 0.625rem 0.75rem;
+  border-block-end: 1px solid var(--sc-cat-line);
+  vertical-align: middle;
+}
+.dashboard-theme-scope .sc-catalog-table tbody tr:last-child td {
+  border-block-end: 0;
+}
+.dashboard-theme-scope .sc-catalog-table tbody tr:hover {
+  background: color-mix(in oklab, var(--color-muted) 40%, transparent);
+}
+.dashboard-theme-scope .sc-catalog-table .is-num {
+  text-align: end;
+  white-space: nowrap;
+}
+.dashboard-theme-scope .sc-catalog-unit {
+  color: var(--sc-cat-quiet);
+  font-size: 0.75rem;
+}
+.dashboard-theme-scope .sc-catalog-cell-main {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+}
+.dashboard-theme-scope .sc-catalog-cell-actions {
+  width: 1%;
+  white-space: nowrap;
+}
+.dashboard-theme-scope .sc-catalog-w-products {
+  width: 7.5rem;
+}
+.dashboard-theme-scope .sc-catalog-w-status {
+  width: 12rem;
+}
+.dashboard-theme-scope .sc-catalog-w-position {
+  width: 8.5rem;
+}
+.dashboard-theme-scope .sc-catalog-col-main {
+  max-width: 0;
+  min-width: 14rem;
+}
+
+/* Thumbnail: a quiet square, image or a muted glyph. */
+.dashboard-theme-scope .sc-catalog-thumb {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  overflow: hidden;
+  border: 1px solid var(--sc-cat-line);
+  border-radius: var(--sc-cat-radius-sm);
+  background: var(--sc-cat-soft);
+  color: var(--sc-cat-quiet);
+}
+.dashboard-theme-scope .sc-catalog-thumb img {
+  width: 100%;
+  height: 100%;
+  padding: 0.25rem;
+  object-fit: contain;
+}
+
+.dashboard-theme-scope .sc-catalog-name {
+  display: grid;
+  min-width: 0;
+  gap: 0.125rem;
+  text-align: start;
+  border-radius: 0.25rem;
+}
+.dashboard-theme-scope .sc-catalog-name:focus-visible {
+  outline: 2px solid var(--color-ring);
+  outline-offset: 2px;
+}
+.dashboard-theme-scope .sc-catalog-title {
+  overflow: hidden;
+  color: var(--sc-cat-ink);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dashboard-theme-scope .sc-catalog-name:hover .sc-catalog-title {
+  color: var(--color-primary);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.dashboard-theme-scope .sc-catalog-meta {
+  overflow: hidden;
+  color: var(--sc-cat-quiet);
+  font-size: 0.75rem;
+  text-align: start;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  unicode-bidi: isolate;
+}
+[dir="rtl"] .dashboard-theme-scope .sc-catalog-meta[dir="ltr"] {
+  text-align: end;
+}
+
+/* Status: a dot and a word. Featured is a flag, not a status colour. */
+.dashboard-theme-scope .sc-catalog-badges {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+}
+.dashboard-theme-scope .sc-catalog-status,
+.dashboard-theme-scope .sc-catalog-flag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 1.375rem;
+  padding-inline: 0.5rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.dashboard-theme-scope .sc-catalog-status::before {
+  content: "";
+  width: 0.375rem;
+  height: 0.375rem;
+  border-radius: 999px;
+  background: currentColor;
+}
+.dashboard-theme-scope .sc-catalog-status.is-on {
+  background: color-mix(in oklab, var(--color-success) 12%, transparent);
+  color: color-mix(in oklab, var(--color-success) 80%, var(--sc-cat-ink));
+}
+.dashboard-theme-scope .sc-catalog-status.is-off {
+  background: var(--color-muted);
+  color: var(--sc-cat-quiet);
+}
+.dashboard-theme-scope .sc-catalog-flag {
+  border: 1px solid var(--sc-cat-line);
+  color: var(--sc-cat-ink);
+}
+
+.dashboard-theme-scope .sc-catalog-position {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+.dashboard-theme-scope .sc-catalog-position > span {
+  min-width: 1.5rem;
+  color: var(--sc-cat-quiet);
+  font-variant-numeric: tabular-nums;
+}
+.dashboard-theme-scope .sc-catalog-actions {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.25rem;
+}
+
+/* Buttons: one quiet secondary style and an icon-only style. */
+.dashboard-theme-scope .sc-catalog-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  min-height: 2rem;
+  padding-inline: 0.625rem;
+  border: 1px solid var(--sc-cat-line);
+  border-radius: var(--sc-cat-radius-sm);
+  background: var(--color-card);
+  color: var(--sc-cat-ink);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: background-color 0.15s ease;
+}
+.dashboard-theme-scope .sc-catalog-button:hover:not(:disabled) {
+  background: var(--color-muted);
+}
+.dashboard-theme-scope .sc-catalog-button.is-primary {
+  border-color: transparent;
+  background: var(--color-primary);
+  color: var(--color-primary-foreground);
+}
+.dashboard-theme-scope .sc-catalog-button.is-primary:hover:not(:disabled) {
+  background: color-mix(in oklab, var(--color-primary) 88%, black);
+}
+.dashboard-theme-scope .sc-catalog-button.is-danger {
+  color: var(--color-destructive);
+}
+.dashboard-theme-scope .sc-catalog-icon-button {
+  display: inline-grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border: 1px solid transparent;
+  border-radius: var(--sc-cat-radius-sm);
+  color: var(--sc-cat-quiet);
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
+}
+.dashboard-theme-scope .sc-catalog-icon-button:hover:not(:disabled) {
+  border-color: var(--sc-cat-line);
+  background: var(--color-muted);
+  color: var(--sc-cat-ink);
+}
+.dashboard-theme-scope .sc-catalog-icon-button.is-danger:hover:not(:disabled) {
+  border-color: color-mix(in oklab, var(--color-destructive) 30%, transparent);
+  background: color-mix(in oklab, var(--color-destructive) 10%, transparent);
+  color: var(--color-destructive);
+}
+.dashboard-theme-scope :is(.sc-catalog-button, .sc-catalog-icon-button):disabled {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+.dashboard-theme-scope :is(.sc-catalog-button, .sc-catalog-icon-button):focus-visible {
+  outline: 2px solid var(--color-ring);
+  outline-offset: 1px;
+}
+
+/* ---------- Loading and empty ---------- */
+.dashboard-theme-scope .sc-catalog-skeleton {
+  display: grid;
+}
+.dashboard-theme-scope .sc-catalog-skeleton-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  height: 3.75rem;
+  padding-inline: 1rem;
+  border-block-end: 1px solid var(--sc-cat-line);
+}
+.dashboard-theme-scope .sc-catalog-skeleton-row:last-child {
+  border-block-end: 0;
+}
+.dashboard-theme-scope :is(.sc-catalog-skeleton-thumb, .sc-catalog-skeleton-line) {
+  border-radius: var(--sc-cat-radius-sm);
+  background: var(--color-muted);
+  animation: sc-catalog-pulse 1.4s ease-in-out infinite;
+}
+.dashboard-theme-scope .sc-catalog-skeleton-thumb {
+  width: 2.5rem;
+  height: 2.5rem;
+}
+.dashboard-theme-scope .sc-catalog-skeleton-line {
+  width: min(16rem, 50%);
+  height: 0.75rem;
+}
+@keyframes sc-catalog-pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+.dashboard-theme-scope .sc-catalog-empty {
+  display: grid;
+  justify-items: center;
+  gap: 0.5rem;
+  padding: 3rem 1.5rem;
+  text-align: center;
+}
+.dashboard-theme-scope .sc-catalog-empty-title {
+  color: var(--sc-cat-ink);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.dashboard-theme-scope .sc-catalog-empty-text {
+  max-width: 26rem;
+  margin-block-end: 0.5rem;
+  color: var(--sc-cat-quiet);
+  font-size: 0.8125rem;
+}
+
+/* ---------- Dialogs and forms ---------- */
+.dashboard-theme-scope .sc-catalog-overlay {
+  background: color-mix(in oklab, black 45%, transparent);
+}
+.dashboard-theme-scope .sc-catalog-dialog {
+  border: 1px solid var(--color-border);
+  border-radius: var(--sc-cat-radius, 0.75rem);
+  background: var(--color-card);
+  color: var(--color-foreground);
+  box-shadow: 0 16px 40px -12px rgb(0 0 0 / 0.25);
+}
+.dashboard-theme-scope .sc-catalog-dialog-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem 1.25rem;
+  border-block-end: 1px solid var(--color-border);
+}
+.dashboard-theme-scope .sc-catalog-dialog-title {
+  font-size: 1rem;
+  font-weight: 600;
+}
+.dashboard-theme-scope .sc-catalog-dialog-sub {
+  margin-block-start: 0.125rem;
+  color: var(--color-muted-foreground);
+  font-size: 0.8125rem;
+}
+.dashboard-theme-scope .sc-catalog-dialog-assist {
+  padding: 0.75rem 1.25rem;
+  border-block-end: 1px solid var(--color-border);
+}
+.dashboard-theme-scope .sc-catalog-dialog-foot {
+  position: sticky;
+  inset-block-end: 0;
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  padding: 0.75rem 1.25rem;
+  border-block-start: 1px solid var(--color-border);
+  background: var(--color-card);
+}
+.dashboard-theme-scope .sc-catalog-label {
+  display: block;
+  margin-block-end: 0.375rem;
+  color: var(--color-foreground);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+.dashboard-theme-scope .sc-catalog-hint {
+  margin-block-start: 0.25rem;
+  color: var(--color-muted-foreground);
+  font-size: 0.75rem;
+}
+.dashboard-theme-scope .sc-catalog-input {
+  width: 100%;
+  height: 2.25rem;
+  padding-inline: 0.75rem;
+  border: 1px solid var(--color-input);
+  border-radius: var(--sc-cat-radius-sm, 0.5rem);
+  background: var(--color-card);
+  color: var(--color-foreground);
+  font-size: 0.8125rem;
+  outline: none;
+}
+.dashboard-theme-scope .sc-catalog-input.is-area {
+  height: auto;
+  min-height: 6rem;
+  padding-block: 0.5rem;
+  line-height: 1.5;
+}
+.dashboard-theme-scope .sc-catalog-input:focus-visible {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--color-primary) 18%, transparent);
+}
+.dashboard-theme-scope .sc-catalog-check {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.25rem;
+  color: var(--color-foreground);
+  font-size: 0.8125rem;
+}
+.dashboard-theme-scope .sc-catalog-check input {
+  width: 1rem;
+  height: 1rem;
+  accent-color: var(--color-primary);
+}
+
+/* ---------- Card sections (detail pages, side panels) ---------- */
+.dashboard-theme-scope .sc-catalog-card {
+  border: 1px solid var(--sc-cat-line, var(--color-border));
+  border-radius: var(--sc-cat-radius, 0.75rem);
+  background: var(--color-card);
+  box-shadow: none;
+}
+.dashboard-theme-scope .sc-catalog-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  padding: 0.75rem 1rem;
+  border-block-end: 1px solid var(--sc-cat-line, var(--color-border));
+}
+.dashboard-theme-scope .sc-catalog-card-title {
+  color: var(--color-foreground);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.dashboard-theme-scope .sc-catalog-card-sub {
+  margin-block-start: 0.125rem;
+  color: var(--color-muted-foreground);
+  font-size: 0.75rem;
+}
+.dashboard-theme-scope .sc-catalog-rows > * + * {
+  border-block-start: 1px solid var(--sc-cat-line, var(--color-border));
+}
+.dashboard-theme-scope .sc-catalog-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.625rem 1rem;
+}
+
+/* Detail header: back link, title, meta line, actions. */
+.dashboard-theme-scope .sc-catalog-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 2rem;
+  margin-block-end: 0.75rem;
+  color: var(--color-muted-foreground);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+.dashboard-theme-scope .sc-catalog-back:hover {
+  color: var(--color-foreground);
+}
+.dashboard-theme-scope .sc-catalog-back svg {
+  width: 1rem;
+  height: 1rem;
+}
+[dir="rtl"] .dashboard-theme-scope .sc-catalog-back svg {
+  transform: scaleX(-1);
+}
+.dashboard-theme-scope .sc-catalog-detail-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-block-end: 1.25rem;
+}
+.dashboard-theme-scope .sc-catalog-detail-title {
+  overflow-wrap: anywhere;
+  color: var(--color-foreground);
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+}
+.dashboard-theme-scope .sc-catalog-detail-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-block-start: 0.375rem;
+  color: var(--color-muted-foreground);
+  font-size: 0.8125rem;
+}
+.dashboard-theme-scope .sc-catalog-detail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+/* Save bar on the collection detail page. */
+.dashboard-theme-scope .sc-catalog-savebar {
+  border: 1px solid var(--color-border);
+  border-radius: var(--sc-cat-radius, 0.75rem);
+  background: var(--color-card);
+  color: var(--color-foreground);
+  box-shadow: 0 10px 30px -10px rgb(0 0 0 / 0.3);
+  font-size: 0.8125rem;
+}
+
+/* ---------- Categories and Brands workspaces ---------- */
+
+/* Old surfaces: drop the soft drop shadows and the 1rem radius. */
+.dashboard-theme-scope .sc-catalog :is(.rounded-2xl) {
+  border-radius: var(--sc-cat-radius);
+}
+.dashboard-theme-scope .sc-catalog :is(section, div)[class*="shadow-[0_8px_24px"] {
+  box-shadow: none;
+}
+
+/* Tabs + toolbar for the master list (status counts live in the tabs). */
+.dashboard-theme-scope .sc-catalog .sc-list-panel {
+  margin-block-end: 1rem;
+}
+.dashboard-theme-scope .sc-catalog-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-inline-start: auto;
+}
+.dashboard-theme-scope .sc-catalog-summary {
+  color: var(--sc-cat-quiet);
+  font-size: 0.75rem;
+}
+.dashboard-theme-scope .sc-catalog-summary b {
+  color: var(--sc-cat-ink);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Storefront tiles (Categories): a compact strip, not a hero block. */
+.dashboard-theme-scope .sc-catalog-storefront summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  padding: 0.75rem 1rem;
+  cursor: pointer;
+  list-style: none;
+}
+.dashboard-theme-scope .sc-catalog-storefront summary::-webkit-details-marker {
+  display: none;
+}
+.dashboard-theme-scope .sc-catalog-storefront summary:focus-visible {
+  outline: 2px solid var(--color-ring);
+  outline-offset: -2px;
+  border-radius: var(--sc-cat-radius);
+}
+.dashboard-theme-scope .sc-catalog-storefront .sc-catalog-chevron {
+  width: 1rem;
+  height: 1rem;
+  color: var(--sc-cat-quiet);
+  transition: transform 0.15s ease;
+}
+.dashboard-theme-scope .sc-catalog-storefront[open] .sc-catalog-chevron {
+  transform: rotate(180deg);
+}
+.dashboard-theme-scope .sc-catalog-storefront-body {
+  padding: 0.25rem 1rem 1rem;
+  border-block-start: 1px solid var(--sc-cat-line);
+}
+
+/* Master list rows (Categories, Brands): selected row uses a neutral fill
+   and a primary edge instead of a tinted card with a coloured shadow. */
+.dashboard-theme-scope .sc-catalog-master {
+  padding: 0.375rem;
+}
+.dashboard-theme-scope .sc-catalog-master-row {
+  position: relative;
+  border: 1px solid transparent;
+  border-radius: var(--sc-cat-radius-sm);
+  background: transparent;
+  transition: background-color 0.15s ease;
+}
+.dashboard-theme-scope .sc-catalog-master-row:hover {
+  background: color-mix(in oklab, var(--color-muted) 50%, transparent);
+}
+.dashboard-theme-scope .sc-catalog-master-row.is-selected {
+  border-color: var(--sc-cat-line);
+  background: var(--color-muted);
+}
+.dashboard-theme-scope .sc-catalog-master-row.is-selected::before {
+  content: "";
+  position: absolute;
+  inset-block: 0.625rem;
+  inset-inline-start: -1px;
+  width: 2px;
+  border-radius: 2px;
+  background: var(--color-primary);
+}
+
+/* Field labels in detail summaries: sentence case, readable. */
+.dashboard-theme-scope .sc-catalog-field-label {
+  color: var(--sc-cat-quiet);
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+.dashboard-theme-scope .sc-catalog-field-value {
+  margin-block-start: 0.125rem;
+  color: var(--sc-cat-ink);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+/* ---------- Phones ---------- */
+@media (max-width: 767px) {
+  .dashboard-theme-scope .sc-catalog-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .dashboard-theme-scope .sc-catalog-table,
+  .dashboard-theme-scope .sc-catalog-table tbody {
+    display: block;
+  }
+  .dashboard-theme-scope .sc-catalog-table tbody tr {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 0.625rem 0.75rem;
+    padding: 0.75rem 1rem;
+    border-block-end: 1px solid var(--sc-cat-line);
+  }
+  .dashboard-theme-scope .sc-catalog-table tbody tr:last-child {
+    border-block-end: 0;
+  }
+  .dashboard-theme-scope .sc-catalog-table td {
+    display: block;
+    padding: 0 !important;
+    border: 0;
+  }
+  .dashboard-theme-scope .sc-catalog-table td.sc-catalog-col-main {
+    grid-column: 1 / -1;
+    max-width: none;
+    min-width: 0;
+  }
+  .dashboard-theme-scope .sc-catalog-table td.is-num {
+    text-align: start;
+  }
+  .dashboard-theme-scope .sc-catalog-table td.sc-catalog-col-status {
+    justify-self: end;
+  }
+  .dashboard-theme-scope .sc-catalog-table td.sc-catalog-cell-actions {
+    justify-self: end;
+    width: auto;
+  }
+  .dashboard-theme-scope .sc-catalog-icon-button {
+    width: 2.5rem;
+    height: 2.5rem;
+    border-color: var(--sc-cat-line);
+  }
+  .dashboard-theme-scope .sc-catalog-button {
+    min-height: 2.5rem;
+  }
+  .dashboard-theme-scope .sc-catalog-input {
+    height: 2.5rem;
+    font-size: 1rem;
+  }
+  .dashboard-theme-scope .sc-catalog-detail-title {
+    font-size: 1.25rem;
+  }
+  .dashboard-theme-scope .sc-catalog-storefront-body {
+    padding-inline: 0.75rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-theme-scope :is(.sc-catalog-skeleton-thumb, .sc-catalog-skeleton-line) {
+    animation: none;
+  }
+  .dashboard-theme-scope .sc-catalog-storefront .sc-catalog-chevron {
+    transition: none;
+  }
+}

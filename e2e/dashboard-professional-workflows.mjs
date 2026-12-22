@@ -296,11 +296,15 @@ try {
     () => document.querySelector("aside[inert]")?.getBoundingClientRect().left >= innerWidth - 1,
   );
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
-  const cards = page.locator(".dashboard-summary-grid > div");
+  // The collection counts live in the status tabs (one row, aligned), and the
+  // list panel stays inside the phone width.
+  const cards = page.locator(".sc-list-tabs .sc-list-tab");
   assert.equal(await cards.count(), 4);
   const a = await cards.nth(0).boundingBox(),
     b = await cards.nth(1).boundingBox();
   assert.equal(Math.round(a.y), Math.round(b.y));
+  const panel = await page.locator(".sc-list-panel").first().boundingBox();
+  assert.ok(panel.x >= 0 && panel.x + panel.width <= 391);
   if (process.env.SPACE_CALL_AUDIT_SCREENSHOT_DIR) {
     await page.screenshot({
       path: process.env.SPACE_CALL_AUDIT_SCREENSHOT_DIR + "/collections-ar-mobile.png",

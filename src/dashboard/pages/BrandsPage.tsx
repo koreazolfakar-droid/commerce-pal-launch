@@ -1,4 +1,6 @@
-import { PageTitle } from "@/dashboard/components/layout/PageTitle";
+import "@/dashboard/styles/catalog.css";
+import { PageHeader, PageTitle } from "@/dashboard/components/layout/PageTitle";
+import ListStatusTabs from "@/dashboard/components/layout/ListStatusTabs";
 import { useLanguage } from "@/dashboard/i18n";
 import DashboardModal from "@/dashboard/components/DashboardModal";
 import {
@@ -16,6 +18,7 @@ import {
   RotateCcw,
   SearchX,
   Trash2,
+  Upload,
   X,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -23,7 +26,6 @@ import { toast } from "sonner";
 import { useLocation } from "wouter";
 import BrandAssignmentDialog from "@/dashboard/components/brands/BrandAssignmentDialog";
 import BrandForm, { type BrandImageChange } from "@/dashboard/components/brands/BrandForm";
-import BrandKpiCards from "@/dashboard/components/brands/BrandKpiCards";
 import BrandList from "@/dashboard/components/brands/BrandList";
 import BrandMark from "@/dashboard/components/brands/BrandMark";
 import BrandPreview from "@/dashboard/components/brands/BrandPreview";
@@ -57,15 +59,8 @@ type EditState = {
 
 function ProductStatus({ status }: { status: DashboardProduct["status"] }) {
   const { t } = useLanguage();
-  const classes =
-    status === "Active"
-      ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300"
-      : status === "Draft"
-        ? "bg-amber-500/10 text-amber-700 dark:text-amber-300"
-        : "bg-muted text-muted-foreground";
-
   return (
-    <span className={"rounded-full px-2 py-1 text-xs font-black " + classes}>{t(status)}</span>
+    <span className={"sc-catalog-status " + (status === "Active" ? "is-on" : "is-off")}>{t(status)}</span>
   );
 }
 
@@ -605,7 +600,7 @@ export default function BrandsPage() {
 
   if (loading) {
     return (
-      <div role="status" aria-label={lang === "ar" ? "جارٍ تحميل العلامات التجارية" : "Loading brands"} className="grid min-h-[360px] place-items-center rounded-2xl border border-border bg-card">
+      <div role="status" aria-label={lang === "ar" ? "جارٍ تحميل العلامات التجارية" : "Loading brands"} className="sc-catalog grid min-h-[360px] place-items-center rounded-xl border border-border bg-card">
         <Loader2 className="size-6 animate-spin text-primary" aria-hidden="true" />
       </div>
     );
@@ -613,8 +608,9 @@ export default function BrandsPage() {
 
   if (error) {
     return (
-      <div role="alert" className="rounded-2xl border border-destructive/30 bg-destructive/10 p-6 text-sm text-destructive dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-200">
-        <p>{error}</p>
+      <div role="alert" className="sc-catalog rounded-xl border border-destructive/30 bg-destructive/10 p-6 text-sm text-destructive dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-200">
+        <p className="font-semibold">{lang === "ar" ? "تعذّر تحميل العلامات التجارية." : "Brands could not be loaded."}</p>
+        <p className="mt-1 break-words text-xs">{error}</p>
         <button type="button" onClick={() => setLoadVersion((current) => current + 1)} className="mt-4 min-h-10 rounded-xl border border-current px-4 font-semibold">
           {lang === "ar" ? "إعادة المحاولة" : "Retry"}
         </button>
@@ -624,21 +620,21 @@ export default function BrandsPage() {
 
   if (!brands.length) {
     return (
-      <div>
+      <div className="sc-catalog">
         <div className="mb-6">
-          <PageTitle eyebrow="Commerce / Catalog" title="Brands Management" description="Manage Space Call brands, identity, visibility, order, SEO, and product assignments." />
+          <PageTitle eyebrow="Commerce / Catalog" title="Brands" description="Manage Space Call brands, identity, visibility, order, SEO, and product assignments." />
         </div>
-        <div className="grid min-h-[320px] place-items-center rounded-2xl border border-dashed border-border bg-card p-8 text-center">
+        <div className="grid min-h-[320px] place-items-center rounded-xl border border-dashed border-border bg-card p-8 text-center">
           <div>
             <Globe2 className="mx-auto size-8 text-muted-foreground" />
-            <h2 className="mt-4 text-[14px] font-black text-foreground">{t("No brands yet")}</h2>
+            <h2 className="mt-4 text-sm font-semibold text-foreground">{t("No brands yet")}</h2>
             <p className="mt-1 text-xs text-muted-foreground">
               {t("Create the first brand for the Space Call catalog.")}
             </p>
             <button
               type="button"
               onClick={openCreate}
-              className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground"
+              className="dashboard-button dashboard-button-primary mt-4"
             >
               <Plus className="size-4" />
               {t("Add Brand")}
@@ -656,16 +652,16 @@ export default function BrandsPage() {
             onSave={saveBrand}
           />
         )}
-        <button type="button" onClick={() => setImportOpen(true)} className="mt-3 rounded-lg border border-border px-3 py-2 text-sm">{lang === "ar" ? "استيراد CSV" : "Import CSV"}</button>
+        <button type="button" onClick={() => setImportOpen(true)} className="sc-catalog-button mt-3">{lang === "ar" ? "استيراد CSV" : "Import CSV"}</button>
         {importOpen && <BrandImportDialog brands={brands} onClose={() => setImportOpen(false)} onImport={importBrands} />}
       </div>
     );
   }
 
   return (
-    <div className="pb-4 sm:pb-8" aria-busy={busy}>
+    <div className="sc-catalog pb-4 sm:pb-8" aria-busy={busy}>
       {busy && (
-        <p role="status" className="mb-3 flex items-center gap-2 rounded-xl border border-border bg-muted/50 p-3 text-xs text-muted-foreground">
+        <p role="status" className="mb-3 flex items-center gap-2 rounded-lg border border-border bg-muted/50 px-3 py-2 text-[13px] text-muted-foreground">
           <Loader2 className="size-4 animate-spin" aria-hidden="true" />
           {lang === "ar" ? "جارٍ حفظ التعديلات…" : "Saving changes…"}
         </p>
@@ -676,33 +672,28 @@ export default function BrandsPage() {
           type="button"
           onClick={openCreate}
           aria-label={t("Add Brand")}
-          className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] end-4 z-40 flex h-12 items-center gap-2 rounded-full bg-primary px-5 text-sm font-bold text-primary-foreground shadow-[0_10px_24px_rgba(89,104,234,.35)] transition active:scale-95 lg:hidden"
+          className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] end-4 z-40 flex h-12 items-center gap-2 rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-[0_6px_16px_rgba(0,0,0,.18)] transition active:scale-95 lg:hidden"
         >
-          <Plus className="size-4" /> {t("Add Brand")}
+          <Plus className="size-4" aria-hidden="true" /> {t("Add Brand")}
         </button>
       )}
-      <div className="mb-5 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div className="min-w-0">
-          <PageTitle eyebrow="Commerce / Catalog" title="Brands Management" description="Manage Space Call brands, identity, visibility, order, SEO, and product assignments." />
-        </div>
-
-        <div className={"grid w-full shrink-0 gap-2 sm:flex sm:w-auto sm:flex-wrap " + (reorderMode ? "grid-cols-2" : "grid-cols-1") }>
+      <PageHeader eyebrow="Commerce / Catalog" title="Brands" description="Manage Space Call brands, identity, visibility, order, SEO, and product assignments.">
           {!reorderMode ? (
             <>
               <button
                 type="button"
                 onClick={startReorder}
-                className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-border bg-card px-4 text-sm font-bold text-foreground transition hover:bg-muted/50 sm:w-auto"
+                className="dashboard-button"
               >
-                <GripVertical className="size-4" />
+                <GripVertical className="size-4" aria-hidden="true" />
                 {t("Reorder")}
               </button>
               <button
                 type="button"
                 onClick={openCreate}
-                className="hidden min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground shadow-sm sm:w-auto lg:flex"
+                className="dashboard-button dashboard-button-primary max-lg:hidden"
               >
-                <Plus className="size-4" />
+                <Plus className="size-4" aria-hidden="true" />
                 {t("Add Brand")}
               </button>
             </>
@@ -714,58 +705,77 @@ export default function BrandsPage() {
                   setReorderMode(false);
                   setReorderDraft([]);
                 }}
-                className="h-10 w-full rounded-xl border border-border bg-card px-4 text-sm font-bold text-foreground sm:w-auto"
+                className="dashboard-button"
               >
                 {t("Cancel")}
               </button>
               <button
                 type="button"
                 onClick={saveReorder}
-                className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground sm:w-auto"
+                className="dashboard-button dashboard-button-primary"
               >
-                <Check className="size-4" />
+                <Check className="size-4" aria-hidden="true" />
                 {t("Save Order")}
               </button>
             </>
           )}
-        </div>
-      </div>
-
-      <BrandKpiCards
-        total={brands.length}
-        active={activeCount}
-        featured={featuredCount}
-        assignedProducts={assignedValidCount}
-      />
+      </PageHeader>
 
       {!reorderMode && (
-        <BrandToolbar
-          query={query}
-          onQueryChange={setQuery}
-          status={statusFilter}
-          onStatusChange={setStatusFilter}
-          homepage={homepageFilter}
-          onHomepageChange={setHomepageFilter}
-          sort={sortMode}
-          onSortChange={setSortMode}
-          onReset={resetFilters}
-        />
+        <div className="sc-list-panel">
+          <ListStatusTabs
+            label={lang === "ar" ? "حالة العلامات التجارية" : "Brand status"}
+            value={statusFilter}
+            onChange={setStatusFilter}
+            tabs={[
+              { value: "all", label: "All brands", count: brands.length },
+              { value: "active", label: "Active", count: activeCount },
+              { value: "hidden", label: "Hidden", count: brands.length - activeCount },
+            ]}
+          />
+          <BrandToolbar
+            query={query}
+            onQueryChange={setQuery}
+            status={statusFilter}
+            homepage={homepageFilter}
+            onHomepageChange={setHomepageFilter}
+            sort={sortMode}
+            onSortChange={setSortMode}
+            onReset={resetFilters}
+          />
+          <div className="sc-list-statusbar">
+            <span className="sc-catalog-summary">
+              {lang === "ar" ? (
+                <>
+                  <b>{assignedValidCount.toLocaleString()}</b> منتجاً مرتبطاً · <b>{featuredCount.toLocaleString()}</b> مميزة في الرئيسية
+                </>
+              ) : (
+                <>
+                  <b>{assignedValidCount.toLocaleString()}</b> products assigned · <b>{featuredCount.toLocaleString()}</b> featured on the homepage
+                </>
+              )}
+            </span>
+            <span className="flex flex-wrap items-center gap-1">
+              <button type="button" onClick={() => setImportOpen(true)} className="sc-list-text-button inline-flex items-center gap-1.5"><Upload className="size-3.5" aria-hidden="true" />{lang === "ar" ? "استيراد CSV" : "Import CSV"}</button>
+              <button type="button" disabled={!filteredBrands.length} onClick={() => downloadBrandsCsv(filteredBrands, (brand) => productIndex.get(brand.id)?.count ?? 0)} className="sc-list-text-button inline-flex items-center gap-1.5"><Download className="size-3.5" aria-hidden="true" />{lang === "ar" ? "تصدير النتائج CSV" : "Export results CSV"}</button>
+            </span>
+          </div>
+        </div>
       )}
 
       {!reorderMode && (
-        <div className="mb-3 space-y-2">
-          <div className="flex flex-wrap justify-end gap-2"><button type="button" onClick={() => setImportOpen(true)} className="flex min-h-10 items-center gap-2 rounded-lg border border-border bg-card px-3 text-xs font-medium text-foreground hover:bg-muted"><Plus className="size-4" />{lang === "ar" ? "استيراد CSV" : "Import CSV"}</button><button type="button" disabled={!filteredBrands.length} onClick={() => downloadBrandsCsv(filteredBrands, (brand) => productIndex.get(brand.id)?.count ?? 0)} className="flex min-h-10 items-center gap-2 rounded-lg border border-border bg-card px-3 text-xs font-medium text-foreground hover:bg-muted disabled:opacity-40"><Download className="size-4" />{lang === "ar" ? "تصدير النتائج CSV" : "Export results CSV"}</button></div>
+        <div className="mb-4 space-y-2">
           <BrandCatalogAlerts brands={brands} counts={(brand) => productIndex.get(brand.id)?.count ?? 0} onSelect={selectFromOverview} onMerge={(source, destination) => requestDelete(source, destination.id)} />
           <BrandSalesPanel onSelect={(id) => { const brand = brands.find((item) => item.id === id); if (!brand) { toast.error(lang === "ar" ? "العلامة غير موجودة في الكتالوج الحالي" : "Brand is not in the current catalog"); return; } selectFromOverview(brand); }} />
         </div>
       )}
 
       {reorderMode && (
-        <div className="mb-3 flex items-start gap-3 rounded-2xl border border-primary/20 bg-primary/5 p-3.5">
-          <GripVertical className="mt-0.5 size-4 shrink-0 text-primary" />
+        <div role="status" className="mb-3 flex items-start gap-3 rounded-xl border border-border bg-card p-3.5">
+          <GripVertical className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
           <div>
-            <div className="text-sm font-bold text-foreground">{t("Reorder Brands")}</div>
-            <div className="mt-0.5 text-xs leading-4 text-primary">
+            <div className="text-[13px] font-semibold text-foreground">{t("Reorder Brands")}</div>
+            <div className="mt-0.5 text-xs leading-5 text-muted-foreground">
               {t("Use Up and Down controls on any screen size. Save Order normalizes positions.")} {lang === "ar" ? "أو اسحب المقبض لترتيب العلامات." : "Or drag the handle to reorder."}
             </div>
           </div>
@@ -775,7 +785,7 @@ export default function BrandsPage() {
       <div className={reorderMode ? "space-y-4" : "grid min-w-0 gap-4 xl:grid-cols-[minmax(0,0.7fr)_minmax(0,1fr)] xl:items-start"}>
         <section
           id="brand-list"
-          className="min-w-0 scroll-mt-[6.5rem] rounded-2xl border border-border bg-card p-2.5 shadow-[0_8px_24px_rgba(33,47,82,.04)] sm:p-3"
+          className="min-w-0 scroll-mt-[6.5rem] rounded-xl border border-border bg-card p-2.5 sm:p-3"
         >
           {listBrands.length ? (
             <BrandList
@@ -841,13 +851,13 @@ export default function BrandsPage() {
                     block: "start",
                   })
                 }
-                className="flex min-h-11 items-center gap-2 rounded-xl border border-border bg-card px-3 text-xs font-bold text-foreground shadow-sm"
+                className="sc-catalog-button"
               >
-                <ChevronDown className="size-3.5 rotate-90 rtl:-rotate-90" />
+                <ChevronDown className="size-3.5 rotate-90 rtl:-rotate-90" aria-hidden="true" />
                 {t("Back to brands")}
               </button>
             </div>
-            <section className="rounded-2xl border border-border bg-card p-4 shadow-[0_8px_24px_rgba(33,47,82,.04)] sm:p-5">
+            <section className="sc-catalog-card p-4 sm:p-5">
               <div className="flex flex-col gap-3">
                 <div className="flex min-w-0 items-start gap-3">
                   <BrandMark brand={selected} className="size-12" />
@@ -857,23 +867,18 @@ export default function BrandsPage() {
                         {selected.name}
                       </h2>
                       <span
-                        className={
-                          "rounded-full px-2 py-1 text-xs font-black " +
-                          (selected.active
-                            ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300"
-                            : "bg-muted text-muted-foreground")
-                        }
+                        className={"sc-catalog-status " + (selected.active ? "is-on" : "is-off")}
                       >
                         {selected.active ? t("Active") : t("Hidden")}
                       </span>
                       {selected.featured && (
-                        <span className="rounded-full bg-violet-500/10 px-2 py-1 text-xs font-black text-violet-700 dark:text-violet-300">
+                        <span className="sc-catalog-flag">
                           {t("Featured")}
                         </span>
                       )}
                     </div>
-                    <p className="mt-1 break-all text-xs text-muted-foreground">
-                      /{selected.slug} · {assignedProducts.length} {t("assigned products")}
+                    <p className="mt-1 break-all text-[13px] text-muted-foreground">
+                      <bdi dir="ltr">/{selected.slug}</bdi> · <span className="tabular-nums">{assignedProducts.length}</span> {t("assigned products")}
                     </p>
                   </div>
                 </div>
@@ -882,7 +887,7 @@ export default function BrandsPage() {
                   <button
                     type="button"
                     onClick={() => requestDelete(selected)}
-                    className="flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-destructive/30 bg-destructive/10 px-3 text-xs font-bold text-destructive transition hover:bg-destructive/15 active:scale-[.98]"
+                    className="sc-catalog-button is-danger"
                   >
                     <Trash2 className="size-3.5" />
                     {t("Delete Brand")}
@@ -891,43 +896,43 @@ export default function BrandsPage() {
               </div>
 
               <div className="mt-5 grid min-w-0 gap-3">
-                <div className="min-w-0 rounded-2xl border border-border bg-muted/30 p-4">
-                  <div className="text-xs font-black uppercase tracking-[.13em] text-muted-foreground">
+                <div className="min-w-0 rounded-lg border border-border bg-muted/30 p-4">
+                  <div className="sc-catalog-field-label">
                     {t("Description")}
                   </div>
-                  <p className="mt-2 break-words text-sm leading-5 text-foreground">
+                  <p className="mt-1 break-words text-[13px] leading-5 text-foreground">
                     {selected.description || t("No description has been added for this brand yet.")}
                   </p>
                   <div className="mt-4 grid grid-cols-2 gap-3">
                     <div>
-                      <div className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
+                      <div className="sc-catalog-field-label">
                         {t("Status")}
                       </div>
-                      <div className="mt-1 text-xs font-bold text-foreground">
+                      <div className="sc-catalog-field-value">
                         {selected.active ? t("Active") : t("Hidden")}
                       </div>
                     </div>
                     <div>
-                      <div className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
+                      <div className="sc-catalog-field-label">
                         {t("Homepage")}
                       </div>
-                      <div className="mt-1 text-xs font-bold text-foreground">
+                      <div className="sc-catalog-field-value">
                         {selected.featured ? t("Featured") : t("Not Featured")}
                       </div>
                     </div>
                     <div>
-                      <div className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
+                      <div className="sc-catalog-field-label">
                         {t("Sort Order")}
                       </div>
-                      <div className="mt-1 text-xs font-bold text-foreground">
+                      <div className="sc-catalog-field-value">
                         {selected.order}
                       </div>
                     </div>
                     <div>
-                      <div className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
+                      <div className="sc-catalog-field-label">
                         {t("Website")}
                       </div>
-                      <div className="mt-1 truncate text-xs font-bold text-foreground">
+                      <div className="sc-catalog-field-value truncate" dir="ltr">
                         {selected.website || "—"}
                       </div>
                     </div>
@@ -958,7 +963,7 @@ export default function BrandsPage() {
               </div>
             </section>
 
-            <nav aria-label={lang === "ar" ? "أدوات العلامة السريعة" : "Brand quick actions"} className="grid grid-cols-2 gap-2 rounded-xl border border-border bg-card p-3 sm:grid-cols-3">
+            <nav aria-label={lang === "ar" ? "أدوات العلامة السريعة" : "Brand quick actions"} className="sc-catalog-quick flex gap-1 overflow-x-auto rounded-xl border border-border bg-card p-1.5">
               {[
                 { label: lang === "ar" ? "تعديل وSEO" : "Edit & SEO", action: () => openEdit(selected) },
                 { label: lang === "ar" ? "ربط المنتجات" : "Assign products", action: () => setAssignmentOpen(true) },
@@ -967,19 +972,20 @@ export default function BrandsPage() {
                 { label: lang === "ar" ? "المجموعات والموردون" : "Collections & suppliers", action: () => { const details = document.getElementById("brand-relationships-details"); if (details instanceof HTMLDetailsElement) details.open = true; document.getElementById("brand-relationships")?.scrollIntoView({ block: "start", behavior: "smooth" }); } },
                 { label: lang === "ar" ? "المعاينة" : "Preview", action: () => document.getElementById("brand-homepage-preview")?.scrollIntoView({ block: "start", behavior: "smooth" }) },
                 { label: lang === "ar" ? "تصدير" : "Export CSV", action: () => downloadBrandsCsv([selected], () => assignedProducts.length) },
-              ].map(({ label, action }) => <button type="button" key={label} onClick={action} className="min-h-11 min-w-0 break-words rounded-lg border border-border px-2 text-sm font-medium text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-primary">{label}</button>)}
+              ].map(({ label, action }) => <button type="button" key={label} onClick={action} className="min-h-10 shrink-0 whitespace-nowrap rounded-lg px-3 text-[13px] font-medium text-muted-foreground transition hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-primary">{label}</button>)}
             </nav>
             <BrandRelationshipPanel key={selected.id} brand={selected} products={assignedProducts} />
             <BrandWorkspaceInsights brand={selected} products={assignedProducts} onEdit={() => openEdit(selected)} onExport={() => downloadBrandsCsv([selected], () => assignedProducts.length)} />
 
             <section
               id="brand-products"
-              className="@container min-w-0 scroll-mt-[6.5rem] rounded-2xl border border-border bg-card shadow-[0_8px_24px_rgba(33,47,82,.04)]"
+              className="sc-catalog-card @container min-w-0 scroll-mt-[6.5rem]"
             >
               <div className="flex flex-col gap-3 border-b border-border p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
                 <div>
-                  <div className="text-[13px] font-black text-foreground">
-                    {t("Products by")} {selected.name}
+                  <div className="sc-catalog-card-title">
+                    {t("Products by")} {selected.name}{" "}
+                    <span className="sc-list-tab-count ms-1 inline-block">{assignedProducts.length}</span>
                   </div>
                   <div className="mt-1 text-xs text-muted-foreground">
                     {t(
@@ -1005,7 +1011,7 @@ export default function BrandsPage() {
                       className="relative grid gap-3 p-4 @min-[720px]:grid-cols-[minmax(0,1.5fr)_minmax(90px,.8fr)_80px_80px_82px_36px] @min-[720px]:items-center @min-[720px]:px-5"
                     >
                       <div className="flex min-w-0 items-center gap-3 pe-12 @min-[720px]:pe-0">
-                        <div className="grid size-14 shrink-0 place-items-center overflow-hidden rounded-2xl bg-muted/50 @min-[720px]:size-11 @min-[720px]:rounded-xl">
+                        <div className="grid size-14 shrink-0 place-items-center overflow-hidden rounded-lg border border-border bg-muted/40 @min-[720px]:size-10">
                           {product.image ? (
                             <img
                               src={product.image}
@@ -1021,7 +1027,7 @@ export default function BrandsPage() {
                           )}
                         </div>
                         <div className="min-w-0 flex-1">
-                          <div className="line-clamp-2 text-[13px] font-black leading-5 text-foreground @min-[720px]:truncate @min-[720px]:text-sm @min-[720px]:leading-normal">
+                          <div className="line-clamp-2 text-[13px] font-semibold leading-5 text-foreground @min-[720px]:truncate @min-[720px]:text-sm @min-[720px]:leading-normal">
                             {product.name}
                           </div>
                           <div className="mt-1 truncate text-xs font-medium text-muted-foreground @min-[720px]:text-xs">
@@ -1030,9 +1036,9 @@ export default function BrandsPage() {
                         </div>
                       </div>
 
-                      <div className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-2xl bg-muted/30 p-3 @min-[720px]:contents">
+                      <div className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-lg bg-muted/30 p-3 @min-[720px]:contents">
                         <div className="min-w-0">
-                          <div className="text-xs font-bold uppercase tracking-wide text-muted-foreground @min-[720px]:hidden">
+                          <div className="sc-catalog-field-label @min-[720px]:hidden">
                             {t("SKU")}
                           </div>
                           <div className="mt-1 truncate font-mono text-xs font-semibold text-foreground @min-[720px]:mt-0 @min-[720px]:text-xs @min-[720px]:font-normal @min-[720px]:text-muted-foreground">
@@ -1041,21 +1047,21 @@ export default function BrandsPage() {
                         </div>
 
                         <div className="min-w-0">
-                          <div className="text-xs font-bold uppercase tracking-wide text-muted-foreground @min-[720px]:hidden">
+                          <div className="sc-catalog-field-label @min-[720px]:hidden">
                             {t("Price")}
                           </div>
-                          <div className="mt-1 text-sm font-black text-foreground @min-[720px]:mt-0 @min-[720px]:text-xs @min-[720px]:font-bold">
+                          <div className="mt-1 text-sm font-semibold text-foreground @min-[720px]:mt-0 @min-[720px]:text-xs @min-[720px]:font-bold">
                             {"$" + product.price.toLocaleString()}
                           </div>
                         </div>
 
                         <div className="min-w-0">
-                          <div className="text-xs font-bold uppercase tracking-wide text-muted-foreground @min-[720px]:hidden">
+                          <div className="sc-catalog-field-label @min-[720px]:hidden">
                             {t("Stock")}
                           </div>
                           <div
                             className={
-                              "mt-1 text-sm font-black @min-[720px]:mt-0 @min-[720px]:text-xs @min-[720px]:font-bold " +
+                              "mt-1 text-sm font-semibold @min-[720px]:mt-0 @min-[720px]:text-xs @min-[720px]:font-bold " +
                               (product.stock < 10 ? "text-rose-600 dark:text-rose-300" : "text-foreground")
                             }
                           >
@@ -1064,7 +1070,7 @@ export default function BrandsPage() {
                         </div>
 
                         <div className="min-w-0">
-                          <div className="text-xs font-bold uppercase tracking-wide text-muted-foreground @min-[720px]:hidden">
+                          <div className="sc-catalog-field-label @min-[720px]:hidden">
                             {t("Status")}
                           </div>
                           <div className="mt-1 @min-[720px]:mt-0">
@@ -1098,11 +1104,11 @@ export default function BrandsPage() {
                             <div
                               role="menu"
                               aria-label={"Actions for " + product.name}
-                              className="fixed inset-x-3 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-[80] max-h-[70dvh] overflow-y-auto rounded-2xl border border-border bg-card p-2 shadow-2xl lg:absolute lg:inset-x-auto lg:bottom-auto lg:end-12 lg:top-1/2 lg:z-50 lg:max-h-none lg:w-44 lg:-translate-y-1/2 lg:overflow-hidden lg:rounded-xl lg:p-1.5 lg:shadow-xl"
+                              className="fixed inset-x-3 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-[80] max-h-[70dvh] overflow-y-auto rounded-2xl border border-border bg-card p-2 shadow-2xl lg:absolute lg:inset-x-auto lg:bottom-auto lg:end-12 lg:top-1/2 lg:z-50 lg:max-h-none lg:w-52 lg:-translate-y-1/2 lg:overflow-hidden lg:rounded-xl lg:p-1.5 lg:shadow-xl"
                             >
                               <div className="px-2.5 pb-2 pt-1 lg:hidden">
                                 <div className="mx-auto mb-3 h-1 w-9 rounded-full bg-muted-foreground/30" />
-                                <div className="truncate text-sm font-black text-foreground">
+                                <div className="truncate text-sm font-semibold text-foreground">
                                   {product.name}
                                 </div>
                                 <div className="mt-0.5 text-xs text-muted-foreground">

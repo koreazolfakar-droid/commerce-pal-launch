@@ -1,3 +1,4 @@
+import "@/dashboard/styles/catalog.css";
 import DashboardLoadError from "@/dashboard/components/DashboardLoadError";
 import { dashboardListHref } from "@/dashboard/lib/listContext";
 import ContentAiAssist from "@/dashboard/components/ai/ContentAiAssist";
@@ -5,7 +6,6 @@ import { useLanguage } from "@/dashboard/i18n";
 import { useDashboardUnsavedChanges } from "@/dashboard/hooks/useDashboardUnsavedChanges";
 import {
   ArrowDown,
-  ArrowLeft,
   ArrowUp,
   Loader2,
   Package,
@@ -254,50 +254,68 @@ export default function CollectionDetailPage({ id }: { id: string }) {
     }
   };
 
+  const tr = (en: string, ar: string) => (lang === "ar" ? ar : en);
+  const productStatus = (status: string) =>
+    t(status ? status.charAt(0).toUpperCase() + status.slice(1).toLowerCase() : "—");
+  const field = (label: string, key: keyof typeof form, options: { dir?: "ltr"; placeholder?: string; hint?: string } = {}) => (
+    <label key={key}>
+      <span className="sc-catalog-label">{t(label)}</span>
+      <input
+        value={form[key] as string}
+        dir={options.dir}
+        placeholder={options.placeholder}
+        onChange={(e) => setForm((current) => ({ ...current, [key]: e.target.value }))}
+        className="sc-catalog-input"
+      />
+      {options.hint ? <span className="sc-catalog-hint block">{options.hint}</span> : null}
+    </label>
+  );
+
   if (loading && (!collection || collection.id !== id))
     return (
-      <div className="grid min-h-[420px] place-items-center">
-        <Loader2 className="size-6 animate-spin text-[#5968ea]" />
+      <div role="status" aria-label={tr("Loading collection", "جارٍ تحميل المجموعة")} className="grid min-h-[420px] place-items-center">
+        <Loader2 className="size-6 animate-spin text-primary" aria-hidden="true" />
       </div>
     );
   if (loadError)
     return (
       <div className="space-y-4">
         <DashboardLoadError message={loadError} busy={loading} onRetry={() => void load()} />
-        <button type="button" onClick={() => navigate(dashboardListHref("/dashboard/collections"))} className="text-sm font-semibold text-indigo-600 hover:underline">
+        <button type="button" onClick={() => navigate(dashboardListHref("/dashboard/collections"))} className="text-sm font-semibold text-primary hover:underline">
           {t("Back to collections")}
         </button>
       </div>
     );
   if (!collection || collection.id !== id)
     return (
-      <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
-        {t("Collection not found.")}
+      <div className="sc-catalog">
+        <div className="sc-catalog-card sc-catalog-empty">
+          <p className="sc-catalog-empty-title">{t("Collection not found.")}</p>
+          <button type="button" onClick={() => navigate(dashboardListHref("/dashboard/collections"))} className="sc-list-text-button">
+            {t("Back to collections")}
+          </button>
+        </div>
       </div>
     );
 
   return (
-    <div>
-      <button
-        onClick={() => navigate(dashboardListHref("/dashboard/collections"))}
-        className="mb-6 flex items-center gap-2 text-[12px] font-semibold text-slate-500 hover:text-[#5968ea]"
-      >
-        <ArrowLeft className="size-4" /> {t("Back to collections")}
-      </button>
-      <div className="mb-7 flex flex-col justify-between gap-4 md:flex-row md:items-end">
-        <div>
-          <div className="mb-2 text-[10px] font-bold uppercase tracking-[.18em] text-[#6a70e7]">
-            {t("Collection /")} {collection.handle}
+    <div className="sc-catalog pb-20">
+      <div className="sc-catalog-detail-head">
+        <div className="min-w-0">
+          <h1 className="sc-catalog-detail-title">{collection.title}</h1>
+          <div className="sc-catalog-detail-meta">
+            <span className={`sc-catalog-status ${collection.isActive ? "is-on" : "is-off"}`}>
+              {collection.isActive ? t("Active") : t("Draft")}
+            </span>
+            {collection.isFeatured ? <span className="sc-catalog-flag">{t("Featured")}</span> : null}
+            <span>
+              <span className="tabular-nums">{collection.products.length}</span> {t("products")}
+            </span>
+            <span aria-hidden="true">·</span>
+            <bdi dir="ltr">/{collection.handle}</bdi>
           </div>
-          <h1 className="text-[30px] font-bold tracking-[-.05em] text-[#14203a]">
-            {collection.title}
-          </h1>
-          <p className="mt-1.5 text-sm text-slate-500">
-            {collection.products.length} {t("products ·")}{" "}
-            {collection.isActive ? t("Active") : t("Draft")}
-          </p>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="sc-catalog-detail-actions">
           <ContentAiAssist
             disabled={busy}
             entity="collection"
@@ -307,79 +325,170 @@ export default function CollectionDetailPage({ id }: { id: string }) {
             onApply={(patch) => setForm((current) => ({ ...current, ...patch }))}
           />
           <button
-            onClick={() =>
-              document
-                .getElementById("add-products")
-                ?.scrollIntoView({ behavior: "smooth", block: "start" })
-            }
-            className="flex h-10 items-center gap-2 rounded-xl bg-[#5968ea] px-4 text-[11px] font-bold text-white"
-          >
-            <Plus className="size-3.5" /> {t("Add products")}
-          </button>
-          <button
+            type="button"
             onClick={() => setDeleteOpen(true)}
             disabled={busy}
-            className="flex h-10 items-center gap-2 rounded-xl border border-rose-200 bg-white px-4 text-[11px] font-bold text-rose-600 disabled:cursor-not-allowed disabled:opacity-40"
+            className="sc-catalog-button is-danger"
           >
-            <Trash2 className="size-3.5" /> {t("Delete")}
+            <Trash2 className="size-3.5" aria-hidden="true" /> {t("Delete")}
           </button>
           <button
+            type="button"
             onClick={() => void saveProfile()}
             disabled={!dirty || !validProfile || busy}
-            className="flex h-10 items-center gap-2 rounded-xl bg-[#5968ea] px-4 text-[11px] font-bold text-white disabled:opacity-40"
+            className="dashboard-button dashboard-button-primary"
           >
             {savingProfile ? (
-              <Loader2 className="size-3.5 animate-spin" />
+              <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
             ) : (
-              <Save className="size-3.5" />
+              <Save className="size-3.5" aria-hidden="true" />
             )}{" "}
             {savingProfile ? t("Saving...") : t("Save")}
           </button>
         </div>
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-[1.1fr_.9fr]">
-        <div className="space-y-4">
-          <div className="rounded-2xl border border-slate-200 bg-white">
-            <div className="border-b border-slate-100 px-5 py-4">
-              <div className="text-[13px] font-bold text-[#14203a]">{t("Collection details")}</div>
+      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(320px,400px)]">
+        <div className="min-w-0 space-y-4">
+          <section className="sc-catalog-card">
+            <div className="sc-catalog-card-head">
+              <h2 className="sc-catalog-card-title">{t("Collection details")}</h2>
             </div>
-            <fieldset disabled={busy} className="grid min-w-0 gap-4 p-5 sm:grid-cols-2">
-              {[
-                ["Title", "title"],
-                ["Handle", "handle"],
-                ["Arabic title", "titleAr"],
-                ["Image URL", "imageUrl"],
-                ["SEO title", "seoTitle"],
-                ["SEO description", "seoDescription"],
-              ].map(([label, key]) => (
-                <label
-                  key={key}
-                  className={key === "imageUrl" || key === "seoDescription" ? "sm:col-span-2" : ""}
-                >
-                  <span className="mb-1.5 block text-[11px] font-bold text-slate-600">
-                    {t(label)}
-                  </span>
-                  <input
-                    value={form[key as keyof typeof form] as string}
-                    onChange={(e) => setForm((current) => ({ ...current, [key]: e.target.value }))}
-                    className="h-10 w-full rounded-xl border border-slate-200 px-3 text-[12px] outline-none focus:border-indigo-400"
-                  />
-                </label>
-              ))}
+            <fieldset disabled={busy} className="grid min-w-0 gap-4 p-4 sm:grid-cols-2">
+              {field("Title", "title")}
+              {field("Arabic title", "titleAr")}
+              <div className="sm:col-span-2">{field("Handle", "handle", { dir: "ltr", placeholder: "summer-offers" })}</div>
               <label className="sm:col-span-2">
-                <span className="mb-1.5 block text-[11px] font-bold text-slate-600">
-                  {t("Description")}
-                </span>
+                <span className="sc-catalog-label">{t("Description")}</span>
                 <textarea
                   value={form.description}
                   onChange={(e) =>
                     setForm((current) => ({ ...current, description: e.target.value }))
                   }
-                  className="min-h-28 w-full rounded-xl border border-slate-200 p-3 text-[12px]"
+                  className="sc-catalog-input is-area min-h-28"
                 />
               </label>
-              <label className="flex items-center gap-2 text-[11px] font-semibold text-slate-600">
+              <div className="sm:col-span-2">{field("Image URL", "imageUrl", { dir: "ltr" })}</div>
+              {!validProfile ? (
+                <p role="status" className="text-[13px] text-amber-700 dark:text-amber-300 sm:col-span-2">
+                  {lang === "ar" ? "أدخل اسماً من حرفين على الأقل ورابطاً مختصراً قبل الحفظ." : "Enter a title with at least two characters and a handle before saving."}
+                </p>
+              ) : null}
+            </fieldset>
+          </section>
+
+          <section className="sc-catalog-card">
+            <div className="sc-catalog-card-head">
+              <div>
+                <h2 className="sc-catalog-card-title">
+                  {t("Products in collection")}{" "}
+                  <span className="sc-list-tab-count ms-1 inline-block">{collection.products.length}</span>
+                </h2>
+                <p className="sc-catalog-card-sub">{t("Order here controls storefront order.")}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  document
+                    .getElementById("add-products")
+                    ?.scrollIntoView({ behavior: "smooth", block: "start" })
+                }
+                className="sc-catalog-button"
+              >
+                <Plus className="size-3.5" aria-hidden="true" /> {t("Add products")}
+              </button>
+            </div>
+            {collection.products.length ? (
+              <ol className="sc-catalog-rows" aria-busy={savingProducts}>
+                {collection.products.map((product, index) => (
+                  <li key={product.id} className="sc-catalog-row">
+                    <span className="flex items-center gap-3">
+                      <span className="w-6 text-end text-xs tabular-nums text-muted-foreground">{index + 1}</span>
+                      <span className="sc-catalog-thumb" aria-hidden="true">
+                        {product.imageUrl ? (
+                          <img src={product.imageUrl} alt="" />
+                        ) : (
+                          <Package className="size-4" />
+                        )}
+                      </span>
+                    </span>
+                    <div className="min-w-0">
+                      <Link
+                        href={`/dashboard/products/${product.id}`}
+                        className="sc-catalog-title block hover:text-primary hover:underline"
+                      >
+                        {product.title}
+                      </Link>
+                      <div className="sc-catalog-meta mt-0.5">
+                        {productStatus(product.status)} {t("· Stock")} <span className="tabular-nums">{product.stockQuantity}</span>
+                      </div>
+                    </div>
+                    <div className="flex gap-1">
+                      <button
+                        type="button"
+                        onClick={() => moveProduct(product.id, -1)}
+                        aria-label={`${t("Move up")}: ${product.title}`}
+                        title={t("Move up")}
+                        disabled={busy || index === 0}
+                        className="sc-catalog-icon-button"
+                      >
+                        <ArrowUp className="size-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => moveProduct(product.id, 1)}
+                        aria-label={`${t("Move down")}: ${product.title}`}
+                        title={t("Move down")}
+                        disabled={busy || index === collection.products.length - 1}
+                        className="sc-catalog-icon-button"
+                      >
+                        <ArrowDown className="size-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => removeProduct(product.id)}
+                        aria-label={`${t("Remove")}: ${product.title}`}
+                        title={t("Remove")}
+                        disabled={busy}
+                        className="sc-catalog-icon-button is-danger"
+                      >
+                        <Trash2 className="size-3.5" />
+                      </button>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            ) : (
+              <div className="sc-catalog-empty">
+                <p className="sc-catalog-empty-title">{t("No products in this collection.")}</p>
+                <p className="sc-catalog-empty-text">
+                  {tr("Pick products from the list to add them. Their order here is the storefront order.", "اختر منتجات من القائمة لإضافتها. ترتيبها هنا هو ترتيبها في المتجر.")}
+                </p>
+              </div>
+            )}
+          </section>
+
+          <section className="sc-catalog-card">
+            <div className="sc-catalog-card-head">
+              <div>
+                <h2 className="sc-catalog-card-title">{tr("Search engine listing", "الظهور في محركات البحث")}</h2>
+                <p className="sc-catalog-card-sub">{tr("How this collection appears in search results.", "كيف تظهر هذه المجموعة في نتائج البحث.")}</p>
+              </div>
+            </div>
+            <fieldset disabled={busy} className="grid min-w-0 gap-4 p-4">
+              {field("SEO title", "seoTitle")}
+              {field("SEO description", "seoDescription")}
+            </fieldset>
+          </section>
+        </div>
+
+        <div className="min-w-0 space-y-4 xl:sticky xl:top-[5.5rem]">
+          <section className="sc-catalog-card">
+            <div className="sc-catalog-card-head">
+              <h2 className="sc-catalog-card-title">{t("Status")}</h2>
+            </div>
+            <fieldset disabled={busy} className="grid gap-1 px-4 py-3">
+              <label className="sc-catalog-check">
                 <input
                   type="checkbox"
                   checked={form.isActive}
@@ -389,7 +498,7 @@ export default function CollectionDetailPage({ id }: { id: string }) {
                 />{" "}
                 {t("Active")}
               </label>
-              <label className="flex items-center gap-2 text-[11px] font-semibold text-slate-600">
+              <label className="sc-catalog-check">
                 <input
                   type="checkbox"
                   checked={form.isFeatured}
@@ -399,187 +508,105 @@ export default function CollectionDetailPage({ id }: { id: string }) {
                 />{" "}
                 {t("Featured")}
               </label>
-              {!validProfile ? (
-                <p role="status" className="text-[11px] text-amber-700 sm:col-span-2">
-                  {lang === "ar" ? "أدخل اسماً من حرفين على الأقل ورابطاً مختصراً قبل الحفظ." : "Enter a title with at least two characters and a handle before saving."}
-                </p>
-              ) : null}
             </fieldset>
-          </div>
+          </section>
 
-          <div className="rounded-2xl border border-slate-200 bg-white">
-            <div className="border-b border-slate-100 px-5 py-4">
-              <div className="text-[13px] font-bold text-[#14203a]">
-                {t("Products in collection")}
-              </div>
-              <div className="mt-0.5 text-[11px] text-slate-400">
-                {t("Order here controls storefront order.")}
-              </div>
-            </div>
-            {collection.products.length ? (
-              <div className="divide-y divide-slate-100">
-                {collection.products.map((product, index) => (
-                  <div
-                    key={product.id}
-                    className="grid grid-cols-[52px_minmax(0,1fr)_auto] items-center gap-3 px-5 py-3"
-                  >
-                    <div className="grid size-12 place-items-center overflow-hidden rounded-xl bg-slate-100">
-                      {product.imageUrl ? (
-                        <img
-                          src={product.imageUrl}
-                          alt=""
-                          className="size-full object-contain p-1"
-                        />
-                      ) : (
-                        <Package className="size-4 text-slate-400" />
-                      )}
-                    </div>
-                    <div className="min-w-0">
-                      <div className="truncate text-[12px] font-bold text-slate-700">
-                        <Link
-                          href={`/dashboard/products/${product.id}`}
-                          className="hover:text-indigo-600 hover:underline"
-                        >
-                          {product.title}
-                        </Link>
-                      </div>
-                      <div className="mt-1 text-[10px] text-slate-400">
-                        {product.status} {t("· Stock")} {product.stockQuantity} · #{index + 1}
-                      </div>
-                    </div>
-                    <div className="flex gap-1">
-                      <button
-                        onClick={() => moveProduct(product.id, -1)}
-                        aria-label={`${t("Move up")}: ${product.title}`}
-                        disabled={busy || index === 0}
-                        className="grid size-8 place-items-center rounded-lg border border-slate-200 text-slate-500 disabled:cursor-not-allowed disabled:opacity-35"
-                      >
-                        <ArrowUp className="size-3.5" />
-                      </button>
-                      <button
-                        onClick={() => moveProduct(product.id, 1)}
-                        aria-label={`${t("Move down")}: ${product.title}`}
-                        disabled={busy || index === collection.products.length - 1}
-                        className="grid size-8 place-items-center rounded-lg border border-slate-200 text-slate-500 disabled:cursor-not-allowed disabled:opacity-35"
-                      >
-                        <ArrowDown className="size-3.5" />
-                      </button>
-                      <button
-                        onClick={() => removeProduct(product.id)}
-                        aria-label={`${t("Remove")}: ${product.title}`}
-                        disabled={busy}
-                        className="grid size-8 place-items-center rounded-lg border border-rose-100 text-rose-500 disabled:cursor-not-allowed disabled:opacity-35"
-                      >
-                        <Trash2 className="size-3.5" />
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <div className="px-5 py-10 text-center text-[11px] text-slate-400">
-                {t("No products in this collection.")}
-              </div>
-            )}
-          </div>
-        </div>
-
-        <div className="space-y-4">
-          <div
+          <section
             id="add-products"
-            className="scroll-mt-24 rounded-2xl border border-slate-200 bg-white"
+            className="sc-catalog-card scroll-mt-24"
           >
-            <div className="border-b border-slate-100 px-5 py-4">
-              <div className="text-[13px] font-bold text-[#14203a]">{t("Add products")}</div>
+            <div className="sc-catalog-card-head">
+              <h2 className="sc-catalog-card-title">{t("Add products")}</h2>
             </div>
-            <div className="p-4">
-              <div className="relative mb-3">
-                <Search className="absolute start-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
+            <div className="p-3">
+              <label className="sc-list-search mb-2 block">
+                <span className="sr-only">{t("Search catalog products")}</span>
+                <Search aria-hidden="true" />
                 <input
+                  type="search"
                   value={productSearch}
                   onChange={(e) => setProductSearch(e.target.value)}
                   aria-label={t("Search catalog products")}
                   placeholder={t("Search catalog products")}
-                  className="h-10 w-full rounded-xl border border-slate-200 ps-9 pe-3 text-[11px]"
+                  className="sc-list-control"
                 />
-              </div>
+              </label>
               {matchingAvailable.length > available.length ? (
-                <p role="status" className="mb-3 text-[11px] text-slate-500">
-                  {available.length} / {matchingAvailable.length} · {lang === "ar" ? "ابحث لتضييق النتائج والعثور على بقية المنتجات." : "Search to narrow the results and find more products."}
+                <p role="status" className="mb-2 text-xs text-muted-foreground">
+                  <span className="tabular-nums">{available.length} / {matchingAvailable.length}</span> · {lang === "ar" ? "ابحث لتضييق النتائج والعثور على بقية المنتجات." : "Search to narrow the results and find more products."}
                 </p>
               ) : null}
-              <div className="max-h-[620px] divide-y divide-slate-100 overflow-y-auto">
+              <ul className="sc-catalog-rows max-h-[560px] overflow-y-auto">
                 {available.map((product) => (
-                  <div key={product.id} className="flex items-center gap-3 py-3">
-                    <div className="grid size-10 place-items-center overflow-hidden rounded-lg bg-slate-100">
+                  <li key={product.id} className="sc-catalog-row !px-1">
+                    <span className="sc-catalog-thumb" aria-hidden="true">
                       {product.imageUrl ? (
-                        <img
-                          src={product.imageUrl}
-                          alt=""
-                          className="size-full object-contain p-1"
-                        />
+                        <img src={product.imageUrl} alt="" />
                       ) : (
-                        <Package className="size-4 text-slate-400" />
+                        <Package className="size-4" />
                       )}
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="truncate text-[11px] font-bold text-slate-700">
-                        <Link
-                          href={`/dashboard/products/${product.id}`}
-                          className="hover:text-indigo-600 hover:underline"
-                        >
-                          {product.title}
-                        </Link>
-                      </div>
-                      <div className="mt-0.5 text-[9px] text-slate-400">
-                        {product.status} · {product.stockQuantity} {t("stock")}
+                    </span>
+                    <div className="min-w-0">
+                      <Link
+                        href={`/dashboard/products/${product.id}`}
+                        className="sc-catalog-title block hover:text-primary hover:underline"
+                      >
+                        {product.title}
+                      </Link>
+                      <div className="sc-catalog-meta mt-0.5">
+                        {productStatus(product.status)} · <span className="tabular-nums">{product.stockQuantity}</span> {t("stock")}
                       </div>
                     </div>
                     <button
+                      type="button"
                       onClick={() => addProduct(product)}
                       aria-label={`${t("Add products")}: ${product.title}`}
+                      title={t("Add products")}
                       disabled={busy}
-                      className="grid size-8 place-items-center rounded-lg bg-indigo-50 text-indigo-600 disabled:opacity-40"
+                      className="sc-catalog-icon-button"
                     >
                       <Plus className="size-4" />
                     </button>
-                  </div>
+                  </li>
                 ))}
-                {!available.length ? (
-                  <div className="py-10 text-center text-[11px] text-slate-400">
-                    {t("No available products match.")}
-                  </div>
-                ) : null}
-              </div>
+              </ul>
+              {!available.length ? (
+                <div className="sc-catalog-empty !py-8">
+                  <p className="sc-catalog-empty-text">{t("No available products match.")}</p>
+                </div>
+              ) : null}
             </div>
-          </div>
+          </section>
 
           {form.imageUrl ? (
-            <div className="rounded-2xl border border-slate-200 bg-white p-5">
-              <div className="mb-3 text-[11px] font-bold text-slate-600">
-                {t("Collection image preview")}
+            <section className="sc-catalog-card">
+              <div className="sc-catalog-card-head">
+                <h2 className="sc-catalog-card-title">{t("Collection image preview")}</h2>
               </div>
-              <div className="grid aspect-[16/9] place-items-center overflow-hidden rounded-xl bg-slate-50">
-                <img
-                  src={form.imageUrl}
-                  alt=""
-                  className="max-h-full max-w-full object-contain"
-                />
+              <div className="p-4">
+                <div className="grid aspect-[16/9] place-items-center overflow-hidden rounded-lg border border-border bg-muted/40">
+                  <img
+                    src={form.imageUrl}
+                    alt=""
+                    className="max-h-full max-w-full object-contain"
+                  />
+                </div>
               </div>
-            </div>
+            </section>
           ) : null}
         </div>
       </div>
 
       {dirty ? (
-        <div className="dashboard-save-bar fixed left-1/2 z-40 flex w-max max-w-[calc(100vw-24px)] -translate-x-1/2 items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-xl">
-          <span className="text-[11px] font-semibold text-slate-600">
+        <div className="dashboard-save-bar sc-catalog-savebar fixed left-1/2 z-40 flex w-max max-w-[calc(100vw-24px)] -translate-x-1/2 items-center gap-3 px-4 py-2.5">
+          <span className="font-medium">
             {t("Unsaved collection changes")}
           </span>
           <button
+            type="button"
             onClick={() => void saveProfile()}
             disabled={!validProfile || busy}
-            className="rounded-lg bg-[#5968ea] px-3 py-1.5 text-[10px] font-bold text-white disabled:opacity-50"
+            className="sc-catalog-button is-primary"
           >
             {savingProfile ? t("Saving...") : t("Save")}
           </button>

@@ -1,3 +1,4 @@
+import "@/dashboard/styles/catalog.css";
 import { filterCollections, moveCollection, slugify, type CollectionFilter } from "@/dashboard/lib/collectionWorkspace";
 import DashboardLoadError from "@/dashboard/components/DashboardLoadError";
 import { useDashboardFormGuard } from "@/dashboard/hooks/useDashboardFormGuard";
@@ -5,12 +6,13 @@ import { useDashboardModal } from "@/dashboard/hooks/useDashboardModal";
 import { useDashboardQueryState } from "@/dashboard/hooks/useDashboardQueryState";
 import ContentAiAssist from "@/dashboard/components/ai/ContentAiAssist";
 import { PageHeader } from "@/dashboard/components/layout/PageTitle";
+import ListStatusTabs from "@/dashboard/components/layout/ListStatusTabs";
 import { useLanguage } from "@/dashboard/i18n";
 import {
   ArrowDown,
   ArrowUp,
   FolderPlus,
-  Loader2,
+  Layers3,
   Pencil,
   Plus,
   RefreshCw,
@@ -165,8 +167,18 @@ export default function CollectionsPage() {
     }
   };
 
+  const tr = (en: string, ar: string) => (lang === "ar" ? ar : en);
+  const counts = loading && !collections.length
+    ? null
+    : {
+        all: collections.length,
+        active: collections.filter((item) => item.isActive).length,
+        draft: collections.filter((item) => !item.isActive).length,
+        featured: collections.filter((item) => item.isFeatured).length,
+      };
+
   return (
-    <div>
+    <div className="sc-list-page sc-catalog">
       {loadError && (
         <DashboardLoadError message={loadError} busy={loading} onRetry={() => void load()} />
       )}
@@ -191,175 +203,221 @@ export default function CollectionsPage() {
         </button>
       </PageHeader>
 
-      <div className="dashboard-summary-grid mb-4 grid gap-4 sm:grid-cols-4">
-        {[
-          ["Total", collections.length],
-          ["Active", collections.filter((item) => item.isActive).length],
-          ["Draft", collections.filter((item) => !item.isActive).length],
-          ["Featured", collections.filter((item) => item.isFeatured).length],
-        ].map(([label, value]) => (
-          <div key={label} className="rounded-2xl border border-slate-200 bg-white p-5">
-            <div className="text-[11px] text-slate-400">{t(String(label))}</div>
-            <div className="mt-2 text-2xl font-bold text-[#14203a]">{value}</div>
-          </div>
-        ))}
-      </div>
-
-      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
-        <div className="flex flex-col gap-3 border-b border-slate-100 p-4 sm:flex-row">
-          <div className="relative flex-1">
-            <Search className="absolute start-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
+      <div className="sc-list-panel">
+        <ListStatusTabs<CollectionFilter>
+          label={tr("Collection status", "حالة المجموعات")}
+          value={filter}
+          onChange={setFilter}
+          tabs={[
+            { value: "all", label: t("All collections"), count: counts?.all ?? null },
+            { value: "active", label: t("Active"), count: counts?.active ?? null },
+            { value: "draft", label: t("Draft"), count: counts?.draft ?? null },
+            { value: "featured", label: t("Featured"), count: counts?.featured ?? null },
+          ]}
+        />
+        <div className="sc-list-toolbar">
+          <label className="sc-list-search">
+            <span className="sr-only">{t("Search collections")}</span>
+            <Search aria-hidden="true" />
             <input
+              type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               aria-label={t("Search collections")}
               placeholder={t("Search collections")}
-              className="h-10 w-full rounded-xl border border-slate-200 ps-9 pe-3 text-[11px] outline-none focus:border-indigo-400"
+              className="sc-list-control"
             />
-          </div>
-          <select
-            value={filter}
-            aria-label={t("All collections")}
-            onChange={(e) => setFilter(e.target.value as typeof filter)}
-            className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-[11px] font-semibold text-slate-600"
-          >
-            <option value="all">{t("All collections")}</option>
-            <option value="active">{t("Active")}</option>
-            <option value="draft">{t("Draft")}</option>
-            <option value="featured">{t("Featured")}</option>
-          </select>
+          </label>
         </div>
 
         {hasFilters ? (
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-3 text-[11px] text-slate-500" role="status">
-            <span>{visible.length} / {collections.length} · {lang === "ar" ? "امسح الفلاتر لتغيير ترتيب المجموعات." : "Clear filters to change collection order."}</span>
-            <button type="button" onClick={() => { setSearch(""); setFilter("all"); }} className="font-semibold text-indigo-600 hover:underline">
+          <div className="sc-list-statusbar" role="status">
+            <span>
+              <span className="tabular-nums">{tr(`${visible.length} of ${collections.length} shown`, `${visible.length} من ${collections.length} ظاهرة`)}</span>
+              {" · "}
+              {lang === "ar" ? "امسح الفلاتر لتغيير ترتيب المجموعات." : "Clear filters to change collection order."}
+            </span>
+            <button type="button" onClick={() => { setSearch(""); setFilter("all"); }} className="sc-list-text-button">
               {lang === "ar" ? "مسح الفلاتر" : "Clear filters"}
             </button>
           </div>
         ) : null}
 
-        {loading ? (
-          <div className="grid min-h-[300px] place-items-center">
-            <Loader2 className="size-6 animate-spin text-[#5968ea]" />
-          </div>
-        ) : visible.length ? (
-          <div className="divide-y divide-slate-100">
-            {visible.map((item, index) => (
-              <div
-                key={item.id}
-                className="grid gap-4 px-5 py-4 lg:grid-cols-[64px_minmax(0,1fr)_120px_60px_auto] lg:items-center"
-              >
-                <div className="grid size-14 place-items-center overflow-hidden rounded-xl bg-slate-100">
-                  {item.imageUrl ? (
-                    <img src={item.imageUrl} alt="" className="size-full object-contain p-1" />
-                  ) : (
-                    <FolderPlus className="size-5 text-slate-400" />
-                  )}
-                </div>
-                <button
-                  onClick={() => navigate(`/dashboard/collections/${item.id}`)}
-                  className="min-w-0 text-start"
-                >
-                  <div className="truncate text-[13px] font-bold text-slate-700">{item.title}</div>
-                  <div className="mt-1 break-all text-[10px] text-slate-400">
-                    /{item.handle} · {item.productCount} {t("products")}
-                  </div>
-                </button>
-                <div>
-                  <span
-                    className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${item.isActive ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-500"}`}
-                  >
-                    {item.isActive ? t("Active") : t("Draft")}
-                  </span>
-                  {item.isFeatured ? (
-                    <span className="ms-1 rounded-full bg-violet-50 px-2.5 py-1 text-[10px] font-bold text-violet-700">
-                      {t("Featured")}
-                    </span>
-                  ) : null}
-                </div>
-                <div className="text-[11px] text-slate-500">
-                  {t("Order")} {item.sortOrder + 1}
-                </div>
-                <div className="flex flex-wrap justify-end gap-1">
-                  <button
-                    onClick={() => navigate(`/dashboard/collections/${item.id}#add-products`)}
-                    title={t("Add products to this collection")}
-                    className="flex h-8 items-center gap-1.5 rounded-lg bg-[#5968ea] px-2.5 text-[10px] font-bold text-white"
-                  >
-                    <Plus className="size-3.5" />
-                    {t("Add products")}
-                  </button>
-                  <button
-                    onClick={() => void move(item.id, -1)}
-                    aria-label={`${t("Move up")}: ${item.title}`}
-                    disabled={busy || hasFilters || index === 0}
-                    className="grid size-8 place-items-center rounded-lg border border-slate-200 text-slate-500 disabled:cursor-not-allowed disabled:opacity-35"
-                  >
-                    <ArrowUp className="size-3.5" />
-                  </button>
-                  <button
-                    onClick={() => void move(item.id, 1)}
-                    aria-label={`${t("Move down")}: ${item.title}`}
-                    disabled={busy || hasFilters || index === collections.length - 1}
-                    className="grid size-8 place-items-center rounded-lg border border-slate-200 text-slate-500 disabled:cursor-not-allowed disabled:opacity-35"
-                  >
-                    <ArrowDown className="size-3.5" />
-                  </button>
-                  <button
-                    onClick={() => navigate(`/dashboard/collections/${item.id}`)}
-                    className="grid size-8 place-items-center rounded-lg border border-slate-200 text-slate-500 disabled:cursor-not-allowed disabled:opacity-35"
-                  >
-                    <Pencil aria-label={t("Edit collection")} className="size-3.5" />
-                  </button>
-                  <button
-                    onClick={() => setDeleteTarget(item)}
-                    aria-label={`${t("Delete")}: ${item.title}`}
-                    disabled={busy}
-                    className="grid size-8 place-items-center rounded-lg border border-rose-100 text-rose-500 disabled:cursor-not-allowed disabled:opacity-40"
-                  >
-                    <Trash2 className="size-3.5" />
-                  </button>
-                </div>
+        {loading && !collections.length ? (
+          <div role="status" aria-label={tr("Loading collections", "جارٍ تحميل المجموعات")} className="sc-catalog-skeleton">
+            {[0, 1, 2, 3].map((row) => (
+              <div key={row} className="sc-catalog-skeleton-row">
+                <span className="sc-catalog-skeleton-thumb" />
+                <span className="sc-catalog-skeleton-line" />
               </div>
             ))}
           </div>
+        ) : visible.length ? (
+          <table className="sc-catalog-table" aria-busy={loading || busy}>
+            <thead>
+              <tr className="sc-list-thead-row">
+                <th scope="col">{t("Collection")}</th>
+                <th scope="col" className="is-num sc-catalog-w-products">{tr("Products", "المنتجات")}</th>
+                <th scope="col" className="sc-catalog-w-status">{t("Status")}</th>
+                <th scope="col" className="sc-catalog-w-position">{t("Position")}</th>
+                <th scope="col"><span className="sr-only">{t("Actions")}</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              {visible.map((item, index) => (
+                <tr key={item.id}>
+                  <td className="sc-catalog-col-main">
+                    <div className="sc-catalog-cell-main">
+                    <span className="sc-catalog-thumb" aria-hidden="true">
+                      {item.imageUrl ? (
+                        <img src={item.imageUrl} alt="" />
+                      ) : (
+                        <Layers3 className="size-4" />
+                      )}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => navigate(`/dashboard/collections/${item.id}`)}
+                      className="sc-catalog-name"
+                    >
+                      <span className="sc-catalog-title">{item.title}</span>
+                      <span className="sc-catalog-meta" dir="ltr">/{item.handle}</span>
+                    </button>
+                    </div>
+                  </td>
+                  <td className="is-num" data-label={tr("Products", "المنتجات")}>
+                    <span className="tabular-nums">{item.productCount}</span>
+                    <span className="sc-catalog-unit"> {t("products")}</span>
+                  </td>
+                  <td data-label={t("Status")} className="sc-catalog-col-status">
+                    <span className="sc-catalog-badges">
+                      <span className={`sc-catalog-status ${item.isActive ? "is-on" : "is-off"}`}>
+                        {item.isActive ? t("Active") : t("Draft")}
+                      </span>
+                      {item.isFeatured ? (
+                        <span className="sc-catalog-flag">{t("Featured")}</span>
+                      ) : null}
+                    </span>
+                  </td>
+                  <td data-label={t("Position")} className="sc-catalog-col-position">
+                    <span className="sc-catalog-position">
+                      <span className="tabular-nums" aria-label={`${t("Order")} ${item.sortOrder + 1}`}>
+                        {item.sortOrder + 1}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => void move(item.id, -1)}
+                        aria-label={`${t("Move up")}: ${item.title}`}
+                        title={hasFilters ? tr("Clear filters to reorder", "امسح الفلاتر لإعادة الترتيب") : t("Move up")}
+                        disabled={busy || hasFilters || index === 0}
+                        className="sc-catalog-icon-button"
+                      >
+                        <ArrowUp className="size-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void move(item.id, 1)}
+                        aria-label={`${t("Move down")}: ${item.title}`}
+                        title={hasFilters ? tr("Clear filters to reorder", "امسح الفلاتر لإعادة الترتيب") : t("Move down")}
+                        disabled={busy || hasFilters || index === collections.length - 1}
+                        className="sc-catalog-icon-button"
+                      >
+                        <ArrowDown className="size-3.5" />
+                      </button>
+                    </span>
+                  </td>
+                  <td className="sc-catalog-cell-actions">
+                    <span className="sc-catalog-actions">
+                      <button
+                        type="button"
+                        onClick={() => navigate(`/dashboard/collections/${item.id}#add-products`)}
+                        title={t("Add products to this collection")}
+                        className="sc-catalog-button"
+                      >
+                        <Plus className="size-3.5" aria-hidden="true" />
+                        {t("Add products")}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => navigate(`/dashboard/collections/${item.id}`)}
+                        title={t("Edit collection")}
+                        className="sc-catalog-icon-button"
+                      >
+                        <Pencil aria-label={t("Edit collection")} className="size-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDeleteTarget(item)}
+                        aria-label={`${t("Delete")}: ${item.title}`}
+                        title={t("Delete")}
+                        disabled={busy}
+                        className="sc-catalog-icon-button is-danger"
+                      >
+                        <Trash2 className="size-3.5" />
+                      </button>
+                    </span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ) : !collections.length && !hasFilters && !loadError ? (
+          <div className="sc-catalog-empty">
+            <p className="sc-catalog-empty-title">{tr("No collections yet", "لا توجد مجموعات بعد")}</p>
+            <p className="sc-catalog-empty-text">
+              {tr(
+                "Group products for the storefront, such as new arrivals or seasonal offers.",
+                "اجمع المنتجات لواجهة المتجر، مثل الوصول الجديد أو عروض الموسم.",
+              )}
+            </p>
+            <button
+              type="button"
+              onClick={() => setShowCreate(true)}
+              disabled={busy || loading}
+              className="dashboard-button"
+            >
+              <FolderPlus className="size-4" aria-hidden="true" /> {tr("Create your first collection", "أنشئ أول مجموعة")}
+            </button>
+          </div>
         ) : (
-          <div className="px-6 py-14 text-center text-sm text-slate-400">
-            {t("No collections match this view.")}
+          <div className="sc-catalog-empty">
+            <p className="sc-catalog-empty-title">{t("No collections match this view.")}</p>
+            {hasFilters ? (
+              <button type="button" onClick={() => { setSearch(""); setFilter("all"); }} className="sc-list-text-button">
+                {lang === "ar" ? "مسح الفلاتر" : "Clear filters"}
+              </button>
+            ) : null}
           </div>
         )}
       </div>
 
       {showCreate ? (
-        <div className="fixed inset-0 z-[80] grid place-items-center bg-slate-950/40 p-4 backdrop-blur-sm">
+        <div className="sc-catalog-overlay fixed inset-0 z-[80] grid place-items-center p-4">
           <div
             ref={modalRef}
             role="dialog"
             aria-modal="true"
             aria-label={t("Create collection")}
             tabIndex={-1}
-            className="max-h-[90dvh] w-full max-w-2xl overflow-y-auto rounded-3xl bg-white shadow-2xl"
+            className="sc-catalog-dialog max-h-[90dvh] w-full max-w-2xl overflow-y-auto"
           >
-            <div className="flex items-center justify-between border-b border-slate-100 px-6 py-5">
+            <div className="sc-catalog-dialog-head">
               <div>
-                <div className="text-[10px] font-bold uppercase tracking-[.16em] text-indigo-500">
-                  {t("Collections")}
-                </div>
-                <div className="mt-1 text-xl font-bold text-[#14203a]">
-                  {t("Create collection")}
-                </div>
+                <h2 className="sc-catalog-dialog-title">{t("Create collection")}</h2>
+                <p className="sc-catalog-dialog-sub">
+                  {lang === "ar" ? "ستفتح صفحة المجموعة بعد الإنشاء لإضافة المنتجات." : "The collection opens after it's created, so you can add products."}
+                </p>
               </div>
               <button
                 onClick={formGuard.close}
                 disabled={saving}
                 aria-label={t("Close")}
-                className="grid size-9 place-items-center rounded-xl bg-slate-100 text-slate-500"
+                className="sc-catalog-icon-button"
               >
                 <X className="size-4" />
               </button>
             </div>
-            <div className="border-b border-slate-100 px-6 py-3">
+            <div className="sc-catalog-dialog-assist">
               <ContentAiAssist
                 disabled={saving}
                 entity="collection"
@@ -368,9 +426,9 @@ export default function CollectionsPage() {
                 onApply={(patch) => setDraft((current) => ({ ...current, ...patch }))}
               />
             </div>
-            <fieldset disabled={saving} className="min-w-0 grid gap-4 p-6 sm:grid-cols-2">
+            <fieldset disabled={saving} className="sc-catalog-form min-w-0 grid gap-4 p-5 sm:grid-cols-2">
               <label>
-                <span className="mb-1.5 block text-[11px] font-bold text-slate-600">
+                <span className="sc-catalog-label">
                   {t("Title")}
                 </span>
                 <input
@@ -382,11 +440,11 @@ export default function CollectionsPage() {
                       handle: !d.handle || d.handle === slugify(d.title) ? slugify(e.target.value) : d.handle,
                     }))
                   }
-                  className="h-10 w-full rounded-xl border border-slate-200 px-3 text-[12px]"
+                  className="sc-catalog-input"
                 />
               </label>
               <label>
-                <span className="mb-1.5 block text-[11px] font-bold text-slate-600">
+                <span className="sc-catalog-label">
                   {t("Handle")}
                 </span>
                 <input
@@ -394,50 +452,50 @@ export default function CollectionsPage() {
                   placeholder="summer-offers"
                   dir="ltr"
                   onChange={(e) => setDraft((d) => ({ ...d, handle: slugify(e.target.value) }))}
-                  className="h-10 w-full rounded-xl border border-slate-200 px-3 text-[12px]"
+                  className="sc-catalog-input"
                 />
               </label>
               <label className="sm:col-span-2">
-                <span className="mb-1.5 block text-[11px] font-bold text-slate-600">
+                <span className="sc-catalog-label">
                   {t("Image URL")}
                 </span>
                 <input
                   value={draft.imageUrl}
                   onChange={(e) => setDraft((d) => ({ ...d, imageUrl: e.target.value }))}
-                  className="h-10 w-full rounded-xl border border-slate-200 px-3 text-[12px]"
+                  className="sc-catalog-input"
                 />
               </label>
               <label className="sm:col-span-2">
-                <span className="mb-1.5 block text-[11px] font-bold text-slate-600">
+                <span className="sc-catalog-label">
                   {t("Description")}
                 </span>
                 <textarea
                   value={draft.description}
                   onChange={(e) => setDraft((d) => ({ ...d, description: e.target.value }))}
-                  className="min-h-24 w-full rounded-xl border border-slate-200 p-3 text-[12px]"
+                  className="sc-catalog-input is-area"
                 />
               </label>
               <label>
-                <span className="mb-1.5 block text-[11px] font-bold text-slate-600">
+                <span className="sc-catalog-label">
                   {t("SEO title")}
                 </span>
                 <input
                   value={draft.seoTitle}
                   onChange={(e) => setDraft((d) => ({ ...d, seoTitle: e.target.value }))}
-                  className="h-10 w-full rounded-xl border border-slate-200 px-3 text-[12px]"
+                  className="sc-catalog-input"
                 />
               </label>
               <label>
-                <span className="mb-1.5 block text-[11px] font-bold text-slate-600">
+                <span className="sc-catalog-label">
                   {t("SEO description")}
                 </span>
                 <input
                   value={draft.seoDescription}
                   onChange={(e) => setDraft((d) => ({ ...d, seoDescription: e.target.value }))}
-                  className="h-10 w-full rounded-xl border border-slate-200 px-3 text-[12px]"
+                  className="sc-catalog-input"
                 />
               </label>
-              <label className="flex items-center gap-2 text-[11px] font-semibold text-slate-600">
+              <label className="sc-catalog-check">
                 <input
                   type="checkbox"
                   checked={draft.isActive}
@@ -445,7 +503,7 @@ export default function CollectionsPage() {
                 />{" "}
                 {t("Active")}
               </label>
-              <label className="flex items-center gap-2 text-[11px] font-semibold text-slate-600">
+              <label className="sc-catalog-check">
                 <input
                   type="checkbox"
                   checked={draft.isFeatured}
@@ -454,18 +512,18 @@ export default function CollectionsPage() {
                 {t("Featured")}
               </label>
             </fieldset>
-            <div className="flex justify-end gap-2 border-t border-slate-100 px-6 py-4">
+            <div className="sc-catalog-dialog-foot">
               <button
                 onClick={formGuard.close}
                 disabled={saving}
-                className="h-10 rounded-xl border border-slate-200 px-4 text-[11px] font-bold text-slate-600"
+                className="dashboard-button"
               >
                 {t("Cancel")}
               </button>
               <button
                 onClick={() => void create()}
                 disabled={saving}
-                className="h-10 rounded-xl bg-[#5968ea] px-4 text-[11px] font-bold text-white disabled:opacity-50"
+                className="dashboard-button dashboard-button-primary"
               >
                 {saving ? t("Creating…") : t("Create collection")}
               </button>
