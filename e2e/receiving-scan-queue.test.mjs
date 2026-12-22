@@ -5,7 +5,7 @@ import ts from "typescript";
 
 const source = await readFile(new URL("../src/dashboard/lib/receivingScan.ts", import.meta.url), "utf8");
 const js = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText;
-const { createScanQueue, isRetryableScanError, lineAmount, normalizeScanCode, scanErrorMessage } =
+const { createScanQueue, isRetryableScanError, knownScanError, lineAmount, normalizeScanCode, scanErrorMessage } =
   await import(`data:text/javascript;base64,${Buffer.from(js).toString("base64")}`);
 
 const request = (requestId) => ({ requestId, code: requestId, poItemId: null, quantity: 1, condition: "usable" });
@@ -94,4 +94,15 @@ test("database error names never reach the user", () => {
   assert.match(scanErrorMessage(new Error("scan_locked"), false), /already part of a receipt/);
   assert.match(scanErrorMessage(new Error("scan_locked"), true), /إيصال/);
   assert.doesNotMatch(scanErrorMessage(new Error('relation "x" violates'), false), /relation/);
+});
+
+test("every refusal of the gift, rejection, approval and stock-level rules is explained", async () => {
+  const sql = (await Promise.all(["20261223100000_receiving_terms", "20261223100100_stock_levels"].map((name) =>
+    readFile(new URL(`../supabase/migrations/${name}.sql`, import.meta.url), "utf8")))).join("\n");
+  const raised = [...sql.matchAll(/raise exception '((?:gift_|stock_level|variant_not_found|admin approval|rejected units|rejection reason|free units)[^']*)'/g)]
+    .map((match) => match[1].replace("%%", "%"));
+  assert.ok(raised.length >= 18, String(raised.length));
+  for (const code of raised) for (const arabic of [false, true])
+    assert.ok(knownScanError(new Error(code), arabic), `${code} (${arabic ? "ar" : "en"})`);
+  assert.equal(knownScanError(new Error("something else"), false), null);
 });

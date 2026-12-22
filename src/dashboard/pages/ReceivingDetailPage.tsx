@@ -1,4 +1,17 @@
+import { BillingPrintRoot } from "@/dashboard/components/billing/InvoiceDocument";
+import { printBillingDocument } from "@/dashboard/components/billing/billingPrint";
+import { ReceivingGifts } from "@/dashboard/components/receiving/ReceivingGifts";
+import { ReceivingNote } from "@/dashboard/components/receiving/ReceivingNote";
+import { loadReceivingGifts, type ReceivingGift } from "@/dashboard/data/receivingTerms";
 import { dashboardListHref } from "@/dashboard/lib/listContext";
+import { knownScanError } from "@/dashboard/lib/receivingScan";
+import {
+  adminReasons,
+  effectiveUnitCost,
+  expectedFree,
+  paidAmount,
+  type AdminReason,
+} from "@/dashboard/lib/receivingTerms";
 import { useLanguage } from "@/dashboard/i18n";
 import {
   ArrowLeft,
@@ -7,6 +20,7 @@ import {
   Loader2,
   PackageCheck,
   Plus,
+  Printer,
   Save,
   Trash2,
   XCircle,
@@ -34,6 +48,11 @@ type SerialDraftRow = ReceivingSerialDraft & { key: string };
 type ReceivingLineDraft = {
   received: string;
   damaged: string;
+  /** Follows the order until someone types it. */
+  free: string;
+  freeTyped: boolean;
+  rejected: string;
+  rejectionReason: string;
   unitCost: string;
   overageConfirmed: boolean;
   overageReason: string;
@@ -56,6 +75,7 @@ export default function ReceivingDetailPage({ id }: { id: string }) {
   const [po, setPo] = useState<ReceivingPurchaseOrderBaseline | null>(null);
   const [events, setEvents] = useState<ProcurementEventSummary[]>([]);
   const [attachments, setAttachments] = useState<ProcurementAttachment[]>([]);
+  const [gifts, setGifts] = useState<ReceivingGift[]>([]);
   const [isAdmin, setIsAdmin] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -80,7 +100,7 @@ export default function ReceivingDetailPage({ id }: { id: string }) {
     setError("");
     setReceipt((current) => current?.id === id ? current : null);
     try {
-      const detail = await loadReceivingDetail(id);
+      const [detail, nextGifts] = await Promise.all([loadReceivingDetail(id), loadReceivingGifts(id)]);
       if (request !== requestVersion.current || !mounted.current || activeId.current !== id) return;
       const found = detail.receipt;
       if (!found) throw new Error("Receiving record was not found.");
@@ -88,6 +108,7 @@ export default function ReceivingDetailPage({ id }: { id: string }) {
       setPo(detail.purchaseOrder);
       setEvents(detail.events);
       setAttachments(detail.attachments);
+      setGifts(nextGifts);
       setIsAdmin(detail.role === "admin");
       // Document and serial operations must not discard other unsaved invoice/line edits.
       if (!preserveDrafts) {
@@ -101,6 +122,10 @@ export default function ReceivingDetailPage({ id }: { id: string }) {
             {
               received: String(line.receivedQuantity),
               damaged: String(line.damagedQuantity),
+              free: String(line.freeQuantity),
+              freeTyped: false,
+              rejected: String(line.rejectedQuantity),
+              rejectionReason: line.rejectionReason ?? "",
               unitCost: String(line.unitCost),
               overageConfirmed: line.overageQuantity > 0,
               overageReason: line.overageReason ?? "",
@@ -122,6 +147,18 @@ export default function ReceivingDetailPage({ id }: { id: string }) {
           ]),
         ),
       );
+      } else {
+        // Free units that follow the order take the number the database settled on.
+        setLineDrafts((current) =>
+          Object.fromEntries(
+            Object.entries(current).map(([lineId, draft]) => {
+              const line = found.items.find((item) => item.id === lineId);
+              return line && !draft.freeTyped && Number(draft.received) === line.receivedQuantity
+                ? [lineId, { ...draft, free: String(line.freeQuantity) }]
+                : [lineId, draft];
+            }),
+          ),
+        );
       }
       setError("");
     } catch (cause) {
@@ -143,19 +180,60 @@ export default function ReceivingDetailPage({ id }: { id: string }) {
     };
   }, [id, load]);
 
-  const invoiceTotal = useMemo(
-    () =>
-      receipt?.items.reduce((sum, line) => sum + line.deliveredQuantity * line.unitCost, 0) ?? 0,
-    [receipt],
-  );
+  // A draft shows the numbers being typed, so the total can be checked against the paper invoice.
+  const [invoiceTotal, poBaselineTotal] = useMemo(() => {
+    if (!receipt) return [0, 0];
+    const amount = (value: string, saved: number) => {
+      const typed = Number(value);
+      return value.trim() && Number.isFinite(typed) && typed >= 0 ? typed : saved;
+    };
+    return receipt.items.reduce(
+      ([invoice, baseline], line) => {
+        const draft = receipt.status === "draft" ? lineDrafts[line.id] : undefined;
+        const units = draft
+          ? amount(draft.received, line.receivedQuantity) +
+            amount(draft.damaged, line.damagedQuantity)
+          : line.deliveredQuantity;
+        const free = draft ? amount(draft.free, line.freeQuantity) : line.freeQuantity;
+        const cost = draft ? amount(draft.unitCost, line.unitCost) : line.unitCost;
+        const orderCost =
+          po?.items.find((item) => item.id === line.purchaseOrderItemId)?.unitCost ?? cost;
+        return [
+          invoice + paidAmount(units, free, cost),
+          baseline + paidAmount(units, free, orderCost),
+        ];
+      },
+      [0, 0],
+    );
+  }, [lineDrafts, po, receipt]);
 
-  const poBaselineTotal = useMemo(() => {
-    if (!receipt || !po) return 0;
-    return receipt.items.reduce((sum, line) => {
-      const poLine = po.items.find((item) => item.id === line.purchaseOrderItemId);
-      return sum + line.deliveredQuantity * (poLine?.unitCost ?? line.unitCost);
-    }, 0);
-  }, [po, receipt]);
+  const reasonText: Record<AdminReason, string> =
+    lang === "ar"
+      ? { price: "فرق السعر أكثر من 2%", excess: "كمية أكثر من المطلوب", free: "المجاني مختلف عن الطلب" }
+      : { price: "price differs by more than 2%", excess: "more units than ordered", free: "free units differ from the order" };
+  // Preview only: the database checks the same limits when the receipt is approved.
+  const adminLimits =
+    receipt?.status !== "draft" || isAdmin
+      ? []
+      : receipt.items.flatMap((line) => {
+          const draft = lineDrafts[line.id];
+          const poLine = po?.items.find((item) => item.id === line.purchaseOrderItemId);
+          if (!draft || !poLine) return [];
+          const received = Number(draft.received);
+          const reasons = adminReasons({
+            orderCost: poLine.unitCost,
+            unitCost: Number(draft.unitCost),
+            received,
+            damaged: Number(draft.damaged),
+            remainingBefore: line.remainingQuantityBefore,
+            free: Number(draft.free),
+            expectedFree: expectedFree(poLine, line.remainingQuantityBefore, received),
+          });
+          return reasons.length ? [{ id: line.id, title: line.title, reasons }] : [];
+        });
+
+  const failureMessage = (cause: unknown, fallback: string) =>
+    knownScanError(cause, lang === "ar") ?? (cause instanceof Error ? cause.message : fallback);
 
   const buildReceivingDraftLines = () => {
     if (!receipt) throw new Error("Receiving record is not loaded.");
@@ -167,6 +245,8 @@ export default function ReceivingDetailPage({ id }: { id: string }) {
       const receivedQuantity = Number(draft.received);
       const damagedQuantity = Number(draft.damaged);
       const unitCost = Number(draft.unitCost);
+      const rejectedQuantity = Number(draft.rejected);
+      const freeQuantity = Number(draft.free);
 
       if (!draft.received.trim() || !Number.isSafeInteger(receivedQuantity) || receivedQuantity < 0) {
         throw new Error(`${line.title}: received quantity must be a non-negative whole number.`);
@@ -174,8 +254,33 @@ export default function ReceivingDetailPage({ id }: { id: string }) {
       if (!draft.damaged.trim() || !Number.isSafeInteger(damagedQuantity) || damagedQuantity < 0) {
         throw new Error(`${line.title}: damaged quantity must be a non-negative whole number.`);
       }
-      if (receivedQuantity + damagedQuantity <= 0) {
-        throw new Error(`${line.title}: enter at least one received or damaged unit.`);
+      if (!Number.isSafeInteger(rejectedQuantity) || rejectedQuantity < 0) {
+        throw new Error(
+          lang === "ar"
+            ? `${line.title}: الكمية المرفوضة يجب أن تكون عدداً صحيحاً.`
+            : `${line.title}: rejected quantity must be a non-negative whole number.`,
+        );
+      }
+      if (rejectedQuantity > 0 && !draft.rejectionReason.trim()) {
+        throw new Error(
+          lang === "ar"
+            ? `${line.title}: اكتب سبب الرفض.`
+            : `${line.title}: write why the units were rejected.`,
+        );
+      }
+      if (!Number.isSafeInteger(freeQuantity) || freeQuantity < 0 || freeQuantity > receivedQuantity) {
+        throw new Error(
+          lang === "ar"
+            ? `${line.title}: القطع المجانية يجب ألا تتجاوز المستلمة.`
+            : `${line.title}: free units cannot be more than the received units.`,
+        );
+      }
+      if (receivedQuantity + damagedQuantity + rejectedQuantity <= 0) {
+        throw new Error(
+          lang === "ar"
+            ? `${line.title}: اكتب كمية مستلمة أو تالفة أو مرفوضة.`
+            : `${line.title}: enter at least one received, damaged or rejected unit.`,
+        );
       }
       if (!draft.unitCost.trim() || !Number.isFinite(unitCost) || unitCost < 0) {
         throw new Error(`${line.title}: unit cost must be zero or greater.`);
@@ -193,6 +298,11 @@ export default function ReceivingDetailPage({ id }: { id: string }) {
         receivingItemId: line.id,
         receivedQuantity,
         damagedQuantity,
+        // An untouched line keeps its saved free units; a changed one follows the order.
+        freeQuantity:
+          draft.freeTyped || receivedQuantity === line.receivedQuantity ? freeQuantity : undefined,
+        rejectedQuantity,
+        rejectionReason: draft.rejectionReason,
         unitCost,
         overageConfirmed: delivered > line.remainingQuantityBefore ? draft.overageConfirmed : false,
         overageReason: delivered > line.remainingQuantityBefore ? draft.overageReason : undefined,
@@ -235,7 +345,7 @@ export default function ReceivingDetailPage({ id }: { id: string }) {
       toast.success("Receiving draft updated.");
     } catch (cause) {
       if (!mounted.current || activeId.current !== id) return;
-      toast.error(cause instanceof Error ? cause.message : "Updating receiving draft failed.");
+      toast.error(failureMessage(cause, "Updating receiving draft failed."));
     } finally {
       mutationLock.current = false;
       if (mounted.current) setSaving(false);
@@ -288,7 +398,7 @@ export default function ReceivingDetailPage({ id }: { id: string }) {
       await load();
     } catch (cause) {
       if (!mounted.current || activeId.current !== id) return;
-      toast.error(cause instanceof Error ? cause.message : "Approval failed.");
+      toast.error(failureMessage(cause, "Approval failed."));
     } finally {
       mutationLock.current = false;
       if (mounted.current) setSaving(false);
@@ -410,7 +520,7 @@ export default function ReceivingDetailPage({ id }: { id: string }) {
             <span
               className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${statusClass(receipt.status)}`}
             >
-              {receipt.status}
+              {t(receipt.status)}
             </span>
           </div>
           <p className="mt-1 text-sm text-slate-500">
@@ -425,6 +535,19 @@ export default function ReceivingDetailPage({ id }: { id: string }) {
             className="h-10 rounded-xl border border-slate-200 bg-white px-4 text-[11px] font-bold text-slate-700"
           >
             {t("Open PO")}
+          </button>
+          <button
+            type="button"
+            onClick={() => printBillingDocument("a4")}
+            title={
+              receipt.status === "draft"
+                ? lang === "ar" ? "تُطبع آخر نسخة محفوظة" : "Prints the last saved version"
+                : undefined
+            }
+            className="flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-[11px] font-bold text-slate-700"
+          >
+            <Printer className="size-3.5" aria-hidden="true" />
+            {lang === "ar" ? "طباعة سند الاستلام" : "Print receiving note"}
           </button>
           {receipt.status === "draft" ? (
             <>
@@ -453,6 +576,27 @@ export default function ReceivingDetailPage({ id }: { id: string }) {
           ) : null}
         </div>
       </div>
+
+      {adminLimits.length ? (
+        <div
+          role="status"
+          data-testid="receiving-admin-limits"
+          className="mb-5 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200"
+        >
+          <p className="font-semibold">
+            {lang === "ar"
+              ? "هذا الاستلام يحتاج اعتماد المدير. احفظ المسودة وأبلغه."
+              : "An admin must approve this receipt. Save the draft and let them know."}
+          </p>
+          <ul className="mt-2 list-disc space-y-1 ps-5">
+            {adminLimits.map((line) => (
+              <li key={line.id}>
+                <b>{line.title}</b>: {line.reasons.map((reason) => reasonText[reason]).join(lang === "ar" ? "، " : ", ")}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
 
       {receipt.status === "draft" ? (
         <div className="mb-5 rounded-2xl border border-indigo-100 bg-white p-4 shadow-[0_8px_24px_rgba(33,47,82,.04)] sm:p-5">
@@ -590,8 +734,8 @@ export default function ReceivingDetailPage({ id }: { id: string }) {
 
                     return (
                       <div>
-                        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-[1.35fr_repeat(7,minmax(90px,.6fr))] xl:items-start">
-                          <div>
+                        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5 lg:items-start 2xl:grid-cols-[1.35fr_repeat(9,minmax(76px,.6fr))]">
+                          <div className="col-span-full 2xl:col-span-1">
                             <div className="text-[12px] font-bold text-slate-800">{line.title}</div>
                             <div className="mt-1 font-mono text-[9px] text-slate-400">
                               {line.sku || t("No SKU")}
@@ -625,7 +769,44 @@ export default function ReceivingDetailPage({ id }: { id: string }) {
                               onChange={(event) =>
                                 setLineDrafts((current) => ({
                                   ...current,
-                                  [line.id]: { ...current[line.id], received: event.target.value },
+                                  [line.id]: {
+                                    ...current[line.id],
+                                    received: event.target.value,
+                                    free:
+                                      current[line.id].freeTyped || !poLine
+                                        ? current[line.id].free
+                                        : String(
+                                            Number(event.target.value) === line.receivedQuantity
+                                              ? line.freeQuantity
+                                              : expectedFree(
+                                                  poLine,
+                                                  line.remainingQuantityBefore,
+                                                  Math.max(0, Number(event.target.value) || 0),
+                                                ),
+                                          ),
+                                  },
+                                }))
+                              }
+                              className="mt-1 h-9 w-full rounded-lg border border-slate-200 px-2 text-[11px]"
+                            />
+                          </label>
+                          <label>
+                            <div className="text-[8px] font-bold uppercase text-slate-400">
+                              {lang === "ar" ? "منها مجاني" : "Of which free"}
+                            </div>
+                            <input
+                              type="number"
+                              min={0}
+                              step={1}
+                              value={draft?.free ?? ""}
+                              onChange={(event) =>
+                                setLineDrafts((current) => ({
+                                  ...current,
+                                  [line.id]: {
+                                    ...current[line.id],
+                                    free: event.target.value,
+                                    freeTyped: true,
+                                  },
                                 }))
                               }
                               className="mt-1 h-9 w-full rounded-lg border border-slate-200 px-2 text-[11px]"
@@ -649,6 +830,24 @@ export default function ReceivingDetailPage({ id }: { id: string }) {
                               className="mt-1 h-9 w-full rounded-lg border border-slate-200 px-2 text-[11px]"
                             />
                           </label>
+                          <label>
+                            <div className="text-[8px] font-bold uppercase text-slate-400">
+                              {lang === "ar" ? "مرفوض" : "Rejected"}
+                            </div>
+                            <input
+                              type="number"
+                              min={0}
+                              step={1}
+                              value={draft?.rejected ?? ""}
+                              onChange={(event) =>
+                                setLineDrafts((current) => ({
+                                  ...current,
+                                  [line.id]: { ...current[line.id], rejected: event.target.value },
+                                }))
+                              }
+                              className="mt-1 h-9 w-full rounded-lg border border-slate-200 px-2 text-[11px]"
+                            />
+                          </label>
                           <div>
                             <div className="text-[8px] font-bold uppercase text-slate-400">
                               {t("Missing")}
@@ -664,7 +863,7 @@ export default function ReceivingDetailPage({ id }: { id: string }) {
                             <div
                               className={`mt-1 text-[11px] font-bold ${difference > 0 ? "text-amber-600" : "text-slate-700"}`}
                             >
-                              {difference}
+                              <bdi dir="ltr">{difference}</bdi>
                             </div>
                           </div>
                           <label>
@@ -689,10 +888,36 @@ export default function ReceivingDetailPage({ id }: { id: string }) {
                             >
                               {draftPriceVariance === 0
                                 ? t("Matches PO")
-                                : `${draftPriceVariance > 0 ? "+" : ""}${money(draftPriceVariance, currency)} / unit`}
+                                : `${draftPriceVariance > 0 ? "+" : ""}${money(draftPriceVariance, currency)} / ${lang === "ar" ? "قطعة" : "unit"}`}
                             </div>
+                            {Number(draft?.free) > 0 && received > 0 && Number.isFinite(unitCost) ? (
+                              <div className="mt-1 text-[10px] font-medium text-slate-500">
+                                {lang === "ar" ? "بعد توزيع المجاني" : "With free units"}{" "}
+                                <bdi>{money(effectiveUnitCost(received, Number(draft?.free), unitCost), currency)}</bdi>
+                              </div>
+                            ) : null}
                           </label>
                         </div>
+
+                        {Number(draft?.rejected) > 0 ? (
+                          <label className="mt-3 block text-xs font-semibold text-slate-600">
+                            {lang === "ar" ? "سبب الرفض" : "Why were they rejected?"}
+                            <input
+                              value={draft?.rejectionReason ?? ""}
+                              maxLength={500}
+                              onChange={(event) =>
+                                setLineDrafts((current) => ({
+                                  ...current,
+                                  [line.id]: {
+                                    ...current[line.id],
+                                    rejectionReason: event.target.value,
+                                  },
+                                }))
+                              }
+                              className="mt-1 h-10 w-full rounded-lg border border-amber-200 bg-white px-3 text-xs"
+                            />
+                          </label>
+                        ) : null}
 
                         {requiresOverage ? (
                           <div className="mt-3 grid gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 md:grid-cols-[auto_1fr] md:items-center">
@@ -735,8 +960,8 @@ export default function ReceivingDetailPage({ id }: { id: string }) {
                     );
                   })()
                 ) : (
-                  <div className="grid gap-3 lg:grid-cols-[1.3fr_repeat(7,minmax(80px,.55fr))] lg:items-start">
-                    <div>
+                  <div className="grid gap-3 grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 lg:items-start 2xl:grid-cols-[1.3fr_repeat(9,minmax(76px,.55fr))]">
+                    <div className="col-span-full 2xl:col-span-1">
                       <div className="text-[12px] font-bold text-slate-800">{line.title}</div>
                       <div className="mt-1 font-mono text-[9px] text-slate-400">
                         {line.sku || t("No SKU")}
@@ -746,7 +971,9 @@ export default function ReceivingDetailPage({ id }: { id: string }) {
                       ["Expected", line.expectedQuantity],
                       ["Remaining before", line.remainingQuantityBefore],
                       ["Received", line.receivedQuantity],
+                      [lang === "ar" ? "منها مجاني" : "Of which free", line.freeQuantity],
                       ["Damaged", line.damagedQuantity],
+                      [lang === "ar" ? "مرفوض" : "Rejected", line.rejectedQuantity],
                       ["Missing", line.missingQuantity],
                       ["Difference", line.difference],
                     ].map(([label, value]) => (
@@ -769,9 +996,14 @@ export default function ReceivingDetailPage({ id }: { id: string }) {
                       >
                         {rowPriceVariance === 0
                           ? t("Matches PO")
-                          : `${rowPriceVariance > 0 ? "+" : ""}${money(rowPriceVariance, currency)} / unit`}
+                          : `${rowPriceVariance > 0 ? "+" : ""}${money(rowPriceVariance, currency)} / ${lang === "ar" ? "قطعة" : "unit"}`}
                       </div>
                     </div>
+                    {line.rejectionReason ? (
+                      <p className="col-span-full text-xs text-slate-600">
+                        {lang === "ar" ? "سبب الرفض" : "Rejected because"}: {line.rejectionReason}
+                      </p>
+                    ) : null}
                   </div>
                 )}
 
@@ -934,6 +1166,17 @@ export default function ReceivingDetailPage({ id }: { id: string }) {
         </div>
       </div>
 
+      <ReceivingGifts
+        receivingId={receipt.id}
+        gifts={gifts}
+        editable={receipt.status === "draft"}
+        onChanged={() => void load(true)}
+      />
+
+      <BillingPrintRoot>
+        <ReceivingNote receipt={receipt} gifts={gifts} lang={lang === "ar" ? "ar" : "en"} />
+      </BillingPrintRoot>
+
       <div className="mt-5 grid gap-5 xl:grid-cols-[1.2fr_.8fr]">
         <div className="rounded-2xl border border-slate-200 bg-white">
           <div className="flex flex-col gap-3 border-b border-slate-100 p-4 sm:flex-row sm:items-center sm:justify-between">
@@ -1013,7 +1256,7 @@ export default function ReceivingDetailPage({ id }: { id: string }) {
               <div key={event.id} className="relative ps-5">
                 <span className="absolute start-0 top-1 size-2 rounded-full bg-indigo-500" />
                 <div className="text-[10px] font-bold text-slate-700">
-                  {event.type.replaceAll("_", " ")}
+                  {t(event.type.replaceAll("_", " "))}
                 </div>
                 <div className="mt-1 text-[9px] text-slate-400">
                   {new Date(event.createdAt).toLocaleString()}

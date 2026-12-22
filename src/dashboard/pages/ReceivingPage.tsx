@@ -21,6 +21,7 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation } from "wouter";
 import { useSupplierLinePrefill } from "@/dashboard/hooks/useSupplierLinePrefill";
+import { orderLineUnits } from "@/dashboard/lib/receivingTerms";
 import { optionsLinkedToSupplier } from "@/dashboard/lib/supplierMapping";
 import { Link2 } from "lucide-react";
 import { toast } from "sonner";
@@ -43,13 +44,17 @@ type Panel = "supplier" | "po" | "receive" | null;
 type PoDraftLine = {
   id: string;
   optionKey: string;
+  /** Units paid for; free units are typed separately and added on save. */
   expectedQuantity: string;
+  freeQuantity: string;
   unitCost: string;
 };
 
 type ReceivingDraftLine = {
   received: string;
   damaged: string;
+  rejected: string;
+  rejectionReason: string;
   unitCost: string;
   overageConfirmed: boolean;
   overageReason: string;
@@ -181,6 +186,7 @@ export default function ReceivingPage({
     poLines.some(
       (line) =>
         line.expectedQuantity !== "1" ||
+        line.freeQuantity !== "0" ||
         line.unitCost !== "0" ||
         line.optionKey !== workspace?.productOptions[0]?.key,
     ) ||
@@ -195,6 +201,7 @@ export default function ReceivingPage({
       ([id, line]) =>
         line.received ||
         line.damaged !== "0" ||
+        line.rejected !== "0" ||
         line.overageReason ||
         line.overageConfirmed ||
         line.unitCost !==
@@ -301,6 +308,7 @@ export default function ReceivingPage({
         id: crypto.randomUUID(),
         optionKey: option.key,
         expectedQuantity: "1",
+        freeQuantity: "0",
         unitCost: "0",
       })),
     ]);
@@ -371,6 +379,7 @@ export default function ReceivingPage({
               id: crypto.randomUUID(),
               optionKey: productOptions[0].key,
               expectedQuantity: "1",
+              freeQuantity: "0",
               unitCost: "0",
             },
           ]
@@ -394,6 +403,7 @@ export default function ReceivingPage({
           id: crypto.randomUUID(),
           optionKey: firstProduct.key,
           expectedQuantity: "1",
+          freeQuantity: "0",
           unitCost: "0",
         },
       ]);
@@ -434,6 +444,8 @@ export default function ReceivingPage({
       next[item.id] = {
         received: "",
         damaged: "0",
+        rejected: "0",
+        rejectionReason: "",
         unitCost: String(item.unitCost),
         overageConfirmed: false,
         overageReason: "",
@@ -464,6 +476,8 @@ export default function ReceivingPage({
       next[item.id] = {
         received: "",
         damaged: "0",
+        rejected: "0",
+        rejectionReason: "",
         unitCost: String(item.unitCost),
         overageConfirmed: false,
         overageReason: "",
@@ -511,21 +525,24 @@ export default function ReceivingPage({
       const used = new Set<string>();
       const items = poLines.map((line) => {
         const option = productOptions.find((item) => item.key === line.optionKey);
-        const expectedQuantity = integerOrZero(line.expectedQuantity);
+        const units = orderLineUnits(line.expectedQuantity, line.freeQuantity);
         const unitCost = Number(line.unitCost);
         if (!option) throw new Error("Select a valid product.");
         if (used.has(option.key))
           throw new Error("The same product/variant cannot be added twice.");
         used.add(option.key);
-        if (!Number.isInteger(expectedQuantity) || expectedQuantity <= 0) {
-          throw new Error("Expected quantity must be a positive whole number.");
-        }
+        if (!units)
+          throw new Error(
+            lang === "ar"
+              ? "اكتب كميات صحيحة: مدفوعة أو مجانية، بأعداد صحيحة."
+              : "Enter whole paid or free quantities, at least one unit in total.",
+          );
         if (!line.unitCost.trim() || !Number.isFinite(unitCost) || unitCost < 0)
           throw new Error("Cost must be zero or greater.");
         return {
           productId: option.productId,
           variantId: option.variantId,
-          expectedQuantity,
+          ...units,
           unitCost,
         };
       });
@@ -596,29 +613,42 @@ export default function ReceivingPage({
         if (!draft) return [];
         const receivedQuantity = integerOrZero(draft.received);
         const damagedQuantity = integerOrZero(draft.damaged);
+        const rejectedQuantity = integerOrZero(draft.rejected);
         const unitCost = Number(draft.unitCost);
-        if (!Number.isInteger(receivedQuantity) || !Number.isInteger(damagedQuantity)) {
+        if (![receivedQuantity, damagedQuantity, rejectedQuantity].every(Number.isInteger)) {
           throw new Error(`${item.title}: quantities must be non-negative whole numbers.`);
         }
         if (!draft.unitCost.trim() || !Number.isFinite(unitCost) || unitCost < 0) {
           throw new Error(`${item.title}: cost must be zero or greater.`);
         }
-        if (receivedQuantity + damagedQuantity === 0) return [];
+        if (receivedQuantity + damagedQuantity + rejectedQuantity === 0) return [];
+        if (rejectedQuantity > 0 && !draft.rejectionReason.trim()) {
+          throw new Error(
+            lang === "ar"
+              ? `${item.title}: اكتب سبب الرفض.`
+              : `${item.title}: write why the units were rejected.`,
+          );
+        }
 
-        const preview = previewReceivingLine({
-          remainingQuantity: item.remainingQuantity,
-          receivedQuantity,
-          damagedQuantity,
-          overageConfirmed: draft.overageConfirmed,
-          overageReason: draft.overageReason,
-        });
-        if (!preview.canSubmit) throw new Error(`${item.title}: ${preview.errors[0]}`);
+        const preview =
+          receivedQuantity + damagedQuantity === 0
+            ? null
+            : previewReceivingLine({
+                remainingQuantity: item.remainingQuantity,
+                receivedQuantity,
+                damagedQuantity,
+                overageConfirmed: draft.overageConfirmed,
+                overageReason: draft.overageReason,
+              });
+        if (preview && !preview.canSubmit) throw new Error(`${item.title}: ${preview.errors[0]}`);
 
         return [
           {
             purchaseOrderItemId: item.id,
             receivedQuantity,
             damagedQuantity,
+            rejectedQuantity,
+            rejectionReason: draft.rejectionReason,
             unitCost,
             overageConfirmed: draft.overageConfirmed,
             overageReason: draft.overageReason,
@@ -626,7 +656,8 @@ export default function ReceivingPage({
         ];
       });
 
-      if (!lines.length) throw new Error("Enter at least one received or damaged quantity.");
+      if (!lines.length)
+        throw new Error("Enter at least one received, damaged or rejected quantity.");
 
       mutationLock.current = true;
       setSaving(true);
@@ -1020,7 +1051,7 @@ export default function ReceivingPage({
                   {poLines.map((line, index) => (
                     <div
                       key={line.id}
-                      className="grid gap-2 rounded-xl border border-slate-100 bg-slate-50/60 p-3 md:grid-cols-[1fr_120px_140px_38px] md:items-end"
+                      className="grid gap-2 rounded-xl border border-slate-100 bg-slate-50/60 p-3 md:grid-cols-[1fr_110px_90px_130px_38px] md:items-end"
                     >
                       <label>
                         <FieldLabel>{t("Product / Variant")}</FieldLabel>
@@ -1067,10 +1098,10 @@ export default function ReceivingPage({
                         })()}
                       </label>
                       <label>
-                        <FieldLabel>{t("Expected qty")}</FieldLabel>
+                        <FieldLabel>{lang === "ar" ? "الكمية المدفوعة" : "Paid qty"}</FieldLabel>
                         <input
                           type="number"
-                          min={1}
+                          min={0}
                           step={1}
                           value={line.expectedQuantity}
                           onChange={(event) =>
@@ -1078,6 +1109,25 @@ export default function ReceivingPage({
                               current.map((item) =>
                                 item.id === line.id
                                   ? { ...item, expectedQuantity: event.target.value }
+                                  : item,
+                              ),
+                            )
+                          }
+                          className="h-10 w-full rounded-xl border border-slate-200 px-3 text-[12px]"
+                        />
+                      </label>
+                      <label>
+                        <FieldLabel>{lang === "ar" ? "مجاني" : "Free qty"}</FieldLabel>
+                        <input
+                          type="number"
+                          min={0}
+                          step={1}
+                          value={line.freeQuantity}
+                          onChange={(event) =>
+                            setPoLines((current) =>
+                              current.map((item) =>
+                                item.id === line.id
+                                  ? { ...item, freeQuantity: event.target.value }
                                   : item,
                               ),
                             )
@@ -1192,6 +1242,7 @@ export default function ReceivingPage({
                             id: crypto.randomUUID(),
                             optionKey: option.key,
                             expectedQuantity: "1",
+                            freeQuantity: "0",
                             unitCost: "0",
                           },
                         ]);
@@ -1267,7 +1318,7 @@ export default function ReceivingPage({
 
                 {selectedReceivingPo ? (
                   <div className="overflow-x-auto rounded-xl border border-slate-200">
-                    <table className="w-full min-w-[980px] text-start">
+                    <table className="w-full min-w-[1080px] text-start">
                       <thead className="bg-slate-50 text-[9px] uppercase tracking-[.08em] text-slate-400">
                         <tr>
                           <th className="px-3 py-2.5">{t("Item")}</th>
@@ -1275,6 +1326,7 @@ export default function ReceivingPage({
                           <th className="px-3 py-2.5">{t("Remaining")}</th>
                           <th className="px-3 py-2.5">{t("Received")}</th>
                           <th className="px-3 py-2.5">{t("Damaged")}</th>
+                          <th className="px-3 py-2.5">{lang === "ar" ? "مرفوض" : "Rejected"}</th>
                           <th className="px-3 py-2.5">{t("Cost")}</th>
                           <th className="px-3 py-2.5">{t("Difference")}</th>
                           <th className="px-3 py-2.5">{t("Missing")}</th>
@@ -1316,6 +1368,13 @@ export default function ReceivingPage({
                                   <div className="mt-0.5 font-mono text-[9px] text-slate-400">
                                     {item.sku || "—"}
                                   </div>
+                                  {item.freeQuantity > 0 ? (
+                                    <div className="mt-0.5 text-[10px] font-semibold text-emerald-700">
+                                      {lang === "ar"
+                                        ? `منها ${item.freeQuantity} مجاني`
+                                        : `${item.freeQuantity} of these are free`}
+                                    </div>
+                                  ) : null}
                                   {overage ? (
                                     <div className="mt-2 space-y-2 rounded-lg border border-amber-200 bg-amber-50 p-2">
                                       <label className="flex items-center gap-2 text-[10px] font-bold text-amber-800">
@@ -1407,6 +1466,40 @@ export default function ReceivingPage({
                                     }
                                     className="h-9 w-20 rounded-lg border border-slate-200 px-2 text-[11px]"
                                   />
+                                </td>
+                                <td className="px-3 py-3">
+                                  <input
+                                    type="number"
+                                    min={0}
+                                    step={1}
+                                    value={draft.rejected}
+                                    aria-label={`${lang === "ar" ? "مرفوض" : "Rejected"}: ${item.title}`}
+                                    onChange={(event) =>
+                                      setReceivingLines((current) => ({
+                                        ...current,
+                                        [item.id]: { ...draft, rejected: event.target.value },
+                                      }))
+                                    }
+                                    className="h-9 w-20 rounded-lg border border-slate-200 px-2 text-[11px]"
+                                  />
+                                  {Number(draft.rejected) > 0 ? (
+                                    <input
+                                      value={draft.rejectionReason}
+                                      maxLength={500}
+                                      aria-label={`${lang === "ar" ? "سبب الرفض" : "Rejection reason"}: ${item.title}`}
+                                      placeholder={t("Reason required")}
+                                      onChange={(event) =>
+                                        setReceivingLines((current) => ({
+                                          ...current,
+                                          [item.id]: {
+                                            ...draft,
+                                            rejectionReason: event.target.value,
+                                          },
+                                        }))
+                                      }
+                                      className="mt-1.5 h-9 w-40 rounded-lg border border-amber-200 bg-amber-50 px-2 text-[11px]"
+                                    />
+                                  ) : null}
                                 </td>
                                 <td className="px-3 py-3">
                                   <input
@@ -2027,6 +2120,19 @@ export default function ReceivingPage({
                       {line.overageQuantity > 0 ? (
                         <div className="mt-1 text-[9px] font-semibold text-amber-600">
                           {t("Excess +")} {line.overageQuantity}: {line.overageReason}
+                        </div>
+                      ) : null}
+                      {line.freeQuantity > 0 ? (
+                        <div className="mt-1 text-[10px] font-semibold text-emerald-700">
+                          {lang === "ar"
+                            ? `منها ${line.freeQuantity} مجاني`
+                            : `${line.freeQuantity} of these are free`}
+                        </div>
+                      ) : null}
+                      {line.rejectedQuantity > 0 ? (
+                        <div className="mt-1 text-[10px] font-semibold text-amber-600">
+                          {lang === "ar" ? "مرفوض" : "Rejected"} {line.rejectedQuantity}:{" "}
+                          {line.rejectionReason}
                         </div>
                       ) : null}
                     </td>

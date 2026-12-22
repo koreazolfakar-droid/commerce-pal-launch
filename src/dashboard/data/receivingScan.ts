@@ -18,6 +18,9 @@ export type ScanLine = {
   barcode: string | null;
   imageUrl: string | null;
   ordered: number;
+  freeOrdered: number;
+  minStock: number | null;
+  maxStock: number | null;
   previouslyReceived: number;
   remaining: number;
   counted: number;
@@ -110,12 +113,15 @@ export const createDraftFromScans = (input: {
   invoiceNumber: string;
   employeeLabel: string;
   notes: string;
+  rejections: { poItemId: string; quantity: number; reason: string }[];
 }) =>
   call<string>("receiving_scan_create_draft", {
     p_po_id: input.poId,
     p_invoice_number: input.invoiceNumber,
     p_employee_label: input.employeeLabel || null,
     p_notes: input.notes || null,
+    // Sent only when used, so the call also works before the migration.
+    ...(input.rejections.length ? { p_rejections: input.rejections } : {}),
   });
 
 export const loadScanExceptions = (poId: string | null = null) =>

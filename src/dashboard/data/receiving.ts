@@ -1,4 +1,5 @@
 import { loadAllRows, loadRowsByIds } from "@/dashboard/lib/loadAllRows";
+import { paidAmount, reorderQuantity } from "@/dashboard/lib/receivingTerms";
 import { rpcArgs } from "@/dashboard/lib/rpcArgs";
 import { getDashboardRole, type DashboardRole } from "@/dashboard/data/catalog";
 import { supabase } from "@/integrations/supabase/client";
@@ -92,7 +93,9 @@ export type PurchaseOrderLine = {
   variantId: string | null;
   title: string;
   sku: string;
+  /** Every unit expected, free ones included. */
   expectedQuantity: number;
+  freeQuantity: number;
   approvedReceivedQuantity: number;
   remainingQuantity: number;
   unitCost: number;
@@ -138,7 +141,10 @@ export type ReceivingLineSummary = {
   expectedQuantity: number;
   remainingQuantityBefore: number;
   receivedQuantity: number;
+  freeQuantity: number;
   damagedQuantity: number;
+  rejectedQuantity: number;
+  rejectionReason: string | null;
   deliveredQuantity: number;
   missingQuantity: number;
   difference: number;
@@ -390,7 +396,7 @@ export async function loadReceivingWorkspace(
           supabase
             .from("store_purchase_order_items")
             .select(
-              "id,purchase_order_id,product_id,variant_id,sku_snapshot,title_snapshot,expected_quantity,unit_cost",
+              "id,purchase_order_id,product_id,variant_id,sku_snapshot,title_snapshot,expected_quantity,foc_quantity,unit_cost",
             )
             .in("purchase_order_id", batch),
         )
@@ -400,7 +406,7 @@ export async function loadReceivingWorkspace(
           supabase
             .from("store_receiving_items")
             .select(
-              "id,receiving_id,purchase_order_item_id,expected_quantity_snapshot,remaining_quantity_before,received_quantity,damaged_quantity,unit_cost,delivered_quantity,difference,missing_quantity,overage_quantity,overage_reason",
+              "id,receiving_id,purchase_order_item_id,expected_quantity_snapshot,remaining_quantity_before,received_quantity,foc_quantity,damaged_quantity,rejected_quantity,rejection_reason,unit_cost,delivered_quantity,difference,missing_quantity,overage_quantity,overage_reason",
             )
             .in("receiving_id", batch),
         )
@@ -419,6 +425,7 @@ export async function loadReceivingWorkspace(
     | "sku_snapshot"
     | "title_snapshot"
     | "expected_quantity"
+    | "foc_quantity"
     | "unit_cost"
   >[];
   const receivingItems = (receivingItemResult.data ?? []) as Pick<
@@ -430,6 +437,9 @@ export async function loadReceivingWorkspace(
     | "remaining_quantity_before"
     | "received_quantity"
     | "damaged_quantity"
+    | "foc_quantity"
+    | "rejected_quantity"
+    | "rejection_reason"
     | "unit_cost"
     | "delivered_quantity"
     | "difference"
@@ -499,6 +509,7 @@ export async function loadReceivingWorkspace(
       title: item.title_snapshot,
       sku: item.sku_snapshot ?? "",
       expectedQuantity: item.expected_quantity,
+      freeQuantity: item.foc_quantity,
       approvedReceivedQuantity: approved,
       remainingQuantity: Math.max(0, item.expected_quantity - approved),
       unitCost: toNumber(item.unit_cost),
@@ -520,6 +531,9 @@ export async function loadReceivingWorkspace(
       remainingQuantityBefore: line.remaining_quantity_before,
       receivedQuantity: line.received_quantity,
       damagedQuantity: line.damaged_quantity,
+      freeQuantity: line.foc_quantity,
+      rejectedQuantity: line.rejected_quantity,
+      rejectionReason: line.rejection_reason,
       deliveredQuantity: line.delivered_quantity ?? 0,
       missingQuantity: line.missing_quantity ?? 0,
       difference: line.difference ?? 0,
@@ -600,7 +614,10 @@ export async function loadReceivingWorkspace(
     })),
     purchaseOrders: purchaseOrders.map((po) => {
       const lines = poLinesByPo.get(po.id) ?? [];
-      const subtotal = lines.reduce((sum, line) => sum + line.expectedQuantity * line.unitCost, 0);
+      const subtotal = lines.reduce(
+        (sum, line) => sum + paidAmount(line.expectedQuantity, line.freeQuantity, line.unitCost),
+        0,
+      );
       const grandTotal = Math.max(
         0,
         subtotal -
@@ -775,7 +792,7 @@ export async function loadPurchaseOrderDetail(
     supabase
       .from("store_purchase_order_items")
       .select(
-        "id,purchase_order_id,product_id,variant_id,sku_snapshot,title_snapshot,expected_quantity,unit_cost",
+        "id,purchase_order_id,product_id,variant_id,sku_snapshot,title_snapshot,expected_quantity,foc_quantity,unit_cost",
       )
       .eq("purchase_order_id", purchaseOrderId),
     supabase
@@ -819,6 +836,7 @@ export async function loadPurchaseOrderDetail(
     | "sku_snapshot"
     | "title_snapshot"
     | "expected_quantity"
+    | "foc_quantity"
     | "unit_cost"
   >[];
 
@@ -849,13 +867,17 @@ export async function loadPurchaseOrderDetail(
       title: item.title_snapshot,
       sku: item.sku_snapshot ?? "",
       expectedQuantity: item.expected_quantity,
+      freeQuantity: item.foc_quantity,
       approvedReceivedQuantity: approved,
       remainingQuantity: Math.max(0, item.expected_quantity - approved),
       unitCost: toNumber(item.unit_cost),
     };
   });
 
-  const subtotal = lines.reduce((sum, line) => sum + line.expectedQuantity * line.unitCost, 0);
+  const subtotal = lines.reduce(
+    (sum, line) => sum + paidAmount(line.expectedQuantity, line.freeQuantity, line.unitCost),
+    0,
+  );
   const grandTotal = Math.max(
     0,
     subtotal -
@@ -1180,14 +1202,14 @@ export async function loadReceivingDetail(receivingId: string): Promise<Receivin
       supabase
         .from("store_receiving_items")
         .select(
-          "id,receiving_id,purchase_order_item_id,expected_quantity_snapshot,remaining_quantity_before,received_quantity,damaged_quantity,unit_cost,delivered_quantity,difference,missing_quantity,overage_quantity,overage_reason",
+          "id,receiving_id,purchase_order_item_id,expected_quantity_snapshot,remaining_quantity_before,received_quantity,foc_quantity,damaged_quantity,rejected_quantity,rejection_reason,unit_cost,delivered_quantity,difference,missing_quantity,overage_quantity,overage_reason",
         )
         .eq("receiving_id", receivingId),
       po
         ? supabase
             .from("store_purchase_order_items")
             .select(
-              "id,purchase_order_id,product_id,variant_id,sku_snapshot,title_snapshot,expected_quantity,unit_cost",
+              "id,purchase_order_id,product_id,variant_id,sku_snapshot,title_snapshot,expected_quantity,foc_quantity,unit_cost",
             )
             .eq("purchase_order_id", po.id)
         : Promise.resolve({ data: [], error: null }),
@@ -1225,6 +1247,9 @@ export async function loadReceivingDetail(receivingId: string): Promise<Receivin
     | "remaining_quantity_before"
     | "received_quantity"
     | "damaged_quantity"
+    | "foc_quantity"
+    | "rejected_quantity"
+    | "rejection_reason"
     | "unit_cost"
     | "delivered_quantity"
     | "difference"
@@ -1241,6 +1266,7 @@ export async function loadReceivingDetail(receivingId: string): Promise<Receivin
     | "sku_snapshot"
     | "title_snapshot"
     | "expected_quantity"
+    | "foc_quantity"
     | "unit_cost"
   >[];
 
@@ -1290,6 +1316,9 @@ export async function loadReceivingDetail(receivingId: string): Promise<Receivin
       remainingQuantityBefore: line.remaining_quantity_before,
       receivedQuantity: line.received_quantity,
       damagedQuantity: line.damaged_quantity,
+      freeQuantity: line.foc_quantity,
+      rejectedQuantity: line.rejected_quantity,
+      rejectionReason: line.rejection_reason,
       deliveredQuantity: line.delivered_quantity ?? 0,
       missingQuantity: line.missing_quantity ?? 0,
       difference: line.difference ?? 0,
@@ -1307,6 +1336,7 @@ export async function loadReceivingDetail(receivingId: string): Promise<Receivin
     title: item.title_snapshot,
     sku: item.sku_snapshot ?? "",
     expectedQuantity: item.expected_quantity,
+    freeQuantity: item.foc_quantity,
     approvedReceivedQuantity: 0,
     remainingQuantity: item.expected_quantity,
     unitCost: toNumber(item.unit_cost),
@@ -1446,6 +1476,7 @@ export type CreatePurchaseOrderInput = {
     productId: string;
     variantId: string | null;
     expectedQuantity: number;
+    freeQuantity: number;
     unitCost: number;
   }>;
 };
@@ -1458,6 +1489,7 @@ export async function createPurchaseOrder(input: CreatePurchaseOrderInput) {
     product_id: item.productId,
     variant_id: item.variantId,
     expected_quantity: item.expectedQuantity,
+    foc_quantity: item.freeQuantity,
     unit_cost: item.unitCost,
   }));
 
@@ -1504,6 +1536,10 @@ export type CreateReceivingInput = {
     purchaseOrderItemId: string;
     receivedQuantity: number;
     damagedQuantity: number;
+    /** Left out: the database works it out from the order. */
+    freeQuantity?: number;
+    rejectedQuantity?: number;
+    rejectionReason?: string;
     unitCost: number;
     overageConfirmed: boolean;
     overageReason?: string;
@@ -1518,6 +1554,13 @@ export async function createReceiving(input: CreateReceivingInput) {
     purchase_order_item_id: line.purchaseOrderItemId,
     received_quantity: line.receivedQuantity,
     damaged_quantity: line.damagedQuantity,
+    ...(line.freeQuantity === undefined ? {} : { foc_quantity: line.freeQuantity }),
+    ...(line.rejectedQuantity === undefined
+      ? {}
+      : {
+          rejected_quantity: line.rejectedQuantity,
+          rejection_reason: line.rejectionReason?.trim() || null,
+        }),
     unit_cost: line.unitCost,
     overage_confirmed: line.overageConfirmed,
     overage_reason: line.overageReason?.trim() || null,
@@ -1548,6 +1591,10 @@ export type UpdateReceivingDraftInput = {
     receivingItemId: string;
     receivedQuantity: number;
     damagedQuantity: number;
+    /** Left out: the database works it out from the order. */
+    freeQuantity?: number;
+    rejectedQuantity?: number;
+    rejectionReason?: string;
     unitCost: number;
     overageConfirmed: boolean;
     overageReason?: string;
@@ -1560,6 +1607,13 @@ export async function updateReceivingDraft(input: UpdateReceivingDraftInput) {
     receiving_item_id: line.receivingItemId,
     received_quantity: line.receivedQuantity,
     damaged_quantity: line.damagedQuantity,
+    ...(line.freeQuantity === undefined ? {} : { foc_quantity: line.freeQuantity }),
+    ...(line.rejectedQuantity === undefined
+      ? {}
+      : {
+          rejected_quantity: line.rejectedQuantity,
+          rejection_reason: line.rejectionReason?.trim() || null,
+        }),
     unit_cost: line.unitCost,
     overage_confirmed: line.overageConfirmed,
     overage_reason: line.overageReason?.trim() || null,
@@ -1607,6 +1661,7 @@ function poItemsPayload(items: CreatePurchaseOrderInput["items"]): Json {
     product_id: item.productId,
     variant_id: item.variantId,
     expected_quantity: item.expectedQuantity,
+    foc_quantity: item.freeQuantity,
     unit_cost: item.unitCost,
   }));
 }
@@ -2034,6 +2089,8 @@ export type ReorderSuggestion = {
   currentStock: number;
   onOrder: number;
   suggestedQuantity: number;
+  min: number | null;
+  max: number | null;
   recommendedSupplierId: string | null;
   recommendedSupplierName: string | null;
 };
@@ -2041,6 +2098,7 @@ export type ReorderSuggestion = {
 export function buildReorderSuggestions(
   workspace: ReceivingWorkspace,
   targetStock = 10,
+  levels: ReadonlyMap<string, { min: number | null; max: number | null }> = new Map(),
 ): ReorderSuggestion[] {
   const onOrderByKey = new Map<string, number>();
   for (const po of workspace.purchaseOrders) {
@@ -2055,6 +2113,8 @@ export function buildReorderSuggestions(
     .map((option) => {
       const onOrder = onOrderByKey.get(option.key) ?? 0;
       const projected = option.currentStock + onOrder;
+      const { min = null, max = null } =
+        (option.variantId ? levels.get(option.variantId) : undefined) ?? {};
       const lastPo = [...workspace.purchaseOrders]
         .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
         .find(
@@ -2070,7 +2130,9 @@ export function buildReorderSuggestions(
         sku: option.sku,
         currentStock: option.currentStock,
         onOrder,
-        suggestedQuantity: Math.max(0, targetStock - projected),
+        suggestedQuantity: reorderQuantity({ projected, min, max, target: targetStock }),
+        min,
+        max,
         recommendedSupplierId: lastPo?.supplierId ?? null,
         recommendedSupplierName: lastPo?.supplierName ?? null,
       };

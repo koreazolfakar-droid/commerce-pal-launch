@@ -1637,6 +1637,7 @@ export type Database = {
         Row: {
           created_at: string
           expected_quantity: number
+          foc_quantity: number
           id: string
           product_id: string
           purchase_order_id: string
@@ -1648,6 +1649,7 @@ export type Database = {
         Insert: {
           created_at?: string
           expected_quantity: number
+          foc_quantity?: number
           id?: string
           product_id: string
           purchase_order_id: string
@@ -1659,6 +1661,7 @@ export type Database = {
         Update: {
           created_at?: string
           expected_quantity?: number
+          foc_quantity?: number
           id?: string
           product_id?: string
           purchase_order_id?: string
@@ -1794,6 +1797,7 @@ export type Database = {
           delivered_quantity: number | null
           difference: number | null
           expected_quantity_snapshot: number
+          foc_quantity: number
           id: string
           missing_quantity: number | null
           overage_confirmed: boolean
@@ -1802,6 +1806,8 @@ export type Database = {
           purchase_order_item_id: string
           received_quantity: number
           receiving_id: string
+          rejected_quantity: number
+          rejection_reason: string | null
           remaining_quantity_before: number
           unit_cost: number
         }
@@ -1811,6 +1817,7 @@ export type Database = {
           delivered_quantity?: number | null
           difference?: number | null
           expected_quantity_snapshot: number
+          foc_quantity?: number
           id?: string
           missing_quantity?: number | null
           overage_confirmed?: boolean
@@ -1819,6 +1826,8 @@ export type Database = {
           purchase_order_item_id: string
           received_quantity?: number
           receiving_id: string
+          rejected_quantity?: number
+          rejection_reason?: string | null
           remaining_quantity_before: number
           unit_cost: number
         }
@@ -1828,6 +1837,7 @@ export type Database = {
           delivered_quantity?: number | null
           difference?: number | null
           expected_quantity_snapshot?: number
+          foc_quantity?: number
           id?: string
           missing_quantity?: number | null
           overage_confirmed?: boolean
@@ -1836,6 +1846,8 @@ export type Database = {
           purchase_order_item_id?: string
           received_quantity?: number
           receiving_id?: string
+          rejected_quantity?: number
+          rejection_reason?: string | null
           remaining_quantity_before?: number
           unit_cost?: number
         }

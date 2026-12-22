@@ -4,6 +4,8 @@ import { useMemo, useState } from "react";
 import { useLanguage } from "@/dashboard/i18n";
 import { toast } from "sonner";
 import type { InventoryRow } from "@/dashboard/data/inventory";
+import type { StockLevel } from "@/dashboard/data/receivingTerms";
+import { stockLevelWarning } from "@/dashboard/lib/receivingTerms";
 import { groupInventoryRows } from "./groupInventoryRows";
 
 type Props = {
@@ -18,6 +20,9 @@ type Props = {
   onCommit: (row: InventoryRow) => void;
   onChangeBy: (row: InventoryRow, delta: number) => void;
   onHistory: (row: InventoryRow) => void;
+  /** Null while the levels could not be loaded. */
+  levels: ReadonlyMap<string, StockLevel> | null;
+  onLevel: (row: InventoryRow) => void;
 };
 
 function formatMovement(row: InventoryRow, loading: boolean) {
@@ -45,8 +50,39 @@ function VariantStatus({ row, threshold }: { row: InventoryRow; threshold: numbe
   return <span className={`inline-flex shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${classes}`}>{t(status)}</span>;
 }
 
+function LevelButton({ row, level, onLevel }: { row: InventoryRow; level: StockLevel | undefined; onLevel: Props["onLevel"] }) {
+  const { lang } = useLanguage();
+  const ar = lang === "ar";
+  const warning = level && row.trackInventory
+    ? stockLevelWarning({ stock: row.stock, incoming: 0, min: level.min, max: level.max })
+    : null;
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <button
+        type="button"
+        onClick={() => onLevel(row)}
+        aria-label={`${ar ? "حدود المخزون" : "Stock levels"}: ${row.productName} — ${row.variantTitle}`}
+        className="min-h-8 rounded-md border border-dashed border-border px-2 text-xs font-medium text-muted-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-blue-600"
+      >
+        {level
+          ? `${ar ? "أدنى" : "Min"} ${level.min ?? "—"} · ${ar ? "أعلى" : "Max"} ${level.max ?? "—"}`
+          : ar ? "تحديد حد أدنى/أعلى" : "Set min / max"}
+      </button>
+      {warning && (
+        <span className="text-xs font-semibold text-amber-700 dark:text-amber-300">
+          {warning === "below_min"
+            ? ar ? "تحت الحد الأدنى" : "Below minimum"
+            : ar ? "فوق الحد الأعلى" : "Above maximum"}
+        </span>
+      )}
+    </div>
+  );
+}
+
 function VariantEditor({
   row,
+  levels,
+  onLevel,
   savingId,
   draftStocks,
   onDraftChange,
@@ -92,6 +128,7 @@ function VariantEditor({
           </span>
           {row.barcode && <span className="break-all">{t("Barcode")}: {row.barcode}</span>}
         </div>
+        {levels && <LevelButton row={row} level={levels.get(row.variantId)} onLevel={onLevel} />}
       </div>
       <div className="flex min-w-0 flex-wrap items-center gap-2">
         <span className="me-auto text-xs font-medium text-muted-foreground lg:me-0">{t("On hand")}</span>
@@ -240,6 +277,8 @@ export default function InventoryGroupedList(props: Props) {
                       onCommit={props.onCommit}
                       onChangeBy={props.onChangeBy}
                       onHistory={props.onHistory}
+                      levels={props.levels}
+                      onLevel={props.onLevel}
                       movementLoading={props.movementLoading}
                     />
                   ))}

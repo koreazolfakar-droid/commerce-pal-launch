@@ -1,3 +1,4 @@
+import { loadStockLevels, type StockLevel } from "@/dashboard/data/receivingTerms";
 import { PageHeader } from "@/dashboard/components/layout/PageTitle";
 import { useLanguage } from "@/dashboard/i18n";
 import DashboardResponsiveTable from "@/dashboard/components/DashboardResponsiveTable";
@@ -54,13 +55,25 @@ export default function ProcurementAnalyticsPage() {
     };
   }, [load]);
 
+  const [levels, setLevels] = useState<ReadonlyMap<string, StockLevel>>(new Map());
+  useEffect(() => {
+    let active = true;
+    // Without levels every item falls back to the general target.
+    loadStockLevels()
+      .then((next) => active && setLevels(next))
+      .catch((cause) => console.warn("[procurement-analytics] stock levels failed", cause));
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const analytics = useMemo(
     () => (workspace ? buildProcurementAnalytics(workspace) : null),
     [workspace],
   );
   const suggestions = useMemo(
-    () => (workspace && validTarget ? buildReorderSuggestions(workspace, parsedTarget) : []),
-    [parsedTarget, validTarget, workspace],
+    () => (workspace && validTarget ? buildReorderSuggestions(workspace, parsedTarget, levels) : []),
+    [levels, parsedTarget, validTarget, workspace],
   );
 
   if (loading && !workspace) {
@@ -217,6 +230,10 @@ export default function ProcurementAnalyticsPage() {
             <div className="text-[14px] font-bold text-foreground">{t("Suggested reorder")}</div>
             <div className="mt-1 text-[10px] text-muted-foreground">
               {t("Uses current stock plus quantities already on open purchase orders.")}
+              {" "}
+              {lang === "ar"
+                ? "حدود الصنف الأدنى والأعلى تتقدّم على الهدف العام."
+                : "An item's own minimum and maximum come before the general target."}
             </div>
           </div>
           <label className="flex items-center gap-2 text-[10px] font-semibold text-muted-foreground">
@@ -272,6 +289,11 @@ export default function ProcurementAnalyticsPage() {
                     </td>
                     <td className="px-5 py-3 text-end text-[11px] font-bold text-primary">
                       {item.suggestedQuantity}
+                      {item.min !== null || item.max !== null ? (
+                        <span className="block text-[11px] font-medium text-muted-foreground">
+                          {lang === "ar" ? "أدنى" : "Min"} {item.min ?? "—"} · {lang === "ar" ? "أعلى" : "Max"} {item.max ?? "—"}
+                        </span>
+                      ) : null}
                     </td>
                   </tr>
                 ))}
