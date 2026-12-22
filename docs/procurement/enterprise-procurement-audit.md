@@ -4,8 +4,9 @@ Audited at commit `6922339` (22 December 2026) from the migrations, RPCs, RLS
 policies, dashboard pages and tests, using the Graphify index built at that same
 commit, plus read-only counts from the production database.
 
-- Status of phases 1 to 3: built on the pull-request branch. **Not merged, not
-  deployed, no production migration applied.**
+- Status of phases 1 to 3: both migrations were applied to production on 22
+  December 2026 with the owner's approval, before the merge. The screen goes live
+  when the pull request is merged.
 - Phases 4 to 7: designed below, not built.
 
 ## 1. What exists and what is missing
@@ -131,7 +132,7 @@ made from scans are ordinary receipts and stay.
 
 | Phase | Scope | Decisions needed first |
 |---|---|---|
-| 4. FOC and receiving | FOC agreed and received, rejected quantity with reason, gift items outside the PO (any staff, reason, logged, cost 0), 2% price-variance limit (closes A4), GRN print, minimum and maximum stock | FOC value: zero cost, or spread over paid units |
+| 4. FOC and receiving | FOC agreed and received, rejected quantity with reason, gift items outside the PO (any staff, reason, logged, cost 0), 2% price-variance limit (closes A4), GRN print, minimum and maximum stock | Decided by the owner: spread the paid amount over all units, free ones included. Gifts from outside the PO stay at cost 0 |
 | 5. Supplier invoices | Invoice header and lines, files, three-way matching with tolerances, credit notes, price history, sub-cent unit costs; OCR as a suggestion only | Who may see supplier money; OCR provider and budget |
 | 6. Costing and payables | Landed cost (A1), opening cost (A2), reversals (A3), cost layers, terms, payments, balances | Opening cost for the 322 variants; weighted average or FIFO |
 | 7. Analytics and controls | Fill rate, variance, lead time, ageing, approval limits | None |
