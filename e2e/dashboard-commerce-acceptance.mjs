@@ -1422,6 +1422,37 @@ try {
     "staff browser approves and issues PO, approves receiving, excludes damage and prevents duplicate stock",
   );
 
+  {
+    // Scan receiving on a real PostgreSQL server with parallel connections. The
+    // count is cleared at the end, so the figures checked below do not change.
+    const scanOnce = (requestId) =>
+      staff.rpc("receiving_scan", {
+        p_po_id: poId,
+        p_request_id: requestId,
+        p_po_item_id: poItem.id,
+      });
+    const scanLine = async () =>
+      (await rpc(staff, "receiving_scan_state", { p_po_id: poId })).lines[0];
+    const { remaining } = await scanLine();
+    assert.ok(remaining > 0);
+    const oneScan = randomUUID();
+    const sameScan = await Promise.all([1, 2, 3, 4].map(() => scanOnce(oneScan)));
+    assert.equal(new Set(sameScan.map((r) => r.data?.scanId)).size, 1);
+    assert.equal((await scanLine()).counted, 1, "Parallel retries of one scan count once");
+    const parallel = await Promise.all(
+      Array.from({ length: remaining + 4 }, () => scanOnce(randomUUID())),
+    );
+    assert.equal(parallel.filter((r) => r.data?.result === "accepted").length, remaining - 1);
+    assert.equal(parallel.filter((r) => r.data?.result === "exceeds_remaining").length, 5);
+    assert.equal((await scanLine()).counted, remaining, "Parallel scanners never pass the order");
+    for (const outsider of [customer, anonymous])
+      assert.ok((await outsider.rpc("receiving_scan_state", { p_po_id: poId })).error);
+    await rpc(staff, "receiving_scan_reset", { p_po_id: poId });
+    assert.equal((await scanLine()).counted, 0);
+    assert.equal(await stock(), 21, "Scanning alone never changes stock");
+    checked("parallel scan receiving counts each scan once and never exceeds the order");
+  }
+
 
   // Verify brand completeness, weighted cost, procurement relationships and collection creation
   // through the actual staff browser and local database (never production).
