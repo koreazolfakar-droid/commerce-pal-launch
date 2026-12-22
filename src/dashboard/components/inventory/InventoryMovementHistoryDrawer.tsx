@@ -18,6 +18,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { formatDateTime } from "@/dashboard/lib/format";
 
 const PAGE_SIZE = 25;
 
@@ -76,7 +77,7 @@ function MovementSkeleton() {
 }
 
 function MovementCard({ movement }: { movement: DashboardInventoryMovement }) {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const positive = movement.quantityDelta > 0;
   const neutral = movement.quantityDelta === 0;
   const deltaClass = neutral
@@ -94,7 +95,7 @@ function MovementCard({ movement }: { movement: DashboardInventoryMovement }) {
             {movementName(movement.movementType)}
           </div>
           <div className="mt-1 text-[10px] text-slate-400">
-            {new Date(movement.createdAt).toLocaleString()}
+            {formatDateTime(movement.createdAt, lang)}
           </div>
         </div>
         <span

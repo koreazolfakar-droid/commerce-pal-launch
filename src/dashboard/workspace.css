@@ -289,7 +289,7 @@
   letter-spacing: -0.035em;
 }
 .dashboard-theme-scope .dashboard-page-eyebrow {
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   letter-spacing: 0.12em;
   font-weight: 700;
   color: var(--dashboard-accent);
@@ -304,7 +304,7 @@
   color: var(--color-muted-foreground);
 }
 .dashboard-theme-scope .dashboard-main :where([class~="text-[10px]"]) {
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   line-height: 1.55;
 }
 .dashboard-theme-scope .dashboard-main :where([class~="text-[11px]"]) {
@@ -520,7 +520,7 @@
 }
 .dashboard-theme-scope .dashboard-kpi-detail {
   color: var(--color-muted-foreground);
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
 }
 .dashboard-theme-scope .dashboard-overview-secondary .dashboard-kpi {
   padding: 1rem 1.25rem;
@@ -914,7 +914,7 @@
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   line-height: 1.45;
   letter-spacing: 0.055em;
   font-weight: 700;
@@ -1033,7 +1033,7 @@
   background: color-mix(in oklab, var(--color-muted) 60%, var(--dashboard-surface));
 }
 .dashboard-theme-scope .dashboard-catalog-panel th {
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: 0.04em;
   color: var(--dashboard-muted);
@@ -1202,7 +1202,7 @@
 }
 .dashboard-theme-scope .dashboard-brand-caption {
   margin-block-start: .35rem;
-  font-size: .595rem;
+  font-size: 0.75rem;
   font-weight: 650;
   letter-spacing: .16em;
   color: var(--sc-command-secondary);
@@ -1221,7 +1221,7 @@
 }
 .dashboard-theme-scope .dashboard-sidebar-section {
   color: var(--sc-command-secondary);
-  font-size: .65rem;
+  font-size: 0.75rem;
   font-weight: 750;
   letter-spacing: .09em;
   text-transform: uppercase;
@@ -1325,7 +1325,7 @@
 }
 .dashboard-theme-scope .dashboard-header-location-brand {
   color: var(--color-muted-foreground);
-  font-size: .72rem;
+  font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: -.015em;
 }
@@ -1812,7 +1812,7 @@
   min-height: 2.25rem;
   padding-inline: 0.75rem;
   color: #9eacc2;
-  font-size: 0.66rem;
+  font-size: 0.75rem;
   letter-spacing: 0.12em;
 }
 
@@ -1957,7 +1957,7 @@
 .dashboard-theme-scope .dashboard-mobile-nav-item {
   position: relative;
   min-height: 4.25rem;
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   letter-spacing: 0.01em;
 }
 
@@ -2086,7 +2086,7 @@
   }
 
   .dashboard-theme-scope .dashboard-kpi-label {
-    font-size: 0.74rem;
+    font-size: 0.75rem;
   }
 
   .dashboard-theme-scope .dashboard-kpi-value {
@@ -2245,7 +2245,7 @@
   .dashboard-theme-scope .dashboard-responsive-table tbody td::before {
     content: attr(data-label);
     color: var(--sc-redesign-muted);
-    font-size: 0.69rem;
+    font-size: 0.75rem;
     font-weight: 700;
     line-height: 1.5;
   }
@@ -2653,7 +2653,7 @@
 }
 .dashboard-theme-scope .dashboard-product-ai-start-count {
   color: var(--color-muted-foreground);
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 600;
 }
 .dashboard-theme-scope .dashboard-product-ai-start-button {

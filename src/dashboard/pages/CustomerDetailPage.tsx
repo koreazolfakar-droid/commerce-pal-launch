@@ -10,6 +10,7 @@ import {
   updateDashboardCustomer,
   type DashboardCustomerDetail,
 } from "@/dashboard/data/customers";
+import { MONEY_LOCALE, dashboardLocale } from "@/dashboard/lib/format";
 
 function Panel({
   title,
@@ -34,7 +35,7 @@ function Panel({
 
 export default function CustomerDetailPage({ id }: { id: string }) {
   const { t, lang } = useLanguage();
-  const locale = lang === "ar" ? "ar" : "en-US";
+  const locale = dashboardLocale(lang);
   const requestVersion = useRef(0);
   const saveLock = useRef<string | null>(null);
   const activeCustomerId = useRef(id);
@@ -188,7 +189,7 @@ export default function CustomerDetailPage({ id }: { id: string }) {
   }
 
   const money = (value: number) =>
-    new Intl.NumberFormat(locale, { style: "currency", currency: "USD" }).format(value);
+    new Intl.NumberFormat(MONEY_LOCALE, { style: "currency", currency: "USD" }).format(value);
 
   return (
     <div>
@@ -324,7 +325,7 @@ export default function CustomerDetailPage({ id }: { id: string }) {
                       </div>
                     </div>
                     <div className="text-[12px] font-bold text-foreground">
-                      {new Intl.NumberFormat(locale, {
+                      {new Intl.NumberFormat(MONEY_LOCALE, {
                         style: "currency",
                         currency: order.currency || "USD",
                       }).format(order.total)}

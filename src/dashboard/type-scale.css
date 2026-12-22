@@ -1,0 +1,55 @@
+/*
+ * Dashboard type floor and labels.
+ *
+ * Older screens set 8–11px text in more than 1,200 places, wrote section
+ * labels in tracked capitals and used 800–900 weights for emphasis. That
+ * reads as a generated template and is hard to read on a phone. These rules
+ * apply one scale everywhere inside the dashboard (never the storefront):
+ *
+ *   12px  labels, table heads, badges, helper text (the minimum)
+ *   13px  controls and dense body text
+ *   14px  body
+ *   600–700 for emphasis, never heavier
+ *
+ * Sentence-case labels come straight from the source text, which is already
+ * written that way; capitals only came from CSS.
+ */
+
+/* 1. Minimum size: 8, 9, 10 and 11px all become 12px. */
+.dashboard-theme-scope :is(.text-\[8px\], .text-\[9px\], .text-\[10px\], .text-\[11px\]) {
+  font-size: 0.75rem;
+}
+/* Count bubbles and initials sit in fixed-size circles: keep them legible
+   without breaking the circle. */
+.dashboard-theme-scope
+  :is(.text-\[8px\], .text-\[9px\], .text-\[10px\], .text-\[11px\])[class*="size-"] {
+  font-size: 0.6875rem;
+}
+
+/* 2. Labels in sentence case, no tracking. */
+.dashboard-theme-scope .uppercase {
+  text-transform: none;
+  letter-spacing: 0;
+}
+.dashboard-theme-scope :is(.dashboard-page-eyebrow, .dashboard-sidebar-section) {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.dashboard-theme-scope .sidebar-polished .dashboard-sidebar-section {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+/* 3. Emphasis tops out at bold; black weights look shouty in IBM Plex. */
+.dashboard-theme-scope :is(.font-black, .font-extrabold) {
+  font-weight: 700;
+}
+
+/* 4. Figures line up in tables, totals and counters. */
+.dashboard-theme-scope :is(table td, .tabular-nums) {
+  font-variant-numeric: tabular-nums;
+}
