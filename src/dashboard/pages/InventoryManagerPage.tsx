@@ -1,4 +1,6 @@
+import "@/dashboard/styles/inventory.css";
 import { paginationItems } from "@/dashboard/components/inventory/inventoryPagination";
+import { dashboardLocale } from "@/dashboard/lib/format";
 import DashboardLoadError from "@/dashboard/components/DashboardLoadError";
 import DashboardListViews from "@/dashboard/components/layout/DashboardListViews";
 import { useDashboardQueryState } from "@/dashboard/hooks/useDashboardQueryState";
@@ -11,7 +13,6 @@ import {
   ChevronLeft,
   ChevronRight,
   Filter,
-  Loader2,
   RefreshCw,
   Search,
   SlidersHorizontal,
@@ -331,218 +332,292 @@ export default function InventoryManagerPage() {
     }
   };
 
+  const ar = lang === "ar";
+  const numberLocale = dashboardLocale(lang);
+  const formatCount = (value: number) => value.toLocaleString(numberLocale);
+  const stockView: "all" | "low" | "out" = !onlyLow ? "all" : threshold > 0 ? "low" : "out";
+  const stockViews = [
+    { value: "all", label: "All stock", count: summary.variantCount, low: false, limit: 10, tone: "" },
+    {
+      value: "low",
+      label: "Low stock",
+      count: low,
+      low: true,
+      limit: 10,
+      tone: "bg-amber-50 text-amber-800 dark:bg-amber-950/30 dark:text-amber-200",
+    },
+    {
+      value: "out",
+      label: "Out of stock",
+      count: out,
+      low: true,
+      limit: 0,
+      tone: "bg-rose-50 text-rose-800 dark:bg-rose-950/30 dark:text-rose-200",
+    },
+  ] as const;
+
+  const header = (
+    <PageHeader
+      eyebrow="Commerce / Operations"
+      title="Inventory control"
+      description={
+        ar
+          ? "مخزون كل نسخة من المنتجات. كل تغيير يُسجَّل كحركة مخزون."
+          : "Stock for every variant. Each change is recorded as a movement."
+      }
+    >
+      <button onClick={() => void load(true)} disabled={refreshing || loading} className="dashboard-button">
+        <RefreshCw className={`size-3.5 ${refreshing ? "animate-spin" : ""}`} />
+        {t("Refresh inventory")}
+      </button>
+    </PageHeader>
+  );
+
   if (loading) {
     return (
-      <div role="status"
-        aria-label={lang === "ar" ? "جارٍ تحميل المخزون" : "Loading inventory"}
-        className="grid min-h-[420px] place-items-center rounded-2xl border border-border bg-card">
-        <Loader2 className="size-6 animate-spin text-[#5968ea]" />
+      <div className="sc-list-page sc-inv-page">
+        {header}
+        <div
+          role="status"
+          aria-label={ar ? "جارٍ تحميل المخزون" : "Loading inventory"}
+          className="sc-list-panel sc-inv-skeleton"
+        >
+          <div className="sc-inv-skeleton-tabs">
+            {[0, 1, 2].map((item) => (
+              <span key={item} />
+            ))}
+          </div>
+          <div className="sc-inv-skeleton-toolbar">
+            <span />
+          </div>
+          {[0, 1, 2, 3, 4].map((item) => (
+            <div key={item} className="sc-inv-skeleton-row">
+              <span className="sc-inv-skeleton-thumb" />
+              <span className="sc-inv-skeleton-lines">
+                <span />
+                <span />
+              </span>
+            </div>
+          ))}
+        </div>
       </div>
     );
   }
 
   if (error && !rows.length) {
     return (
-      <div>
-        <h1 className="mb-5 text-2xl font-bold">{t("Inventory control")}</h1>
+      <div className="sc-list-page sc-inv-page">
+        {header}
         <DashboardLoadError message={error} busy={refreshing} onRetry={() => void load(true)} />
       </div>
     );
   }
 
   return (
-    <div>
+    <div className="sc-list-page sc-inv-page">
       {error && (
         <DashboardLoadError message={error} busy={refreshing} onRetry={() => void load(true)} />
       )}
-      <PageHeader
-        eyebrow="Commerce / Operations"
-        title="Inventory control"
-        description="Stock for every variant. Each change is recorded as a movement."
-      >
-        <button
-          onClick={() => void load(true)}
-          disabled={refreshing}
-          className="dashboard-button"
+      {header}
+
+      <div className="sc-list-panel sc-inv-panel" aria-busy={refreshing}>
+        <nav
+          className="sc-list-tabs dashboard-inventory-stock-tabs"
+          aria-label={t("Inventory stock views")}
         >
-          <RefreshCw className={`size-3.5 ${refreshing ? "animate-spin" : ""}`} />
-          {t("Refresh inventory")}
-        </button>
-      </PageHeader>
-
-      <DashboardListViews
-        scope="inventory"
-        keys={["category", "onlyLow", "threshold", "pageSize", "attention"]}
-        presets={[
-          { name: "Low stock", query: "onlyLow=1&threshold=10" },
-          { name: "Out of stock", query: "onlyLow=1&threshold=0&attention=out" },
-        ]}
-      />
-
-      <div className="dashboard-summary-grid mb-3 grid grid-cols-3 gap-2 sm:gap-3">
-        <div className="dashboard-metric-card rounded-xl border border-border bg-card p-3 sm:p-4">
-          <div className="text-xs text-slate-500">{t("Total units")}</div>
-          <div className="mt-1 text-2xl font-bold tabular-nums text-foreground">{totalUnits}</div>
-          <div className="mt-1 text-xs text-muted-foreground">
-            {summary.variantCount} {t("variants")}
+          <div className="sc-list-tabs-track">
+            {stockViews.map((view) => {
+              const selected = stockView === view.value;
+              return (
+                <button
+                  key={view.value}
+                  type="button"
+                  aria-pressed={selected}
+                  onClick={() => {
+                    setOnlyLow(view.low);
+                    setThreshold(view.limit);
+                    setPage(1);
+                  }}
+                  className={`sc-list-tab${selected ? " is-active" : ""}`}
+                >
+                  <span>{t(view.label)}</span>
+                  <span
+                    className={`sc-list-tab-count${view.tone && view.count > 0 ? ` sc-inv-tone ${view.tone}` : ""}`}
+                  >
+                    {formatCount(view.count)}
+                  </span>
+                </button>
+              );
+            })}
           </div>
-        </div>
-        <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-3 dark:border-amber-800/50 dark:bg-amber-950/30 sm:p-4">
-          <div className="text-xs text-amber-800 dark:text-amber-200">{t("Low stock variants")}</div>
-          <div className="mt-1 text-2xl font-bold text-amber-800 dark:text-amber-200">{low}</div>
-        </div>
-        <div className="rounded-xl border border-rose-200 bg-rose-50/60 p-3 dark:border-rose-800/50 dark:bg-rose-950/30 sm:p-4">
-          <div className="text-xs text-rose-800 dark:text-rose-200">{t("Out of stock variants")}</div>
-          <div className="mt-1 text-2xl font-bold text-rose-800 dark:text-rose-200">{out}</div>
-        </div>
-      </div>
+        </nav>
 
-      <div className="dashboard-inventory-stock-tabs mb-2 flex flex-wrap items-center gap-2" role="group" aria-label={t("Inventory stock views")}>
-        {[
-          { label: "All stock", selected: !onlyLow, low: false, limit: 10 },
-          { label: "Low stock", selected: onlyLow && threshold > 0, low: true, limit: 10 },
-          { label: "Out of stock", selected: onlyLow && threshold === 0, low: true, limit: 0 },
-        ].map((view) => (
-          <button
-            key={view.label}
-            type="button"
-            aria-pressed={view.selected}
-            onClick={() => {
-              setOnlyLow(view.low);
-              setThreshold(view.limit);
-              setPage(1);
-            }}
-            className={`min-h-10 rounded-lg border px-3 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 ${
-              view.selected
-                ? "border-blue-500 bg-blue-50 text-blue-800 dark:border-blue-400 dark:bg-blue-950/60 dark:text-blue-100"
-                : "border-border bg-card text-foreground hover:bg-muted/60"
-            }`}
-          >
-            {t(view.label)}
-          </button>
-        ))}
-      </div>
-      <div className="dashboard-filter-panel dashboard-inventory-toolbar mb-3 rounded-xl border border-border bg-card p-3 sm:p-3.5">
-        <div className="flex flex-col gap-3">
-          <div className="flex min-w-0 items-center gap-2">
-            <div className="relative min-w-0 flex-1">
-              <Search className="absolute start-3 top-1/2 size-4 -translate-y-1/2 text-slate-500" />
+        <div className="sc-list-toolbar sc-inv-toolbar">
+          <div className="sc-inv-search-row">
+            <label className="sc-list-search">
+              <Search aria-hidden="true" />
               <input
                 value={query}
-                onChange={(event) => { setQuery(event.target.value); setPage(1); }}
+                onChange={(event) => {
+                  setQuery(event.target.value);
+                  setPage(1);
+                }}
                 placeholder={t("Search product, variant, SKU, barcode, or brand")}
                 aria-label={t("Search product, variant, SKU, barcode, or brand")}
-                className="h-11 w-full rounded-lg border border-border bg-background ps-10 pe-10 text-sm text-foreground outline-none placeholder:text-muted-foreground focus-visible:border-blue-600 focus-visible:ring-2 focus-visible:ring-blue-600/20"
+                className="sc-list-control sc-inv-search-input"
               />
               {query && (
-                <button type="button" aria-label={t("Clear inventory search")}
+                <button
+                  type="button"
+                  aria-label={t("Clear inventory search")}
                   title={t("Clear inventory search")}
-                  onClick={() => { setQuery(""); setPage(1); }}
-                  className="absolute end-1 top-1/2 grid size-9 -translate-y-1/2 place-items-center rounded-md text-muted-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-blue-600">
+                  onClick={() => {
+                    setQuery("");
+                    setPage(1);
+                  }}
+                  className="sc-inv-search-clear"
+                >
                   <X className="size-4" />
                 </button>
               )}
-            </div>
+            </label>
             <button
               type="button"
               aria-expanded={filtersOpen}
               onClick={() => setFiltersOpen((open) => !open)}
-              className="flex size-11 shrink-0 items-center justify-center rounded-lg border border-border bg-background text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 lg:hidden"
+              className={`sc-inv-filter-toggle lg:hidden${activeFilterCount > 0 ? " has-filters" : ""}`}
               aria-label={t("Advanced inventory filters")}
             >
-              <SlidersHorizontal className="size-5" />
-              {activeFilterCount > 0 && <span className="ms-1 text-xs font-bold tabular-nums">{activeFilterCount}</span>}
+              <SlidersHorizontal className="size-4" aria-hidden="true" />
+              {activeFilterCount > 0 && (
+                <span className="sc-inv-filter-count">{activeFilterCount}</span>
+              )}
             </button>
           </div>
-          <div className={`${filtersOpen ? "flex" : "hidden"} flex-wrap items-center gap-2 lg:flex`}>
-            <select
-              value={category}
-              onChange={(event) => { setCategory(event.target.value); setPage(1); }}
-              aria-label={t("All categories")}
-              className="h-11 min-w-0 max-w-full flex-1 rounded-lg border border-border bg-background px-3 text-sm font-medium text-foreground sm:flex-none"
+          <div className={`sc-list-filters sc-inv-filters${filtersOpen ? " is-open" : ""}`}>
+            <label className="sc-list-select is-plain sc-inv-category">
+              <span className="sr-only">{t("All categories")}</span>
+              <select
+                value={category}
+                onChange={(event) => {
+                  setCategory(event.target.value);
+                  setPage(1);
+                }}
+                aria-label={t("All categories")}
+                className="sc-list-control"
+              >
+                <option value="all">{t("All categories")}</option>
+                {categories.items.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.name}
+                  </option>
+                ))}
+                {categories.hasUncategorized && (
+                  <option value="uncategorized">{t("Uncategorized")}</option>
+                )}
+              </select>
+            </label>
+            <label
+              className="sc-inv-threshold"
+              title={
+                ar
+                  ? "الكمية التي يُعتبر عندها المتغير منخفض المخزون"
+                  : "A variant counts as low stock at or below this quantity"
+              }
             >
-              <option value="all">{t("All categories")}</option>
-              {categories.items.map((item) => (
-                <option key={item.id} value={item.id}>{item.name}</option>
-              ))}
-              {categories.hasUncategorized && (
-                <option value="uncategorized">{t("Uncategorized")}</option>
-              )}
-            </select>
-            <label className="flex h-11 items-center gap-2 rounded-lg border border-border bg-background px-3 text-sm font-medium text-foreground">
-              <SlidersHorizontal className="size-4" />
-              {t("Low ≤")}
+              <span>{t("Low ≤")}</span>
               <input
                 value={threshold}
-                onChange={(event) => { setThreshold(Math.max(0, Number(event.target.value) || 0)); setPage(1); }}
+                onChange={(event) => {
+                  setThreshold(Math.max(0, Number(event.target.value) || 0));
+                  setPage(1);
+                }}
                 type="number"
                 min={0}
+                inputMode="numeric"
                 aria-label={t("Low stock threshold")}
-                className="w-14 bg-transparent text-sm text-foreground outline-none"
               />
             </label>
             <button
               type="button"
-              onClick={() => { setOnlyLow((current) => !current); setPage(1); }}
+              onClick={() => {
+                setOnlyLow((current) => !current);
+                setPage(1);
+              }}
               aria-pressed={onlyLow}
-              className={`flex min-h-11 items-center gap-2 rounded-lg border px-3 text-sm font-semibold ${
-                onlyLow ? "border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-200" : "border-border bg-background text-foreground"
-              }`}
+              className={`sc-inv-toggle${onlyLow ? " is-active" : ""}`}
             >
-              <Filter className="size-4" />
+              <Filter className="size-3.5" aria-hidden="true" />
               {t("Low stock only")}
             </button>
             <button
               type="button"
-              onClick={() => { setQuery(""); setCategory("all"); setOnlyLow(false); setThreshold(10); setPage(1); }}
-              className="min-h-11 rounded-lg px-3 text-sm font-semibold text-primary hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
+              onClick={() => {
+                setQuery("");
+                setCategory("all");
+                setOnlyLow(false);
+                setThreshold(10);
+                setPage(1);
+              }}
+              className="sc-list-text-button"
             >
               {t("Reset filters")}
             </button>
           </div>
+          <DashboardListViews
+            scope="inventory"
+            keys={["category", "onlyLow", "threshold", "pageSize", "attention"]}
+            presets={[
+              { name: "Low stock", query: "onlyLow=1&threshold=10" },
+              { name: "Out of stock", query: "onlyLow=1&threshold=0&attention=out" },
+            ]}
+          />
         </div>
-      </div>
 
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-        <p>
-          {lang === "ar"
-            ? "لحفظ الكمية، اضغط Enter أو اخرج من حقل الكمية. الحقل الفارغ لا يغيّر المخزون."
-            : "Press Enter or leave the quantity field to save. An empty field never changes stock."}
-        </p>
-        {inventoryDirty && (
-          <div className="flex flex-wrap items-center gap-2" role="status">
+        <div className="sc-list-statusbar sc-inv-statusbar">
+          <p className="sc-inv-status-text">
             <span>
-              {pendingDraftCount} {lang === "ar" ? "تعديلات لم تُحفظ" : "unsaved quantity edits"}
+              <span className="sc-inv-strong">{formatCount(totalUnits)}</span>{" "}
+              {ar ? "وحدة في المخزون" : "units on hand"}
             </span>
-            <button
-              type="button"
-              disabled={Boolean(savingId)}
-              onClick={() => {
-                if (savingRef.current) return;
-                draftSnapshots.current.clear();
-                setDraftStocks({});
-              }}
-              className="min-h-9 rounded-lg border border-border bg-card px-3 font-semibold text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:opacity-50"
-            >
-              {lang === "ar" ? "إلغاء التعديلات" : "Discard edits"}
-            </button>
-          </div>
-        )}
-      </div>
-
-      <div className="dashboard-catalog-panel overflow-hidden rounded-xl border border-border bg-card shadow-sm">
-        <div className="flex items-center justify-between border-b border-border p-3 sm:px-5 sm:py-3.5">
-          <div>
-            <div className="text-[15px] font-bold text-foreground">{t("Inventory products")}</div>
-            <div className="mt-1 text-xs text-muted-foreground">
-              {t(paginationMode === "products" ? "All variants are included in each product group." : "Products are grouped by ID. Counts apply to variants on this page.")}
+            <span className="sc-inv-status-sep" aria-hidden="true" />
+            <span>
+              {paginationMode === "products"
+                ? ar
+                  ? "كل نسخ المنتج معروضة داخل مجموعته."
+                  : "All variants are included in each product group."
+                : t("Products are grouped by ID. Counts apply to variants on this page.")}
+            </span>
+          </p>
+          {inventoryDirty ? (
+            <div className="sc-inv-unsaved" role="status">
+              <span>
+                <span className="sc-inv-strong">{pendingDraftCount}</span>{" "}
+                {ar ? "تعديلات لم تُحفظ" : "unsaved quantity edits"}
+              </span>
+              <button
+                type="button"
+                disabled={Boolean(savingId)}
+                onClick={() => {
+                  if (savingRef.current) return;
+                  draftSnapshots.current.clear();
+                  setDraftStocks({});
+                }}
+                className="sc-list-bulk-button"
+              >
+                {ar ? "إلغاء التعديلات" : "Discard edits"}
+              </button>
             </div>
-          </div>
-          <span className="rounded-full bg-muted px-2.5 py-1 text-xs font-semibold text-muted-foreground">
-            {totalCount ? `${pageStart + 1}–${pageEnd} of ${totalCount}` : t("0 shown")}
-          </span>
+          ) : (
+            <p className="sc-inv-hint">
+              {ar
+                ? "لحفظ الكمية، اضغط Enter أو اخرج من حقل الكمية. الحقل الفارغ لا يغيّر المخزون."
+                : "Press Enter or leave the quantity field to save. An empty field never changes stock."}
+            </p>
+          )}
         </div>
 
+        <h2 className="sr-only">{t("Inventory products")}</h2>
         <InventoryGroupedList
           rows={pageRows}
           completeGroups={paginationMode === "products"}
@@ -550,27 +625,51 @@ export default function InventoryManagerPage() {
           savingId={savingId}
           draftStocks={draftStocks}
           movementLoading={movementLoading}
-          onDraftChange={(id, value) =>
-            setDraftStocks((current) => ({ ...current, [id]: value }))
-          }
+          onDraftChange={(id, value) => setDraftStocks((current) => ({ ...current, [id]: value }))}
           onCommit={(row) => void commitAbsolute(row)}
           onChangeBy={(row, delta) => void changeBy(row, delta)}
           onHistory={(row) => setHistoryRow(row)}
         />
         {!totalCount && (
-          <div className="p-12 text-center text-sm text-muted-foreground">
-            <Boxes className="mx-auto mb-3 size-8 text-slate-300" />
-            {t("No inventory variants match these filters.")}
+          <div className="sc-inv-empty">
+            <Boxes className="size-6" aria-hidden="true" />
+            <p className="sc-inv-empty-title">{t("No inventory variants match these filters.")}</p>
+            {activeFilterCount > 0 ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setQuery("");
+                  setCategory("all");
+                  setOnlyLow(false);
+                  setThreshold(10);
+                  setPage(1);
+                }}
+                className="dashboard-button"
+              >
+                {t("Reset filters")}
+              </button>
+            ) : (
+              <p className="sc-inv-empty-text">
+                {ar
+                  ? "أضف منتجًا مع تتبّع المخزون ليظهر هنا."
+                  : "Add a product with inventory tracking to manage its stock here."}
+              </p>
+            )}
           </div>
         )}
 
         {totalCount > 0 && (
-          <div className="flex flex-col gap-3 border-t border-border bg-muted/30 px-3.5 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5">
-            <div className="flex items-center justify-between gap-3 sm:justify-start">
-              <span className="text-xs font-semibold text-slate-500">
-                {t("Showing")} {pageStart + 1}–{pageEnd} {t("of")} {totalCount} {t(paginationMode === "products" ? "products" : "variants")}
+          <div className="sc-inv-footer">
+            <div className="sc-inv-footer-meta">
+              <span className="sc-inv-range">
+                {t("Showing")}{" "}
+                <span className="sc-inv-strong">
+                  {formatCount(pageStart + 1)}–{formatCount(pageEnd)}
+                </span>{" "}
+                {t("of")} <span className="sc-inv-strong">{formatCount(totalCount)}</span>{" "}
+                {t(paginationMode === "products" ? "products" : "variants")}
               </span>
-              <label className="flex items-center gap-2 text-[10px] font-semibold text-slate-500">
+              <label className="sc-inv-page-size">
                 {t("Per page")}
                 <select
                   value={pageSize}
@@ -578,7 +677,6 @@ export default function InventoryManagerPage() {
                     setPageSize(Number(event.target.value));
                     setPage(1);
                   }}
-                  className="h-9 rounded-lg border border-border bg-background px-2 text-xs font-semibold text-foreground outline-none focus:border-blue-500"
                   aria-label={t("Inventory rows per page")}
                 >
                   <option value={20}>20</option>
@@ -588,15 +686,12 @@ export default function InventoryManagerPage() {
               </label>
             </div>
 
-            <nav
-              className="flex items-center justify-center gap-1"
-              aria-label={t("Inventory pagination")}
-            >
+            <nav className="sc-inv-pager" aria-label={t("Inventory pagination")}>
               <button
                 type="button"
                 onClick={() => setPage((current) => Math.max(1, current - 1))}
                 disabled={safePage <= 1}
-                className="grid size-9 place-items-center rounded-lg border border-border bg-card text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:cursor-not-allowed disabled:opacity-35"
+                className="sc-inv-page-button"
                 aria-label={t("Previous inventory page")}
               >
                 <ChevronLeft className="size-4 rtl:rotate-180" />
@@ -609,19 +704,12 @@ export default function InventoryManagerPage() {
                     type="button"
                     onClick={() => setPage(item)}
                     aria-current={item === safePage ? "page" : undefined}
-                    className={`min-w-9 rounded-lg border px-2 py-2 text-[11px] font-bold transition ${
-                      item === safePage
-                        ? "border-indigo-500 bg-indigo-600 text-white"
-                        : "border-border bg-card text-foreground hover:bg-muted/60"
-                    }`}
+                    className={`sc-inv-page-button${item === safePage ? " is-current" : ""}`}
                   >
-                    {item}
+                    {formatCount(item)}
                   </button>
                 ) : (
-                  <span
-                    key={item}
-                    className="grid size-9 place-items-center text-[11px] text-slate-400"
-                  >
+                  <span key={item} className="sc-inv-page-gap" aria-hidden="true">
                     …
                   </span>
                 ),
@@ -631,7 +719,7 @@ export default function InventoryManagerPage() {
                 type="button"
                 onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
                 disabled={safePage >= totalPages}
-                className="grid size-9 place-items-center rounded-lg border border-border bg-card text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:cursor-not-allowed disabled:opacity-35"
+                className="sc-inv-page-button"
                 aria-label={t("Next inventory page")}
               >
                 <ChevronRight className="size-4 rtl:rotate-180" />
