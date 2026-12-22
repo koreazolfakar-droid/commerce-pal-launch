@@ -486,6 +486,8 @@ export const dashboardUiArabic: Record<string, string> = {
   Actions: "الإجراءات",
   "Back to orders": "العودة إلى الطلبات",
   unit: "وحدة",
+  units: "وحدات",
+  "Product status": "حالة المنتج",
   "Clear filters": "مسح الفلاتر",
   "Product / Variant": "المنتج / النسخة",
   "Receive PO": "استلام أمر شراء",

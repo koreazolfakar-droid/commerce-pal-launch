@@ -121,7 +121,13 @@ try {
   await page.getByRole("link", { name: "Back to list", exact: true }).click();
   await page.getByRole("button", { name: "Phone 35", exact: false }).first().waitFor();
   assert.equal(new URL(page.url()).searchParams.get("page"), "2");
-  assert.equal(await page.getByLabel("Status", { exact: true }).inputValue(), "Draft");
+  assert.equal(
+    await page
+      .getByRole("navigation", { name: "Product status", exact: true })
+      .getByRole("button", { name: /^Draft/ })
+      .getAttribute("aria-pressed"),
+    "true",
+  );
   await page.getByRole("button", { name: "Out of stock", exact: true }).click();
   assert.equal(new URL(page.url()).searchParams.get("stock"), "out");
   assert.equal(new URL(page.url()).searchParams.has("page"), false);
