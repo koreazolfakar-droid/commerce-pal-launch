@@ -1,4 +1,5 @@
 import DashboardListViews from "@/dashboard/components/layout/DashboardListViews";
+import ListStatusTabs from "@/dashboard/components/layout/ListStatusTabs";
 import { useDashboardQueryState } from "@/dashboard/hooks/useDashboardQueryState";
 import { PageHeader } from "@/dashboard/components/layout/PageTitle";
 import { useLanguage } from "@/dashboard/i18n";
@@ -26,17 +27,6 @@ import {
   type DashboardCustomerListResult,
 } from "@/dashboard/data/customers";
 import { MONEY_LOCALE, dashboardLocale } from "@/dashboard/lib/format";
-
-function StatCard({ label, value, detail }: { label: string; value: string; detail: string }) {
-  const { t } = useLanguage();
-  return (
-    <div className="dashboard-metric-card rounded-2xl border border-border bg-card p-5">
-      <div className="text-[11px] text-slate-400">{t(label)}</div>
-      <div className="mt-2 text-2xl font-bold tracking-tight tabular-nums text-foreground">{value}</div>
-      <div className="mt-1 text-[10px] text-slate-400">{t(detail)}</div>
-    </div>
-  );
-}
 
 export default function CustomersPage() {
   const { t, lang } = useLanguage();
@@ -204,7 +194,7 @@ export default function CustomersPage() {
   const pending = loading || refreshing || (!activeResult && !error);
 
   return (
-    <div>
+    <div className="sc-list-page">
       <PageHeader
         eyebrow="Commerce / Customers"
         title="Customers"
@@ -226,66 +216,52 @@ export default function CustomersPage() {
         </button>
       </PageHeader>
 
-      <DashboardListViews
-        scope="customers"
-        keys={["filter"]}
-        presets={[
-          { name: "VIP customers", query: "filter=vip" },
-          { name: "Blocked customers", query: "filter=blocked" },
-        ]}
-      />
-
-      <div className="dashboard-summary-grid grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard
-          label={t("Total customers")}
-          value={stats ? stats.total.toLocaleString(locale) : "—"}
-          detail="Real CRM records"
+      <div className="sc-list-panel">
+        <ListStatusTabs<DashboardCustomerFilter>
+          label="Customer status"
+          value={filter}
+          disabled={pending && !stats}
+          onChange={(value) => {
+            setFilter(value);
+            setPage(1);
+          }}
+          tabs={[
+            { value: "all", label: "All customers", count: stats ? stats.total : null },
+            { value: "vip", label: "VIP customers", count: stats ? stats.vip : null },
+            { value: "blocked", label: "Blocked customers", count: stats ? stats.blocked : null },
+          ]}
         />
-        <StatCard
-          label={t("VIP customers")}
-          value={stats ? stats.vip.toLocaleString(locale) : "—"}
-          detail="Flagged by staff"
-        />
-        <StatCard
-          label={t("Blocked")}
-          value={stats ? stats.blocked.toLocaleString(locale) : "—"}
-          detail="Restricted customers"
-        />
-        <StatCard
-          label={t("Avg. lifetime value")}
-          value={stats ? money(stats.averageLifetimeValue) : "—"}
-          detail="Across all customers"
-        />
-      </div>
-
-      <div className="dashboard-catalog-panel mt-4 overflow-hidden rounded-2xl border border-border bg-card">
-        <div className="flex flex-col gap-3 border-b border-slate-100 p-4 sm:flex-row">
-          <div className="relative min-w-0 flex-1">
-            <Search className="absolute start-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
+        <div className="sc-list-toolbar">
+          <label className="sc-list-search">
+            <span className="sr-only">{t("Search name, phone, email or city")}</span>
+            <Search aria-hidden="true" />
             <input
+              type="search"
               value={search}
               onChange={(event) => {
                 setSearch(event.target.value);
                 setPage(1);
               }}
-              aria-label={t("Search name, phone, email or city")}
               placeholder={t("Search name, phone, email or city")}
-              className="h-10 w-full rounded-xl border border-border bg-background ps-9 pe-3 text-[11px] outline-none focus:border-indigo-400"
+              className="sc-list-control"
             />
-          </div>
-          <select
-            aria-label={t("Customer status")}
-            value={filter}
-            onChange={(event) => {
-              setFilter(event.target.value as DashboardCustomerFilter);
-              setPage(1);
-            }}
-            className="h-10 rounded-xl border border-border bg-background px-3 text-[11px] font-semibold text-slate-600"
-          >
-            <option value="all">{t("All customers")}</option>
-            <option value="vip">{t("VIP only")}</option>
-            <option value="blocked">{t("Blocked only")}</option>
-          </select>
+          </label>
+          <DashboardListViews
+            scope="customers"
+            keys={["filter"]}
+            presets={[
+              { name: "VIP customers", query: "filter=vip" },
+              { name: "Blocked customers", query: "filter=blocked" },
+            ]}
+          />
+        </div>
+        <div className="sc-list-statusbar">
+          <span className="text-xs text-muted-foreground">
+            {t("Avg. lifetime value")}:{" "}
+            <span className="font-semibold tabular-nums text-foreground">
+              {stats ? money(stats.averageLifetimeValue) : "—"}
+            </span>
+          </span>
         </div>
 
         {pending ? (
@@ -305,8 +281,8 @@ export default function CustomersPage() {
         <div className="overflow-x-auto" aria-busy={pending}>
           <DashboardResponsiveTable>
             <table className="w-full min-w-[900px] text-start">
-              <thead className="bg-[#fafbfe]">
-                <tr className="border-b border-slate-100 text-[10px] uppercase tracking-[.12em] text-slate-400">
+              <thead>
+                <tr className="sc-list-thead-row">
                   <th className="px-5 py-3">{t("Customer")}</th>
                   <th className="px-3 py-3">{t("Phone")}</th>
                   <th className="px-3 py-3">{t("Orders")}</th>
@@ -336,7 +312,11 @@ export default function CustomersPage() {
                         {customer.email || t("No email")}
                       </div>
                     </td>
-                    <td className="px-3 py-4 text-[11px] text-slate-500">{customer.phone}</td>
+                    <td className="whitespace-nowrap px-3 py-4 text-[11px] text-slate-500">
+                      <span>
+                        <bdi dir="ltr">{customer.phone}</bdi>
+                      </span>
+                    </td>
                     <td className="px-3 py-4 text-[12px] font-bold text-slate-700">
                       {customer.totalOrders}
                     </td>

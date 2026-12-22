@@ -336,3 +336,56 @@
     transition: none;
   }
 }
+
+/*
+ * Phone cards for list-page tables (Customers today). Two older layers disagreed:
+ * one split each card into two columns, the other split each cell into
+ * label and value, so values got a quarter of the width and broke
+ * mid-number ("$120." / "00"). One field per line: label at the start,
+ * value beside it, words never split.
+ */
+@media (max-width: 767px) {
+  .dashboard-theme-scope .sc-list-page .dashboard-responsive-table tbody tr {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    padding: 0.75rem 1rem;
+  }
+  .dashboard-theme-scope .sc-list-page .dashboard-responsive-table tbody td {
+    display: grid;
+    grid-template-columns: minmax(6.5rem, 38%) minmax(0, 1fr);
+    align-items: baseline;
+    gap: 0.75rem;
+    padding: 0.4375rem 0 !important;
+    border: 0;
+    overflow-wrap: break-word;
+    word-break: normal;
+  }
+  .dashboard-theme-scope .sc-list-page .dashboard-responsive-table tbody td::before {
+    margin: 0;
+  }
+  .dashboard-theme-scope
+    .sc-list-page
+    .dashboard-responsive-table
+    tbody
+    td:first-child:not([colspan]),
+  .dashboard-theme-scope .sc-list-page .dashboard-responsive-table tbody td[colspan],
+  .dashboard-theme-scope .sc-list-page .dashboard-responsive-table tbody td[data-label=""] {
+    display: block;
+  }
+  .dashboard-theme-scope
+    .sc-list-page
+    .dashboard-responsive-table
+    tbody
+    td:first-child:not([colspan]) {
+    margin-block-end: 0.25rem;
+    padding-block: 0 0.625rem !important;
+    border-block-end: 1px solid var(--color-border);
+  }
+  .dashboard-theme-scope
+    .sc-list-page
+    .dashboard-responsive-table
+    tbody
+    td:first-child:not([colspan])::before {
+    content: none;
+  }
+}
