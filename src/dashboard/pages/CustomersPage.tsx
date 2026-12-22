@@ -25,6 +25,7 @@ import {
   type DashboardCustomerFilter,
   type DashboardCustomerListResult,
 } from "@/dashboard/data/customers";
+import { MONEY_LOCALE, dashboardLocale } from "@/dashboard/lib/format";
 
 function StatCard({ label, value, detail }: { label: string; value: string; detail: string }) {
   const { t } = useLanguage();
@@ -39,9 +40,9 @@ function StatCard({ label, value, detail }: { label: string; value: string; deta
 
 export default function CustomersPage() {
   const { t, lang } = useLanguage();
-  const locale = lang === "ar" ? "ar" : "en-US";
+  const locale = dashboardLocale(lang);
   const money = (value: number) =>
-    new Intl.NumberFormat(locale, { style: "currency", currency: "USD" }).format(value);
+    new Intl.NumberFormat(MONEY_LOCALE, { style: "currency", currency: "USD" }).format(value);
   const [, navigate] = useLocation();
   const [search, setSearch] = useDashboardQueryState<string>("search", "");
   const [filter, setFilter] = useDashboardQueryState<DashboardCustomerFilter>("filter", "all", [

@@ -43,7 +43,7 @@
   box-shadow: none;
 }
 .dashboard-theme-scope .sidebar-polished .dashboard-brand-mark span {
-  font-size: 11px;
+  font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: 0.02em;
 }
@@ -183,7 +183,7 @@
   background: var(--sc-side-hover);
   border: 0;
   border-radius: 4px;
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 500;
   line-height: 1.4;
 }
@@ -401,7 +401,7 @@
 }
 
 .dashboard-theme-scope .sidebar-polished .dashboard-brand-mark span {
-  font-size: 10px;
+  font-size: 0.75rem;
   letter-spacing: -0.04em;
 }
 
@@ -422,7 +422,7 @@
   min-height: 28px;
   padding-inline: 11px;
   color: var(--color-muted-foreground);
-  font-size: 10px;
+  font-size: 0.75rem;
   font-weight: 650;
   letter-spacing: 0.075em;
   text-transform: uppercase;
