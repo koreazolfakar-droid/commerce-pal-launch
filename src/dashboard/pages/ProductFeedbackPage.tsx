@@ -1,16 +1,29 @@
 import { PageTitle } from "@/dashboard/components/layout/PageTitle";
+import ListStatusTabs from "@/dashboard/components/layout/ListStatusTabs";
 import { useLanguage } from "@/dashboard/i18n";
-import { useState } from "react";
+import { formatDateTime } from "@/dashboard/lib/format";
+import { useId, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Button } from "@/components/ui/button";
+import { RefreshCw } from "lucide-react";
 import { looseSupabase } from "@/integrations/supabase/looseClient";
 import { toast } from "sonner";
+import "@/dashboard/styles/settings.css";
 
 type FeedbackState = "pending" | "published" | "hidden";
 type FeedbackRow = { id: string; kind: "review" | "question"; rating: number | null; body: string; state: FeedbackState; reply: string | null; moderation_reason: string | null; updated_at: string; product_title: string; reports: number };
 const PAGE = 50;
 
+const STATE_LABEL: Record<FeedbackState | "all", { en: string; ar: string }> = {
+  pending: { en: "Pending", ar: "بانتظار المراجعة" },
+  published: { en: "Published", ar: "منشورة" },
+  hidden: { en: "Hidden", ar: "مخفية" },
+  all: { en: "All", ar: "الكل" },
+};
+
 function FeedbackCard({ item, onSaved }: { item: FeedbackRow; onSaved: () => Promise<unknown> }) {
+  const { lang } = useLanguage();
+  const ar = lang === "ar";
+  const id = useId();
   const [reply, setReply] = useState(item.reply ?? "");
   const [reason, setReason] = useState(item.moderation_reason ?? "");
   const mutation = useMutation({
@@ -18,21 +31,58 @@ function FeedbackCard({ item, onSaved }: { item: FeedbackRow; onSaved: () => Pro
       const { error } = await looseSupabase.rpc("moderate_product_feedback", { p_id: item.id, p_state: state, p_reply: reply.trim() || null, p_reason: reason.trim() || null });
       if (error) throw new Error("Moderation failed");
     },
-    onSuccess: async () => { toast.success("Feedback updated."); await onSaved(); },
-    onError: () => toast.error("Unable to update feedback."),
+    onSuccess: async () => { toast.success(ar ? "تم تحديث الملاحظة." : "Feedback updated."); await onSaved(); },
+    onError: () => toast.error(ar ? "تعذّر تحديث الملاحظة." : "Unable to update feedback."),
   });
-  return <article className="space-y-3 rounded-xl border border-border bg-card p-4">
-    <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-semibold">{item.product_title}</h3><span className="rounded-full bg-muted px-2 py-1 text-xs capitalize">{item.state}</span></div>
-    <p className="text-xs text-muted-foreground">{item.kind === "review" ? "Verified review · " + item.rating + "/5" : "Product question"} · {item.reports} reports</p>
-    <p className="whitespace-pre-wrap break-words text-sm">{item.body}</p>
-    <label className="block space-y-1 text-sm"><span>Store response</span><textarea rows={3} maxLength={2000} value={reply} onChange={e => setReply(e.target.value)} className="block w-full rounded-lg border border-border bg-background p-2" /></label>
-    <label className="block space-y-1 text-sm"><span>Moderation reason (required to hide)</span><input maxLength={500} value={reason} onChange={e => setReason(e.target.value)} className="block w-full rounded-lg border border-border bg-background p-2" /></label>
-    <div className="flex flex-wrap gap-2">
-      <Button disabled={mutation.isPending} onClick={() => mutation.mutate("published")}>{item.state === "published" ? "Save response" : "Publish"}</Button>
-      <Button variant="outline" disabled={mutation.isPending} onClick={() => mutation.mutate("pending")}>Return to review</Button>
-      <Button variant="destructive" disabled={mutation.isPending || !reason.trim()} onClick={() => mutation.mutate("hidden")}>Hide</Button>
-    </div>
-  </article>;
+  const stateDot = item.state === "published" ? "is-ok" : item.state === "hidden" ? "is-danger" : "is-warn";
+  const kindLabel =
+    item.kind === "review"
+      ? `${ar ? "مراجعة موثقة" : "Verified review"} · ${item.rating}/5`
+      : ar
+        ? "سؤال عن المنتج"
+        : "Product question";
+  const reportsLabel = ar ? `${item.reports} بلاغ` : `${item.reports} ${item.reports === 1 ? "report" : "reports"}`;
+  return (
+    <article className="sc-set-feedback" aria-labelledby={`${id}-title`}>
+      <div className="min-w-0">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 id={`${id}-title`} className="sc-set-row-title min-w-0">{item.product_title}</h3>
+          <span className="sc-set-badge">
+            <span className={`sc-set-dot ${stateDot}`} aria-hidden="true" />
+            {ar ? STATE_LABEL[item.state]?.ar ?? item.state : STATE_LABEL[item.state]?.en ?? item.state}
+          </span>
+        </div>
+        <p className="sc-set-row-meta">
+          {kindLabel} · <span className={item.reports ? "font-medium text-foreground" : undefined}>{reportsLabel}</span> ·{" "}
+          <time dateTime={item.updated_at}>{formatDateTime(item.updated_at, lang)}</time>
+        </p>
+        <p className="sc-set-feedback-body">{item.body}</p>
+      </div>
+      <div className="sc-set-feedback-form">
+        <div className="sc-set-field">
+          <label htmlFor={`${id}-reply`} className="sc-set-label">{ar ? "رد المتجر" : "Store response"}</label>
+          <textarea id={`${id}-reply`} rows={3} maxLength={2000} value={reply} onChange={e => setReply(e.target.value)} className="sc-set-input" />
+          <span className="sc-set-help">{ar ? "يظهر للعملاء تحت المراجعة بعد النشر." : "Shown to customers under the review once published."}</span>
+        </div>
+        <div className="sc-set-field">
+          <label htmlFor={`${id}-reason`} className="sc-set-label">{ar ? "سبب الإشراف (مطلوب للإخفاء)" : "Moderation reason (required to hide)"}</label>
+          <input id={`${id}-reason`} maxLength={500} value={reason} onChange={e => setReason(e.target.value)} className="sc-set-input" />
+          <span className="sc-set-help">{ar ? "لا يراه العملاء. يُحفظ في سجل الإشراف." : "Not shown to customers. Kept with the moderation record."}</span>
+        </div>
+        <div className="sc-set-feedback-actions">
+          <button type="button" className="sc-set-btn is-primary" disabled={mutation.isPending} onClick={() => mutation.mutate("published")}>
+            {item.state === "published" ? (ar ? "حفظ الرد" : "Save response") : ar ? "نشر" : "Publish"}
+          </button>
+          <button type="button" className="sc-set-btn" disabled={mutation.isPending} onClick={() => mutation.mutate("pending")}>
+            {ar ? "إعادة للمراجعة" : "Return to review"}
+          </button>
+          <button type="button" className="sc-set-btn is-danger" disabled={mutation.isPending || !reason.trim()} onClick={() => mutation.mutate("hidden")}>
+            {ar ? "إخفاء" : "Hide"}
+          </button>
+        </div>
+      </div>
+    </article>
+  );
 }
 
 export default function ProductFeedbackPage() {
@@ -50,15 +100,64 @@ export default function ProductFeedbackPage() {
     },
     retry:false,
   });
-  const rows=query.data ?? [];
-  return <div className="space-y-4">
+  const rows = Array.isArray(query.data) ? query.data : [];
+  const states = ["pending","published","hidden","all"] as const;
+  return <div className="sc-set space-y-4">
     <PageTitle
       eyebrow={ar ? "إدارة المتجر" : "Store management"}
       title={ar ? "المراجعات والأسئلة" : "Reviews & Q&A"}
       description={ar ? "إدارة المراجعات الموثقة والأسئلة والبلاغات. لا تخفِ مراجعة لمجرد أنها سلبية." : "Publish genuine customer feedback, answer questions and review reports. Never hide a review solely because it is negative."}
     />
-    <div className="flex flex-wrap gap-2">{(["pending","published","hidden","all"] as const).map(state => <Button key={state} variant={filter === state ? "default" : "outline"} className="capitalize" onClick={() => {setFilter(state);setPage(0);}}>{state}</Button>)}</div>
-    {query.isPending ? <p role="status">Loading feedback…</p> : query.isError ? <div className="space-y-2"><p role="alert">Feedback is unavailable. Verify the database integration and dashboard session.</p><Button variant="outline" onClick={() => void query.refetch()}>Retry</Button></div> : rows.length ? <div className="grid gap-4 xl:grid-cols-2">{rows.slice(0,PAGE).map(item => <FeedbackCard key={item.id+item.updated_at} item={item} onSaved={() => client.invalidateQueries({queryKey:["dashboard-product-feedback"]})} />)}</div> : <p className="rounded-xl border border-dashed p-6 text-sm text-muted-foreground">No feedback in this queue.</p>}
-    <div className="flex justify-between"><Button variant="outline" disabled={!page} onClick={() => setPage(p => p-1)}>Previous</Button><Button variant="outline" disabled={rows.length <= PAGE} onClick={() => setPage(p => p+1)}>Next</Button></div>
+    <div className="sc-list-panel">
+      <ListStatusTabs
+        label={ar ? "حالة المراجعات" : "Feedback status"}
+        tabs={states.map((state) => ({ value: state, label: ar ? STATE_LABEL[state].ar : STATE_LABEL[state].en }))}
+        value={filter}
+        onChange={(state) => {setFilter(state);setPage(0);}}
+      />
+      {query.isPending ? (
+        <div>
+          <p role="status" className="sr-only">{ar ? "جارٍ تحميل المراجعات…" : "Loading feedback…"}</p>
+          <ul className="sc-set-rows" aria-hidden="true">
+            {[0, 1, 2].map((row) => (
+              <li key={row} className="sc-set-row">
+                <div className="sc-set-row-main">
+                  <div className="sc-set-skeleton" style={{ width: "35%" }} />
+                  <div className="sc-set-skeleton is-short" style={{ width: "70%" }} />
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : query.isError ? (
+        <div className="sc-set-empty">
+          <p role="alert" className="!text-foreground">
+            {ar ? "المراجعات غير متاحة. تحقق من ربط قاعدة البيانات وجلسة لوحة التحكم." : "Feedback is unavailable. Verify the database integration and dashboard session."}
+          </p>
+          <button type="button" className="sc-set-btn" onClick={() => void query.refetch()}>
+            <RefreshCw aria-hidden="true" />
+            {ar ? "إعادة المحاولة" : "Retry"}
+          </button>
+        </div>
+      ) : rows.length ? (
+        <div>{rows.slice(0,PAGE).map(item => <FeedbackCard key={item.id+item.updated_at} item={item} onSaved={() => client.invalidateQueries({queryKey:["dashboard-product-feedback"]})} />)}</div>
+      ) : (
+        <div className="sc-set-empty">
+          <strong>{ar ? "لا توجد ملاحظات في هذه القائمة." : "No feedback in this queue."}</strong>
+          <p>
+            {filter === "pending"
+              ? ar ? "تظهر هنا المراجعات والأسئلة الجديدة لتراجعها قبل النشر." : "New reviews and questions appear here for you to check before they go live."
+              : ar ? "اختر حالة أخرى لعرض بقية الملاحظات." : "Pick another status to see the rest."}
+          </p>
+        </div>
+      )}
+      <div className="sc-set-footer">
+        <span>{ar ? "صفحة" : "Page"} {page + 1}</span>
+        <div className="sc-set-pager">
+          <button type="button" className="sc-set-btn" disabled={!page} onClick={() => setPage(p => p-1)}>{ar ? "السابق" : "Previous"}</button>
+          <button type="button" className="sc-set-btn" disabled={rows.length <= PAGE} onClick={() => setPage(p => p+1)}>{ar ? "التالي" : "Next"}</button>
+        </div>
+      </div>
+    </div>
   </div>;
 }
