@@ -10,6 +10,7 @@ import "@/dashboard/workspace.css";
 import "@/dashboard/components/layout/SidebarPolish.css";
 import "@/dashboard/overview.css";
 import "@/dashboard/pro.css";
+import "@/dashboard/list-pages.css";
 import { DashboardIdentityProvider } from "@/dashboard/contexts/DashboardIdentityContext";
 import { CareAccessProvider } from "@/dashboard/care/CareAccessContext";
 import { installDashboardNavigationGuard } from "@/dashboard/lib/unsavedChanges";

@@ -1,25 +1,21 @@
-import { StatusBadge, StatCard, OrdersSkeleton } from "@/dashboard/components/orders/OrderListPresentation";
+import { StatusBadge, OrdersSkeleton } from "@/dashboard/components/orders/OrderListPresentation";
 import { money, formatDate } from "@/dashboard/lib/orderWorkspace";
 import { PageHeader } from "@/dashboard/components/layout/PageTitle";
 import DashboardListViews from "@/dashboard/components/layout/DashboardListViews";
+import ListStatusTabs from "@/dashboard/components/layout/ListStatusTabs";
 import { useDashboardQueryState } from "@/dashboard/hooks/useDashboardQueryState";
 import { useLanguage } from "@/dashboard/i18n";
 import {
-  CheckCircle2,
   ChevronLeft,
   ChevronRight,
   CircleDollarSign,
-  Clock3,
   Loader2,
-  PackageCheck,
   RefreshCw,
   Search,
   ShoppingBag,
   SlidersHorizontal,
-  Truck,
-  XCircle,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useLocation } from "wouter";
 import OrderQuickDrawer from "@/dashboard/components/orders/OrderQuickDrawer";
@@ -47,11 +43,24 @@ const STATUS_TABS: Array<"all" | DashboardOrderStatus> = [
   "cancelled",
 ];
 
-function OrderMobileCard({ order, onOpen, disabled }: { order: DashboardOrderListItem; onOpen: () => void; disabled: boolean }) {
+function OrderMobileCard({
+  order,
+  onOpen,
+  disabled,
+}: {
+  order: DashboardOrderListItem;
+  onOpen: () => void;
+  disabled: boolean;
+}) {
   const { t } = useLanguage();
   return (
     <article className="border-b border-slate-100 p-4 last:border-b-0">
-      <button type="button" onClick={onOpen} disabled={disabled} className="w-full rounded-lg text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-wait disabled:opacity-60">
+      <button
+        type="button"
+        onClick={onOpen}
+        disabled={disabled}
+        className="w-full rounded-lg text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-wait disabled:opacity-60"
+      >
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <div className="text-[12px] font-black text-[#5968ea]">#{order.publicOrderNumber}</div>
@@ -68,7 +77,7 @@ function OrderMobileCard({ order, onOpen, disabled }: { order: DashboardOrderLis
             {order.itemSummary || t("No line items")}
           </div>
           <div className="mt-1 text-[9px] font-semibold text-slate-400">
-            {order.itemCount} {t("unit")} {order.itemCount === 1 ? "" : "s"}
+            {order.itemCount} {t(order.itemCount === 1 ? "unit" : "units")}
           </div>
         </div>
 
@@ -177,10 +186,6 @@ export default function OrdersPage() {
   useDashboardRealtimeRefresh(["store_orders"], () => void load(false));
 
   const stats = result?.stats;
-  const inProgress = useMemo(
-    () => (stats ? stats.confirmed + stats.processing + stats.ready : 0),
-    [stats],
-  );
 
   const statusCount = (value: "all" | DashboardOrderStatus) => {
     if (!stats) return 0;
@@ -226,16 +231,11 @@ export default function OrdersPage() {
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
 
   return (
-    <div className="pb-4 sm:pb-8">
+    <div className="sc-list-page pb-4 sm:pb-8">
       <PageHeader
         eyebrow="Commerce / Orders"
         title="Orders"
         description="Review, confirm and fulfil customer orders."
-        badge={
-          <span className="rounded-full border border-border bg-card px-3 py-1 text-xs font-semibold text-muted-foreground">
-            {stats?.all ?? 0} {t("total")}
-          </span>
-        }
       >
         <button
           type="button"
@@ -248,107 +248,47 @@ export default function OrdersPage() {
         </button>
       </PageHeader>
 
-      <DashboardListViews
-        scope="orders"
-        keys={["status", "payment", "sort"]}
-        presets={[
-          { name: "Needs confirmation", query: "status=new" },
-          { name: "Ready for dispatch", query: "status=ready" },
-          { name: "Unpaid", query: "payment=unpaid" },
-        ]}
-      />
+      <div aria-busy={loading || refreshing} className="sc-list-panel dashboard-catalog-panel">
+        <ListStatusTabs
+          label="Order status"
+          value={status}
+          tabs={STATUS_TABS.map((value) => ({
+            value,
+            label: value === "all" ? "All" : orderStatusLabel(value),
+            count: statusCount(value),
+          }))}
+          onChange={(value) => {
+            setStatus(value);
+            setPage(1);
+          }}
+        />
 
-      <div className="mb-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-5">
-        <StatCard label={t("New")} value={stats?.new ?? 0} detail="Needs review" icon={Clock3} />
-        <StatCard
-          label={t("In progress")}
-          value={inProgress}
-          detail="Confirmed + preparing + ready"
-          icon={PackageCheck}
-        />
-        <StatCard
-          label={t("Out for delivery")}
-          value={stats?.outForDelivery ?? 0}
-          detail="With courier"
-          icon={Truck}
-        />
-        <StatCard
-          label={t("Delivered")}
-          value={(stats?.delivered ?? 0) + (stats?.done ?? 0)}
-          detail="Delivered + completed"
-          icon={CheckCircle2}
-        />
-        <StatCard
-          label={t("Cancelled")}
-          value={stats?.cancelled ?? 0}
-          detail="Closed without sale"
-          icon={XCircle}
-        />
-      </div>
-
-      <div aria-busy={loading || refreshing} className="dashboard-catalog-panel overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
-        <div className="border-b border-slate-100">
-          <div className="overflow-x-auto px-3 pt-3 sm:px-4">
-            <div className="flex min-w-max gap-1.5 pb-3">
-              {STATUS_TABS.map((value) => {
-                const active = status === value;
-                const label = value === "all" ? "All" : orderStatusLabel(value);
-                return (
-                  <button
-                    key={value}
-                    type="button"
-                    onClick={() => {
-                      setStatus(value);
-                      setPage(1);
-                    }}
-                    aria-pressed={active}
-                    className={
-                      "flex h-9 items-center gap-2 rounded-xl px-3 text-[10px] font-bold transition " +
-                      (active
-                        ? "bg-[#14203a] text-white shadow-sm"
-                        : "border border-slate-200 bg-white text-slate-500 hover:bg-slate-50")
-                    }
-                  >
-                    {t(label)}
-                    <span
-                      className={
-                        "rounded-full px-1.5 py-0.5 text-[8px] " +
-                        (active ? "bg-white/15 text-white" : "bg-slate-100 text-slate-400")
-                      }
-                    >
-                      {statusCount(value)}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
+        <div className="sc-list-toolbar">
+          <div className="sc-list-search">
+            <Search aria-hidden="true" />
+            <input
+              value={search}
+              onChange={(event) => {
+                setSearch(event.target.value);
+                setPage(1);
+              }}
+              aria-label={t("Public order #, customer, phone or email")}
+              placeholder={t("Public order #, customer, phone or email")}
+              className="sc-list-control"
+            />
           </div>
 
-          <div className="grid gap-2.5 border-t border-slate-100 p-3 sm:p-4 lg:grid-cols-[minmax(280px,1fr)_170px_170px_auto] lg:items-center">
-            <div className="relative min-w-0">
-              <Search className="absolute start-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
-              <input
-                value={search}
-                onChange={(event) => {
-                  setSearch(event.target.value);
-                  setPage(1);
-                }}
-                aria-label={t("Public order #, customer, phone or email")}
-                placeholder={t("Public order #, customer, phone or email")}
-                className="h-10 w-full rounded-xl border border-slate-200 bg-white ps-9 pe-3 text-[11px] outline-none transition focus:border-indigo-400 focus:ring-2 focus:ring-indigo-50"
-              />
-            </div>
-
-            <label className="relative">
+          <div className="sc-list-filters overflow-x-auto">
+            <label className="sc-list-select">
               <span className="sr-only">{t("Payment status")}</span>
-              <CircleDollarSign className="pointer-events-none absolute start-3 top-1/2 size-3.5 -translate-y-1/2 text-slate-400" />
+              <CircleDollarSign aria-hidden="true" />
               <select
                 value={paymentStatus}
                 onChange={(event) => {
                   setPaymentStatus(event.target.value as "all" | DashboardPaymentStatus);
                   setPage(1);
                 }}
-                className="h-10 w-full appearance-none rounded-xl border border-slate-200 bg-white ps-9 pe-8 text-[10px] font-semibold text-slate-600 outline-none"
+                className="sc-list-control"
               >
                 <option value="all">{t("All payments")}</option>
                 {(["unpaid", "paid", "partially_refunded", "refunded"] as const).map((value) => (
@@ -359,16 +299,16 @@ export default function OrdersPage() {
               </select>
             </label>
 
-            <label className="relative">
+            <label className="sc-list-select">
               <span className="sr-only">{t("Sort orders")}</span>
-              <SlidersHorizontal className="pointer-events-none absolute start-3 top-1/2 size-3.5 -translate-y-1/2 text-slate-400" />
+              <SlidersHorizontal aria-hidden="true" />
               <select
                 value={sort}
                 onChange={(event) => {
                   setSort(event.target.value as DashboardOrdersSort);
                   setPage(1);
                 }}
-                className="h-10 w-full appearance-none rounded-xl border border-slate-200 bg-white ps-9 pe-8 text-[10px] font-semibold text-slate-600 outline-none"
+                className="sc-list-control"
               >
                 <option value="newest">{t("Newest first")}</option>
                 <option value="oldest">{t("Oldest first")}</option>
@@ -381,15 +321,25 @@ export default function OrdersPage() {
               type="button"
               onClick={clearFilters}
               disabled={!hasFilters}
-              className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-[10px] font-bold text-slate-500 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-35"
+              className="sc-list-text-button"
             >
               {t("Clear filters")}
             </button>
           </div>
+
+          <DashboardListViews
+            scope="orders"
+            keys={["status", "payment", "sort"]}
+            presets={[
+              { name: "Needs confirmation", query: "status=new" },
+              { name: "Ready for dispatch", query: "status=ready" },
+              { name: "Unpaid", query: "payment=unpaid" },
+            ]}
+          />
         </div>
 
         {loading && result ? (
-          <div className="flex items-center gap-2 border-b border-slate-100 bg-indigo-50/40 px-4 py-2 text-[9px] font-semibold text-indigo-600">
+          <div className="sc-list-updating" role="status">
             <Loader2 className="size-3 animate-spin" />
             {t("Updating order queue…")}
           </div>
@@ -408,8 +358,8 @@ export default function OrdersPage() {
 
         <div className="hidden overflow-x-auto lg:block">
           <table className="w-full min-w-[980px] text-start">
-            <thead className="bg-[#fafbfe]">
-              <tr className="border-b border-slate-100 text-[9px] font-bold uppercase tracking-[.12em] text-slate-400">
+            <thead>
+              <tr className="sc-list-thead-row">
                 <th className="px-5 py-3">{t("Order")}</th>
                 <th className="px-3 py-3">{t("Customer")}</th>
                 <th className="px-3 py-3">{t("Items")}</th>
@@ -423,7 +373,9 @@ export default function OrdersPage() {
               {orders.map((order) => (
                 <tr
                   key={order.id}
-                  onClick={() => { if (!loading && !refreshing) setQuickOrderId(order.id); }}
+                  onClick={() => {
+                    if (!loading && !refreshing) setQuickOrderId(order.id);
+                  }}
                   className={`border-b border-slate-50 transition ${loading || refreshing ? "opacity-60" : "cursor-pointer hover:bg-muted/50"}`}
                 >
                   <td className="px-5 py-4">
@@ -456,7 +408,7 @@ export default function OrdersPage() {
                       {order.itemSummary || t("No line items")}
                     </div>
                     <div className="mt-0.5 text-[8px] font-semibold text-slate-400">
-                      {order.itemCount} {t("unit")} {order.itemCount === 1 ? "" : "s"}
+                      {order.itemCount} {t(order.itemCount === 1 ? "unit" : "units")}
                     </div>
                   </td>
                   <td className="px-3 py-4 text-[11px] font-black text-slate-700">
