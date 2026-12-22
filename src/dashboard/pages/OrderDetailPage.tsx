@@ -1,9 +1,24 @@
+import "@/dashboard/styles/order-detail.css";
 import { downloadDashboardOrderInvoice, OrderDeviceDetails } from "@/dashboard/components/orders/OrderDeviceDetails";
+import { StatusBadge } from "@/dashboard/components/orders/OrderListPresentation";
 import DashboardConfirmDialog from "@/dashboard/components/DashboardConfirmDialog";
 import { dashboardListHref } from "@/dashboard/lib/listContext";
+import { formatDateTime, formatMoney } from "@/dashboard/lib/format";
 import { OrderDeliveryLocation } from "@/dashboard/components/orders/OrderDeliveryLocation";
 import { useLanguage } from "@/dashboard/i18n";
-import { ArrowLeft, Check, Loader2, Package, RefreshCw, Send, User, X } from "lucide-react";
+import {
+  AlertTriangle,
+  ArrowLeft,
+  Check,
+  FileDown,
+  Info,
+  Loader2,
+  Lock,
+  Package,
+  RefreshCw,
+  Send,
+  X,
+} from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Link, useLocation } from "wouter";
@@ -21,54 +36,108 @@ import {
   type DashboardPaymentStatus,
 } from "@/dashboard/data/orders";
 
-function Badge({
-  label,
-  tone = "slate",
-}: {
-  label: string;
-  tone?: "slate" | "blue" | "green" | "rose" | "amber";
-}) {
-  const { t } = useLanguage();
-  const tones = {
-    slate: "bg-slate-100 text-slate-600",
-    blue: "bg-blue-50 text-blue-700",
-    green: "bg-emerald-50 text-emerald-700",
-    rose: "bg-rose-50 text-rose-700",
-    amber: "bg-amber-50 text-amber-700",
-  };
-  return (
-    <span className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${tones[tone]}`}>
-      {t(label)}
-    </span>
-  );
-}
+const ORDER_FLOW = [
+  "new",
+  "confirmed",
+  "processing",
+  "ready",
+  "out_for_delivery",
+  "delivered",
+  "done",
+] as const satisfies readonly DashboardOrderStatus[];
 
-function Panel({
+function Card({
   title,
   subtitle,
+  aside,
   children,
+  labelledBy,
 }: {
   title: string;
-  subtitle?: string;
+  subtitle?: React.ReactNode;
+  aside?: React.ReactNode;
   children: React.ReactNode;
+  labelledBy: string;
 }) {
-  const { t } = useLanguage();
   return (
-    <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_8px_24px_rgba(33,47,82,.04)]">
-      <div className="border-b border-slate-100 px-5 py-4">
-        <div className="text-[13px] font-bold text-[#14203a]">{t(title)}</div>
-        {subtitle ? <div className="mt-0.5 text-[11px] text-slate-400">{t(subtitle)}</div> : null}
+    <section className="sc-od-card" aria-labelledby={labelledBy}>
+      <div className="sc-od-card-head">
+        <div className="min-w-0">
+          <h2 id={labelledBy} className="sc-od-card-title">
+            {title}
+          </h2>
+          {subtitle ? <p className="sc-od-card-sub">{subtitle}</p> : null}
+        </div>
+        {aside}
       </div>
       {children}
-    </div>
+    </section>
   );
 }
 
-function statusTone(status: DashboardOrderStatus) {
-  if (status === "delivered" || status === "done") return "green" as const;
-  if (status === "cancelled") return "rose" as const;
-  if (status === "new") return "amber" as const;
-  return "blue" as const;
+function OrderProgress({ order }: { order: DashboardOrderDetail }) {
+  const { t, lang } = useLanguage();
+  const ar = lang === "ar";
+  const cancelled = order.status === "cancelled";
+  const orderIndex = ORDER_FLOW.indexOf(order.status as (typeof ORDER_FLOW)[number]);
+  const next = nextOrderStatus(order.status);
+  return (
+    <>
+      <p className="sc-od-progress-text" aria-live="polite">
+        {cancelled ? (
+          <strong>{t(orderStatusLabel(order.status))}</strong>
+        ) : (
+          <>
+            <strong>{t(orderStatusLabel(order.status))}</strong>{" "}
+            <span className="sc-od-num">
+              {ar
+                ? `· المرحلة ${orderIndex + 1} من ${ORDER_FLOW.length}`
+                : `· Step ${orderIndex + 1} of ${ORDER_FLOW.length}`}
+            </span>
+            {next ? (
+              <>
+                {" "}
+                {ar ? "· التالي:" : "· Next:"} {t(orderStatusLabel(next))}
+              </>
+            ) : null}
+          </>
+        )}
+      </p>
+      <ol
+        className="sc-od-steps"
+        data-cancelled={cancelled ? "true" : undefined}
+        aria-label={ar ? "مراحل الطلب" : "Order stages"}
+      >
+        {ORDER_FLOW.map((step, stepIndex) => {
+          const state = cancelled
+            ? "todo"
+            : stepIndex < orderIndex
+              ? "done"
+              : stepIndex === orderIndex
+                ? "current"
+                : "todo";
+          return (
+            <li
+              key={step}
+              className="sc-od-step"
+              data-state={state}
+              aria-current={state === "current" ? "step" : undefined}
+            >
+              <span className="sc-od-dot" aria-hidden="true">
+                {state === "done" ? <Check strokeWidth={3} /> : null}
+              </span>
+              <span className="sc-od-step-label">
+                {t(orderStatusLabel(step))}
+                {state === "done" ? (
+                  <span className="sr-only">{ar ? " (مكتملة)" : " (completed)"}</span>
+                ) : null}
+              </span>
+            </li>
+          );
+        })}
+      </ol>
+    </>
+  );
 }
 
 function paymentStatusOptions(status: DashboardPaymentStatus): DashboardPaymentStatus[] {
@@ -233,31 +302,81 @@ export default function OrderDetailPage({ id }: { id: string }) {
     }
   };
 
+
+  const ar = lang === "ar";
+  const backToOrders = () => navigate(dashboardListHref("/dashboard/orders"));
+
   if (loading && (!order || order.id !== id)) {
     return (
-      <div className="grid min-h-[420px] place-items-center">
-        <Loader2 className="size-6 animate-spin text-[#5968ea]" />
+      <div className="sc-od" role="status" aria-busy="true">
+        <span className="sr-only">{t("Loading order details…")}</span>
+        <div className="sc-od-header" aria-hidden="true">
+          <div className="sc-od-heading">
+            <div className="sc-od-skel size-10" />
+            <div className="grid gap-2 pt-1">
+              <div className="sc-od-skel h-6 w-48" />
+              <div className="sc-od-skel h-4 w-64 max-w-[60vw]" />
+            </div>
+          </div>
+          <div className="flex gap-2">
+            <div className="sc-od-skel h-10 w-24" />
+            <div className="sc-od-skel h-10 w-32" />
+          </div>
+        </div>
+        <div className="sc-od-grid" aria-hidden="true">
+          <div className="sc-od-col">
+            <div className="sc-od-card grid gap-3 p-4">
+              <div className="sc-od-skel h-4 w-28" />
+              <div className="sc-od-skel h-5 w-full" />
+            </div>
+            <div className="sc-od-card grid gap-3 p-4">
+              <div className="sc-od-skel h-4 w-20" />
+              <div className="flex items-center gap-3">
+                <div className="sc-od-skel size-12" />
+                <div className="grid flex-1 gap-2">
+                  <div className="sc-od-skel h-4 w-3/5" />
+                  <div className="sc-od-skel h-3 w-2/5" />
+                </div>
+              </div>
+            </div>
+            <div className="sc-od-card grid gap-3 p-4">
+              <div className="sc-od-skel h-4 w-24" />
+              <div className="sc-od-skel h-4 w-full" />
+              <div className="sc-od-skel h-4 w-full" />
+            </div>
+          </div>
+          <div className="sc-od-col">
+            <div className="sc-od-card grid gap-3 p-4">
+              <div className="sc-od-skel h-4 w-24" />
+              <div className="sc-od-skel h-4 w-40" />
+            </div>
+            <div className="sc-od-card grid gap-3 p-4">
+              <div className="sc-od-skel h-4 w-20" />
+              <div className="sc-od-skel h-16 w-full" />
+            </div>
+          </div>
+        </div>
       </div>
     );
   }
 
   if (error && (!order || order.id !== id)) {
+    const notFound = error.includes("not found");
     return (
-      <div>
-        <button
-          onClick={() => navigate(dashboardListHref("/dashboard/orders"))}
-          className="mb-6 flex items-center gap-2 text-[12px] font-semibold text-slate-500"
-        >
-          <ArrowLeft className="size-4" /> {t("Back to orders")}
-        </button>
-        <div className="rounded-2xl border border-rose-100 bg-rose-50 p-6">
-          <div className="text-sm font-bold text-rose-700">
-            {error.includes("not found") ? t("Order not found.") : t("Order could not be loaded.")}
+      <div className="sc-od">
+        <div className="sc-od-card" role="alert">
+          <div className="sc-od-state">
+            <h2>{notFound ? t("Order not found.") : t("Order could not be loaded.")}</h2>
+            <p>{error}</p>
+            <div className="sc-od-actions">
+              <button type="button" onClick={backToOrders} className="sc-od-btn">
+                <ArrowLeft className="rtl:-scale-x-100" /> {t("Back to orders")}
+              </button>
+              <button type="button" onClick={() => void load()} className="sc-od-btn is-primary">
+                <RefreshCw /> {t("Retry")}
+              </button>
+            </div>
           </div>
-          <div className="mt-1 text-xs text-rose-600">{error}</div>
-          <button type="button" onClick={() => void load()} className="mt-4 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">
-            {t("Retry")}
-          </button>
         </div>
       </div>
     );
@@ -265,15 +384,21 @@ export default function OrderDetailPage({ id }: { id: string }) {
 
   if (!order || order.id !== id) {
     return (
-      <div>
-        <button
-          onClick={() => navigate(dashboardListHref("/dashboard/orders"))}
-          className="mb-6 flex items-center gap-2 text-[12px] font-semibold text-slate-500"
-        >
-          <ArrowLeft className="size-4" /> {t("Back to orders")}
-        </button>
-        <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
-          {t("Order not found.")}
+      <div className="sc-od">
+        <div className="sc-od-card">
+          <div className="sc-od-state">
+            <h2>{t("Order not found.")}</h2>
+            <p>
+              {ar
+                ? "ربما حُذف هذا الطلب أو أن الرابط غير صحيح. ابحث عنه في قائمة الطلبات."
+                : "It may have been removed, or the link is wrong. Look it up in the orders list."}
+            </p>
+            <div className="sc-od-actions">
+              <button type="button" onClick={backToOrders} className="sc-od-btn is-primary">
+                <ArrowLeft className="rtl:-scale-x-100" /> {t("Back to orders")}
+              </button>
+            </div>
+          </div>
         </div>
       </div>
     );
@@ -288,58 +413,72 @@ export default function OrderDetailPage({ id }: { id: string }) {
   const allowedPaymentStatuses = paymentStatusOptions(order.paymentStatus);
   const deliveryChanged = deliveryType !== order.deliveryType ||
     (deliveryType === "free" ? 0 : Number(deliveryFee)) !== order.shippingTotal;
-  const money = (value: number) =>
-    new Intl.NumberFormat("en-US", {
-      style: "currency",
-      currency: order.currency || "USD",
-    }).format(value);
+  const money = (value: number) => formatMoney(value, order.currency || "USD");
+  const canDownloadInvoice = order.status === "delivered" || order.status === "done";
+  const unitCount = order.items.reduce((sum, item) => sum + item.quantity, 0);
+  const itemSummary = ar
+    ? `${order.items.length} ${order.items.length === 1 ? "صنف" : "أصناف"} · ${unitCount} ${unitCount === 1 ? "قطعة" : "قطع"}`
+    : `${order.items.length} line item${order.items.length === 1 ? "" : "s"} · ${unitCount} unit${unitCount === 1 ? "" : "s"}`;
 
   return (
-    <div>
-      <button
-        onClick={() => navigate(dashboardListHref("/dashboard/orders"))}
-        className="mb-6 flex items-center gap-2 text-[12px] font-semibold text-slate-500 hover:text-[#5968ea]"
-      >
-        <ArrowLeft className="size-4" /> {t("Back to orders")}
-      </button>
-
-      <div className="mb-7 flex flex-col justify-between gap-4 md:flex-row md:items-end">
-        <div>
-          <div className="mb-2 flex items-center gap-2 text-[10px] font-bold uppercase tracking-[.18em] text-[#6a70e7]">
-            {t("Order / #")} {order.publicOrderNumber}
+    <div className="sc-od">
+      <header className="sc-od-header">
+        <div className="sc-od-heading">
+          <button
+            type="button"
+            onClick={backToOrders}
+            className="sc-od-back"
+            aria-label={t("Back to orders")}
+            title={t("Back to orders")}
+          >
+            <ArrowLeft className="size-4" aria-hidden="true" />
+          </button>
+          <div className="min-w-0">
+            <div className="sc-od-title-row">
+              <h1 className="sc-od-title">
+                {ar ? "الطلب " : "Order "}
+                <bdi dir="ltr">#{order.publicOrderNumber}</bdi>
+              </h1>
+              <StatusBadge status={orderStatusLabel(order.status)} />
+              <StatusBadge status={paymentStatusLabel(order.paymentStatus)} />
+            </div>
+            <p className="sc-od-meta">
+              {t("Placed")} <span className="sc-od-num">{formatDateTime(order.createdAt, lang)}</span>{" "}
+              {t("by")} <strong><bdi>{order.customerName}</bdi></strong>
+            </p>
           </div>
-          <div className="flex flex-wrap items-center gap-3">
-            <h1 className="text-[30px] font-bold tracking-[-.05em] text-[#14203a]">
-              {t("Order #")} {order.publicOrderNumber}
-            </h1>
-            <Badge label={orderStatusLabel(order.status)} tone={statusTone(order.status)} />
-          </div>
-          <p className="mt-1.5 text-sm text-slate-500">
-            {t("Placed")} {new Date(order.createdAt).toLocaleString()} {t("by")}{" "}
-            {order.customerName}.
-          </p>
         </div>
 
-        <div className="flex flex-wrap gap-2">
+        <div className="sc-od-actions is-page">
           <button
+            type="button"
             onClick={() => void load()}
             disabled={loading || saving}
-            className="flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 text-[11px] font-bold text-slate-600"
+            className="sc-od-btn"
           >
-            <RefreshCw className={`size-3.5 ${loading ? "animate-spin" : ""}`} />
+            <RefreshCw className={loading ? "animate-spin" : ""} aria-hidden="true" />
             {t("Refresh")}
           </button>
+          {canDownloadInvoice ? (
+            <button type="button" className="sc-od-btn"
+              onClick={() => void downloadDashboardOrderInvoice(order, lang === "ar" ? "ar" : "en").catch((cause: unknown) => toast.error(cause instanceof Error ? cause.message : "Invoice download failed."))}>
+              <FileDown aria-hidden="true" />
+              {lang === "ar" ? "تنزيل الفاتورة" : "Download invoice"}
+            </button>
+          ) : null}
           {canCancel ? (
             <button
+              type="button"
               onClick={() => setCancelOrderId(order.id)}
               disabled={saving || loading}
-              className="flex h-10 items-center gap-2 rounded-xl border border-rose-200 bg-white px-3.5 text-[11px] font-bold text-rose-600 disabled:opacity-50"
+              className="sc-od-btn is-danger"
             >
-              <X className="size-3.5" /> {t("Cancel order")}
+              <X aria-hidden="true" /> {t("Cancel order")}
             </button>
           ) : null}
           {nextStatus ? (
             <button
+              type="button"
               onClick={() => void changeStatus(nextStatus)}
               disabled={saving || loading || !canAdvanceStatus}
               title={
@@ -347,14 +486,15 @@ export default function OrderDetailPage({ id }: { id: string }) {
                   ? t("Mark the payment as paid before completing this order.")
                   : undefined
               }
-              className="flex h-10 items-center gap-2 rounded-xl bg-[#5968ea] px-3.5 text-[11px] font-bold text-white disabled:cursor-not-allowed disabled:opacity-50"
+              aria-describedby={!canAdvanceStatus ? "sc-od-done-hint" : undefined}
+              className="sc-od-btn is-primary"
             >
               {saving ? (
-                <Loader2 className="size-3.5 animate-spin" />
+                <Loader2 className="animate-spin" aria-hidden="true" />
               ) : nextStatus === "delivered" ? (
-                <Check className="size-3.5" />
+                <Check aria-hidden="true" />
               ) : (
-                <Send className="size-3.5" />
+                <Send className="rtl:-scale-x-100" aria-hidden="true" />
               )}
               {nextStatus === "confirmed"
                 ? t("Confirm order")
@@ -370,180 +510,189 @@ export default function OrderDetailPage({ id }: { id: string }) {
             </button>
           ) : null}
         </div>
-      </div>
+      </header>
 
-      <div className="grid gap-4 xl:grid-cols-[1.45fr_1fr]">
-        <div className="space-y-4">
-          <Panel
-            title={t("Order items")}
-            subtitle={`${order.items.length} line item${order.items.length === 1 ? "" : "s"}`}
-          >
-            {order.status === "delivered" || order.status === "done" ? (
-              <button type="button" className="dashboard-button m-3 rounded-lg border border-border px-3 py-2 text-xs font-semibold"
-                onClick={() => void downloadDashboardOrderInvoice(order, lang === "ar" ? "ar" : "en").catch((cause: unknown) => toast.error(cause instanceof Error ? cause.message : "Invoice download failed."))}>
-                {lang === "ar" ? "تنزيل الفاتورة" : "Download invoice"}
-              </button>
-            ) : null}
-            {order.items.length ? (
-              <div className="divide-y divide-slate-100 px-5">
-                {order.items.map((item) => (
-                  <div key={item.id}>
-                  <div className="flex items-center gap-3 py-4">
-                    <div className="grid size-14 shrink-0 place-items-center overflow-hidden rounded-xl bg-slate-100">
-                      {item.imageUrl ? (
-                        <img src={item.imageUrl} alt="" className="size-full object-contain p-1" />
-                      ) : (
-                        <Package className="size-5 text-slate-400" />
-                      )}
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="text-[12px] font-bold text-slate-700">
-                        {item.productId ? (
-                          <Link
-                            href={`/dashboard/products/${item.productId}`}
-                            className="hover:text-indigo-600 hover:underline"
-                          >
-                            {item.title}
-                          </Link>
-                        ) : (
-                          item.title
-                        )}
-                      </div>
-                      <div className="mt-1 text-[11px] text-slate-400">
-                        {[
-                          item.variantTitle,
-                          item.sku ? `SKU ${item.sku}` : "",
-                          `Qty ${item.quantity}`,
-                        ]
-                          .filter(Boolean)
-                          .join(" · ")}
-                      </div>
-                    </div>
-                    <div className="text-end">
-                      <div className="text-[12px] font-bold text-slate-700">
-                        {money(item.lineTotal)}
-                      </div>
-                      <div className="mt-0.5 text-[9px] text-slate-400">
-                        {money(item.unitPrice)} {t("each")}
-                      </div>
-                    </div>
-                  </div>
-                    <OrderDeviceDetails item={item} order={order} onSaved={load} />
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <div className="px-5 py-10 text-center text-[11px] text-slate-400">
-                {t("No order items found.")}
-              </div>
-            )}
-
-            <div className="space-y-2 border-t border-slate-100 px-5 py-4 text-[12px]">
-              <div className="flex justify-between text-slate-500">
-                <span>{t("Subtotal")}</span>
-                <span>{money(order.subtotal)}</span>
-              </div>
-              <div className="flex justify-between text-slate-500">
-                <span>{t("Shipping")}</span>
-                <span>{money(order.shippingTotal)}</span>
-              </div>
-              {order.discountTotal > 0 ? (
-                <div className="flex justify-between text-emerald-600">
-                  <span>{t("Discount")}</span>
-                  <span>-{money(order.discountTotal)}</span>
+      <div className="sc-od-grid">
+        <div className="sc-od-col">
+          <Card labelledBy="sc-od-progress" title={t("Order status")}>
+            <div className="sc-od-card-body">
+              <OrderProgress order={order} />
+              {order.status === "cancelled" ? (
+                <div className="sc-od-note is-danger">
+                  <X aria-hidden="true" />
+                  {ar
+                    ? "أُلغي هذا الطلب وأُعيدت كمياته المحجوزة إلى المخزون."
+                    : "This order was cancelled and its reserved stock was returned."}
+                </div>
+              ) : !canAdvanceStatus ? (
+                <div className="sc-od-note is-warning" id="sc-od-done-hint">
+                  <AlertTriangle aria-hidden="true" />
+                  {t("Mark the payment as paid before completing this order.")}
                 </div>
               ) : null}
-              <div className="flex justify-between border-t border-slate-100 pt-3 text-[14px] font-bold text-[#14203a]">
-                <span>{t("Total")}</span>
-                <span>{money(order.total)}</span>
+            </div>
+          </Card>
+
+          <Card labelledBy="sc-od-items" title={t("Order items")} subtitle={itemSummary}>
+            {order.items.length ? (
+              <ul className="sc-od-items mt-3">
+                {order.items.map((item) => (
+                  <li key={item.id} className="sc-od-item">
+                    <div className="sc-od-item-row">
+                      <div className="sc-od-thumb">
+                        {item.imageUrl ? (
+                          <img src={item.imageUrl} alt="" loading="lazy" />
+                        ) : (
+                          <Package className="size-5" aria-hidden="true" />
+                        )}
+                      </div>
+                      <div className="min-w-0">
+                        <div className="sc-od-item-title">
+                          {item.productId ? (
+                            <Link href={`/dashboard/products/${item.productId}`}>{item.title}</Link>
+                          ) : (
+                            item.title
+                          )}
+                        </div>
+                        {item.variantTitle || item.sku ? (
+                          <div className="sc-od-item-meta">
+                            {item.variantTitle ? <span>{item.variantTitle}</span> : null}
+                            {item.sku ? (
+                              <bdi dir="ltr">
+                                SKU {item.sku}
+                              </bdi>
+                            ) : null}
+                          </div>
+                        ) : null}
+                      </div>
+                      <div className="sc-od-item-price">
+                        <div className="sc-od-item-total">{money(item.lineTotal)}</div>
+                        <div className="sc-od-item-unit">
+                          <bdi dir="ltr">
+                            {money(item.unitPrice)} × {item.quantity}
+                          </bdi>
+                        </div>
+                      </div>
+                    </div>
+                    <div className="sc-od-item-extra">
+                      <OrderDeviceDetails item={item} order={order} onSaved={load} />
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <div className="sc-od-state">
+                <p>{t("No order items found.")}</p>
+              </div>
+            )}
+          </Card>
+
+          <Card
+            labelledBy="sc-od-payment"
+            title={t("Payment")}
+          >
+            <div className="sc-od-card-body">
+              <dl className="sc-od-rows">
+                <div>
+                  <dt>{t("Subtotal")}</dt>
+                  <dd>{money(order.subtotal)}</dd>
+                </div>
+                <div>
+                  <dt>{t("Shipping")}</dt>
+                  <dd>
+                    {order.deliveryType === "free" && order.shippingTotal === 0 ? (
+                      <span className="sc-od-muted">{t("Free Delivery")} · </span>
+                    ) : null}
+                    {money(order.shippingTotal)}
+                  </dd>
+                </div>
+                {order.discountTotal > 0 ? (
+                  <div className="is-discount">
+                    <dt>{t("Discount")}</dt>
+                    <dd>-{money(order.discountTotal)}</dd>
+                  </div>
+                ) : null}
+                <div className="is-total">
+                  <dt>{t("Total")}</dt>
+                  <dd>{money(order.total)}</dd>
+                </div>
+              </dl>
+            </div>
+            <div className="sc-od-section">
+              <div className="sc-od-payment-row">
+                <div className="sc-od-field">
+                  <span>{ar ? "طريقة الدفع" : "Payment method"}</span>
+                  <div className="sc-od-static">{order.paymentMethod || "—"}</div>
+                </div>
+                <label className="sc-od-field">
+                  <span>{t("Payment status")}</span>
+                  <select
+                    aria-label={t("Payment status")}
+                    value={order.paymentStatus}
+                    onChange={(event) =>
+                      void changePayment(event.target.value as DashboardPaymentStatus)
+                    }
+                    disabled={saving || loading}
+                    className="sc-od-input"
+                  >
+                    {allowedPaymentStatuses.map((value) => (
+                      <option key={value} value={value}>
+                        {t(paymentStatusLabel(value))}
+                      </option>
+                    ))}
+                  </select>
+                </label>
               </div>
             </div>
-          </Panel>
-
-          <Panel title={t("Order status")} subtitle={t("Validated status progression")}>
-            <div className="grid gap-3 px-5 py-5 sm:grid-cols-3">
-              {(
-                [
-                  "new",
-                  "confirmed",
-                  "processing",
-                  "ready",
-                  "out_for_delivery",
-                  "delivered",
-                  "done",
-                ] as const
-              ).map((step) => {
-                const flow = [
-                  "new",
-                  "confirmed",
-                  "processing",
-                  "ready",
-                  "out_for_delivery",
-                  "delivered",
-                  "done",
-                ] as const;
-                const orderIndex = flow.indexOf(order.status as (typeof flow)[number]);
-                const stepIndex = flow.indexOf(step);
-                const reached = order.status !== "cancelled" && stepIndex <= orderIndex;
-                return (
-                  <div
-                    key={step}
-                    className={`rounded-xl border p-3 ${reached ? "border-indigo-100 bg-indigo-50" : "border-slate-100 bg-slate-50"}`}
-                  >
-                    <div
-                      className={`text-[10px] font-bold ${reached ? "text-indigo-700" : "text-slate-400"}`}
-                    >
-                      {orderStatusLabel(step)}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </Panel>
+          </Card>
         </div>
 
-        <div className="space-y-4">
-          <Panel title={t("Customer")}>
-            <div className="flex items-start gap-3 px-5 py-4">
-              <div className="grid size-11 shrink-0 place-items-center rounded-full bg-indigo-50 text-indigo-600">
-                <User className="size-4" />
-              </div>
-              <div className="min-w-0">
-                <div className="text-[13px] font-bold text-slate-700">
-                  <Link
-                    href={`/dashboard/customers?search=${encodeURIComponent(order.customerPhone || order.customerEmail || order.customerName)}`}
-                    className="text-indigo-600 hover:underline"
-                  >
-                    {order.customerName}
-                  </Link>
-                </div>
-                <div className="mt-1 text-[11px] text-slate-500">{order.customerPhone}</div>
+        <div className="sc-od-col">
+          <Card labelledBy="sc-od-customer" title={t("Customer")}>
+            <div className="sc-od-card-body">
+              <div className="sc-od-contact">
+                <Link
+                  href={`/dashboard/customers?search=${encodeURIComponent(order.customerPhone || order.customerEmail || order.customerName)}`}
+                  className="sc-od-link sc-od-name"
+                >
+                  <bdi>{order.customerName}</bdi>
+                </Link>
+                {order.customerPhone ? (
+                  <a href={`tel:${order.customerPhone}`} className="sc-od-num">
+                    <bdi dir="ltr">{order.customerPhone}</bdi>
+                  </a>
+                ) : null}
                 {order.customerEmail ? (
-                  <div className="mt-0.5 truncate text-[11px] text-slate-400">
+                  <a href={`mailto:${order.customerEmail}`} className="sc-od-truncate" title={order.customerEmail}>
                     {order.customerEmail}
-                  </div>
+                  </a>
                 ) : null}
               </div>
             </div>
-          </Panel>
+          </Card>
 
-          <Panel
-            title={t("Delivery")}
-            subtitle={t("Server-controlled fee. Changes are version-checked and audited.")}
-          >
-            <div className="space-y-4 px-5 py-4 text-[12px] text-slate-500">
-              <div>
-                <div>{order.deliveryAddress || t("No delivery address provided.")}</div>
-                {order.city ? <div className="mt-1">{order.city}</div> : null}
-              </div>
+          <Card labelledBy="sc-od-delivery" title={t("Delivery")}>
+            <div className="sc-od-card-body grid gap-3">
+              <address className="sc-od-address">
+                {order.deliveryAddress || (
+                  <span className="sc-od-muted">{t("No delivery address provided.")}</span>
+                )}
+                {order.city ? (
+                  <>
+                    <br />
+                    <span className="sc-od-muted">{order.city}</span>
+                  </>
+                ) : null}
+              </address>
 
               <OrderDeliveryLocation value={order.deliveryLocation} />
+            </div>
 
-              <div className="grid gap-3 sm:grid-cols-[1fr_1fr_auto]">
-                <label>
-                  <span className="mb-1.5 block text-[10px] font-bold uppercase tracking-wide text-slate-400">
-                    {t("Delivery")}
-                  </span>
+            <div className="sc-od-section">
+              <h3 className="sc-od-section-label">{t("Delivery fee")}</h3>
+              <div className="sc-od-fee-form">
+                <label className="sc-od-field">
+                  <span>{ar ? "النوع" : "Type"}</span>
                   <select
                     value={deliveryType}
                     onChange={(event) =>
@@ -552,27 +701,26 @@ export default function OrderDetailPage({ id }: { id: string }) {
                       )
                     }
                     disabled={!canEditDelivery || saving || loading}
-                    className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-[11px] font-semibold text-slate-600 disabled:bg-slate-50 disabled:opacity-60"
+                    className="sc-od-input"
                   >
                     <option value="free">{t("Free Delivery")}</option>
                     <option value="paid">{t("Paid Delivery")}</option>
                   </select>
                 </label>
 
-                <label>
-                  <span className="mb-1.5 block text-[10px] font-bold uppercase tracking-wide text-slate-400">
-                    {t("Fee")}
-                  </span>
+                <label className="sc-od-field">
+                  <span>{t("Fee")}</span>
                   <input
                     type="number"
                     min="0"
                     max="10000"
                     step="0.01"
                     inputMode="decimal"
+                    dir="ltr"
                     value={deliveryType === "free" ? "0" : deliveryFee}
                     onChange={(event) => setDeliveryFee(event.target.value)}
                     disabled={!canEditDelivery || saving || loading || deliveryType === "free"}
-                    className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-[11px] font-semibold text-slate-600 disabled:bg-slate-50 disabled:opacity-60"
+                    className="sc-od-input"
                   />
                 </label>
 
@@ -580,75 +728,60 @@ export default function OrderDetailPage({ id }: { id: string }) {
                   type="button"
                   onClick={() => void changeDelivery()}
                   disabled={!canEditDelivery || saving || loading || !deliveryChanged}
-                  className="mt-auto h-10 rounded-xl bg-[#14203a] px-4 text-[11px] font-bold text-white disabled:opacity-40"
+                  className="sc-od-btn"
                 >
                   {t("Save delivery")}
                 </button>
               </div>
 
               {!canEditDelivery ? (
-                <div className="rounded-xl bg-slate-50 px-3 py-2 text-[10px] text-slate-400">
+                <div className="sc-od-note">
+                  <Lock aria-hidden="true" />
                   {t(
                     "Delivery pricing locks after payment or when the order reaches a final stage.",
                   )}
                 </div>
-              ) : null}
-
-              <div className="pt-1 text-[10px] text-slate-400">
-                {t("Source:")} {order.source} {t("· Payment method:")} {order.paymentMethod}{" "}
-                {t("· Version")} {order.version}
-              </div>
+              ) : (
+                <div className="sc-od-note">
+                  <Info aria-hidden="true" />
+                  {t("Server-controlled fee. Changes are version-checked and audited.")}
+                </div>
+              )}
             </div>
-          </Panel>
-
-          <Panel title={t("Payment")}>
-            <div className="space-y-3 px-5 py-4">
-              <label className="block">
-                <span className="mb-1.5 block text-[10px] font-bold uppercase tracking-wide text-slate-400">
-                  {t("Payment status")}
-                </span>
-                <select
-                  aria-label={t("Payment status")}
-                  value={order.paymentStatus}
-                  onChange={(event) =>
-                    void changePayment(event.target.value as DashboardPaymentStatus)
-                  }
-                  disabled={saving || loading}
-                  className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-[11px] font-semibold text-slate-600 disabled:opacity-60"
-                >
-                  {allowedPaymentStatuses.map((value) => (
-                    <option key={value} value={value}>
-                      {t(paymentStatusLabel(value))}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <Badge
-                label={paymentStatusLabel(order.paymentStatus)}
-                tone={
-                  order.paymentStatus === "paid"
-                    ? "green"
-                    : order.paymentStatus.includes("refund")
-                      ? "rose"
-                      : "amber"
-                }
-              />
-            </div>
-          </Panel>
+          </Card>
 
           {order.notes || order.customerReference ? (
-            <Panel title={t("Notes & reference")}>
-              <div className="space-y-3 px-5 py-4 text-[11px] text-slate-500">
+            <Card labelledBy="sc-od-notes" title={t("Notes & reference")}>
+              <div className="sc-od-card-body grid gap-2">
                 {order.customerReference ? (
-                  <div>
-                    <span className="font-bold text-slate-600">{t("Reference:")}</span>{" "}
-                    {order.customerReference}
-                  </div>
+                  <dl className="sc-od-rows">
+                    <div>
+                      <dt>{t("Reference:")}</dt>
+                      <dd>
+                        <bdi>{order.customerReference}</bdi>
+                      </dd>
+                    </div>
+                  </dl>
                 ) : null}
-                {order.notes ? <div className="leading-5">{order.notes}</div> : null}
+                {order.notes ? <p className="sc-od-notes">{order.notes}</p> : null}
               </div>
-            </Panel>
+            </Card>
           ) : null}
+
+          <Card labelledBy="sc-od-info" title={ar ? "معلومات الطلب" : "Order info"}>
+            <div className="sc-od-card-body">
+              <dl className="sc-od-rows">
+                <div>
+                  <dt>{ar ? "المصدر" : "Source"}</dt>
+                  <dd>{order.source || "—"}</dd>
+                </div>
+                <div>
+                  <dt>{ar ? "الإصدار" : "Version"}</dt>
+                  <dd>{order.version}</dd>
+                </div>
+              </dl>
+            </div>
+          </Card>
         </div>
       </div>
 
@@ -667,8 +800,11 @@ export default function OrderDetailPage({ id }: { id: string }) {
       />
 
       {error ? (
-        <div className="mt-4 rounded-xl border border-amber-100 bg-amber-50 px-4 py-3 text-[11px] text-amber-700">
-          {t("Last refresh warning:")} {error}
+        <div className="sc-od-note is-warning" role="status">
+          <AlertTriangle aria-hidden="true" />
+          <span>
+            {t("Last refresh warning:")} {error}
+          </span>
         </div>
       ) : null}
     </div>

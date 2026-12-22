@@ -1,0 +1,825 @@
+/*
+ * Order detail page and the order quick view drawer.
+ *
+ * Layout follows how store staff read an order: where it is and what comes
+ * next (header + progress), what was bought and what is owed (items,
+ * payment), then who gets it and where (customer, delivery). Quiet cards,
+ * 1px borders, one accent for the next action, status colours only on
+ * status. Sizes: 13px controls, 12px secondary text, nothing smaller.
+ * Logical properties throughout so Arabic mirrors cleanly.
+ */
+
+.dashboard-theme-scope .sc-od {
+  --sc-od-line: var(--color-border);
+  --sc-od-ink: var(--color-foreground);
+  --sc-od-quiet: var(--color-muted-foreground);
+  --sc-od-accent: var(--color-primary);
+  --sc-od-surface: var(--color-card);
+  --sc-od-sunken: var(--color-muted);
+  color: var(--sc-od-ink);
+  min-width: 0;
+}
+
+/* ---------- Header ---------- */
+
+.dashboard-theme-scope .sc-od-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.875rem 1.5rem;
+  margin-block-end: 1.25rem;
+}
+.dashboard-theme-scope .sc-od-heading {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.625rem;
+  min-width: 0;
+}
+.dashboard-theme-scope .sc-od-back {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 2.5rem;
+  height: 2.5rem;
+  border: 1px solid var(--sc-od-line);
+  border-radius: 0.5rem;
+  background: var(--sc-od-surface);
+  color: var(--sc-od-quiet);
+  transition:
+    color 120ms,
+    border-color 120ms;
+}
+.dashboard-theme-scope .sc-od-back:hover {
+  color: var(--sc-od-ink);
+  border-color: color-mix(in oklab, var(--sc-od-ink) 25%, var(--sc-od-line));
+}
+.dashboard-theme-scope .sc-od-back svg:dir(rtl) {
+  transform: scaleX(-1);
+}
+.dashboard-theme-scope .sc-od-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem 0.625rem;
+  min-height: 2.5rem;
+}
+.dashboard-theme-scope .sc-od-title {
+  margin: 0;
+  font-size: 1.375rem;
+  line-height: 1.2;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--sc-od-ink);
+}
+.dashboard-theme-scope .sc-od-meta {
+  margin: 0.125rem 0 0;
+  font-size: 0.8125rem;
+  color: var(--sc-od-quiet);
+}
+.dashboard-theme-scope .sc-od-meta strong {
+  font-weight: 500;
+  color: var(--sc-od-ink);
+}
+
+.dashboard-theme-scope .sc-od-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+/* ---------- Buttons ---------- */
+
+.dashboard-theme-scope .sc-od-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 2.5rem;
+  padding-inline: 0.875rem;
+  border: 1px solid var(--sc-od-line);
+  border-radius: 0.5rem;
+  background: var(--sc-od-surface);
+  color: var(--sc-od-ink);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  transition:
+    background-color 120ms,
+    border-color 120ms,
+    color 120ms;
+}
+.dashboard-theme-scope .sc-od-btn:hover:not(:disabled) {
+  background: var(--sc-od-sunken);
+}
+.dashboard-theme-scope .sc-od-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+.dashboard-theme-scope .sc-od-btn:focus-visible,
+.dashboard-theme-scope .sc-od-back:focus-visible,
+.dashboard-theme-scope .sc-od-link:focus-visible {
+  outline: 2px solid var(--sc-od-accent);
+  outline-offset: 2px;
+}
+.dashboard-theme-scope .sc-od-btn svg {
+  width: 0.875rem;
+  height: 0.875rem;
+  flex-shrink: 0;
+}
+.dashboard-theme-scope .sc-od-btn.is-primary {
+  border-color: var(--sc-od-accent);
+  background: var(--sc-od-accent);
+  color: var(--color-primary-foreground);
+  font-weight: 600;
+}
+.dashboard-theme-scope .sc-od-btn.is-primary:hover:not(:disabled) {
+  background: color-mix(in oklab, var(--sc-od-accent) 88%, black);
+}
+.dashboard-theme-scope .sc-od-btn.is-danger {
+  color: var(--color-destructive);
+}
+.dashboard-theme-scope .sc-od-btn.is-danger:hover:not(:disabled) {
+  background: color-mix(in oklab, var(--color-destructive) 8%, var(--sc-od-surface));
+  border-color: color-mix(in oklab, var(--color-destructive) 35%, var(--sc-od-line));
+}
+.dashboard-theme-scope .sc-od-btn.is-block {
+  width: 100%;
+}
+
+/* ---------- Layout ---------- */
+
+.dashboard-theme-scope .sc-od-grid {
+  display: grid;
+  gap: 1rem;
+  align-items: start;
+}
+.dashboard-theme-scope .sc-od-col {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+@media (min-width: 64rem) {
+  .dashboard-theme-scope .sc-od-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(17rem, 21rem);
+  }
+}
+
+/* ---------- Cards ---------- */
+
+.dashboard-theme-scope .sc-od-card {
+  min-width: 0;
+  border: 1px solid var(--sc-od-line);
+  border-radius: 0.75rem;
+  background: var(--sc-od-surface);
+  overflow: hidden;
+}
+.dashboard-theme-scope .sc-od-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 0.75rem;
+  padding: 0.875rem 1rem 0;
+}
+.dashboard-theme-scope .sc-od-card-title {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--sc-od-ink);
+}
+.dashboard-theme-scope .sc-od-card-sub {
+  margin: 0.125rem 0 0;
+  font-size: 0.75rem;
+  color: var(--sc-od-quiet);
+}
+.dashboard-theme-scope .sc-od-card-body {
+  padding: 0.75rem 1rem 1rem;
+  font-size: 0.8125rem;
+}
+.dashboard-theme-scope .sc-od-section {
+  padding: 0.875rem 1rem;
+  border-block-start: 1px solid var(--sc-od-line);
+  font-size: 0.8125rem;
+}
+.dashboard-theme-scope .sc-od-section-label {
+  margin: 0 0 0.5rem;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--sc-od-quiet);
+}
+.dashboard-theme-scope .sc-od-muted {
+  color: var(--sc-od-quiet);
+}
+.dashboard-theme-scope .sc-od-num {
+  font-variant-numeric: tabular-nums;
+}
+.dashboard-theme-scope .sc-od-link {
+  color: var(--sc-od-accent);
+  font-weight: 500;
+  border-radius: 0.25rem;
+  overflow-wrap: anywhere;
+}
+.dashboard-theme-scope .sc-od-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* ---------- Progress ---------- */
+
+.dashboard-theme-scope .sc-od-progress-text {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--sc-od-quiet);
+}
+.dashboard-theme-scope .sc-od-progress-text strong {
+  font-weight: 600;
+  color: var(--sc-od-ink);
+}
+.dashboard-theme-scope .sc-od-steps {
+  display: flex;
+  margin: 0.875rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.dashboard-theme-scope .sc-od-step {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.375rem;
+  text-align: center;
+}
+/* Connector halves: start half links to the previous step, end half to the next. */
+.dashboard-theme-scope .sc-od-step::before,
+.dashboard-theme-scope .sc-od-step::after {
+  content: "";
+  position: absolute;
+  inset-block-start: 0.5625rem;
+  height: 2px;
+  background: var(--sc-od-line);
+}
+.dashboard-theme-scope .sc-od-step::before {
+  inset-inline-start: 0;
+  inset-inline-end: 50%;
+}
+.dashboard-theme-scope .sc-od-step::after {
+  inset-inline-start: 50%;
+  inset-inline-end: 0;
+}
+.dashboard-theme-scope .sc-od-step:first-child::before,
+.dashboard-theme-scope .sc-od-step:last-child::after {
+  display: none;
+}
+.dashboard-theme-scope .sc-od-step:is([data-state="done"], [data-state="current"])::before,
+.dashboard-theme-scope .sc-od-step[data-state="done"]::after {
+  background: var(--sc-od-accent);
+}
+.dashboard-theme-scope .sc-od-dot {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  border: 2px solid var(--sc-od-line);
+  border-radius: 999px;
+  background: var(--sc-od-surface);
+  color: var(--color-primary-foreground);
+}
+.dashboard-theme-scope .sc-od-dot svg {
+  width: 0.75rem;
+  height: 0.75rem;
+}
+.dashboard-theme-scope .sc-od-step[data-state="done"] .sc-od-dot {
+  border-color: var(--sc-od-accent);
+  background: var(--sc-od-accent);
+}
+.dashboard-theme-scope .sc-od-step[data-state="current"] .sc-od-dot {
+  border-color: var(--sc-od-accent);
+  box-shadow: inset 0 0 0 3px var(--sc-od-surface);
+  background: var(--sc-od-accent);
+}
+.dashboard-theme-scope .sc-od-step-label {
+  max-width: 100%;
+  padding-inline: 0.125rem;
+  font-size: 0.75rem;
+  line-height: 1.3;
+  color: var(--sc-od-quiet);
+  overflow-wrap: anywhere;
+}
+.dashboard-theme-scope .sc-od-step[data-state="current"] .sc-od-step-label {
+  color: var(--sc-od-ink);
+  font-weight: 600;
+}
+.dashboard-theme-scope .sc-od-step[data-state="done"] .sc-od-step-label {
+  color: var(--sc-od-ink);
+}
+.dashboard-theme-scope .sc-od-steps[data-cancelled="true"] .sc-od-step-label {
+  text-decoration: line-through;
+  text-decoration-color: color-mix(in oklab, var(--sc-od-quiet) 60%, transparent);
+}
+/* Phones: seven labels do not fit across 390px. Keep the dots, hide the
+   labels visually (screen readers still read the list) and rely on the
+   "Step 2 of 7" line above. */
+@media (max-width: 39.99rem) {
+  .dashboard-theme-scope .sc-od-step-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+}
+
+.dashboard-theme-scope .sc-od-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  margin-block-start: 0.875rem;
+  padding: 0.625rem 0.75rem;
+  border-radius: 0.5rem;
+  background: var(--sc-od-sunken);
+  font-size: 0.75rem;
+  line-height: 1.45;
+  color: var(--sc-od-quiet);
+}
+.dashboard-theme-scope .sc-od-note svg {
+  flex-shrink: 0;
+  width: 0.875rem;
+  height: 0.875rem;
+  margin-block-start: 0.0625rem;
+}
+.dashboard-theme-scope .sc-od-note.is-danger {
+  background: color-mix(in oklab, var(--color-destructive) 8%, var(--sc-od-surface));
+  color: var(--color-destructive);
+}
+.dashboard-theme-scope .sc-od-note.is-warning {
+  background: color-mix(in oklab, var(--color-warning) 12%, var(--sc-od-surface));
+  color: color-mix(in oklab, var(--color-warning) 55%, var(--sc-od-ink));
+}
+
+/* ---------- Items ---------- */
+
+.dashboard-theme-scope .sc-od-items {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.dashboard-theme-scope .sc-od-item {
+  padding: 0.875rem 1rem;
+  border-block-start: 1px solid var(--sc-od-line);
+}
+.dashboard-theme-scope .sc-od-item-row {
+  display: grid;
+  grid-template-columns: 3rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.75rem;
+}
+.dashboard-theme-scope .sc-od-thumb {
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  border: 1px solid var(--sc-od-line);
+  border-radius: 0.5rem;
+  background: var(--sc-od-sunken);
+  color: var(--sc-od-quiet);
+  overflow: hidden;
+}
+.dashboard-theme-scope .sc-od-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  padding: 0.25rem;
+}
+.dashboard-theme-scope .sc-od-item-title {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.35;
+  color: var(--sc-od-ink);
+  overflow-wrap: anywhere;
+}
+.dashboard-theme-scope .sc-od-item-title a:hover {
+  color: var(--sc-od-accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.dashboard-theme-scope .sc-od-item-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.125rem 0.625rem;
+  margin-block-start: 0.1875rem;
+  font-size: 0.75rem;
+  color: var(--sc-od-quiet);
+}
+.dashboard-theme-scope .sc-od-item-price {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.dashboard-theme-scope .sc-od-item-total {
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+.dashboard-theme-scope .sc-od-item-unit {
+  margin-block-start: 0.1875rem;
+  font-size: 0.75rem;
+  color: var(--sc-od-quiet);
+}
+.dashboard-theme-scope .sc-od-item-extra {
+  margin-block-start: 0.75rem;
+  margin-inline-start: 3.75rem;
+}
+.dashboard-theme-scope .sc-od-item-extra:empty {
+  display: none;
+}
+@media (max-width: 39.99rem) {
+  .dashboard-theme-scope .sc-od-item-extra {
+    margin-inline-start: 0;
+  }
+}
+
+/* ---------- Summary rows (payment) ---------- */
+
+.dashboard-theme-scope .sc-od-rows {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+}
+.dashboard-theme-scope .sc-od-rows > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  font-size: 0.8125rem;
+}
+.dashboard-theme-scope .sc-od-rows dt {
+  color: var(--sc-od-quiet);
+}
+.dashboard-theme-scope .sc-od-rows dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.dashboard-theme-scope .sc-od-rows .is-total {
+  margin-block-start: 0.25rem;
+  padding-block-start: 0.75rem;
+  border-block-start: 1px solid var(--sc-od-line);
+  font-size: 0.9375rem;
+}
+.dashboard-theme-scope .sc-od-rows .is-total :is(dt, dd) {
+  color: var(--sc-od-ink);
+  font-weight: 600;
+}
+.dashboard-theme-scope .sc-od-rows .is-discount dd {
+  color: var(--color-success);
+}
+
+/* ---------- Form controls ---------- */
+
+.dashboard-theme-scope .sc-od-field {
+  display: grid;
+  gap: 0.375rem;
+  min-width: 0;
+}
+.dashboard-theme-scope .sc-od-field > span {
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--sc-od-quiet);
+}
+.dashboard-theme-scope .sc-od-input {
+  width: 100%;
+  min-height: 2.5rem;
+  padding-inline: 0.75rem;
+  border: 1px solid var(--color-input, var(--sc-od-line));
+  border-radius: 0.5rem;
+  background: var(--sc-od-surface);
+  color: var(--sc-od-ink);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+.dashboard-theme-scope .sc-od-input:focus-visible {
+  outline: 2px solid color-mix(in oklab, var(--sc-od-accent) 45%, transparent);
+  outline-offset: 0;
+  border-color: var(--sc-od-accent);
+}
+.dashboard-theme-scope .sc-od-input:disabled {
+  cursor: not-allowed;
+  background: var(--sc-od-sunken);
+  color: var(--sc-od-quiet);
+}
+.dashboard-theme-scope .sc-od-static {
+  display: flex;
+  align-items: center;
+  min-height: 2.5rem;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.dashboard-theme-scope .sc-od-payment-row {
+  display: grid;
+  gap: 0.75rem;
+  align-items: end;
+}
+@media (min-width: 40rem) {
+  .dashboard-theme-scope .sc-od-static {
+    display: flex;
+    align-items: center;
+    min-height: 2.5rem;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    overflow-wrap: anywhere;
+  }
+  .dashboard-theme-scope .sc-od-payment-row {
+    grid-template-columns: minmax(0, 1fr) minmax(12rem, 18rem);
+  }
+}
+.dashboard-theme-scope .sc-od-fee-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 0.625rem;
+}
+.dashboard-theme-scope .sc-od-fee-form > .sc-od-btn {
+  grid-column: 1 / -1;
+}
+
+/* ---------- Customer and info lists ---------- */
+
+.dashboard-theme-scope .sc-od-contact {
+  display: grid;
+  gap: 0.25rem;
+  font-size: 0.8125rem;
+  min-width: 0;
+}
+.dashboard-theme-scope .sc-od-contact .sc-od-name {
+  font-size: 0.875rem;
+}
+.dashboard-theme-scope .sc-od-contact a:not(.sc-od-link) {
+  color: var(--sc-od-ink);
+}
+.dashboard-theme-scope .sc-od-contact a:not(.sc-od-link):hover {
+  color: var(--sc-od-accent);
+}
+.dashboard-theme-scope .sc-od-truncate {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dashboard-theme-scope .sc-od-address {
+  margin: 0;
+  font-style: normal;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.dashboard-theme-scope .sc-od-notes {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
+
+/* ---------- Loading / empty / error ---------- */
+
+.dashboard-theme-scope .sc-od-skel {
+  border-radius: 0.375rem;
+  background: var(--sc-od-sunken);
+  animation: sc-od-pulse 1.4s ease-in-out infinite;
+}
+@keyframes sc-od-pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-theme-scope .sc-od-skel {
+    animation: none;
+  }
+}
+.dashboard-theme-scope .sc-od-state {
+  padding: 2rem 1.25rem;
+  text-align: center;
+}
+.dashboard-theme-scope .sc-od-state h2 {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+.dashboard-theme-scope .sc-od-state p {
+  margin: 0.375rem auto 0;
+  max-width: 32rem;
+  font-size: 0.8125rem;
+  color: var(--sc-od-quiet);
+  overflow-wrap: anywhere;
+}
+.dashboard-theme-scope .sc-od-state .sc-od-actions {
+  justify-content: center;
+  margin-block-start: 1rem;
+}
+
+/* ---------- Device / warranty block (inside an item) ---------- */
+
+.dashboard-theme-scope .sc-od-device-wrap {
+  display: grid;
+  gap: 0.5rem;
+  font-size: 0.8125rem;
+}
+.dashboard-theme-scope .sc-od-device-wrap .sc-od-terms {
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--sc-od-quiet);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.dashboard-theme-scope .sc-od-device {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.625rem 0.75rem;
+  border: 1px solid var(--sc-od-line);
+  border-radius: 0.5rem;
+  background: var(--sc-od-surface);
+}
+.dashboard-theme-scope .sc-od-ids {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  margin: 0;
+  font-size: 0.75rem;
+}
+.dashboard-theme-scope .sc-od-ids > div {
+  display: flex;
+  gap: 0.375rem;
+  min-width: 0;
+}
+.dashboard-theme-scope .sc-od-ids dt {
+  color: var(--sc-od-quiet);
+}
+.dashboard-theme-scope .sc-od-ids dd {
+  margin: 0;
+  font-family: inherit;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.dashboard-theme-scope .sc-od-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  justify-self: start;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--sc-od-quiet);
+}
+.dashboard-theme-scope .sc-od-tag::before {
+  content: "";
+  width: 0.375rem;
+  height: 0.375rem;
+  border-radius: 999px;
+  background: currentColor;
+}
+.dashboard-theme-scope .sc-od-tag.is-ok {
+  color: var(--color-success);
+}
+.dashboard-theme-scope .sc-od-inline-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.5rem;
+}
+.dashboard-theme-scope .sc-od-inline-form .sc-od-input {
+  flex: 1 1 10rem;
+  width: auto;
+}
+.dashboard-theme-scope .sc-od-inline-form .sc-od-field {
+  flex: 1 1 10rem;
+}
+
+/* ---------- Delivery location ---------- */
+
+.dashboard-theme-scope .sc-od-location {
+  display: grid;
+  gap: 0.625rem;
+}
+.dashboard-theme-scope .sc-od-location-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem 0.75rem;
+  font-size: 0.75rem;
+  color: var(--sc-od-quiet);
+}
+.dashboard-theme-scope .sc-od-location-head strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--sc-od-ink);
+}
+.dashboard-theme-scope .sc-od-location iframe {
+  width: 100%;
+  border: 1px solid var(--sc-od-line);
+  border-radius: 0.5rem;
+  background: var(--sc-od-sunken);
+}
+.dashboard-theme-scope .sc-od-location .sc-od-actions > * {
+  flex: 1 1 auto;
+}
+
+/* ---------- Quick view drawer ---------- */
+
+.dashboard-theme-scope .sc-od-drawer {
+  max-inline-size: 35rem;
+  border-inline-start: 1px solid var(--sc-od-line);
+  background: var(--sc-od-surface);
+  box-shadow:
+    0 0 0 1px color-mix(in oklab, var(--sc-od-ink) 4%, transparent),
+    0 16px 40px color-mix(in oklab, black 14%, transparent);
+}
+.dashboard-theme-scope .sc-od-drawer-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem 1.25rem;
+  border-block-end: 1px solid var(--sc-od-line);
+}
+.dashboard-theme-scope .sc-od-drawer-title {
+  margin: 0;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.dashboard-theme-scope .sc-od-drawer-body > .sc-od-section:first-child {
+  border-block-start: 0;
+}
+.dashboard-theme-scope .sc-od-drawer-body .sc-od-item {
+  padding-inline: 0;
+}
+.dashboard-theme-scope .sc-od-drawer-body .sc-od-items > .sc-od-item:first-child {
+  border-block-start: 0;
+  padding-block-start: 0.25rem;
+}
+.dashboard-theme-scope .sc-od-drawer-body .sc-od-items > .sc-od-item:last-child {
+  padding-block-end: 0;
+}
+.dashboard-theme-scope .sc-od-drawer-foot {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+  padding: 0.875rem 1.25rem;
+  padding-block-end: max(0.875rem, env(safe-area-inset-bottom));
+  border-block-start: 1px solid var(--sc-od-line);
+  background: var(--sc-od-surface);
+}
+
+/* ---------- Phones ---------- */
+
+@media (max-width: 39.99rem) {
+  .dashboard-theme-scope .sc-od-title {
+    font-size: 1.1875rem;
+  }
+  .dashboard-theme-scope .sc-od-header {
+    margin-block-end: 1rem;
+  }
+  .dashboard-theme-scope .sc-od-actions.is-page {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+  }
+  /* The next step comes first and spans the row: it is the action staff
+     take most. */
+  .dashboard-theme-scope .sc-od-actions.is-page > .is-primary {
+    grid-column: 1 / -1;
+    order: -1;
+  }
+  .dashboard-theme-scope .sc-od-actions.is-page > .sc-od-btn {
+    width: 100%;
+    min-height: 2.75rem;
+  }
+  .dashboard-theme-scope .sc-od-card-head,
+  .dashboard-theme-scope .sc-od-card-body,
+  .dashboard-theme-scope .sc-od-section,
+  .dashboard-theme-scope .sc-od-item {
+    padding-inline: 0.875rem;
+  }
+  .dashboard-theme-scope .sc-od-item-row {
+    grid-template-columns: 2.75rem minmax(0, 1fr) auto;
+    gap: 0.625rem;
+  }
+  .dashboard-theme-scope .sc-od-thumb {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+  .dashboard-theme-scope .sc-od-drawer-head,
+  .dashboard-theme-scope .sc-od-drawer-foot {
+    padding-inline: 1rem;
+  }
+}
