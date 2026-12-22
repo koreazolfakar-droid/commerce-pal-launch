@@ -52,7 +52,7 @@ function OrderMobileCard({
   onOpen: () => void;
   disabled: boolean;
 }) {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   return (
     <article className="border-b border-slate-100 p-4 last:border-b-0">
       <button
@@ -99,7 +99,7 @@ function OrderMobileCard({
         </div>
 
         <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-3">
-          <span className="text-[9px] text-slate-400">{formatDate(order.createdAt)}</span>
+          <span className="text-[9px] text-slate-400">{formatDate(order.createdAt, lang)}</span>
           <span className="text-[10px] font-bold text-[#5968ea]">{t("Open order →")}</span>
         </div>
       </button>
@@ -108,7 +108,7 @@ function OrderMobileCard({
 }
 
 export default function OrdersPage() {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const [, navigate] = useLocation();
   const [search, setSearch] = useDashboardQueryState<string>("search", "");
   const [status, setStatus] = useDashboardQueryState<"all" | DashboardOrderStatus>(
@@ -421,7 +421,7 @@ export default function OrdersPage() {
                     <StatusBadge status={orderStatusLabel(order.status)} />
                   </td>
                   <td className="px-5 py-4 text-[9px] leading-4 text-slate-400">
-                    {formatDate(order.createdAt)}
+                    {formatDate(order.createdAt, lang)}
                   </td>
                 </tr>
               ))}

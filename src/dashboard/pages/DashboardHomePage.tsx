@@ -34,6 +34,7 @@ import {
 import { toast } from "sonner";
 import { useLocation } from "wouter";
 import { loadDashboardHomeSnapshot, type DashboardHomeSnapshot } from "@/dashboard/data/home";
+import { MONEY_LOCALE, dashboardLocale } from "@/dashboard/lib/format";
 
 type ReportPeriod = 7 | 30 | 90;
 type ChartMetric = "revenue" | "orders";
@@ -186,9 +187,9 @@ export default function DashboardHomePage({ analyticsView = false }: { analytics
 
 export function DashboardReport({ analyticsView = false }: { analyticsView?: boolean }) {
   const { t, lang } = useLanguage();
-  const locale = lang === "ar" ? "ar" : "en-US";
+  const locale = dashboardLocale(lang);
   const money = (value: number, currency = "USD") =>
-    new Intl.NumberFormat(locale, { style: "currency", currency, maximumFractionDigits: 2 }).format(
+    new Intl.NumberFormat(MONEY_LOCALE, { style: "currency", currency, maximumFractionDigits: 2 }).format(
       value,
     );
   const integer = (value: number) => value.toLocaleString(locale);

@@ -7,8 +7,15 @@ export function money(order: Pick<DashboardOrderListItem, "currency" | "total">)
   }).format(order.total);
 }
 
-export function formatDate(value: string) {
-  return new Date(value).toLocaleString([], {
+/**
+ * Order times follow the dashboard language, not the browser's. Same rule as
+ * dashboardLocale() in lib/format.ts; kept inline because this module is
+ * loaded on its own by the domain tests.
+ */
+export function formatDate(value: string, lang: "en" | "ar" = "en") {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return date.toLocaleString(lang === "ar" ? "ar-u-nu-latn" : "en-US", {
     month: "short",
     day: "numeric",
     year: "numeric",

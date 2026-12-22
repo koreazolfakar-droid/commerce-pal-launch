@@ -5,10 +5,11 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { toast } from "sonner";
 import { Link, useLocation } from "wouter";
 import { listDashboardSales, type DashboardSalesResult } from "@/dashboard/data/sales";
+import { MONEY_LOCALE, dashboardLocale } from "@/dashboard/lib/format";
 
 function money(value: number, currency: string, locale: string) {
   try {
-    return new Intl.NumberFormat(locale, {
+    return new Intl.NumberFormat(MONEY_LOCALE, {
       style: "currency",
       currency: currency || "USD",
     }).format(value);
@@ -28,7 +29,7 @@ function when(value: string, locale: string) {
 
 export default function SalesPage() {
   const { t, lang } = useLanguage();
-  const locale = lang === "ar" ? "ar-LB" : "en-US";
+  const locale = dashboardLocale(lang);
   const [, navigate] = useLocation();
   const [query, setQuery] = useState("");
   const [search, setSearch] = useState("");
