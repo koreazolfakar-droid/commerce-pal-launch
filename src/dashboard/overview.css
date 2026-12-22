@@ -799,10 +799,16 @@
   .dashboard-theme-scope .sc-ov .sc-ov-kpis.dashboard-home-primary-metrics {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .dashboard-theme-scope .sc-ov .sc-ov-kpis.dashboard-home-primary-metrics > .sc-ov-kpi:nth-child(3) {
+  .dashboard-theme-scope
+    .sc-ov
+    .sc-ov-kpis.dashboard-home-primary-metrics
+    > .sc-ov-kpi:nth-child(3) {
     border-inline-start: 0;
   }
-  .dashboard-theme-scope .sc-ov .sc-ov-kpis.dashboard-home-primary-metrics > .sc-ov-kpi:nth-child(n + 3) {
+  .dashboard-theme-scope
+    .sc-ov
+    .sc-ov-kpis.dashboard-home-primary-metrics
+    > .sc-ov-kpi:nth-child(n + 3) {
     border-block-start: 1px solid var(--color-border);
   }
 }
