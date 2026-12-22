@@ -11,6 +11,7 @@ import { Link } from "wouter";
 import {
   ArrowLeftRight,
   Barcode,
+  ChevronDown,
   Expand,
   FileText,
   Loader2,
@@ -28,6 +29,7 @@ import {
   Tag,
   Trash2,
   Wallet,
+  X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/dashboard/components/layout/PageTitle";
@@ -45,6 +47,7 @@ import {
 import { ReturnDialog } from "@/dashboard/components/billing/ReturnDialog";
 import { TenderEditor } from "@/dashboard/components/billing/TenderEditor";
 import "@/dashboard/components/billing/billing.css";
+import "@/dashboard/styles/pos.css";
 import {
   billingErrorMessage,
   createPosSale,
@@ -399,32 +402,38 @@ export default function PosPage() {
 
   if (loading && !settings) {
     return (
-      <div
-        role="status"
-        className="grid min-h-[360px] place-items-center text-sm text-muted-foreground"
-      >
-        <span className="flex items-center gap-2">
-          <Loader2 className="size-5 animate-spin" aria-hidden="true" />{" "}
-          {L("Loading register…", "جارٍ تحميل نقطة البيع…")}
-        </span>
+      <div className="sc-pos" data-testid="pos-loading">
+        <div role="status" className="sc-pos-skeleton" aria-live="polite">
+          <span className="sr-only">{L("Loading register…", "جارٍ تحميل نقطة البيع…")}</span>
+          <div
+            className="sc-pos-skeleton-block"
+            style={{ blockSize: "3.25rem", maxInlineSize: "18rem" }}
+          />
+          <div className="sc-pos-skeleton-block" style={{ blockSize: "3rem" }} />
+          <div className="pos-shell">
+            <div className="grid gap-3">
+              <div className="sc-pos-skeleton-block" style={{ blockSize: "3.25rem" }} />
+              <div className="sc-pos-skeleton-block" style={{ blockSize: "16rem" }} />
+            </div>
+            <div className="sc-pos-skeleton-block" style={{ blockSize: "22rem" }} />
+          </div>
+        </div>
       </div>
     );
   }
 
   if (!settings) {
     return (
-      <div
-        role="alert"
-        className="mx-auto max-w-lg rounded-2xl border border-rose-200 bg-rose-50 p-5 text-sm text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-200"
-      >
-        <p>{loadError || L("The register could not load.", "تعذّر تحميل نقطة البيع.")}</p>
-        <button
-          type="button"
-          onClick={() => void load()}
-          className="mt-3 rounded-lg border border-current px-3 py-1.5 text-xs font-semibold"
-        >
-          {L("Retry", "إعادة المحاولة")}
-        </button>
+      <div className="sc-pos">
+        <div role="alert" className="sc-pos-error">
+          <p className="sc-pos-error-title">
+            {L("The register could not load.", "تعذّر تحميل نقطة البيع.")}
+          </p>
+          {loadError ? <p className="sc-pos-error-text">{loadError}</p> : null}
+          <button type="button" onClick={() => void load()} className="dashboard-button">
+            <RotateCcw className="size-4" aria-hidden="true" /> {L("Retry", "إعادة المحاولة")}
+          </button>
+        </div>
       </div>
     );
   }
@@ -432,27 +441,19 @@ export default function PosPage() {
   const secondary = settings.secondaryCurrency;
   const lineIssue = (variantId: string) =>
     issues.filter((issue) => "variantId" in issue && issue.variantId === variantId);
+  const itemCountLabel = `${formatNumber(totals.itemCount)} ${
+    totals.itemCount === 1 ? L("item", "قطعة") : L("items", "قطعة")
+  }`;
 
   return (
-    <div className="pos-page" data-testid="pos-page">
+    <div className="pos-page sc-pos" data-testid="pos-page">
       <PageHeader
         eyebrow={L("Sales / Register", "المبيعات / الصندوق")}
         title={L("Point of sale", "نقطة البيع")}
         description={
-          shift
-            ? L(
-                `${shift.registerLabel} · shift #${shift.number} · ${shift.salesCount} sales · ${formatMoney(shift.salesTotal)}`,
-                `${shift.registerLabel} · وردية #${shift.number} · ${shift.salesCount} مبيعات · ${formatMoney(shift.salesTotal)}`,
-              )
-            : L("Scan, charge and print in seconds.", "امسح واقبض واطبع خلال ثوانٍ.")
+          shift ? undefined : L("Scan, charge and print in seconds.", "امسح واقبض واطبع خلال ثوانٍ.")
         }
       >
-        <span
-          className="hidden items-center rounded-lg border border-border px-3 text-xs font-semibold tabular-nums text-muted-foreground sm:inline-flex sm:h-9"
-          dir="ltr"
-        >
-          1 USD = {formatNumber(settings.exchangeRate)} {currencyLabel(secondary)}
-        </span>
         <button
           type="button"
           className="dashboard-button"
@@ -460,26 +461,6 @@ export default function PosPage() {
         >
           <RotateCcw className="size-3.5" aria-hidden="true" /> {L("Return", "إرجاع")}
         </button>
-        {shift ? (
-          <>
-            <button
-              type="button"
-              className="dashboard-button"
-              onClick={() => setDialog({ kind: "cash" })}
-            >
-              <ArrowLeftRight className="size-3.5" aria-hidden="true" />{" "}
-              {L("Cash in/out", "إدخال/إخراج")}
-            </button>
-            <button
-              type="button"
-              className="dashboard-button"
-              onClick={() => void refreshShift().then(() => setDialog({ kind: "close" }))}
-            >
-              <LockKeyhole className="size-3.5" aria-hidden="true" />{" "}
-              {L("Close shift", "إغلاق الوردية")}
-            </button>
-          </>
-        ) : null}
         <Link href="/dashboard/invoices" className="dashboard-button">
           <FileText className="size-3.5" aria-hidden="true" /> {L("Invoices", "الفواتير")}
         </Link>
@@ -488,6 +469,7 @@ export default function PosPage() {
             href="/dashboard/billing-settings"
             className="dashboard-button"
             aria-label={L("Billing settings", "إعدادات الفوترة")}
+            title={L("Billing settings", "إعدادات الفوترة")}
           >
             <Settings2 className="size-3.5" aria-hidden="true" />
           </Link>
@@ -498,6 +480,7 @@ export default function PosPage() {
             type="button"
             className="dashboard-button"
             aria-label={L("Full screen", "ملء الشاشة")}
+            title={L("Full screen", "ملء الشاشة")}
             onClick={() => {
               if (document.fullscreenElement) void document.exitFullscreen();
               else void document.documentElement.requestFullscreen?.().catch(() => undefined);
@@ -507,6 +490,64 @@ export default function PosPage() {
           </button>
         </span>
       </PageHeader>
+
+      <section
+        className={shift ? "sc-pos-shiftbar" : "sc-pos-shiftbar sc-pos-shiftbar--compact"}
+        aria-label={L("Register", "الصندوق")}
+      >
+        <dl className="sc-pos-facts">
+          {shift ? (
+            <>
+              <div className="sc-pos-fact sc-pos-fact--open">
+                <dt>{L("Register", "الصندوق")}</dt>
+                <dd>{shift.registerLabel}</dd>
+              </div>
+              <div className="sc-pos-fact">
+                <dt>{L("Shift", "الوردية")}</dt>
+                <dd>
+                  <bdi dir="ltr">#{shift.number}</bdi>
+                </dd>
+              </div>
+              <div className="sc-pos-fact">
+                <dt>{L("Sales", "المبيعات")}</dt>
+                <dd>{formatNumber(shift.salesCount)}</dd>
+              </div>
+              <div className="sc-pos-fact">
+                <dt>{L("Taken", "المقبوض")}</dt>
+                <dd>
+                  <bdi dir="ltr">{formatMoney(shift.salesTotal)}</bdi>
+                </dd>
+              </div>
+            </>
+          ) : null}
+          <div className="sc-pos-fact">
+            <dt>{L("Rate", "سعر الصرف")}</dt>
+            <dd>
+              <bdi dir="ltr">
+                1 USD = {formatNumber(settings.exchangeRate)} {currencyLabel(secondary)}
+              </bdi>
+            </dd>
+          </div>
+        </dl>
+        {shift ? (
+          <div className="sc-pos-shiftbar-actions">
+            <button
+              type="button"
+              className="dashboard-button"
+              onClick={() => setDialog({ kind: "cash" })}
+            >
+              <ArrowLeftRight aria-hidden="true" /> {L("Cash in/out", "إدخال/إخراج")}
+            </button>
+            <button
+              type="button"
+              className="dashboard-button"
+              onClick={() => void refreshShift().then(() => setDialog({ kind: "close" }))}
+            >
+              <LockKeyhole aria-hidden="true" /> {L("Close shift", "إغلاق الوردية")}
+            </button>
+          </div>
+        ) : null}
+      </section>
 
       {needsShift ? (
         <OpenShiftPanel
@@ -524,7 +565,7 @@ export default function PosPage() {
         />
       ) : (
         <div className="pos-shell">
-          <section className="grid min-w-0 gap-3" aria-label={L("Cart", "السلة")}>
+          <section className="sc-pos-sale" aria-label={L("Cart", "السلة")}>
             <form onSubmit={submitScan} role="search" className="pos-scan relative">
               <ScanLine
                 aria-hidden="true"
@@ -548,7 +589,7 @@ export default function PosPage() {
                   "Scan barcode, IMEI or type a product name",
                   "امسح الباركود أو IMEI أو اكتب اسم المنتج",
                 )}
-                className="h-14 w-full rounded-2xl border border-border bg-card pe-24 ps-11 text-foreground shadow-sm outline-none focus:border-primary focus:ring-4 focus:ring-primary/15"
+                className="sc-pos-scan-input"
                 data-testid="pos-scan"
                 role="combobox"
                 aria-expanded={results.length > 0}
@@ -564,13 +605,14 @@ export default function PosPage() {
                 <span className="pos-key hidden lg:inline-grid">F2</span>
               </span>
               {results.length ? (
-                <ul
-                  id="pos-results"
-                  role="listbox"
-                  className="absolute inset-x-0 top-[calc(100%+6px)] z-30 max-h-[min(60dvh,420px)] overflow-y-auto rounded-2xl border border-border bg-card p-1.5 shadow-xl"
-                >
+                <ul id="pos-results" role="listbox" className="sc-pos-results">
                   {results.map((item, index) => {
                     const out = item.trackInventory && !item.allowBackorder && item.stock <= 0;
+                    const codes = [
+                      item.sku,
+                      item.barcode,
+                      item.matchedSerial ? `S/N ${item.matchedSerial}` : null,
+                    ].filter(Boolean);
                     return (
                       <li
                         key={`${item.variantId}-${item.matchedSerial ?? ""}`}
@@ -583,53 +625,39 @@ export default function PosPage() {
                           disabled={out}
                           onMouseEnter={() => setActiveResult(index)}
                           onClick={() => addItem(item, item.matchedSerial)}
-                          className={`flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-start disabled:opacity-50 ${index === activeResult ? "bg-muted" : ""}`}
+                          className="sc-pos-result"
+                          data-active={index === activeResult}
                         >
-                          <span className="grid size-11 shrink-0 place-items-center overflow-hidden rounded-lg border border-border bg-muted">
+                          <span className="sc-pos-thumb">
                             {item.imageUrl ? (
-                              <img
-                                src={item.imageUrl}
-                                alt=""
-                                className="size-full object-cover"
-                                loading="lazy"
-                              />
+                              <img src={item.imageUrl} alt="" loading="lazy" />
                             ) : (
-                              <Barcode
-                                className="size-4 text-muted-foreground"
-                                aria-hidden="true"
-                              />
+                              <Barcode className="size-4" aria-hidden="true" />
                             )}
                           </span>
                           <span className="min-w-0 flex-1">
-                            <span className="block truncate text-sm font-semibold text-foreground">
+                            <span className="sc-pos-result-title">
                               {ar && item.titleAr ? item.titleAr : item.title}
-                              {item.variantTitle && item.variantTitle !== "Default"
-                                ? ` · ${item.variantTitle}`
-                                : ""}
+                              {item.variantTitle && item.variantTitle !== "Default" ? (
+                                <span className="sc-pos-line-variant"> {item.variantTitle}</span>
+                              ) : null}
                             </span>
-                            <span
-                              className="block truncate text-xs text-muted-foreground"
-                              dir="ltr"
-                            >
-                              {[
-                                item.sku,
-                                item.barcode,
-                                item.matchedSerial ? `S/N ${item.matchedSerial}` : null,
-                              ]
-                                .filter(Boolean)
-                                .join(" · ")}
-                            </span>
+                            {codes.length ? (
+                              <span className="sc-pos-result-meta">
+                                <bdi dir="ltr">{codes.join("  ·  ")}</bdi>
+                              </span>
+                            ) : null}
                           </span>
-                          <span className="text-end">
-                            <span className="block text-sm font-bold tabular-nums text-foreground">
-                              {formatMoney(item.price)}
+                          <span className="shrink-0 text-end">
+                            <span className="sc-pos-result-price">
+                              <bdi dir="ltr">{formatMoney(item.price)}</bdi>
                             </span>
-                            <span
-                              className={`block text-[11px] ${out ? "text-rose-600" : "text-muted-foreground"}`}
-                            >
-                              {item.trackInventory
-                                ? `${L("Stock", "المخزون")} ${formatNumber(item.stock)}`
-                                : L("Not tracked", "غير متتبع")}
+                            <span className="sc-pos-result-stock" data-out={out}>
+                              {out
+                                ? L("Out of stock", "نفد المخزون")
+                                : item.trackInventory
+                                  ? `${L("Stock", "المخزون")} ${formatNumber(item.stock)}`
+                                  : L("Not tracked", "غير متتبع")}
                             </span>
                           </span>
                         </button>
@@ -640,144 +668,162 @@ export default function PosPage() {
               ) : null}
             </form>
 
-            <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
+            <div className="sc-pos-panel sc-pos-cart">
+              <div className="sc-pos-panel-head">
+                <h2 className="sc-pos-panel-title">
+                  {L("Cart", "السلة")}
+                  {lines.length ? (
+                    <span className="sc-pos-panel-count">{itemCountLabel}</span>
+                  ) : null}
+                </h2>
+                <button
+                  type="button"
+                  disabled={!lines.length}
+                  onClick={clearCart}
+                  className="sc-pos-text-button sc-pos-text-button--danger"
+                >
+                  <Trash2 className="size-4" aria-hidden="true" /> {L("Clear cart", "تفريغ السلة")}
+                </button>
+              </div>
               {lines.length === 0 ? (
-                <div className="grid min-h-[280px] place-items-center px-6 py-10 text-center">
+                <div className="sc-pos-empty">
                   <div>
                     <ShoppingCart
-                      className="mx-auto size-9 text-muted-foreground/50"
+                      className="mx-auto size-7 text-muted-foreground/60"
                       aria-hidden="true"
                     />
-                    <p className="mt-3 text-sm font-semibold text-foreground">
-                      {L("The cart is empty", "السلة فارغة")}
-                    </p>
-                    <p className="mt-1 text-xs text-muted-foreground">
+                    <p className="sc-pos-empty-title">{L("The cart is empty", "السلة فارغة")}</p>
+                    <p className="sc-pos-empty-hint">
                       {L(
                         "Scan a barcode or IMEI, or search by name.",
                         "امسح باركود أو IMEI، أو ابحث بالاسم.",
                       )}
                     </p>
+                    <ul
+                      className="sc-pos-shortcuts"
+                      aria-label={L("Keyboard shortcuts", "اختصارات لوحة المفاتيح")}
+                    >
+                      <li>
+                        <kbd className="pos-key">F2</kbd> {L("Scan", "مسح")}
+                      </li>
+                      <li>
+                        <kbd className="pos-key">F4</kbd> {L("Discount", "خصم")}
+                      </li>
+                      <li>
+                        <kbd className="pos-key">F9</kbd> {L("Charge", "قبض")}
+                      </li>
+                    </ul>
                   </div>
                 </div>
               ) : (
-                <ul className="divide-y divide-border" data-testid="pos-cart">
+                <ul className="sc-pos-lines" data-testid="pos-cart">
                   {lines.map((line) => {
                     const problems = lineIssue(line.variantId);
                     return (
-                      <li key={line.variantId} className="grid gap-2 p-3 sm:p-4">
-                        <div className="flex items-start gap-3">
-                          <span className="hidden size-12 shrink-0 place-items-center overflow-hidden rounded-lg border border-border bg-muted sm:grid">
+                      <li key={line.variantId} className="sc-pos-line">
+                        <div className="sc-pos-line-row">
+                          <span className="sc-pos-thumb">
                             {line.imageUrl ? (
-                              <img src={line.imageUrl} alt="" className="size-full object-cover" />
+                              <img src={line.imageUrl} alt="" />
                             ) : (
-                              <Package
-                                className="size-5 text-muted-foreground/60"
-                                aria-hidden="true"
-                              />
+                              <Package className="size-4" aria-hidden="true" />
                             )}
                           </span>
-                          <div className="min-w-0 flex-1">
-                            <div className="truncate text-sm font-semibold text-foreground">
+                          <div className="sc-pos-line-text">
+                            <p className="sc-pos-line-title">
                               {line.title}
                               {line.variantTitle ? (
-                                <span className="text-muted-foreground">
-                                  {" "}
-                                  · {line.variantTitle}
-                                </span>
+                                <span className="sc-pos-line-variant"> {line.variantTitle}</span>
                               ) : null}
-                            </div>
-                            <div className="text-xs tabular-nums text-muted-foreground">
-                              {formatMoney(line.unitPrice)}
-                              {line.sku ? (
-                                <>
-                                  {" · "}
-                                  <span dir="ltr">{line.sku}</span>
-                                </>
-                              ) : null}
+                            </p>
+                            <p className="sc-pos-line-meta">
+                              <span>
+                                <bdi dir="ltr">{formatMoney(line.unitPrice)}</bdi>{" "}
+                                {L("each", "للقطعة")}
+                              </span>
+                              {line.sku ? <bdi dir="ltr">{line.sku}</bdi> : null}
                               {line.discount > 0 ? (
-                                <span className="text-emerald-700 dark:text-emerald-400">
-                                  {" "}
-                                  · −{formatMoney(line.discount)}
+                                <span>
+                                  {L("Discount", "خصم")}{" "}
+                                  <bdi dir="ltr">−{formatMoney(line.discount)}</bdi>
                                 </span>
                               ) : null}
+                            </p>
+                          </div>
+                          <div className="sc-pos-line-controls">
+                            <div className="sc-pos-stepper">
+                              <button
+                                type="button"
+                                aria-label={L("Decrease quantity", "إنقاص الكمية")}
+                                onClick={() =>
+                                  setLines((current) =>
+                                    setLineQuantity(current, line.variantId, line.quantity - 1),
+                                  )
+                                }
+                              >
+                                <Minus className="size-4" />
+                              </button>
+                              <input
+                                aria-label={L("Quantity", "الكمية")}
+                                inputMode="numeric"
+                                value={line.quantity}
+                                onChange={(event) => {
+                                  const next = Number.parseInt(
+                                    event.target.value.replace(/\D/g, "") || "0",
+                                    10,
+                                  );
+                                  setLines((current) =>
+                                    setLineQuantity(current, line.variantId, next || 1),
+                                  );
+                                }}
+                                dir="ltr"
+                              />
+                              <button
+                                type="button"
+                                aria-label={L("Increase quantity", "زيادة الكمية")}
+                                onClick={() =>
+                                  setLines((current) =>
+                                    setLineQuantity(current, line.variantId, line.quantity + 1),
+                                  )
+                                }
+                              >
+                                <Plus className="size-4" />
+                              </button>
+                            </div>
+                            <div className="sc-pos-line-actions">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setDialog({ kind: "discount", variantId: line.variantId })
+                                }
+                                className="sc-pos-text-button"
+                              >
+                                <Tag className="size-4" aria-hidden="true" /> {L("Discount", "خصم")}
+                              </button>
+                              <button
+                                type="button"
+                                aria-label={L("Remove item", "حذف الصنف")}
+                                title={L("Remove item", "حذف الصنف")}
+                                onClick={() =>
+                                  setLines((current) =>
+                                    current.filter((entry) => entry.variantId !== line.variantId),
+                                  )
+                                }
+                                className="sc-pos-icon-button"
+                              >
+                                <Trash2 className="size-4" />
+                              </button>
                             </div>
                           </div>
-                          <div className="text-end">
-                            <div className="text-sm font-bold tabular-nums text-foreground">
-                              {formatMoney(lineNet(line))}
+                          <div className="sc-pos-line-total">
+                            <div className="sc-pos-line-net">
+                              <bdi dir="ltr">{formatMoney(lineNet(line))}</bdi>
                             </div>
                             {line.discount > 0 ? (
-                              <div className="text-[11px] tabular-nums text-muted-foreground line-through">
-                                {formatMoney(lineGross(line))}
+                              <div className="sc-pos-line-gross">
+                                <bdi dir="ltr">{formatMoney(lineGross(line))}</bdi>
                               </div>
                             ) : null}
-                          </div>
-                        </div>
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex items-center gap-1">
-                            <button
-                              type="button"
-                              aria-label={L("Decrease quantity", "إنقاص الكمية")}
-                              onClick={() =>
-                                setLines((current) =>
-                                  setLineQuantity(current, line.variantId, line.quantity - 1),
-                                )
-                              }
-                              className="grid size-10 place-items-center rounded-lg border border-border text-foreground hover:bg-muted"
-                            >
-                              <Minus className="size-4" />
-                            </button>
-                            <input
-                              aria-label={L("Quantity", "الكمية")}
-                              inputMode="numeric"
-                              value={line.quantity}
-                              onChange={(event) => {
-                                const next = Number.parseInt(
-                                  event.target.value.replace(/\D/g, "") || "0",
-                                  10,
-                                );
-                                setLines((current) =>
-                                  setLineQuantity(current, line.variantId, next || 1),
-                                );
-                              }}
-                              className="h-10 w-14 rounded-lg border border-border bg-card text-center text-sm font-semibold tabular-nums text-foreground"
-                              dir="ltr"
-                            />
-                            <button
-                              type="button"
-                              aria-label={L("Increase quantity", "زيادة الكمية")}
-                              onClick={() =>
-                                setLines((current) =>
-                                  setLineQuantity(current, line.variantId, line.quantity + 1),
-                                )
-                              }
-                              className="grid size-10 place-items-center rounded-lg border border-border text-foreground hover:bg-muted"
-                            >
-                              <Plus className="size-4" />
-                            </button>
-                          </div>
-                          <div className="flex items-center gap-1">
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setDialog({ kind: "discount", variantId: line.variantId })
-                              }
-                              className="flex h-10 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold text-muted-foreground hover:bg-muted hover:text-foreground"
-                            >
-                              <Tag className="size-3.5" aria-hidden="true" /> {L("Discount", "خصم")}
-                            </button>
-                            <button
-                              type="button"
-                              aria-label={L("Remove item", "حذف الصنف")}
-                              onClick={() =>
-                                setLines((current) =>
-                                  current.filter((entry) => entry.variantId !== line.variantId),
-                                )
-                              }
-                              className="grid size-10 place-items-center rounded-lg text-muted-foreground hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40"
-                            >
-                              <Trash2 className="size-4" />
-                            </button>
                           </div>
                         </div>
                         {line.serialTracking ? (
@@ -809,10 +855,7 @@ export default function PosPage() {
                         ) : null}
                         {problems.map((problem) =>
                           problem.kind === "stock" ? (
-                            <p
-                              key="stock"
-                              className="text-xs font-semibold text-rose-600 dark:text-rose-400"
-                            >
+                            <p key="stock" className="sc-pos-line-issue">
                               {L(
                                 `Only ${problem.available} in stock.`,
                                 `المتوفر ${problem.available} فقط.`,
@@ -828,103 +871,109 @@ export default function PosPage() {
             </div>
           </section>
 
-          <aside className="pos-side grid gap-3" aria-label={L("Totals", "المجاميع")}>
-            <div className="rounded-2xl border border-border bg-card p-4 shadow-sm">
-              <div className="grid gap-2">
-                <label className="grid gap-1 text-xs font-medium text-muted-foreground">
-                  {L("Customer (optional)", "الزبون (اختياري)")}
+          <aside className="pos-side sc-pos-panel" aria-label={L("Totals", "المجاميع")}>
+            <div className="sc-pos-ticket-section">
+              <label className="sc-pos-field">
+                <span>
+                  {L("Customer", "الزبون")}{" "}
+                  <span className="sc-pos-field-hint">{L("(optional)", "(اختياري)")}</span>
+                </span>
+                <input
+                  value={customerName}
+                  onChange={(event) => setCustomerName(event.target.value)}
+                  maxLength={120}
+                  placeholder={L("Walk-in customer", "زبون مباشر")}
+                  className="sc-pos-input"
+                />
+              </label>
+              <details className="sc-pos-details">
+                <summary>
+                  <ChevronDown className="size-4" aria-hidden="true" />
+                  {L("Invoice details", "تفاصيل الفاتورة")}
+                </summary>
+                <div className="sc-pos-details-body">
                   <input
-                    value={customerName}
-                    onChange={(event) => setCustomerName(event.target.value)}
-                    maxLength={120}
-                    placeholder={L("Walk-in customer", "زبون مباشر")}
-                    className="h-10 rounded-xl border border-border bg-card px-3 text-sm text-foreground outline-none focus:border-primary"
+                    value={customerTaxNumber}
+                    onChange={(event) => setCustomerTaxNumber(event.target.value)}
+                    maxLength={60}
+                    placeholder={L("Customer tax number", "الرقم الضريبي للزبون")}
+                    aria-label={L("Customer tax number", "الرقم الضريبي للزبون")}
+                    className="sc-pos-input"
+                    dir="ltr"
                   />
-                </label>
-                <details className="text-xs text-muted-foreground">
-                  <summary className="cursor-pointer py-1 font-medium">
-                    {L("Invoice details", "تفاصيل الفاتورة")}
-                  </summary>
-                  <div className="mt-2 grid gap-2">
-                    <input
-                      value={customerTaxNumber}
-                      onChange={(event) => setCustomerTaxNumber(event.target.value)}
-                      maxLength={60}
-                      placeholder={L("Customer tax number", "الرقم الضريبي للزبون")}
-                      className="h-10 rounded-xl border border-border bg-card px-3 text-sm text-foreground outline-none focus:border-primary"
-                      dir="ltr"
-                    />
-                    <textarea
-                      value={notes}
-                      onChange={(event) => setNotes(event.target.value)}
-                      maxLength={1000}
-                      rows={2}
-                      placeholder={L("Note on the invoice", "ملاحظة على الفاتورة")}
-                      className="rounded-xl border border-border bg-card p-3 text-sm text-foreground outline-none focus:border-primary"
-                    />
-                  </div>
-                </details>
-              </div>
-
-              <dl className="mt-4 grid gap-1.5 border-t border-border pt-4 text-sm">
-                <div className="flex justify-between">
-                  <dt className="text-muted-foreground">
-                    {L("Subtotal", "المجموع الفرعي")} · {formatNumber(totals.itemCount)}{" "}
-                    {totals.itemCount === 1 ? L("item", "قطعة") : L("items", "قطعة")}
-                  </dt>
-                  <dd className="tabular-nums text-foreground">{formatMoney(totals.subtotal)}</dd>
+                  <textarea
+                    value={notes}
+                    onChange={(event) => setNotes(event.target.value)}
+                    maxLength={1000}
+                    rows={2}
+                    placeholder={L("Note on the invoice", "ملاحظة على الفاتورة")}
+                    aria-label={L("Note on the invoice", "ملاحظة على الفاتورة")}
+                    className="sc-pos-input"
+                  />
                 </div>
-                <div className="flex items-center justify-between">
+              </details>
+            </div>
+
+            <div className="sc-pos-ticket-section">
+              <dl className="sc-pos-totals">
+                <div>
+                  <dt>{L("Subtotal", "المجموع الفرعي")}</dt>
+                  <dd>
+                    <bdi dir="ltr">{formatMoney(totals.subtotal)}</bdi>
+                  </dd>
+                </div>
+                <div>
                   <dt>
                     <button
                       type="button"
                       disabled={!lines.length}
                       onClick={() => setDialog({ kind: "discount", variantId: null })}
-                      className="flex items-center gap-1.5 text-muted-foreground underline-offset-4 hover:text-foreground hover:underline disabled:no-underline"
+                      className="sc-pos-text-button"
                     >
-                      {L("Discount", "الخصم")}{" "}
+                      <Tag className="size-4" aria-hidden="true" /> {L("Discount", "الخصم")}{" "}
                       <span className="pos-key hidden lg:inline-grid">F4</span>
                     </button>
                   </dt>
-                  <dd className="tabular-nums text-emerald-700 dark:text-emerald-400">
-                    {totals.discountTotal > 0
-                      ? `−${formatMoney(totals.discountTotal)}`
-                      : formatMoney(0)}
+                  <dd>
+                    <bdi dir="ltr">
+                      {totals.discountTotal > 0
+                        ? `−${formatMoney(totals.discountTotal)}`
+                        : formatMoney(0)}
+                    </bdi>
                   </dd>
                 </div>
                 {settings.taxEnabled && settings.taxRate > 0 ? (
-                  <div className="flex justify-between">
-                    <dt className="text-muted-foreground">
+                  <div>
+                    <dt>
                       {settings.taxLabel}{" "}
                       {formatNumber(settings.taxRate, settings.taxRate % 1 ? 2 : 0)}%
                       {settings.taxInclusive ? ` (${L("included", "ضمن السعر")})` : ""}
                     </dt>
-                    <dd className="tabular-nums text-foreground">{formatMoney(totals.tax)}</dd>
+                    <dd>
+                      <bdi dir="ltr">{formatMoney(totals.tax)}</bdi>
+                    </dd>
                   </div>
                 ) : null}
-                <div className="mt-2 flex items-end justify-between border-t border-border pt-3">
-                  <dt className="text-base font-semibold text-foreground">
-                    {L("Total", "الإجمالي")}
-                  </dt>
+                <div className="sc-pos-grand">
+                  <dt>{L("Total", "الإجمالي")}</dt>
                   <dd className="text-end">
-                    <div
-                      className="text-2xl font-bold tabular-nums text-foreground"
-                      data-testid="pos-total"
-                    >
+                    <div className="sc-pos-grand-value" data-testid="pos-total">
                       {formatMoney(totals.total)}
                     </div>
-                    <div className="text-xs tabular-nums text-muted-foreground">
-                      {formatMoney(
-                        fromUsd(totals.total, settings.exchangeRate, settings.secondaryRounding),
-                        secondary,
-                      )}
+                    <div className="sc-pos-grand-alt">
+                      <bdi dir="ltr">
+                        {formatMoney(
+                          fromUsd(totals.total, settings.exchangeRate, settings.secondaryRounding),
+                          secondary,
+                        )}
+                      </bdi>
                     </div>
                   </dd>
                 </div>
               </dl>
 
               {blocking.length ? (
-                <ul className="mt-3 grid gap-1 text-xs font-medium text-rose-600 dark:text-rose-400">
+                <ul className="sc-pos-issues">
                   {blocking.map((issue, index) => (
                     <li key={index}>
                       {issue.kind === "serials"
@@ -952,34 +1001,24 @@ export default function PosPage() {
                 type="button"
                 disabled={!canCharge}
                 onClick={() => setDialog({ kind: "checkout" })}
-                className="dashboard-button dashboard-button-primary mt-4 h-14 w-full justify-center text-base"
+                className="dashboard-button dashboard-button-primary sc-pos-charge"
                 data-testid="pos-charge"
               >
                 <Wallet className="size-5" aria-hidden="true" />
-                {L("Charge", "قبض")} {formatMoney(totals.total)}
+                {L("Charge", "قبض")} <bdi dir="ltr">{formatMoney(totals.total)}</bdi>
                 <span className="pos-key hidden lg:inline-grid">F9</span>
               </button>
-              <div className="mt-2 flex items-center justify-between gap-2">
-                <button
-                  type="button"
-                  disabled={!lines.length}
-                  onClick={clearCart}
-                  className="h-10 rounded-lg px-2 text-xs font-semibold text-muted-foreground hover:text-rose-600 disabled:opacity-40"
-                >
-                  {L("Clear cart", "تفريغ السلة")}
-                </button>
-                <label className="flex items-center gap-2 text-xs text-muted-foreground">
-                  <input
-                    type="checkbox"
-                    checked={autoPrint}
-                    onChange={(event) => {
-                      setAutoPrint(event.target.checked);
-                      writePreference(AUTO_PRINT_KEY, event.target.checked ? "1" : "0");
-                    }}
-                  />
-                  {L("Print receipt automatically", "اطبع الإيصال تلقائيًا")}
-                </label>
-              </div>
+              <label className="sc-pos-check">
+                <input
+                  type="checkbox"
+                  checked={autoPrint}
+                  onChange={(event) => {
+                    setAutoPrint(event.target.checked);
+                    writePreference(AUTO_PRINT_KEY, event.target.checked ? "1" : "0");
+                  }}
+                />
+                {L("Print receipt automatically", "اطبع الإيصال تلقائيًا")}
+              </label>
             </div>
           </aside>
 
@@ -989,19 +1028,18 @@ export default function PosPage() {
                 type="button"
                 disabled={!canCharge}
                 onClick={() => setDialog({ kind: "checkout" })}
-                className="dashboard-button dashboard-button-primary h-14 w-full justify-between px-5 text-base shadow-lg"
+                className="dashboard-button dashboard-button-primary sc-pos-charge"
               >
                 <span>
-                  {L("Charge", "قبض")} · {formatNumber(totals.itemCount)}{" "}
-                  {totals.itemCount === 1 ? L("item", "قطعة") : L("items", "قطعة")}
+                  {L("Charge", "قبض")}{" "}
+                  <span className="font-normal opacity-80">{itemCountLabel}</span>
                 </span>
-                <span className="tabular-nums">{formatMoney(totals.total)}</span>
+                <bdi dir="ltr">{formatMoney(totals.total)}</bdi>
               </button>
             </div>
           ) : null}
         </div>
       )}
-
       {dialog?.kind === "discount" ? (
         <DiscountDialog
           lang={lang}
@@ -1178,40 +1216,44 @@ function SerialCapture({
   };
 
   return (
-    <div className="grid gap-2 rounded-xl bg-muted/50 p-2.5">
+    <div className="sc-pos-serials">
+      <p className="sc-pos-serials-label" data-missing={missing > 0}>
+        {missing > 0
+          ? ar
+            ? `أرقام تسلسلية / IMEI: ${line.serials.length} من ${line.quantity}`
+            : `Serial / IMEI: ${line.serials.length} of ${line.quantity} scanned`
+          : ar
+            ? "تم مسح كل الأرقام التسلسلية"
+            : "All serials scanned"}
+      </p>
       {line.serials.length ? (
         <div className="flex flex-wrap gap-1.5">
           {line.serials.map((serial) => (
-            <span
-              key={serial}
-              className="inline-flex h-8 items-center gap-1 rounded-md border border-border bg-card ps-2 text-xs font-semibold text-foreground"
-              dir="ltr"
-            >
+            <span key={serial} className="sc-pos-serial-chip" dir="ltr">
               {serial}
               <button
                 type="button"
                 aria-label={ar ? `إزالة ${serial}` : `Remove ${serial}`}
                 onClick={() => onRemove(serial)}
-                className="grid size-8 place-items-center text-muted-foreground hover:text-rose-600"
               >
-                ×
+                <X className="size-4" aria-hidden="true" />
               </button>
             </span>
           ))}
         </div>
       ) : null}
       {missing > 0 ? (
-        <form onSubmit={submit} className="flex gap-2">
+        <form onSubmit={submit}>
           <input
             value={value}
             onChange={(event) => setValue(event.target.value)}
             autoComplete="off"
             spellCheck={false}
             placeholder={ar ? `امسح ${missing} رقم تسلسلي / IMEI` : `Scan ${missing} serial / IMEI`}
-            className="h-10 min-w-0 flex-1 rounded-lg border border-amber-300 bg-card px-3 text-sm text-foreground outline-none focus:border-primary dark:border-amber-700"
+            aria-label={ar ? "رقم تسلسلي أو IMEI" : "Serial or IMEI"}
             dir="ltr"
           />
-          <button type="submit" disabled={busy || !value.trim()} className="dashboard-button h-10">
+          <button type="submit" disabled={busy || !value.trim()} className="dashboard-button">
             {busy ? (
               <Loader2 className="size-4 animate-spin" aria-hidden="true" />
             ) : ar ? (
