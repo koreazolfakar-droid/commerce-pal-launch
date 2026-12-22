@@ -248,8 +248,12 @@ export default function InventoryGroupedList(props: Props) {
                   <span className="sc-inv-group-name">{group.productName}</span>
                   <span className="sc-inv-group-meta">
                     <span>
-                      {meta} · {group.variants.length}{" "}
-                      {t(props.completeGroups ? "Variants" : "Variants on this page")}
+                      <bdi>{meta}</bdi>
+                      {" · "}
+                      <bdi>
+                        {group.variants.length}{" "}
+                        {t(props.completeGroups ? "Variants" : "Variants on this page")}
+                      </bdi>
                     </span>
                     {group.outCount > 0 && (
                       <span className="sc-inv-chip bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-200">
