@@ -1,0 +1,308 @@
+/*
+ * Product editor (/dashboard/products/new and /dashboard/products/:id).
+ *
+ * Layout: the fields start at the top of the page. On wide screens the
+ * publish review and the setup guide lead the side column, next to price and
+ * stock; on stacked layouts they stay above the fields. The save bar carries
+ * the save state on one side and the actions on the other.
+ *
+ * Every rule is scoped to the editor root (.pf-editor) so nothing leaks into
+ * other dashboard pages.
+ */
+
+/* ------------------------------------------------------------ page header */
+
+.dashboard-theme-scope .pf-editor .pf-back {
+  min-block-size: 2.5rem;
+  margin-block-end: 0.25rem;
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+.dashboard-theme-scope .pf-editor .pf-header {
+  margin-block-end: 1.5rem;
+}
+
+.dashboard-theme-scope .pf-editor .pf-header .dashboard-page-description {
+  margin-block-start: 0.375rem;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+
+.dashboard-theme-scope .pf-editor .pf-status-pill {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.125rem 0.625rem;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-muted);
+  color: var(--color-foreground);
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1.25rem;
+}
+
+.dashboard-theme-scope .pf-editor .pf-status-pill::before {
+  content: "";
+  inline-size: 0.375rem;
+  block-size: 0.375rem;
+  border-radius: 999px;
+  background: var(--color-muted-foreground);
+}
+
+.dashboard-theme-scope .pf-editor .pf-status-pill[data-status="active"] {
+  border-color: color-mix(in oklab, #16a34a 35%, var(--color-border));
+  background: color-mix(in oklab, #16a34a 9%, var(--color-card));
+  color: color-mix(in oklab, #166534 85%, var(--color-foreground));
+}
+
+.dashboard-theme-scope .pf-editor .pf-status-pill[data-status="active"]::before {
+  background: #16a34a;
+}
+
+.dashboard-theme-scope .pf-editor .pf-status-pill[data-status="draft"] {
+  border-color: color-mix(in oklab, #d97706 35%, var(--color-border));
+  background: color-mix(in oklab, #d97706 9%, var(--color-card));
+  color: color-mix(in oklab, #92400e 85%, var(--color-foreground));
+}
+
+.dashboard-theme-scope .pf-editor .pf-status-pill[data-status="draft"]::before {
+  background: #d97706;
+}
+
+.dark
+  .dashboard-theme-scope
+  .pf-editor
+  .pf-status-pill:is([data-status="active"], [data-status="draft"]) {
+  color: var(--color-foreground);
+}
+
+/* ------------------------------------------------- AI start (edit mode) */
+
+/* One quiet row: what it does, how many fields it can fill, one button. */
+.dashboard-theme-scope .pf-editor .dashboard-product-ai-start {
+  align-items: center;
+  gap: 1rem;
+  margin-block-end: 1.25rem;
+  padding: 0.875rem 1rem;
+}
+
+.dashboard-theme-scope .pf-editor .dashboard-product-ai-start-icon {
+  display: none;
+}
+
+.dashboard-theme-scope .pf-editor .dashboard-product-ai-start h2 {
+  font-size: 0.875rem;
+}
+
+.dashboard-theme-scope .pf-editor .dashboard-product-ai-start p {
+  max-inline-size: 110ch;
+  margin-block-start: 0.125rem;
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+
+/* Count and button side by side, not stacked. */
+.dashboard-theme-scope .pf-editor .dashboard-product-ai-start-actions {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+/* A secondary action: the page keeps one filled button, Publish. */
+.dashboard-theme-scope .pf-editor .dashboard-product-ai-start-button {
+  min-block-size: 2.5rem;
+  border: 1px solid var(--color-border);
+  border-radius: 0.5rem;
+  background: var(--color-card);
+  box-shadow: none;
+  color: var(--color-foreground);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+.dashboard-theme-scope .pf-editor .dashboard-product-ai-start-button:hover:not(:disabled) {
+  background: var(--color-muted);
+  filter: none;
+  transform: none;
+}
+
+.dark .dashboard-theme-scope .pf-editor .dashboard-product-ai-start-button {
+  background: var(--color-card);
+  color: var(--color-foreground);
+}
+
+.dashboard-theme-scope .pf-editor .dashboard-product-ai-start-count {
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ------------------------------------- review + guide in the side column */
+
+.dashboard-theme-scope .pf-editor .pf-aside-overview {
+  display: grid;
+  gap: 1rem;
+  min-inline-size: 0;
+}
+
+.dashboard-theme-scope .pf-editor .pf-aside-overview > * {
+  min-inline-size: 0;
+  margin-block: 0;
+}
+
+/* The column is narrow: counts read as a short list, label then number. */
+.dashboard-theme-scope .pf-editor .pf-aside-overview .pf-review-counts {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.5rem;
+}
+
+.dashboard-theme-scope .pf-editor .pf-aside-overview .pf-review-head {
+  padding-block: 0.875rem;
+}
+
+.dashboard-theme-scope .pf-editor .pf-aside-overview .dashboard-form-map {
+  padding: 1rem;
+}
+
+.dashboard-theme-scope .pf-editor .pf-aside-overview .dashboard-form-map .dashboard-form-map-steps {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* The side column runs the full height of the form, and the guide sticks to
+ * the top of the view while the long main column scrolls past. */
+@media (min-width: 1280px) {
+  .dashboard-theme-scope .pf-editor .dashboard-editor-grid > .dashboard-product-aside {
+    align-self: stretch;
+  }
+
+  .dashboard-theme-scope .pf-editor .pf-aside-guide {
+    position: sticky;
+    inset-block-start: 1rem;
+    max-block-size: calc(100dvh - 7.5rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border-radius: var(--pro-radius-card, 0.75rem);
+  }
+}
+
+/* ------------------------------------------------------------- save bar */
+
+.dashboard-theme-scope .pf-editor .pf-savebar.dashboard-product-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding-block: 0.5rem;
+  padding-inline: 1rem 0.5rem;
+  background: color-mix(in oklab, var(--color-card) 96%, transparent);
+}
+
+.dashboard-theme-scope .pf-editor .pf-savebar-state {
+  display: flex;
+  min-inline-size: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+}
+
+.dashboard-theme-scope .pf-editor .pf-savebar-dirty {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--color-muted-foreground);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.dashboard-theme-scope .pf-editor .pf-savebar-dirty::before {
+  content: "";
+  inline-size: 0.5rem;
+  block-size: 0.5rem;
+  border-radius: 999px;
+  background: var(--color-border);
+}
+
+.dashboard-theme-scope .pf-editor .pf-savebar-dirty[data-dirty="true"] {
+  color: var(--color-foreground);
+}
+
+.dashboard-theme-scope .pf-editor .pf-savebar-dirty[data-dirty="true"]::before {
+  background: #d97706;
+}
+
+.dashboard-theme-scope .pf-editor .pf-savebar-autosave {
+  margin: 0;
+}
+
+.dashboard-theme-scope .pf-editor .pf-savebar.dashboard-product-footer [role="group"] {
+  inline-size: auto;
+  flex: 0 1 auto;
+  justify-content: flex-end;
+}
+
+.dashboard-theme-scope .pf-editor .pf-savebar.dashboard-product-footer [role="group"] > button {
+  min-block-size: 2.5rem;
+  font-size: 0.8125rem;
+}
+
+/* Phones and small tablets: state on one short line, buttons in an even
+ * grid so no label is clipped (three across, or two by two in edit mode). */
+@media (max-width: 767px) {
+  .dashboard-theme-scope .pf-editor .pf-savebar.dashboard-product-footer {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.25rem;
+    padding: 0.375rem;
+  }
+
+  .dashboard-theme-scope .pf-editor .pf-savebar-state {
+    padding-inline: 0.375rem;
+  }
+
+  .dashboard-theme-scope .pf-editor .pf-savebar-dirty {
+    font-size: 0.75rem;
+  }
+
+  .dashboard-theme-scope .pf-editor .pf-savebar.dashboard-product-footer [role="group"] {
+    display: grid;
+    inline-size: 100%;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.375rem;
+  }
+
+  .dashboard-theme-scope
+    .pf-editor
+    .pf-savebar.dashboard-product-footer
+    [role="group"]:has(> :nth-child(4)) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .dashboard-theme-scope .pf-editor .pf-savebar.dashboard-product-footer [role="group"] > button {
+    min-inline-size: 0;
+    padding-inline: 0.375rem;
+    white-space: nowrap;
+  }
+
+  /* Labels carry the meaning; the icons only cost width here. */
+  .dashboard-theme-scope
+    .pf-editor
+    .pf-savebar.dashboard-product-footer
+    [role="group"]
+    > button
+    > svg:not(.animate-spin) {
+    display: none;
+  }
+}
+
+/* On phones the clean state needs no line of its own; a pending change or an
+ * autosave message still shows above the buttons. */
+@media (max-width: 767px) {
+  .dashboard-theme-scope
+    .pf-editor
+    .pf-savebar-state:has(> .pf-savebar-dirty[data-dirty="false"]:only-child) {
+    display: none;
+  }
+}
