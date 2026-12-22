@@ -30,6 +30,7 @@ import {
   type PurchaseOrderSummary,
   type ReceivingSupplier,
 } from "@/dashboard/data/receiving";
+import { formatDateTime } from "@/dashboard/lib/format";
 
 function money(value: number, currency = "USD") {
   return new Intl.NumberFormat("en-US", { style: "currency", currency }).format(value);
@@ -439,18 +440,18 @@ export default function PurchaseOrderDetailPage({ id }: { id: string }) {
           }
         />
         <InfoItem label={t("Store / Warehouse")} value={po.locationName} />
-        <InfoItem label={t("Created date")} value={new Date(po.createdAt).toLocaleString()} />
+        <InfoItem label={t("Created date")} value={formatDateTime(po.createdAt, lang)} />
         <InfoItem
           label={t("Expected delivery")}
-          value={po.expectedAt ? new Date(po.expectedAt).toLocaleString() : "—"}
+          value={po.expectedAt ? formatDateTime(po.expectedAt, lang) : "—"}
         />
         <InfoItem
           label={t("Issued date")}
-          value={po.orderedAt ? new Date(po.orderedAt).toLocaleString() : "—"}
+          value={po.orderedAt ? formatDateTime(po.orderedAt, lang) : "—"}
         />
         <InfoItem
           label={t("Approved date")}
-          value={po.approvedAt ? new Date(po.approvedAt).toLocaleString() : "—"}
+          value={po.approvedAt ? formatDateTime(po.approvedAt, lang) : "—"}
         />
         <InfoItem
           label={t("Currency / FX")}
@@ -707,7 +708,7 @@ export default function PurchaseOrderDetailPage({ id }: { id: string }) {
                     {event.type.replaceAll("_", " ")}
                   </div>
                   <div className="mt-1 text-[9px] text-slate-400">
-                    {new Date(event.createdAt).toLocaleString()}
+                    {formatDateTime(event.createdAt, lang)}
                   </div>
                 </div>
               ))}
