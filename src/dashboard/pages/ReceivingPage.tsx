@@ -1497,7 +1497,7 @@ export default function ReceivingPage({
                                           },
                                         }))
                                       }
-                                      className="mt-1.5 h-9 w-40 rounded-lg border border-amber-200 bg-amber-50 px-2 text-[11px]"
+                                      className="mt-1.5 block h-9 w-40 rounded-lg border border-amber-200 bg-amber-50 px-2 text-[11px]"
                                     />
                                   ) : null}
                                 </td>
