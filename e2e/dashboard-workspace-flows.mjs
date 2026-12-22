@@ -70,14 +70,21 @@ try {
   await page.goto(`${origin}/dashboard/products`);
   await page.getByRole("heading", { name: "Products", exact: true }).waitFor();
   await page.getByRole("button", { name: "Phone 00", exact: false }).first().waitFor();
-  const status = page.getByLabel("Status", { exact: true });
+  // Status filters are tabs with counts (one row instead of a select plus summary cards).
+  const statusTabs = page.getByRole("navigation", { name: "Product status", exact: true });
   await page.getByRole("button", { name: "AR", exact: true }).click();
-  await page.getByLabel("الحالة", { exact: true }).selectOption("Draft");
+  await page
+    .getByRole("navigation", { name: "حالة المنتج", exact: true })
+    .getByRole("button", { name: /^مسودة/ })
+    .click();
   await page.getByRole("button", { name: "Phone 25", exact: false }).first().waitFor();
   assert.equal(await page.getByRole("button", { name: "Phone 00", exact: false }).count(), 0);
   await page.getByRole("button", { name: "EN", exact: true }).click();
-  assert.equal(await status.inputValue(), "Draft");
-  await status.selectOption("All");
+  assert.equal(
+    await statusTabs.getByRole("button", { name: /^Draft/ }).getAttribute("aria-pressed"),
+    "true",
+  );
+  await statusTabs.getByRole("button", { name: /^All/ }).click();
   await page.getByRole("button", { name: "Next page", exact: true }).click();
   await page.getByRole("button", { name: "Phone 20", exact: false }).first().waitFor();
   await page.getByRole("checkbox", { name: "Select visible", exact: true }).check();
