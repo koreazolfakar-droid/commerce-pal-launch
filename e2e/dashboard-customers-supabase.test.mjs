@@ -50,8 +50,9 @@ test("staff-managed customer profiles survive future order sync", () => {
 
 test("customers UI exposes Shopify-style CRM controls", () => {
   assert.match(page, /Add customer/);
-  assert.match(page, /VIP only/);
-  assert.match(page, /Blocked only/);
+  assert.match(page, /<ListStatusTabs<DashboardCustomerFilter>/);
+  assert.match(page, /VIP customers/);
+  assert.match(page, /Blocked customers/);
   assert.match(detail, /Internal notes/);
   assert.match(detail, /VIP customer/);
   assert.match(detail, /Block customer/);
