@@ -34,6 +34,8 @@ const platform = `
 export const NEW_MIGRATIONS = [
   "20261222100000_product_barcodes.sql",
   "20261222100100_receiving_scan.sql",
+  "20261223100000_receiving_terms.sql",
+  "20261223100100_stock_levels.sql",
 ];
 
 const open = new Set();
