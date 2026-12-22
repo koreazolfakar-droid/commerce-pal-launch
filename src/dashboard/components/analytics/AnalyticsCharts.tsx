@@ -13,6 +13,7 @@ import {
 import { useLanguage } from "@/dashboard/i18n";
 import type { AnalyticsSnapshot } from "@/dashboard/data/analytics";
 import { AnalyticsEmpty, AnalyticsPanel } from "./AnalyticsPrimitives";
+import { MONEY_LOCALE, dashboardLocale } from "@/dashboard/lib/format";
 
 type Point = AnalyticsSnapshot["trend"][number];
 export default function AnalyticsCharts({
@@ -23,7 +24,7 @@ export default function AnalyticsCharts({
   compare: boolean;
 }) {
   const { t, lang } = useLanguage();
-  const locale = lang === "ar" ? "ar" : "en-US";
+  const locale = dashboardLocale(lang);
   const [selected, setSelected] = useState("");
   const date = (value: string, full = false) =>
     new Date(value).toLocaleDateString(locale, {
@@ -33,7 +34,7 @@ export default function AnalyticsCharts({
       timeZone: "UTC",
     });
   const money = (value: number) =>
-    new Intl.NumberFormat(locale, {
+    new Intl.NumberFormat(MONEY_LOCALE, {
       style: "currency",
       currency: snapshot.currency,
       maximumFractionDigits: 2,

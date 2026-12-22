@@ -70,6 +70,10 @@ function harness() {
     "@/dashboard/i18n": { useLanguage: () => ({ t, lang: "en" }) },
     "@/dashboard/components/layout/PageTitle": { PageTitle: "PageTitle" },
     "@/dashboard/lib/exportCsv": { downloadCsv: (...args) => downloads.push(args) },
+    "@/dashboard/lib/format": {
+      MONEY_LOCALE: "en-US",
+      dashboardLocale: (lang) => (lang === "ar" ? "ar-u-nu-latn" : "en-US"),
+    },
     "@/dashboard/data/home": {
       loadDashboardHomeSnapshot(period) {
         return new Promise((resolve, reject) => requests.push({ period, resolve, reject }));

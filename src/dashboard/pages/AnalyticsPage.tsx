@@ -31,10 +31,11 @@ import AnalyticsCharts from "@/dashboard/components/analytics/AnalyticsCharts";
 import InventoryAlertCenter from "@/dashboard/components/analytics/InventoryAlertCenter";
 import ProductPerformance from "@/dashboard/components/analytics/ProductPerformance";
 import "@/dashboard/components/analytics/analytics.css";
+import { MONEY_LOCALE, dashboardLocale } from "@/dashboard/lib/format";
 
 export default function AnalyticsPage() {
   const { t, lang } = useLanguage();
-  const locale = lang === "ar" ? "ar" : "en-US";
+  const locale = dashboardLocale(lang);
   const [anchor, setAnchor] = useState(() => new Date());
   const [period, setPeriod] = useState<AnalyticsPeriod>("30D");
   const [from, setFrom] = useState(() =>
@@ -88,7 +89,7 @@ export default function AnalyticsPage() {
     `${date(start)} – ${date(new Date(Date.parse(end) - 1).toISOString())}`;
   const integer = (n: number) => n.toLocaleString(locale);
   const money = (n: number) =>
-    new Intl.NumberFormat(locale, { style: "currency", currency, maximumFractionDigits: 2 }).format(
+    new Intl.NumberFormat(MONEY_LOCALE, { style: "currency", currency, maximumFractionDigits: 2 }).format(
       n,
     );
   const exportReport = () => {
