@@ -6,6 +6,7 @@ import type { AnalyticsSnapshot, PerformanceProduct } from "@/dashboard/data/ana
 import { inventoryHref } from "@/dashboard/lib/analytics";
 import DashboardModal from "@/dashboard/components/DashboardModal";
 import { AnalyticsEmpty, AnalyticsPanel, ProductThumbnail, Trend } from "./AnalyticsPrimitives";
+import { MONEY_LOCALE, dashboardLocale } from "@/dashboard/lib/format";
 
 export default function ProductPerformance({
   snapshot,
@@ -16,9 +17,9 @@ export default function ProductPerformance({
 }) {
   const { t, lang } = useLanguage();
   const [view, setView] = useState<PerformanceProduct | null>(null);
-  const locale = lang === "ar" ? "ar" : "en-US";
+  const locale = dashboardLocale(lang);
   const money = (n: number) =>
-    new Intl.NumberFormat(locale, {
+    new Intl.NumberFormat(MONEY_LOCALE, {
       style: "currency",
       currency: snapshot.currency,
       maximumFractionDigits: 2,

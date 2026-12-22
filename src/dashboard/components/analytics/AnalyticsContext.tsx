@@ -2,13 +2,14 @@ import { Link } from "wouter";
 import { useLanguage } from "@/dashboard/i18n";
 import type { AnalyticsSnapshot } from "@/dashboard/data/analytics";
 import { AnalyticsEmpty, AnalyticsPanel } from "./AnalyticsPrimitives";
+import { MONEY_LOCALE, dashboardLocale } from "@/dashboard/lib/format";
 
 /** Preserve the original Analytics page's recent-order and brand drill-down context. */
 export default function AnalyticsContext({ snapshot }: { snapshot: AnalyticsSnapshot }) {
   const { t, lang } = useLanguage();
-  const locale = lang === "ar" ? "ar" : "en-US";
+  const locale = dashboardLocale(lang);
   const money = (n: number, currency = snapshot.currency) =>
-    new Intl.NumberFormat(locale, { style: "currency", currency, maximumFractionDigits: 2 }).format(
+    new Intl.NumberFormat(MONEY_LOCALE, { style: "currency", currency, maximumFractionDigits: 2 }).format(
       n,
     );
   return (
