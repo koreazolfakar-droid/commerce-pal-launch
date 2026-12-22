@@ -213,6 +213,7 @@ const purchaseOrderDetailPage = lazyPage(() => import("@/dashboard/pages/Purchas
 const purchaseOrderEditPage = lazyPage(() => import("@/dashboard/pages/PurchaseOrderEditPage"));
 const receivingPage = lazyPage(() => import("@/dashboard/pages/ReceivingPage"));
 const receivingDetailPage = lazyPage(() => import("@/dashboard/pages/ReceivingDetailPage"));
+const receivingScanPage = lazyPage(() => import("@/dashboard/pages/ReceivingScanPage"));
 const suppliersPage = lazyPage(() => import("@/dashboard/pages/SuppliersPage"));
 const customersPage = lazyPage(() => import("@/dashboard/pages/CustomersPage"));
 const customerDetailPage = lazyPage(() => import("@/dashboard/pages/CustomerDetailPage"));
@@ -529,6 +530,22 @@ const routes: DashboardRouteDefinition[] = [
     id: "receiving-po-detail",
     page: receivingPage,
     match: pattern(/^\/dashboard\/receiving\/([^/]+)$/, ["purchaseOrderId"]),
+    render: (Page, match) => createElement(Page, { purchaseOrderId: match.params.purchaseOrderId }),
+  },
+  staticRoute({
+    id: "receiving-scan",
+    path: "/dashboard/receiving-scan",
+    page: receivingScanPage,
+    meta: {
+      eyebrow: "Commerce / Receiving",
+      title: "Scan & Receive",
+      description: "Scan supplier deliveries against an open purchase order.",
+    },
+  }),
+  {
+    id: "receiving-scan-po",
+    page: receivingScanPage,
+    match: pattern(/^\/dashboard\/receiving-scan\/([^/]+)$/, ["purchaseOrderId"]),
     render: (Page, match) => createElement(Page, { purchaseOrderId: match.params.purchaseOrderId }),
   },
   {

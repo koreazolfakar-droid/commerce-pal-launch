@@ -9,6 +9,7 @@ import {
   ClipboardList,
   Loader2,
   PackageCheck,
+  ScanLine,
   Plus,
   ReceiptText,
   RefreshCw,
@@ -783,14 +784,23 @@ export default function ReceivingPage({
             </button>
           </>
         ) : (
-          <button
-            onClick={() => openPanel("receive")}
-            disabled={!openPurchaseOrders.length}
-            className="dashboard-button dashboard-button-primary"
-          >
-            <PackageCheck className="size-3.5" />
-            {t("Receive PO")}
-          </button>
+          <>
+            <button
+              onClick={() => navigate("/dashboard/receiving-scan")}
+              className="dashboard-button"
+            >
+              <ScanLine className="size-3.5" />
+              {lang === "ar" ? "امسح واستلم" : "Scan & receive"}
+            </button>
+            <button
+              onClick={() => openPanel("receive")}
+              disabled={!openPurchaseOrders.length}
+              className="dashboard-button dashboard-button-primary"
+            >
+              <PackageCheck className="size-3.5" />
+              {t("Receive PO")}
+            </button>
+          </>
         )}
       </PageHeader>
 

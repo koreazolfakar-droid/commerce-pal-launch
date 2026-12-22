@@ -1,5 +1,7 @@
 # Receiving Scan (Phase 1) Implementation Plan
 
+> **مُستبدلة جزئياً (22 ديسمبر 2026):** المرجع الحالي للتصميم والقرارات والمراحل هو `docs/procurement/enterprise-procurement-audit.md`. صارت الكاميرا وباركود المورّد والعبوات وقائمة العناصر المرفوضة ضمن النطاق.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** استلام بقارئ USB يقبل فقط عناصر طلب الشراء، يعرض صورتها، ويسجل كل scan.
