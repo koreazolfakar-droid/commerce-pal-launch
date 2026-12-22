@@ -33,6 +33,7 @@ import {
   duplicateDashboardProduct,
   setDashboardProductsStatus,
 } from "@/dashboard/data/productManagement";
+import { MONEY_LOCALE } from "@/dashboard/lib/format";
 
 type ProductStatus = DashboardProduct["status"];
 type StatusFilter = "All" | ProductStatus;
@@ -56,7 +57,7 @@ export default function ProductsPage() {
   const { t, lang } = useLanguage();
   const [, navigate] = useLocation();
   const money = (value: number) =>
-    new Intl.NumberFormat(lang === "ar" ? "ar" : "en-US", {
+    new Intl.NumberFormat(MONEY_LOCALE, {
       style: "currency",
       currency: "USD",
     }).format(value);

@@ -191,7 +191,7 @@ html:not(.dark) .dashboard-theme-scope {
   color: var(--color-background);
   box-shadow: none;
   --tw-ring-shadow: 0 0 #0000;
-  font-size: 11px;
+  font-size: 0.75rem;
   font-weight: 600;
 }
 
@@ -214,7 +214,7 @@ html:not(.dark) .dashboard-theme-scope {
   min-height: 60px;
 }
 .dashboard-theme-scope .dashboard-mobile-nav-item {
-  font-size: 11px;
+  font-size: 0.75rem;
   font-weight: 500;
 }
 .dashboard-theme-scope .dashboard-mobile-nav-item.is-active {

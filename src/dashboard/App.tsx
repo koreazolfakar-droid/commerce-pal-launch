@@ -11,6 +11,7 @@ import "@/dashboard/components/layout/SidebarPolish.css";
 import "@/dashboard/overview.css";
 import "@/dashboard/pro.css";
 import "@/dashboard/list-pages.css";
+import "@/dashboard/type-scale.css";
 import { DashboardIdentityProvider } from "@/dashboard/contexts/DashboardIdentityContext";
 import { CareAccessProvider } from "@/dashboard/care/CareAccessContext";
 import { installDashboardNavigationGuard } from "@/dashboard/lib/unsavedChanges";

@@ -10,12 +10,13 @@ import {
   loadReceivingWorkspace,
   type ReceivingWorkspace,
 } from "@/dashboard/data/receiving";
+import { MONEY_LOCALE, dashboardLocale } from "@/dashboard/lib/format";
 
 export default function ProcurementAnalyticsPage() {
   const { t, lang } = useLanguage();
-  const locale = lang === "ar" ? "ar" : "en-US";
+  const locale = dashboardLocale(lang);
   const money = (value: number) =>
-    new Intl.NumberFormat(locale, { style: "currency", currency: "USD" }).format(value);
+    new Intl.NumberFormat(MONEY_LOCALE, { style: "currency", currency: "USD" }).format(value);
   const [, navigate] = useLocation();
   const [workspace, setWorkspace] = useState<ReceivingWorkspace | null>(null);
   const [loading, setLoading] = useState(true);

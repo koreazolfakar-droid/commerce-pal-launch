@@ -12,6 +12,7 @@ import {
   type DashboardOrderDetail,
   type DashboardOrderStatus,
 } from "@/dashboard/data/orders";
+import { formatDateTime } from "@/dashboard/lib/format";
 
 function Badge({ status }: { status: DashboardOrderStatus }) {
   const { t } = useLanguage();
@@ -53,7 +54,7 @@ export default function OrderQuickDrawer({
   onClose: () => void;
   onOpenFull: (orderId: string) => void;
 }) {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const [order, setOrder] = useState<DashboardOrderDetail | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -156,7 +157,7 @@ export default function OrderQuickDrawer({
             </div>
             {order ? (
               <div className="mt-1 text-[10px] text-slate-400">
-                {new Date(order.createdAt).toLocaleString()}
+                {formatDateTime(order.createdAt, lang)}
               </div>
             ) : null}
           </div>
