@@ -1,3 +1,4 @@
+import ListStatusTabs from "@/dashboard/components/layout/ListStatusTabs";
 import DashboardListViews from "@/dashboard/components/layout/DashboardListViews";
 import DashboardConfirmDialog from "@/dashboard/components/DashboardConfirmDialog";
 import { useDashboardQueryState } from "@/dashboard/hooks/useDashboardQueryState";
@@ -68,7 +69,9 @@ export default function ProductsPage() {
   const [working, setWorking] = useState(false);
   const mutationLock = useRef(false);
   const mounted = useRef(true);
-  const [pendingBulk, setPendingBulk] = useState<{ ids: string[]; status: ProductStatus } | null>(null);
+  const [pendingBulk, setPendingBulk] = useState<{ ids: string[]; status: ProductStatus } | null>(
+    null,
+  );
   const [error, setError] = useState("");
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [search, setSearch] = useDashboardQueryState<string>("search", "");
@@ -270,7 +273,7 @@ export default function ProductsPage() {
   const lowStock = catalog.filter((product) => product.stock > 0 && product.stock <= 10).length;
 
   return (
-    <div aria-busy={loading || working}>
+    <div className="sc-list-page" aria-busy={loading || working}>
       <DashboardConfirmDialog
         open={pendingBulk !== null}
         title={lang === "ar" ? "تأكيد تحديث حالة المنتجات" : "Confirm product status update"}
@@ -327,96 +330,84 @@ export default function ProductsPage() {
         <Plus className="size-4" /> {t("Add product")}
       </button>
 
-      <DashboardListViews
-        scope="products"
-        keys={["status", "brand", "category", "stock", "sort", "pageSize"]}
-        presets={[
-          { name: "Drafts", query: "status=Draft" },
-          { name: "Low stock", query: "stock=low" },
-          { name: "Out of stock", query: "stock=out" },
-        ]}
-      />
-
-      <div className="dashboard-catalog-metrics mb-4 grid grid-cols-2 gap-3 lg:grid-cols-5">
-        {[
-          ["Total", catalog.length, "text-foreground"],
-          ["Active", active, "text-emerald-600"],
-          ["Draft", drafts, "text-amber-600"],
-          ["Archived", archived, "text-slate-500"],
-          ["Low stock", lowStock, "text-rose-600"],
-        ].map(([label, value, tone]) => (
-          <div key={String(label)} className="dashboard-metric-card rounded-2xl border border-border bg-card p-4">
-            <div className="text-[10px] font-semibold text-slate-400">{t(String(label))}</div>
-            <div className={`mt-1 text-xl font-bold ${tone}`}>{loading || error ? "—" : value}</div>
-          </div>
-        ))}
-      </div>
-
-      <div className="dashboard-filter-panel mb-4 rounded-2xl border border-border bg-card p-4">
-        <div className="dashboard-catalog-filters">
-          <label className="dashboard-filter-field dashboard-catalog-search">
-            <span>{t("Search products...")}</span>
-            <div className="relative">
-              <Search className="absolute start-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
-              <input
-                type="search"
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                placeholder={t("Product, brand, SKU, barcode or handle")}
-                className="h-10 w-full rounded-xl border border-border bg-background ps-9 pe-3 text-[12px] text-foreground outline-none focus:border-primary"
-              />
-            </div>
+      <div className="sc-list-panel is-attached dashboard-filter-panel">
+        <ListStatusTabs<StatusFilter>
+          label="Product status"
+          value={status}
+          onChange={setStatus}
+          tabs={[
+            { value: "All", label: "All", count: loading || error ? null : catalog.length },
+            { value: "Active", label: "Active", count: loading || error ? null : active },
+            { value: "Draft", label: "Draft", count: loading || error ? null : drafts },
+            { value: "Archived", label: "Archived", count: loading || error ? null : archived },
+          ]}
+        />
+        <div className="sc-list-toolbar dashboard-catalog-filters">
+          <label className="sc-list-search dashboard-catalog-search">
+            <span className="sr-only">{t("Search products...")}</span>
+            <Search aria-hidden="true" />
+            <input
+              type="search"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder={t("Product, brand, SKU, barcode or handle")}
+              className="sc-list-control"
+            />
           </label>
-          <Select
-            label={t("Status")}
-            value={status}
-            onChange={(value) => setStatus(value as StatusFilter)}
-          >
-            <option value="All">{t("All")}</option>
-            <option value="Active">{t("Active")}</option>
-            <option value="Draft">{t("Draft")}</option>
-            <option value="Archived">{t("Archived")}</option>
-          </Select>
-          <Select label={t("Brand")} value={brandId} onChange={setBrandId}>
-            <option value="">{t("All brands")}</option>
-            {brands.map((brand) => (
-              <option key={brand.id} value={brand.id}>
-                {brand.name}
+          <div className="sc-list-filters overflow-x-auto">
+            <Select label={t("Brand")} value={brandId} onChange={setBrandId}>
+              <option value="">{t("All brands")}</option>
+              {brands.map((brand) => (
+                <option key={brand.id} value={brand.id}>
+                  {brand.name}
+                </option>
+              ))}
+            </Select>
+            <Select label={t("Category")} value={categoryId} onChange={setCategoryId}>
+              <option value="">{t("All categories")}</option>
+              {categories.map((category) => (
+                <option key={category.id} value={category.id}>
+                  {category.name}
+                </option>
+              ))}
+            </Select>
+            <Select
+              label={t("Stock")}
+              value={stock}
+              onChange={(value) => setStock(value as StockFilter)}
+            >
+              <option value="all">{t("All stock")}</option>
+              <option value="available">{t("In stock")}</option>
+              <option value="low">
+                {t("Low stock")}
+                {loading || error ? "" : ` (${lowStock})`}
               </option>
-            ))}
-          </Select>
-          <Select label={t("Category")} value={categoryId} onChange={setCategoryId}>
-            <option value="">{t("All categories")}</option>
-            {categories.map((category) => (
-              <option key={category.id} value={category.id}>
-                {category.name}
-              </option>
-            ))}
-          </Select>
-          <Select
-            label={t("Stock")}
-            value={stock}
-            onChange={(value) => setStock(value as StockFilter)}
-          >
-            <option value="all">{t("All stock")}</option>
-            <option value="available">{t("In stock")}</option>
-            <option value="low">{t("Low stock")}</option>
-            <option value="out">{t("Out of stock")}</option>
-          </Select>
-          <Select
-            label={t("Sort by")}
-            value={sort}
-            onChange={(value) => setSort(value as SortMode)}
-          >
-            <option value="updated">{t("Recently updated")}</option>
-            <option value="name">{t("Name A–Z")}</option>
-            <option value="price-asc">{t("Price ↑")}</option>
-            <option value="price-desc">{t("Price ↓")}</option>
-            <option value="stock-asc">{t("Stock ↑")}</option>
-            <option value="stock-desc">{t("Stock ↓")}</option>
-          </Select>
+              <option value="out">{t("Out of stock")}</option>
+            </Select>
+            <Select
+              label={t("Sort by")}
+              value={sort}
+              onChange={(value) => setSort(value as SortMode)}
+            >
+              <option value="updated">{t("Recently updated")}</option>
+              <option value="name">{t("Name A–Z")}</option>
+              <option value="price-asc">{t("Price ↑")}</option>
+              <option value="price-desc">{t("Price ↓")}</option>
+              <option value="stock-asc">{t("Stock ↑")}</option>
+              <option value="stock-desc">{t("Stock ↓")}</option>
+            </Select>
+          </div>
+          <DashboardListViews
+            scope="products"
+            keys={["status", "brand", "category", "stock", "sort", "pageSize"]}
+            presets={[
+              { name: "Drafts", query: "status=Draft" },
+              { name: "Low stock", query: "stock=low" },
+              { name: "Out of stock", query: "stock=out" },
+            ]}
+          />
         </div>
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3">
+        <div className="sc-list-statusbar">
           <div className="dashboard-selection-note text-xs text-muted-foreground">
             <span role="status">
               <Filter className="inline size-3.5" /> {filtered.length} {t("results")} ·{" "}
@@ -440,13 +431,22 @@ export default function ProductsPage() {
           </div>
           {selected.size ? (
             <div className="flex flex-wrap gap-2">
-              <BulkButton disabled={working || loading || Boolean(error) || pendingBulk !== null} onClick={() => requestBulkStatus("Active")}>
+              <BulkButton
+                disabled={working || loading || Boolean(error) || pendingBulk !== null}
+                onClick={() => requestBulkStatus("Active")}
+              >
                 {t("Activate")}
               </BulkButton>
-              <BulkButton disabled={working || loading || Boolean(error) || pendingBulk !== null} onClick={() => requestBulkStatus("Draft")}>
+              <BulkButton
+                disabled={working || loading || Boolean(error) || pendingBulk !== null}
+                onClick={() => requestBulkStatus("Draft")}
+              >
                 {t("Move to draft")}
               </BulkButton>
-              <BulkButton disabled={working || loading || Boolean(error) || pendingBulk !== null} onClick={() => requestBulkStatus("Archived")}>
+              <BulkButton
+                disabled={working || loading || Boolean(error) || pendingBulk !== null}
+                onClick={() => requestBulkStatus("Archived")}
+              >
                 <Archive className="size-3.5" /> {t("Archive")}
               </BulkButton>
             </div>
@@ -480,8 +480,8 @@ export default function ProductsPage() {
             tabIndex={0}
           >
             <table className="w-full min-w-[980px] text-start">
-              <thead className="bg-muted/45">
-                <tr className="border-y border-slate-100 text-[10px] uppercase tracking-[.1em] text-slate-400">
+              <thead>
+                <tr className="sc-list-thead-row">
                   <th className="px-4 py-3">
                     <input
                       ref={selectAllRef}
@@ -504,7 +504,10 @@ export default function ProductsPage() {
               </thead>
               <tbody>
                 {visible.map((product) => (
-                  <tr key={product.id} className="border-b border-border/50 transition-colors hover:bg-muted/55">
+                  <tr
+                    key={product.id}
+                    className="border-b border-border/50 transition-colors hover:bg-muted/55"
+                  >
                     <td className="px-4 py-3.5">
                       <input
                         type="checkbox"
@@ -528,7 +531,13 @@ export default function ProductsPage() {
                       >
                         <div className="grid size-11 shrink-0 place-items-center overflow-hidden rounded-xl bg-slate-100">
                           {product.image ? (
-                            <img src={product.image} alt="" className="size-full object-contain" loading="lazy" decoding="async" />
+                            <img
+                              src={product.image}
+                              alt=""
+                              className="size-full object-contain"
+                              loading="lazy"
+                              decoding="async"
+                            />
                           ) : (
                             <Package className="size-4 text-slate-400" />
                           )}
@@ -630,7 +639,13 @@ export default function ProductsPage() {
                   >
                     <div className="grid size-14 shrink-0 place-items-center overflow-hidden rounded-xl bg-slate-100">
                       {product.image ? (
-                        <img src={product.image} alt="" className="size-full object-contain" loading="lazy" decoding="async" />
+                        <img
+                          src={product.image}
+                          alt=""
+                          className="size-full object-contain"
+                          loading="lazy"
+                          decoding="async"
+                        />
                       ) : (
                         <Package className="size-5 text-slate-400" />
                       )}
@@ -752,13 +767,13 @@ function Select({
   children: React.ReactNode;
 }) {
   return (
-    <label className="dashboard-filter-field">
-      <span>{label}</span>
+    <label className="sc-list-select is-plain">
+      <span className="sr-only">{label}</span>
       <select
         aria-label={label}
         value={value}
         onChange={(event) => onChange(event.target.value)}
-        className="h-10 rounded-xl border border-border bg-background px-3 text-[11px] font-semibold text-foreground outline-none focus:border-primary"
+        className="sc-list-control"
       >
         {children}
       </select>
@@ -776,11 +791,7 @@ function BulkButton({
   disabled?: boolean;
 }) {
   return (
-    <button
-      onClick={onClick}
-      disabled={disabled}
-      className="flex min-h-10 items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-[11px] font-semibold text-foreground disabled:opacity-50"
-    >
+    <button onClick={onClick} disabled={disabled} className="sc-list-bulk-button">
       {children}
     </button>
   );
