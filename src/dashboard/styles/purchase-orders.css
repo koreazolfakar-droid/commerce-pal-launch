@@ -1,0 +1,936 @@
+/*
+ * Purchase order detail and edit pages.
+ *
+ * One quiet document layout: header with the PO number, its status and one
+ * primary next step; the items, receiving progress and money summary in the
+ * main column; supplier, dates and the audit timeline beside it. Each number
+ * appears once. 13px for controls and table text, 12px for secondary text.
+ * Layout switches on the page's own width (container queries), so it stays
+ * right whether the sidebar is open or collapsed.
+ */
+
+.dashboard-theme-scope .sc-po-page {
+  --po-line: var(--color-border);
+  --po-ink: var(--color-foreground);
+  --po-quiet: var(--color-muted-foreground);
+  --po-soft: color-mix(in srgb, var(--color-muted) 55%, transparent);
+  --po-accent: var(--color-primary);
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  color: var(--po-ink);
+  font-size: 0.8125rem;
+}
+
+.dashboard-theme-scope .sc-po-num {
+  font-variant-numeric: tabular-nums;
+}
+.dashboard-theme-scope .sc-po-strong {
+  color: var(--po-ink);
+  font-weight: 500;
+}
+.dashboard-theme-scope .sc-po-muted {
+  color: var(--po-quiet);
+}
+.dashboard-theme-scope .sc-po-sep {
+  display: inline-block;
+  inline-size: 3px;
+  block-size: 3px;
+  margin-inline: 0.5rem;
+  border-radius: 999px;
+  background: currentColor;
+  opacity: 0.45;
+  vertical-align: middle;
+}
+.dashboard-theme-scope .sc-po-label {
+  color: var(--po-quiet);
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+/* Header ---------------------------------------------------------------- */
+
+.dashboard-theme-scope .sc-po-header {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+.dashboard-theme-scope .sc-po-back {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 0.375rem;
+  min-block-size: 2rem;
+  padding-inline: 0.25rem;
+  margin-inline-start: -0.25rem;
+  border-radius: 0.375rem;
+  color: var(--po-quiet);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+.dashboard-theme-scope .sc-po-back:hover {
+  color: var(--po-ink);
+}
+.dashboard-theme-scope .sc-po-titlebar {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+.dashboard-theme-scope .sc-po-titleblock {
+  min-inline-size: 0;
+}
+.dashboard-theme-scope .sc-po-titleline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.625rem;
+}
+.dashboard-theme-scope .sc-po-title {
+  margin: 0;
+  color: var(--po-ink);
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+.dashboard-theme-scope .sc-po-subtitle {
+  margin-block-start: 0.375rem;
+  color: var(--po-ink);
+  font-size: 0.8125rem;
+}
+.dashboard-theme-scope .sc-po-help {
+  margin-block-start: 0.25rem;
+  color: var(--po-quiet);
+  font-size: 0.75rem;
+  max-inline-size: 60ch;
+}
+
+.dashboard-theme-scope .sc-po-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.dashboard-theme-scope .sc-po-actions-utility,
+.dashboard-theme-scope .sc-po-actions-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.dashboard-theme-scope .sc-po-actions-main:empty {
+  display: none;
+}
+
+/* Narrow pages: the next step comes first and spans the row. */
+@container (max-width: 51.99rem) {
+  .dashboard-theme-scope .sc-po-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .dashboard-theme-scope .sc-po-actions-main {
+    order: -1;
+  }
+  .dashboard-theme-scope .sc-po-actions-main > .sc-po-btn {
+    flex: 1 1 auto;
+  }
+  .dashboard-theme-scope .sc-po-actions-main > .sc-po-btn.is-primary {
+    order: -1;
+    flex-basis: 100%;
+  }
+}
+
+@container (min-width: 52rem) {
+  .dashboard-theme-scope .sc-po-titlebar {
+    flex-direction: row;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1.5rem;
+  }
+  .dashboard-theme-scope .sc-po-titleblock {
+    flex: 1 1 18rem;
+  }
+  .dashboard-theme-scope .sc-po-actions {
+    flex-shrink: 0;
+    justify-content: flex-end;
+    max-inline-size: 60%;
+  }
+}
+
+/* Buttons --------------------------------------------------------------- */
+
+.dashboard-theme-scope .sc-po-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  min-block-size: 2.5rem;
+  padding-inline: 0.875rem;
+  border: 1px solid var(--po-line);
+  border-radius: 0.5rem;
+  background: var(--color-card);
+  color: var(--po-ink);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease;
+}
+.dashboard-theme-scope .sc-po-btn:hover {
+  background: var(--po-soft);
+}
+.dashboard-theme-scope .sc-po-btn:focus-visible,
+.dashboard-theme-scope .sc-po-btn:focus-within,
+.dashboard-theme-scope .sc-po-back:focus-visible {
+  outline: 2px solid var(--color-ring);
+  outline-offset: 2px;
+}
+.dashboard-theme-scope .sc-po-btn:disabled,
+.dashboard-theme-scope .sc-po-btn[data-disabled] {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.dashboard-theme-scope .sc-po-btn.is-primary {
+  border-color: var(--po-accent);
+  background: var(--po-accent);
+  color: var(--color-primary-foreground);
+}
+.dashboard-theme-scope .sc-po-btn.is-primary:hover {
+  background: color-mix(in srgb, var(--po-accent) 88%, black);
+}
+.dashboard-theme-scope .sc-po-btn.is-ghost {
+  border-color: transparent;
+  background: transparent;
+  color: var(--po-quiet);
+}
+.dashboard-theme-scope .sc-po-btn.is-ghost:hover {
+  background: var(--po-soft);
+  color: var(--po-ink);
+}
+.dashboard-theme-scope .sc-po-btn.is-danger {
+  border-color: color-mix(in srgb, var(--color-destructive) 35%, var(--po-line));
+  color: var(--color-destructive);
+}
+.dashboard-theme-scope .sc-po-btn.is-quiet-danger {
+  border-color: transparent;
+  background: transparent;
+  color: var(--color-destructive);
+}
+.dashboard-theme-scope .sc-po-btn.is-danger:hover,
+.dashboard-theme-scope .sc-po-btn.is-quiet-danger:hover {
+  background: color-mix(in srgb, var(--color-destructive) 8%, transparent);
+}
+.dashboard-theme-scope .sc-po-btn.is-compact {
+  padding-inline: 0.625rem;
+}
+.dashboard-theme-scope .sc-po-icon-btn {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 2.5rem;
+  block-size: 2.5rem;
+  border-radius: 0.5rem;
+  color: var(--po-quiet);
+}
+.dashboard-theme-scope .sc-po-icon-btn:hover {
+  background: color-mix(in srgb, var(--color-destructive) 8%, transparent);
+  color: var(--color-destructive);
+}
+.dashboard-theme-scope .sc-po-icon-btn:focus-visible {
+  outline: 2px solid var(--color-ring);
+  outline-offset: 1px;
+}
+
+/* Status pill: the only colour on the page besides the primary action. */
+.dashboard-theme-scope .sc-po-pill {
+  --pill: var(--po-quiet);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-block-size: 1.5rem;
+  padding-inline: 0.5rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--pill) 12%, transparent);
+  color: color-mix(in srgb, var(--pill) 85%, var(--po-ink));
+  font-size: 0.75rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.dashboard-theme-scope .sc-po-pill::before {
+  content: "";
+  inline-size: 0.375rem;
+  block-size: 0.375rem;
+  border-radius: 999px;
+  background: var(--pill);
+}
+.dashboard-theme-scope .sc-po-pill[data-tone="info"] {
+  --pill: var(--po-accent);
+}
+.dashboard-theme-scope .sc-po-pill[data-tone="success"] {
+  --pill: var(--color-success);
+}
+.dashboard-theme-scope .sc-po-pill[data-tone="warning"] {
+  --pill: var(--color-warning);
+}
+.dashboard-theme-scope .sc-po-pill[data-tone="danger"] {
+  --pill: var(--color-destructive);
+}
+
+/* Notices (refresh error, rejection and cancellation reasons). */
+.dashboard-theme-scope .sc-po-notice {
+  --tone: var(--po-quiet);
+  padding: 0.75rem 1rem;
+  border: 1px solid color-mix(in srgb, var(--tone) 30%, var(--po-line));
+  border-inline-start-width: 3px;
+  border-radius: 0.5rem;
+  background: color-mix(in srgb, var(--tone) 6%, var(--color-card));
+  color: var(--po-ink);
+  font-size: 0.8125rem;
+}
+.dashboard-theme-scope .sc-po-notice[data-tone="warning"] {
+  --tone: var(--color-warning);
+}
+.dashboard-theme-scope .sc-po-notice[data-tone="danger"] {
+  --tone: var(--color-destructive);
+}
+.dashboard-theme-scope .sc-po-notice b {
+  font-weight: 600;
+}
+.dashboard-theme-scope .sc-po-notice-detail {
+  margin-block-start: 0.25rem;
+  color: var(--po-quiet);
+  font-size: 0.75rem;
+  overflow-wrap: anywhere;
+}
+
+/* Layout ---------------------------------------------------------------- */
+
+.dashboard-theme-scope .sc-po-layout {
+  display: grid;
+  gap: 1rem;
+  align-items: start;
+}
+.dashboard-theme-scope .sc-po-main,
+.dashboard-theme-scope .sc-po-side {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-inline-size: 0;
+}
+@container (min-width: 60rem) {
+  .dashboard-theme-scope .sc-po-layout {
+    grid-template-columns: minmax(0, 1fr) 20rem;
+  }
+}
+
+.dashboard-theme-scope .sc-po-card {
+  min-inline-size: 0;
+  border: 1px solid var(--po-line);
+  border-radius: 0.75rem;
+  background: var(--color-card);
+  overflow: hidden;
+}
+.dashboard-theme-scope .sc-po-card-head {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1rem 1rem 0.75rem;
+}
+@container (min-width: 36rem) {
+  .dashboard-theme-scope .sc-po-card-head.is-split {
+    flex-direction: row;
+    align-items: flex-start;
+    justify-content: space-between;
+  }
+}
+.dashboard-theme-scope .sc-po-card-title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  color: var(--po-ink);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.dashboard-theme-scope .sc-po-count {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 1.25rem;
+  padding-inline: 0.4375rem;
+  border-radius: 999px;
+  background: var(--po-soft);
+  color: var(--po-quiet);
+  font-size: 0.75rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.dashboard-theme-scope .sc-po-card-sub {
+  margin-block-start: 0.125rem;
+  color: var(--po-quiet);
+  font-size: 0.75rem;
+}
+.dashboard-theme-scope .sc-po-empty {
+  padding: 1.25rem 1rem;
+  border-block-start: 1px solid var(--po-line);
+  color: var(--po-ink);
+  font-size: 0.8125rem;
+}
+
+/* Receiving progress, inside the items card. */
+.dashboard-theme-scope .sc-po-progress {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  padding: 0.75rem 1rem;
+  border-block-start: 1px solid var(--po-line);
+  background: var(--po-soft);
+}
+.dashboard-theme-scope .sc-po-progress-text {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.75rem;
+  grid-column: 1 / -1;
+}
+.dashboard-theme-scope .sc-po-progress-label {
+  color: var(--po-ink);
+  font-weight: 600;
+}
+.dashboard-theme-scope .sc-po-progress-figures {
+  color: var(--po-quiet);
+}
+.dashboard-theme-scope .sc-po-progress-figures b {
+  color: var(--po-ink);
+  font-weight: 600;
+}
+.dashboard-theme-scope .sc-po-bar {
+  block-size: 0.375rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--po-quiet) 18%, transparent);
+  overflow: hidden;
+}
+.dashboard-theme-scope .sc-po-bar > span {
+  display: block;
+  block-size: 100%;
+  border-radius: inherit;
+  background: var(--po-accent);
+}
+.dashboard-theme-scope .sc-po-progress-pct {
+  min-inline-size: 2.75rem;
+  color: var(--po-ink);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-align: end;
+}
+
+/* Items: cards on narrow pages, a table on wide ones. */
+.dashboard-theme-scope .sc-po-item-cards {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.dashboard-theme-scope .sc-po-item-card {
+  padding: 0.875rem 1rem;
+  border-block-start: 1px solid var(--po-line);
+}
+.dashboard-theme-scope .sc-po-item-name {
+  color: var(--po-ink);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.dashboard-theme-scope .sc-po-item-sku {
+  margin-block-start: 0.125rem;
+  color: var(--po-quiet);
+  font-size: 0.75rem;
+  overflow-wrap: anywhere;
+}
+.dashboard-theme-scope .sc-po-item-qty {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+  margin-block: 0.625rem 0;
+}
+.dashboard-theme-scope .sc-po-item-qty dt {
+  color: var(--po-quiet);
+  font-size: 0.75rem;
+}
+.dashboard-theme-scope .sc-po-item-qty dd {
+  margin: 0;
+  color: var(--po-ink);
+  font-weight: 500;
+}
+.dashboard-theme-scope .sc-po-item-cost {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.25rem 0.75rem;
+  margin-block-start: 0.5rem;
+  color: var(--po-quiet);
+  font-size: 0.75rem;
+}
+.dashboard-theme-scope .sc-po-item-cost .sc-po-strong {
+  font-size: 0.8125rem;
+}
+.dashboard-theme-scope .sc-po-table-wrap {
+  display: none;
+  overflow-x: auto;
+  border-block-start: 1px solid var(--po-line);
+}
+@container (min-width: 40rem) {
+  .dashboard-theme-scope .sc-po-item-cards {
+    display: none;
+  }
+  .dashboard-theme-scope .sc-po-table-wrap {
+    display: block;
+  }
+}
+.dashboard-theme-scope .sc-po-table {
+  inline-size: 100%;
+  border-collapse: collapse;
+  font-size: 0.8125rem;
+  text-align: start;
+}
+.dashboard-theme-scope .sc-po-table th {
+  padding: 0.5rem 0.75rem;
+  border-block-end: 1px solid var(--po-line);
+  background: var(--po-soft);
+  color: var(--po-quiet);
+  font-size: 0.75rem;
+  font-weight: 500;
+  text-align: start;
+  white-space: nowrap;
+}
+.dashboard-theme-scope .sc-po-table td {
+  padding: 0.625rem 0.75rem;
+  border-block-end: 1px solid var(--po-line);
+  color: var(--po-ink);
+  vertical-align: top;
+}
+.dashboard-theme-scope .sc-po-table :is(th, td):first-child {
+  padding-inline-start: 1rem;
+}
+.dashboard-theme-scope .sc-po-table :is(th, td):last-child {
+  padding-inline-end: 1rem;
+}
+.dashboard-theme-scope .sc-po-table tbody tr:last-child td {
+  border-block-end: 0;
+}
+.dashboard-theme-scope .sc-po-table tbody tr:hover td {
+  background: color-mix(in srgb, var(--po-soft) 60%, transparent);
+}
+.dashboard-theme-scope .sc-po-table .is-num {
+  text-align: end;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.dashboard-theme-scope .sc-po-table td:first-child {
+  min-inline-size: 12rem;
+  overflow-wrap: anywhere;
+}
+.dashboard-theme-scope .sc-po-table td[data-positive] {
+  color: var(--color-success);
+  font-weight: 500;
+}
+
+/* Notes + money summary, like the foot of an invoice. */
+.dashboard-theme-scope .sc-po-summary {
+  display: grid;
+  gap: 1rem;
+  padding: 1rem;
+  border-block-start: 1px solid var(--po-line);
+}
+@container (min-width: 40rem) {
+  .dashboard-theme-scope .sc-po-summary {
+    grid-template-columns: minmax(0, 1fr) minmax(16rem, 20rem);
+  }
+  .dashboard-theme-scope .sc-po-sum {
+    grid-column: 2;
+  }
+}
+.dashboard-theme-scope .sc-po-notes p {
+  margin-block-start: 0.25rem;
+  color: var(--po-ink);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.dashboard-theme-scope .sc-po-notes:empty {
+  display: none;
+}
+.dashboard-theme-scope .sc-po-sum {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+.dashboard-theme-scope .sc-po-sum-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  color: var(--po-quiet);
+}
+.dashboard-theme-scope .sc-po-sum-row > .sc-po-num,
+.dashboard-theme-scope .sc-po-sum-row > bdi {
+  color: var(--po-ink);
+}
+.dashboard-theme-scope .sc-po-sum-row.is-total {
+  margin-block-start: 0.375rem;
+  padding-block-start: 0.625rem;
+  border-block-start: 1px solid var(--po-line);
+  color: var(--po-ink);
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+.dashboard-theme-scope .sc-po-sum-hint {
+  color: var(--po-quiet);
+  font-size: 0.75rem;
+}
+
+/* Documents. */
+.dashboard-theme-scope .sc-po-upload {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.dashboard-theme-scope .sc-po-select,
+.dashboard-theme-scope .sc-po-input {
+  min-block-size: 2.5rem;
+  inline-size: 100%;
+  padding-inline: 0.75rem;
+  border: 1px solid var(--color-input, var(--po-line));
+  border-radius: 0.5rem;
+  background: var(--color-card);
+  color: var(--po-ink);
+  font-size: 0.8125rem;
+}
+.dashboard-theme-scope .sc-po-upload .sc-po-select {
+  inline-size: auto;
+  min-inline-size: 10rem;
+}
+.dashboard-theme-scope .sc-po-select:focus-visible,
+.dashboard-theme-scope .sc-po-input:focus-visible {
+  outline: 2px solid var(--color-ring);
+  outline-offset: 0;
+  border-color: var(--po-accent);
+}
+.dashboard-theme-scope .sc-po-files {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.dashboard-theme-scope .sc-po-file {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem 1rem;
+  border-block-start: 1px solid var(--po-line);
+}
+.dashboard-theme-scope .sc-po-file-name {
+  display: block;
+  color: var(--po-accent);
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dashboard-theme-scope .sc-po-file-name:hover {
+  text-decoration: underline;
+}
+/* Narrow pages: give the file link a full 40px tap target. */
+@container (max-width: 51.99rem) {
+  .dashboard-theme-scope .sc-po-file-name {
+    line-height: 2.5rem;
+    margin-block: -0.625rem -0.375rem;
+  }
+}
+.dashboard-theme-scope .sc-po-file-meta {
+  color: var(--po-quiet);
+  font-size: 0.75rem;
+}
+
+/* Details list in the side column. */
+.dashboard-theme-scope .sc-po-dl {
+  margin: 0;
+  padding: 0 1rem 0.5rem;
+}
+.dashboard-theme-scope .sc-po-dl-row {
+  display: grid;
+  grid-template-columns: minmax(7rem, 40%) minmax(0, 1fr);
+  gap: 0.75rem;
+  padding-block: 0.5rem;
+  border-block-start: 1px solid var(--po-line);
+}
+.dashboard-theme-scope .sc-po-dl-row:first-child {
+  border-block-start: 0;
+}
+.dashboard-theme-scope .sc-po-dl-row dt {
+  color: var(--po-quiet);
+  font-size: 0.75rem;
+  line-height: 1.25rem;
+}
+.dashboard-theme-scope .sc-po-dl-row dd {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  margin: 0;
+  color: var(--po-ink);
+  line-height: 1.25rem;
+  overflow-wrap: anywhere;
+}
+.dashboard-theme-scope .sc-po-dl-extra {
+  color: var(--po-quiet);
+  font-size: 0.75rem;
+}
+
+/* Timeline. */
+.dashboard-theme-scope .sc-po-timeline {
+  position: relative;
+  max-block-size: 26rem;
+  margin: 0;
+  padding: 0.25rem 1rem 1rem;
+  overflow-y: auto;
+  list-style: none;
+}
+.dashboard-theme-scope .sc-po-timeline > li {
+  position: relative;
+  padding-inline-start: 1.25rem;
+  padding-block-end: 0.875rem;
+}
+.dashboard-theme-scope .sc-po-timeline > li::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: 0.1875rem;
+  inset-block: 0.875rem 0;
+  inline-size: 1px;
+  background: var(--po-line);
+}
+.dashboard-theme-scope .sc-po-timeline > li:last-child {
+  padding-block-end: 0;
+}
+.dashboard-theme-scope .sc-po-timeline > li:last-child::before {
+  display: none;
+}
+.dashboard-theme-scope .sc-po-timeline-dot {
+  position: absolute;
+  inset-inline-start: 0;
+  inset-block-start: 0.375rem;
+  inline-size: 0.4375rem;
+  block-size: 0.4375rem;
+  border-radius: 999px;
+  background: var(--po-quiet);
+}
+.dashboard-theme-scope .sc-po-timeline > li:first-child .sc-po-timeline-dot {
+  background: var(--po-accent);
+}
+.dashboard-theme-scope .sc-po-timeline-title {
+  color: var(--po-ink);
+  font-weight: 500;
+}
+.dashboard-theme-scope .sc-po-timeline-time {
+  display: block;
+  color: var(--po-quiet);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Loading and error states keep the page's footprint. */
+.dashboard-theme-scope .sc-po-state {
+  display: flex;
+  min-block-size: 18rem;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 2rem 1rem;
+  border: 1px solid var(--po-line);
+  border-radius: 0.75rem;
+  background: var(--color-card);
+  color: var(--po-quiet);
+  text-align: center;
+}
+.dashboard-theme-scope .sc-po-state.is-error {
+  align-items: flex-start;
+  min-block-size: 0;
+  text-align: start;
+}
+.dashboard-theme-scope .sc-po-state-title {
+  color: var(--po-ink);
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+.dashboard-theme-scope .sc-po-state-text {
+  max-inline-size: 60ch;
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+}
+.dashboard-theme-scope .sc-po-state-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-block-start: 0.5rem;
+}
+
+/* Edit form ------------------------------------------------------------- */
+
+.dashboard-theme-scope .sc-po-form {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.dashboard-theme-scope .sc-po-fields {
+  display: grid;
+  gap: 0.75rem;
+  padding: 0 1rem 1rem;
+}
+@container (min-width: 36rem) {
+  .dashboard-theme-scope .sc-po-fields.is-two {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.dashboard-theme-scope .sc-po-field {
+  display: flex;
+  min-inline-size: 0;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+.dashboard-theme-scope .sc-po-field-label {
+  color: var(--po-ink);
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+.dashboard-theme-scope .sc-po-field-hint {
+  color: var(--po-accent);
+  font-size: 0.75rem;
+}
+
+.dashboard-theme-scope .sc-po-lines-head {
+  display: none;
+}
+.dashboard-theme-scope .sc-po-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 2.5rem;
+  gap: 0.625rem 0.5rem;
+  align-items: end;
+  padding: 0.875rem 1rem;
+  border-block-start: 1px solid var(--po-line);
+}
+.dashboard-theme-scope .sc-po-line > .is-product {
+  grid-column: 1 / -1;
+}
+.dashboard-theme-scope .sc-po-line-total {
+  display: flex;
+  grid-column: 1 / -1;
+  justify-content: space-between;
+  color: var(--po-quiet);
+  font-size: 0.75rem;
+}
+.dashboard-theme-scope .sc-po-line-total .sc-po-num {
+  color: var(--po-ink);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+.dashboard-theme-scope .sc-po-line > .sc-po-icon-btn {
+  grid-row: 2;
+  grid-column: 3;
+}
+@container (min-width: 44rem) {
+  .dashboard-theme-scope .sc-po-lines-head,
+  .dashboard-theme-scope .sc-po-line {
+    grid-template-columns: minmax(0, 1fr) 6.5rem 8rem 7.5rem 2.5rem;
+  }
+  .dashboard-theme-scope .sc-po-lines-head {
+    display: grid;
+    gap: 0.5rem;
+    padding: 0.5rem 1rem;
+    border-block-start: 1px solid var(--po-line);
+    background: var(--po-soft);
+    color: var(--po-quiet);
+    font-size: 0.75rem;
+    font-weight: 500;
+  }
+  .dashboard-theme-scope .sc-po-lines-head .is-num {
+    text-align: end;
+  }
+  .dashboard-theme-scope .sc-po-line {
+    align-items: start;
+    padding-block: 0.625rem;
+  }
+  .dashboard-theme-scope .sc-po-line > .is-product {
+    grid-column: auto;
+  }
+  .dashboard-theme-scope .sc-po-line > .sc-po-icon-btn {
+    grid-row: auto;
+    grid-column: auto;
+  }
+  .dashboard-theme-scope .sc-po-line .sc-po-field-label {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  .dashboard-theme-scope .sc-po-line-total {
+    grid-column: auto;
+    align-self: center;
+    justify-content: flex-end;
+  }
+  .dashboard-theme-scope .sc-po-line-total > .sc-po-line-total-label {
+    display: none;
+  }
+}
+.dashboard-theme-scope .sc-po-line .sc-po-input[type="number"] {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+.dashboard-theme-scope .sc-po-lines-foot {
+  padding: 0.75rem 1rem;
+  border-block-start: 1px solid var(--po-line);
+}
+
+.dashboard-theme-scope .sc-po-savebar {
+  position: sticky;
+  inset-block-end: 0;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-block-start: 1rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--po-line);
+  border-radius: 0.75rem;
+  background: var(--color-card);
+}
+.dashboard-theme-scope .sc-po-savebar-note {
+  color: var(--po-quiet);
+  font-size: 0.75rem;
+}
+.dashboard-theme-scope .sc-po-savebar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-inline-start: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-theme-scope .sc-po-btn {
+    transition: none;
+  }
+}
+
+@media print {
+  .dashboard-theme-scope .sc-po-actions,
+  .dashboard-theme-scope .sc-po-back,
+  .dashboard-theme-scope .sc-po-upload {
+    display: none;
+  }
+  .dashboard-theme-scope .sc-po-card {
+    break-inside: avoid;
+  }
+}
