@@ -915,3 +915,17 @@
 .dashboard-theme-scope.dark .sc-pos-issues {
   color: oklch(0.78 0.12 25);
 }
+
+/* Product names can be Latin inside the Arabic UI (and the reverse). Let each
+   name take its own direction so the ellipsis cuts its real end, not its
+   beginning, while it stays aligned with the rest of the row. */
+.dashboard-theme-scope .sc-pos-result-title,
+.dashboard-theme-scope .sc-pos-line-title {
+  unicode-bidi: plaintext;
+  text-align: left;
+}
+
+[dir="rtl"] .dashboard-theme-scope .sc-pos-result-title,
+[dir="rtl"] .dashboard-theme-scope .sc-pos-line-title {
+  text-align: right;
+}
