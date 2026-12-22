@@ -12,6 +12,7 @@ import {
 import { ReturnDialog } from "@/dashboard/components/billing/ReturnDialog";
 import { TenderEditor } from "@/dashboard/components/billing/TenderEditor";
 import "@/dashboard/components/billing/billing.css";
+import "@/dashboard/styles/sales-invoices.css";
 import {
   billingErrorMessage,
   getBillingSettings,
@@ -59,12 +60,9 @@ export default function InvoiceDetailPage({ id }: { id: string }) {
 
   if (loading && !invoice) {
     return (
-      <div
-        role="status"
-        className="grid min-h-[320px] place-items-center text-sm text-muted-foreground"
-      >
-        <span className="flex items-center gap-2">
-          <Loader2 className="size-5 animate-spin" aria-hidden="true" />{" "}
+      <div role="status" className="si-state">
+        <span className="flex items-center gap-2 text-sm text-muted-foreground">
+          <Loader2 className="size-4 animate-spin" aria-hidden="true" />{" "}
           {L("Loading…", "جارٍ التحميل…")}
         </span>
       </div>
@@ -72,25 +70,18 @@ export default function InvoiceDetailPage({ id }: { id: string }) {
   }
   if (!invoice || !settings) {
     return (
-      <div
-        role="alert"
-        className="mx-auto max-w-lg rounded-2xl border border-rose-200 bg-rose-50 p-5 text-sm text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-200"
-      >
-        {error}
-        <div className="mt-3 flex gap-2">
-          <button
-            type="button"
-            onClick={() => void load()}
-            className="rounded-lg border border-current px-3 py-1.5 text-xs font-semibold"
-          >
-            {L("Retry", "إعادة المحاولة")}
-          </button>
-          <Link
-            href="/dashboard/invoices"
-            className="rounded-lg border border-current px-3 py-1.5 text-xs font-semibold"
-          >
-            {L("All invoices", "كل الفواتير")}
-          </Link>
+      <div role="alert" className="si-state si-side">
+        <div>
+          <h2>{L("This invoice could not be opened", "تعذّر فتح هذه الفاتورة")}</h2>
+          <p>{error}</p>
+          <div className="si-state-actions">
+            <button type="button" onClick={() => void load()} className="si-toolbar-button">
+              {L("Retry", "إعادة المحاولة")}
+            </button>
+            <Link href="/dashboard/invoices" className="si-toolbar-button">
+              {L("All invoices", "كل الفواتير")}
+            </Link>
+          </div>
         </div>
       </div>
     );
@@ -151,117 +142,132 @@ export default function InvoiceDetailPage({ id }: { id: string }) {
         </button>
       </PageHeader>
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
-        <div className="min-w-0">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <div
-              role="radiogroup"
-              aria-label={L("Format", "الشكل")}
-              className="flex gap-1 rounded-lg border border-border bg-card p-1"
-            >
-              {(["a4", "receipt"] as const).map((value) => (
-                <button
-                  key={value}
-                  type="button"
-                  role="radio"
-                  aria-checked={format === value}
-                  onClick={() => setFormat(value)}
-                  className={`h-9 rounded-md px-3 text-xs font-semibold ${format === value ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}
-                >
-                  {value === "a4" ? "A4" : L("Receipt 80mm", "إيصال 80mm")}
-                </button>
-              ))}
-            </div>
-            <div
-              role="radiogroup"
-              aria-label={L("Document language", "لغة المستند")}
-              className="flex gap-1 rounded-lg border border-border bg-card p-1"
-            >
-              {(["ar", "en"] as const).map((value) => (
-                <button
-                  key={value}
-                  type="button"
-                  role="radio"
-                  aria-checked={docLang === value}
-                  onClick={() => setDocLang(value)}
-                  className={`h-9 rounded-md px-3 text-xs font-semibold ${docLang === value ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}
-                >
-                  {value === "ar" ? "عربي" : "English"}
-                </button>
-              ))}
+      <div className="si-detail">
+        <section className="si-preview" aria-label={L("Document preview", "معاينة المستند")}>
+          <div className="si-preview-bar">
+            <h2>{L("Preview", "المعاينة")}</h2>
+            <div className="si-preview-controls">
+              <div role="radiogroup" aria-label={L("Format", "الشكل")} className="si-seg">
+                {(["a4", "receipt"] as const).map((value) => (
+                  <button
+                    key={value}
+                    type="button"
+                    role="radio"
+                    aria-checked={format === value}
+                    onClick={() => setFormat(value)}
+                  >
+                    {value === "a4" ? "A4" : L("Receipt 80mm", "إيصال 80mm")}
+                  </button>
+                ))}
+              </div>
+              <div
+                role="radiogroup"
+                aria-label={L("Document language", "لغة المستند")}
+                className="si-seg"
+              >
+                {(["ar", "en"] as const).map((value) => (
+                  <button
+                    key={value}
+                    type="button"
+                    role="radio"
+                    aria-checked={docLang === value}
+                    onClick={() => setDocLang(value)}
+                  >
+                    {value === "ar" ? "عربي" : "English"}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
           <div className="billing-preview" style={{ maxHeight: "none" }}>
             <InvoiceDocument invoice={invoice} settings={settings} format={format} lang={docLang} />
           </div>
-        </div>
+        </section>
 
-        <aside className="grid content-start gap-3">
-          <section className="rounded-2xl border border-border bg-card p-4 shadow-sm">
-            <h2 className="text-sm font-semibold text-foreground">{L("Summary", "الملخص")}</h2>
-            <dl className="mt-3 grid gap-2 text-sm">
-              <div className="flex justify-between">
-                <dt className="text-muted-foreground">{L("Total", "الإجمالي")}</dt>
-                <dd className="font-semibold tabular-nums">{formatMoney(invoice.total)}</dd>
+        <aside className="si-side">
+          <section>
+            <h2>{L("Summary", "الملخص")}</h2>
+            <dl className="si-dl">
+              <div>
+                <dt>{L("Customer", "الزبون")}</dt>
+                <dd>
+                  {invoice.customerName === "Walk-in customer" && ar
+                    ? "زبون مباشر"
+                    : invoice.customerName}
+                </dd>
               </div>
-              <div className="flex justify-between">
-                <dt className="text-muted-foreground">
-                  {isInvoice ? L("Paid", "المدفوع") : L("Refunded", "المسترد")}
-                </dt>
-                <dd className="tabular-nums">{formatMoney(invoice.paidTotal)}</dd>
+              <div>
+                <dt>{L("Channel", "القناة")}</dt>
+                <dd>
+                  {invoice.channel === "pos" ? L("Register", "الصندوق") : L("Website", "الموقع")}
+                </dd>
+              </div>
+              <div className="is-total">
+                <dt>{L("Total", "الإجمالي")}</dt>
+                <dd className="si-num">{formatMoney(invoice.total)}</dd>
+              </div>
+              <div>
+                <dt>{isInvoice ? L("Paid", "المدفوع") : L("Refunded", "المسترد")}</dt>
+                <dd className="si-num">{formatMoney(invoice.paidTotal)}</dd>
               </div>
               {isInvoice && invoice.creditedTotal > 0 ? (
-                <div className="flex justify-between">
-                  <dt className="text-muted-foreground">{L("Credited", "المرتجع")}</dt>
-                  <dd className="tabular-nums">−{formatMoney(invoice.creditedTotal)}</dd>
+                <div>
+                  <dt>{L("Credited", "المرتجع")}</dt>
+                  <dd className="si-num">−{formatMoney(invoice.creditedTotal)}</dd>
                 </div>
               ) : null}
               {canPay ? (
-                <div className="flex justify-between border-t border-border pt-2">
-                  <dt className="font-semibold">{L("Balance due", "المتبقي")}</dt>
-                  <dd className="font-bold tabular-nums text-amber-700 dark:text-amber-400">
-                    {formatMoney(due)}
-                  </dd>
+                <div className="is-total is-due">
+                  <dt>{L("Balance due", "المتبقي")}</dt>
+                  <dd className="si-num">{formatMoney(due)}</dd>
                 </div>
               ) : null}
             </dl>
           </section>
 
-          {invoice.orderId ? (
-            <Link
-              href={`/dashboard/orders/${invoice.orderId}`}
-              className="dashboard-button justify-center"
-            >
-              {L("Open order", "فتح الطلب")}{" "}
-              {invoice.orderNumber ? <span dir="ltr">#{invoice.orderNumber}</span> : null}
-            </Link>
-          ) : null}
-          {invoice.originalInvoiceId ? (
-            <Link
-              href={`/dashboard/invoices/${invoice.originalInvoiceId}`}
-              className="dashboard-button justify-center"
-            >
-              {L("Original invoice", "الفاتورة الأصلية")}{" "}
-              <span dir="ltr">{invoice.originalNumber}</span>
-            </Link>
+          {invoice.orderId || invoice.originalInvoiceId ? (
+            <section>
+              <h2>{L("Linked", "مرتبط")}</h2>
+              <div className="si-side-links">
+                {invoice.orderId ? (
+                  <Link href={`/dashboard/orders/${invoice.orderId}`} className="si-side-link">
+                    {L("Open order", "فتح الطلب")}{" "}
+                    {invoice.orderNumber ? (
+                      <span className="si-num" dir="ltr">
+                        #{invoice.orderNumber}
+                      </span>
+                    ) : null}
+                  </Link>
+                ) : null}
+                {invoice.originalInvoiceId ? (
+                  <Link
+                    href={`/dashboard/invoices/${invoice.originalInvoiceId}`}
+                    className="si-side-link"
+                  >
+                    {L("Original invoice", "الفاتورة الأصلية")}{" "}
+                    <span className="si-num" dir="ltr">
+                      {invoice.originalNumber}
+                    </span>
+                  </Link>
+                ) : null}
+              </div>
+            </section>
           ) : null}
 
           {invoice.creditNotes.length ? (
-            <section className="rounded-2xl border border-border bg-card p-4 shadow-sm">
-              <h2 className="text-sm font-semibold text-foreground">
-                {L("Credit notes", "الإشعارات الدائنة")}
-              </h2>
-              <ul className="mt-2 grid gap-1 text-sm">
+            <section>
+              <h2>{L("Credit notes", "الإشعارات الدائنة")}</h2>
+              <ul className="si-ledger">
                 {invoice.creditNotes.map((note) => (
-                  <li key={note.id} className="flex justify-between gap-2">
+                  <li key={note.id}>
                     <Link
                       href={`/dashboard/invoices/${note.id}`}
-                      className="underline-offset-4 hover:underline"
+                      className="si-link si-num"
                       dir="ltr"
                     >
                       {note.number}
                     </Link>
-                    <span className="tabular-nums">−{formatMoney(note.total)}</span>
+                    <span className="si-num">−{formatMoney(note.total)}</span>
                   </li>
                 ))}
               </ul>
@@ -269,25 +275,23 @@ export default function InvoiceDetailPage({ id }: { id: string }) {
           ) : null}
 
           {invoice.payments.length ? (
-            <section className="rounded-2xl border border-border bg-card p-4 shadow-sm">
-              <h2 className="text-sm font-semibold text-foreground">{L("Payments", "الدفعات")}</h2>
-              <ul className="mt-2 grid gap-2 text-sm">
+            <section>
+              <h2>{L("Payments", "الدفعات")}</h2>
+              <ul className="si-ledger">
                 {invoice.payments.map((payment) => (
-                  <li key={payment.id} className="flex justify-between gap-2">
-                    <span className="text-muted-foreground">
+                  <li key={payment.id}>
+                    <span className="min-w-0">
                       {payment.kind === "change"
                         ? L("Change", "باقي")
                         : payment.kind === "refund"
                           ? L("Refund", "استرداد")
                           : ""}{" "}
                       {METHOD_LABELS[payment.method]?.[lang]}
-                      <span className="block text-[11px]">
+                      <span className="si-sub si-num">
                         {formatDateTime(payment.createdAt, lang)}
                       </span>
                     </span>
-                    <span className="tabular-nums">
-                      {formatMoney(payment.amount, payment.currency)}
-                    </span>
+                    <span className="si-num">{formatMoney(payment.amount, payment.currency)}</span>
                   </li>
                 ))}
               </ul>
@@ -454,14 +458,14 @@ function VoidDialog({
           }
         }}
       >
-        <label className="grid gap-1.5 text-sm font-medium text-foreground">
+        <label className="si-field">
           {ar ? "السبب" : "Reason"}
           <input
             autoFocus
             value={reason}
             onChange={(event) => setReason(event.target.value)}
             maxLength={500}
-            className="h-11 rounded-xl border border-border bg-card px-3 text-sm text-foreground outline-none focus:border-primary"
+            className="si-input"
           />
         </label>
         <div className="flex justify-end gap-2">
