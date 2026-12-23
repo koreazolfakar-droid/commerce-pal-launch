@@ -152,3 +152,33 @@ export function applyCmsBrands(storeBrands: StoreBrand[], cmsBrands: CmsBrand[])
       return clean;
     });
 }
+
+/**
+ * Brands page order: best stocked first, ties keep the dashboard order. Brands
+ * without products are hidden so shoppers never open an empty page, unless the
+ * dashboard links them to a campaign page of their own.
+ */
+export function brandsForDirectory(brands: StoreBrand[]): StoreBrand[] {
+  return brands
+    .filter((brand) => brand.count > 0 || Boolean(brand.href))
+    .sort((a, b) => b.count - a.count);
+}
+
+const arabicPlural = new Intl.PluralRules("ar");
+
+export function brandCountLabel(count: number, language: "en" | "ar"): string {
+  if (language === "en") return `${count} ${count === 1 ? "product" : "products"}`;
+
+  switch (arabicPlural.select(count)) {
+    case "one":
+      return "منتج واحد";
+    case "two":
+      return "منتجان";
+    case "few":
+      return `${count} منتجات`;
+    case "many":
+      return `${count} منتجاً`;
+    default:
+      return `${count} منتج`;
+  }
+}
