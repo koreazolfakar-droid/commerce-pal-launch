@@ -1,11 +1,13 @@
+import "@/dashboard/styles/storefront.css";
 import { PageHeader } from "@/dashboard/components/layout/PageTitle";
+import ListStatusTabs from "@/dashboard/components/layout/ListStatusTabs";
 import DashboardLoadError from "@/dashboard/components/DashboardLoadError";
 import { useDashboardFormGuard } from "@/dashboard/hooks/useDashboardFormGuard";
 import { useDashboardModal } from "@/dashboard/hooks/useDashboardModal";
 import { useDashboardQueryState } from "@/dashboard/hooks/useDashboardQueryState";
 import { useLanguage } from "@/dashboard/i18n";
 import DashboardResponsiveTable from "@/dashboard/components/DashboardResponsiveTable";
-import { Eye, EyeOff, Loader2, Pencil, Plus, RefreshCw, Search, Trash2, X } from "lucide-react";
+import { Loader2, Pencil, Plus, RefreshCw, Search, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
@@ -191,23 +193,36 @@ export default function NavigationPage() {
     }
   };
 
+  const ar = lang === "ar";
+  const areaLabel = (value: NavigationArea) => {
+    const labels: Record<NavigationArea, [string, string]> = {
+      header: ["Header", "الشريط العلوي"],
+      bottom: ["Bottom bar", "الشريط السفلي"],
+      footer: ["Footer", "التذييل"],
+      mobile_menu: ["Mobile menu", "قائمة الجوال"],
+      trust: ["Trust badges", "شارات الثقة"],
+    };
+    const [en, arLabel] = labels[value] ?? [value, value];
+    return ar ? arLabel : en;
+  };
+
   return (
-    <div aria-busy={loading || saving}>
-      {saving && <p role="status" className="mb-3 text-xs text-muted-foreground">{lang === "ar" ? "جارٍ حفظ التغييرات…" : "Saving changes…"}</p>}
+    <div className="sc-list-page sc-sf" aria-busy={loading || saving}>
+      {saving && <p role="status" className="mb-3 text-xs text-muted-foreground">{ar ? "جارٍ حفظ التغييرات…" : "Saving changes…"}</p>}
       {loadError && (
         <DashboardLoadError message={loadError} busy={loading} onRetry={() => void load()} />
       )}
       <PageHeader
         eyebrow="Store content / Live CMS"
         title="Navigation"
-        description="Links in the storefront header, bottom bar, footer and mobile menu."
+        description={lang === "ar" ? "روابط الشريط العلوي والشريط السفلي والتذييل وقائمة الجوال في المتجر." : "Links in the storefront header, bottom bar, footer and mobile menu."}
       >
         <button
           onClick={() => void load()}
           disabled={loading || saving}
           className="dashboard-button"
         >
-          <RefreshCw className="size-3.5" /> {t("Refresh")}
+          <RefreshCw className={`size-3.5 ${loading ? "animate-spin" : ""}`} /> {t("Refresh")}
         </button>
         <button
           onClick={openCreate}
@@ -218,57 +233,64 @@ export default function NavigationPage() {
         </button>
       </PageHeader>
 
-      <div className="mb-4 grid gap-3 sm:grid-cols-5">
-        {AREAS.map((value) => (
-          <button
-            key={value}
-            onClick={() => setArea(area === value ? "all" : value)}
-            className={`rounded-2xl border p-4 text-start transition ${
-              area === value ? "border-indigo-300 bg-indigo-50" : "border-slate-200 bg-white"
-            }`}
-          >
-            <div className="text-[10px] uppercase tracking-wider text-slate-400">
-              {value.replace("_", " ")}
-            </div>
-            <div className="mt-1 text-xl font-bold text-slate-800">
-              {items.filter((item) => item.area === value).length}
-            </div>
-          </button>
-        ))}
-      </div>
-
-      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
-        <div className="flex flex-col gap-3 border-b border-slate-100 p-4 sm:flex-row sm:items-center">
-          <div className="relative flex-1">
-            <Search className="absolute start-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
+      <div className="sc-list-panel">
+        <ListStatusTabs<"all" | NavigationArea>
+          label={ar ? "مكان الرابط" : "Link area"}
+          value={area}
+          onChange={setArea}
+          tabs={[
+            { value: "all", label: ar ? "كل الروابط" : "All links", count: loading ? null : items.length },
+            ...AREAS.map((value) => ({
+              value,
+              label: areaLabel(value),
+              count: loading ? null : items.filter((item) => item.area === value).length,
+            })),
+          ]}
+        />
+        <div className="sc-list-toolbar">
+          <label className="sc-list-search">
+            <span className="sr-only">{t("Search navigation...")}</span>
+            <Search aria-hidden="true" />
             <input
+              type="search"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder={t("Search navigation...")}
               aria-label={t("Search navigation...")}
-              className="h-10 w-full rounded-xl border border-slate-200 ps-9 pe-3 text-[12px] outline-none focus:border-indigo-400"
+              className="sc-list-control"
             />
-          </div>
-          {area !== "all" ? (
-            <button
-              onClick={() => setArea("all")}
-              className="text-[11px] font-bold text-indigo-600"
-            >
-              {t("Clear area filter")}
-            </button>
-          ) : null}
+          </label>
         </div>
+        {area !== "all" || query.trim() ? (
+          <div className="sc-list-statusbar">
+            <span role="status" className="tabular-nums">
+              {ar ? `${filtered.length} من ${items.length} رابط` : `${filtered.length} of ${items.length} links`}
+            </span>
+            <div className="flex flex-wrap items-center gap-1">
+              {query.trim() ? (
+                <button type="button" onClick={() => setQuery("")} className="sc-list-text-button">
+                  {ar ? "مسح البحث" : "Clear search"}
+                </button>
+              ) : null}
+              {area !== "all" ? (
+                <button type="button" onClick={() => setArea("all")} className="sc-list-text-button">
+                  {t("Clear area filter")}
+                </button>
+              ) : null}
+            </div>
+          </div>
+        ) : null}
 
         {loading ? (
-          <div className="grid min-h-64 place-items-center">
-            <Loader2 className="size-6 animate-spin text-indigo-500" />
+          <div role="status" aria-label={ar ? "جارٍ تحميل الروابط" : "Loading links"} className="grid min-h-64 place-items-center border-t border-border">
+            <Loader2 className="size-5 animate-spin text-primary" />
           </div>
         ) : (
           <div className="overflow-x-auto">
             <DashboardResponsiveTable>
               <table className="w-full min-w-[860px] text-start">
                 <thead>
-                  <tr className="border-b border-slate-100 text-[10px] uppercase tracking-[.1em] text-slate-400">
+                  <tr className="sc-list-thead-row">
                     <th className="px-5 py-3">{t("Label")}</th>
                     <th className="px-3 py-3">{t("Area")}</th>
                     <th className="px-3 py-3">{t("Arabic")}</th>
@@ -276,70 +298,66 @@ export default function NavigationPage() {
                     <th className="px-3 py-3">{t("URL")}</th>
                     <th className="px-3 py-3">{t("Order")}</th>
                     <th className="px-3 py-3">{t("Visible")}</th>
-                    <th className="px-5 py-3 text-end">{t("Actions")}</th>
+                    <th className="px-5 py-3">{t("Actions")}</th>
                   </tr>
                 </thead>
                 <tbody>
                   {filtered.map((item) => (
-                    <tr key={item.id} className="border-b border-slate-50 last:border-0">
-                      <td className="px-5 py-4 text-[12px] font-bold text-slate-700">
-                        {item.labelEn || item.label}
+                    <tr key={item.id}>
+                      <td className="px-5 py-3">
+                        <span className="sc-sf-cell-strong">{item.labelEn || item.label}</span>
                       </td>
-                      <td className="px-3 py-4">
-                        <span className="rounded-full bg-slate-100 px-2 py-1 text-[10px] font-bold text-slate-600">
-                          {item.area}
+                      <td className="px-3 py-3">
+                        <span className="sc-sf-pill">{areaLabel(item.area)}</span>
+                      </td>
+                      <td className="px-3 py-3 text-[13px] text-foreground">
+                        <span dir="rtl">{item.labelAr || "—"}</span>
+                      </td>
+                      <td className="px-3 py-3">
+                        <span className="sc-sf-code" dir="ltr">
+                          {item.iconType === "none" ? "—" : `${item.iconType}:${item.iconValue || "—"}`}
                         </span>
                       </td>
-                      <td className="px-3 py-4 text-[12px] text-slate-500" dir="rtl">
-                        {item.labelAr || "—"}
+                      <td className="max-w-[230px] truncate px-3 py-3">
+                        <span className="sc-sf-code" dir="ltr">{item.href || "—"}</span>
                       </td>
-                      <td className="px-3 py-4 text-[11px] text-slate-500">
-                        {item.iconType}:{item.iconValue || "—"}
-                      </td>
-                      <td className="max-w-[230px] truncate px-3 py-4 text-[11px] text-slate-500">
-                        {item.href || "—"}
-                      </td>
-                      <td className="px-3 py-4 text-[11px] font-bold text-slate-600">
+                      <td className="px-3 py-3 text-[13px] tabular-nums text-muted-foreground">
                         {item.sortOrder}
                       </td>
-                      <td className="px-3 py-4">
+                      <td className="px-3 py-3">
                         <button
                           onClick={() => void toggle(item)}
                           role="switch"
                           aria-checked={item.isVisible}
                           aria-label={`${t("Visible on storefront")}: ${item.label}`}
                           disabled={saving || Boolean(loadError)}
-                          className={`grid size-8 place-items-center rounded-lg ${
-                            item.isVisible
-                              ? "bg-emerald-50 text-emerald-600"
-                              : "bg-slate-100 text-slate-400"
-                          }`}
+                          className="sc-sf-switch-hit"
                         >
-                          {item.isVisible ? (
-                            <Eye className="size-4" />
-                          ) : (
-                            <EyeOff className="size-4" />
-                          )}
+                          <span aria-hidden="true" className="sc-sf-switch" data-on={item.isVisible ? "true" : "false"} />
+                          <span aria-hidden="true">{item.isVisible ? (ar ? "ظاهر" : "Shown") : ar ? "مخفي" : "Hidden"}</span>
                         </button>
                       </td>
-                      <td className="px-5 py-4">
-                        <div className="flex justify-end gap-1">
+                      <td className="px-5 py-3">
+                        <div className="flex gap-1">
                           <button
                             onClick={() => openEdit(item)}
                             disabled={saving || Boolean(loadError)}
                             aria-label={`${t("Edit navigation item")}: ${item.label}`}
-                            className="grid size-8 place-items-center rounded-lg text-slate-500 hover:bg-slate-50"
+                            title={t("Edit navigation item")}
+                            className="sc-sf-icon-button"
                           >
-                            <Pencil className="size-3.5" />
+                            <Pencil />
                           </button>
                           {canDelete ? (
                             <button
                               onClick={() => void remove(item)}
                               disabled={saving || Boolean(loadError)}
                               aria-label={`${t("Delete")}: ${item.label}`}
-                              className="grid size-8 place-items-center rounded-lg text-rose-500 hover:bg-rose-50"
+                              title={t("Delete")}
+                              data-tone="danger"
+                              className="sc-sf-icon-button"
                             >
-                              <Trash2 className="size-3.5" />
+                              <Trash2 />
                             </button>
                           ) : null}
                         </div>
@@ -350,8 +368,33 @@ export default function NavigationPage() {
               </table>
             </DashboardResponsiveTable>
             {!filtered.length ? (
-              <div className="p-12 text-center text-sm text-slate-400">
-                {t("No navigation items match this filter.")}
+              <div className="sc-sf-empty border-t border-border">
+                <div>
+                  <div className="sc-sf-empty-title">
+                    {items.length ? t("No navigation items match this filter.") : ar ? "لا توجد روابط بعد" : "No links yet"}
+                  </div>
+                  <p className="sc-sf-empty-text">
+                    {items.length
+                      ? ar ? "غيّر المكان أو كلمات البحث." : "Pick another area or change the search."
+                      : ar ? "ابدأ بروابط الشريط السفلي التي يراها الزبائن على الجوال." : "Start with the bottom bar links customers see on their phones."}
+                  </p>
+                  {items.length ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setQuery("");
+                        setArea("all");
+                      }}
+                      className="dashboard-button"
+                    >
+                      {ar ? "إظهار كل الروابط" : "Show all links"}
+                    </button>
+                  ) : loadError ? null : (
+                    <button type="button" onClick={openCreate} disabled={saving} className="dashboard-button dashboard-button-primary">
+                      <Plus className="size-4" /> {ar ? "أضف أول رابط" : "Add the first link"}
+                    </button>
+                  )}
+                </div>
               </div>
             ) : null}
           </div>
@@ -369,56 +412,53 @@ export default function NavigationPage() {
             aria-modal="true"
             aria-label={editing ? t("Edit navigation item") : t("Add navigation item")}
             tabIndex={-1}
-            className="w-full max-w-2xl rounded-2xl bg-white p-5 shadow-2xl"
+            className="w-full max-w-2xl rounded-2xl border border-border bg-card p-5 shadow-2xl"
             onClick={(event) => event.stopPropagation()}
           >
-            <div className="mb-5 flex items-center justify-between">
-              <div>
-                <div className="text-lg font-bold text-slate-800">
+            <div className="mb-5 flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <div className="sc-sf-dialog-title">
                   {editing ? t("Edit navigation item") : t("Add navigation item")}
                 </div>
-                <div className="mt-1 text-[11px] text-slate-400">
+                <div className="sc-sf-dialog-text">
                   {t("Saved changes appear on the storefront after it reloads.")}
                 </div>
               </div>
               <button
                 onClick={formGuard.close}
                 disabled={saving}
-                className="grid size-8 place-items-center rounded-lg text-slate-400"
+                aria-label={t("Close")}
+                className="sc-sf-icon-button"
               >
-                <X className="size-4" />
+                <X />
               </button>
             </div>
             <fieldset disabled={saving} className="min-w-0 grid gap-4 sm:grid-cols-2">
               <label className="block">
-                <span className="mb-1.5 block text-[11px] font-bold text-slate-600">
-                  {t("Area")}
-                </span>
+                <span className="sc-sf-label">{t("Area")}</span>
                 <select
                   value={draft.area}
                   onChange={(e) =>
                     setDraft((d) => ({ ...d, area: e.target.value as NavigationArea }))
                   }
-                  className="h-10 w-full rounded-xl border border-slate-200 px-3 text-[12px]"
+                  className="sc-sf-input"
                 >
                   {AREAS.map((v) => (
                     <option key={v} value={v}>
-                      {v}
+                      {areaLabel(v)}
                     </option>
                   ))}
                 </select>
               </label>
               <label className="block">
-                <span className="mb-1.5 block text-[11px] font-bold text-slate-600">
-                  {t("Sort order")}
-                </span>
+                <span className="sc-sf-label">{t("Sort order")}</span>
                 <input
                   type="number"
                   value={draft.sortOrder}
                   onChange={(e) =>
                     setDraft((d) => ({ ...d, sortOrder: Number(e.target.value) || 0 }))
                   }
-                  className="h-10 w-full rounded-xl border border-slate-200 px-3 text-[12px]"
+                  className="sc-sf-input"
                 />
               </label>
               <Field
@@ -444,15 +484,13 @@ export default function NavigationPage() {
                 dir="ltr"
               />
               <label className="block">
-                <span className="mb-1.5 block text-[11px] font-bold text-slate-600">
-                  {t("Icon type")}
-                </span>
+                <span className="sc-sf-label">{t("Icon type")}</span>
                 <select
                   value={draft.iconType}
                   onChange={(e) =>
                     setDraft((d) => ({ ...d, iconType: e.target.value as NavigationIconType }))
                   }
-                  className="h-10 w-full rounded-xl border border-slate-200 px-3 text-[12px]"
+                  className="sc-sf-input"
                 >
                   {ICON_TYPES.map((v) => (
                     <option key={v} value={v}>
@@ -467,7 +505,7 @@ export default function NavigationPage() {
                 onChange={(value) => setDraft((d) => ({ ...d, iconValue: value }))}
                 placeholder={t("House / image URL")}
               />
-              <label className="flex items-center gap-2 rounded-xl border border-slate-200 px-3 py-3 text-[11px] font-semibold text-slate-600 sm:col-span-2">
+              <label className="flex min-h-11 items-center gap-2 rounded-lg border border-border px-3 py-2 text-[13px] text-foreground sm:col-span-2">
                 <input
                   type="checkbox"
                   checked={draft.isVisible}
@@ -476,18 +514,18 @@ export default function NavigationPage() {
                 {t("Visible on storefront")}
               </label>
             </fieldset>
-            <div className="mt-5 flex justify-end gap-2">
+            <div className="sc-sf-dialog-actions">
               <button
                 onClick={formGuard.close}
                 disabled={saving}
-                className="h-10 rounded-xl border border-slate-200 px-4 text-[11px] font-bold text-slate-600"
+                className="dashboard-button"
               >
                 {t("Cancel")}
               </button>
               <button
                 onClick={() => void save()}
                 disabled={saving}
-                className="flex h-10 items-center gap-2 rounded-xl bg-[#5968ea] px-4 text-[11px] font-bold text-white disabled:opacity-50"
+                className="dashboard-button dashboard-button-primary"
               >
                 {saving ? <Loader2 className="size-4 animate-spin" /> : null} {t("Save")}
               </button>
@@ -515,13 +553,13 @@ function Field({
   const { t } = useLanguage();
   return (
     <label className="block">
-      <span className="mb-1.5 block text-[11px] font-bold text-slate-600">{t(label)}</span>
+      <span className="sc-sf-label">{t(label)}</span>
       <input
         value={value}
         dir={dir}
         placeholder={placeholder}
         onChange={(e) => onChange(e.target.value)}
-        className="h-10 w-full rounded-xl border border-slate-200 px-3 text-[12px] outline-none focus:border-indigo-400"
+        className="sc-sf-input"
       />
     </label>
   );
