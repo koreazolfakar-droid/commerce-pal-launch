@@ -43,18 +43,14 @@ function CategoryRow({
 }: CategoryActionProps) {
   const { t } = useLanguage();
   return (
-    <div
-      className={"sc-catalog-master-row" + (selected ? " is-selected" : "")}
-    >
+    <div className={"sc-catalog-master-row" + (selected ? " is-selected" : "")}>
       <button
         type="button"
         onClick={onSelect}
         aria-current={selected ? "true" : undefined}
         className={`flex min-h-[72px] w-full items-center gap-3 rounded-lg px-3 py-2.5 text-start focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary sm:min-h-[64px] ${reorderMode ? "pe-24 sm:pe-20" : "pe-14"}`}
       >
-        <span
-          className="grid size-11 shrink-0 place-items-center overflow-hidden rounded-lg border border-border bg-card text-muted-foreground sm:size-10"
-        >
+        <span className="grid size-11 shrink-0 place-items-center overflow-hidden rounded-lg border border-border bg-card text-muted-foreground sm:size-10">
           {category.image ? (
             <img src={category.image} alt="" className="size-full object-contain p-1" />
           ) : (
@@ -81,14 +77,14 @@ function CategoryRow({
             )}
           </span>
           <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-            <bdi dir="ltr" className="max-w-[140px] truncate">/{category.slug}</bdi>
+            <bdi dir="ltr" className="max-w-[140px] truncate">
+              /{category.slug}
+            </bdi>
             <span aria-hidden="true">·</span>
             <span>
               <span className="tabular-nums">{productCount}</span> {t("products")}
             </span>
-            <span
-              className={"sc-catalog-status " + (category.active ? "is-on" : "is-off")}
-            >
+            <span className={"sc-catalog-status " + (category.active ? "is-on" : "is-off")}>
               {category.active ? t("Active") : t("Hidden")}
             </span>
           </span>

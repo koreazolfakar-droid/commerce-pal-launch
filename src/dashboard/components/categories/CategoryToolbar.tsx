@@ -96,7 +96,11 @@ export default function CategoryToolbar({
           ]}
         />
         {hasFilters && onReset ? (
-          <button type="button" onClick={onReset} className="sc-list-text-button inline-flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={onReset}
+            className="sc-list-text-button inline-flex items-center gap-1.5"
+          >
             <RotateCcw className="size-3.5" aria-hidden="true" />
             {lang === "ar" ? "إعادة الضبط" : "Reset"}
           </button>
