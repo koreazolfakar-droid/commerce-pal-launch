@@ -251,3 +251,41 @@
 .hero-scene[dir="rtl"] .hero-scene-eyebrow {
   letter-spacing: 0;
 }
+
+/* Homepage slideshow. The active banner alone defines the frame; the others
+ * are stacked over it, so rotating never changes the hero's size or spacing. */
+.home-hero-stage {
+  position: relative;
+  overflow: hidden;
+}
+/* While banners slide, the frame keeps the rounded corners, not each banner. */
+.home-hero-stage[data-multiple] {
+  border-radius: 10px;
+}
+.home-hero-stage[data-multiple] .hero-scene-canvas {
+  border-radius: 0;
+}
+.home-hero-layer:is([data-state="leaving"], [data-state="idle"]) {
+  position: absolute;
+  inset: 0;
+  visibility: hidden;
+}
+@keyframes home-hero-enter {
+  from {
+    transform: translateX(var(--hero-shift, 100%));
+  }
+}
+@keyframes home-hero-leave {
+  from {
+    visibility: visible;
+  }
+  to {
+    visibility: visible;
+    transform: translateX(calc(var(--hero-shift, 100%) * -1));
+  }
+}
+@media (min-width: 640px) {
+  .home-hero-stage[data-multiple] {
+    border-radius: 12px;
+  }
+}

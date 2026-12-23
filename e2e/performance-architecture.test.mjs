@@ -117,10 +117,11 @@ test("homepage hero refresh never replays stale local fallback", async () => {
   assert.doesNotMatch(cms, /cache:\s*"(?:default|no-store)"/);
 });
 
-test("storefront disables decorative motion and continuous auto-play", async () => {
-  const [styles, hero, brands, ticker, home] = await Promise.all([
+test("storefront disables decorative motion; only the hero rotates, and visitors can stop it", async () => {
+  const [styles, hero, rotation, brands, ticker, home] = await Promise.all([
     read("src/styles.css"),
     read("src/components/HomeHero.tsx"),
+    read("src/hooks/useHeroRotation.ts"),
     read("src/components/TopBrands.tsx"),
     read("src/home-ticker.css"),
     read("src/routes/index.tsx"),
@@ -128,7 +129,15 @@ test("storefront disables decorative motion and continuous auto-play", async () 
 
   assert.match(styles, /\.store-layout \*[\s\S]*?animation:\s*none !important/);
   assert.match(styles, /transition-duration:\s*0s !important/);
-  assert.doesNotMatch(hero, /HERO_AUTO_ROTATION_ENABLED|setInterval\(/);
+  // The owner asked for rotating banners. Behaviour is covered in a real browser
+  // by hero-rotation-check.mjs; these are the safeguards it must keep.
+  assert.match(hero, /Pause slideshow/);
+  assert.match(rotation, /prefers-reduced-motion: reduce/);
+  assert.match(rotation, /document\.hidden/);
+  assert.match(
+    styles,
+    /@media \(prefers-reduced-motion: no-preference\)[\s\S]*?\.home-hero-layer\[data-state="entering"\]/,
+  );
   assert.match(brands, /AUTO_SCROLL_ENABLED\s*=\s*false/);
   assert.doesNotMatch(ticker, /animation:\s*home-promo-ticker/);
   assert.doesNotMatch(home, /animate-pulse/);
