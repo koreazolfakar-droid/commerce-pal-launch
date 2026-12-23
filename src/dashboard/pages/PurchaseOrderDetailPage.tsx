@@ -7,6 +7,7 @@ import {
   ClipboardList,
   Loader2,
   PackageCheck,
+  ScanLine,
   Printer,
   RefreshCw,
   Truck,
@@ -389,6 +390,17 @@ export default function PurchaseOrderDetailPage({ id }: { id: string }) {
               className="h-10 rounded-xl border border-amber-200 bg-amber-50 px-4 text-[11px] font-bold text-amber-700 disabled:opacity-50"
             >
               {t("Reopen draft")}
+            </button>
+          ) : null}
+
+          {canReceive ? (
+            <button
+              disabled={saving || refreshing}
+              onClick={() => navigate(`/dashboard/receiving-scan/${po.id}`)}
+              className="flex h-10 items-center gap-2 rounded-xl border border-[#5968ea] px-4 text-[11px] font-bold text-[#5968ea]"
+            >
+              <ScanLine className="size-3.5" />
+              {lang === "ar" ? "امسح واستلم" : "Scan & receive"}
             </button>
           ) : null}
 
