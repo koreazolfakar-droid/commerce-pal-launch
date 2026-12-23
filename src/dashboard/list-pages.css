@@ -389,3 +389,99 @@
     content: none;
   }
 }
+
+
+/* Section tabs at the top of a page (Suppliers: list / product mapping). */
+.dashboard-theme-scope .sc-section-tabs {
+  --sc-list-ink: var(--color-foreground);
+  --sc-list-quiet: var(--color-muted-foreground);
+  --sc-list-accent: var(--color-primary);
+  display: flex;
+  gap: 0.25rem;
+  overflow-x: auto;
+  border-block-end: 1px solid var(--color-border);
+  scrollbar-width: none;
+}
+.dashboard-theme-scope .sc-section-tabs > .sc-list-tab > svg {
+  width: 0.9375rem;
+  height: 0.9375rem;
+}
+
+/* A plain panel heading, for panels without tabs. */
+.dashboard-theme-scope .sc-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: 3rem;
+  padding: 0.5rem 1rem;
+  border-block-end: 1px solid var(--color-border);
+}
+.dashboard-theme-scope .sc-panel-title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--color-foreground);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+/* Suppliers: one row per supplier, column headers once at the top. */
+.dashboard-theme-scope .sc-supplier-grid {
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) repeat(3, minmax(0, 0.6fr));
+  align-items: center;
+  gap: 0.75rem 1rem;
+  padding-inline: 1rem;
+}
+.dashboard-theme-scope .sc-supplier-row {
+  display: grid;
+  width: 100%;
+  padding-block: 0.75rem;
+  border-block-start: 1px solid var(--color-border);
+  text-align: start;
+  transition: background-color 120ms ease;
+}
+.dashboard-theme-scope .sc-supplier-row:hover {
+  background: var(--color-muted);
+}
+.dashboard-theme-scope .sc-supplier-row:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
+}
+.dashboard-theme-scope .sc-supplier-label {
+  color: var(--color-muted-foreground);
+  font-size: 0.75rem;
+}
+@media (min-width: 768px) {
+  .dashboard-theme-scope .sc-supplier-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+@media (max-width: 767px) {
+  .dashboard-theme-scope .sc-supplier-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .dashboard-theme-scope .sc-supplier-row > :nth-child(-n + 2) {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Locations: quiet cards in a grid. */
+.dashboard-theme-scope .sc-list-panel .sc-location-card {
+  border: 1px solid var(--color-border);
+  border-radius: 0.625rem;
+  padding: 0.875rem 1rem;
+  text-align: start;
+  transition:
+    border-color 120ms ease,
+    background-color 120ms ease;
+}
+.dashboard-theme-scope .sc-list-panel .sc-location-card:hover {
+  border-color: color-mix(in srgb, var(--color-primary) 40%, var(--color-border));
+  background: var(--color-muted);
+}
