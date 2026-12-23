@@ -973,7 +973,7 @@ export default function PosPage() {
               </dl>
 
               {blocking.length ? (
-                <ul className="sc-pos-issues">
+                <ul className="sc-pos-issues" id="pos-blocking">
                   {blocking.map((issue, index) => (
                     <li key={index}>
                       {issue.kind === "serials"
@@ -1002,6 +1002,7 @@ export default function PosPage() {
                 disabled={!canCharge}
                 onClick={() => setDialog({ kind: "checkout" })}
                 className="dashboard-button dashboard-button-primary sc-pos-charge"
+                aria-describedby={blocking.length ? "pos-blocking" : undefined}
                 data-testid="pos-charge"
               >
                 <Wallet className="size-5" aria-hidden="true" />
@@ -1029,6 +1030,7 @@ export default function PosPage() {
                 disabled={!canCharge}
                 onClick={() => setDialog({ kind: "checkout" })}
                 className="dashboard-button dashboard-button-primary sc-pos-charge"
+                aria-describedby={blocking.length ? "pos-blocking" : undefined}
               >
                 <span>
                   {L("Charge", "قبض")}{" "}

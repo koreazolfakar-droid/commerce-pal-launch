@@ -929,3 +929,17 @@
 [dir="rtl"] .dashboard-theme-scope .sc-pos-line-title {
   text-align: right;
 }
+
+/* Dark mode: the red and amber status text above is tuned for light surfaces
+   (about 3:1 on a dark card). Lift it so it keeps 4.5:1 on dark surfaces too. */
+.dark .dashboard-theme-scope .sc-pos-result-stock[data-out="true"],
+.dark .dashboard-theme-scope .sc-pos-line-issue,
+.dark .dashboard-theme-scope .sc-pos-text-button--danger:hover:not(:disabled),
+.dark .dashboard-theme-scope .sc-pos-icon-button:hover,
+.dark .dashboard-theme-scope .sc-pos-serial-chip button:hover {
+  color: oklch(0.78 0.12 25);
+}
+
+.dark .dashboard-theme-scope .sc-pos-serials-label[data-missing="true"] {
+  color: oklch(0.82 0.12 80);
+}
