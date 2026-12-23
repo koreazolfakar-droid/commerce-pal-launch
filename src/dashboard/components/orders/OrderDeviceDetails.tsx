@@ -122,14 +122,31 @@ function Device({
   };
 
   return (
-    <div className="grid gap-2 rounded-lg border border-border p-2">
-      <div className="flex flex-wrap gap-x-3 gap-y-1 text-muted-foreground">
-        {serial.serialNumber ? <span dir="ltr">S/N {serial.serialNumber}</span> : null}
-        {serial.imei1 ? <span dir="ltr">IMEI 1 {serial.imei1}</span> : null}
-        {serial.imei2 ? <span dir="ltr">IMEI 2 {serial.imei2}</span> : null}
-      </div>
+    <div className="sc-od-device">
+      {serial.serialNumber || serial.imei1 || serial.imei2 ? (
+        <dl className="sc-od-ids">
+          {serial.serialNumber ? (
+            <div>
+              <dt>S/N</dt>
+              <dd dir="ltr">{serial.serialNumber}</dd>
+            </div>
+          ) : null}
+          {serial.imei1 ? (
+            <div>
+              <dt>IMEI 1</dt>
+              <dd dir="ltr">{serial.imei1}</dd>
+            </div>
+          ) : null}
+          {serial.imei2 ? (
+            <div>
+              <dt>IMEI 2</dt>
+              <dd dir="ltr">{serial.imei2}</dd>
+            </div>
+          ) : null}
+        </dl>
+      ) : null}
       {serial.releasedAt ? (
-        <span>
+        <span className="sc-od-tag">
           {serial.releaseReason === "customer_return"
             ? ar
               ? "مرتجع"
@@ -139,17 +156,17 @@ function Device({
               : "Reservation released"}
         </span>
       ) : serial.verifiedAt ? (
-        <span>{ar ? "تم التحقق" : "Verified"}</span>
+        <span className="sc-od-tag is-ok">{ar ? "تم التحقق" : "Verified"}</span>
       ) : null}
       {!serial.releasedAt && serial.cancellationReturnAt ? (
-        <span>
+        <span className="sc-od-tag is-ok">
           {ar ? "تم تأكيد استلام الوحدة لإلغاء الطلب" : "Device received for cancellation"}
         </span>
       ) : null}
       {canVerify || canReturn || canVerifyCancellationReturn ? (
-        <form className="flex flex-wrap gap-2" onSubmit={save}>
+        <form className="sc-od-inline-form" onSubmit={save}>
           <input
-            className="min-w-36 flex-1 rounded-md border border-input bg-background px-2 py-1.5"
+            className="sc-od-input"
             dir="ltr"
             maxLength={160}
             autoComplete="off"
@@ -158,11 +175,7 @@ function Device({
             aria-label={ar ? "امسح IMEI أو الرقم التسلسلي" : "Scan IMEI or serial number"}
             placeholder={ar ? "امسح الرقم هنا" : "Scan identifier"}
           />
-          <button
-            type="submit"
-            disabled={busy || !identifier.trim()}
-            className="rounded-md border border-border px-2 font-semibold disabled:opacity-60"
-          >
+          <button type="submit" disabled={busy || !identifier.trim()} className="sc-od-btn">
             {canVerifyCancellationReturn
               ? ar
                 ? "تأكيد الاستلام قبل الإلغاء"
@@ -202,20 +215,16 @@ export function OrderDeviceDetails({
     (order.status === "delivered" || order.status === "done");
   if (!warranty && !item.serials.length) return null;
   return (
-    <div className="grid gap-2 pb-4 text-xs text-foreground">
+    <div className="sc-od-device-wrap">
       {warranty ? (
-        <p>
-          {ar ? "الكفالة" : "Warranty"} · {warranty}
+        <p className="m-0">
+          <span className="sc-od-muted">{ar ? "الكفالة" : "Warranty"}</span> · {warranty}
         </p>
       ) : null}
-      {item.warranty?.terms ? (
-        <p className="whitespace-pre-wrap break-words text-muted-foreground">
-          {item.warranty.terms}
-        </p>
-      ) : null}
+      {item.warranty?.terms ? <p className="sc-od-terms">{item.warranty.terms}</p> : null}
       {canActivate ? (
         <form
-          className="flex flex-wrap items-end gap-2"
+          className="sc-od-inline-form"
           onSubmit={async (event) => {
             event.preventDefault();
             if (!date || activating) return;
@@ -230,21 +239,17 @@ export function OrderDeviceDetails({
             }
           }}
         >
-          <label className="grid gap-1">
-            {ar ? "تاريخ التفعيل" : "Activation date"}
+          <label className="sc-od-field">
+            <span>{ar ? "تاريخ التفعيل" : "Activation date"}</span>
             <input
               type="date"
               min={item.warrantySaleDate ?? undefined}
               value={date}
               onChange={(event) => setDate(event.target.value)}
-              className="rounded-md border border-input bg-background px-2 py-1.5"
+              className="sc-od-input"
             />
           </label>
-          <button
-            type="submit"
-            disabled={activating || !date}
-            className="rounded-md border border-border px-2 py-1.5 font-semibold disabled:opacity-60"
-          >
+          <button type="submit" disabled={activating || !date} className="sc-od-btn">
             {ar ? "تفعيل الكفالة" : "Activate warranty"}
           </button>
         </form>
