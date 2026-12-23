@@ -98,6 +98,20 @@ function Sparkline({ values }: { id?: string; values: number[] }) {
   );
 }
 
+const ARABIC_ORDER_NOUN: Record<string, string> = {
+  zero: "طلب",
+  one: "طلب",
+  two: "طلبان",
+  few: "طلبات",
+  many: "طلبًا",
+  other: "طلب",
+};
+
+/** Arabic counted noun for "order", following the language's plural categories (1, 2, 3–10, 11–99, 100+). */
+function arabicOrderNoun(count: number) {
+  return ARABIC_ORDER_NOUN[new Intl.PluralRules("ar").select(count)] ?? "طلب";
+}
+
 /** Chart days are UTC calendar dates ("2026-12-15"); format them without shifting the day. */
 function chartDate(
   point: { date: string; label: string },
@@ -162,7 +176,11 @@ function TrendTooltip({
         })}
       </p>
       <p className="sc-ov-tooltip-row">
-        <span aria-hidden="true" className="sc-ov-tooltip-key" />
+        <span
+          aria-hidden="true"
+          className="sc-ov-tooltip-key"
+          data-shape={metric === "orders" ? "bar" : "line"}
+        />
         <span className="sc-ov-tooltip-value">{formatMetric(value)}</span>
         <span className="sc-ov-tooltip-name">
           {metric === "revenue" ? (ar ? "الإيرادات" : "Revenue") : ar ? "الطلبات" : "Orders"}
@@ -178,7 +196,7 @@ function TrendTooltip({
       ) : null}
       <p className="sc-ov-tooltip-meta">
         {metric === "revenue"
-          ? `${formatInteger(point.orders)} ${ar ? (point.orders >= 3 && point.orders <= 10 ? "طلبات" : "طلب") : point.orders === 1 ? "order" : "orders"}`
+          ? `${formatInteger(point.orders)} ${ar ? arabicOrderNoun(point.orders) : point.orders === 1 ? "order" : "orders"}`
           : `${formatMoney(point.revenue)} ${ar ? "مبيعات مكتملة" : "completed sales"}`}
       </p>
     </div>
@@ -454,7 +472,7 @@ export function DashboardReport({ analyticsView = false }: { analyticsView?: boo
     tick: axisTick,
     tickMargin: 10,
     minTickGap: 32,
-    interval: "preserveStartEnd" as const,
+    interval: "equidistantPreserveStart" as const,
     tickFormatter: (value: string) =>
       chartDate({ date: value, label: value }, locale, { month: "short", day: "numeric" }),
   };
@@ -715,7 +733,7 @@ export function DashboardReport({ analyticsView = false }: { analyticsView?: boo
             <div
               className="dashboard-chart sc-ov-chart"
               dir="ltr"
-              role={hasChartData ? "img" : undefined}
+              role={hasChartData ? "figure" : undefined}
               aria-label={chartSummary || undefined}
             >
               {!hasChartData ? (
@@ -729,6 +747,7 @@ export function DashboardReport({ analyticsView = false }: { analyticsView?: boo
               ) : chartMetric === "revenue" ? (
                 <ResponsiveContainer width="100%" height="100%">
                   <AreaChart
+                    accessibilityLayer
                     data={snapshot.trend}
                     margin={{ top: 12, right: 12, left: 0, bottom: 0 }}
                   >
@@ -761,6 +780,7 @@ export function DashboardReport({ analyticsView = false }: { analyticsView?: boo
               ) : (
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart
+                    accessibilityLayer
                     data={snapshot.trend}
                     margin={{ top: 12, right: 12, left: 0, bottom: 0 }}
                     barCategoryGap="18%"
@@ -783,14 +803,6 @@ export function DashboardReport({ analyticsView = false }: { analyticsView?: boo
                 </ResponsiveContainer>
               )}
             </div>
-            {hasChartData ? (
-              <p className="sc-ov-chart-caption">
-                <span aria-hidden="true" className="sc-ov-legend-rule" />
-                {lang === "ar"
-                  ? "الخط المتقطع هو المتوسط اليومي للفترة. مرّر أو انقر على أي يوم لرؤية قيمته."
-                  : "Dashed line: daily average for the period. Hover or tap a day to see its value."}
-              </p>
-            ) : null}
           </Panel>
 
           <Panel
