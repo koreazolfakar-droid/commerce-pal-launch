@@ -239,7 +239,11 @@ export default function InventoryManagerPage() {
       });
   }, [pageVariantKey, movementVersion]);
 
-  const activeFilterCount = Number(Boolean(query.trim())) + Number(category !== "all") + Number(onlyLow) + Number(threshold !== 10);
+  const activeFilterCount =
+    Number(Boolean(query.trim())) +
+    Number(category !== "all") +
+    Number(onlyLow) +
+    Number(threshold !== 10);
   const totalUnits = summary.totalUnits;
   const low = summary.lowCount;
   const out = summary.outCount;
@@ -337,7 +341,14 @@ export default function InventoryManagerPage() {
   const formatCount = (value: number) => value.toLocaleString(numberLocale);
   const stockView: "all" | "low" | "out" = !onlyLow ? "all" : threshold > 0 ? "low" : "out";
   const stockViews = [
-    { value: "all", label: "All stock", count: summary.variantCount, low: false, limit: 10, tone: "" },
+    {
+      value: "all",
+      label: "All stock",
+      count: summary.variantCount,
+      low: false,
+      limit: 10,
+      tone: "",
+    },
     {
       value: "low",
       label: "Low stock",
@@ -366,7 +377,11 @@ export default function InventoryManagerPage() {
           : "Stock for every variant. Each change is recorded as a movement."
       }
     >
-      <button onClick={() => void load(true)} disabled={refreshing || loading} className="dashboard-button">
+      <button
+        onClick={() => void load(true)}
+        disabled={refreshing || loading}
+        className="dashboard-button"
+      >
         <RefreshCw className={`size-3.5 ${refreshing ? "animate-spin" : ""}`} />
         {t("Refresh inventory")}
       </button>

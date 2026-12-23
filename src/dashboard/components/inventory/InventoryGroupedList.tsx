@@ -223,7 +223,8 @@ export default function InventoryGroupedList(props: Props) {
       {groups.map((group) => {
         const isOpen = expanded[group.productId] ?? group.variants.length === 1;
         const sectionId = `inventory-product-${group.productId}`;
-        const meta = [group.brand, group.category].filter(Boolean).join(" · ") || t("Uncategorized");
+        const meta =
+          [group.brand, group.category].filter(Boolean).join(" · ") || t("Uncategorized");
         return (
           <section key={group.productId} className={`sc-inv-group${isOpen ? " is-open" : ""}`}>
             <div className="sc-inv-group-head">
