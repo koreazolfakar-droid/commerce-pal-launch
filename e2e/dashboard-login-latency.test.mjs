@@ -71,7 +71,7 @@ test("MFA checks run concurrently only after a validated session, then enforce a
 });
 
 test("unauthenticated login visits avoid unnecessary MFA network calls", () => {
-  assert.match(login, /void supabase\.auth\.getSession\(\)/);
+  assert.match(login, /void supabase\s*\.auth\s*\.getSession\(\)/);
   assert.match(login, /if \(cancelled \|\| !session\) return null/);
   assert.match(login, /return getDashboardMfaStatus\(\)/);
   assert.match(login, /const mfaStatus = await signInDashboard\(/);
