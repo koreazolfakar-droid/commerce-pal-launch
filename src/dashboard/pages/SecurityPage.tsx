@@ -1,19 +1,8 @@
 import { PageHeader } from "@/dashboard/components/layout/PageTitle";
 import { useLanguage } from "@/dashboard/i18n";
-import {
-  AlertTriangle,
-  CheckCircle2,
-  Fingerprint,
-  KeyRound,
-  Laptop,
-  Loader2,
-  LogOut,
-  Pencil,
-  RefreshCw,
-  ShieldCheck,
-  Smartphone,
-  Trash2,
-} from "lucide-react";
+import { AlertCircle, Fingerprint, KeyRound, Loader2, LogOut, Pencil, RefreshCw, Trash2 } from "lucide-react";
+import "@/dashboard/styles/settings.css";
+import { dashboardLocale, formatDateTime } from "@/dashboard/lib/format";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useDashboardDialogFocus } from "@/dashboard/hooks/useDashboardDialogFocus";
 import { toast } from "sonner";
@@ -79,23 +68,30 @@ function deviceLabel(userAgent: string) {
 }
 
 function SecurityEventRow({ event }: { event: DashboardSecurityEvent }) {
+  const { t, lang } = useLanguage();
   return (
-    <div className="flex items-start gap-3 border-b border-slate-100 px-5 py-4 last:border-b-0">
-      <div className="mt-0.5 grid size-9 shrink-0 place-items-center rounded-xl bg-indigo-50 text-indigo-600">
-        <ShieldCheck className="size-4" />
-      </div>
-      <div className="min-w-0 flex-1">
-        <div className="text-[12px] font-bold text-slate-700">{eventLabel(event.eventType)}</div>
-        <div className="mt-1 text-[10px] text-slate-400">
-          {new Date(event.createdAt).toLocaleString()} · {deviceLabel(event.userAgent)}
+    <li className="sc-set-row">
+      <div className="sc-set-row-main">
+        <div className="sc-set-row-title">{t(eventLabel(event.eventType))}</div>
+        <div className="sc-set-row-meta">
+          {lang === "ar"
+            ? deviceLabel(event.userAgent)
+                .replace("Unknown device", "جهاز غير معروف")
+                .replace(/Browser$/, "متصفح")
+            : deviceLabel(event.userAgent)}
         </div>
       </div>
-    </div>
+      <time className="sc-set-row-time" dateTime={event.createdAt}>
+        {formatDateTime(event.createdAt, lang)}
+      </time>
+    </li>
   );
 }
 
 export default function SecurityPage() {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
+  const ar = lang === "ar";
+  const L = (en: string, arabic: string) => (ar ? arabic : en);
   const [, navigate] = useLocation();
   const [snapshot, setSnapshot] = useState<DashboardSecuritySnapshot | null>(null);
   const [loading, setLoading] = useState(true);
@@ -149,8 +145,8 @@ export default function SecurityPage() {
   const sessionExpiry = useMemo(() => {
     if (!snapshot?.expiresAt) return "Unavailable";
     const expires = new Date(snapshot.expiresAt);
-    return Number.isNaN(expires.getTime()) ? "Unavailable" : expires.toLocaleString();
-  }, [snapshot?.expiresAt]);
+    return Number.isNaN(expires.getTime()) ? "Unavailable" : formatDateTime(expires, lang);
+  }, [snapshot?.expiresAt, lang]);
 
   const signOutCurrent = async () => {
     setAction("local");
@@ -299,156 +295,208 @@ export default function SecurityPage() {
 
   if (loading && !snapshot) {
     return (
-      <div className="grid min-h-[460px] place-items-center">
-        <Loader2 className="size-6 animate-spin text-[#5968ea]" />
+      <div className="sc-set" role="status" aria-label={L("Loading security", "جارٍ تحميل الأمان")}>
+        <div className="sc-set-panel">
+          <div className="sc-set-status">
+            {[0, 1, 2, 3].map((item) => (
+              <div key={item} className="sc-set-status-item">
+                <div className="sc-set-skeleton" style={{ width: "35%" }} />
+                <div className="sc-set-skeleton is-short" style={{ width: "60%" }} />
+              </div>
+            ))}
+          </div>
+        </div>
+        <div className="sc-set-panel grid min-h-[260px] place-items-center">
+          <Loader2 className="size-5 animate-spin text-muted-foreground" aria-hidden="true" />
+        </div>
       </div>
     );
   }
 
   if (!snapshot) {
     return (
-      <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
-        {t("Security information is unavailable for this session.")}
+      <div className="sc-set">
+        <div className="sc-set-panel sc-set-empty is-error" role="alert">
+          <AlertCircle className="sc-set-error-icon" aria-hidden="true" />
+          <strong>{t("Security information is unavailable for this session.")}</strong>
+          <p>
+            {L(
+              "Check your connection, then try again. If it keeps failing, sign in again.",
+              "تحقق من الاتصال ثم أعد المحاولة. إذا استمر الخطأ، سجّل الدخول من جديد.",
+            )}
+          </p>
+          <button type="button" onClick={() => void load()} className="sc-set-btn">
+            <RefreshCw /> {t("Retry")}
+          </button>
+        </div>
       </div>
     );
   }
 
+  const mfaOk = snapshot.passkeyStepUpReady || (snapshot.mfaRequired && snapshot.currentLevel === "aal2");
+  const shortDate = (value: string) =>
+    new Date(value).toLocaleDateString(dashboardLocale(lang), {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+    });
+
   return (
-    <div>
+    <div className="sc-set">
       <PageHeader
         eyebrow="System / Security"
         title="Security Center"
-        description="MFA, passkeys, bot protection, session controls and security activity in one place."
+        description={L(
+          "Two-step verification, passkeys, bot protection, sessions and security activity.",
+          "التحقق بخطوتين ومفاتيح المرور والحماية من الروبوتات والجلسات والنشاط الأمني.",
+        )}
       >
         <button
+          type="button"
           onClick={() => void load()}
+          disabled={loading}
           className="dashboard-button"
         >
-          <RefreshCw className="size-3.5" /> {t("Refresh")}
+          <RefreshCw className={`size-3.5${loading ? " animate-spin" : ""}`} /> {t("Refresh")}
         </button>
       </PageHeader>
 
-      <div className="mb-4 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-        <div className="rounded-2xl border border-emerald-100 bg-white p-5">
-          <div className="flex items-center justify-between">
-            <div className="text-[11px] font-bold text-slate-500">{t("MFA protection")}</div>
-            <CheckCircle2 className="size-5 text-emerald-500" />
-          </div>
-          <div className="mt-3 text-xl font-bold text-[#14203a]">
-            {snapshot.passkeyStepUpReady
-              ? t("Passkey verified")
-              : snapshot.mfaRequired && snapshot.currentLevel === "aal2"
-                ? t("AAL2 active")
-                : t("Attention required")}
-          </div>
-          <div className="mt-1 text-[10px] text-slate-400">
-            {snapshot.passkeyStepUpReady
-              ? t("This password session completed a server-verified WebAuthn second step.")
-              : snapshot.mfaEnrolledAt
-                ? `Enrolled ${new Date(snapshot.mfaEnrolledAt).toLocaleDateString()}`
-                : t("Authenticator enrollment incomplete")}
-          </div>
-        </div>
-
-        <div className="rounded-2xl border border-slate-200 bg-white p-5">
-          <div className="flex items-center justify-between">
-            <div className="text-[11px] font-bold text-slate-500">{t("Bot protection")}</div>
-            {snapshot.turnstileConfigured ? (
-              <CheckCircle2 className="size-5 text-emerald-500" />
-            ) : (
-              <AlertTriangle className="size-5 text-amber-500" />
-            )}
-          </div>
-          <div className="mt-3 text-xl font-bold text-[#14203a]">
-            {snapshot.turnstileConfigured ? t("Client configured") : t("Site key missing")}
-          </div>
-          <div className="mt-1 text-[10px] text-slate-400">
-            {t(
-              "Site key status only. Supabase Auth must also have Cloudflare Turnstile enabled with the matching Secret Key.",
-            )}
-          </div>
-        </div>
-
-        <div className="rounded-2xl border border-slate-200 bg-white p-5">
-          <div className="flex items-center justify-between">
-            <div className="text-[11px] font-bold text-slate-500">{t("Current session")}</div>
-            <Laptop className="size-5 text-indigo-500" />
-          </div>
-          <div className="mt-3 truncate text-[13px] font-bold text-[#14203a]">{snapshot.email}</div>
-          <div className="mt-1 text-[10px] text-slate-400">
-            {t("Access token expiry:")} {sessionExpiry}
-          </div>
-        </div>
-
-        <div className="rounded-2xl border border-indigo-100 bg-white p-5">
-          <div className="flex items-center justify-between">
-            <div className="text-[11px] font-bold text-slate-500">{t("Passkeys")}</div>
-            <Fingerprint className="size-5 text-indigo-500" />
-          </div>
-          <div className="mt-3 text-xl font-bold text-[#14203a]">
-            {passkeyError ? t("Needs attention") : `${passkeys.length} registered`}
-          </div>
-          <div className="mt-1 text-[10px] text-slate-400">
-            {passkeyError
-              ? t("Passkey service is not ready on this device or project.")
-              : t("Phishing-resistant sign-in credentials.")}
-          </div>
-        </div>
-      </div>
-
-      <section className="mb-4 overflow-hidden rounded-2xl border border-slate-200 bg-white">
-        <div className="flex flex-col gap-3 border-b border-slate-100 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+      <section className="sc-set-panel" aria-labelledby="security-status-title">
+        <div className="sc-set-panel-head">
           <div>
-            <div className="flex items-center gap-2 text-[13px] font-bold text-[#14203a]">
-              <Fingerprint className="size-4 text-indigo-500" /> {t("Passkeys & biometrics")}
-            </div>
-            <div className="mt-1 text-[10px] text-slate-400">
-              {t(
+            <h2 id="security-status-title" className="sc-set-panel-title">
+              {L("Protection status", "حالة الحماية")}
+            </h2>
+            <p className="sc-set-panel-desc">
+              {L("What protects this account right now.", "ما يحمي هذا الحساب الآن.")}
+            </p>
+          </div>
+        </div>
+        <dl className="sc-set-status">
+          <div className="sc-set-status-item">
+            <dt>{t("MFA protection")}</dt>
+            <dd>
+              <div className="sc-set-status-value">
+                <span className={`sc-set-dot ${mfaOk ? "is-ok" : "is-warn"}`} aria-hidden="true" />
+                {snapshot.passkeyStepUpReady
+                  ? t("Passkey verified")
+                  : snapshot.mfaRequired && snapshot.currentLevel === "aal2"
+                    ? t("AAL2 active")
+                    : t("Attention required")}
+              </div>
+              <div className="sc-set-status-detail">
+                {snapshot.passkeyStepUpReady
+                  ? t("This password session completed a server-verified WebAuthn second step.")
+                  : snapshot.mfaEnrolledAt
+                    ? `${L("Enrolled", "مفعّل منذ")} ${shortDate(snapshot.mfaEnrolledAt)}`
+                    : t("Authenticator enrollment incomplete")}
+              </div>
+            </dd>
+          </div>
+
+          <div className="sc-set-status-item">
+            <dt>{t("Bot protection")}</dt>
+            <dd>
+              <div className="sc-set-status-value">
+                <span
+                  className={`sc-set-dot ${snapshot.turnstileConfigured ? "is-ok" : "is-warn"}`}
+                  aria-hidden="true"
+                />
+                {snapshot.turnstileConfigured ? t("Client configured") : t("Site key missing")}
+              </div>
+              <div className="sc-set-status-detail">
+                {L(
+                  "Site key status only. Supabase Auth must also have Cloudflare Turnstile enabled with the matching Secret Key.",
+                  "حالة مفتاح الموقع فقط. يجب أيضًا تفعيل Cloudflare Turnstile في Supabase Auth بالمفتاح السري المطابق.",
+                )}
+              </div>
+            </dd>
+          </div>
+
+          <div className="sc-set-status-item">
+            <dt>{t("Current session")}</dt>
+            <dd>
+              <div className="sc-set-status-value">
+                <bdi dir="ltr" className="min-w-0 truncate">{snapshot.email}</bdi>
+              </div>
+              <div className="sc-set-status-detail">
+                {t("Access token expiry:")} <bdi>{ar && sessionExpiry === "Unavailable" ? "غير متاح" : sessionExpiry}</bdi>
+              </div>
+            </dd>
+          </div>
+
+          <div className="sc-set-status-item">
+            <dt>{L("Passkeys", "مفاتيح المرور")}</dt>
+            <dd>
+              <div className="sc-set-status-value">
+                <span className={`sc-set-dot ${passkeyError ? "is-warn" : passkeys.length ? "is-ok" : ""}`} aria-hidden="true" />
+                {passkeyError
+                  ? t("Needs attention")
+                  : ar
+                    ? `${passkeys.length} مسجّل`
+                    : `${passkeys.length} registered`}
+              </div>
+              <div className="sc-set-status-detail">
+                {passkeyError
+                  ? t("Passkey service is not ready on this device or project.")
+                  : t("Phishing-resistant sign-in credentials.")}
+              </div>
+            </dd>
+          </div>
+        </dl>
+      </section>
+
+      <section className="sc-set-panel" aria-labelledby="security-passkeys-title">
+        <div className="sc-set-panel-head">
+          <div>
+            <h2 id="security-passkeys-title" className="sc-set-panel-title">
+              {t("Passkeys & biometrics")}
+            </h2>
+            <p className="sc-set-panel-desc">
+              {L(
                 "Use fingerprint, face unlock, device PIN or a hardware security key. Your biometric data never leaves your device.",
+                "استخدم البصمة أو التعرّف على الوجه أو رمز الجهاز أو مفتاح أمان. بياناتك الحيوية لا تغادر جهازك أبدًا.",
               )}
-            </div>
+            </p>
           </div>
           <button
             type="button"
             onClick={() => void addPasskey()}
             disabled={passkeyAction !== null || Boolean(passkeyError) || !passkeySupported}
-            className="flex h-10 items-center justify-center gap-2 rounded-xl bg-[#5968ea] px-4 text-[11px] font-bold text-white shadow-sm transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-50"
+            className="sc-set-btn is-primary"
           >
             {passkeyAction === "register" ? (
-              <Loader2 className="size-3.5 animate-spin" />
+              <Loader2 className="animate-spin" />
             ) : (
-              <Fingerprint className="size-3.5" />
-            )}{" "}
+              <Fingerprint />
+            )}
             {t("Add passkey")}
           </button>
         </div>
 
         {passkeyError ? (
-          <div className="m-5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[11px] leading-5 text-amber-800">
-            {passkeyError}
+          <div className="p-4">
+            <div className="sc-set-notice is-warn !mb-0" role="status">
+              <p>{passkeyError}</p>
+            </div>
           </div>
         ) : passkeys.length ? (
-          <div className="divide-y divide-slate-100">
+          <ul className="sc-set-rows">
             {passkeys.map((passkey) => {
               const renaming = editingPasskeyId === passkey.id;
               const busy = passkeyAction?.endsWith(passkey.id) ?? false;
               return (
-                <div
-                  key={passkey.id}
-                  className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center"
-                >
-                  <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-indigo-50 text-indigo-600">
-                    <Fingerprint className="size-4" />
-                  </div>
-                  <div className="min-w-0 flex-1">
+                <li key={passkey.id} className="sc-set-row">
+                  <div className="sc-set-row-main">
                     {renaming ? (
-                      <div className="flex flex-col gap-2 sm:flex-row">
+                      <div className="sc-set-rename">
                         <input
                           value={passkeyName}
                           onChange={(event) => setPasskeyName(event.target.value)}
                           maxLength={120}
                           autoFocus
-                          className="h-9 min-w-0 flex-1 rounded-lg border border-slate-200 px-3 text-[12px] outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100"
+                          aria-label={t("Rename passkey")}
+                          className="sc-set-input"
                           onKeyDown={(event) => {
                             if (event.key === "Enter") void savePasskeyName(passkey.id);
                             if (event.key === "Escape") {
@@ -457,187 +505,178 @@ export default function SecurityPage() {
                             }
                           }}
                         />
-                        <div className="flex gap-2">
-                          <button
-                            type="button"
-                            disabled={busy || !passkeyName.trim()}
-                            onClick={() => void savePasskeyName(passkey.id)}
-                            className="h-9 rounded-lg bg-slate-900 px-3 text-[10px] font-bold text-white disabled:opacity-50"
-                          >
-                            {t("Save")}
-                          </button>
-                          <button
-                            type="button"
-                            disabled={busy}
-                            onClick={() => {
-                              setEditingPasskeyId(null);
-                              setPasskeyName("");
-                            }}
-                            className="h-9 rounded-lg border border-slate-200 px-3 text-[10px] font-bold text-slate-600"
-                          >
-                            {t("Cancel")}
-                          </button>
-                        </div>
+                        <button
+                          type="button"
+                          disabled={busy || !passkeyName.trim()}
+                          onClick={() => void savePasskeyName(passkey.id)}
+                          className="sc-set-btn is-primary"
+                        >
+                          {t("Save")}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => {
+                            setEditingPasskeyId(null);
+                            setPasskeyName("");
+                          }}
+                          className="sc-set-btn"
+                        >
+                          {L("Cancel", "إلغاء")}
+                        </button>
                       </div>
                     ) : (
                       <>
-                        <div className="truncate text-[12px] font-bold text-slate-700">
-                          {passkey.friendlyName || t("Passkey")}
+                        <div className="sc-set-row-title">
+                          {passkey.friendlyName || L("Passkey", "مفتاح مرور")}
                         </div>
-                        <div className="mt-1 text-[10px] text-slate-400">
-                          {t("Added")} {new Date(passkey.createdAt).toLocaleString()}
+                        <div className="sc-set-row-meta">
+                          {L("Added", "أُضيف")} {formatDateTime(passkey.createdAt, lang)}
                           {passkey.lastUsedAt
-                            ? ` · Last used ${new Date(passkey.lastUsedAt).toLocaleString()}`
+                            ? ` · ${L("Last used", "آخر استخدام")} ${formatDateTime(passkey.lastUsedAt, lang)}`
                             : ""}
                         </div>
                       </>
                     )}
                   </div>
                   {!renaming ? (
-                    <div className="flex gap-2">
+                    <div className="sc-set-row-actions">
                       <button
                         type="button"
                         disabled={busy || passkeyAction === "register"}
                         onClick={() => beginRenamePasskey(passkey)}
-                        className="grid size-9 place-items-center rounded-lg border border-slate-200 text-slate-500 transition hover:bg-slate-50 disabled:opacity-50"
+                        className="sc-set-btn sc-set-icon-btn"
                         aria-label={t("Rename passkey")}
                         title={t("Rename passkey")}
                       >
-                        <Pencil className="size-3.5" />
+                        <Pencil />
                       </button>
                       <button
                         type="button"
                         disabled={busy || passkeyAction === "register"}
                         onClick={() => void removePasskey(passkey)}
-                        className="grid size-9 place-items-center rounded-lg border border-rose-200 text-rose-500 transition hover:bg-rose-50 disabled:opacity-50"
+                        className="sc-set-btn sc-set-icon-btn is-danger"
                         aria-label={t("Remove passkey")}
                         title={t("Remove passkey")}
                       >
                         {passkeyAction === `delete:${passkey.id}` ? (
-                          <Loader2 className="size-3.5 animate-spin" />
+                          <Loader2 className="animate-spin" />
                         ) : (
-                          <Trash2 className="size-3.5" />
+                          <Trash2 />
                         )}
                       </button>
                     </div>
                   ) : null}
-                </div>
+                </li>
               );
             })}
-          </div>
+          </ul>
         ) : (
-          <div className="px-5 py-10 text-center">
-            <Fingerprint className="mx-auto size-7 text-slate-300" />
-            <div className="mt-3 text-[12px] font-bold text-slate-600">
-              {t("No passkeys registered")}
-            </div>
-            <div className="mt-1 text-[10px] text-slate-400">
-              {t("Add one after MFA verification to enable passwordless sign-in.")}
-            </div>
+          <div className="sc-set-empty">
+            <strong>{t("No passkeys registered")}</strong>
+            <p>{t("Add one after MFA verification to enable passwordless sign-in.")}</p>
           </div>
         )}
       </section>
 
-      <div className="grid gap-4 xl:grid-cols-[.9fr_1.1fr]">
-        <section className="rounded-2xl border border-slate-200 bg-white">
-          <div className="border-b border-slate-100 px-5 py-4">
-            <div className="text-[13px] font-bold text-[#14203a]">{t("Session controls")}</div>
-            <div className="mt-1 text-[10px] text-slate-400">
-              {t("Revoke refresh sessions without exposing session tokens to the UI.")}
+      <div className="sc-set-split">
+        <section className="sc-set-panel" aria-labelledby="security-sessions-title">
+          <div className="sc-set-panel-head">
+            <div>
+              <h2 id="security-sessions-title" className="sc-set-panel-title">
+                {t("Session controls")}
+              </h2>
+              <p className="sc-set-panel-desc">
+                {t("Revoke refresh sessions without exposing session tokens to the UI.")}
+              </p>
             </div>
           </div>
-          <div className="space-y-3 p-5">
-            <button
-              onClick={() => void signOutCurrent()}
-              disabled={action !== null}
-              className="flex w-full items-center gap-3 rounded-xl border border-slate-200 p-4 text-start transition hover:border-indigo-200 hover:bg-indigo-50/30 disabled:opacity-50"
-            >
-              <div className="grid size-10 place-items-center rounded-xl bg-slate-100 text-slate-600">
-                <Smartphone className="size-4" />
+          <ul className="sc-set-rows">
+            <li className="sc-set-row">
+              <div className="sc-set-row-main">
+                <div className="sc-set-row-title">{L("This device", "هذا الجهاز")}</div>
+                <div className="sc-set-row-meta">{t("Only end the current browser session.")}</div>
               </div>
-              <div className="flex-1">
-                <div className="text-[12px] font-bold text-slate-700">
-                  {t("Sign out this device")}
-                </div>
-                <div className="mt-1 text-[10px] text-slate-400">
-                  {t("Only end the current browser session.")}
-                </div>
-              </div>
-              {action === "local" ? (
-                <Loader2 className="size-4 animate-spin" />
-              ) : (
-                <LogOut className="size-4 text-slate-400" />
-              )}
-            </button>
-
-            <button
-              onClick={() => void signOutOthers()}
-              disabled={action !== null}
-              className="flex w-full items-center gap-3 rounded-xl border border-slate-200 p-4 text-start transition hover:border-amber-200 hover:bg-amber-50/30 disabled:opacity-50"
-            >
-              <div className="grid size-10 place-items-center rounded-xl bg-amber-50 text-amber-600">
-                <KeyRound className="size-4" />
-              </div>
-              <div className="flex-1">
-                <div className="text-[12px] font-bold text-slate-700">
-                  {t("Sign out all other sessions")}
-                </div>
-                <div className="mt-1 text-[10px] text-slate-400">
+              <button
+                type="button"
+                onClick={() => void signOutCurrent()}
+                disabled={action !== null}
+                className="sc-set-btn"
+              >
+                {action === "local" ? <Loader2 className="animate-spin" /> : <LogOut />}
+                {t("Sign out this device")}
+              </button>
+            </li>
+            <li className="sc-set-row">
+              <div className="sc-set-row-main">
+                <div className="sc-set-row-title">{L("Other devices", "الأجهزة الأخرى")}</div>
+                <div className="sc-set-row-meta">
                   {t("Keep this device, revoke refresh tokens elsewhere.")}
                 </div>
               </div>
-              {action === "others" ? <Loader2 className="size-4 animate-spin" /> : null}
-            </button>
-
-            <button
-              onClick={() => void signOutAll()}
-              disabled={action !== null}
-              className="flex w-full items-center gap-3 rounded-xl border border-rose-200 p-4 text-start transition hover:bg-rose-50/40 disabled:opacity-50"
-            >
-              <div className="grid size-10 place-items-center rounded-xl bg-rose-50 text-rose-600">
-                <ShieldCheck className="size-4" />
-              </div>
-              <div className="flex-1">
-                <div className="text-[12px] font-bold text-rose-700">
-                  {t("Sign out all sessions")}
-                </div>
-                <div className="mt-1 text-[10px] text-rose-400">
-                  {t("Revoke refresh sessions on every device, including this one.")}
-                </div>
-              </div>
-              {action === "global" ? (
-                <Loader2 className="size-4 animate-spin text-rose-500" />
-              ) : null}
-            </button>
-          </div>
+              <button
+                type="button"
+                onClick={() => void signOutOthers()}
+                disabled={action !== null}
+                className="sc-set-btn"
+              >
+                {action === "others" ? <Loader2 className="animate-spin" /> : <KeyRound />}
+                {t("Sign out all other sessions")}
+              </button>
+            </li>
+          </ul>
         </section>
 
-        <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
-          <div className="border-b border-slate-100 px-5 py-4">
-            <div className="text-[13px] font-bold text-[#14203a]">
-              {t("Recent security activity")}
-            </div>
-            <div className="mt-1 text-[10px] text-slate-400">
-              {t("Only authenticated Space Call dashboard security events are shown.")}
+        <section className="sc-set-panel" aria-labelledby="security-activity-title">
+          <div className="sc-set-panel-head">
+            <div>
+              <h2 id="security-activity-title" className="sc-set-panel-title">
+                {t("Recent security activity")}
+              </h2>
+              <p className="sc-set-panel-desc">
+                {t("Only authenticated Space Call dashboard security events are shown.")}
+              </p>
             </div>
           </div>
           {snapshot.events.length ? (
-            <div>
+            <ul className="sc-set-rows">
               {snapshot.events.map((event) => (
                 <SecurityEventRow key={event.id} event={event} />
               ))}
-            </div>
+            </ul>
           ) : (
-            <div className="px-5 py-12 text-center text-[11px] text-slate-400">
-              {t("No security events recorded yet.")}
+            <div className="sc-set-empty">
+              <p>{t("No security events recorded yet.")}</p>
             </div>
           )}
         </section>
       </div>
 
+      <section className="sc-set-panel is-danger mt-4" aria-labelledby="security-danger-title">
+        <div className="sc-set-panel-head">
+          <div>
+            <h2 id="security-danger-title" className="sc-set-panel-title">
+              {L("Danger zone", "منطقة الخطر")}
+            </h2>
+            <p className="sc-set-panel-desc">
+              {t("Revoke refresh sessions on every device, including this one.")}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => void signOutAll()}
+            disabled={action !== null}
+            className="sc-set-btn is-danger"
+          >
+            {action === "global" ? <Loader2 className="animate-spin" /> : <LogOut />}
+            {t("Sign out all sessions")}
+          </button>
+        </div>
+      </section>
+
       {passkeyStepUp ? (
         <div
-          className="fixed inset-0 z-[100] grid place-items-center bg-slate-950/55 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-[100] grid place-items-center bg-slate-950/50 p-4"
           role="dialog"
           aria-modal="true"
           aria-labelledby="passkey-step-up-title"
@@ -648,28 +687,22 @@ export default function SecurityPage() {
           <div
             ref={passkeyDialogRef}
             tabIndex={-1}
-            className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl"
+            className="sc-set sc-set-panel w-full max-w-md p-5 shadow-xl"
           >
-            <div className="flex items-start gap-3">
-              <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-indigo-50 text-indigo-600">
-                <ShieldCheck className="size-4" />
-              </div>
-              <div className="min-w-0">
-                <h2 id="passkey-step-up-title" className="text-[15px] font-bold text-slate-800">
-                  {passkeyStepUp.type === "register"
-                    ? t("Verify before adding a passkey")
-                    : t("Verify before removing this passkey")}
-                </h2>
-                <p className="mt-1 text-[11px] leading-5 text-slate-500">
-                  {t(
-                    "Enter a fresh code from your authenticator app. This verification is required for this operation only and is not reused.",
-                  )}
-                </p>
-              </div>
-            </div>
+            <h2 id="passkey-step-up-title" className="sc-set-panel-title">
+              {passkeyStepUp.type === "register"
+                ? t("Verify before adding a passkey")
+                : t("Verify before removing this passkey")}
+            </h2>
+            <p className="sc-set-panel-desc">
+              {L(
+                "Enter a fresh code from your authenticator app. This verification is required for this operation only and is not reused.",
+                "أدخل رمزًا جديدًا من تطبيق المصادقة. هذا التحقق مطلوب لهذه العملية فقط ولا يُعاد استخدامه.",
+              )}
+            </p>
 
             <label
-              className="mt-5 block text-[11px] font-bold text-slate-600"
+              className="sc-set-label mt-5"
               htmlFor="passkey-totp-code"
             >
               {t("Authenticator code")}
@@ -684,43 +717,45 @@ export default function SecurityPage() {
               autoComplete="one-time-code"
               autoFocus
               disabled={passkeyStepUpBusy}
+              dir="ltr"
               onKeyDown={(event) => {
                 if (event.key === "Enter") void confirmPasskeyStepUp();
                 if (event.key === "Escape") closePasskeyStepUp();
               }}
-              className="mt-2 h-11 w-full rounded-xl border border-slate-200 px-3 text-center text-lg font-bold tracking-[.28em] text-slate-800 outline-none transition focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100 disabled:bg-slate-50"
+              className="sc-set-input !h-11 text-center !text-lg font-semibold tabular-nums tracking-[.28em]"
               aria-describedby={passkeyStepUpError ? "passkey-step-up-error" : undefined}
             />
 
             {passkeyStepUpError ? (
               <div
                 id="passkey-step-up-error"
-                className="mt-3 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-[11px] leading-5 text-rose-700"
+                role="alert"
+                className="sc-set-notice is-danger mt-3 !mb-0"
               >
-                {passkeyStepUpError}
+                <p>{passkeyStepUpError}</p>
               </div>
             ) : null}
 
-            <div className="mt-5 flex justify-end gap-2">
+            <div className="mt-5 flex flex-wrap justify-end gap-2">
               <button
                 type="button"
                 onClick={closePasskeyStepUp}
                 disabled={passkeyStepUpBusy}
-                className="h-10 rounded-xl border border-slate-200 px-4 text-[11px] font-bold text-slate-600 transition hover:bg-slate-50 disabled:opacity-50"
+                className="sc-set-btn"
               >
-                {t("Cancel")}
+                {L("Cancel", "إلغاء")}
               </button>
               <button
                 type="button"
                 onClick={() => void confirmPasskeyStepUp()}
                 disabled={passkeyStepUpBusy || !/^\d{6,10}$/.test(passkeyTotpCode)}
-                className="flex h-10 items-center gap-2 rounded-xl bg-[#5968ea] px-4 text-[11px] font-bold text-white shadow-sm transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-50"
+                className="sc-set-btn is-primary"
               >
                 {passkeyStepUpBusy ? (
-                  <Loader2 className="size-3.5 animate-spin" />
+                  <Loader2 className="animate-spin" />
                 ) : (
-                  <KeyRound className="size-3.5" />
-                )}{" "}
+                  <KeyRound />
+                )}
                 {t("Verify & continue")}
               </button>
             </div>
