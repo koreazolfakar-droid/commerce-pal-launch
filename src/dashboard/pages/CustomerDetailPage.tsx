@@ -10,7 +10,7 @@ import {
   updateDashboardCustomer,
   type DashboardCustomerDetail,
 } from "@/dashboard/data/customers";
-import { dashboardLocale, formatMoney } from "@/dashboard/lib/format";
+import { dashboardLocale, formatDateTime, formatMoney } from "@/dashboard/lib/format";
 import "@/dashboard/styles/messages-customer.css";
 
 function Panel({
@@ -335,7 +335,7 @@ export default function CustomerDetailPage({ id }: { id: string }) {
                           {t("Order #")} <bdi dir="ltr">{order.publicOrderNumber}</bdi>
                         </span>
                         <span className="scc-order-date">
-                          {new Date(order.createdAt).toLocaleString(locale, { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}
+                          {formatDateTime(order.createdAt, lang)}
                         </span>
                       </span>
                       <span className="scc-order-badges">

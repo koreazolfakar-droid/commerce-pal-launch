@@ -599,6 +599,12 @@
 .dashboard-theme-scope .scm-summary-label::after {
   content: ":";
 }
+/* On desktop the list header already shows the conversation count; show it once. */
+@media (min-width: 1024px) {
+  .dashboard-theme-scope .scm-summary-item.is-total {
+    display: none;
+  }
+}
 
 .dashboard-theme-scope .scm-filters {
   display: flex;
