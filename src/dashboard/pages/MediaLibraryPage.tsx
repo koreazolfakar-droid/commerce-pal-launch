@@ -1,3 +1,4 @@
+import "@/dashboard/styles/storefront.css";
 import { PageHeader } from "@/dashboard/components/layout/PageTitle";
 import DashboardLoadError from "@/dashboard/components/DashboardLoadError";
 import { useDashboardFormGuard } from "@/dashboard/hooks/useDashboardFormGuard";
@@ -31,6 +32,10 @@ import {
   replaceDashboardMediaAssetWithWebp,
   type DashboardMediaAsset,
 } from "@/dashboard/data/media";
+
+function formatLabel(mimeType: string) {
+  return mimeType.replace("image/", "").replace("svg+xml", "svg").toUpperCase();
+}
 
 function bytes(value: number | null) {
   if (!value) return "—";
@@ -258,8 +263,11 @@ export default function MediaLibraryPage() {
     }
   };
 
+  const ar = lang === "ar";
+  const missingAlt = assets.filter((asset) => !asset.altText.trim()).length;
+
   return (
-    <div aria-busy={loading || busy}>
+    <div className="sc-sf" aria-busy={loading || busy}>
       {loadError && (
         <DashboardLoadError message={loadError} busy={loading} onRetry={() => void load()} />
       )}
@@ -326,7 +334,7 @@ export default function MediaLibraryPage() {
               type="button"
               onClick={() => setPendingFile(null)}
               disabled={busy}
-              className="h-9 rounded-xl border border-border bg-card px-3 text-[10px] font-bold text-foreground"
+              className="dashboard-button"
             >
               {t("Cancel")}
             </button>
@@ -334,7 +342,7 @@ export default function MediaLibraryPage() {
               type="button"
               onClick={() => void upload(pendingFile)}
               disabled={interactionsDisabled}
-              className="h-9 rounded-xl bg-[#5968ea] px-3 text-[10px] font-bold text-white disabled:opacity-50"
+              className="dashboard-button dashboard-button-primary"
             >
               {t("Confirm & upload")}
             </button>
@@ -342,71 +350,78 @@ export default function MediaLibraryPage() {
         </div>
       ) : null}
 
-      <div className="mb-4 flex flex-wrap items-center gap-3 rounded-2xl border border-border bg-card p-4">
-        <div className="relative min-w-[160px] flex-1">
-          <Search className="absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-          <input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder={t("Search filename, alt text or path...")}
-            aria-label={t("Search filename, alt text or path...")}
-            className="h-10 w-full rounded-xl border border-border bg-background ps-9 pe-3 text-[12px] outline-none focus:border-indigo-400"
-          />
+      <div className="sc-list-panel">
+        <div className="sc-list-toolbar">
+          <label className="sc-list-search">
+            <span className="sr-only">{t("Search filename, alt text or path...")}</span>
+            <Search aria-hidden="true" />
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder={t("Search filename, alt text or path...")}
+              aria-label={t("Search filename, alt text or path...")}
+              className="sc-list-control"
+            />
+          </label>
         </div>
-        <div className="shrink-0 text-xs font-semibold text-muted-foreground" role="status">
-          {filtered.length} / {assets.length} {t("assets")}
+        <div className="sc-list-statusbar">
+          <span role="status" className="tabular-nums">
+            {loading
+              ? t("Loading media...")
+              : query.trim()
+                ? `${filtered.length} / ${assets.length} ${t("assets")}`
+                : ar
+                  ? `${assets.length} صورة${missingAlt ? `، ${missingAlt} بلا وصف بديل` : ""}`
+                  : `${assets.length} ${assets.length === 1 ? "image" : "images"}${missingAlt ? `, ${missingAlt} without alt text` : ""}`}
+          </span>
+          {query.trim() ? (
+            <button type="button" onClick={() => setQuery("")} className="sc-list-text-button">
+              {ar ? "مسح البحث" : "Clear search"}
+            </button>
+          ) : null}
         </div>
-        {query.trim() ? (
-          <button
-            type="button"
-            onClick={() => setQuery("")}
-            className="min-h-10 shrink-0 rounded-lg px-2 text-xs font-semibold text-primary hover:bg-muted"
-          >
-            {lang === "ar" ? "مسح البحث" : "Clear search"}
-          </button>
-        ) : null}
-      </div>
 
-      {loading ? (
-        <div role="status" aria-label={t("Loading media...")} className="grid min-h-72 place-items-center rounded-2xl border border-border bg-card">
-          <Loader2 className="size-6 animate-spin text-primary" />
-        </div>
-      ) : loadError && !assets.length ? null : filtered.length ? (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {filtered.map((asset) => (
-            <div
-              key={asset.id}
-              className="overflow-hidden rounded-2xl border border-border bg-card shadow-[0_8px_24px_rgba(33,47,82,.04)]"
-            >
-              <div className="aspect-[4/3] bg-muted">
-                <img
-                  src={asset.url}
-                  alt={asset.altText || asset.fileName}
-                  loading="lazy"
-                  className="h-full w-full object-contain"
-                />
-              </div>
-              <div className="p-4">
-                <div className="truncate text-[12px] font-bold text-foreground">
-                  {asset.fileName}
+        {loading ? (
+          <div role="status" aria-label={t("Loading media...")} className="grid min-h-72 place-items-center border-t border-border">
+            <Loader2 className="size-5 animate-spin text-primary" />
+          </div>
+        ) : loadError && !assets.length ? null : filtered.length ? (
+          <div className="sc-sf-media-grid border-t border-border p-3">
+            {filtered.map((asset) => (
+              <article key={asset.id} className="sc-sf-media-card">
+                <div className="sc-sf-media-thumb">
+                  <img
+                    src={asset.url}
+                    alt={asset.altText || asset.fileName}
+                    loading="lazy"
+                    className="h-full w-full object-contain"
+                  />
                 </div>
-                <div className="mt-1 truncate text-[10px] text-muted-foreground">{asset.objectPath}</div>
-                <div className="mt-2 flex items-center justify-between text-[10px] text-muted-foreground">
-                  <span>{asset.mimeType || t("image")}</span>
-                  <span>{bytes(asset.sizeBytes)}</span>
+                <div className="sc-sf-media-body">
+                  <div className="sc-sf-media-name" title={asset.fileName} dir="ltr">
+                    {asset.fileName}
+                  </div>
+                  <div className="sc-sf-media-meta">
+                    <span>{asset.mimeType ? formatLabel(asset.mimeType) : t("image")}</span>
+                    <span dir="ltr">{bytes(asset.sizeBytes)}</span>
+                  </div>
+                  <div className="sc-sf-media-path" title={asset.objectPath} dir="ltr">
+                    {asset.objectPath}
+                  </div>
+                  <p className={`sc-sf-media-alt ${asset.altText ? "" : "is-missing"}`}>
+                    {asset.altText || t("No alt text")}
+                  </p>
                 </div>
-                <div className="mt-3 line-clamp-2 min-h-8 text-[10px] leading-4 text-muted-foreground">
-                  {asset.altText || t("No alt text")}
-                </div>
-                <div className="mt-3 flex flex-wrap gap-1 border-t border-border pt-3">
+                <div className="sc-sf-media-actions">
                   <button
                     type="button"
                     onClick={() => void copyUrl(asset)}
                     aria-label={`${t("Copy URL")}: ${asset.fileName}`}
-                    className="grid size-11 place-items-center rounded-lg text-muted-foreground hover:bg-muted disabled:opacity-40"
+                    className="sc-sf-icon-button"
                     title={t("Copy URL")}
                   >
-                    <Copy className="size-3.5" />
+                    <Copy />
                   </button>
                   <button
                     type="button"
@@ -417,10 +432,10 @@ export default function MediaLibraryPage() {
                       setEditing(asset);
                       setAltText(asset.altText);
                     }}
-                    className="grid size-11 place-items-center rounded-lg text-muted-foreground hover:bg-muted disabled:opacity-40"
+                    className="sc-sf-icon-button"
                     title={t("Edit alt text")}
                   >
-                    <Pencil className="size-3.5" />
+                    <Pencil />
                   </button>
                   {canDelete ? (
                     <button
@@ -428,7 +443,7 @@ export default function MediaLibraryPage() {
                       onClick={() => void adjustImage(asset)}
                       disabled={interactionsDisabled}
                       aria-label={`${t("Adjust image")}: ${asset.fileName}`}
-                      className="h-11 rounded-lg px-2 text-[11px] font-bold text-indigo-600 hover:bg-indigo-50 disabled:opacity-40"
+                      className="sc-sf-text-button"
                       title={t("Adjust image")}
                     >
                       {adjustingId === asset.id ? (
@@ -444,30 +459,45 @@ export default function MediaLibraryPage() {
                       onClick={() => void remove(asset)}
                       disabled={interactionsDisabled}
                       aria-label={`${t("Delete")}: ${asset.fileName}`}
-                      className="grid size-11 place-items-center rounded-lg text-rose-500 hover:bg-rose-50 disabled:opacity-40"
+                      className="sc-sf-icon-button ms-auto"
+                      data-tone="danger"
                       title={t("Delete")}
                     >
-                      {deletingId === asset.id ? <Loader2 className="size-3.5 animate-spin" /> : <Trash2 className="size-3.5" />}
+                      {deletingId === asset.id ? <Loader2 className="animate-spin" /> : <Trash2 />}
                     </button>
                   ) : null}
                 </div>
-              </div>
-            </div>
-          ))}
-        </div>
-      ) : (
-        <div className="grid min-h-72 place-items-center rounded-2xl border border-dashed border-border bg-card text-center">
-          <div>
-            <ImageIcon className="mx-auto size-8 text-slate-300" />
-            <div className="mt-3 text-sm font-bold text-foreground">{t("No media found")}</div>
-            <div className="mt-1 text-xs text-muted-foreground">
-              {query.trim()
-                ? lang === "ar" ? "غيّر كلمات البحث أو امسح البحث لرؤية جميع الصور." : "Try another search or clear the filter to view all images."
-                : t("Upload your first image or clear the search.")}
+              </article>
+            ))}
+          </div>
+        ) : (
+          <div className="sc-sf-empty border-t border-border">
+            <div>
+              <ImageIcon aria-hidden="true" className="mx-auto size-6 text-muted-foreground" />
+              <div className="sc-sf-empty-title mt-3">{t("No media found")}</div>
+              <p className="sc-sf-empty-text">
+                {query.trim()
+                  ? ar ? "غيّر كلمات البحث أو امسح البحث لرؤية جميع الصور." : "Try another search or clear the filter to view all images."
+                  : t("Upload your first image or clear the search.")}
+              </p>
+              {query.trim() ? (
+                <button type="button" onClick={() => setQuery("")} className="dashboard-button">
+                  {ar ? "مسح البحث" : "Clear search"}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => fileRef.current?.click()}
+                  disabled={interactionsDisabled || Boolean(pendingFile)}
+                  className="dashboard-button dashboard-button-primary"
+                >
+                  <UploadCloud className="size-4" /> {ar ? "ارفع أول صورة" : "Upload the first image"}
+                </button>
+              )}
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </div>
 
       {editing ? (
         <div
@@ -480,37 +510,35 @@ export default function MediaLibraryPage() {
             aria-modal="true"
             aria-label={t("Image accessibility")}
             tabIndex={-1}
-            className="w-full max-w-lg rounded-2xl bg-card p-5 shadow-2xl"
+            className="w-full max-w-lg rounded-2xl border border-border bg-card p-5 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="mb-4 flex items-center justify-between">
-              <div className="text-lg font-bold text-foreground">{t("Image accessibility")}</div>
+              <div className="sc-sf-dialog-title">{t("Image accessibility")}</div>
               <button
                 type="button"
                 onClick={formGuard.close}
                 disabled={savingAlt}
                 aria-label={t("Close")}
-                className="grid size-11 place-items-center rounded-lg text-muted-foreground disabled:opacity-40"
+                className="sc-sf-icon-button"
               >
-                <X className="size-4" />
+                <X />
               </button>
             </div>
             <img
               src={editing.url}
               alt=""
-              className="mb-4 max-h-44 w-full rounded-xl bg-muted object-contain"
+              className="sc-sf-media-thumb mb-4 max-h-44 w-full rounded-lg border border-border object-contain"
             />
             <label className="block">
-              <span className="mb-1.5 block text-[11px] font-bold text-foreground">
-                {t("Alt text")}
-              </span>
+              <span className="sc-sf-label">{t("Alt text")}</span>
               <textarea
                 value={altText}
                 disabled={savingAlt}
                 onChange={(e) => setAltText(e.target.value)}
                 rows={3}
                 placeholder={lang === "ar" ? "مثال: هاتف iPhone 16 أزرق من الأمام" : "Example: Blue iPhone 16 viewed from the front"}
-                className="w-full rounded-xl border border-border bg-background p-3 text-[12px] outline-none focus:border-indigo-400"
+                className="sc-sf-input"
               />
             </label>
             <p className="mt-2 text-xs text-muted-foreground">
@@ -518,14 +546,22 @@ export default function MediaLibraryPage() {
                 ? "صِف الصورة باختصار لمستخدمي قارئات الشاشة. لا حاجة لاسم الملف."
                 : "Briefly describe the image for screen reader users; the filename is not needed."}
             </p>
-            <div className="mt-4 flex justify-end">
+            <div className="sc-sf-dialog-actions">
+              <button
+                type="button"
+                onClick={formGuard.close}
+                disabled={savingAlt}
+                className="dashboard-button"
+              >
+                {t("Cancel")}
+              </button>
               <button
                 type="button"
                 onClick={() => void saveAlt()}
                 disabled={savingAlt || !formGuard.dirty}
-                className="h-10 rounded-xl bg-[#5968ea] px-4 text-[11px] font-bold text-white disabled:opacity-50"
+                className="dashboard-button dashboard-button-primary"
               >
-                {savingAlt ? <Loader2 className="me-2 inline size-3.5 animate-spin" /> : null}
+                {savingAlt ? <Loader2 className="size-3.5 animate-spin" /> : null}
                 {t("Save alt text")}
               </button>
             </div>
