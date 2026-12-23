@@ -21,6 +21,7 @@ import {
   UploadCloud,
   X,
 } from "lucide-react";
+import { heroIsArtworkOnly } from "@/lib/heroDesign";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import ImageOptimizationPreview from "@/dashboard/components/ImageOptimizationPreview";
@@ -464,7 +465,12 @@ export default function HeroBannersPage() {
       toast.error("Choose a destination before publishing the primary button.");
       return;
     }
-    if (form.isPublished && form.targetType !== "none" && !primaryLabel) {
+    if (
+      form.isPublished &&
+      form.targetType !== "none" &&
+      !primaryLabel &&
+      !heroIsArtworkOnly(form)
+    ) {
       toast.error("Add a primary button label before publishing.");
       return;
     }
