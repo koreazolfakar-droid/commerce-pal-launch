@@ -3,6 +3,7 @@ import { useDashboardFormGuard } from "@/dashboard/hooks/useDashboardFormGuard";
 import DashboardLoadError from "@/dashboard/components/DashboardLoadError";
 import { useDashboardQueryState } from "@/dashboard/hooks/useDashboardQueryState";
 import { useLanguage } from "@/dashboard/i18n";
+import { dashboardLocale } from "@/dashboard/lib/format";
 import {
   Building2,
   Link2,
@@ -71,6 +72,7 @@ function money(value: number) {
 
 export default function SuppliersPage() {
   const { t, lang } = useLanguage();
+  const locale = dashboardLocale(lang);
   const [workspace, setWorkspace] = useState<ReceivingWorkspace | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
@@ -326,14 +328,14 @@ export default function SuppliersPage() {
       <div
         role="tablist"
         aria-label={lang === "ar" ? "أقسام الموردين" : "Supplier sections"}
-        className="mb-5 inline-flex rounded-xl border border-border bg-card p-1"
+        className="sc-section-tabs mb-4"
       >
         <button
           type="button"
           role="tab"
           aria-selected={view === "suppliers"}
           onClick={() => setView("suppliers")}
-          className={`flex h-9 items-center gap-2 rounded-lg px-4 text-[11px] font-bold transition ${view === "suppliers" ? "bg-[#5968ea] text-white" : "text-slate-500 hover:bg-slate-100"}`}
+          className={`sc-list-tab${view === "suppliers" ? " is-active" : ""}`}
         >
           <Truck className="size-3.5" />{" "}
           {lang === "ar" ? "الموردين والمواقع" : "Suppliers & locations"}
@@ -343,7 +345,7 @@ export default function SuppliersPage() {
           role="tab"
           aria-selected={view === "mapping"}
           onClick={() => showMapping()}
-          className={`flex h-9 items-center gap-2 rounded-lg px-4 text-[11px] font-bold transition ${view === "mapping" ? "bg-[#5968ea] text-white" : "text-slate-500 hover:bg-slate-100"}`}
+          className={`sc-list-tab${view === "mapping" ? " is-active" : ""}`}
         >
           <Link2 className="size-3.5" />{" "}
           {lang === "ar" ? "ربط المنتجات بالموردين" : "Product mapping"}
@@ -509,39 +511,48 @@ export default function SuppliersPage() {
             </div>
           ) : null}
 
-          <div className="mb-5 rounded-2xl border border-border bg-card p-4">
-            <div className="relative">
-              <Search className="absolute start-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
-              <input
-                aria-label={t("Search suppliers by name, code, phone or email")}
-                type="search"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder={t("Search suppliers by name, code, phone or email")}
-                className="h-10 w-full rounded-xl border border-slate-200 ps-9 pe-3 text-[11px]"
-              />
+          <div className="sc-list-panel mb-5">
+            <div className="sc-list-toolbar">
+              <label className="sc-list-search">
+                <span className="sr-only">
+                  {t("Search suppliers by name, code, phone or email")}
+                </span>
+                <Search aria-hidden="true" />
+                <input
+                  type="search"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder={t("Search suppliers by name, code, phone or email")}
+                  className="sc-list-control"
+                />
+              </label>
             </div>
-            {query.trim() && (
-              <button
-                type="button"
-                onClick={() => setQuery("")}
-                className="mt-2 text-xs font-semibold text-primary hover:underline"
-              >
-                {t("Clear search")}
-              </button>
-            )}
-          </div>
-
-          <div className="mb-5 overflow-hidden rounded-2xl border border-border bg-card">
-            <div className="flex items-center justify-between border-b border-slate-100 p-4">
-              <div className="flex items-center gap-2 text-[14px] font-bold text-[#14203a]">
-                <Truck className="size-4" /> {t("Suppliers")}
-              </div>
-              <span className="text-[10px] font-bold text-slate-400">
-                {filteredSuppliers.length}
+            <div className="sc-list-statusbar">
+              <span role="status">
+                {lang === "ar"
+                  ? `عدد الموردين: ${filteredSuppliers.length}`
+                  : `${filteredSuppliers.length} ${filteredSuppliers.length === 1 ? "supplier" : "suppliers"}`}
               </span>
+              {query.trim() && (
+                <button
+                  type="button"
+                  onClick={() => setQuery("")}
+                  className="dashboard-inline-action"
+                >
+                  {t("Clear search")}
+                </button>
+              )}
             </div>
-            <div className="divide-y divide-slate-100">
+            {filteredSuppliers.length ? (
+              <div className="sc-list-thead-row sc-supplier-grid hidden md:grid" aria-hidden="true">
+                <span>{t("Supplier")}</span>
+                <span>{t("Notes")}</span>
+                <span>{t("POs")}</span>
+                <span>{t("Spend")}</span>
+                <span>{t("Last PO")}</span>
+              </div>
+            ) : null}
+            <div>
               {!filteredSuppliers.length && (
                 <div role="status" className="p-6 text-center text-sm text-muted-foreground">
                   {query.trim()
@@ -564,7 +575,7 @@ export default function SuppliersPage() {
                     key={supplier.id}
                     disabled={saving || loading}
                     onClick={() => editSupplier(supplier)}
-                    className="grid w-full gap-3 p-4 text-start transition hover:bg-slate-50 md:grid-cols-[1.2fr_1fr_repeat(3,.65fr)] md:items-center"
+                    className="sc-supplier-row sc-supplier-grid"
                   >
                     <div>
                       <div className="text-[12px] font-bold text-slate-800">{supplier.name}</div>
@@ -577,19 +588,19 @@ export default function SuppliersPage() {
                       {supplier.notes || t("No internal notes")}
                     </div>
                     <div>
-                      <div className="text-[9px] text-slate-400">{t("POs")}</div>
+                      <div className="sc-supplier-label">{t("POs")}</div>
                       <div className="text-[12px] font-bold text-slate-700">{stats.poCount}</div>
                     </div>
                     <div>
-                      <div className="text-[9px] text-slate-400">{t("Spend")}</div>
+                      <div className="sc-supplier-label">{t("Spend")}</div>
                       <div className="text-[12px] font-bold text-slate-700">
                         {money(stats.spend)}
                       </div>
                     </div>
                     <div>
-                      <div className="text-[9px] text-slate-400">{t("Last PO")}</div>
+                      <div className="sc-supplier-label">{t("Last PO")}</div>
                       <div className="text-[10px] font-semibold text-slate-600">
-                        {stats.lastPoAt ? new Date(stats.lastPoAt).toLocaleDateString() : "—"}
+                        {stats.lastPoAt ? new Date(stats.lastPoAt).toLocaleDateString(locale) : "—"}
                       </div>
                     </div>
                   </button>
@@ -598,14 +609,12 @@ export default function SuppliersPage() {
             </div>
           </div>
 
-          <div className="overflow-hidden rounded-2xl border border-border bg-card">
-            <div className="flex items-center justify-between border-b border-slate-100 p-4">
-              <div className="flex items-center gap-2 text-[14px] font-bold text-[#14203a]">
-                <Building2 className="size-4" /> {t("Stores / Warehouses")}
-              </div>
-              <span className="text-[10px] font-bold text-slate-400">
-                {workspace?.locations.length ?? 0}
-              </span>
+          <div className="sc-list-panel">
+            <div className="sc-panel-head">
+              <h2 className="sc-panel-title">
+                <Building2 className="size-4" aria-hidden="true" /> {t("Stores / Warehouses")}
+              </h2>
+              <span className="sc-list-tab-count">{workspace?.locations.length ?? 0}</span>
             </div>
             <div className="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-3">
               {workspace && !workspace.locations.length && (
@@ -620,7 +629,7 @@ export default function SuppliersPage() {
                   key={location.id}
                   disabled={saving || loading}
                   onClick={() => editLocation(location)}
-                  className="rounded-xl border border-slate-200 p-4 text-start hover:border-indigo-200 hover:bg-indigo-50/30"
+                  className="sc-location-card"
                 >
                   <div className="flex items-center justify-between">
                     <div className="text-[12px] font-bold text-slate-800">{location.name}</div>
