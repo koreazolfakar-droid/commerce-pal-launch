@@ -18,6 +18,7 @@ import { installDashboardNavigationGuard } from "@/dashboard/lib/unsavedChanges"
 import { readPreference, writePreference } from "@/dashboard/lib/preferenceStorage";
 import {
   DASHBOARD_AUTH_REQUIRED_EVENT,
+  getDashboardEntryStatus,
   getDashboardMfaStatus,
   signOutDashboard,
 } from "@/dashboard/data/catalog";
@@ -57,7 +58,7 @@ function DashboardGate() {
 
   useEffect(() => {
     let cancelled = false;
-    getDashboardMfaStatus()
+    getDashboardEntryStatus()
       .then((status) => {
         if (cancelled) return;
 

@@ -261,6 +261,23 @@ function statusToDb(status: DashboardProduct["status"]) {
 const DASHBOARD_ROLE_CACHE_TTL_MS = 15_000;
 const DASHBOARD_USER_VALIDATION_CACHE_TTL_MS = 5_000;
 const DASHBOARD_ACCESS_TOKEN_REFRESH_SKEW_MS = 5_000;
+const DASHBOARD_VERIFIED_ENTRY_TTL_MS = 10_000;
+
+// Edge Functions run in the region closest to the visitor by default. The login
+// functions make up to ten sequential database calls, so they must run in the
+// database region. Use the documented query parameter: the SDK `region` option
+// also sends an x-region header, which these functions do not allow through CORS.
+const DASHBOARD_SECURITY_FUNCTION_REGION = "ap-southeast-2";
+
+function invokeDashboardSecurityFunction(
+  name: "dashboard-auth-throttle" | "dashboard-passkey-stepup",
+  options: { body: Record<string, unknown> },
+) {
+  return supabase.functions.invoke(
+    `${name}?forceFunctionRegion=${DASHBOARD_SECURITY_FUNCTION_REGION}`,
+    options,
+  );
+}
 
 export const DASHBOARD_AUTH_REQUIRED_EVENT = "spacecall:dashboard-auth-required";
 
@@ -269,6 +286,11 @@ let dashboardRoleRequest: { userId: string; promise: Promise<DashboardRole | nul
 let dashboardValidatedUserCache: { user: User; expiresAt: number } | null = null;
 let dashboardUserValidationRequest: { userId: string; promise: Promise<User | null> } | null = null;
 let dashboardSessionRefreshRequest: Promise<boolean> | null = null;
+let dashboardVerifiedEntry: {
+  status: DashboardMfaStatus;
+  accessToken: string;
+  expiresAt: number;
+} | null = null;
 
 function clearDashboardRoleCache() {
   dashboardRoleCache = null;
@@ -283,6 +305,7 @@ function clearDashboardUserValidationCache() {
 function clearDashboardAuthCaches() {
   clearDashboardRoleCache();
   clearDashboardUserValidationCache();
+  dashboardVerifiedEntry = null;
 }
 
 function notifyDashboardAuthRequired() {
@@ -493,7 +516,7 @@ async function dashboardLoginThrottle(
   }
 
   try {
-    const { data, error } = await supabase.functions.invoke("dashboard-auth-throttle", {
+    const { data, error } = await invokeDashboardSecurityFunction("dashboard-auth-throttle", {
       body: { email: normalizedEmail, outcome },
     });
     if (error) throw error;
@@ -581,6 +604,7 @@ export async function signInDashboard(
   // Cleanup is best-effort and must not delay the mandatory second-factor screen.
   // The pre-auth throttle above remains fail-closed and is still awaited.
   void dashboardLoginThrottle(email, "success").catch(() => undefined);
+  await rememberDashboardVerifiedEntry(mfaStatus);
   return mfaStatus;
 }
 
@@ -653,7 +677,7 @@ export function isDashboardPasskeySupported() {
 }
 
 async function getDashboardPasskeyStepUpReady(): Promise<boolean> {
-  const { data, error } = await supabase.functions.invoke("dashboard-passkey-stepup", {
+  const { data, error } = await invokeDashboardSecurityFunction("dashboard-passkey-stepup", {
     body: { action: "status" },
   });
   if (error) {
@@ -668,7 +692,7 @@ export async function verifyDashboardPasskeySecondFactor(): Promise<DashboardMfa
     throw new Error("Passkeys are not supported by this browser or secure context.");
   }
 
-  const { data: beginData, error: beginError } = await supabase.functions.invoke(
+  const { data: beginData, error: beginError } = await invokeDashboardSecurityFunction(
     "dashboard-passkey-stepup",
     { body: { action: "begin" } },
   );
@@ -678,6 +702,7 @@ export async function verifyDashboardPasskeySecondFactor(): Promise<DashboardMfa
 
   const verifier = createEphemeralPasskeyClient();
   let passkeyAccessToken = "";
+  let verifierSignOut: Promise<unknown> = Promise.resolve();
   try {
     const result = await verifier.auth.signInWithPasskey();
     if (result.error) {
@@ -688,7 +713,7 @@ export async function verifyDashboardPasskeySecondFactor(): Promise<DashboardMfa
       throw new Error("Passkey verification did not produce a valid proof.");
     }
 
-    const { data: completeData, error: completeError } = await supabase.functions.invoke(
+    const { data: completeData, error: completeError } = await invokeDashboardSecurityFunction(
       "dashboard-passkey-stepup",
       {
         body: {
@@ -705,15 +730,18 @@ export async function verifyDashboardPasskeySecondFactor(): Promise<DashboardMfa
     if (cause instanceof Error) throw cause;
     throw new Error(dashboardPasskeyThrownErrorMessage(cause, "signin"));
   } finally {
-    await verifier.auth.signOut({ scope: "local" }).catch(() => undefined);
+    verifierSignOut = verifier.auth.signOut({ scope: "local" }).catch(() => undefined);
     passkeyAccessToken = "";
   }
 
   clearDashboardRoleCache();
-  const status = await getDashboardMfaStatus();
+  // Closing the temporary passkey session does not affect the main session, so
+  // both can finish together.
+  const [status] = await Promise.all([getDashboardMfaStatus(), verifierSignOut]);
   if (!status?.ready || !status.passkeyStepUpReady) {
     throw new Error("Passkey verification did not unlock this dashboard session.");
   }
+  await rememberDashboardVerifiedEntry(status);
   return status;
 }
 
@@ -873,6 +901,34 @@ export async function getDashboardMfaStatus(): Promise<DashboardMfaStatus | null
   };
 }
 
+// Entering the dashboard right after sign-in mounts its gate, sometimes twice.
+// Let it reuse the server-verified result for a few seconds instead of repeating
+// the same checks. RLS still authorizes every query, and returning to the tab
+// always revalidates with the server.
+async function rememberDashboardVerifiedEntry(status: DashboardMfaStatus) {
+  if (!status.ready) return;
+  const {
+    data: { session },
+  } = await supabase.auth.getSession();
+  if (!session) return;
+  dashboardVerifiedEntry = {
+    status,
+    accessToken: session.access_token,
+    expiresAt: Date.now() + DASHBOARD_VERIFIED_ENTRY_TTL_MS,
+  };
+}
+
+export async function getDashboardEntryStatus(): Promise<DashboardMfaStatus | null> {
+  const verified = dashboardVerifiedEntry;
+  if (verified && verified.expiresAt > Date.now()) {
+    const {
+      data: { session },
+    } = await supabase.auth.getSession();
+    if (session?.access_token === verified.accessToken) return verified.status;
+  }
+  return getDashboardMfaStatus();
+}
+
 export async function beginDashboardTotpEnrollment(): Promise<DashboardTotpEnrollment> {
   const role = await getDashboardRole();
   if (!role) throw new Error("Dashboard staff access is required before MFA enrollment.");
@@ -954,26 +1010,26 @@ export async function verifyDashboardTotp(
     throw new Error("MFA verification did not promote this session to AAL2.");
   }
 
-  const beforeActivation = await getDashboardMfaStatus();
-  await activateDashboardMfaRequirement();
-
-  const status = await getDashboardMfaStatus();
+  let status = await getDashboardMfaStatus();
+  const wasRequired = status?.required === true;
+  // Only a first enrollment has something to activate and re-check.
+  if (!status?.required || !status.enrolledAt) {
+    await activateDashboardMfaRequirement();
+    status = await getDashboardMfaStatus();
+  }
   if (!status?.ready) {
     throw new Error("Dashboard MFA activation is incomplete.");
   }
-  if (!beforeActivation?.required) {
-    await logDashboardSecurityEvent("mfa_enabled", {
-      aal: status.currentLevel,
-    });
-  }
-  await logDashboardSecurityEvent("mfa_verified", {
-    aal: status.currentLevel,
-  });
-  await logDashboardSecurityEvent("login_success", {
-    aal: status.currentLevel,
-    mfa: true,
-  });
+  await rememberDashboardVerifiedEntry(status);
+  // The audit trail keeps its order but must not hold back a verified sign-in.
+  void logDashboardTotpSignIn(status.currentLevel, !wasRequired).catch(() => undefined);
   return status;
+}
+
+async function logDashboardTotpSignIn(aal: DashboardMfaStatus["currentLevel"], enabled: boolean) {
+  if (enabled) await logDashboardSecurityEvent("mfa_enabled", { aal });
+  await logDashboardSecurityEvent("mfa_verified", { aal });
+  await logDashboardSecurityEvent("login_success", { aal, mfa: true });
 }
 
 export async function ensureDashboardMfaActivated(): Promise<DashboardMfaStatus> {
