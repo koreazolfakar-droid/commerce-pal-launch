@@ -125,7 +125,7 @@ test("MFA choice leads with the fingerprint and shares the themed login styles",
     mfaStep.indexOf("{copy.passkeyOption}") < mfaStep.indexOf("{copy.authenticatorOption}"),
     "fingerprint is the primary action and the authenticator code is secondary",
   );
-  assert.match(mfaStep, /className="login-submit bg-\[#2563eb\]"/);
+  assert.match(mfaStep, /className="login-submit"/);
   assert.match(mfaStep, /className="login-secondary"/);
   assert.doesNotMatch(mfaStep, /bg-gradient-to/);
   // The step owns the only heading, so the page must not repeat it.

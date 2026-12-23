@@ -12,20 +12,21 @@ const loginCss = await readFile(
   "utf8",
 );
 
-test("dashboard login is a centered, compact form without welcome or marketing copy", () => {
-  assert.match(loginCss, /max-width: 460px/);
-  assert.match(login, /<header className="login-band">/);
-  assert.match(login, /return copy\.signIn;/);
+test("dashboard login is a focused form without welcome or marketing copy", () => {
+  assert.match(login, /<main className="login-panel">/);
+  assert.match(login, /<footer className="login-footer">/);
+  assert.match(login, /step === "password" \? copy\.passwordTitle : copy\.signIn/);
   assert.match(login, /view !== "signin"/);
   assert.doesNotMatch(login, /WorkspacePreview|login-showcase|Welcome back|مرحبًا بعودتك/);
   assert.doesNotMatch(login, /heroTitle|heroBody|authorizedOnly|signInDescription/);
 });
 
-test("both themes retain readable input fields and the blue Space Call accent", () => {
+test("both themes retain readable input fields and neutral actions", () => {
   assert.match(login, /data-login-theme=\{theme\}/);
   assert.match(loginCss, /\.login-root\[data-login-theme="dark"\]/);
   assert.match(loginCss, /\.login-input:focus/);
-  assert.match(login, /bg-\[#2563eb\]/);
+  assert.match(loginCss, /\.login-submit \{[^}]*background: var\(--login-action\)/);
+  assert.doesNotMatch(loginCss, /gradient/);
   assert.match(login, /className="login-label"/);
 });
 

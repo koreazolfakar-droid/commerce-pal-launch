@@ -48,7 +48,7 @@ test("login page exposes bilingual theme-aware mobile UX without public security
   assert.match(login, /min-h-\[100dvh\]/);
   // 16px inputs keep iOS from zooming the page on focus.
   assert.match(loginCss, /\.login-root \.login-input \{[^}]*font-size: 16px/);
-  assert.match(loginCss, /max-width: 460px/);
+  assert.match(loginCss, /max-width: 480px/);
   assert.doesNotMatch(login, /lg:grid-cols-\[1\.05fr_\.95fr\]/);
   assert.doesNotMatch(login, /Supabase authentication with staff-role authorization/);
   assert.doesNotMatch(login, /Cloudflare Turnstile bot protection/);
@@ -56,6 +56,14 @@ test("login page exposes bilingual theme-aware mobile UX without public security
   assert.doesNotMatch(login, /HIBP receives only/);
   assert.doesNotMatch(login, /server-side data rules/);
   assert.doesNotMatch(login, /Automatic sign-out after 30 minutes of inactivity/);
+});
+
+test("email comes first and the server is never asked whether it exists", () => {
+  assert.match(login, /type SignInStep = "email" \| "password"/);
+  const start = login.indexOf("const continueWithEmail");
+  const step = login.slice(start, login.indexOf("const changeEmail", start));
+  assert.ok(start >= 0 && step.includes('setStep("password")'));
+  assert.doesNotMatch(step, /await|fetch|supabase|Dashboard\(/);
 });
 
 test("password recovery flow is real and uses the protected auth path", () => {

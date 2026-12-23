@@ -341,9 +341,15 @@ export default function DashboardMfaStep({
     </div>
   ) : null;
 
+  const signOutButton = (
+    <button type="button" onClick={() => void cancel()} disabled={loading} className="login-link">
+      {copy.signOut}
+    </button>
+  );
+
   if (mode === "loading") {
     return (
-      <div role="status" className="login-description grid min-h-[190px] place-items-center">
+      <div role="status" className="login-intro login-description">
         <div className="flex items-center gap-2.5">
           <Loader2 className="size-4 animate-spin" aria-hidden="true" />
           {copy.preparing}
@@ -353,90 +359,94 @@ export default function DashboardMfaStep({
   }
 
   return (
-    <div data-testid="dashboard-mfa-step" data-theme={theme}>
-      <h1 className="login-heading">{t(title)}</h1>
-      <p className="login-description">{t(description)}</p>
+    <div data-testid="dashboard-mfa-step" data-theme={theme} className="login-step">
+      <div className="login-intro">
+        <h1 className="login-heading">{t(title)}</h1>
+        <p className="login-description">{t(description)}</p>
+      </div>
 
-      {mode === "choice" ? (
-        <>
-          {errorMessage}
-          <button
-            type="button"
-            onClick={() => void verifyPasskey()}
-            disabled={loading || !passkeySupported || challengeExpired}
-            aria-busy={loading}
-            className="login-submit bg-[#2563eb]"
-          >
-            {loading ? (
-              <Loader2 className="size-5 animate-spin" aria-hidden="true" />
-            ) : (
-              <Fingerprint className="size-5" aria-hidden="true" />
-            )}
-            {copy.passkeyOption}
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setError("");
-              setMode("challenge");
-            }}
-            disabled={loading}
-            className="login-secondary"
-          >
-            {copy.authenticatorOption}
-          </button>
-        </>
-      ) : null}
+      <div className={mode === "enroll" ? "login-form is-tall" : "login-form"}>
+        {mode === "choice" ? (
+          <>
+            {errorMessage}
+            <div className="login-actions is-first">
+              <button
+                type="button"
+                onClick={() => void verifyPasskey()}
+                disabled={loading || !passkeySupported || challengeExpired}
+                aria-busy={loading}
+                className="login-submit"
+              >
+                {loading ? (
+                  <Loader2 className="size-5 animate-spin" aria-hidden="true" />
+                ) : (
+                  <Fingerprint className="size-5" aria-hidden="true" />
+                )}
+                {copy.passkeyOption}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setError("");
+                  setMode("challenge");
+                }}
+                disabled={loading}
+                className="login-secondary"
+              >
+                {copy.authenticatorOption}
+              </button>
+              {signOutButton}
+            </div>
+          </>
+        ) : null}
 
-      {mode === "enroll" && enrollment ? (
-        <>
-          <div className="login-qr">
-            <img
-              src={qrSource}
-              alt={copy.qrAlt}
-              className="aspect-square w-full object-contain"
-              draggable={false}
-            />
-          </div>
+        {mode === "enroll" && enrollment ? (
+          <>
+            <div className="login-qr">
+              <img
+                src={qrSource}
+                alt={copy.qrAlt}
+                className="aspect-square w-full object-contain"
+                draggable={false}
+              />
+            </div>
 
-          {enrollment.uri.startsWith("otpauth://") ? (
-            <a href={enrollment.uri} className="login-secondary">
-              {copy.openApp}
-            </a>
-          ) : null}
+            {enrollment.uri.startsWith("otpauth://") ? (
+              <a href={enrollment.uri} className="login-secondary">
+                {copy.openApp}
+              </a>
+            ) : null}
 
-          <p className="login-message">{copy.cannotScan}</p>
-          <div className="login-secret" dir="ltr">
-            <code aria-label={copy.setupKeyLabel}>
-              {secretRevealed ? enrollment.secret : "•••• •••• •••• ••••"}
-            </code>
-            <button
-              type="button"
-              onClick={() => setSecretRevealed((value) => !value)}
-              className="login-icon-button"
-              aria-label={secretRevealed ? copy.hideKey : copy.revealKey}
-            >
-              {secretRevealed ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
-            </button>
-            <button
-              type="button"
-              onClick={() => void copySecret()}
-              disabled={!secretRevealed}
-              className="login-icon-button"
-              aria-label={copy.copyKey}
-            >
-              <Copy className="size-4" />
-            </button>
-          </div>
-          <p className="login-message">{copy.keyNotice}</p>
-        </>
-      ) : null}
+            <p className="login-message">{copy.cannotScan}</p>
+            <div className="login-secret" dir="ltr">
+              <code aria-label={copy.setupKeyLabel}>
+                {secretRevealed ? enrollment.secret : "•••• •••• •••• ••••"}
+              </code>
+              <button
+                type="button"
+                onClick={() => setSecretRevealed((value) => !value)}
+                className="login-icon-button"
+                aria-label={secretRevealed ? copy.hideKey : copy.revealKey}
+              >
+                {secretRevealed ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+              </button>
+              <button
+                type="button"
+                onClick={() => void copySecret()}
+                disabled={!secretRevealed}
+                className="login-icon-button"
+                aria-label={copy.copyKey}
+              >
+                <Copy className="size-4" />
+              </button>
+            </div>
+            <p className="login-message">{copy.keyNotice}</p>
+          </>
+        ) : null}
 
-      {mode !== "choice" ? (
-        <>
-          <div className="login-stack login-fields">
+        {mode !== "choice" ? (
+          <>
             <label className="login-field">
-              <span className="login-label">{copy.codeLabel}</span>
               <input
                 value={code}
                 onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 10))}
@@ -448,27 +458,29 @@ export default function DashboardMfaStep({
                 autoFocus
                 disabled={challengeExpired}
                 dir="ltr"
+                placeholder=" "
+                aria-invalid={Boolean(error)}
                 className="login-input login-code"
               />
+              <span className="login-label">{copy.codeLabel}</span>
             </label>
-          </div>
-          {errorMessage}
-          <button
-            type="button"
-            onClick={() => void verify()}
-            disabled={loading || challengeExpired}
-            aria-busy={loading}
-            className="login-submit bg-[#2563eb]"
-          >
-            {loading ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : null}
-            {mode === "enroll" ? copy.enableContinue : copy.verifyContinue}
-          </button>
-        </>
-      ) : null}
-
-      <button type="button" onClick={() => void cancel()} disabled={loading} className="login-link">
-        {copy.signOut}
-      </button>
+            {errorMessage}
+            <div className="login-actions is-row">
+              <button
+                type="button"
+                onClick={() => void verify()}
+                disabled={loading || challengeExpired}
+                aria-busy={loading}
+                className="login-submit"
+              >
+                {loading ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : null}
+                {mode === "enroll" ? copy.enableContinue : copy.verifyContinue}
+              </button>
+              {signOutButton}
+            </div>
+          </>
+        ) : null}
+      </div>
     </div>
   );
 }
