@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "wouter";
 import { ArrowLeft, Ban, CreditCard, Loader2, Printer, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
@@ -179,9 +179,9 @@ export default function InvoiceDetailPage({ id }: { id: string }) {
               </div>
             </div>
           </div>
-          <div className="billing-preview" style={{ maxHeight: "none" }}>
+          <DocumentPreview format={format}>
             <InvoiceDocument invoice={invoice} settings={settings} format={format} lang={docLang} />
-          </div>
+          </DocumentPreview>
         </section>
 
         <aside className="si-side">
@@ -341,6 +341,47 @@ export default function InvoiceDetailPage({ id }: { id: string }) {
           }}
         />
       ) : null}
+    </div>
+  );
+}
+
+/**
+ * On-screen frame for the invoice. On phones the A4 page keeps its paper
+ * layout width (see sales-invoices.css) and is zoomed down to fit the frame,
+ * like a PDF viewer, instead of scrolling sideways. Printing is not affected:
+ * it renders a separate copy through BillingPrintRoot.
+ */
+function DocumentPreview({ format, children }: { format: PrintFormat; children: ReactNode }) {
+  const frameRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const frame = frameRef.current;
+    if (!frame) return;
+    let lastWidth = -1;
+    const fit = () => {
+      const width = frame.clientWidth;
+      if (width === lastWidth) return;
+      lastWidth = width;
+      frame.style.setProperty("--si-page-zoom", "1");
+      const page = frame.querySelector<HTMLElement>(".billing-doc--a4");
+      if (!page) return;
+      const style = getComputedStyle(frame);
+      const available = width - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+      const natural = page.getBoundingClientRect().width;
+      if (available > 0 && natural > available + 1) {
+        frame.style.setProperty(
+          "--si-page-zoom",
+          (Math.floor((available / natural) * 1000) / 1000).toString(),
+        );
+      }
+    };
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(frame);
+    return () => observer.disconnect();
+  }, [format]);
+  return (
+    <div ref={frameRef} className="billing-preview" style={{ maxHeight: "none" }}>
+      {children}
     </div>
   );
 }

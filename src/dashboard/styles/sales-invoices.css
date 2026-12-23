@@ -845,14 +845,23 @@
   }
 }
 
-/* Invoice preview on phones: the A4 page keeps its paper width and scrolls
-   sideways inside the preview box, instead of squeezing its columns into
-   each other. The 80mm receipt already fits. */
+/* Invoice preview on phones: the A4 page keeps its paper layout width, so
+   its columns never squeeze into each other, and DocumentPreview zooms the
+   whole page down to fit the frame (like a PDF viewer) instead of letting
+   it scroll sideways. Only the on-screen preview is zoomed; the printed
+   page comes from BillingPrintRoot and is unchanged. The 80mm receipt
+   already fits. */
 @media (max-width: 767px) {
   .dashboard-theme-scope .si-preview .billing-preview {
     padding: 0.625rem;
+    overflow: hidden;
   }
   .dashboard-theme-scope .si-preview .billing-doc--a4 {
-    min-width: 40rem;
+    width: 186mm;
+    max-width: none;
+    zoom: var(--si-page-zoom, 1);
+  }
+  .dashboard-theme-scope .si-seg button {
+    min-height: 2.5rem;
   }
 }
