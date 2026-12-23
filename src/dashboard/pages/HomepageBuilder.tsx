@@ -1,3 +1,4 @@
+import "@/dashboard/styles/storefront.css";
 import { PageHeader } from "@/dashboard/components/layout/PageTitle";
 import { useLocation } from "wouter";
 import { confirmDashboardDiscard } from "@/dashboard/lib/unsavedChanges";
@@ -15,7 +16,6 @@ import {
   CreditCard,
   Copy,
   GripVertical,
-  Layers3,
   Loader2,
   Monitor,
   MoreHorizontal,
@@ -53,9 +53,21 @@ import {
 import { DealsManager } from "@/dashboard/components/DealsManager";
 import { DashboardMediaPicker } from "@/dashboard/components/DashboardMediaPicker";
 
-function Toggle({ checked, onChange }: { checked: boolean; onChange: (value: boolean) => void }) {
+function Toggle({
+  checked,
+  onChange,
+  label,
+}: {
+  checked: boolean;
+  onChange: (value: boolean) => void;
+  label?: string;
+}) {
   return (
     <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
       onClick={() => onChange(!checked)}
       className={`relative h-6 w-11 rounded-full transition ${checked ? "bg-[#5968ea]" : "bg-slate-200"}`}
     >
@@ -210,7 +222,7 @@ function SectionCard({
 }) {
   const { t } = useLanguage();
   return (
-    <div
+    <li
       draggable
       onDragStart={(e) => e.dataTransfer.setData("section-id", section.id)}
       onDragOver={(e) => e.preventDefault()}
@@ -222,66 +234,80 @@ function SectionCard({
           }),
         );
       }}
-      className={`group rounded-2xl border bg-white p-3 shadow-[0_8px_24px_rgba(33,47,82,.04)] transition ${selected ? "border-[#6874f5] ring-4 ring-[#6874f5]/10" : "border-slate-200/80 hover:border-slate-300"} ${!section.enabled ? "opacity-60" : ""}`}
+      className={`sc-sf-section${selected ? " is-selected" : ""}${!section.enabled ? " is-off" : ""}`}
     >
-      <div className="flex items-start gap-3">
-        <div className="mt-1 cursor-grab text-slate-300">
+      <div className="sc-sf-section-row">
+        <div className="sc-sf-grip" aria-hidden="true">
           <GripVertical className="size-4" />
         </div>
-        <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-indigo-50 text-indigo-600">
-          <Layers3 className="size-4" />
-        </div>
-        <button onClick={onSelect} className="min-w-0 flex-1 text-start">
-          <div className="truncate text-[12px] font-bold text-slate-700">{section.name}</div>
-          <div className="mt-1 flex items-center gap-2 text-[10px] text-slate-400">
+        <button
+          type="button"
+          onClick={onSelect}
+          aria-current={selected ? "true" : undefined}
+          className="sc-sf-section-main"
+        >
+          <div className="sc-sf-section-name">{section.name}</div>
+          <div className="sc-sf-section-meta">
             <span>{sectionTypeLabels[section.type]}</span>
-            <span>·</span>
-            <span>#{section.order}</span>
-            {section.status === "published" && (
-              <span className="rounded-full bg-emerald-50 px-1.5 py-0.5 font-bold text-emerald-600">
+            <span className="tabular-nums">#{section.order}</span>
+            {section.status === "published" ? (
+              <span className="sc-sf-pill" data-tone="success">
                 {t("Published")}
               </span>
+            ) : (
+              <span className="sc-sf-pill">{t("Draft")}</span>
             )}
           </div>
         </button>
-        <div className="flex shrink-0 items-center gap-1">
+        <Toggle
+          checked={section.enabled}
+          onChange={onToggle}
+          label={`${t("Visible in preview")}: ${section.name}`}
+        />
+      </div>
+      <div className="sc-sf-section-foot">
+        <span>{section.enabled ? t("Visible in preview") : t("Hidden from preview")}</span>
+        <div className="sc-sf-section-tools">
           <button
+            type="button"
             title={t("Move up")}
+            aria-label={`${t("Move up")}: ${section.name}`}
             onClick={() => onMove("up")}
-            className="grid size-7 place-items-center rounded-lg text-slate-400 hover:bg-slate-50"
+            className="sc-sf-icon-button"
           >
-            <ArrowUp className="size-3.5" />
+            <ArrowUp />
           </button>
           <button
+            type="button"
             title={t("Move down")}
+            aria-label={`${t("Move down")}: ${section.name}`}
             onClick={() => onMove("down")}
-            className="grid size-7 place-items-center rounded-lg text-slate-400 hover:bg-slate-50"
+            className="sc-sf-icon-button"
           >
-            <ArrowDown className="size-3.5" />
+            <ArrowDown />
           </button>
           <button
+            type="button"
             title={t("Duplicate")}
+            aria-label={`${t("Duplicate")}: ${section.name}`}
             onClick={onDuplicate}
-            className="grid size-7 place-items-center rounded-lg text-slate-400 hover:bg-slate-50"
+            className="sc-sf-icon-button"
           >
-            <Copy className="size-3.5" />
+            <Copy />
           </button>
           <button
+            type="button"
             title={t("Delete")}
+            aria-label={`${t("Delete")}: ${section.name}`}
             onClick={onDelete}
-            className="grid size-7 place-items-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-500"
+            data-tone="danger"
+            className="sc-sf-icon-button"
           >
-            <Trash2 className="size-3.5" />
+            <Trash2 />
           </button>
         </div>
       </div>
-      <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-3">
-        <span className="text-[10px] font-semibold text-slate-400">
-          {section.enabled ? t("Visible in preview") : t("Hidden from preview")}
-        </span>
-        <Toggle checked={section.enabled} onChange={onToggle} />
-      </div>
-    </div>
+    </li>
   );
 }
 
@@ -717,8 +743,9 @@ function Editor({
               key={key}
               className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50/60 px-3 py-2.5"
             >
-              <span className="text-[11px] font-semibold text-slate-600">{t(label)}</span>
+              <span className="text-[13px] text-foreground">{t(label)}</span>
               <Toggle
+                label={t(label)}
                 checked={Boolean(section[key as keyof HomepageSection])}
                 onChange={(v) => set(key as keyof HomepageSection, v)}
               />
@@ -1010,6 +1037,7 @@ function Editor({
                 {t("Horizontal scroll on mobile")}
               </span>
               <Toggle
+                label={t("Horizontal scroll on mobile")}
                 checked={Boolean(settings.mobileScroll)}
                 onChange={(v) => setSetting("mobileScroll", v)}
               />
@@ -1624,26 +1652,31 @@ export default function HomepageBuilderPage({ initialDeals = false }: { initialD
 
   if (loadError)
     return (
-      <div role="alert" className="rounded-2xl border border-border bg-card p-6 text-foreground">
-        <p>{loadError}</p>
-        <button
-          className="mt-4 rounded-xl border px-4 py-2"
-          onClick={() => {
-            if (confirmDashboardDiscard()) setReload((n) => n + 1);
-          }}
-        >
-          {t("Retry")}
-        </button>
+      <div className="sc-sf">
+        <div role="alert" className="rounded-xl border border-border bg-card p-6 text-foreground">
+          <p className="break-words text-sm">{loadError}</p>
+          <button
+            type="button"
+            className="dashboard-button mt-4"
+            onClick={() => {
+              if (confirmDashboardDiscard()) setReload((n) => n + 1);
+            }}
+          >
+            {t("Retry")}
+          </button>
+        </div>
       </div>
     );
 
   if (loading) {
     return (
-      <div role="status" aria-busy="true" className="grid min-h-[460px] place-items-center rounded-2xl border border-border bg-card">
-        <div className="text-center">
-          <Loader2 className="mx-auto size-6 animate-spin text-[#5968ea]" />
-          <div className="mt-3 text-[11px] font-semibold text-slate-400">
-            {t("Loading live homepage sections…")}
+      <div className="sc-sf">
+        <div role="status" aria-busy="true" className="grid min-h-[460px] place-items-center rounded-xl border border-border bg-card">
+          <div className="text-center">
+            <Loader2 className="mx-auto size-5 animate-spin text-primary" />
+            <div className="mt-3 text-[13px] text-muted-foreground">
+              {t("Loading live homepage sections…")}
+            </div>
           </div>
         </div>
       </div>
@@ -1652,6 +1685,7 @@ export default function HomepageBuilderPage({ initialDeals = false }: { initialD
 
   if (dealsOpen && dealsSection) {
     return (
+      <div className="sc-sf">
       <DealsManager
         section={dealsSection}
         products={products}
@@ -1665,39 +1699,17 @@ export default function HomepageBuilderPage({ initialDeals = false }: { initialD
         dirty={dirty}
         back={() => { if (initialDeals) navigate("/dashboard/homepage"); else setDealsOpen(false); }}
       />
+      </div>
     );
   }
 
   return (
-    <fieldset disabled={saving} aria-busy={saving} className="m-0 min-w-0 border-0 p-0">
+    <fieldset disabled={saving} aria-busy={saving} className="sc-sf m-0 min-w-0 border-0 p-0">
       <PageHeader
         eyebrow="Store content / Live CMS"
         title="Homepage section builder"
-        description="Choose which homepage sections appear and in what order."
+        description={lang === "ar" ? "اختر أقسام الصفحة الرئيسية التي تظهر وترتيبها." : "Choose which homepage sections appear and in what order."}
       >
-        <span
-          className={`rounded-full px-3 py-2 text-[10px] font-bold ${
-            dirty ? "bg-amber-50 text-amber-700" : "bg-emerald-50 text-emerald-700"
-          }`}
-        >
-          {saving ? t("Saving…") : dirty ? t("Unsaved changes") : t("All changes saved")}
-        </span>
-        <button
-          onClick={() => void saveChanges()}
-          disabled={!dirty || saving}
-          className="dashboard-button"
-        >
-          {saving ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}{" "}
-          {t("Save changes")}
-        </button>
-        <button
-          onClick={() => void publishAll()}
-          disabled={!sections.length || saving}
-          className="dashboard-button dashboard-button-primary"
-        >
-          {saving ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />}{" "}
-          {t("Publish all")}
-        </button>
         <button
           type="button"
           onClick={() => {
@@ -1718,18 +1730,42 @@ export default function HomepageBuilderPage({ initialDeals = false }: { initialD
         >
           <Plus className="size-4" /> {t("Add section")}
         </button>
+        <span
+          role="status"
+          className="sc-sf-savestate"
+          data-state={saving ? "saving" : dirty ? "dirty" : "saved"}
+        >
+          <span aria-hidden="true" className="sc-sf-dot" />
+          {saving ? t("Saving…") : dirty ? t("Unsaved changes") : t("All changes saved")}
+        </span>
+        <button
+          onClick={() => void saveChanges()}
+          disabled={!dirty || saving}
+          className="dashboard-button"
+        >
+          {saving ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}{" "}
+          {t("Save changes")}
+        </button>
+        <button
+          onClick={() => void publishAll()}
+          disabled={!sections.length || saving}
+          className="dashboard-button dashboard-button-primary"
+        >
+          {saving ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />}{" "}
+          {t("Publish all")}
+        </button>
       </PageHeader>
 
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#dfe2ff] bg-[#f5f6ff] px-4 py-3">
-        <div className="flex items-center gap-2 text-[11px] font-semibold text-[#5962b8]">
-          <Check className="size-4" />
+      <div className="sc-sf-note">
+        <p>
           {t(
             "Only published, visible sections appear on the storefront.",
           )}
-        </div>
+        </p>
         <button
+          type="button"
           onClick={() => setPreviewOpen(true)}
-          className="flex items-center gap-2 rounded-lg bg-[#14203a] px-3 py-2 text-[10px] font-bold text-white"
+          className="dashboard-button"
         >
           <Monitor className="size-3.5" /> {t("Draft preview")}
         </button>
@@ -1747,20 +1783,36 @@ export default function HomepageBuilderPage({ initialDeals = false }: { initialD
       ) : null}
 
       {!sections.length ? (
-        <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center">
-          <div className="text-sm font-bold text-slate-600">
-            {t("No homepage sections yet.")}
+        <div className="sc-sf-panel sc-sf-empty">
+          <div>
+            <div className="sc-sf-empty-title">{t("No homepage sections yet.")}</div>
+            <p className="sc-sf-empty-text">
+              {lang === "ar"
+                ? "ابدأ بقسم الواجهة الرئيسية ثم أضف الفئات والمنتجات المميزة."
+                : "Start with the hero, then add categories and featured products."}
+            </p>
+            <button
+              type="button"
+              onClick={() => setShowAdd(true)}
+              className="dashboard-button dashboard-button-primary"
+            >
+              <Plus className="size-4" /> {t("Add first section")}
+            </button>
           </div>
-          <button
-            onClick={() => setShowAdd(true)}
-            className="mt-4 inline-flex h-10 items-center gap-2 rounded-xl bg-[#5968ea] px-4 text-[11px] font-bold text-white"
-          >
-            <Plus className="size-4" /> {t("Add first section")}
-          </button>
         </div>
       ) : (
-        <div className="grid gap-4 xl:grid-cols-[320px_minmax(0,1fr)]">
-          <div className="space-y-3">
+        <div className="grid items-start gap-4 xl:grid-cols-[340px_minmax(0,1fr)]">
+          <section className="sc-sf-panel" aria-label={lang === "ar" ? "أقسام الصفحة الرئيسية" : "Homepage sections"}>
+            <div className="sc-sf-panel-head">
+              <div className="sc-sf-panel-title">
+                {lang === "ar" ? "الأقسام" : "Sections"}
+                <span className="sc-list-tab-count">{sections.length}</span>
+              </div>
+              <span className="text-xs text-muted-foreground">
+                {lang === "ar" ? "اسحب لتغيير الترتيب" : "Drag to reorder"}
+              </span>
+            </div>
+            <ol className="sc-sf-sections">
             {sections.map((section) => (
               <SectionCard
                 key={section.id}
@@ -1781,8 +1833,9 @@ export default function HomepageBuilderPage({ initialDeals = false }: { initialD
                 onMove={(direction) => move(section.id, direction)}
               />
             ))}
-          </div>
-          <div>
+            </ol>
+          </section>
+          <div className="min-w-0">
             {selected ? (
               <Editor
                 brands={brands}
@@ -1792,8 +1845,8 @@ export default function HomepageBuilderPage({ initialDeals = false }: { initialD
                 update={updateSelected}
               />
             ) : (
-              <div className="rounded-2xl border border-dashed border-slate-300 p-12 text-center text-sm text-slate-400">
-                {t("Select a section to edit it.")}
+              <div className="sc-sf-panel sc-sf-empty">
+                <p className="sc-sf-empty-text">{t("Select a section to edit it.")}</p>
               </div>
             )}
           </div>
@@ -1806,46 +1859,45 @@ export default function HomepageBuilderPage({ initialDeals = false }: { initialD
           onClick={() => setShowAdd(false)}
         >
           <div
-            className="mx-auto max-w-4xl rounded-3xl bg-white p-5 shadow-2xl sm:p-7"
+            role="dialog"
+            aria-modal="true"
+            aria-label={t("Add homepage section")}
+            className="mx-auto max-w-4xl rounded-xl border border-border bg-card p-5 shadow-2xl sm:p-6"
             onClick={(event) => event.stopPropagation()}
           >
-            <div className="mb-5 flex items-start justify-between">
-              <div>
-                <div className="text-xl font-bold tracking-[-.04em] text-[#14203a]">
+            <div className="mb-5 flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <div className="sc-sf-dialog-title">
                   {t("Add homepage section")}
                 </div>
-                <div className="mt-1 text-sm text-slate-400">
+                <div className="sc-sf-dialog-text">
                   {t(
                     "New sections start as drafts and are saved only after Save changes.",
                   )}
                 </div>
               </div>
               <button
+                type="button"
                 onClick={() => setShowAdd(false)}
-                className="grid size-9 place-items-center rounded-xl text-slate-400 hover:bg-slate-50"
+                aria-label={t("Close")}
+                className="sc-sf-icon-button"
               >
-                <X className="size-4" />
+                <X />
               </button>
             </div>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
               {(Object.keys(sectionTypeLabels) as SectionType[]).map((type) => (
                 <button
                   key={type}
+                  type="button"
                   onClick={() => addSection(type)}
-                  className="group rounded-2xl border border-slate-200 p-4 text-start transition hover:-translate-y-0.5 hover:border-indigo-300 hover:bg-indigo-50/30"
+                  className="sc-sf-choice"
                 >
-                  <div className="mb-3 flex items-center justify-between">
-                    <div className="grid size-9 place-items-center rounded-xl bg-indigo-50 text-indigo-600">
-                      <Layers3 className="size-4" />
-                    </div>
-                    <Plus className="size-4 text-slate-300 group-hover:text-indigo-500" />
+                  <div className="sc-sf-choice-title">
+                    <span className="min-w-0">{sectionTypeLabels[type]}</span>
+                    <Plus aria-hidden="true" />
                   </div>
-                  <div className="text-[12px] font-bold text-slate-700">
-                    {sectionTypeLabels[type]}
-                  </div>
-                  <div className="mt-1 text-[10px] leading-4 text-slate-400">
-                    {sectionTypeDescriptions[type]}
-                  </div>
+                  <div className="sc-sf-choice-text">{sectionTypeDescriptions[type]}</div>
                 </button>
               ))}
             </div>
@@ -1859,13 +1911,16 @@ export default function HomepageBuilderPage({ initialDeals = false }: { initialD
           onClick={() => setPreviewOpen(false)}
         >
           <div
-            className="mx-auto min-h-full max-w-6xl rounded-3xl bg-[#f7f9fc] p-4 shadow-2xl sm:p-6"
+            role="dialog"
+            aria-modal="true"
+            aria-label={t("Draft Preview")}
+            className="mx-auto min-h-full max-w-6xl rounded-xl border border-border bg-[#f7f9fc] p-4 shadow-2xl sm:p-6"
             onClick={(event) => event.stopPropagation()}
           >
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
               <div>
-                <div className="text-lg font-bold text-[#14203a]">{t("Draft Preview")}</div>
-                <div className="text-[11px] text-slate-400">
+                <div className="sc-sf-dialog-title">{t("Draft Preview")}</div>
+                <div className="sc-sf-dialog-text">
                   {t(
                     "Preview reflects the current unsaved editor state and device visibility rules.",
                   )}
@@ -1880,6 +1935,9 @@ export default function HomepageBuilderPage({ initialDeals = false }: { initialD
                   ].map(([value, Icon]) => (
                     <button
                       key={String(value)}
+                      type="button"
+                      aria-pressed={mode === value}
+                      aria-label={String(value) === "desktop" ? t("Desktop") : String(value) === "tablet" ? (lang === "ar" ? "الجهاز اللوحي" : "Tablet") : t("Mobile")}
                       onClick={() => setMode(value as DisplayMode)}
                       className={`grid size-8 place-items-center rounded-lg ${
                         mode === value ? "bg-indigo-50 text-indigo-600" : "text-slate-400"
@@ -1890,8 +1948,10 @@ export default function HomepageBuilderPage({ initialDeals = false }: { initialD
                   ))}
                 </div>
                 <button
+                  type="button"
                   onClick={() => setPreviewOpen(false)}
-                  className="grid size-9 place-items-center rounded-xl border border-slate-200 bg-white text-slate-500"
+                  aria-label={t("Close")}
+                  className="grid size-9 place-items-center rounded-lg border border-slate-200 bg-white text-slate-500"
                 >
                   <X className="size-4" />
                 </button>
@@ -1904,7 +1964,7 @@ export default function HomepageBuilderPage({ initialDeals = false }: { initialD
                   : mode === "tablet"
                     ? "mx-auto max-w-[760px]"
                     : ""
-              } space-y-3`}
+              } sc-sf-preview space-y-3`}
             >
               {visibleSections.map((section) => (
                 <HomepageSectionRenderer key={section.id} section={section} mode={mode} />

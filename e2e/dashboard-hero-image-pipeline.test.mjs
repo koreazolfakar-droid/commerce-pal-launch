@@ -294,7 +294,8 @@ test("mobile-first hero uploads always produce a storefront-readable primary ima
 });
 
 test("hero dashboard keeps phone controls compact while preserving all actions", () => {
-  assert.match(heroPage, /overflow-x-auto pb-1/);
+  // Phone: the slide list scrolls sideways instead of stacking tall cards.
+  assert.match(heroPage, /flex gap-2 overflow-x-auto p-2\.5/);
   assert.match(heroPage, /order-first col-span-2/);
   assert.match(heroPage, /grid grid-cols-2 gap-2 sm:flex sm:justify-between/);
   assert.match(heroPage, /group order-4 overflow-hidden[^"]*xl:order-4/);
