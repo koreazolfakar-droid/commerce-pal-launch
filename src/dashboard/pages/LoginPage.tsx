@@ -16,6 +16,7 @@ import {
   signInDashboard,
   updateDashboardPassword,
 } from "@/dashboard/data/catalog";
+import { preloadDashboardRoute } from "@/dashboard/config/routes";
 
 type LoginView = "signin" | "forgot" | "recovery" | "mfa";
 type SignInStep = "email" | "password";
@@ -323,6 +324,11 @@ export default function LoginPage() {
       // Storage can be blocked by the browser; sign-in does not depend on it.
     }
   }, []);
+
+  useEffect(() => {
+    // Download the home page while the person confirms the second factor.
+    if (view === "mfa" && !recoveryMode) void preloadDashboardRoute("/dashboard");
+  }, [recoveryMode, view]);
 
   useEffect(() => {
     if (recoveryMode) return;

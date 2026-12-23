@@ -7,6 +7,7 @@ import {
   ensureDashboardMfaActivated,
   getDashboardMfaStatus,
   isDashboardPasskeySupported,
+  prepareDashboardPasskeySecondFactor,
   signOutDashboard,
   verifyDashboardPasskeySecondFactor,
   verifyDashboardTotp,
@@ -194,6 +195,10 @@ export default function DashboardMfaStep({
   useEffect(() => {
     void initialize();
   }, [initialize]);
+
+  useEffect(() => {
+    if (mode === "choice") prepareDashboardPasskeySecondFactor();
+  }, [mode]);
 
   useEffect(() => {
     const updateRemaining = () => {

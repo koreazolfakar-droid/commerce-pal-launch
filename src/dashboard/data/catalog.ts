@@ -261,6 +261,25 @@ function statusToDb(status: DashboardProduct["status"]) {
 const DASHBOARD_ROLE_CACHE_TTL_MS = 15_000;
 const DASHBOARD_USER_VALIDATION_CACHE_TTL_MS = 5_000;
 const DASHBOARD_ACCESS_TOKEN_REFRESH_SKEW_MS = 5_000;
+const DASHBOARD_VERIFIED_ENTRY_TTL_MS = 10_000;
+// The server accepts a passkey ticket for five minutes.
+const DASHBOARD_PASSKEY_TICKET_REUSE_MS = 4 * 60 * 1000;
+
+// Edge Functions run in the region closest to the visitor by default. The login
+// functions make up to ten sequential database calls, so they must run in the
+// database region. Use the documented query parameter: the SDK `region` option
+// also sends an x-region header, which these functions do not allow through CORS.
+const DASHBOARD_SECURITY_FUNCTION_REGION = "ap-southeast-2";
+
+function invokeDashboardSecurityFunction(
+  name: "dashboard-auth-throttle" | "dashboard-passkey-stepup",
+  options: { body: Record<string, unknown> },
+) {
+  return supabase.functions.invoke(
+    `${name}?forceFunctionRegion=${DASHBOARD_SECURITY_FUNCTION_REGION}`,
+    options,
+  );
+}
 
 export const DASHBOARD_AUTH_REQUIRED_EVENT = "spacecall:dashboard-auth-required";
 
@@ -269,6 +288,12 @@ let dashboardRoleRequest: { userId: string; promise: Promise<DashboardRole | nul
 let dashboardValidatedUserCache: { user: User; expiresAt: number } | null = null;
 let dashboardUserValidationRequest: { userId: string; promise: Promise<User | null> } | null = null;
 let dashboardSessionRefreshRequest: Promise<boolean> | null = null;
+let dashboardVerifiedEntry: {
+  status: DashboardMfaStatus;
+  accessToken: string;
+  expiresAt: number;
+} | null = null;
+let dashboardPasskeyTicket: { request: Promise<string | null>; expiresAt: number } | null = null;
 
 function clearDashboardRoleCache() {
   dashboardRoleCache = null;
@@ -283,6 +308,16 @@ function clearDashboardUserValidationCache() {
 function clearDashboardAuthCaches() {
   clearDashboardRoleCache();
   clearDashboardUserValidationCache();
+  dashboardVerifiedEntry = null;
+  dashboardPasskeyTicket = null;
+}
+
+// Only for a user object that Auth itself has just returned.
+function rememberValidatedDashboardUser(user: User) {
+  dashboardValidatedUserCache = {
+    user,
+    expiresAt: Date.now() + DASHBOARD_USER_VALIDATION_CACHE_TTL_MS,
+  };
 }
 
 function notifyDashboardAuthRequired() {
@@ -342,10 +377,7 @@ async function getServerValidatedDashboardUser(userId: string): Promise<User | n
     const user = userResult.data.user;
     if (userResult.error || !user || user.id !== userId) return null;
 
-    dashboardValidatedUserCache = {
-      user,
-      expiresAt: Date.now() + DASHBOARD_USER_VALIDATION_CACHE_TTL_MS,
-    };
+    rememberValidatedDashboardUser(user);
     return user;
   })();
 
@@ -493,7 +525,7 @@ async function dashboardLoginThrottle(
   }
 
   try {
-    const { data, error } = await supabase.functions.invoke("dashboard-auth-throttle", {
+    const { data, error } = await invokeDashboardSecurityFunction("dashboard-auth-throttle", {
       body: { email: normalizedEmail, outcome },
     });
     if (error) throw error;
@@ -556,7 +588,7 @@ export async function signInDashboard(
     throw new Error(throttleMessage(throttle.retryAfter));
   }
 
-  const { error } = await supabase.auth.signInWithPassword({
+  const { data, error } = await supabase.auth.signInWithPassword({
     email: email.trim(),
     password,
     ...(captchaToken ? { options: { captchaToken } } : {}),
@@ -572,6 +604,7 @@ export async function signInDashboard(
   // One validated authorization/MFA round-trip replaces two sequential role lookups.
   // This still verifies the session with Auth, the staff role, AAL, MFA factors and
   // any server-side passkey step-up before deciding which screen may be shown.
+  rememberValidatedDashboardUser(data.user);
   const mfaStatus = await getDashboardMfaStatus();
   if (!mfaStatus) {
     await supabase.auth.signOut({ scope: "local" });
@@ -581,6 +614,7 @@ export async function signInDashboard(
   // Cleanup is best-effort and must not delay the mandatory second-factor screen.
   // The pre-auth throttle above remains fail-closed and is still awaited.
   void dashboardLoginThrottle(email, "success").catch(() => undefined);
+  await rememberDashboardVerifiedEntry(mfaStatus);
   return mfaStatus;
 }
 
@@ -653,7 +687,7 @@ export function isDashboardPasskeySupported() {
 }
 
 async function getDashboardPasskeyStepUpReady(): Promise<boolean> {
-  const { data, error } = await supabase.functions.invoke("dashboard-passkey-stepup", {
+  const { data, error } = await invokeDashboardSecurityFunction("dashboard-passkey-stepup", {
     body: { action: "status" },
   });
   if (error) {
@@ -663,21 +697,61 @@ async function getDashboardPasskeyStepUpReady(): Promise<boolean> {
   return data?.ready === true;
 }
 
+async function requestDashboardPasskeyTicket(): Promise<string | null> {
+  const { data, error } = await invokeDashboardSecurityFunction("dashboard-passkey-stepup", {
+    body: { action: "begin" },
+  });
+  return error || typeof data?.ticketId !== "string" ? null : data.ticketId;
+}
+
+// Called when the fingerprint choice appears, so the prompt opens sooner after a tap.
+export function prepareDashboardPasskeySecondFactor() {
+  if (!isDashboardPasskeySupported()) return;
+  if (dashboardPasskeyTicket && dashboardPasskeyTicket.expiresAt > Date.now()) return;
+  dashboardPasskeyTicket = {
+    request: requestDashboardPasskeyTicket().catch(() => null),
+    expiresAt: Date.now() + DASHBOARD_PASSKEY_TICKET_REUSE_MS,
+  };
+}
+
+// A ticket is single-use on the server, so a retry always asks for a new one.
+async function takeDashboardPasskeyTicket(): Promise<string | null> {
+  const prepared = dashboardPasskeyTicket;
+  dashboardPasskeyTicket = null;
+  const ticketId = prepared && prepared.expiresAt > Date.now() ? await prepared.request : null;
+  return ticketId ?? requestDashboardPasskeyTicket();
+}
+
+async function completeDashboardPasskeyStepUp(ticketId: string, passkeyAccessToken: string) {
+  const { data: completeData, error: completeError } = await invokeDashboardSecurityFunction(
+    "dashboard-passkey-stepup",
+    {
+      body: {
+        action: "complete",
+        ticketId,
+        passkeyAccessToken,
+      },
+    },
+  );
+  if (completeError || completeData?.ok !== true) {
+    throw new Error("Passkey verification could not be confirmed.");
+  }
+  return true;
+}
+
 export async function verifyDashboardPasskeySecondFactor(): Promise<DashboardMfaStatus> {
   if (!isDashboardPasskeySupported()) {
     throw new Error("Passkeys are not supported by this browser or secure context.");
   }
 
-  const { data: beginData, error: beginError } = await supabase.functions.invoke(
-    "dashboard-passkey-stepup",
-    { body: { action: "begin" } },
-  );
-  if (beginError || !beginData?.ticketId) {
+  const ticketId = await takeDashboardPasskeyTicket();
+  if (!ticketId) {
     throw new Error("Passkey verification could not be started. Sign in again and try once more.");
   }
 
   const verifier = createEphemeralPasskeyClient();
   let passkeyAccessToken = "";
+  let status: DashboardMfaStatus | null = null;
   try {
     const result = await verifier.auth.signInWithPasskey();
     if (result.error) {
@@ -688,32 +762,24 @@ export async function verifyDashboardPasskeySecondFactor(): Promise<DashboardMfa
       throw new Error("Passkey verification did not produce a valid proof.");
     }
 
-    const { data: completeData, error: completeError } = await supabase.functions.invoke(
-      "dashboard-passkey-stepup",
-      {
-        body: {
-          action: "complete",
-          ticketId: beginData.ticketId,
-          passkeyAccessToken,
-        },
-      },
-    );
-    if (completeError || completeData?.ok !== true) {
-      throw new Error("Passkey verification could not be confirmed.");
-    }
+    // The server's confirmation is the step-up proof. Role and factors are read
+    // alongside it, and nothing is granted until all of them have succeeded.
+    clearDashboardRoleCache();
+    const stepUp = completeDashboardPasskeyStepUp(ticketId, passkeyAccessToken);
+    [status] = await Promise.all([readDashboardMfaStatus(stepUp), stepUp]);
   } catch (cause) {
     if (cause instanceof Error) throw cause;
     throw new Error(dashboardPasskeyThrownErrorMessage(cause, "signin"));
   } finally {
-    await verifier.auth.signOut({ scope: "local" }).catch(() => undefined);
+    // Closing the temporary passkey session does not affect the main session.
+    void verifier.auth.signOut({ scope: "local" }).catch(() => undefined);
     passkeyAccessToken = "";
   }
 
-  clearDashboardRoleCache();
-  const status = await getDashboardMfaStatus();
   if (!status?.ready || !status.passkeyStepUpReady) {
     throw new Error("Passkey verification did not unlock this dashboard session.");
   }
+  await rememberDashboardVerifiedEntry(status);
   return status;
 }
 
@@ -825,6 +891,14 @@ export async function deleteDashboardPasskey(passkeyId: string): Promise<void> {
 }
 
 export async function getDashboardMfaStatus(): Promise<DashboardMfaStatus | null> {
+  return readDashboardMfaStatus();
+}
+
+// `confirmedStepUp` is the server's own answer to a passkey step-up that is being
+// completed right now; without it the step-up state is read from the server.
+async function readDashboardMfaStatus(
+  confirmedStepUp?: Promise<boolean>,
+): Promise<DashboardMfaStatus | null> {
   const user = await getValidatedDashboardUser();
   if (!user) return null;
 
@@ -839,7 +913,7 @@ export async function getDashboardMfaStatus(): Promise<DashboardMfaStatus | null
       .maybeSingle(),
     supabase.auth.mfa.getAuthenticatorAssuranceLevel(),
     supabase.auth.mfa.listFactors(),
-    getDashboardPasskeyStepUpReady(),
+    confirmedStepUp ?? getDashboardPasskeyStepUpReady(),
   ]);
 
   const { data: roleRow, error: roleError } = roleResult;
@@ -871,6 +945,33 @@ export async function getDashboardMfaStatus(): Promise<DashboardMfaStatus | null
       roleRow.mfa_required === true &&
       ((currentLevel === "aal2" && Boolean(verifiedFactor?.id)) || passkeyStepUpReady),
   };
+}
+
+// Entering the dashboard right after sign-in mounts its gate. Let it reuse the
+// server-verified result for a few seconds instead of repeating the same checks.
+// RLS still authorizes every query, and returning to the tab always revalidates.
+async function rememberDashboardVerifiedEntry(status: DashboardMfaStatus) {
+  if (!status.ready) return;
+  const {
+    data: { session },
+  } = await supabase.auth.getSession();
+  if (!session) return;
+  dashboardVerifiedEntry = {
+    status,
+    accessToken: session.access_token,
+    expiresAt: Date.now() + DASHBOARD_VERIFIED_ENTRY_TTL_MS,
+  };
+}
+
+export async function getDashboardEntryStatus(): Promise<DashboardMfaStatus | null> {
+  const verified = dashboardVerifiedEntry;
+  if (verified && verified.expiresAt > Date.now()) {
+    const {
+      data: { session },
+    } = await supabase.auth.getSession();
+    if (session?.access_token === verified.accessToken) return verified.status;
+  }
+  return getDashboardMfaStatus();
 }
 
 export async function beginDashboardTotpEnrollment(): Promise<DashboardTotpEnrollment> {
@@ -930,7 +1031,7 @@ export async function verifyDashboardTotp(
     throw new Error("Enter the numeric code from your authenticator app.");
   }
 
-  const { error } = await supabase.auth.mfa.challengeAndVerify({
+  const { data: verified, error } = await supabase.auth.mfa.challengeAndVerify({
     factorId,
     code: normalizedCode,
   });
@@ -954,26 +1055,27 @@ export async function verifyDashboardTotp(
     throw new Error("MFA verification did not promote this session to AAL2.");
   }
 
-  const beforeActivation = await getDashboardMfaStatus();
-  await activateDashboardMfaRequirement();
-
-  const status = await getDashboardMfaStatus();
+  rememberValidatedDashboardUser(verified.user);
+  let status = await getDashboardMfaStatus();
+  const wasRequired = status?.required === true;
+  // Only a first enrollment has something to activate and re-check.
+  if (!status?.required || !status.enrolledAt) {
+    await activateDashboardMfaRequirement();
+    status = await getDashboardMfaStatus();
+  }
   if (!status?.ready) {
     throw new Error("Dashboard MFA activation is incomplete.");
   }
-  if (!beforeActivation?.required) {
-    await logDashboardSecurityEvent("mfa_enabled", {
-      aal: status.currentLevel,
-    });
-  }
-  await logDashboardSecurityEvent("mfa_verified", {
-    aal: status.currentLevel,
-  });
-  await logDashboardSecurityEvent("login_success", {
-    aal: status.currentLevel,
-    mfa: true,
-  });
+  await rememberDashboardVerifiedEntry(status);
+  // The audit trail keeps its order but must not hold back a verified sign-in.
+  void logDashboardTotpSignIn(status.currentLevel, !wasRequired).catch(() => undefined);
   return status;
+}
+
+async function logDashboardTotpSignIn(aal: DashboardMfaStatus["currentLevel"], enabled: boolean) {
+  if (enabled) await logDashboardSecurityEvent("mfa_enabled", { aal });
+  await logDashboardSecurityEvent("mfa_verified", { aal });
+  await logDashboardSecurityEvent("login_success", { aal, mfa: true });
 }
 
 export async function ensureDashboardMfaActivated(): Promise<DashboardMfaStatus> {
