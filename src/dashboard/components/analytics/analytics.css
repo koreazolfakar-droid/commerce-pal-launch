@@ -8,7 +8,7 @@
  */
 .analytics-page {
   --analytics-series: var(--primary);
-  --analytics-comparison: color-mix(in oklab, var(--muted-foreground) 72%, var(--card));
+  --analytics-comparison: color-mix(in oklab, var(--muted-foreground) 82%, var(--card));
   --analytics-muted: var(--muted-foreground);
   --analytics-border: var(--border);
   --analytics-grid: color-mix(in oklab, var(--border) 75%, transparent);
