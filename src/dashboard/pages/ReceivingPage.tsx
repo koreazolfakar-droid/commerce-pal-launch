@@ -1,4 +1,12 @@
+import "@/dashboard/styles/receiving.css";
 import { PageHeader } from "@/dashboard/components/layout/PageTitle";
+import ListStatusTabs from "@/dashboard/components/layout/ListStatusTabs";
+import {
+  ReadyToReceive,
+  ReceiptStatus,
+  ReceivedUnitsChart,
+} from "@/dashboard/components/receiving/ReceivingOverview";
+import { dashboardLocale, formatDateTime } from "@/dashboard/lib/format";
 import { useDashboardUnsavedChanges } from "@/dashboard/hooks/useDashboardUnsavedChanges";
 import { useDashboardQueryState } from "@/dashboard/hooks/useDashboardQueryState";
 import { useLanguage } from "@/dashboard/i18n";
@@ -122,6 +130,8 @@ function FieldLabel({ children }: { children: React.ReactNode }) {
   );
 }
 
+const RECEIPT_STATUS_FILTERS: readonly string[] = ["all", "draft", "approved", "voided"];
+
 export type ProcurementPageMode = "purchase-orders" | "purchase-order-create" | "receiving";
 
 export default function ReceivingPage({
@@ -149,7 +159,13 @@ export default function ReceivingPage({
   const [poStatusFilter, setPoStatusFilter] = useDashboardQueryState<string>("status", "all");
   const [poSupplierFilter, setPoSupplierFilter] = useDashboardQueryState<string>("supplier", "all");
   const [poDeliveryFilter, setPoDeliveryFilter] = useDashboardQueryState<string>("delivery", "all");
+  const [receiptStatusFilter, setReceiptStatusFilter] = useDashboardQueryState<string>(
+    "receipt",
+    "all",
+    RECEIPT_STATUS_FILTERS,
+  );
   const [selectedReceiptId, setSelectedReceiptId] = useState<string | null>(null);
+  const receivePanelRef = useRef<HTMLElement | null>(null);
 
   const [supplierName, setSupplierName] = useState("");
   const [supplierCode, setSupplierCode] = useState("");
@@ -353,13 +369,17 @@ export default function ReceivingPage({
 
   const filteredReceivings = useMemo(() => {
     const needle = query.trim().toLowerCase();
-    if (!needle) return receivings;
-    return receivings.filter((receipt) =>
+    const byStatus =
+      receiptStatusFilter === "all"
+        ? receivings
+        : receivings.filter((receipt) => receipt.status === receiptStatusFilter);
+    if (!needle) return byStatus;
+    return byStatus.filter((receipt) =>
       `${receipt.receiptNumber} ${receipt.poNumber} ${receipt.supplierName} ${receipt.invoiceNumber} ${receipt.employee}`
         .toLowerCase()
         .includes(needle),
     );
-  }, [receivings, query]);
+  }, [receivings, query, receiptStatusFilter]);
 
   const resetPo = () => {
     setPoSupplierId(suppliers[0]?.id ?? "");
@@ -452,6 +472,25 @@ export default function ReceivingPage({
       };
     }
     setReceivingLines(next);
+  };
+
+  // Receive one PO from the "Ready to receive" list: same checks as the header button.
+  const receivePo = (poId: string) => {
+    if (
+      saving ||
+      mutationLock.current ||
+      (panelDirty && !window.confirm(t("Discard unsaved changes?")))
+    )
+      return;
+    markPanelSaved();
+    setPanel("receive");
+    selectReceivingPo(poId, true);
+    setInvoiceNumber("");
+    setEmployeeLabel("");
+    setReceivingNotes("");
+    window.requestAnimationFrame(() =>
+      receivePanelRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }),
+    );
   };
 
   useEffect(() => {
@@ -714,6 +753,38 @@ export default function ReceivingPage({
     }
   };
 
+  if (loading && !workspace && receivingMode) {
+    return (
+      <div role="status" aria-label={t("Loading…")} className="rc-skeleton">
+        <div className="rc-skeleton-bar h-14 max-w-md" />
+        <div className="rc-overview">
+          <div className="rc-skeleton-bar h-56" />
+          <div className="rc-skeleton-bar h-56" />
+        </div>
+        <div className="rc-skeleton-bar h-80" />
+      </div>
+    );
+  }
+
+  if (error && !workspace && receivingMode) {
+    return (
+      <div role="alert" className="rc-alert">
+        <div className="rc-alert-title">{t("Receiving could not be loaded.")}</div>
+        <div className="rc-alert-text">{error}</div>
+        <div className="rc-form-actions">
+          <button
+            type="button"
+            onClick={() => void load(true)}
+            disabled={refreshing}
+            className="dashboard-button dashboard-button-primary"
+          >
+            {refreshing ? t("Loading…") : t("Retry")}
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   if (loading && !workspace) {
     return (
       <div
@@ -745,7 +816,26 @@ export default function ReceivingPage({
     );
   }
 
-  const draftReceipts = receivings.filter((receipt) => receipt.status === "draft").length;
+  const receiptCount = (status: string) =>
+    receivings.filter((receipt) => receipt.status === status).length;
+  const receiptStatusTabs = [
+    { value: "all", label: lang === "ar" ? "الكل" : "All", count: receivings.length },
+    {
+      value: "draft",
+      label: lang === "ar" ? "بانتظار الاعتماد" : "Awaiting approval",
+      count: receiptCount("draft"),
+    },
+    {
+      value: "approved",
+      label: lang === "ar" ? "معتمد" : "Approved",
+      count: receiptCount("approved"),
+    },
+    {
+      value: "voided",
+      label: lang === "ar" ? "ملغى" : "Voided",
+      count: receiptCount("voided"),
+    },
+  ];
   const openPos = openPurchaseOrders.length;
   const receivedUnits = receivings
     .filter((receipt) => receipt.status === "approved")
@@ -755,7 +845,7 @@ export default function ReceivingPage({
     <fieldset
       disabled={saving || loading || refreshing}
       aria-busy={saving || loading || refreshing}
-      className="min-w-0"
+      className={receivingMode ? "rc-page sc-list-page min-w-0" : "min-w-0"}
     >
       {saving ? (
         <p role="status" className="mb-3 text-sm text-muted-foreground">
@@ -835,7 +925,7 @@ export default function ReceivingPage({
         )}
       </PageHeader>
 
-      {!purchaseOrderCreateMode ? (
+      {purchaseOrdersMode ? (
         <div className="dashboard-summary-grid mb-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {purchaseOrdersMode ? (
             <>
@@ -864,61 +954,25 @@ export default function ReceivingPage({
                 detail="Waiting to be submitted"
               />
             </>
-          ) : (
-            <>
-              <StatCard
-                icon={ClipboardList}
-                label={t("Open purchase orders")}
-                value={openPos}
-                detail="Available for receiving"
-              />
-              <StatCard
-                icon={ReceiptText}
-                label={t("Awaiting approval")}
-                value={draftReceipts}
-                detail="Draft receiving records"
-              />
-              <StatCard
-                icon={Boxes}
-                label={t("Approved stock units")}
-                value={receivedUnits}
-                detail="Usable units received"
-              />
-              <StatCard
-                icon={Truck}
-                label={t("Active suppliers")}
-                value={suppliers.length}
-                detail="Linked suppliers"
-              />
-            </>
-          )}
+          ) : null}
         </div>
       ) : null}
 
       {panel &&
       ((purchaseOrdersMode && panel === "supplier") ||
-        (purchaseOrderCreateMode && panel === "po") ||
-        (receivingMode && panel === "receive")) ? (
+        (purchaseOrderCreateMode && panel === "po")) ? (
         <div className="mb-5 rounded-2xl border border-indigo-100 bg-white p-4 shadow-[0_10px_28px_rgba(59,72,160,.07)] sm:p-5">
           <div className="mb-4 flex items-center justify-between">
             <div>
               <div className="text-sm font-bold text-[#14203a]">
-                {panel === "supplier"
-                  ? t("New supplier")
-                  : panel === "po"
-                    ? t("New purchase order")
-                    : t("Receive purchase order")}
+                {panel === "supplier" ? t("New supplier") : t("New purchase order")}
               </div>
               <div className="mt-1 text-[10px] text-slate-400">
-                {panel === "receive"
+                {panel === "po"
                   ? t(
-                      "Create a draft first. Stock changes only when the draft is explicitly approved.",
+                      "Set supplier, destination, delivery date and commercial terms before saving the draft.",
                     )
-                  : panel === "po"
-                    ? t(
-                        "Set supplier, destination, delivery date and commercial terms before saving the draft.",
-                      )
-                    : t("Every record is saved as you go.")}
+                  : t("Every record is saved as you go.")}
               </div>
             </div>
             <button
@@ -1274,296 +1328,6 @@ export default function ReceivingPage({
                 </div>
               </div>
             ) : null}
-
-            {panel === "receive" ? (
-              <div className="space-y-4">
-                <div className="grid gap-3 md:grid-cols-3">
-                  <label>
-                    <FieldLabel>{t("Purchase order")}</FieldLabel>
-                    <select
-                      value={receivingPoId}
-                      onChange={(event) => selectReceivingPo(event.target.value)}
-                      className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-[12px]"
-                    >
-                      <option value="">{t("Select open PO")}</option>
-                      {openPurchaseOrders.map((po) => (
-                        <option key={po.id} value={po.id}>
-                          {po.poNumber} · {po.supplierName} · {po.remainingUnits} {t("remaining")}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label>
-                    <FieldLabel>{t("Invoice number")}</FieldLabel>
-                    <input
-                      value={invoiceNumber}
-                      onChange={(event) => setInvoiceNumber(event.target.value)}
-                      placeholder={t("INV-001")}
-                      className="h-10 w-full rounded-xl border border-slate-200 px-3 text-[12px]"
-                    />
-                  </label>
-                  <label>
-                    <FieldLabel>{t("Receiving employee")}</FieldLabel>
-                    <div className="relative">
-                      <UserRound className="absolute start-3 top-1/2 size-3.5 -translate-y-1/2 text-slate-400" />
-                      <input
-                        value={employeeLabel}
-                        onChange={(event) => setEmployeeLabel(event.target.value)}
-                        placeholder={t("Optional display name")}
-                        className="h-10 w-full rounded-xl border border-slate-200 ps-9 pe-3 text-[12px]"
-                      />
-                    </div>
-                  </label>
-                </div>
-
-                {selectedReceivingPo ? (
-                  <div className="overflow-x-auto rounded-xl border border-slate-200">
-                    <table className="w-full min-w-[1080px] text-start">
-                      <thead className="bg-slate-50 text-[9px] uppercase tracking-[.08em] text-slate-400">
-                        <tr>
-                          <th className="px-3 py-2.5">{t("Item")}</th>
-                          <th className="px-3 py-2.5">{t("Expected")}</th>
-                          <th className="px-3 py-2.5">{t("Remaining")}</th>
-                          <th className="px-3 py-2.5">{t("Received")}</th>
-                          <th className="px-3 py-2.5">{t("Damaged")}</th>
-                          <th className="px-3 py-2.5">{lang === "ar" ? "مرفوض" : "Rejected"}</th>
-                          <th className="px-3 py-2.5">{t("Cost")}</th>
-                          <th className="px-3 py-2.5">{t("Difference")}</th>
-                          <th className="px-3 py-2.5">{t("Missing")}</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {selectedReceivingPo.items
-                          .filter((item) => item.remainingQuantity > 0)
-                          .map((item) => {
-                            const draft = receivingLines[item.id];
-                            if (!draft) return null;
-                            const received = integerOrZero(draft.received);
-                            const damaged = integerOrZero(draft.damaged);
-                            let preview: ReturnType<typeof previewReceivingLine> | null = null;
-                            if (
-                              Number.isInteger(received) &&
-                              Number.isInteger(damaged) &&
-                              received + damaged > 0
-                            ) {
-                              try {
-                                preview = previewReceivingLine({
-                                  remainingQuantity: item.remainingQuantity,
-                                  receivedQuantity: received,
-                                  damagedQuantity: damaged,
-                                  overageConfirmed: draft.overageConfirmed,
-                                  overageReason: draft.overageReason,
-                                });
-                              } catch {
-                                preview = null;
-                              }
-                            }
-                            const overage = Boolean(preview?.requiresOverageConfirmation);
-                            return (
-                              <tr key={item.id} className="border-t border-slate-100 align-top">
-                                <td className="px-3 py-3">
-                                  <div className="text-[11px] font-bold text-slate-700">
-                                    {item.title}
-                                  </div>
-                                  <div className="mt-0.5 font-mono text-[9px] text-slate-400">
-                                    {item.sku || "—"}
-                                  </div>
-                                  {item.freeQuantity > 0 ? (
-                                    <div className="mt-0.5 text-[10px] font-semibold text-emerald-700">
-                                      {lang === "ar"
-                                        ? `منها ${item.freeQuantity} مجاني`
-                                        : `${item.freeQuantity} of these are free`}
-                                    </div>
-                                  ) : null}
-                                  {overage ? (
-                                    <div className="mt-2 space-y-2 rounded-lg border border-amber-200 bg-amber-50 p-2">
-                                      <label className="flex items-center gap-2 text-[10px] font-bold text-amber-800">
-                                        <input
-                                          type="checkbox"
-                                          checked={draft.overageConfirmed}
-                                          onChange={(event) =>
-                                            setReceivingLines((current) => ({
-                                              ...current,
-                                              [item.id]: {
-                                                ...draft,
-                                                overageConfirmed: event.target.checked,
-                                              },
-                                            }))
-                                          }
-                                        />
-                                        {t("Confirm excess delivery")}
-                                      </label>
-                                      <input
-                                        value={draft.overageReason}
-                                        maxLength={500}
-                                        onChange={(event) =>
-                                          setReceivingLines((current) => ({
-                                            ...current,
-                                            [item.id]: {
-                                              ...draft,
-                                              overageReason: event.target.value,
-                                            },
-                                          }))
-                                        }
-                                        placeholder={t("Reason required")}
-                                        className="h-8 w-full rounded-lg border border-amber-200 bg-white px-2 text-[10px]"
-                                      />
-                                    </div>
-                                  ) : null}
-                                </td>
-                                <td className="px-3 py-3 text-[11px] font-bold text-slate-600">
-                                  {item.expectedQuantity}
-                                </td>
-                                <td className="px-3 py-3">
-                                  <div className="text-[11px] font-bold text-indigo-600">
-                                    {item.remainingQuantity}
-                                  </div>
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      setReceivingLines((current) => ({
-                                        ...current,
-                                        [item.id]: {
-                                          ...draft,
-                                          received: String(item.remainingQuantity),
-                                          damaged: "0",
-                                          overageConfirmed: false,
-                                          overageReason: "",
-                                        },
-                                      }))
-                                    }
-                                    className="mt-1 text-[9px] font-bold text-indigo-500 hover:text-indigo-700 hover:underline"
-                                  >
-                                    {t("Fill remaining")}
-                                  </button>
-                                </td>
-                                <td className="px-3 py-3">
-                                  <input
-                                    type="number"
-                                    min={0}
-                                    step={1}
-                                    value={draft.received}
-                                    onChange={(event) =>
-                                      setReceivingLines((current) => ({
-                                        ...current,
-                                        [item.id]: { ...draft, received: event.target.value },
-                                      }))
-                                    }
-                                    className="h-9 w-20 rounded-lg border border-slate-200 px-2 text-[11px]"
-                                  />
-                                </td>
-                                <td className="px-3 py-3">
-                                  <input
-                                    type="number"
-                                    min={0}
-                                    step={1}
-                                    value={draft.damaged}
-                                    onChange={(event) =>
-                                      setReceivingLines((current) => ({
-                                        ...current,
-                                        [item.id]: { ...draft, damaged: event.target.value },
-                                      }))
-                                    }
-                                    className="h-9 w-20 rounded-lg border border-slate-200 px-2 text-[11px]"
-                                  />
-                                </td>
-                                <td className="px-3 py-3">
-                                  <input
-                                    type="number"
-                                    min={0}
-                                    step={1}
-                                    value={draft.rejected}
-                                    aria-label={`${lang === "ar" ? "مرفوض" : "Rejected"}: ${item.title}`}
-                                    onChange={(event) =>
-                                      setReceivingLines((current) => ({
-                                        ...current,
-                                        [item.id]: { ...draft, rejected: event.target.value },
-                                      }))
-                                    }
-                                    className="h-9 w-20 rounded-lg border border-slate-200 px-2 text-[11px]"
-                                  />
-                                  {Number(draft.rejected) > 0 ? (
-                                    <input
-                                      value={draft.rejectionReason}
-                                      maxLength={500}
-                                      aria-label={`${lang === "ar" ? "سبب الرفض" : "Rejection reason"}: ${item.title}`}
-                                      placeholder={t("Reason required")}
-                                      onChange={(event) =>
-                                        setReceivingLines((current) => ({
-                                          ...current,
-                                          [item.id]: {
-                                            ...draft,
-                                            rejectionReason: event.target.value,
-                                          },
-                                        }))
-                                      }
-                                      className="mt-1.5 block h-9 w-40 rounded-lg border border-amber-200 bg-amber-50 px-2 text-[11px]"
-                                    />
-                                  ) : null}
-                                </td>
-                                <td className="px-3 py-3">
-                                  <input
-                                    type="number"
-                                    min={0}
-                                    step="0.01"
-                                    value={draft.unitCost}
-                                    onChange={(event) =>
-                                      setReceivingLines((current) => ({
-                                        ...current,
-                                        [item.id]: { ...draft, unitCost: event.target.value },
-                                      }))
-                                    }
-                                    className="h-9 w-24 rounded-lg border border-slate-200 px-2 text-[11px]"
-                                  />
-                                </td>
-                                <td
-                                  className={`px-3 py-3 text-[11px] font-bold ${(preview?.difference ?? 0) > 0 ? "text-amber-600" : "text-slate-600"}`}
-                                >
-                                  {preview?.difference ?? "—"}
-                                </td>
-                                <td className="px-3 py-3 text-[11px] font-bold text-rose-600">
-                                  {preview?.missingQuantity ?? "—"}
-                                </td>
-                              </tr>
-                            );
-                          })}
-                      </tbody>
-                    </table>
-                  </div>
-                ) : (
-                  <div className="rounded-xl border border-dashed border-slate-200 p-6 text-center text-[11px] text-slate-400">
-                    {t("Select an open PO to load expected and remaining quantities.")}
-                  </div>
-                )}
-
-                <label>
-                  <FieldLabel>{t("Receiving notes")}</FieldLabel>
-                  <input
-                    value={receivingNotes}
-                    onChange={(event) => setReceivingNotes(event.target.value)}
-                    placeholder={t("Optional notes")}
-                    className="h-10 w-full rounded-xl border border-slate-200 px-3 text-[12px]"
-                  />
-                </label>
-
-                <div className="flex items-start gap-2 rounded-xl border border-blue-100 bg-blue-50 p-3 text-[10px] leading-4 text-blue-700">
-                  <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
-                  {t(
-                    "Received quantity means usable units only. Damaged units are recorded separately and do not increase stock. Any physical overdelivery requires the checkbox and a reason, and the server validates it again during approval.",
-                  )}
-                </div>
-
-                <div className="flex justify-end">
-                  <button
-                    onClick={() => void saveReceiving()}
-                    disabled={saving || !selectedReceivingPo}
-                    className="h-10 rounded-xl bg-[#5968ea] px-5 text-[11px] font-bold text-white disabled:opacity-50"
-                  >
-                    {t("Create receiving draft")}
-                  </button>
-                </div>
-              </div>
-            ) : null}
           </fieldset>
         </div>
       ) : null}
@@ -1674,21 +1438,6 @@ export default function ReceivingPage({
             <span className="inline-flex items-center gap-1.5">
               <span className="size-2 rounded-full bg-amber-500" /> {t("Draft")}
             </span>
-          </div>
-        </div>
-      ) : receivingMode ? (
-        <div className="mb-4 flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 sm:flex-row sm:items-center">
-          <div className="relative min-w-0 flex-1">
-            <Search className="absolute start-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
-            <input
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder={t("Search supplier, PO, invoice, receipt, or employee")}
-              className="h-10 w-full rounded-xl border border-slate-200 ps-9 pe-3 text-[11px] outline-none focus:border-indigo-400"
-            />
-          </div>
-          <div className="text-[10px] text-slate-400">
-            {t("Select issued PO → create receiving → approve → stock movement")}
           </div>
         </div>
       ) : null}
@@ -1915,148 +1664,532 @@ export default function ReceivingPage({
         </div>
       ) : null}
 
-      {receivingMode ? (
-        <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_8px_24px_rgba(33,47,82,.04)]">
-          <div className="flex items-center justify-between border-b border-slate-100 p-4">
+      {receivingMode && panel === "receive" ? (
+        <section
+          ref={receivePanelRef}
+          className="rc-card rc-form"
+          aria-labelledby="rc-receive-title"
+        >
+          <div className="rc-card-head">
             <div>
-              <div className="text-[14px] font-bold text-[#14203a]">
-                {t("Receiving / invoice history")}
-              </div>
-              <div className="mt-1 text-[10px] text-slate-400">
+              <h2 id="rc-receive-title" className="rc-card-title">
+                {t("Receive purchase order")}
+              </h2>
+              <div className="rc-card-sub">
                 {t(
-                  "Invoice, employee, date/time, received, damaged, differences, and approval state",
+                  "Create a draft first. Stock changes only when the draft is explicitly approved.",
                 )}
               </div>
             </div>
-            <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-bold text-slate-500">
-              {filteredReceivings.length}
-            </span>
+            <button
+              type="button"
+              onClick={closePanel}
+              disabled={saving}
+              className="rc-icon-button"
+              aria-label={t("Close panel")}
+            >
+              <X className="size-4" />
+            </button>
           </div>
 
-          <div className="divide-y divide-slate-100 lg:hidden">
+          <fieldset disabled={saving} className="rc-card-body grid min-w-0 gap-4">
+            <div className="rc-fields">
+              <label className="rc-field">
+                <span className="rc-label">{t("Purchase order")}</span>
+                <select
+                  value={receivingPoId}
+                  onChange={(event) => selectReceivingPo(event.target.value)}
+                  className="rc-input"
+                >
+                  <option value="">{t("Select open PO")}</option>
+                  {openPurchaseOrders.map((po) => (
+                    <option key={po.id} value={po.id}>
+                      {po.poNumber} · {po.supplierName} · {po.remainingUnits} {t("remaining")}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="rc-field">
+                <span className="rc-label">{t("Invoice number")}</span>
+                <input
+                  value={invoiceNumber}
+                  onChange={(event) => setInvoiceNumber(event.target.value)}
+                  placeholder={t("INV-001")}
+                  className="rc-input"
+                />
+              </label>
+              <label className="rc-field">
+                <span className="rc-label">{t("Receiving employee")}</span>
+                <span className="rc-input-icon">
+                  <UserRound aria-hidden="true" />
+                  <input
+                    value={employeeLabel}
+                    onChange={(event) => setEmployeeLabel(event.target.value)}
+                    placeholder={t("Optional display name")}
+                    className="rc-input"
+                  />
+                </span>
+              </label>
+            </div>
+
+            {selectedReceivingPo ? (
+              <div className="rc-lines">
+                <table className="rc-table">
+                  <thead>
+                    <tr className="sc-list-thead-row">
+                      <th>{t("Item")}</th>
+                      <th className="is-num">{t("Expected")}</th>
+                      <th className="is-num">{t("Remaining")}</th>
+                      <th>{t("Received")}</th>
+                      <th>{t("Damaged")}</th>
+                      <th>{lang === "ar" ? "مرفوض" : "Rejected"}</th>
+                      <th>{t("Cost")}</th>
+                      <th className="is-num">{t("Difference")}</th>
+                      <th className="is-num">{t("Missing")}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {selectedReceivingPo.items
+                      .filter((item) => item.remainingQuantity > 0)
+                      .map((item) => {
+                        const draft = receivingLines[item.id];
+                        if (!draft) return null;
+                        const received = integerOrZero(draft.received);
+                        const damaged = integerOrZero(draft.damaged);
+                        let preview: ReturnType<typeof previewReceivingLine> | null = null;
+                        if (
+                          Number.isInteger(received) &&
+                          Number.isInteger(damaged) &&
+                          received + damaged > 0
+                        ) {
+                          try {
+                            preview = previewReceivingLine({
+                              remainingQuantity: item.remainingQuantity,
+                              receivedQuantity: received,
+                              damagedQuantity: damaged,
+                              overageConfirmed: draft.overageConfirmed,
+                              overageReason: draft.overageReason,
+                            });
+                          } catch {
+                            preview = null;
+                          }
+                        }
+                        const overage = Boolean(preview?.requiresOverageConfirmation);
+                        return (
+                          <tr key={item.id}>
+                            <td className="is-item">
+                              <div className="font-medium">{item.title}</div>
+                              <span className="rc-sub rc-num">{item.sku || "—"}</span>
+                              {item.freeQuantity > 0 ? (
+                                <span className="rc-free">
+                                  {lang === "ar"
+                                    ? `منها ${item.freeQuantity} مجاني`
+                                    : `${item.freeQuantity} of these are free`}
+                                </span>
+                              ) : null}
+                              {overage ? (
+                                <div className="rc-overage">
+                                  <label>
+                                    <input
+                                      type="checkbox"
+                                      checked={draft.overageConfirmed}
+                                      onChange={(event) =>
+                                        setReceivingLines((current) => ({
+                                          ...current,
+                                          [item.id]: {
+                                            ...draft,
+                                            overageConfirmed: event.target.checked,
+                                          },
+                                        }))
+                                      }
+                                    />
+                                    {t("Confirm excess delivery")}
+                                  </label>
+                                  <input
+                                    value={draft.overageReason}
+                                    maxLength={500}
+                                    aria-label={t("Reason required")}
+                                    onChange={(event) =>
+                                      setReceivingLines((current) => ({
+                                        ...current,
+                                        [item.id]: {
+                                          ...draft,
+                                          overageReason: event.target.value,
+                                        },
+                                      }))
+                                    }
+                                    placeholder={t("Reason required")}
+                                    className="rc-input"
+                                  />
+                                </div>
+                              ) : null}
+                            </td>
+                            <td className="is-num" data-label={t("Expected")}>
+                              {item.expectedQuantity}
+                            </td>
+                            <td className="is-num" data-label={t("Remaining")}>
+                              <span className="font-medium">{item.remainingQuantity}</span>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setReceivingLines((current) => ({
+                                    ...current,
+                                    [item.id]: {
+                                      ...draft,
+                                      received: String(item.remainingQuantity),
+                                      damaged: "0",
+                                      overageConfirmed: false,
+                                      overageReason: "",
+                                    },
+                                  }))
+                                }
+                                className="rc-text-button"
+                              >
+                                {t("Fill remaining")}
+                              </button>
+                            </td>
+                            <td data-label={t("Received")}>
+                              <input
+                                type="number"
+                                min={0}
+                                step={1}
+                                inputMode="numeric"
+                                aria-label={`${t("Received")} · ${item.title}`}
+                                value={draft.received}
+                                onChange={(event) =>
+                                  setReceivingLines((current) => ({
+                                    ...current,
+                                    [item.id]: { ...draft, received: event.target.value },
+                                  }))
+                                }
+                                className="rc-input"
+                              />
+                            </td>
+                            <td data-label={t("Damaged")}>
+                              <input
+                                type="number"
+                                min={0}
+                                step={1}
+                                inputMode="numeric"
+                                aria-label={`${t("Damaged")} · ${item.title}`}
+                                value={draft.damaged}
+                                onChange={(event) =>
+                                  setReceivingLines((current) => ({
+                                    ...current,
+                                    [item.id]: { ...draft, damaged: event.target.value },
+                                  }))
+                                }
+                                className="rc-input"
+                              />
+                            </td>
+                            <td data-label={lang === "ar" ? "مرفوض" : "Rejected"}>
+                              <input
+                                type="number"
+                                min={0}
+                                step={1}
+                                inputMode="numeric"
+                                aria-label={`${lang === "ar" ? "مرفوض" : "Rejected"}: ${item.title}`}
+                                value={draft.rejected}
+                                onChange={(event) =>
+                                  setReceivingLines((current) => ({
+                                    ...current,
+                                    [item.id]: { ...draft, rejected: event.target.value },
+                                  }))
+                                }
+                                className="rc-input"
+                              />
+                              {Number(draft.rejected) > 0 ? (
+                                <input
+                                  value={draft.rejectionReason}
+                                  maxLength={500}
+                                  aria-label={`${lang === "ar" ? "سبب الرفض" : "Rejection reason"}: ${item.title}`}
+                                  placeholder={t("Reason required")}
+                                  onChange={(event) =>
+                                    setReceivingLines((current) => ({
+                                      ...current,
+                                      [item.id]: {
+                                        ...draft,
+                                        rejectionReason: event.target.value,
+                                      },
+                                    }))
+                                  }
+                                  className="rc-input rc-reject-reason"
+                                />
+                              ) : null}
+                            </td>
+                            <td data-label={t("Cost")}>
+                              <input
+                                type="number"
+                                min={0}
+                                step="0.01"
+                                inputMode="decimal"
+                                aria-label={`${t("Cost")} · ${item.title}`}
+                                value={draft.unitCost}
+                                onChange={(event) =>
+                                  setReceivingLines((current) => ({
+                                    ...current,
+                                    [item.id]: { ...draft, unitCost: event.target.value },
+                                  }))
+                                }
+                                className="rc-input"
+                              />
+                            </td>
+                            <td
+                              className={`is-num ${(preview?.difference ?? 0) > 0 ? "rc-variance is-off" : ""}`}
+                              data-label={t("Difference")}
+                            >
+                              {preview?.difference ?? "—"}
+                            </td>
+                            <td
+                              className={`is-num ${(preview?.missingQuantity ?? 0) > 0 ? "rc-loss" : ""}`}
+                              data-label={t("Missing")}
+                            >
+                              {preview?.missingQuantity ?? "—"}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <div className="rc-note">
+                {t("Select an open PO to load expected and remaining quantities.")}
+              </div>
+            )}
+
+            <label className="rc-field">
+              <span className="rc-label">{t("Receiving notes")}</span>
+              <input
+                value={receivingNotes}
+                onChange={(event) => setReceivingNotes(event.target.value)}
+                placeholder={t("Optional notes")}
+                className="rc-input"
+              />
+            </label>
+
+            <div className="rc-note">
+              <AlertTriangle aria-hidden="true" />
+              <span>
+                {lang === "ar"
+                  ? "الكمية المستلمة تعني الوحدات الصالحة فقط. الوحدات التالفة تُسجَّل لحالها وما بتزيد المخزون. أي كمية زيادة عن أمر الشراء بدها تأشير المربّع وسبب، والسيرفر بيتحقق منها مرة تانية عند الاعتماد."
+                  : t(
+                      "Received quantity means usable units only. Damaged units are recorded separately and do not increase stock. Any physical overdelivery requires the checkbox and a reason, and the server validates it again during approval.",
+                    )}
+              </span>
+            </div>
+
+            <div className="rc-form-actions">
+              <button
+                type="button"
+                onClick={closePanel}
+                disabled={saving}
+                className="dashboard-button"
+              >
+                {lang === "ar" ? "إلغاء" : "Cancel"}
+              </button>
+              <button
+                type="button"
+                onClick={() => void saveReceiving()}
+                disabled={saving || !selectedReceivingPo}
+                className="dashboard-button dashboard-button-primary"
+              >
+                {t("Create receiving draft")}
+              </button>
+            </div>
+          </fieldset>
+        </section>
+      ) : null}
+
+      {receivingMode ? (
+        <div className="rc-overview">
+          <ReadyToReceive
+            purchaseOrders={openPurchaseOrders}
+            onReceive={(po) => receivePo(po.id)}
+            onScan={(po) => navigate(`/dashboard/receiving-scan/${po.id}`)}
+            onOpenPo={(po) => navigate(`/dashboard/purchase-orders/${po.id}`)}
+            onAllPos={() => navigate("/dashboard/purchase-orders")}
+          />
+          <ReceivedUnitsChart receivings={receivings} />
+        </div>
+      ) : null}
+
+      {receivingMode ? (
+        <section className="sc-list-panel" aria-label={t("Receiving / invoice history")}>
+          <ListStatusTabs
+            label={lang === "ar" ? "حالة الاستلام" : "Receipt status"}
+            value={receiptStatusFilter}
+            tabs={receiptStatusTabs}
+            onChange={setReceiptStatusFilter}
+          />
+
+          <div className="sc-list-toolbar">
+            <div className="sc-list-search">
+              <Search aria-hidden="true" />
+              <input
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                aria-label={t("Search supplier, PO, invoice, receipt, or employee")}
+                placeholder={t("Search supplier, PO, invoice, receipt, or employee")}
+                className="sc-list-control"
+              />
+            </div>
+            {query || receiptStatusFilter !== "all" ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setQuery("");
+                  setReceiptStatusFilter("all");
+                }}
+                className="sc-list-text-button"
+              >
+                {t("Clear filters")}
+              </button>
+            ) : null}
+          </div>
+
+          {refreshing ? (
+            <div className="sc-list-updating" role="status">
+              <Loader2 aria-hidden="true" />
+              {lang === "ar" ? "جارٍ التحديث…" : "Updating…"}
+            </div>
+          ) : null}
+
+          <ul className="rc-cards lg:hidden">
             {filteredReceivings.map((receipt) => (
-              <article key={receipt.id} className="p-4">
-                <div className="flex items-start justify-between gap-3">
-                  <div>
+              <li key={receipt.id}>
+                <div className="rc-card-row">
+                  <div className="min-w-0">
                     <button
                       type="button"
                       onClick={() => navigate(`/dashboard/receivings/${receipt.id}`)}
-                      className="text-start text-[12px] font-bold text-indigo-600 hover:underline"
+                      className="rc-link rc-num"
                     >
                       {t("Receipt #")} {receipt.receiptNumber}
                     </button>
-                    <div className="mt-1 text-[10px] text-slate-400">
-                      {receipt.supplierName} {t("· PO")} {receipt.poNumber} {t("· Invoice")}{" "}
-                      {receipt.invoiceNumber}
+                    <div className="rc-queue-meta">
+                      <span>{receipt.supplierName}</span>
+                      <span>
+                        {lang === "ar" ? "أمر الشراء" : t("PO")} <bdi>{receipt.poNumber}</bdi>
+                      </span>
                     </div>
                   </div>
-                  <StatusBadge status={receipt.status} />
+                  <ReceiptStatus status={receipt.status} />
                 </div>
-                <div className="mt-3 grid grid-cols-3 gap-2 text-center">
-                  <div className="rounded-lg bg-slate-50 p-2">
-                    <div className="text-[9px] text-slate-400">{t("Received")}</div>
-                    <div className="text-[12px] font-bold text-emerald-600">
-                      {receipt.stockUnits}
-                    </div>
+                <dl className="rc-facts">
+                  <div>
+                    <dt>{t("Received")}</dt>
+                    <dd className={receipt.stockUnits > 0 ? "rc-gain" : ""}>
+                      <bdi dir="ltr">
+                        {receipt.stockUnits > 0 ? `+${receipt.stockUnits}` : receipt.stockUnits}
+                      </bdi>
+                    </dd>
                   </div>
-                  <div className="rounded-lg bg-slate-50 p-2">
-                    <div className="text-[9px] text-slate-400">{t("Damaged")}</div>
-                    <div className="text-[12px] font-bold text-rose-600">
+                  <div>
+                    <dt>{t("Damaged")}</dt>
+                    <dd className={receipt.damagedUnits > 0 ? "rc-loss" : ""}>
                       {receipt.damagedUnits}
-                    </div>
+                    </dd>
                   </div>
-                  <div className="rounded-lg bg-slate-50 p-2">
-                    <div className="text-[9px] text-slate-400">{t("Employee")}</div>
-                    <div className="truncate text-[10px] font-bold text-slate-600">
-                      {receipt.employee}
-                    </div>
+                  <div>
+                    <dt>{t("Invoice")}</dt>
+                    <dd>{receipt.invoiceNumber || "—"}</dd>
                   </div>
+                </dl>
+                <div className="rc-queue-meta mt-2">
+                  <bdi>{receipt.employee}</bdi>
+                  <span>{formatDateTime(receipt.receivedAt, lang)}</span>
                 </div>
-                <div className="mt-3 flex items-center justify-between">
+                <div className="rc-card-actions">
                   <button
+                    type="button"
                     onClick={() => navigate(`/dashboard/receivings/${receipt.id}`)}
-                    className="text-[10px] font-bold text-indigo-600"
+                    className="dashboard-button"
                   >
                     {t("Open receiving")}
                   </button>
                   {receipt.status === "draft" ? (
                     <button
+                      type="button"
                       onClick={() => void approve(receipt)}
                       disabled={saving}
-                      className="flex h-8 items-center gap-1.5 rounded-lg bg-emerald-600 px-3 text-[10px] font-bold text-white disabled:opacity-50"
+                      className="dashboard-button dashboard-button-primary"
                     >
-                      <CheckCircle2 className="size-3" /> {t("Approve")}
+                      <CheckCircle2 className="size-3.5" /> {t("Approve")}
                     </button>
                   ) : null}
                 </div>
-              </article>
+              </li>
             ))}
-          </div>
+          </ul>
 
           <div className="hidden overflow-x-auto lg:block">
-            <table className="w-full min-w-[1000px] text-start">
-              <thead className="bg-[#fafbfe] text-[9px] uppercase tracking-[.1em] text-slate-400">
-                <tr>
-                  <th className="px-5 py-3">{t("Receipt")}</th>
-                  <th className="px-3 py-3">{t("Supplier / PO")}</th>
-                  <th className="px-3 py-3">{t("Invoice")}</th>
-                  <th className="px-3 py-3">{t("Received")}</th>
-                  <th className="px-3 py-3">{t("Damaged")}</th>
-                  <th className="px-3 py-3">{t("Employee")}</th>
-                  <th className="px-3 py-3">{t("Date / time")}</th>
-                  <th className="px-3 py-3">{t("Status")}</th>
-                  <th className="px-5 py-3">{t("Action")}</th>
+            <table className="rc-table min-w-[960px]">
+              <thead>
+                <tr className="sc-list-thead-row">
+                  <th>{t("Receipt")}</th>
+                  <th>{t("Supplier / PO")}</th>
+                  <th>{t("Invoice")}</th>
+                  <th className="is-num">{t("Received")}</th>
+                  <th className="is-num">{t("Damaged")}</th>
+                  <th>{t("Employee")}</th>
+                  <th>{t("Date / time")}</th>
+                  <th>{t("Status")}</th>
+                  <th className="text-end">{t("Action")}</th>
                 </tr>
               </thead>
               <tbody>
                 {filteredReceivings.map((receipt) => (
-                  <tr key={receipt.id} className="border-t border-slate-100">
-                    <td className="px-5 py-3">
+                  <tr key={receipt.id}>
+                    <td>
                       <button
                         type="button"
                         onClick={() => navigate(`/dashboard/receivings/${receipt.id}`)}
-                        className="text-[11px] font-bold text-indigo-600 hover:underline"
+                        className="rc-link rc-num"
+                        aria-label={`${t("Receipt #")} ${receipt.receiptNumber}`}
                       >
                         #{receipt.receiptNumber}
                       </button>
                     </td>
-                    <td className="px-3 py-3">
-                      <div className="text-[11px] font-semibold text-slate-700">
-                        {receipt.supplierName}
-                      </div>
-                      <div className="text-[9px] text-slate-400">
-                        {t("PO")} {receipt.poNumber}
-                      </div>
+                    <td className="max-w-[16rem]">
+                      <div className="truncate font-medium">{receipt.supplierName}</div>
+                      <span className="rc-sub truncate">
+                        {lang === "ar" ? "أمر الشراء" : t("PO")} <bdi>{receipt.poNumber}</bdi>
+                      </span>
                     </td>
-                    <td className="px-3 py-3 text-[11px] text-slate-600">
-                      {receipt.invoiceNumber}
+                    <td className="rc-num">{receipt.invoiceNumber || "—"}</td>
+                    <td className={`is-num ${receipt.stockUnits > 0 ? "rc-gain" : ""}`}>
+                      <bdi dir="ltr">
+                        {receipt.stockUnits > 0 ? `+${receipt.stockUnits}` : receipt.stockUnits}
+                      </bdi>
                     </td>
-                    <td className="px-3 py-3 text-[11px] font-bold text-emerald-600">
-                      +{receipt.stockUnits}
-                    </td>
-                    <td className="px-3 py-3 text-[11px] font-bold text-rose-600">
+                    <td className={`is-num ${receipt.damagedUnits > 0 ? "rc-loss" : ""}`}>
                       {receipt.damagedUnits}
                     </td>
-                    <td className="px-3 py-3 text-[11px] text-slate-600">{receipt.employee}</td>
-                    <td className="px-3 py-3 text-[10px] text-slate-400">
-                      {new Date(receipt.receivedAt).toLocaleString()}
+                    <td className="max-w-[12rem] truncate">
+                      <bdi>{receipt.employee}</bdi>
                     </td>
-                    <td className="px-3 py-3">
-                      <StatusBadge status={receipt.status} />
+                    <td className="whitespace-nowrap rc-muted rc-num">
+                      {formatDateTime(receipt.receivedAt, lang)}
                     </td>
-                    <td className="px-5 py-3">
-                      <div className="flex items-center gap-3">
+                    <td>
+                      <ReceiptStatus status={receipt.status} />
+                    </td>
+                    <td>
+                      <div className="rc-row-actions">
                         <button
+                          type="button"
                           onClick={() => navigate(`/dashboard/receivings/${receipt.id}`)}
-                          className="text-[10px] font-bold text-indigo-600 hover:underline"
+                          className="rc-text-button"
                         >
                           {t("Open")}
                         </button>
                         {receipt.status === "draft" ? (
                           <button
+                            type="button"
                             onClick={() => void approve(receipt)}
                             disabled={saving}
-                            className="text-[10px] font-bold text-emerald-600 hover:underline disabled:opacity-50"
+                            className="rc-text-button"
                           >
                             {t("Approve")}
                           </button>
@@ -2070,57 +2203,107 @@ export default function ReceivingPage({
           </div>
 
           {!filteredReceivings.length ? (
-            <div className="px-6 py-10 text-center text-[11px] text-slate-400">
-              {t("No receiving history yet.")}
+            <div className="rc-empty">
+              <div className="rc-empty-title">
+                {receivings.length
+                  ? lang === "ar"
+                    ? "ما في استلام بيطابق هالفلاتر"
+                    : "No receipts match these filters"
+                  : t("No receiving history yet.")}
+              </div>
+              <div className="rc-empty-text">
+                {receivings.length
+                  ? lang === "ar"
+                    ? "امسح الفلاتر أو جرّب بحث تاني."
+                    : "Clear the filters or try another search."
+                  : lang === "ar"
+                    ? "استلم أمر شراء صادر لتبدأ. كل إيصال بيطلع هون مع الفاتورة والموظف والكميات."
+                    : "Receive an issued purchase order to start. Every receipt lands here with its invoice, employee and quantities."}
+              </div>
+              {receivings.length ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setQuery("");
+                    setReceiptStatusFilter("all");
+                  }}
+                  className="dashboard-button"
+                >
+                  {t("Clear filters")}
+                </button>
+              ) : openPurchaseOrders.length ? (
+                <button
+                  type="button"
+                  onClick={() => openPanel("receive")}
+                  className="dashboard-button dashboard-button-primary"
+                >
+                  {t("Receive PO")}
+                </button>
+              ) : null}
             </div>
           ) : null}
-        </div>
+
+          <div className="sc-list-statusbar">
+            <span className="rc-num">
+              {lang === "ar"
+                ? `معروض ${filteredReceivings.length} من ${receivings.length} إيصال`
+                : `Showing ${filteredReceivings.length} of ${receivings.length} receipts`}
+            </span>
+            <span className="rc-num">
+              {lang === "ar"
+                ? `${receivedUnits.toLocaleString(dashboardLocale(lang))} وحدة معتمدة بالمخزون · ${suppliers.length} مورّد نشط`
+                : `${receivedUnits.toLocaleString(dashboardLocale(lang))} usable units approved · ${suppliers.length} active suppliers`}
+            </span>
+          </div>
+        </section>
       ) : null}
 
       {receivingMode && selectedReceipt ? (
-        <div className="mt-5 rounded-2xl border border-slate-200 bg-white shadow-[0_8px_24px_rgba(33,47,82,.04)]">
-          <div className="flex items-start justify-between border-b border-slate-100 p-4">
-            <div>
-              <div className="text-[14px] font-bold text-[#14203a]">
+        <section className="rc-card mt-4" aria-labelledby="rc-selected-title">
+          <div className="rc-card-head">
+            <div className="min-w-0">
+              <h2 id="rc-selected-title" className="rc-card-title rc-num">
                 {t("Receipt #")} {selectedReceipt.receiptNumber} {t("· Invoice")}{" "}
                 {selectedReceipt.invoiceNumber}
-              </div>
-              <div className="mt-1 text-[10px] text-slate-400">
+              </h2>
+              <div className="rc-card-sub">
                 {selectedReceipt.supplierName} {t("· PO")} {selectedReceipt.poNumber} ·{" "}
-                {new Date(selectedReceipt.receivedAt).toLocaleString()}
+                {formatDateTime(selectedReceipt.receivedAt, lang)}
               </div>
             </div>
             <button
+              type="button"
               onClick={() => setSelectedReceiptId(null)}
-              className="grid size-8 place-items-center rounded-lg hover:bg-slate-100"
+              className="rc-icon-button"
+              aria-label={t("Close panel")}
             >
-              <X className="size-4 text-slate-500" />
+              <X className="size-4" />
             </button>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[900px] text-start">
-              <thead className="bg-slate-50 text-[9px] uppercase tracking-[.08em] text-slate-400">
-                <tr>
-                  <th className="px-4 py-2.5">{t("Item")}</th>
-                  <th className="px-3 py-2.5">{t("Expected")}</th>
-                  <th className="px-3 py-2.5">{t("Remaining before")}</th>
-                  <th className="px-3 py-2.5">{t("Received")}</th>
-                  <th className="px-3 py-2.5">{t("Damaged")}</th>
-                  <th className="px-3 py-2.5">{t("Missing")}</th>
-                  <th className="px-3 py-2.5">{t("Difference")}</th>
-                  <th className="px-3 py-2.5">{t("Cost")}</th>
+            <table className="rc-table min-w-[900px]">
+              <thead>
+                <tr className="sc-list-thead-row">
+                  <th>{t("Item")}</th>
+                  <th className="is-num">{t("Expected")}</th>
+                  <th className="is-num">{t("Remaining before")}</th>
+                  <th className="is-num">{t("Received")}</th>
+                  <th className="is-num">{t("Damaged")}</th>
+                  <th className="is-num">{t("Missing")}</th>
+                  <th className="is-num">{t("Difference")}</th>
+                  <th className="is-num">{t("Cost")}</th>
                 </tr>
               </thead>
               <tbody>
                 {selectedReceipt.items.map((line) => (
-                  <tr key={line.id} className="border-t border-slate-100">
-                    <td className="px-4 py-3">
-                      <div className="text-[11px] font-bold text-slate-700">{line.title}</div>
-                      <div className="text-[9px] text-slate-400">{line.sku || "—"}</div>
+                  <tr key={line.id}>
+                    <td>
+                      <div className="font-medium">{line.title}</div>
+                      <span className="rc-sub rc-num">{line.sku || "—"}</span>
                       {line.overageQuantity > 0 ? (
-                        <div className="mt-1 text-[9px] font-semibold text-amber-600">
+                        <span className="rc-sub rc-variance is-off">
                           {t("Excess +")} {line.overageQuantity}: {line.overageReason}
-                        </div>
+                        </span>
                       ) : null}
                       {line.freeQuantity > 0 ? (
                         <div className="mt-1 text-[10px] font-semibold text-emerald-700">
@@ -2136,46 +2319,37 @@ export default function ReceivingPage({
                         </div>
                       ) : null}
                     </td>
-                    <td className="px-3 py-3 text-[11px] text-slate-600">
-                      {line.expectedQuantity}
-                    </td>
-                    <td className="px-3 py-3 text-[11px] text-slate-600">
-                      {line.remainingQuantityBefore}
-                    </td>
-                    <td className="px-3 py-3 text-[11px] font-bold text-emerald-600">
-                      {line.receivedQuantity}
-                    </td>
-                    <td className="px-3 py-3 text-[11px] font-bold text-rose-600">
+                    <td className="is-num">{line.expectedQuantity}</td>
+                    <td className="is-num">{line.remainingQuantityBefore}</td>
+                    <td className="is-num rc-gain">{line.receivedQuantity}</td>
+                    <td className={`is-num ${line.damagedQuantity > 0 ? "rc-loss" : ""}`}>
                       {line.damagedQuantity}
                     </td>
-                    <td className="px-3 py-3 text-[11px] font-bold text-rose-600">
+                    <td className={`is-num ${line.missingQuantity > 0 ? "rc-loss" : ""}`}>
                       {line.missingQuantity}
                     </td>
-                    <td
-                      className={`px-3 py-3 text-[11px] font-bold ${line.difference > 0 ? "text-amber-600" : "text-slate-600"}`}
-                    >
+                    <td className={`is-num ${line.difference > 0 ? "rc-variance is-off" : ""}`}>
                       {line.difference}
                     </td>
-                    <td className="px-3 py-3 text-[11px] text-slate-600">{money(line.unitCost)}</td>
+                    <td className="is-num">{money(line.unitCost)}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 p-4">
-            <div className="text-[10px] text-slate-400">
-              {t("Approved stock:")}
-              <b className="text-emerald-600">{selectedReceipt.stockUnits}</b> {t("· Damaged:")}{" "}
-              <b className="text-rose-600">{selectedReceipt.damagedUnits}</b>
-            </div>
+          <div className="rc-card-foot">
+            <span className="rc-num">
+              {t("Approved stock:")} <b className="rc-gain">{selectedReceipt.stockUnits}</b>{" "}
+              {t("· Damaged:")} <b className="rc-loss">{selectedReceipt.damagedUnits}</b>
+            </span>
             {selectedReceipt.status === "approved" ? (
-              <div className="flex items-center gap-1.5 text-[10px] font-bold text-emerald-600">
-                <CheckCircle2 className="size-3.5" />{" "}
+              <span className="inline-flex items-center gap-1.5">
+                <CheckCircle2 className="size-3.5 text-emerald-600" />
                 {t("Stock and inventory movement recorded atomically")}
-              </div>
+              </span>
             ) : null}
           </div>
-        </div>
+        </section>
       ) : null}
 
       {error ? (
