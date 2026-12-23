@@ -360,9 +360,9 @@ export default function PurchaseOrderDetailPage({ id }: { id: string }) {
               <StatusBadge status={po.status} />
             </div>
             <p className="sc-po-subtitle">
-              {po.supplierName}
+              <bdi>{po.supplierName}</bdi>
               <span aria-hidden="true" className="sc-po-sep" />
-              {formatDateTime(po.createdAt, lang)}
+              <bdi>{formatDateTime(po.createdAt, lang)}</bdi>
             </p>
             <p className="sc-po-help">
               {t("Purchase order details and ordered items. Receiving remains a separate workflow.")}
@@ -591,7 +591,10 @@ export default function PurchaseOrderDetailPage({ id }: { id: string }) {
                   </dl>
                   <div className="sc-po-item-cost">
                     <span>
-                      {t("Unit cost")} <span className="sc-po-num">{money(item.unitCost, po.currency)}</span>
+                      {t("Unit cost")}{" "}
+                      <bdi dir="ltr" className="sc-po-num">
+                        {money(item.unitCost, po.currency)}
+                      </bdi>
                     </span>
                     <span className="sc-po-num sc-po-strong">
                       {money(item.unitCost * item.expectedQuantity, po.currency)}
@@ -718,7 +721,7 @@ export default function PurchaseOrderDetailPage({ id }: { id: string }) {
                       {attachment.sizeBytes != null ? (
                         <>
                           <span aria-hidden="true" className="sc-po-sep" />
-                          <span className="sc-po-num">{Math.ceil(attachment.sizeBytes / 1024)} KB</span>
+                          <bdi dir="ltr" className="sc-po-num">{Math.ceil(attachment.sizeBytes / 1024)} KB</bdi>
                         </>
                       ) : null}
                     </div>

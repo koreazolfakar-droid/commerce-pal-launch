@@ -185,7 +185,7 @@
   background: var(--po-soft);
 }
 .dashboard-theme-scope .sc-po-btn:focus-visible,
-.dashboard-theme-scope .sc-po-btn:focus-within,
+.dashboard-theme-scope .sc-po-btn:has(input:focus-visible),
 .dashboard-theme-scope .sc-po-back:focus-visible {
   outline: 2px solid var(--color-ring);
   outline-offset: 2px;
@@ -255,7 +255,10 @@
   padding-inline: 0.5rem;
   border-radius: 999px;
   background: color-mix(in srgb, var(--pill) 12%, transparent);
-  color: color-mix(in srgb, var(--pill) 85%, var(--po-ink));
+  /* Mixed toward the ink so every tone keeps 4.5:1 on its tint (warning and
+     success were 3.2:1 and 4.3:1 at 85%). In dark mode the ink is light, so
+     the same mix lightens the text instead. */
+  color: color-mix(in srgb, var(--pill) 62%, var(--po-ink));
   font-size: 0.75rem;
   font-weight: 500;
   white-space: nowrap;
@@ -906,6 +909,16 @@
   border: 1px solid var(--po-line);
   border-radius: 0.75rem;
   background: var(--color-card);
+}
+/* Below lg the dashboard's fixed bottom nav (DashboardMobileNav, 4.25rem plus
+   the safe area) covers the viewport bottom, so the sticky save bar sits
+   above it instead of behind it. */
+@media (max-width: 1023.98px) {
+  .dashboard-theme-scope .sc-po-savebar {
+    inset-block-end: calc(4.25rem + env(safe-area-inset-bottom) + 0.5rem);
+    /* Fill the 0.5rem gap with the page colour so rows don't peek through. */
+    box-shadow: 0 0.5rem 0 var(--color-background);
+  }
 }
 .dashboard-theme-scope .sc-po-savebar-note {
   color: var(--po-quiet);
