@@ -1,0 +1,945 @@
+/*
+ * Point of sale (register). Presentation only: a calm two-column register
+ * with the cart always in view from tablet width up, one obvious Charge
+ * action, and large tap targets for the counter.
+ * All rules are scoped to .dashboard-theme-scope .sc-pos.
+ */
+
+.dashboard-theme-scope .sc-pos {
+  --sc-pos-radius: 0.75rem;
+  --sc-pos-line: var(--color-border);
+  min-width: 0;
+}
+
+/* ---------- Shift bar: what is open, and the shift's own actions ---------- */
+
+.dashboard-theme-scope .sc-pos-shiftbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  margin-block-end: 1rem;
+  padding-block: 0.5rem;
+  padding-inline: 1rem 0.5rem;
+  border: 1px solid var(--sc-pos-line);
+  border-radius: var(--sc-pos-radius);
+  background: var(--color-card);
+}
+
+.dashboard-theme-scope .sc-pos-shiftbar--compact {
+  inline-size: fit-content;
+  max-inline-size: 100%;
+  padding-inline: 0.75rem;
+}
+
+.dashboard-theme-scope .sc-pos-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 1.5rem;
+  min-width: 0;
+  margin: 0;
+}
+
+.dashboard-theme-scope .sc-pos-fact {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.375rem;
+  min-width: 0;
+}
+
+.dashboard-theme-scope .sc-pos-fact dt {
+  font-size: 0.75rem;
+  color: var(--color-muted-foreground);
+}
+
+.dashboard-theme-scope .sc-pos-fact dd {
+  margin: 0;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--color-foreground);
+  font-variant-numeric: tabular-nums;
+}
+
+.dashboard-theme-scope .sc-pos-fact--open dd::before {
+  content: "";
+  display: inline-block;
+  inline-size: 0.5rem;
+  block-size: 0.5rem;
+  margin-inline-end: 0.375rem;
+  border-radius: 999px;
+  background: oklch(0.62 0.15 155);
+  vertical-align: 0.05em;
+}
+
+.dashboard-theme-scope .sc-pos-shiftbar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+}
+
+.dashboard-theme-scope .sc-pos-shiftbar-actions .dashboard-button {
+  min-height: 2.5rem;
+  padding-block: 0.375rem;
+  padding-inline: 0.75rem;
+  border-radius: 0.5rem;
+  font-weight: 500;
+}
+
+.dashboard-theme-scope .sc-pos-shiftbar-actions .dashboard-button svg {
+  inline-size: 1rem;
+  block-size: 1rem;
+  flex: none;
+}
+
+/* ---------- Layout: cart and ticket side by side from tablet width ---------- */
+
+.dashboard-theme-scope .sc-pos .pos-shell {
+  gap: 1rem;
+}
+
+@media (min-width: 768px) {
+  .dashboard-theme-scope .sc-pos .pos-shell {
+    grid-template-columns: minmax(0, 1fr) 19rem;
+    align-items: start;
+  }
+  .dashboard-theme-scope .sc-pos .pos-side {
+    position: sticky;
+    top: 1rem;
+  }
+  /* The ticket is always visible here, so the floating bar is not needed. */
+  .dashboard-theme-scope .sc-pos .pos-charge-bar {
+    display: none;
+  }
+}
+
+@media (min-width: 1280px) {
+  .dashboard-theme-scope .sc-pos .pos-shell {
+    grid-template-columns: minmax(0, 1fr) 23rem;
+  }
+}
+
+.dashboard-theme-scope .sc-pos-sale {
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+/* ---------- Scan field ---------- */
+
+.dashboard-theme-scope .sc-pos-scan-input {
+  inline-size: 100%;
+  block-size: 3.25rem;
+  padding-inline: 2.75rem 5.5rem;
+  border: 1px solid var(--sc-pos-line);
+  border-radius: var(--sc-pos-radius);
+  background: var(--color-card);
+  color: var(--color-foreground);
+  outline: none;
+  transition:
+    border-color 120ms ease,
+    box-shadow 120ms ease;
+}
+
+@media (max-width: 1023px) {
+  /* Keyboard hints are for desktop counters; on touch screens they only take room.
+     (billing.css sets .pos-key's display outside Tailwind's layers, so the
+     markup's "hidden lg:inline-grid" alone never hid it.) */
+  .dashboard-theme-scope .sc-pos .pos-key {
+    display: none;
+  }
+  .dashboard-theme-scope .sc-pos-scan-input {
+    padding-inline-end: 2.75rem;
+  }
+}
+
+.dashboard-theme-scope .sc-pos-scan-input::placeholder {
+  color: var(--color-muted-foreground);
+}
+
+.dashboard-theme-scope .sc-pos-scan-input:focus {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--color-primary) 18%, transparent);
+}
+
+.dashboard-theme-scope .sc-pos-results {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-start: calc(100% + 0.375rem);
+  z-index: 30;
+  max-block-size: min(60dvh, 26rem);
+  overflow-y: auto;
+  margin: 0;
+  padding: 0.25rem;
+  list-style: none;
+  border: 1px solid var(--sc-pos-line);
+  border-radius: var(--sc-pos-radius);
+  background: var(--color-card);
+  box-shadow: 0 8px 24px oklch(0.2 0.02 260 / 0.1);
+}
+
+.dashboard-theme-scope .sc-pos-result {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  inline-size: 100%;
+  min-block-size: 3.5rem;
+  padding: 0.5rem 0.625rem;
+  border-radius: 0.5rem;
+  text-align: start;
+  color: var(--color-foreground);
+}
+
+.dashboard-theme-scope .sc-pos-result[data-active="true"] {
+  background: var(--color-muted);
+}
+
+.dashboard-theme-scope .sc-pos-result:disabled {
+  cursor: not-allowed;
+}
+
+.dashboard-theme-scope .sc-pos-result:disabled .sc-pos-result-title,
+.dashboard-theme-scope .sc-pos-result:disabled .sc-pos-result-price {
+  color: var(--color-muted-foreground);
+}
+
+.dashboard-theme-scope .sc-pos-result-title {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.dashboard-theme-scope .sc-pos-result-meta,
+.dashboard-theme-scope .sc-pos-result-stock {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.75rem;
+  color: var(--color-muted-foreground);
+}
+
+.dashboard-theme-scope .sc-pos-result-stock[data-out="true"] {
+  color: oklch(0.55 0.2 25);
+}
+
+.dashboard-theme-scope .sc-pos-result-price {
+  display: block;
+  font-size: 0.875rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Thumbnails ---------- */
+
+.dashboard-theme-scope .sc-pos-thumb {
+  display: grid;
+  place-items: center;
+  flex: none;
+  inline-size: 2.5rem;
+  block-size: 2.5rem;
+  overflow: hidden;
+  border: 1px solid var(--sc-pos-line);
+  border-radius: 0.5rem;
+  background: var(--color-muted);
+  color: var(--color-muted-foreground);
+}
+
+.dashboard-theme-scope .sc-pos-thumb img {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
+
+/* ---------- Cart panel ---------- */
+
+.dashboard-theme-scope .sc-pos-panel {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--sc-pos-line);
+  border-radius: var(--sc-pos-radius);
+  background: var(--color-card);
+}
+
+.dashboard-theme-scope .sc-pos-cart {
+  container: sc-pos-cart / inline-size;
+}
+
+.dashboard-theme-scope .sc-pos-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-block-size: 3rem;
+  padding-inline: 1rem 0.5rem;
+  border-block-end: 1px solid var(--sc-pos-line);
+}
+
+.dashboard-theme-scope .sc-pos-panel-title {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--color-foreground);
+}
+
+.dashboard-theme-scope .sc-pos-panel-count {
+  font-size: 0.8125rem;
+  font-weight: 400;
+  color: var(--color-muted-foreground);
+  font-variant-numeric: tabular-nums;
+}
+
+.dashboard-theme-scope .sc-pos-text-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-block-size: 2.5rem;
+  padding-inline: 0.625rem;
+  border-radius: 0.5rem;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--color-muted-foreground);
+}
+
+.dashboard-theme-scope .sc-pos-text-button:hover:not(:disabled) {
+  background: var(--color-muted);
+  color: var(--color-foreground);
+}
+
+.dashboard-theme-scope .sc-pos-text-button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.dashboard-theme-scope .sc-pos-text-button--danger:hover:not(:disabled) {
+  color: oklch(0.55 0.2 25);
+}
+
+.dashboard-theme-scope .sc-pos-empty {
+  display: grid;
+  place-items: center;
+  min-block-size: 16rem;
+  padding: 2.5rem 1.5rem;
+  text-align: center;
+}
+
+.dashboard-theme-scope .sc-pos-empty-title {
+  margin: 0.75rem 0 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--color-foreground);
+}
+
+.dashboard-theme-scope .sc-pos-empty-hint {
+  margin: 0.25rem 0 0;
+  font-size: 0.8125rem;
+  color: var(--color-muted-foreground);
+}
+
+.dashboard-theme-scope .sc-pos-shortcuts {
+  display: none;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem 1.25rem;
+  margin: 1.25rem 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.75rem;
+  color: var(--color-muted-foreground);
+}
+
+@media (min-width: 1024px) {
+  .dashboard-theme-scope .sc-pos-shortcuts {
+    display: flex;
+  }
+}
+
+.dashboard-theme-scope .sc-pos-shortcuts li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+/* Keyboard hint: readable (12px) instead of the 10px default. */
+.dashboard-theme-scope .sc-pos .pos-key {
+  min-inline-size: 1.5rem;
+  block-size: 1.25rem;
+  padding-inline: 0.25rem;
+  border: 1px solid currentColor;
+  border-radius: 0.25rem;
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1;
+  opacity: 0.7;
+}
+
+/* ---------- Cart lines ---------- */
+
+.dashboard-theme-scope .sc-pos-lines {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dashboard-theme-scope .sc-pos-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.625rem;
+  min-width: 0;
+  padding: 0.75rem 1rem;
+}
+
+.dashboard-theme-scope .sc-pos-line + .sc-pos-line {
+  border-block-start: 1px solid var(--sc-pos-line);
+}
+
+.dashboard-theme-scope .sc-pos-line-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    "thumb text total"
+    "controls controls controls";
+  align-items: center;
+  gap: 0.625rem 0.75rem;
+  min-width: 0;
+}
+
+.dashboard-theme-scope .sc-pos-line-row > .sc-pos-thumb {
+  grid-area: thumb;
+}
+
+.dashboard-theme-scope .sc-pos-line-text {
+  grid-area: text;
+  min-width: 0;
+}
+
+.dashboard-theme-scope .sc-pos-line-total {
+  grid-area: total;
+  text-align: end;
+}
+
+.dashboard-theme-scope .sc-pos-line-controls {
+  grid-area: controls;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+@container sc-pos-cart (min-width: 600px) {
+  .dashboard-theme-scope .sc-pos-line-row {
+    grid-template-columns: auto minmax(0, 1fr) auto 6.5rem;
+    grid-template-areas: "thumb text controls total";
+  }
+  .dashboard-theme-scope .sc-pos-line-controls {
+    justify-content: flex-end;
+    gap: 0.75rem;
+  }
+}
+
+.dashboard-theme-scope .sc-pos-line-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.35;
+  color: var(--color-foreground);
+}
+
+.dashboard-theme-scope .sc-pos-line-variant {
+  font-weight: 400;
+  color: var(--color-muted-foreground);
+}
+
+.dashboard-theme-scope .sc-pos-line-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.75rem;
+  margin: 0.125rem 0 0;
+  font-size: 0.75rem;
+  color: var(--color-muted-foreground);
+  font-variant-numeric: tabular-nums;
+}
+
+.dashboard-theme-scope .sc-pos-line-net {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--color-foreground);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.dashboard-theme-scope .sc-pos-line-gross {
+  font-size: 0.75rem;
+  color: var(--color-muted-foreground);
+  text-decoration: line-through;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.dashboard-theme-scope .sc-pos-stepper {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--sc-pos-line);
+  border-radius: 0.5rem;
+  background: var(--color-card);
+}
+
+.dashboard-theme-scope .sc-pos-stepper button {
+  display: grid;
+  place-items: center;
+  inline-size: 2.5rem;
+  block-size: 2.5rem;
+  color: var(--color-foreground);
+}
+
+.dashboard-theme-scope .sc-pos-stepper button:first-child {
+  border-start-start-radius: 0.5rem;
+  border-end-start-radius: 0.5rem;
+}
+
+.dashboard-theme-scope .sc-pos-stepper button:last-child {
+  border-start-end-radius: 0.5rem;
+  border-end-end-radius: 0.5rem;
+}
+
+.dashboard-theme-scope .sc-pos-stepper button:hover {
+  background: var(--color-muted);
+}
+
+.dashboard-theme-scope .sc-pos-stepper input {
+  inline-size: 3rem;
+  block-size: 2.5rem;
+  border: 0;
+  border-inline: 1px solid var(--sc-pos-line);
+  background: transparent;
+  text-align: center;
+  font-size: 0.875rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-foreground);
+}
+
+.dashboard-theme-scope .sc-pos-line-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.dashboard-theme-scope .sc-pos-icon-button {
+  display: grid;
+  place-items: center;
+  inline-size: 2.5rem;
+  block-size: 2.5rem;
+  border-radius: 0.5rem;
+  color: var(--color-muted-foreground);
+}
+
+.dashboard-theme-scope .sc-pos-icon-button:hover {
+  background: var(--color-muted);
+  color: oklch(0.55 0.2 25);
+}
+
+.dashboard-theme-scope .sc-pos-line-issue {
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: oklch(0.55 0.2 25);
+}
+
+/* Serial / IMEI capture inside a line. */
+.dashboard-theme-scope .sc-pos-serials {
+  display: grid;
+  gap: 0.5rem;
+  min-width: 0;
+  padding: 0.625rem;
+  border: 1px solid var(--sc-pos-line);
+  border-radius: 0.5rem;
+  background: color-mix(in oklab, var(--color-muted) 55%, transparent);
+}
+
+.dashboard-theme-scope .sc-pos-serials-label {
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--color-muted-foreground);
+}
+
+.dashboard-theme-scope .sc-pos-serials-label[data-missing="true"] {
+  color: oklch(0.5 0.13 70);
+}
+
+.dashboard-theme-scope .sc-pos-serials form {
+  display: flex;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.dashboard-theme-scope .sc-pos-serials input {
+  flex: 1 1 auto;
+  min-width: 0;
+  block-size: 2.5rem;
+  padding-inline: 0.75rem;
+  border: 1px solid var(--sc-pos-line);
+  border-radius: 0.5rem;
+  background: var(--color-card);
+  font-size: 0.875rem;
+  color: var(--color-foreground);
+  outline: none;
+}
+
+.dashboard-theme-scope .sc-pos-serials input:focus {
+  border-color: var(--color-primary);
+}
+
+.dashboard-theme-scope .sc-pos-serials .dashboard-button {
+  min-height: 2.5rem;
+  border-radius: 0.5rem;
+}
+
+.dashboard-theme-scope .sc-pos-serial-chip {
+  display: inline-flex;
+  align-items: center;
+  block-size: 2.5rem;
+  padding-inline-start: 0.625rem;
+  border: 1px solid var(--sc-pos-line);
+  border-radius: 0.5rem;
+  background: var(--color-card);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-foreground);
+}
+
+.dashboard-theme-scope .sc-pos-serial-chip button {
+  display: grid;
+  place-items: center;
+  inline-size: 2.5rem;
+  block-size: 2.5rem;
+  color: var(--color-muted-foreground);
+}
+
+.dashboard-theme-scope .sc-pos-serial-chip button:hover {
+  color: oklch(0.55 0.2 25);
+}
+
+/* ---------- Ticket: customer, totals, Charge ---------- */
+
+.dashboard-theme-scope .sc-pos-ticket-section {
+  display: grid;
+  gap: 0.5rem;
+  padding: 1rem;
+}
+
+.dashboard-theme-scope .sc-pos-ticket-section + .sc-pos-ticket-section {
+  border-block-start: 1px solid var(--sc-pos-line);
+}
+
+.dashboard-theme-scope .sc-pos-field {
+  display: grid;
+  gap: 0.375rem;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--color-foreground);
+}
+
+.dashboard-theme-scope .sc-pos-field-hint {
+  font-weight: 400;
+  color: var(--color-muted-foreground);
+}
+
+.dashboard-theme-scope .sc-pos-input {
+  inline-size: 100%;
+  min-block-size: 2.5rem;
+  padding-inline: 0.75rem;
+  border: 1px solid var(--sc-pos-line);
+  border-radius: 0.5rem;
+  background: var(--color-card);
+  font-size: 0.875rem;
+  font-weight: 400;
+  color: var(--color-foreground);
+  outline: none;
+}
+
+.dashboard-theme-scope textarea.sc-pos-input {
+  padding-block: 0.5rem;
+}
+
+.dashboard-theme-scope .sc-pos-input:focus {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--color-primary) 15%, transparent);
+}
+
+.dashboard-theme-scope .sc-pos-details > summary {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-block-size: 2.5rem;
+  cursor: pointer;
+  list-style: none;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--color-muted-foreground);
+}
+
+.dashboard-theme-scope .sc-pos-details > summary::-webkit-details-marker {
+  display: none;
+}
+
+.dashboard-theme-scope .sc-pos-details > summary:hover {
+  color: var(--color-foreground);
+}
+
+.dashboard-theme-scope .sc-pos-details > summary svg {
+  transition: transform 120ms ease;
+}
+
+.dashboard-theme-scope .sc-pos-details[open] > summary svg {
+  transform: rotate(180deg);
+}
+
+.dashboard-theme-scope .sc-pos-details-body {
+  display: grid;
+  gap: 0.5rem;
+  padding-block-end: 0.25rem;
+}
+
+.dashboard-theme-scope .sc-pos-totals {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+.dashboard-theme-scope .sc-pos-totals > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-block-size: 2rem;
+}
+
+.dashboard-theme-scope .sc-pos-totals dt {
+  color: var(--color-muted-foreground);
+}
+
+.dashboard-theme-scope .sc-pos-totals dd {
+  margin: 0;
+  color: var(--color-foreground);
+  font-variant-numeric: tabular-nums;
+}
+
+.dashboard-theme-scope .sc-pos-totals .sc-pos-text-button {
+  min-block-size: 2.5rem;
+  margin-block: -0.25rem;
+  margin-inline-start: -0.625rem;
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+
+.dashboard-theme-scope .sc-pos-grand {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-block-start: 0.25rem;
+  padding-block-start: 0.75rem;
+  border-block-start: 1px solid var(--sc-pos-line);
+}
+
+.dashboard-theme-scope .sc-pos-grand dt {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--color-foreground);
+}
+
+.dashboard-theme-scope .sc-pos-grand-value {
+  font-size: 1.75rem;
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+  color: var(--color-foreground);
+  font-variant-numeric: tabular-nums;
+}
+
+.dashboard-theme-scope .sc-pos-grand-alt {
+  margin-block-start: 0.125rem;
+  font-size: 0.8125rem;
+  color: var(--color-muted-foreground);
+  font-variant-numeric: tabular-nums;
+}
+
+.dashboard-theme-scope .sc-pos-issues {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0.625rem 0.75rem;
+  list-style: none;
+  border: 1px solid color-mix(in oklab, oklch(0.55 0.2 25) 30%, transparent);
+  border-radius: 0.5rem;
+  background: color-mix(in oklab, oklch(0.55 0.2 25) 6%, transparent);
+  font-size: 0.8125rem;
+  color: oklch(0.5 0.19 25);
+}
+
+.dashboard-theme-scope .sc-pos .sc-pos-charge {
+  justify-content: center;
+  inline-size: 100%;
+  min-block-size: 3.5rem;
+  border-radius: var(--sc-pos-radius);
+  font-size: 1rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.dashboard-theme-scope .sc-pos .sc-pos-charge:disabled {
+  opacity: 1;
+  border-color: var(--sc-pos-line);
+  background: var(--color-muted);
+  color: var(--color-muted-foreground);
+}
+
+.dashboard-theme-scope .sc-pos-check {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-block-size: 2.5rem;
+  font-size: 0.8125rem;
+  color: var(--color-muted-foreground);
+  cursor: pointer;
+}
+
+.dashboard-theme-scope .sc-pos-check input {
+  inline-size: 1rem;
+  block-size: 1rem;
+  accent-color: var(--color-primary);
+}
+
+/* ---------- Phone: floating Charge bar ---------- */
+
+.dashboard-theme-scope .sc-pos .pos-charge-bar .sc-pos-charge {
+  justify-content: space-between;
+  padding-inline: 1.25rem;
+  box-shadow: 0 6px 20px oklch(0.2 0.02 260 / 0.18);
+}
+
+.dashboard-theme-scope .sc-pos .pos-charge-bar .sc-pos-charge:disabled {
+  background: var(--color-card);
+  color: var(--color-muted-foreground);
+}
+
+/* ---------- Loading and error ---------- */
+
+.dashboard-theme-scope .sc-pos-skeleton {
+  display: grid;
+  gap: 1rem;
+}
+
+.dashboard-theme-scope .sc-pos-skeleton-block {
+  border-radius: var(--sc-pos-radius);
+  background: var(--color-muted);
+  animation: sc-pos-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes sc-pos-pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-theme-scope .sc-pos-skeleton-block {
+    animation: none;
+  }
+}
+
+.dashboard-theme-scope .sc-pos-error {
+  max-inline-size: 32rem;
+  margin-inline: auto;
+  padding: 1.25rem;
+  border: 1px solid var(--sc-pos-line);
+  border-radius: var(--sc-pos-radius);
+  background: var(--color-card);
+}
+
+.dashboard-theme-scope .sc-pos-error-title {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--color-foreground);
+}
+
+.dashboard-theme-scope .sc-pos-error-text {
+  margin: 0.375rem 0 1rem;
+  font-size: 0.8125rem;
+  color: var(--color-muted-foreground);
+}
+
+@media (max-width: 767px) {
+  .dashboard-theme-scope .sc-pos-shiftbar {
+    padding-inline: 0.75rem;
+  }
+  .dashboard-theme-scope .sc-pos-facts {
+    gap: 0.25rem 1rem;
+  }
+  .dashboard-theme-scope .sc-pos-shiftbar-actions {
+    flex: 1 1 100%;
+  }
+  .dashboard-theme-scope .sc-pos-shiftbar-actions .dashboard-button {
+    flex: 1 1 0;
+  }
+  .dashboard-theme-scope .sc-pos-line {
+    padding-inline: 0.75rem;
+  }
+  .dashboard-theme-scope .sc-pos-empty {
+    min-block-size: 10rem;
+    padding-block: 1.75rem;
+  }
+}
+
+/* Dark mode keeps the same structure; only status hues need lifting. */
+.dark .dashboard-theme-scope .sc-pos-issues,
+.dashboard-theme-scope.dark .sc-pos-issues {
+  color: oklch(0.78 0.12 25);
+}
+
+/* Product names can be Latin inside the Arabic UI (and the reverse). Let each
+   name take its own direction so the ellipsis cuts its real end, not its
+   beginning, while it stays aligned with the rest of the row. */
+.dashboard-theme-scope .sc-pos-result-title,
+.dashboard-theme-scope .sc-pos-line-title {
+  unicode-bidi: plaintext;
+  text-align: left;
+}
+
+[dir="rtl"] .dashboard-theme-scope .sc-pos-result-title,
+[dir="rtl"] .dashboard-theme-scope .sc-pos-line-title {
+  text-align: right;
+}
+
+/* Dark mode: the red and amber status text above is tuned for light surfaces
+   (about 3:1 on a dark card). Lift it so it keeps 4.5:1 on dark surfaces too. */
+.dark .dashboard-theme-scope .sc-pos-result-stock[data-out="true"],
+.dark .dashboard-theme-scope .sc-pos-line-issue,
+.dark .dashboard-theme-scope .sc-pos-text-button--danger:hover:not(:disabled),
+.dark .dashboard-theme-scope .sc-pos-icon-button:hover,
+.dark .dashboard-theme-scope .sc-pos-serial-chip button:hover {
+  color: oklch(0.78 0.12 25);
+}
+
+.dark .dashboard-theme-scope .sc-pos-serials-label[data-missing="true"] {
+  color: oklch(0.82 0.12 80);
+}
