@@ -1,20 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import {
-  ArrowDownToLine,
-  BarChart3,
-  Boxes,
-  CalendarDays,
-  CircleDollarSign,
-  Package,
-  PackageX,
-  RefreshCw,
-  ShoppingBag,
-  Tags,
-  TriangleAlert,
-  Users,
-  Wallet,
-} from "lucide-react";
-import { PageTitle } from "@/dashboard/components/layout/PageTitle";
+import { ArrowDownToLine, CalendarDays, RefreshCw } from "lucide-react";
+import { PageHeader } from "@/dashboard/components/layout/PageTitle";
 import { useLanguage } from "@/dashboard/i18n";
 import { downloadCsv } from "@/dashboard/lib/exportCsv";
 import { analyticsRange, type AnalyticsPeriod } from "@/dashboard/lib/analytics";
@@ -23,6 +9,7 @@ import { useAnalyticsResource } from "@/dashboard/hooks/useAnalyticsResource";
 import { useDashboardRealtimeRefresh } from "@/dashboard/hooks/useDashboardRealtimeRefresh";
 import {
   AnalyticsError,
+  AnalyticsPanel,
   AnalyticsSkeleton,
   SmartKpi,
 } from "@/dashboard/components/analytics/AnalyticsPrimitives";
@@ -134,69 +121,177 @@ export default function AnalyticsPage() {
       ],
     ]);
   };
+  const tr = (en: string, arabic: string) => (lang === "ar" ? arabic : en);
+  const kpiStrip = data ? (
+    <>
+      <section className="analytics-panel analytics-overview" aria-label={tr("Sales", "المبيعات")}>
+        <div className="analytics-kpi-grid analytics-kpi-strip">
+          <SmartKpi
+            periodMetric
+            title="Gross sales"
+            value={money(data.current.grossSales)}
+            current={data.current.grossSales}
+            previous={data.previous?.grossSales}
+            helper={t("Eligible completed merchandise subtotal")}
+            href="/dashboard/sales"
+          />
+          <SmartKpi
+            periodMetric
+            title="Net sales"
+            value={money(data.current.netSales)}
+            current={data.current.netSales}
+            previous={data.previous?.netSales}
+            helper={t("After discounts · before shipping")}
+            href="/dashboard/sales"
+          />
+          <SmartKpi
+            periodMetric
+            title="Orders"
+            value={integer(data.current.orders)}
+            current={data.current.orders}
+            previous={data.previous?.orders}
+            helper={t("Orders created in this period")}
+            href="/dashboard/orders"
+          />
+          <SmartKpi
+            periodMetric
+            title="Average order value"
+            value={money(data.current.aov)}
+            current={data.current.aov}
+            previous={data.previous?.aov}
+            helper={`${integer(data.current.paidOrders)} ${t("eligible completed orders")}`}
+            href="/dashboard/sales"
+          />
+        </div>
+        <AnalyticsCharts snapshot={data} compare={compare} period={period} />
+      </section>
+      <AnalyticsPanel
+        className="analytics-catalog"
+        title={tr("Catalog and stock", "الكتالوج والمخزون")}
+        description={tr(
+          "Current totals. They don't change with the selected period.",
+          "إجماليات حالية لا تتغيّر مع الفترة المحددة.",
+        )}
+      >
+        <div className="analytics-kpi-grid analytics-kpi-strip">
+          <SmartKpi
+            title="Customers"
+            value={integer(data.catalog.customers)}
+            current={data.catalog.customers}
+            helper={t("Registered customers")}
+            href="/dashboard/customers"
+          />
+          <SmartKpi
+            title="Products"
+            value={integer(data.catalog.products)}
+            current={data.catalog.products}
+            helper={t("Current catalog total")}
+            href="/dashboard/products"
+          />
+          <SmartKpi
+            title="Units on hand"
+            value={integer(data.catalog.totalUnits)}
+            current={data.catalog.totalUnits}
+            helper={t("Tracked active variants")}
+            href="/dashboard/inventory"
+          />
+          <SmartKpi
+            title="Low stock"
+            value={integer(data.catalog.lowStock)}
+            current={data.catalog.lowStock}
+            helper={`${t("1–10 units")} · ${integer(data.catalog.criticalStock)} ${t("critical")}`}
+            status={
+              data.catalog.criticalStock
+                ? "critical"
+                : data.catalog.lowStock
+                  ? "warning"
+                  : "normal"
+            }
+            href="/dashboard/inventory?attention=low"
+          />
+          <SmartKpi
+            title="Out of stock"
+            value={integer(data.catalog.outOfStock)}
+            current={data.catalog.outOfStock}
+            helper={t("Tracked active variants at zero")}
+            status={data.catalog.outOfStock ? "critical" : "normal"}
+            href="/dashboard/inventory?attention=out"
+          />
+          <SmartKpi
+            title="Visible brands"
+            value={integer(data.catalog.visibleBrands)}
+            current={data.catalog.visibleBrands}
+            helper={t("Brands currently visible")}
+            href="/dashboard/brands"
+          />
+        </div>
+      </AnalyticsPanel>
+    </>
+  ) : null;
   return (
     <div className="analytics-page" aria-busy={loading}>
-      <header className="analytics-header">
-        <PageTitle
-          eyebrow="Store performance"
-          title="Analytics"
-          description="A clearer view of sales, stock and what comes next."
-        />
-        <div className="analytics-header-actions">
-          <button type="button" className="analytics-button" onClick={refresh} disabled={loading}>
-            <RefreshCw className={`size-4 ${loading ? "animate-spin" : ""}`} />
-            {t("Refresh")}
-          </button>
-          <button
-            type="button"
-            className="analytics-button primary"
-            onClick={exportReport}
-            disabled={!data || loading || !!error || !range}
-          >
-            <ArrowDownToLine className="size-4" />
-            {t("Export report")}
-          </button>
-        </div>
-      </header>
+      <PageHeader
+        eyebrow="Store performance"
+        title="Analytics"
+        description="A clearer view of sales, stock and what comes next."
+      >
+        <button type="button" className="dashboard-button" onClick={refresh} disabled={loading}>
+          <RefreshCw aria-hidden="true" className={`size-4 ${loading ? "animate-spin" : ""}`} />
+          {t("Refresh")}
+        </button>
+        <button
+          type="button"
+          className="dashboard-button dashboard-button-primary"
+          onClick={exportReport}
+          disabled={!data || loading || !!error || !range}
+        >
+          <ArrowDownToLine aria-hidden="true" className="size-4" />
+          {t("Export report")}
+        </button>
+      </PageHeader>
       <section className="analytics-toolbar" aria-label={t("Analytics filters")}>
-        <div className="analytics-periods" role="group" aria-label={t("Report period")}>
-          {(["7D", "30D", "90D", "12M", "custom"] as const).map((value) => (
-            <button
-              type="button"
-              key={value}
-              aria-pressed={period === value}
-              onClick={() => {
-                setAnchor(new Date());
-                setPeriod(value);
-              }}
-            >
-              {t(value === "custom" ? "Custom" : value)}
-            </button>
-          ))}
-        </div>
-        <div className="analytics-toolbar-options">
-          <label className="analytics-compare">
-            <input
-              type="checkbox"
-              checked={compare}
-              onChange={(e) => setCompare(e.target.checked)}
-            />
-            {t("Compare to previous period")}
-          </label>
-          <label>
-            <span className="sr-only">{t("Report currency")}</span>
-            <select
-              aria-label={t("Report currency")}
-              value={currency}
-              onChange={(e) => setCurrency(e.target.value)}
-            >
-              {Array.from(new Set([currency, ...knownCurrencies, ...(data?.currencies ?? [])])).map((code) => (
-                <option key={code} value={code}>
-                  {code}
-                </option>
-              ))}
-            </select>
-          </label>
+        <div className="analytics-toolbar-row">
+          <div className="analytics-periods" role="group" aria-label={t("Report period")}>
+            {(["7D", "30D", "90D", "12M", "custom"] as const).map((value) => (
+              <button
+                type="button"
+                key={value}
+                aria-pressed={period === value}
+                onClick={() => {
+                  setAnchor(new Date());
+                  setPeriod(value);
+                }}
+              >
+                {t(value === "custom" ? "Custom" : value)}
+              </button>
+            ))}
+          </div>
+          <div className="analytics-toolbar-options">
+            <label className="analytics-compare">
+              <input
+                type="checkbox"
+                checked={compare}
+                onChange={(e) => setCompare(e.target.checked)}
+              />
+              {t("Compare to previous period")}
+            </label>
+            <label className="analytics-currency">
+              <span className="sr-only">{t("Report currency")}</span>
+              <select
+                aria-label={t("Report currency")}
+                value={currency}
+                onChange={(e) => setCurrency(e.target.value)}
+              >
+                {Array.from(
+                  new Set([currency, ...knownCurrencies, ...(data?.currencies ?? [])]),
+                ).map((code) => (
+                  <option key={code} value={code}>
+                    {code}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
         </div>
         {period === "custom" && (
           <div className="analytics-custom-dates">
@@ -222,150 +317,55 @@ export default function AnalyticsPage() {
             </label>
           </div>
         )}
+        {range && (
+          <div className="analytics-report-meta">
+            <span>
+              <CalendarDays aria-hidden="true" className="size-4" />
+              <bdi>{dateRange(range.start, range.end)}</bdi> · UTC
+            </span>
+            {compare && (
+              <span>
+                {t("Compared with")} <bdi>{dateRange(range.previousStart, range.previousEnd)}</bdi>
+              </span>
+            )}
+            {updatedAt && (
+              <time dateTime={updatedAt.toISOString()}>
+                {t("Updated")}{" "}
+                {updatedAt.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" })}
+              </time>
+            )}
+          </div>
+        )}
       </section>
       {rangeResult.error && (
         <p className="analytics-error" role="alert">
           {t(rangeResult.error)}
         </p>
       )}
-      {range && (
-        <div className="analytics-report-meta">
-          <span>
-            <CalendarDays className="size-3.5" />
-            {dateRange(range.start, range.end)} · UTC
-          </span>
-          {compare && (
-            <span>
-              {t("Compared with")} {dateRange(range.previousStart, range.previousEnd)}
-            </span>
-          )}
-          {updatedAt && (
-            <time dateTime={updatedAt.toISOString()}>
-              {t("Updated")}{" "}
-              {updatedAt.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" })}
-            </time>
-          )}
-        </div>
-      )}
-      <p className="analytics-caption">
-        {t("Sales and orders follow the selected period; catalog and stock show current totals.")}
-      </p>
       {loading ? (
         <>
-          <p role="status" className="analytics-caption">
-            {lang === "ar" ? "جارٍ تحميل التقرير للفترة والعملة المحددتين…" : "Loading the report for the selected period and currency…"}
+          <p role="status" className="sr-only">
+            {tr(
+              "Loading the report for the selected period and currency…",
+              "جارٍ تحميل التقرير للفترة والعملة المحددتين…",
+            )}
           </p>
-          <AnalyticsSkeleton cards={10} />
-          <div className="analytics-chart-grid">
-            <AnalyticsSkeleton />
-            <AnalyticsSkeleton />
+          <div className="analytics-panel analytics-overview analytics-loading">
+            <AnalyticsSkeleton cards={4} />
+            <div className="analytics-chart-grid analytics-trend-grid" aria-hidden="true">
+              <div className="analytics-chart-placeholder" />
+              <div className="analytics-chart-placeholder" />
+            </div>
+          </div>
+          <div className="analytics-panel analytics-catalog analytics-loading">
+            <AnalyticsSkeleton cards={6} />
           </div>
         </>
       ) : error ? (
         <AnalyticsError message={error} onRetry={refresh} />
-      ) : data ? (
-        <>
-          <div className="analytics-kpi-grid">
-            <SmartKpi
-              periodMetric
-              title="Gross sales"
-              value={money(data.current.grossSales)}
-              current={data.current.grossSales}
-              previous={data.previous?.grossSales}
-              icon={CircleDollarSign}
-              helper={t("Eligible completed merchandise subtotal")}
-              href="/dashboard/sales"
-            />
-            <SmartKpi
-              periodMetric
-              title="Net sales"
-              value={money(data.current.netSales)}
-              current={data.current.netSales}
-              previous={data.previous?.netSales}
-              icon={Wallet}
-              helper={t("After discounts · before shipping")}
-              href="/dashboard/sales"
-            />
-            <SmartKpi
-              periodMetric
-              title="Orders"
-              value={integer(data.current.orders)}
-              current={data.current.orders}
-              previous={data.previous?.orders}
-              icon={ShoppingBag}
-              helper={t("Orders created in this period")}
-              href="/dashboard/orders"
-            />
-            <SmartKpi
-              periodMetric
-              title="Average order value"
-              value={money(data.current.aov)}
-              current={data.current.aov}
-              previous={data.previous?.aov}
-              icon={BarChart3}
-              helper={`${integer(data.current.paidOrders)} ${t("eligible completed orders")}`}
-              href="/dashboard/sales"
-            />
-            <SmartKpi
-              title="Customers"
-              value={integer(data.catalog.customers)}
-              current={data.catalog.customers}
-              icon={Users}
-              helper={t("Registered customers")}
-              href="/dashboard/customers"
-            />
-            <SmartKpi
-              title="Products"
-              value={integer(data.catalog.products)}
-              current={data.catalog.products}
-              icon={Package}
-              helper={t("Current catalog total")}
-              href="/dashboard/products"
-            />
-            <SmartKpi
-              title="Units on hand"
-              value={integer(data.catalog.totalUnits)}
-              current={data.catalog.totalUnits}
-              icon={Boxes}
-              helper={t("Tracked active variants")}
-              href="/dashboard/inventory"
-            />
-            <SmartKpi
-              title="Low stock"
-              value={integer(data.catalog.lowStock)}
-              current={data.catalog.lowStock}
-              icon={TriangleAlert}
-              helper={`${t("1–10 units")} · ${integer(data.catalog.criticalStock)} ${t("critical")}`}
-              status={
-                data.catalog.criticalStock
-                  ? "critical"
-                  : data.catalog.lowStock
-                    ? "warning"
-                    : "normal"
-              }
-              href="/dashboard/inventory?attention=low"
-            />
-            <SmartKpi
-              title="Out of stock"
-              value={integer(data.catalog.outOfStock)}
-              current={data.catalog.outOfStock}
-              icon={PackageX}
-              helper={t("Tracked active variants at zero")}
-              status={data.catalog.outOfStock ? "critical" : "normal"}
-              href="/dashboard/inventory?attention=out"
-            />
-            <SmartKpi
-              title="Visible brands"
-              value={integer(data.catalog.visibleBrands)}
-              current={data.catalog.visibleBrands}
-              icon={Tags}
-              helper={t("Brands currently visible")}
-              href="/dashboard/brands"
-            />
-          </div>
-          <AnalyticsCharts snapshot={data} compare={compare} />
-        </>
-      ) : null}
+      ) : (
+        kpiStrip
+      )}
       <InventoryAlertCenter revision={revision} />
       {data && range && !error && !loading && (
         <>
@@ -384,6 +384,9 @@ export default function AnalyticsPage() {
           {t(
             "Orders use creation date; sales use completion date. Comparisons use the same elapsed duration immediately before the selected range. All boundaries use UTC. Catalog totals are current and have no historical comparison.",
           )}
+        </p>
+        <p>
+          {t("Sales and orders follow the selected period; catalog and stock show current totals.")}
         </p>
       </details>
     </div>

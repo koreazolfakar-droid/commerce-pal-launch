@@ -1,4 +1,6 @@
+import "@/dashboard/styles/storefront.css";
 import { PageHeader } from "@/dashboard/components/layout/PageTitle";
+import { formatDateTime } from "@/dashboard/lib/format";
 import { useLanguage } from "@/dashboard/i18n";
 import { useDashboardUnsavedChanges } from "@/dashboard/hooks/useDashboardUnsavedChanges";
 import { HeroVisualEditor } from "@/dashboard/components/HeroVisualEditor";
@@ -19,6 +21,7 @@ import {
   UploadCloud,
   X,
 } from "lucide-react";
+import { heroIsArtworkOnly } from "@/lib/heroDesign";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import ImageOptimizationPreview from "@/dashboard/components/ImageOptimizationPreview";
@@ -128,10 +131,22 @@ function fromSlide(slide: DashboardHeroSlide): DashboardHeroInput {
 
 function statusBadge(slide: DashboardHeroSlide) {
   const state = getHeroScheduleState(slide);
-  if (state === "live") return { label: "Live", className: "bg-emerald-50 text-emerald-700" };
-  if (state === "scheduled") return { label: "Scheduled", className: "bg-blue-50 text-blue-700" };
-  if (state === "expired") return { label: "Expired", className: "bg-amber-50 text-amber-700" };
-  return { label: "Draft", className: "bg-slate-100 text-slate-600" };
+  if (state === "live") return { label: "Live", tone: "success" };
+  if (state === "scheduled") return { label: "Scheduled", tone: "info" };
+  if (state === "expired") return { label: "Expired", tone: "warning" };
+  return { label: "Draft", tone: undefined };
+}
+
+// Schedule states have no shared Arabic translation yet, so name them here.
+const STATUS_AR: Record<string, string> = {
+  Live: "منشور",
+  Scheduled: "مجدول",
+  Expired: "منتهي",
+  Draft: "مسودة",
+};
+
+function statusText(label: string, lang: string, t: (key: string) => string) {
+  return lang === "ar" ? (STATUS_AR[label] ?? t(label)) : t(label);
 }
 
 function targetHref(form: DashboardHeroInput) {
@@ -182,20 +197,21 @@ function MediaLibraryModal({
 }) {
   const { t } = useLanguage();
   return (
-    <div className="fixed inset-0 z-[90] grid place-items-center bg-slate-950/50 p-4 backdrop-blur-sm">
-      <div className="max-h-[86vh] w-full max-w-4xl overflow-hidden rounded-3xl bg-white shadow-2xl">
-        <div className="flex items-center justify-between border-b border-slate-100 px-6 py-5">
-          <div>
-            <div className="text-[10px] font-bold uppercase tracking-[.16em] text-indigo-500">
-              {t("Media storage")}
+    <div className="fixed inset-0 z-[90] grid place-items-center bg-slate-950/50 p-4">
+      <div role="dialog" aria-modal="true" aria-label={t("Hero media library")} className="max-h-[86vh] w-full max-w-4xl overflow-hidden rounded-xl border border-border bg-card shadow-2xl">
+        <div className="flex items-center justify-between gap-3 border-b border-border px-5 py-4">
+          <div className="min-w-0">
+            <div className="sc-sf-dialog-title">{t("Hero media library")}</div>
+            <div className="sc-sf-dialog-text">
+              {t("Media storage")}: <span className="tabular-nums">{assets.length}</span>
             </div>
-            <div className="mt-1 text-lg font-bold text-[#14203a]">{t("Hero media library")}</div>
           </div>
           <button
             onClick={onClose}
-            className="grid size-9 place-items-center rounded-xl bg-slate-100 text-slate-500"
+            aria-label={t("Close")}
+            className="sc-sf-icon-button"
           >
-            <X className="size-4" />
+            <X />
           </button>
         </div>
         <div className="max-h-[68vh] overflow-y-auto p-5">
@@ -205,7 +221,7 @@ function MediaLibraryModal({
                 <button
                   key={asset.id}
                   onClick={() => onSelect(asset)}
-                  className="overflow-hidden rounded-2xl border border-slate-200 bg-white text-start transition hover:border-indigo-400 hover:shadow-md"
+                  className="overflow-hidden rounded-lg border border-border bg-card text-start transition hover:border-primary focus-visible:border-primary"
                 >
                   <div className="aspect-[4/3] bg-slate-50">
                     <img
@@ -215,10 +231,10 @@ function MediaLibraryModal({
                     />
                   </div>
                   <div className="p-3">
-                    <div className="truncate text-[10px] font-bold text-slate-700">
+                    <div className="truncate text-[13px] font-medium text-foreground" dir="ltr">
                       {asset.fileName}
                     </div>
-                    <div className="mt-1 text-[9px] text-slate-400">
+                    <div className="mt-1 text-xs tabular-nums text-muted-foreground">
                       {asset.sizeBytes
                         ? `${(asset.sizeBytes / 1024 / 1024).toFixed(2)} MB`
                         : t("Stored media")}
@@ -228,7 +244,7 @@ function MediaLibraryModal({
               ))}
             </div>
           ) : (
-            <div className="py-16 text-center text-sm text-slate-400">
+            <div className="py-16 text-center text-sm text-muted-foreground">
               {t("No hero images uploaded yet.")}
             </div>
           )}
@@ -449,7 +465,12 @@ export default function HeroBannersPage() {
       toast.error("Choose a destination before publishing the primary button.");
       return;
     }
-    if (form.isPublished && form.targetType !== "none" && !primaryLabel) {
+    if (
+      form.isPublished &&
+      form.targetType !== "none" &&
+      !primaryLabel &&
+      !heroIsArtworkOnly(form)
+    ) {
       toast.error("Add a primary button label before publishing.");
       return;
     }
@@ -746,19 +767,25 @@ export default function HeroBannersPage() {
     ? selected.titleEn || selected.titleAr || "Untitled hero"
     : "Create hero slide";
   const editorSubtitle = selected
-    ? `Last updated ${new Date(selected.updatedAt).toLocaleString()}`
-    : "New draft · changes stay local until you create the slide.";
+    ? lang === "ar"
+      ? `آخر تحديث ${formatDateTime(selected.updatedAt, lang)}`
+      : `Last updated ${formatDateTime(selected.updatedAt, lang)}`
+    : lang === "ar"
+      ? "مسودة جديدة. تبقى التغييرات هنا حتى تنشئ الشريحة."
+      : "New draft. Changes stay here until you create the slide.";
 
   if (loading && !slides.length) {
     return (
-      <div role="status" aria-busy="true" className="grid min-h-[480px] place-items-center rounded-2xl border border-border bg-card">
-        <Loader2 className="size-6 animate-spin text-[#5968ea]" />
+      <div className="sc-sf">
+        <div role="status" aria-busy="true" aria-label={lang === "ar" ? "جارٍ تحميل الشرائح" : "Loading slides"} className="grid min-h-[480px] place-items-center rounded-xl border border-border bg-card">
+          <Loader2 className="size-5 animate-spin text-primary" />
+        </div>
       </div>
     );
   }
 
   return (
-    <div>
+    <div className="sc-sf">
       {imageEditor.dialog}
       {loadError ? (
         <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
@@ -773,7 +800,7 @@ export default function HeroBannersPage() {
       <PageHeader
         eyebrow="Store content / CMS"
         title="Hero banners"
-        description="Hero banners, their schedule, links and images in both languages."
+        description={lang === "ar" ? "بنرات الواجهة الرئيسية، مواعيد عرضها وروابطها وصورها باللغتين. تتبدّل الشرائح المنشورة تلقائيًا كل 5 ثوانٍ حسب ترتيبها." : "Hero banners, their schedule, links and images in both languages. Published slides rotate every 5 seconds, in this order."}
       >
         <button
           onClick={() => window.open("/", "_blank", "noopener,noreferrer")}
@@ -797,35 +824,36 @@ export default function HeroBannersPage() {
         </button>
       </PageHeader>
 
-      <div className="mb-4 flex gap-2 overflow-x-auto pb-1 sm:grid sm:grid-cols-2 sm:gap-3 sm:overflow-visible sm:pb-0 lg:grid-cols-4">
-        {[
-          ["Total slides", slides.length],
-          ["Live", liveCount],
-          ["Scheduled", scheduledCount],
-          ["Media assets", media.length],
-        ].map(([label, value]) => (
-          <div
-            key={String(label)}
-            className="min-w-[108px] flex-1 rounded-xl border border-slate-200 bg-white p-3 sm:min-w-0 sm:rounded-2xl sm:p-4"
-          >
-            <div className="text-[10px] text-slate-400">{t(String(label))}</div>
-            <div className="mt-1 text-xl font-bold text-[#14203a]">{value}</div>
-          </div>
-        ))}
-      </div>
-
-      <div className="grid gap-3 sm:gap-4 xl:grid-cols-[320px_minmax(0,1fr)]">
-        <aside className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
-          <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
-            <div className="text-[12px] font-bold text-[#14203a]">{t("Slides")}</div>
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:gap-4 xl:grid-cols-[320px_minmax(0,1fr)]">
+        <aside className="sc-sf-panel self-start">
+          <div className="sc-sf-panel-head">
+            <div className="min-w-0">
+              <div className="sc-sf-panel-title">
+                {t("Slides")}
+                <span className="sc-list-tab-count">{slides.length}</span>
+              </div>
+              <div className="mt-1 flex flex-wrap items-center gap-1.5" aria-label={lang === "ar" ? "حالة الشرائح" : "Slide status"}>
+                <span className="sc-sf-pill" data-tone="success">
+                  {statusText("Live", lang, t)} <span className="tabular-nums">{liveCount}</span>
+                </span>
+                <span className="sc-sf-pill" data-tone="info">
+                  {statusText("Scheduled", lang, t)} <span className="tabular-nums">{scheduledCount}</span>
+                </span>
+                <span className="sc-sf-pill" title={t("Media assets")}>
+                  {lang === "ar" ? "صور المكتبة" : "Library images"} <span className="tabular-nums">{media.length}</span>
+                </span>
+              </div>
+            </div>
             <button
               onClick={newSlide}
-              className="grid size-8 place-items-center rounded-lg bg-indigo-50 text-indigo-600"
+              aria-label={t("New slide")}
+              title={t("New slide")}
+              className="sc-sf-icon-button"
             >
-              <Plus className="size-4" />
+              <Plus />
             </button>
           </div>
-          <div className="flex gap-2 overflow-x-auto p-2.5 sm:p-3 xl:block xl:max-h-[760px] xl:divide-y xl:divide-slate-100 xl:overflow-y-auto xl:p-0">
+          <div className="flex gap-2 overflow-x-auto p-2.5 sm:p-3 xl:block xl:max-h-[760px] xl:overflow-y-auto xl:p-0">
             {slides.map((slide, index) => {
               const badge = statusBadge(slide);
               return (
@@ -842,9 +870,10 @@ export default function HeroBannersPage() {
                     setSelectedId(slide.id);
                     setForm(fromSlide(slide));
                   }}
-                  className={`grid min-w-[196px] grid-cols-[52px_1fr] gap-2.5 rounded-xl border p-2.5 text-start transition sm:min-w-[230px] sm:grid-cols-[64px_1fr] sm:gap-3 sm:p-3 xl:min-w-0 xl:rounded-none xl:border-x-0 xl:border-b-0 xl:first:border-t-0 ${selectedId === slide.id ? "border-indigo-200 bg-indigo-50/70" : "border-slate-100 bg-white hover:bg-slate-50"}`}
+                  aria-current={selectedId === slide.id ? "true" : undefined}
+                  className={`sc-sf-slide grid w-full min-w-[196px] grid-cols-[52px_1fr] gap-2.5 border p-2.5 text-start transition sm:min-w-[230px] sm:grid-cols-[64px_1fr] sm:gap-3 sm:p-3 xl:min-w-0 xl:border-x-0 xl:border-b-0 xl:first:border-t-0 ${selectedId === slide.id ? "is-selected" : "border-border bg-card hover:bg-muted/50"}`}
                 >
-                  <div className="grid h-12 w-[52px] place-items-center overflow-hidden rounded-lg bg-slate-100 sm:h-14 sm:w-16 sm:rounded-xl">
+                  <div className="grid h-12 w-[52px] place-items-center overflow-hidden rounded-md border border-border bg-muted sm:h-14 sm:w-16">
                     {slide.imageUrl ? (
                       <img src={slide.imageUrl} alt="" className="size-full object-cover" />
                     ) : (
@@ -852,24 +881,27 @@ export default function HeroBannersPage() {
                     )}
                   </div>
                   <div className="min-w-0">
-                    <div className="truncate text-[11px] font-bold text-slate-700">
+                    <div className="truncate text-[13px] font-semibold text-foreground">
                       {slide.titleEn || slide.titleAr || `Slide ${index + 1}`}
                     </div>
                     <div className="mt-1 flex items-center gap-1.5">
-                      <span
-                        className={`rounded-full px-2 py-0.5 text-[9px] font-bold ${badge.className}`}
-                      >
-                        {badge.label}
+                      <span className="sc-sf-pill" data-tone={badge.tone}>
+                        {statusText(badge.label, lang, t)}
                       </span>
-                      <span className="text-[9px] text-slate-400">#{index + 1}</span>
+                      <span className="text-xs tabular-nums text-muted-foreground">#{index + 1}</span>
                     </div>
                   </div>
                 </button>
               );
             })}
             {!slides.length ? (
-              <div className="min-w-full px-5 py-10 text-center text-[11px] text-slate-400">
-                {t("No hero slides yet.")}
+              <div className="min-w-full px-5 py-10 text-center">
+                <div className="sc-sf-empty-title">{t("No hero slides yet.")}</div>
+                <p className="sc-sf-empty-text">
+                  {lang === "ar"
+                    ? "أنشئ أول شريحة: صورة للكمبيوتر وأخرى للجوال، عنوان وزر."
+                    : "Create the first slide: a desktop and a mobile image, a title and a button."}
+                </p>
               </div>
             ) : null}
           </div>
@@ -880,27 +912,19 @@ export default function HeroBannersPage() {
             <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
               <div className="min-w-0">
                 <div className="mb-2 flex flex-wrap items-center gap-2">
-                  <span
-                    className={`rounded-full px-2.5 py-1 text-[9px] font-black uppercase tracking-[.12em] ${
-                      editorMode === "edit"
-                        ? "bg-indigo-50 text-indigo-700"
-                        : "bg-amber-50 text-amber-700"
-                    }`}
-                  >
+                  <span className="sc-sf-pill" data-tone={editorMode === "edit" ? undefined : "warning"}>
                     {editorMode === "edit" ? t("Editing slide") : t("New slide")}
                   </span>
                   {selected ? (
-                    <span
-                      className={`rounded-full px-2.5 py-1 text-[9px] font-bold ${statusBadge(selected).className}`}
-                    >
-                      {statusBadge(selected).label}
+                    <span className="sc-sf-pill" data-tone={statusBadge(selected).tone}>
+                      {statusText(statusBadge(selected).label, lang, t)}
                     </span>
                   ) : null}
                 </div>
-                <h2 className="truncate text-[18px] font-bold tracking-[-.03em] text-[#14203a]">
+                <h2 className="truncate text-[17px] font-semibold text-foreground">
                   {editorTitle}
                 </h2>
-                <p className="mt-1 text-[10px] text-slate-400">{editorSubtitle}</p>
+                <p className="mt-1 text-xs text-muted-foreground">{editorSubtitle}</p>
               </div>
 
               <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
@@ -910,7 +934,8 @@ export default function HeroBannersPage() {
                       aria-label={t("Move slide up")}
                       onClick={() => void move(-1)}
                       disabled={busy || dirty}
-                      className="grid size-9 place-items-center rounded-xl border border-slate-200 text-slate-500 disabled:opacity-40"
+                      title={t("Move slide up")}
+                      className="dashboard-button justify-center px-2.5"
                     >
                       <ArrowUp className="size-4" />
                     </button>
@@ -918,21 +943,22 @@ export default function HeroBannersPage() {
                       aria-label={t("Move slide down")}
                       onClick={() => void move(1)}
                       disabled={busy || dirty}
-                      className="grid size-9 place-items-center rounded-xl border border-slate-200 text-slate-500 disabled:opacity-40"
+                      title={t("Move slide down")}
+                      className="dashboard-button justify-center px-2.5"
                     >
                       <ArrowDown className="size-4" />
                     </button>
                     <button
                       onClick={() => void duplicate()}
                       disabled={busy || dirty}
-                      className="flex h-9 items-center gap-2 rounded-xl border border-slate-200 px-3 text-[10px] font-bold text-slate-600 disabled:opacity-40"
+                      className="dashboard-button justify-center"
                     >
                       <Copy className="size-3.5" /> {t("Duplicate")}
                     </button>
                     <button
                       onClick={() => void remove()}
                       disabled={busy}
-                      className="flex h-9 items-center gap-2 rounded-xl border border-rose-200 px-3 text-[10px] font-bold text-rose-600 disabled:opacity-40"
+                      className="dashboard-button justify-center text-destructive"
                     >
                       <Trash2 className="size-3.5" /> {t("Delete")}
                     </button>
@@ -941,7 +967,7 @@ export default function HeroBannersPage() {
                 <button
                   onClick={() => void save()}
                   disabled={busy || hasPendingHeroImages || !formDirty}
-                  className="order-first col-span-2 flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-[#5968ea] px-4 text-[10px] font-bold text-white disabled:opacity-40 sm:order-none sm:col-auto sm:h-9 sm:w-auto"
+                  className="dashboard-button dashboard-button-primary order-first col-span-2 w-full justify-center sm:order-none sm:col-auto sm:w-auto"
                 >
                   {saving ? (
                     <Loader2 className="size-3.5 animate-spin" />
@@ -1661,28 +1687,38 @@ export default function HeroBannersPage() {
                   </span>
                 </label>
                 <label>
-                  <span className="mb-1.5 block text-[11px] font-bold text-slate-600">
-                    {t("Starts at")}
-                  </span>
+                  <span className="sc-sf-label">{t("Starts at")}</span>
                   <input
                     type="datetime-local"
                     value={form.startsAt}
                     onChange={(e) =>
                       setForm((current) => ({ ...current, startsAt: e.target.value }))
                     }
-                    className="h-10 w-full rounded-xl border border-slate-200 px-3 text-[11px]"
+                    dir="ltr"
+                    className="sc-sf-input tabular-nums"
                   />
+                  {lang === "ar" && form.startsAt ? (
+                    // The browser draws this field in its own (English) date format.
+                    <span className="mt-1 block text-xs text-muted-foreground">
+                      {formatDateTime(form.startsAt, lang)}
+                    </span>
+                  ) : null}
                 </label>
                 <label>
-                  <span className="mb-1.5 block text-[11px] font-bold text-slate-600">
-                    {t("Ends at")}
-                  </span>
+                  <span className="sc-sf-label">{t("Ends at")}</span>
                   <input
                     type="datetime-local"
                     value={form.endsAt}
                     onChange={(e) => setForm((current) => ({ ...current, endsAt: e.target.value }))}
-                    className="h-10 w-full rounded-xl border border-slate-200 px-3 text-[11px]"
+                    dir="ltr"
+                    className="sc-sf-input tabular-nums"
                   />
+                  {lang === "ar" && form.endsAt ? (
+                    // The browser draws this field in its own (English) date format.
+                    <span className="mt-1 block text-xs text-muted-foreground">
+                      {formatDateTime(form.endsAt, lang)}
+                    </span>
+                  ) : null}
                 </label>
               </div>
             </div>

@@ -1,3 +1,7 @@
+// The storefront answers on both hosts, and hero ads are stored with one absolute
+// URL, so each host has to accept images served by the other.
+const STOREFRONT_IMAGE_ORIGINS = "https://spacecallapp.store https://www.spacecallapp.store";
+
 export function buildContentSecurityPolicy(nonce?: string) {
   const backendHttpOrigins = new Set([
     "https://rtwyankpxtffqqrasyzw.supabase.co",
@@ -36,7 +40,7 @@ export function buildContentSecurityPolicy(nonce?: string) {
     "style-src 'self' 'unsafe-inline'",
     "style-src-attr 'unsafe-inline'",
     "font-src 'self' data:",
-    `img-src 'self' data: blob: ${[...backendHttpOrigins].join(" ")} https://images.unsplash.com https://maps.gstatic.com https://maps.googleapis.com https://*.googleapis.com https://*.ggpht.com https://*.googleusercontent.com`,
+    `img-src 'self' data: blob: ${[...backendHttpOrigins].join(" ")} ${STOREFRONT_IMAGE_ORIGINS} https://images.unsplash.com https://maps.gstatic.com https://maps.googleapis.com https://*.googleapis.com https://*.ggpht.com https://*.googleusercontent.com`,
     `media-src 'self' blob: ${[...backendHttpOrigins].join(" ")}`,
     `connect-src 'self' ${[...backendHttpOrigins].join(" ")} ${[...backendWebSocketOrigins].join(" ")} https://challenges.cloudflare.com https://api.pwnedpasswords.com https://maps.googleapis.com https://*.googleapis.com`,
     "frame-src 'self' https://maps.google.com https://www.google.com https://challenges.cloudflare.com",

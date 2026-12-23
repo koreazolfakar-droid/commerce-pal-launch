@@ -20,7 +20,7 @@ export function OrderDeliveryLocation({
 
   if (!coordinates) {
     return (
-      <p data-testid="order-location-missing" className="text-[11px] text-slate-500">
+      <p data-testid="order-location-missing" className="sc-od-muted m-0 text-xs">
         {t("Customer did not share a map location.")}
       </p>
     );
@@ -36,51 +36,51 @@ export function OrderDeliveryLocation({
   };
 
   return (
-    <section data-testid="order-delivery-location" className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5 text-[11px] font-bold text-slate-700">
-          <MapPin className="size-4 text-indigo-600" aria-hidden="true" />
+    <section data-testid="order-delivery-location" className="sc-od-location">
+      <div className="sc-od-location-head">
+        <strong>
+          <MapPin className="size-4" aria-hidden="true" />
           {t("Delivery pin")}
-        </div>
+        </strong>
         {coordinates.accuracy !== null ? (
-          <span className="text-[10px] text-slate-500">
-            {t("Location accuracy")}: ±{Math.round(coordinates.accuracy)} m
+          <span className="sc-od-num">
+            {t("Location accuracy")}: <bdi dir="ltr">±{Math.round(coordinates.accuracy)} m</bdi>
           </span>
         ) : null}
-      </div>
-
-      <div className="flex flex-wrap gap-2">
-        <a
-          href={orderLocationDirectionsUrl(coordinates)}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-2 text-[11px] font-bold text-white transition hover:bg-indigo-700"
-          data-testid="order-location-directions"
-        >
-          <Navigation className="size-3.5" aria-hidden="true" />
-          {t("Get directions")}
-        </a>
-        <button
-          type="button"
-          onClick={() => void copyCoordinates()}
-          className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-[11px] font-bold text-slate-600 transition hover:bg-slate-50"
-          data-testid="order-location-copy"
-        >
-          <Copy className="size-3.5" aria-hidden="true" />
-          {t("Copy coordinates")}
-        </button>
       </div>
 
       <iframe
         src={orderLocationMapUrl(coordinates)}
         title={t("Delivery map")}
-        className={`w-full rounded-xl border border-slate-200 ${compact ? "h-40" : "h-56 sm:h-64"}`}
+        className={compact ? "h-40" : "h-48 sm:h-56"}
         loading="lazy"
         referrerPolicy="no-referrer"
         allowFullScreen
       />
-      <p className="break-all font-mono text-[10px] text-slate-500">
-        {formatOrderCoordinates(coordinates)}
+
+      <div className="sc-od-actions">
+        <a
+          href={orderLocationDirectionsUrl(coordinates)}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="sc-od-btn"
+          data-testid="order-location-directions"
+        >
+          <Navigation aria-hidden="true" />
+          {t("Get directions")}
+        </a>
+        <button
+          type="button"
+          onClick={() => void copyCoordinates()}
+          className="sc-od-btn"
+          data-testid="order-location-copy"
+        >
+          <Copy aria-hidden="true" />
+          {t("Copy coordinates")}
+        </button>
+      </div>
+      <p className="sc-od-muted sc-od-num m-0 text-xs">
+        <bdi dir="ltr">{formatOrderCoordinates(coordinates)}</bdi>
       </p>
     </section>
   );

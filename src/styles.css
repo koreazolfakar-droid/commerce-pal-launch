@@ -494,6 +494,13 @@
     .store-layout .shimmer::after {
       animation: var(--animate-shimmer) !important;
     }
+    /* Owner-requested exception: homepage banners slide when they rotate. */
+    .store-layout .home-hero-layer[data-state="entering"] {
+      animation: home-hero-enter 600ms cubic-bezier(0.45, 0, 0.15, 1) !important;
+    }
+    .store-layout .home-hero-layer[data-state="leaving"] {
+      animation: home-hero-leave 600ms cubic-bezier(0.45, 0, 0.15, 1) !important;
+    }
   }
 
   .home-page {

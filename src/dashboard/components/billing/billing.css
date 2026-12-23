@@ -191,6 +191,25 @@
   gap: 4px;
 }
 
+/* Goods received note. */
+.receiving-note__remarks {
+  margin-top: 16px;
+  display: grid;
+  gap: 4px;
+}
+.receiving-note__signatures {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 24px;
+  margin-top: 72px;
+  break-inside: avoid;
+}
+.receiving-note__signatures > div {
+  border-top: 1px solid #111827;
+  padding-top: 6px;
+  text-align: center;
+}
+
 /* Printing: only the billing print root is visible. */
 .billing-print-root {
   display: none;

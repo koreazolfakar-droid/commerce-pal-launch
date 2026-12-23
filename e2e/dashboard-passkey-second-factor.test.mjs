@@ -24,8 +24,8 @@ test("login requires password before presenting either second factor", () => {
   assert.doesNotMatch(login, /signInDashboardWithPasskey/);
 
   assert.match(mfa, /choiceTitle: "Choose your second step"/);
-  assert.match(mfa, /authenticatorOption: "Authenticator code"/);
-  assert.match(mfa, /passkeyOption: "Fingerprint \/ Passkey"/);
+  assert.match(mfa, /authenticatorOption: "Use an authenticator code"/);
+  assert.match(mfa, /passkeyOption: "Continue with fingerprint"/);
   assert.match(mfa, /verifyDashboardPasskeySecondFactor\(\)/);
 });
 

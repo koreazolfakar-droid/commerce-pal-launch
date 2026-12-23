@@ -50,19 +50,19 @@ try {
       `${testCase.name}: unexpected hero source ${source}`,
     );
 
-    const contentCount = await hero.locator('[data-testid="home-hero-content"]').count();
+    const contentCount = await hero.locator('[data-testid="home-hero-content"]:visible').count();
     if (source === "supabase-cms") {
       assert.equal(contentCount, 1, `${testCase.name}: CMS hero content missing`);
     } else {
       assert.equal(contentCount, 0, `${testCase.name}: placeholder should not render CMS content`);
     }
 
-    const image = hero.locator("img");
+    const image = hero.locator("img:visible");
     await image.waitFor({ state: "visible" });
     const alt = await image.getAttribute("alt");
     assert.ok(alt !== null, `${testCase.name}: hero image alt attribute missing`);
 
-    const media = page.locator('[data-testid="home-hero-media"]');
+    const media = page.locator('[data-testid="home-hero-media"]:visible');
     const mediaBox = await media.boundingBox();
     assert.ok(mediaBox, `${testCase.name}: hero media is missing`);
     assert.ok(

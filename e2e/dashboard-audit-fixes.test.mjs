@@ -353,7 +353,7 @@ test("customer history pages preserve phone matching and staff authorization in 
   }
 });
 
-test("all-row loader continues below the API cap and propagates later-page failures", async () => {
+test("all-row loader reads every full page, stops after a short page and propagates later-page failures", async () => {
   const rows = Array.from({ length: 251 }, (_, id) => ({ id }));
   const calls = [];
   const query = {
@@ -361,15 +361,48 @@ test("all-row loader continues below the API cap and propagates later-page failu
       return this;
     },
     async range(from, to) {
-      calls.push(from);
-      return { data: rows.slice(from, Math.min(to + 1, from + 37)), error: null };
+      calls.push([from, to]);
+      return { data: rows.slice(from, to + 1), error: null };
     },
   };
   assert.deepEqual((await paging.loadAllRows(query)).data, rows);
-  assert.ok(calls.includes(222));
+  // 100 + 100 + 51: the short third page ends the read with no extra empty request.
+  assert.deepEqual(calls, [
+    [0, 99],
+    [100, 199],
+    [200, 299],
+  ]);
+
+  calls.length = 0;
+  const small = rows.slice(0, 7);
+  query.range = async (from, to) => {
+    calls.push([from, to]);
+    return { data: small.slice(from, to + 1), error: null };
+  };
+  assert.deepEqual((await paging.loadAllRows(query)).data, small);
+  assert.equal(calls.length, 1, "a table that fits in one page costs one round trip");
+
+  calls.length = 0;
+  query.range = async (from, to) => {
+    calls.push([from, to]);
+    return { data: [], error: null };
+  };
+  assert.deepEqual(await paging.loadAllRows(query), { data: [], error: null });
+  assert.equal(calls.length, 1);
+
+  // Exactly one full page still checks for a next page.
+  const exact = rows.slice(0, 100);
+  calls.length = 0;
+  query.range = async (from, to) => {
+    calls.push([from, to]);
+    return { data: exact.slice(from, to + 1), error: null };
+  };
+  assert.deepEqual((await paging.loadAllRows(query)).data, exact);
+  assert.equal(calls.length, 2);
+
   query.range = async (from) =>
     from === 0
-      ? { data: rows.slice(0, 37), error: null }
+      ? { data: rows.slice(0, 100), error: null }
       : { data: null, error: { message: "offline" } };
   assert.deepEqual(await paging.loadAllRows(query), { data: null, error: { message: "offline" } });
 });

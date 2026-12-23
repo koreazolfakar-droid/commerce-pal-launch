@@ -1,11 +1,13 @@
 import { Link } from "@tanstack/react-router";
 
 import { HeroScene } from "@/components/HeroScene";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 
 import { TrustBenefitsRail } from "@/components/TrustBenefitsRail";
 import { localizeHeroSlide, type CmsHeroSlide } from "@/lib/cms";
 import { CRITICAL_HERO_DESKTOP_URL, CRITICAL_HERO_MOBILE_URL } from "@/lib/criticalHero";
+import { useHeroRotation } from "@/hooks/useHeroRotation";
 import { useLanguage } from "@/lib/i18n";
 
 export function HomeHero({
@@ -35,20 +37,38 @@ export function HomeHero({
 
   const renderedSlides = localizedCmsSlides;
   const slideCount = renderedSlides.length;
-  const [activeIndex, setActiveIndex] = useState(0);
   const swipe = useRef<{ x: number; y: number } | null>(null);
+  const {
+    stageRef,
+    activeIndex,
+    nextId,
+    leavingId,
+    direction,
+    neighborsReady,
+    playing,
+    setPlaying,
+    show,
+    step,
+    holdHandlers,
+  } = useHeroRotation(renderedSlides.map((slide) => slide.id));
+  const rtl = language === "ar";
 
-  useEffect(() => {
-    setActiveIndex((current) => (slideCount ? Math.min(current, slideCount - 1) : 0));
-  }, [slideCount]);
-
-  const cmsSlide = renderedSlides[activeIndex] ?? renderedSlides[0];
+  const cmsSlide = renderedSlides[activeIndex];
+  // Only the visible banner and its two neighbours are mounted, and the
+  // neighbours wait until the first banner has had the network to itself.
+  const mountedSlides = renderedSlides.filter((slide, index) => {
+    if (index === activeIndex || slide.id === leavingId) return true;
+    const distance = Math.abs(index - activeIndex);
+    return neighborsReady && (distance === 1 || distance === slideCount - 1);
+  });
   const heroSource = localizedCmsSlides.length ? "supabase-cms" : "placeholder";
 
   return (
     <>
       <section
+        ref={stageRef}
         aria-label={t("featuredTechnology")}
+        {...holdHandlers}
         onTouchStart={(event) => {
           const touch = event.touches[0];
           if (touch) swipe.current = { x: touch.clientX, y: touch.clientY };
@@ -61,7 +81,8 @@ export function HomeHero({
           const dx = touch.clientX - start.x;
           const dy = touch.clientY - start.y;
           if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) {
-            setActiveIndex((index) => (index + (dx < 0 ? 1 : -1) + slideCount) % slideCount);
+            // The next banner waits at the end of the reading direction.
+            step((rtl ? dx > 0 : dx < 0) ? 1 : -1);
           }
         }}
         data-testid="home-hero"
@@ -71,16 +92,43 @@ export function HomeHero({
         className={`${cmsSlide ? "relative isolate w-full min-w-0 max-w-full overflow-hidden" : "relative isolate h-[clamp(15rem,62vw,20rem)] w-full max-w-full min-w-0 overflow-hidden rounded-lg border border-hero-border bg-hero text-hero-foreground sm:h-[22rem] md:h-[24rem] lg:h-[28rem] xl:h-[30rem]"}`}
       >
         {cmsSlide ? (
-          <HeroScene
-            slide={cmsSlide}
-            language={language}
-            priority={activeIndex === 0}
-            onImageError={() =>
-              setFailedCmsSlideIds((current) =>
-                current.includes(cmsSlide.id) ? current : [...current, cmsSlide.id],
-              )
-            }
-          />
+          <div
+            className="home-hero-stage"
+            data-multiple={slideCount > 1 || undefined}
+            style={{ "--hero-shift": `${direction * (rtl ? -100 : 100)}%` } as CSSProperties}
+          >
+            {mountedSlides.map((slide) => {
+              const active = slide.id === cmsSlide.id;
+              const state = active
+                ? leavingId
+                  ? "entering"
+                  : "active"
+                : slide.id === leavingId
+                  ? "leaving"
+                  : "idle";
+              return (
+                <div
+                  key={slide.id}
+                  className="home-hero-layer"
+                  data-state={state}
+                  data-next={(!active && slide.id === nextId) || undefined}
+                  inert={!active}
+                  aria-hidden={!active || undefined}
+                >
+                  <HeroScene
+                    slide={slide}
+                    language={language}
+                    priority={slide.id === renderedSlides[0]?.id}
+                    onImageError={() =>
+                      setFailedCmsSlideIds((current) =>
+                        current.includes(slide.id) ? current : [...current, slide.id],
+                      )
+                    }
+                  />
+                </div>
+              );
+            })}
+          </div>
         ) : placeholderFailed ? (
           // The stored hero image is unavailable: show a plain branded panel
           // instead of a broken-image icon on a dark box.
@@ -121,53 +169,73 @@ export function HomeHero({
         {slideCount > 1 && (
           <div
             data-testid="home-hero-dots"
-            className="pointer-events-none absolute inset-x-0 bottom-2 z-20 flex justify-center sm:bottom-3"
+            className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex justify-center"
             role="group"
-            aria-label={language === "ar" ? "شرائح الهيرو" : "Hero slides"}
+            aria-label={rtl ? "شرائح الهيرو" : "Hero slides"}
           >
-            <div className="pointer-events-auto flex max-w-[calc(100%-1rem)] items-center gap-1 rounded-full bg-slate-950/45 px-1.5 py-1 shadow-sm backdrop-blur-md">
+            {/* Same quiet marker as the bottom navigation: short 2px bars, no pill or blur. */}
+            <div className="hero-controls pointer-events-auto flex max-w-[calc(100%-6rem)] items-center">
               <button
                 type="button"
-                className="grid size-11 shrink-0 place-items-center rounded-full text-lg text-white/90 transition hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
-                aria-label={language === "ar" ? "الشريحة السابقة" : "Previous slide"}
-                onClick={() => setActiveIndex((index) => (index - 1 + slideCount) % slideCount)}
+                className="grid size-11 shrink-0 place-items-center rounded-full text-lg text-white/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white max-sm:hidden"
+                aria-label={rtl ? "الشريحة السابقة" : "Previous slide"}
+                onClick={() => step(-1)}
               >
-                ‹
+                <ChevronLeft
+                  aria-hidden="true"
+                  className="size-4 rtl:rotate-180"
+                  strokeWidth={1.9}
+                />
               </button>
-              <div className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto overscroll-x-contain">
-                {Array.from({ length: slideCount }, (_, index) => (
+              <div className="flex min-w-0 flex-1 items-center overflow-x-auto overscroll-x-contain [scrollbar-width:none]">
+                {renderedSlides.map((slide, index) => (
                   <button
-                    key={index}
+                    key={slide.id}
                     type="button"
-                    onClick={() => setActiveIndex(index)}
+                    onClick={() => show(index)}
                     aria-label={
-                      language === "ar"
-                        ? `عرض صورة الهيرو ${index + 1}`
-                        : `Show hero image ${index + 1}`
+                      rtl ? `عرض صورة الهيرو ${index + 1}` : `Show hero image ${index + 1}`
                     }
                     aria-current={index === activeIndex ? "true" : undefined}
-                    className="grid size-11 shrink-0 place-items-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                    className="grid h-11 w-6 shrink-0 place-items-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white"
                   >
-                    <span
-                      aria-hidden="true"
-                      className={
-                        index === activeIndex
-                          ? "h-1.5 w-4 rounded-full bg-white"
-                          : "size-1.5 rounded-full bg-white/55"
-                      }
-                    />
+                    <span aria-hidden="true" className="hero-controls-bar" />
                   </button>
                 ))}
               </div>
               <button
                 type="button"
-                className="grid size-11 shrink-0 place-items-center rounded-full text-lg text-white/90 transition hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
-                aria-label={language === "ar" ? "الشريحة التالية" : "Next slide"}
-                onClick={() => setActiveIndex((index) => (index + 1) % slideCount)}
+                className="grid size-11 shrink-0 place-items-center rounded-full text-lg text-white/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white max-sm:hidden"
+                aria-label={rtl ? "الشريحة التالية" : "Next slide"}
+                onClick={() => step(1)}
               >
-                ›
+                <ChevronRight
+                  aria-hidden="true"
+                  className="size-4 rtl:rotate-180"
+                  strokeWidth={1.9}
+                />
               </button>
             </div>
+            <button
+              type="button"
+              className="hero-controls pointer-events-auto absolute bottom-0 end-0 grid size-11 place-items-center rounded-full text-white/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white"
+              aria-label={
+                playing
+                  ? rtl
+                    ? "إيقاف التقليب التلقائي"
+                    : "Pause slideshow"
+                  : rtl
+                    ? "تشغيل التقليب التلقائي"
+                    : "Play slideshow"
+              }
+              onClick={() => setPlaying(!playing)}
+            >
+              {playing ? (
+                <Pause aria-hidden="true" className="size-2.5 fill-current stroke-none" />
+              ) : (
+                <Play aria-hidden="true" className="size-2.5 fill-current stroke-none" />
+              )}
+            </button>
           </div>
         )}
       </section>
