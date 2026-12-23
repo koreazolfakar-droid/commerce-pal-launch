@@ -19,6 +19,7 @@ import { Route as CategoriesRouteImport } from './routes/categories'
 import { Route as CheckoutRouteImport } from './routes/checkout'
 import { Route as CompareRouteImport } from './routes/compare'
 import { Route as ContactRouteImport } from './routes/contact'
+import { Route as DashboardRouteImport } from './routes/dashboard'
 import { Route as FaqRouteImport } from './routes/faq'
 import { Route as HelpRouteImport } from './routes/help'
 import { Route as MyOrdersRouteImport } from './routes/my-orders'
@@ -94,6 +95,11 @@ const CompareRoute = CompareRouteImport.update({
 const ContactRoute = ContactRouteImport.update({
   id: '/contact',
   path: '/contact',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DashboardRoute = DashboardRouteImport.update({
+  id: '/dashboard',
+  path: '/dashboard',
   getParentRoute: () => rootRouteImport,
 } as any)
 const FaqRoute = FaqRouteImport.update({
@@ -187,14 +193,14 @@ const CollectionsHandleRoute = CollectionsHandleRouteImport.update({
   getParentRoute: () => rootRouteImport,
 } as any)
 const DashboardIndexRoute = DashboardIndexRouteImport.update({
-  id: '/dashboard/',
-  path: '/dashboard/',
-  getParentRoute: () => rootRouteImport,
+  id: '/',
+  path: '/',
+  getParentRoute: () => DashboardRoute,
 } as any)
 const DashboardSplatRoute = DashboardSplatRouteImport.update({
-  id: '/dashboard/$',
-  path: '/dashboard/$',
-  getParentRoute: () => rootRouteImport,
+  id: '/$',
+  path: '/$',
+  getParentRoute: () => DashboardRoute,
 } as any)
 const MyOrdersOrderIdRoute = MyOrdersOrderIdRouteImport.update({
   id: '/my-orders_/$orderId',
@@ -238,6 +244,7 @@ export interface FileRoutesByFullPath {
   '/checkout': typeof CheckoutRoute
   '/compare': typeof CompareRoute
   '/contact': typeof ContactRoute
+  '/dashboard': typeof DashboardRouteWithChildren
   '/faq': typeof FaqRoute
   '/help': typeof HelpRoute
   '/my-orders': typeof MyOrdersRoute
@@ -315,6 +322,7 @@ export interface FileRoutesById {
   '/checkout': typeof CheckoutRoute
   '/compare': typeof CompareRoute
   '/contact': typeof ContactRoute
+  '/dashboard': typeof DashboardRouteWithChildren
   '/faq': typeof FaqRoute
   '/help': typeof HelpRoute
   '/my-orders': typeof MyOrdersRoute
@@ -355,6 +363,7 @@ export interface FileRouteTypes {
     | '/checkout'
     | '/compare'
     | '/contact'
+    | '/dashboard'
     | '/faq'
     | '/help'
     | '/my-orders'
@@ -431,6 +440,7 @@ export interface FileRouteTypes {
     | '/checkout'
     | '/compare'
     | '/contact'
+    | '/dashboard'
     | '/faq'
     | '/help'
     | '/my-orders'
@@ -470,6 +480,7 @@ export interface RootRouteChildren {
   CheckoutRoute: typeof CheckoutRoute
   CompareRoute: typeof CompareRoute
   ContactRoute: typeof ContactRoute
+  DashboardRoute: typeof DashboardRouteWithChildren
   FaqRoute: typeof FaqRoute
   HelpRoute: typeof HelpRoute
   MyOrdersRoute: typeof MyOrdersRoute
@@ -487,14 +498,12 @@ export interface RootRouteChildren {
   BrandSlugRoute: typeof BrandSlugRoute
   CategorySlugRoute: typeof CategorySlugRoute
   CollectionsHandleRoute: typeof CollectionsHandleRoute
-  DashboardSplatRoute: typeof DashboardSplatRoute
   MyOrdersOrderIdRoute: typeof MyOrdersOrderIdRoute
   MyRepairsReferenceRoute: typeof MyRepairsReferenceRoute
   ProductHandleRoute: typeof ProductHandleRoute
   RepairsNewRoute: typeof RepairsNewRoute
   RepairsTrackRoute: typeof RepairsTrackRoute
   CollectionsIndexRoute: typeof CollectionsIndexRoute
-  DashboardIndexRoute: typeof DashboardIndexRoute
   RepairsIndexRoute: typeof RepairsIndexRoute
 }
 
@@ -568,6 +577,13 @@ declare module '@tanstack/react-router' {
       path: '/contact'
       fullPath: '/contact'
       preLoaderRoute: typeof ContactRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/dashboard': {
+      id: '/dashboard'
+      path: '/dashboard'
+      fullPath: '/dashboard'
+      preLoaderRoute: typeof DashboardRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/faq': {
@@ -698,17 +714,17 @@ declare module '@tanstack/react-router' {
     }
     '/dashboard/': {
       id: '/dashboard/'
-      path: '/dashboard'
+      path: '/'
       fullPath: '/dashboard/'
       preLoaderRoute: typeof DashboardIndexRouteImport
-      parentRoute: typeof rootRouteImport
+      parentRoute: typeof DashboardRoute
     }
     '/dashboard/$': {
       id: '/dashboard/$'
-      path: '/dashboard/$'
+      path: '/$'
       fullPath: '/dashboard/$'
       preLoaderRoute: typeof DashboardSplatRouteImport
-      parentRoute: typeof rootRouteImport
+      parentRoute: typeof DashboardRoute
     }
     '/my-orders_/$orderId': {
       id: '/my-orders_/$orderId'
@@ -755,6 +771,20 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface DashboardRouteChildren {
+  DashboardSplatRoute: typeof DashboardSplatRoute
+  DashboardIndexRoute: typeof DashboardIndexRoute
+}
+
+const DashboardRouteChildren: DashboardRouteChildren = {
+  DashboardSplatRoute: DashboardSplatRoute,
+  DashboardIndexRoute: DashboardIndexRoute,
+}
+
+const DashboardRouteWithChildren = DashboardRoute._addFileChildren(
+  DashboardRouteChildren,
+)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AboutRoute: AboutRoute,
@@ -766,6 +796,7 @@ const rootRouteChildren: RootRouteChildren = {
   CheckoutRoute: CheckoutRoute,
   CompareRoute: CompareRoute,
   ContactRoute: ContactRoute,
+  DashboardRoute: DashboardRouteWithChildren,
   FaqRoute: FaqRoute,
   HelpRoute: HelpRoute,
   MyOrdersRoute: MyOrdersRoute,
@@ -783,14 +814,12 @@ const rootRouteChildren: RootRouteChildren = {
   BrandSlugRoute: BrandSlugRoute,
   CategorySlugRoute: CategorySlugRoute,
   CollectionsHandleRoute: CollectionsHandleRoute,
-  DashboardSplatRoute: DashboardSplatRoute,
   MyOrdersOrderIdRoute: MyOrdersOrderIdRoute,
   MyRepairsReferenceRoute: MyRepairsReferenceRoute,
   ProductHandleRoute: ProductHandleRoute,
   RepairsNewRoute: RepairsNewRoute,
   RepairsTrackRoute: RepairsTrackRoute,
   CollectionsIndexRoute: CollectionsIndexRoute,
-  DashboardIndexRoute: DashboardIndexRoute,
   RepairsIndexRoute: RepairsIndexRoute,
 }
 export const routeTree = rootRouteImport
