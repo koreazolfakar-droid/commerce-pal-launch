@@ -210,8 +210,20 @@ function VariantEditor({
 }
 
 /** Grouped presentation only; stock writes remain scoped to the original variant ID. */
+/** "1 variant" / "3 variants"; Arabic uses a label: count form that needs no plural rules. */
+function variantCountLabel(
+  count: number,
+  completeGroups: boolean,
+  lang: string,
+  t: (key: string) => string,
+) {
+  if (!completeGroups) return `${count} ${t("Variants on this page")}`;
+  if (lang === "ar") return `${t("Variants")}: ${count}`;
+  return `${count} ${count === 1 ? "variant" : "variants"}`;
+}
+
 export default function InventoryGroupedList(props: Props) {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const groups = useMemo(
     () => groupInventoryRows(props.rows, props.threshold),
     [props.rows, props.threshold],
@@ -252,8 +264,7 @@ export default function InventoryGroupedList(props: Props) {
                       <bdi>{meta}</bdi>
                       {" · "}
                       <bdi>
-                        {group.variants.length}{" "}
-                        {t(props.completeGroups ? "Variants" : "Variants on this page")}
+                        {variantCountLabel(group.variants.length, props.completeGroups, lang, t)}
                       </bdi>
                     </span>
                     {group.outCount > 0 && (

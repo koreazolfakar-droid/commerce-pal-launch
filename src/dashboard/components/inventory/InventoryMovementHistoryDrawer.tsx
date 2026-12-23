@@ -39,28 +39,40 @@ function movementCreatedSince(period: MovementPeriod) {
   return date.toISOString();
 }
 
-function movementName(value: string) {
+const MOVEMENT_NAMES_AR: Record<string, string> = {
+  purchase: "شراء",
+  sale: "بيع",
+  return: "إرجاع",
+  adjustment: "تعديل",
+  reservation: "حجز",
+  release: "إلغاء حجز",
+};
+
+function movementName(value: string, lang?: string) {
+  if (lang === "ar" && MOVEMENT_NAMES_AR[value]) return MOVEMENT_NAMES_AR[value];
   return value.replace(/[_-]+/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
 
-function referenceName(value: InventoryReferenceType) {
-  if (value === "manual_dashboard") return "Manual dashboard";
-  if (value === "variant_manager") return "Variant manager";
-  if (value === "order") return "Web order";
-  if (value === "receiving") return "Receiving / purchase";
-  return "Order cancellation";
+function referenceName(value: InventoryReferenceType, lang?: string) {
+  const ar = lang === "ar";
+  if (value === "manual_dashboard") return ar ? "تعديل يدوي من لوحة التحكم" : "Manual dashboard";
+  if (value === "variant_manager") return ar ? "إدارة المتغيرات" : "Variant manager";
+  if (value === "order") return ar ? "طلب من المتجر" : "Web order";
+  if (value === "receiving") return ar ? "استلام / شراء" : "Receiving / purchase";
+  return ar ? "إلغاء طلب" : "Order cancellation";
 }
 
-function displayReferenceName(value: string) {
+function displayReferenceName(value: string, lang?: string) {
   if (INVENTORY_REFERENCE_TYPES.includes(value as InventoryReferenceType)) {
-    return referenceName(value as InventoryReferenceType);
+    return referenceName(value as InventoryReferenceType, lang);
   }
-  return movementName(value);
+  return movementName(value, lang);
 }
 
-function formatActor(value: string | null) {
-  if (!value) return "System";
-  return "Staff · " + value.slice(0, 8) + "…";
+function formatActor(value: string | null, lang?: string) {
+  const ar = lang === "ar";
+  if (!value) return ar ? "النظام" : "System";
+  return (ar ? "موظف · " : "Staff · ") + value.slice(0, 8) + "…";
 }
 
 function MovementSkeleton() {
@@ -83,7 +95,7 @@ function MovementCard({ movement }: { movement: DashboardInventoryMovement }) {
   return (
     <article className="sc-inv-move">
       <div className="sc-inv-move-main">
-        <div className="sc-inv-move-type">{movementName(movement.movementType)}</div>
+        <div className="sc-inv-move-type">{movementName(movement.movementType, lang)}</div>
         <time className="sc-inv-move-date" dateTime={movement.createdAt}>
           {formatDateTime(movement.createdAt, lang)}
         </time>
@@ -97,14 +109,14 @@ function MovementCard({ movement }: { movement: DashboardInventoryMovement }) {
       <dl className="sc-inv-move-meta">
         <div>
           <dt>{lang === "ar" ? "المنفّذ" : t("Actor")}</dt>
-          <dd>{formatActor(movement.createdBy)}</dd>
+          <dd>{formatActor(movement.createdBy, lang)}</dd>
         </div>
         <div>
           <dt>{lang === "ar" ? "المرجع" : t("Reference")}</dt>
           <dd>
             {movement.referenceType ? (
               <>
-                {displayReferenceName(movement.referenceType)}
+                {displayReferenceName(movement.referenceType, lang)}
                 {movement.referenceId ? (
                   <>
                     {" · "}
@@ -256,7 +268,7 @@ export default function InventoryMovementHistoryDrawer({
         className="dashboard-theme-scope sc-inv-drawer w-full max-w-none overflow-hidden p-0 sm:w-[560px] sm:max-w-[92vw]"
       >
         <div className="flex h-full min-h-0 flex-col bg-background">
-          <SheetHeader className="sc-inv-drawer-head text-start">
+          <SheetHeader className="sc-inv-drawer-head text-start sm:text-start">
             <div className="sc-inv-drawer-kicker">
               <History className="size-3.5" aria-hidden="true" />
               {t("Inventory history")}
@@ -332,7 +344,7 @@ export default function InventoryMovementHistoryDrawer({
                   <option value="all">{t("All movement types")}</option>
                   {INVENTORY_MOVEMENT_TYPES.map((type) => (
                     <option key={type} value={type}>
-                      {movementName(type)}
+                      {movementName(type, lang)}
                     </option>
                   ))}
                 </select>
@@ -347,7 +359,7 @@ export default function InventoryMovementHistoryDrawer({
                   <option value="all">{t("All sources")}</option>
                   {INVENTORY_REFERENCE_TYPES.map((type) => (
                     <option key={type} value={type}>
-                      {referenceName(type)}
+                      {referenceName(type, lang)}
                     </option>
                   ))}
                 </select>

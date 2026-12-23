@@ -1059,8 +1059,9 @@
     color: var(--sc-inv-quiet);
     font-size: 0.75rem;
   }
+  /* 42px frame so each step inside the 1px border is a full 40px target */
   .dashboard-theme-scope .sc-inv-stepper {
-    height: 2.5rem;
+    height: 2.625rem;
   }
   .dashboard-theme-scope .sc-inv-step {
     width: 2.5rem;
@@ -1086,7 +1087,8 @@
   .dashboard-theme-scope .sc-inv-pager {
     justify-content: center;
   }
-  .dashboard-theme-scope .sc-inv-page-button {
+  /* same specificity as the compact reset above, so the 40px phone minimum wins */
+  .dashboard-theme-scope .sc-inv-page :is(.sc-inv-page-button, .sc-inv-filter-toggle) {
     min-width: 2.5rem;
     height: 2.5rem;
   }
@@ -1102,6 +1104,14 @@
     height: 2.5rem;
     font-size: 1rem;
   }
+}
+
+/* The sheet's own close button is 32px; give it a 40px target here. */
+.dashboard-theme-scope.sc-inv-drawer > button:first-child {
+  inset-block-start: 0.75rem;
+  inset-inline-end: 0.75rem;
+  width: 2.5rem;
+  height: 2.5rem;
 }
 
 @media (prefers-reduced-motion: reduce) {
