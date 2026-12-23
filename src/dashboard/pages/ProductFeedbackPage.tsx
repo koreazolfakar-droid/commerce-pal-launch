@@ -4,7 +4,7 @@ import { useLanguage } from "@/dashboard/i18n";
 import { formatDateTime } from "@/dashboard/lib/format";
 import { useId, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { RefreshCw } from "lucide-react";
+import { AlertCircle, RefreshCw } from "lucide-react";
 import { looseSupabase } from "@/integrations/supabase/looseClient";
 import { toast } from "sonner";
 import "@/dashboard/styles/settings.css";
@@ -37,7 +37,7 @@ function FeedbackCard({ item, onSaved }: { item: FeedbackRow; onSaved: () => Pro
   const stateDot = item.state === "published" ? "is-ok" : item.state === "hidden" ? "is-danger" : "is-warn";
   const kindLabel =
     item.kind === "review"
-      ? `${ar ? "مراجعة موثقة" : "Verified review"} · ${item.rating}/5`
+      ? `${ar ? "مراجعة موثقة" : "Verified review"} · ${item.rating ?? "—"}/5`
       : ar
         ? "سؤال عن المنتج"
         : "Product question";
@@ -130,8 +130,10 @@ export default function ProductFeedbackPage() {
           </ul>
         </div>
       ) : query.isError ? (
-        <div className="sc-set-empty">
-          <p role="alert" className="!text-foreground">
+        <div className="sc-set-empty is-error" role="alert">
+          <AlertCircle className="sc-set-error-icon" aria-hidden="true" />
+          <strong>{ar ? "تعذّر تحميل المراجعات" : "Couldn't load feedback"}</strong>
+          <p>
             {ar ? "المراجعات غير متاحة. تحقق من ربط قاعدة البيانات وجلسة لوحة التحكم." : "Feedback is unavailable. Verify the database integration and dashboard session."}
           </p>
           <button type="button" className="sc-set-btn" onClick={() => void query.refetch()}>

@@ -1,5 +1,5 @@
 import { PageTitle } from "@/dashboard/components/layout/PageTitle";
-import { Link2Off, RefreshCw } from "lucide-react";
+import { AlertCircle, Link2Off, RefreshCw } from "lucide-react";
 import "@/dashboard/styles/settings.css";
 import { formatDateTime } from "@/dashboard/lib/format";
 import { useEffect, useState } from "react";
@@ -184,10 +184,10 @@ export default function WorkspacePage({ path }: { path: string }) {
                 </ul>
               </div>
             ) : error ? (
-              <div className="sc-set-empty">
-                <p role="alert" className="!text-foreground">
-                  {error}
-                </p>
+              <div className="sc-set-empty is-error" role="alert">
+                <AlertCircle className="sc-set-error-icon" aria-hidden="true" />
+                <strong>{ar ? "تعذّر التحميل" : "Couldn't load this list"}</strong>
+                <p>{error}</p>
                 <button
                   type="button"
                   className="sc-set-btn"

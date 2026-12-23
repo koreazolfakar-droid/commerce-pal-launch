@@ -1,6 +1,6 @@
 import { PageHeader } from "@/dashboard/components/layout/PageTitle";
 import { useLanguage } from "@/dashboard/i18n";
-import { Fingerprint, KeyRound, Loader2, LogOut, Pencil, RefreshCw, Trash2 } from "lucide-react";
+import { AlertCircle, Fingerprint, KeyRound, Loader2, LogOut, Pencil, RefreshCw, Trash2 } from "lucide-react";
 import "@/dashboard/styles/settings.css";
 import { dashboardLocale, formatDateTime } from "@/dashboard/lib/format";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -316,7 +316,8 @@ export default function SecurityPage() {
   if (!snapshot) {
     return (
       <div className="sc-set">
-        <div className="sc-set-panel sc-set-empty" role="alert">
+        <div className="sc-set-panel sc-set-empty is-error" role="alert">
+          <AlertCircle className="sc-set-error-icon" aria-hidden="true" />
           <strong>{t("Security information is unavailable for this session.")}</strong>
           <p>
             {L(
@@ -404,8 +405,9 @@ export default function SecurityPage() {
                 {snapshot.turnstileConfigured ? t("Client configured") : t("Site key missing")}
               </div>
               <div className="sc-set-status-detail">
-                {t(
+                {L(
                   "Site key status only. Supabase Auth must also have Cloudflare Turnstile enabled with the matching Secret Key.",
+                  "حالة مفتاح الموقع فقط. يجب أيضًا تفعيل Cloudflare Turnstile في Supabase Auth بالمفتاح السري المطابق.",
                 )}
               </div>
             </dd>
@@ -451,8 +453,9 @@ export default function SecurityPage() {
               {t("Passkeys & biometrics")}
             </h2>
             <p className="sc-set-panel-desc">
-              {t(
+              {L(
                 "Use fingerprint, face unlock, device PIN or a hardware security key. Your biometric data never leaves your device.",
+                "استخدم البصمة أو التعرّف على الوجه أو رمز الجهاز أو مفتاح أمان. بياناتك الحيوية لا تغادر جهازك أبدًا.",
               )}
             </p>
           </div>
@@ -692,8 +695,9 @@ export default function SecurityPage() {
                 : t("Verify before removing this passkey")}
             </h2>
             <p className="sc-set-panel-desc">
-              {t(
+              {L(
                 "Enter a fresh code from your authenticator app. This verification is required for this operation only and is not reused.",
+                "أدخل رمزًا جديدًا من تطبيق المصادقة. هذا التحقق مطلوب لهذه العملية فقط ولا يُعاد استخدامه.",
               )}
             </p>
 

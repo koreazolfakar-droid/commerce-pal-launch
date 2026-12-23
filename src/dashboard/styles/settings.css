@@ -301,8 +301,33 @@
   border-radius: 2px;
   background: var(--sc-set-accent);
 }
-.dashboard-theme-scope .sc-set-nav-hint {
+.dashboard-theme-scope .sc-set-nav-hint,
+.dashboard-theme-scope .sc-set-nav-short {
   display: none;
+}
+/* Phones: all four sections stay visible as equal columns with short labels,
+ * instead of a scrolling row that hides the last section off-screen. */
+@media (max-width: 639px) {
+  .dashboard-theme-scope .sc-set-nav-list {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0;
+    overflow: visible;
+  }
+  .dashboard-theme-scope .sc-set-nav-item {
+    width: 100%;
+    align-items: center;
+    padding-inline: 0.25rem;
+    text-align: center;
+  }
+  .dashboard-theme-scope .sc-set-nav-full {
+    display: none;
+  }
+  .dashboard-theme-scope .sc-set-nav-short {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
 }
 @media (min-width: 1024px) {
   .dashboard-theme-scope .sc-set-nav {
@@ -391,9 +416,10 @@
   gap: 0.5rem;
 }
 
-/* Sticky save bar at the end of the form: the only save action. */
+/* Save bar at the end of the form: the only save action. It follows the
+ * screen only while there is something to save (contextual save bar). */
 .dashboard-theme-scope .sc-set-savebar {
-  position: sticky;
+  position: static;
   inset-block-end: calc(76px + env(safe-area-inset-bottom));
   z-index: 20;
   display: flex;
@@ -414,6 +440,7 @@
   }
 }
 .dashboard-theme-scope .sc-set-savebar.is-dirty {
+  position: sticky;
   border-color: color-mix(in oklab, var(--sc-set-accent) 40%, var(--sc-set-line));
 }
 .dashboard-theme-scope .sc-set-savebar-text {
@@ -444,9 +471,6 @@
     flex-wrap: nowrap;
     padding-block: 0.5rem;
     padding-inline: 0.75rem 0.5rem;
-  }
-  .dashboard-theme-scope .sc-set-savebar:not(.is-dirty) {
-    position: static;
   }
   .dashboard-theme-scope .sc-set-savebar-text {
     flex: 1 1 auto;
@@ -646,6 +670,18 @@
   color: var(--sc-set-quiet);
   font-size: 0.8125rem;
   line-height: 1.5;
+}
+/* Load errors: the message reads as an error (danger color + icon), not as
+ * an empty list. The color passes 4.5:1 on the card in light and dark. */
+.dashboard-theme-scope .sc-set-empty.is-error strong,
+.dashboard-theme-scope .sc-set-empty.is-error .sc-set-error-icon {
+  color: var(--sc-set-danger);
+}
+.dashboard-theme-scope .sc-set-error-icon {
+  display: block;
+  width: 1.5rem;
+  height: 1.5rem;
+  margin: 0 auto 0.5rem;
 }
 .dashboard-theme-scope .sc-set-empty .sc-set-btn {
   margin-block-start: 1rem;

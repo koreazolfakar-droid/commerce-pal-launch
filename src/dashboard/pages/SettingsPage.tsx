@@ -2,7 +2,7 @@ import { PageHeader } from "@/dashboard/components/layout/PageTitle";
 import { useLanguage } from "@/dashboard/i18n";
 import { confirmDashboardDiscard } from "@/dashboard/lib/unsavedChanges";
 import { useDashboardUnsavedChanges } from "@/dashboard/hooks/useDashboardUnsavedChanges";
-import { ExternalLink, ImageUp, Loader2, RefreshCw, Save, UploadCloud } from "lucide-react";
+import { AlertCircle, ExternalLink, ImageUp, Loader2, RefreshCw, Save, UploadCloud } from "lucide-react";
 import "@/dashboard/styles/settings.css";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -296,11 +296,11 @@ export default function SettingsPage() {
     return (
       <div className="sc-set">
         <div role="alert" className="sc-set-panel">
-          <div className="sc-set-empty">
+          <div className="sc-set-empty is-error">
+            <AlertCircle className="sc-set-error-icon" aria-hidden="true" />
             <h1 className="text-base font-semibold text-foreground">{t("Settings")}</h1>
-            <p className="break-words">
-              {L("Settings could not be loaded.", "تعذّر تحميل الإعدادات.")} {loadError}
-            </p>
+            <strong>{L("Settings could not be loaded.", "تعذّر تحميل الإعدادات.")}</strong>
+            <p className="break-words">{loadError}</p>
             <button type="button" onClick={() => void load(false)} className="dashboard-button mt-4">{t("Retry")}</button>
           </div>
         </div>
@@ -308,25 +308,29 @@ export default function SettingsPage() {
     );
   }
 
-  const tabs: Array<{ id: Tab; label: string; hint: string }> = [
+  const tabs: Array<{ id: Tab; label: string; short: string; hint: string }> = [
     {
       id: "identity",
       label: L("Store identity", "هوية المتجر"),
+      short: L("Identity", "الهوية"),
       hint: L("Name, logo, tagline and color", "الاسم والشعار والشعار النصي واللون"),
     },
     {
       id: "contact",
       label: t("Contact & WhatsApp"),
+      short: L("Contact", "التواصل"),
       hint: L("WhatsApp, phone, email, address", "واتساب والهاتف والبريد والعنوان"),
     },
     {
       id: "social",
       label: t("Social media"),
+      short: L("Social", "الحسابات"),
       hint: L("Links in the storefront footer", "روابط أسفل المتجر"),
     },
     {
       id: "delivery",
       label: L("Delivery", "التوصيل"),
+      short: L("Delivery", "التوصيل"),
       hint: L("Default delivery fee", "رسوم التوصيل الافتراضية"),
     },
   ];
@@ -377,9 +381,13 @@ export default function SettingsPage() {
                   type="button"
                   onClick={() => setTab(item.id)}
                   aria-pressed={tab === item.id}
+                  aria-label={item.label}
                   className="sc-set-nav-item"
                 >
-                  <span>{item.label}</span>
+                  <span className="sc-set-nav-full">{item.label}</span>
+                  <span className="sc-set-nav-short" aria-hidden="true">
+                    {item.short}
+                  </span>
                   <span className="sc-set-nav-hint">{item.hint}</span>
                 </button>
               </li>
