@@ -3,20 +3,17 @@ import { PageTitle } from "@/dashboard/components/layout/PageTitle";
 import { downloadCsv } from "@/dashboard/lib/exportCsv";
 import { useLanguage } from "@/dashboard/i18n";
 import {
-  Activity,
   AlertTriangle,
   ArrowUpRight,
   BarChart3,
-  Boxes,
   ChevronDown,
+  ChevronRight,
   CircleCheck,
   Download,
   Inbox,
   Package,
-  PackageX,
   RefreshCw,
   ShoppingBag,
-  Tags,
   Users,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -26,6 +23,7 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
+  ReferenceLine,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -78,29 +76,111 @@ function StatusPill({ value, tones }: { value: string; tones: Record<string, Ton
   );
 }
 
-function Sparkline({ id, values }: { id: string; values: number[] }) {
+function Sparkline({ values }: { id?: string; values: number[] }) {
   if (values.length < 2 || !values.some((value) => value > 0)) return null;
   const data = values.map((value, index) => ({ index, value }));
   return (
     <div className="sc-ov-spark" aria-hidden="true" dir="ltr">
       <ResponsiveContainer width="100%" height="100%">
         <AreaChart data={data} margin={{ top: 2, right: 0, left: 0, bottom: 0 }}>
-          <defs>
-            <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="var(--dashboard-accent)" stopOpacity={0.28} />
-              <stop offset="100%" stopColor="var(--dashboard-accent)" stopOpacity={0} />
-            </linearGradient>
-          </defs>
           <Area
             type="monotone"
             dataKey="value"
             stroke="var(--dashboard-accent)"
-            strokeWidth={1.75}
-            fill={`url(#${id})`}
+            strokeWidth={1.5}
+            fill="var(--dashboard-accent)"
+            fillOpacity={0.08}
             isAnimationActive={false}
           />
         </AreaChart>
       </ResponsiveContainer>
+    </div>
+  );
+}
+
+/** Chart days are UTC calendar dates ("2026-12-15"); format them without shifting the day. */
+function chartDate(
+  point: { date: string; label: string },
+  locale: string,
+  options: Intl.DateTimeFormatOptions,
+) {
+  const parsed = point.date ? new Date(`${point.date}T00:00:00Z`) : null;
+  if (!parsed || Number.isNaN(parsed.getTime())) return point.label;
+  return parsed.toLocaleDateString(locale, { ...options, timeZone: "UTC" });
+}
+
+type TrendTooltipProps = {
+  active?: boolean;
+  payload?: ReadonlyArray<{ payload?: unknown }>;
+  metric: ChartMetric;
+  locale: string;
+  lang: string;
+  average: number;
+  formatMetric: (value: number) => string;
+  formatInteger: (value: number) => string;
+  formatMoney: (value: number) => string;
+};
+
+/** One readout per day: the value first, then how the day compares with the period's daily average. */
+function TrendTooltip({
+  active,
+  payload,
+  metric,
+  locale,
+  lang,
+  average,
+  formatMetric,
+  formatInteger,
+  formatMoney,
+}: TrendTooltipProps) {
+  const point = payload?.[0]?.payload as
+    { date: string; label: string; revenue: number; orders: number } | undefined;
+  if (!active || !point) return null;
+  const ar = lang === "ar";
+  const value = point[metric];
+  const change = average > 0 ? Math.round(((value - average) / average) * 100) : null;
+  const sameAsAverage = ar ? "مساوٍ للمتوسط اليومي" : "Same as the daily average";
+  const versusAverage = ar ? "مقارنة بالمتوسط اليومي" : "vs daily average";
+  // The signed percentage stays in one LTR run so "−63%" never reorders in Arabic.
+  const changeText =
+    change === null ? null : change === 0 ? (
+      sameAsAverage
+    ) : (
+      <>
+        <bdi dir="ltr">{`${change > 0 ? "+" : "−"}${formatInteger(Math.abs(change))}%`}</bdi>{" "}
+        {versusAverage}
+      </>
+    );
+  return (
+    <div className="sc-ov-tooltip" dir={ar ? "rtl" : "ltr"}>
+      <p className="sc-ov-tooltip-date">
+        {chartDate(point, locale, {
+          weekday: "short",
+          month: "short",
+          day: "numeric",
+          year: "numeric",
+        })}
+      </p>
+      <p className="sc-ov-tooltip-row">
+        <span aria-hidden="true" className="sc-ov-tooltip-key" />
+        <span className="sc-ov-tooltip-value">{formatMetric(value)}</span>
+        <span className="sc-ov-tooltip-name">
+          {metric === "revenue" ? (ar ? "الإيرادات" : "Revenue") : ar ? "الطلبات" : "Orders"}
+        </span>
+      </p>
+      {changeText ? (
+        <p
+          className="sc-ov-tooltip-meta"
+          data-direction={change && change > 0 ? "up" : change && change < 0 ? "down" : undefined}
+        >
+          {changeText}
+        </p>
+      ) : null}
+      <p className="sc-ov-tooltip-meta">
+        {metric === "revenue"
+          ? `${formatInteger(point.orders)} ${ar ? "طلب" : point.orders === 1 ? "order" : "orders"}`
+          : `${formatMoney(point.revenue)} ${ar ? "مبيعات مكتملة" : "completed sales"}`}
+      </p>
     </div>
   );
 }
@@ -189,9 +269,11 @@ export function DashboardReport({ analyticsView = false }: { analyticsView?: boo
   const { t, lang } = useLanguage();
   const locale = dashboardLocale(lang);
   const money = (value: number, currency = "USD") =>
-    new Intl.NumberFormat(MONEY_LOCALE, { style: "currency", currency, maximumFractionDigits: 2 }).format(
-      value,
-    );
+    new Intl.NumberFormat(MONEY_LOCALE, {
+      style: "currency",
+      currency,
+      maximumFractionDigits: 2,
+    }).format(value);
   const integer = (value: number) => value.toLocaleString(locale);
   const [period, setPeriod] = useState<ReportPeriod>(30);
   // Keep report labels tied to the data that actually loaded, including after a failed range change.
@@ -265,7 +347,14 @@ export function DashboardReport({ analyticsView = false }: { analyticsView?: boo
       (top, point) => (point[chartMetric] > (top ? top[chartMetric] : 0) ? point : top),
       null,
     );
-    return { total, average: points.length ? total / points.length : 0, best };
+    const activeDays = points.filter((point) => point[chartMetric] > 0).length;
+    return {
+      total,
+      average: points.length ? total / points.length : 0,
+      best,
+      activeDays,
+      days: points.length,
+    };
   }, [snapshot, chartMetric]);
 
   if (loading && !snapshot) {
@@ -276,18 +365,18 @@ export function DashboardReport({ analyticsView = false }: { analyticsView?: boo
           {t("Loading live dashboard data…")}
         </div>
         <div aria-hidden="true" className="animate-pulse space-y-4">
-          <div className="sc-ov-kpis">
+          <div className="sc-ov-kpis sc-ov-skeleton-strip">
             {Array.from({ length: 4 }, (_, index) => (
-              <div key={index} className="dashboard-panel space-y-5 p-5">
+              <div key={index} className="space-y-3 p-5">
                 <div className="h-3 w-24 max-w-full rounded bg-muted" />
-                <div className="h-8 w-32 max-w-full rounded bg-muted" />
+                <div className="h-7 w-32 max-w-full rounded bg-muted" />
                 <div className="h-3 w-20 rounded bg-muted" />
               </div>
             ))}
           </div>
           <div className="sc-ov-skeleton-grid">
-            <div className="dashboard-panel h-80 bg-card" />
-            <div className="dashboard-panel h-80 bg-card" />
+            <div className="dashboard-panel h-96 bg-card" />
+            <div className="dashboard-panel h-96 bg-card" />
           </div>
         </div>
       </div>
@@ -324,7 +413,6 @@ export function DashboardReport({ analyticsView = false }: { analyticsView?: boo
       detail: "Tracked active variants at zero",
       value: snapshot.outOfStockVariants,
       tone: "danger" as Tone,
-      icon: PackageX,
     },
     {
       key: "low",
@@ -332,13 +420,86 @@ export function DashboardReport({ analyticsView = false }: { analyticsView?: boo
       detail: "Tracked variants with 1–10 units",
       value: snapshot.lowStockVariants,
       tone: "warning" as Tone,
-      icon: AlertTriangle,
     },
   ].filter((row) => row.value > 0);
   const topProductRevenue = Math.max(0, ...snapshot.topProducts.map((product) => product.revenue));
   const hasChartData = snapshot.trend.some((point) => point[chartMetric] > 0);
   const formatMetric = (value: number) =>
     chartMetric === "revenue" ? money(value) : integer(Math.round(value * 10) / 10);
+  // Axis ticks stay short ($6K, 1.2K) so the plot keeps its width on phones.
+  const compactAxis = (value: number) =>
+    chartMetric === "revenue"
+      ? new Intl.NumberFormat(MONEY_LOCALE, {
+          style: "currency",
+          currency: "USD",
+          notation: "compact",
+          maximumFractionDigits: 1,
+        }).format(value)
+      : new Intl.NumberFormat(locale, { notation: "compact", maximumFractionDigits: 1 }).format(
+          value,
+        );
+  const metricName = chartMetric === "revenue" ? t("Revenue") : t("Orders");
+  const chartSummary = hasChartData
+    ? `${metricName}, ${periodLabel}: ${t("Daily average")} ${formatMetric(trendSummary.average)}${
+        trendSummary.best
+          ? `; ${t("Best day")} ${chartDate(trendSummary.best, locale, { month: "short", day: "numeric" })} ${formatMetric(trendSummary.best[chartMetric])}`
+          : ""
+      }.`
+    : "";
+  const axisTick = { fontSize: 12, fill: "var(--color-muted-foreground)" };
+  const xAxisProps = {
+    dataKey: "date",
+    tickLine: false,
+    axisLine: false,
+    tick: axisTick,
+    tickMargin: 10,
+    minTickGap: 32,
+    interval: "preserveStartEnd" as const,
+    tickFormatter: (value: string) =>
+      chartDate({ date: value, label: value }, locale, { month: "short", day: "numeric" }),
+  };
+  const yAxisProps = {
+    tickLine: false,
+    axisLine: false,
+    tick: axisTick,
+    width: 52,
+    tickMargin: 6,
+    tickCount: 5,
+    tickFormatter: (value: number) => compactAxis(Number(value)),
+  };
+  const averageLine =
+    hasChartData && trendSummary.average > 0 ? (
+      <ReferenceLine
+        y={trendSummary.average}
+        stroke="var(--color-muted-foreground)"
+        strokeOpacity={0.7}
+        strokeDasharray="6 4"
+        strokeWidth={1.25}
+        ifOverflow="extendDomain"
+      />
+    ) : null;
+  const tooltip = (
+    <Tooltip
+      cursor={
+        chartMetric === "revenue"
+          ? { stroke: "var(--color-muted-foreground)", strokeOpacity: 0.4, strokeWidth: 1 }
+          : { fill: "var(--color-muted-foreground)", fillOpacity: 0.08 }
+      }
+      isAnimationActive={false}
+      wrapperStyle={{ outline: "none", zIndex: 5 }}
+      content={
+        <TrendTooltip
+          metric={chartMetric}
+          locale={locale}
+          lang={lang}
+          average={trendSummary.average}
+          formatMetric={formatMetric}
+          formatInteger={integer}
+          formatMoney={(value) => money(value)}
+        />
+      }
+    />
+  );
 
   return (
     <div className="sc-ov" aria-busy={loading || refreshing}>
@@ -510,23 +671,53 @@ export function DashboardReport({ analyticsView = false }: { analyticsView?: boo
           >
             <dl className="sc-ov-chart-stats">
               <div>
-                <dt>{t("Period total")}</dt>
-                <dd>{formatMetric(trendSummary.total)}</dd>
-              </div>
-              <div>
                 <dt>{t("Daily average")}</dt>
-                <dd>{formatMetric(trendSummary.average)}</dd>
+                <dd>
+                  <span aria-hidden="true" className="sc-ov-legend-rule" />
+                  {formatMetric(trendSummary.average)}
+                </dd>
               </div>
               <div>
                 <dt>{t("Best day")}</dt>
                 <dd>
-                  {trendSummary.best
-                    ? `${trendSummary.best.label} · ${formatMetric(trendSummary.best[chartMetric])}`
-                    : "—"}
+                  {trendSummary.best ? (
+                    <>
+                      {formatMetric(trendSummary.best[chartMetric])}
+                      <span className="sc-ov-stat-note">
+                        {chartDate(trendSummary.best, locale, { month: "short", day: "numeric" })}
+                      </span>
+                    </>
+                  ) : (
+                    "—"
+                  )}
+                </dd>
+              </div>
+              <div>
+                <dt>
+                  {chartMetric === "revenue"
+                    ? lang === "ar"
+                      ? "أيام فيها مبيعات"
+                      : "Days with sales"
+                    : lang === "ar"
+                      ? "أيام فيها طلبات"
+                      : "Days with orders"}
+                </dt>
+                <dd>
+                  {integer(trendSummary.activeDays)}
+                  <span className="sc-ov-stat-note">
+                    {lang === "ar"
+                      ? `من ${integer(trendSummary.days)}`
+                      : `of ${integer(trendSummary.days)}`}
+                  </span>
                 </dd>
               </div>
             </dl>
-            <div className="dashboard-chart sc-ov-chart" dir="ltr">
+            <div
+              className="dashboard-chart sc-ov-chart"
+              dir="ltr"
+              role={hasChartData ? "img" : undefined}
+              aria-label={chartSummary || undefined}
+            >
               {!hasChartData ? (
                 <EmptyState>
                   {t(
@@ -539,35 +730,30 @@ export function DashboardReport({ analyticsView = false }: { analyticsView?: boo
                 <ResponsiveContainer width="100%" height="100%">
                   <AreaChart
                     data={snapshot.trend}
-                    margin={{ top: 10, right: 8, left: -6, bottom: 0 }}
+                    margin={{ top: 12, right: 12, left: 0, bottom: 0 }}
                   >
-                    <defs>
-                      <linearGradient id="dashboardRevenueFill" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor="var(--dashboard-accent)" stopOpacity={0.22} />
-                        <stop
-                          offset="100%"
-                          stopColor="var(--dashboard-accent)"
-                          stopOpacity={0.02}
-                        />
-                      </linearGradient>
-                    </defs>
-                    <CartesianGrid vertical={false} strokeDasharray="3 3" />
-                    <XAxis
-                      dataKey="label"
-                      tickLine={false}
-                      axisLine={false}
-                      fontSize={11}
-                      minTickGap={28}
-                    />
-                    <YAxis tickLine={false} axisLine={false} fontSize={11} width={48} />
-                    <Tooltip formatter={(value) => money(Number(value))} />
+                    <CartesianGrid vertical={false} strokeOpacity={0.7} />
+                    <XAxis {...xAxisProps} />
+                    <YAxis {...yAxisProps} />
+                    {averageLine}
+                    {tooltip}
                     <Area
                       type="monotone"
                       dataKey="revenue"
                       name={t("Revenue")}
                       stroke="var(--dashboard-accent)"
-                      fill="url(#dashboardRevenueFill)"
                       strokeWidth={2}
+                      strokeLinejoin="round"
+                      strokeLinecap="round"
+                      fill="var(--dashboard-accent)"
+                      fillOpacity={0.08}
+                      dot={false}
+                      activeDot={{
+                        r: 4.5,
+                        fill: "var(--dashboard-accent)",
+                        stroke: "var(--color-card)",
+                        strokeWidth: 2,
+                      }}
                       isAnimationActive={false}
                     />
                   </AreaChart>
@@ -576,36 +762,35 @@ export function DashboardReport({ analyticsView = false }: { analyticsView?: boo
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart
                     data={snapshot.trend}
-                    margin={{ top: 10, right: 8, left: -6, bottom: 0 }}
+                    margin={{ top: 12, right: 12, left: 0, bottom: 0 }}
+                    barCategoryGap="18%"
                   >
-                    <CartesianGrid vertical={false} strokeDasharray="3 3" />
-                    <XAxis
-                      dataKey="label"
-                      tickLine={false}
-                      axisLine={false}
-                      fontSize={11}
-                      minTickGap={28}
-                    />
-                    <YAxis
-                      allowDecimals={false}
-                      tickLine={false}
-                      axisLine={false}
-                      fontSize={11}
-                      width={48}
-                    />
-                    <Tooltip cursor={{ fillOpacity: 0.08 }} />
+                    <CartesianGrid vertical={false} strokeOpacity={0.7} />
+                    <XAxis {...xAxisProps} />
+                    <YAxis {...yAxisProps} allowDecimals={false} />
+                    {tooltip}
                     <Bar
                       dataKey="orders"
                       name={t("Orders")}
                       fill="var(--dashboard-accent)"
                       radius={[4, 4, 0, 0]}
-                      maxBarSize={28}
+                      maxBarSize={24}
                       isAnimationActive={false}
                     />
+                    {/* Drawn after the bars so the average reads across them. */}
+                    {averageLine}
                   </BarChart>
                 </ResponsiveContainer>
               )}
             </div>
+            {hasChartData ? (
+              <p className="sc-ov-chart-caption">
+                <span aria-hidden="true" className="sc-ov-legend-rule" />
+                {lang === "ar"
+                  ? "الخط المتقطع هو المتوسط اليومي للفترة. مرّر أو انقر على أي يوم لرؤية قيمته."
+                  : "Dashed line: daily average for the period. Hover or tap a day to see its value."}
+              </p>
+            ) : null}
           </Panel>
 
           <Panel
@@ -623,38 +808,49 @@ export function DashboardReport({ analyticsView = false }: { analyticsView?: boo
             }
           >
             {snapshot.recentOrders.length ? (
-              <ul className="sc-ov-list">
-                {snapshot.recentOrders.map((order) => (
-                  <li key={order.id}>
-                    <button
-                      type="button"
-                      onClick={() => navigate(`/dashboard/orders/${order.id}`)}
-                      className="dashboard-recent-order-row sc-ov-order"
-                    >
-                      <span className="sc-ov-order-main">
-                        <span className="sc-ov-order-title">
-                          <bdi>#{order.orderNumber}</bdi> · <bdi>{order.customer}</bdi>
+              <>
+                <div className="sc-ov-order-head" aria-hidden="true">
+                  <span>{t("Order")}</span>
+                  <span>{t("Status")}</span>
+                  <span>{t("Total")}</span>
+                </div>
+                <ul className="sc-ov-list">
+                  {snapshot.recentOrders.map((order) => (
+                    <li key={order.id}>
+                      <button
+                        type="button"
+                        onClick={() => navigate(`/dashboard/orders/${order.id}`)}
+                        className="dashboard-recent-order-row sc-ov-order"
+                      >
+                        <span className="sc-ov-order-main">
+                          <span className="sc-ov-order-title">
+                            <bdi>{order.customer || "—"}</bdi>
+                          </span>
+                          <span className="sc-ov-muted sc-ov-order-meta">
+                            <bdi className="sc-ov-order-number">#{order.orderNumber}</bdi>
+                            <span aria-hidden="true">·</span>
+                            <time dateTime={order.createdAt}>
+                              {new Date(order.createdAt).toLocaleString(locale, {
+                                month: "short",
+                                day: "numeric",
+                                hour: "2-digit",
+                                minute: "2-digit",
+                              })}
+                            </time>
+                          </span>
                         </span>
-                        <time className="sc-ov-muted" dateTime={order.createdAt}>
-                          {new Date(order.createdAt).toLocaleString(locale, {
-                            month: "short",
-                            day: "numeric",
-                            hour: "2-digit",
-                            minute: "2-digit",
-                          })}
-                        </time>
-                      </span>
-                      <span className="sc-ov-order-status">
-                        <StatusPill value={order.status} tones={ORDER_STATUS_TONES} />
-                        <StatusPill value={order.paymentStatus} tones={PAYMENT_STATUS_TONES} />
-                      </span>
-                      <span className="sc-ov-order-total">
-                        {money(order.total, order.currency || "USD")}
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
+                        <span className="sc-ov-order-status">
+                          <StatusPill value={order.status} tones={ORDER_STATUS_TONES} />
+                          <StatusPill value={order.paymentStatus} tones={PAYMENT_STATUS_TONES} />
+                        </span>
+                        <span className="sc-ov-order-total">
+                          {money(order.total, order.currency || "USD")}
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </>
             ) : (
               <EmptyState>{t("No orders exist yet. New orders will appear here.")}</EmptyState>
             )}
@@ -677,9 +873,11 @@ export function DashboardReport({ analyticsView = false }: { analyticsView?: boo
                         onClick={() => navigate(`/dashboard/inventory?attention=${row.key}`)}
                         className="dashboard-attention-row sc-ov-alert-row"
                       >
-                        <span className="sc-ov-badge-icon" data-tone={row.tone} aria-hidden="true">
-                          <row.icon className="size-4" />
-                        </span>
+                        <span
+                          className="sc-ov-status-dot"
+                          data-tone={row.tone}
+                          aria-hidden="true"
+                        />
                         <span className="min-w-0 flex-1">
                           <span className="sc-ov-row-title">{t(row.label)}</span>
                           <span className="sc-ov-muted">{t(row.detail)}</span>
@@ -687,6 +885,10 @@ export function DashboardReport({ analyticsView = false }: { analyticsView?: boo
                         <span className="sc-ov-count" data-tone={row.tone}>
                           {integer(row.value)}
                         </span>
+                        <ChevronRight
+                          className="sc-ov-row-chevron dashboard-directional"
+                          aria-hidden="true"
+                        />
                       </button>
                     </li>
                   ))}
@@ -720,7 +922,7 @@ export function DashboardReport({ analyticsView = false }: { analyticsView?: boo
                       <span className="sc-ov-meter" aria-hidden="true">
                         <span
                           style={{
-                            width: `${topProductRevenue ? Math.max(4, (product.revenue / topProductRevenue) * 100) : 0}%`,
+                            width: `${topProductRevenue ? Math.max(2, (product.revenue / topProductRevenue) * 100) : 0}%`,
                           }}
                         />
                       </span>
@@ -767,16 +969,13 @@ export function DashboardReport({ analyticsView = false }: { analyticsView?: boo
             </summary>
             <dl className="sc-ov-totals dashboard-home-secondary-metrics">
               {[
-                { icon: Boxes, label: "Units on hand", value: snapshot.totalUnits },
-                { icon: Activity, label: "Low stock", value: snapshot.lowStockVariants },
-                { icon: Package, label: "Out of stock", value: snapshot.outOfStockVariants },
-                { icon: Tags, label: "Visible brands", value: snapshot.visibleBrandCount },
+                { label: "Units on hand", value: snapshot.totalUnits },
+                { label: "Low stock", value: snapshot.lowStockVariants },
+                { label: "Out of stock", value: snapshot.outOfStockVariants },
+                { label: "Visible brands", value: snapshot.visibleBrandCount },
               ].map((item) => (
                 <div key={item.label}>
-                  <dt>
-                    <item.icon className="size-4" aria-hidden="true" />
-                    {t(item.label)}
-                  </dt>
+                  <dt>{t(item.label)}</dt>
                   <dd>{integer(item.value)}</dd>
                 </div>
               ))}
