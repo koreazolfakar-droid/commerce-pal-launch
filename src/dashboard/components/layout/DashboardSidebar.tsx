@@ -183,7 +183,7 @@ export default function Sidebar({
     return () => media.removeEventListener("change", update);
   }, [setMobileOpen]);
   const items = uniqueNavigationSections.flatMap((section) => section.items);
-  const activeHref = location.startsWith("/dashboard/receivings/")
+  const activeHref = /^\/dashboard\/(receivings\/|receiving-scan)/.test(location)
     ? "/dashboard/receiving"
     : items
         .filter(
