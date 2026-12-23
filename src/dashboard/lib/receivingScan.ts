@@ -101,13 +101,84 @@ const MESSAGES: Record<string, [string, string]> = {
     "This invoice number was already received from this supplier.",
     "رقم الفاتورة مستخدم سابقاً لنفس المورّد.",
   ],
+  gift_request_required: ["Try adding the gift again.", "حاول إضافة الهدية من جديد."],
+  gift_request_reused: [
+    "This gift was already sent. Reload the page.",
+    "أُرسلت هذه الهدية من قبل. أعد تحميل الصفحة.",
+  ],
+  gift_quantity_invalid: ["Quantity must be 1 to 10,000.", "الكمية يجب أن تكون بين 1 و10,000."],
+  gift_reason_required: ["Write why you accepted this gift.", "اكتب سبب قبول الهدية."],
+  gift_reason_too_long: ["Keep the reason under 500 characters.", "السبب يجب ألا يتجاوز 500 حرف."],
+  gift_product_ambiguous: [
+    "More than one product uses this code. Scan its own barcode.",
+    "أكثر من منتج يستخدم هذا الكود. امسح الباركود الخاص بالمنتج.",
+  ],
+  gift_product_not_found: [
+    "This product is not in the system. Add it to the catalog first.",
+    "هذا المنتج غير موجود بالنظام. أضفه للكتالوج أولاً.",
+  ],
+  gift_product_inactive: [
+    "This product is archived or not tracked in stock.",
+    "المنتج مؤرشف أو غير متتبّع بالمخزون.",
+  ],
+  gift_serial_tracked: [
+    "Products with IMEI cannot be added as a gift yet. Order them at zero cost instead.",
+    "لا يمكن إضافة منتج له IMEI كهدية حالياً. أضفه بطلب شراء بتكلفة صفر.",
+  ],
+  gift_on_purchase_order: [
+    "This product is on the order. Record it as free units on its line.",
+    "هذا المنتج ضمن الطلب. سجّله كقطع مجانية على سطره.",
+  ],
+  gift_not_found: ["This gift was already removed.", "حُذفت هذه الهدية من قبل."],
+  receiving_not_found: ["This receipt was not found.", "إيصال الاستلام غير موجود."],
+  receiving_not_draft: ["This receipt is no longer a draft.", "هذا الإيصال لم يعد مسودة."],
+  "admin approval is required for a price difference above 2%": [
+    "The price differs from the order by more than 2%. An admin must approve this receipt.",
+    "السعر مختلف عن الطلب بأكثر من 2%. يجب أن يعتمد المدير هذا الاستلام.",
+  ],
+  "admin approval is required when free units differ from the order": [
+    "The free units differ from the order. An admin must approve this receipt.",
+    "القطع المجانية مختلفة عن الطلب. يجب أن يعتمد المدير هذا الاستلام.",
+  ],
+  "admin approval is required for excess delivery": [
+    "More units arrived than ordered. An admin must approve this receipt.",
+    "الكمية المستلمة أكثر من المطلوب. يجب أن يعتمد المدير هذا الاستلام.",
+  ],
+  "rejected units need a reason": ["Write why the units were rejected.", "اكتب سبب رفض القطع."],
+  "rejection reason must be 500 characters or fewer": [
+    "Keep the reason under 500 characters.",
+    "السبب يجب ألا يتجاوز 500 حرف.",
+  ],
+  "free units cannot exceed received units": [
+    "Free units cannot be more than the received units.",
+    "القطع المجانية لا يمكن أن تتجاوز المستلمة.",
+  ],
+  "free units must be between zero and the ordered quantity": [
+    "Free units cannot be more than the ordered units.",
+    "القطع المجانية لا يمكن أن تتجاوز الكمية المطلوبة.",
+  ],
+  stock_level_invalid: [
+    "Enter whole numbers, with the maximum above the minimum.",
+    "اكتب أعداداً صحيحة، والحد الأعلى أكبر من الأدنى.",
+  ],
+  variant_not_found: ["This product was not found.", "المنتج غير موجود."],
   "invoice number is required": ["Enter the supplier invoice number.", "أدخل رقم فاتورة المورّد."],
 };
 
-export function scanErrorMessage(error: unknown, arabic: boolean) {
-  const text = String((error as { message?: unknown })?.message ?? error ?? "");
+const errorText = (error: unknown) =>
+  String((error as { message?: unknown })?.message ?? error ?? "");
+
+/** The explanation of a refusal this app knows, or null. */
+export function knownScanError(error: unknown, arabic: boolean) {
+  const text = errorText(error);
   const known = Object.keys(MESSAGES).find((key) => text.includes(key));
-  if (known) return MESSAGES[known][arabic ? 1 : 0];
+  return known ? MESSAGES[known][arabic ? 1 : 0] : null;
+}
+
+export function scanErrorMessage(error: unknown, arabic: boolean) {
+  const known = knownScanError(error, arabic);
+  if (known) return known;
+  const text = errorText(error);
   if (/PGRST202|schema cache|42883/.test(`${text} ${(error as { code?: string })?.code ?? ""}`))
     return arabic
       ? "ميزة المسح غير مفعّلة على قاعدة البيانات بعد."

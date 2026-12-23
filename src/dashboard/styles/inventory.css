@@ -1,0 +1,1131 @@
+/*
+ * Inventory control: one panel with stock tabs (counts), a compact toolbar,
+ * a status line, the grouped stock list and the pager. Variant rows line up
+ * under the product name so the stock steppers form one clean column.
+ * Sizes: 13px controls and body, 12px secondary text, nothing smaller.
+ */
+
+.dashboard-theme-scope .sc-inv-page {
+  --sc-inv-line: var(--color-border);
+  --sc-inv-ink: var(--color-foreground);
+  --sc-inv-quiet: var(--color-muted-foreground);
+  --sc-inv-accent: var(--color-primary);
+  --sc-inv-hover: color-mix(in oklab, var(--color-muted) 55%, transparent);
+  /* head padding + toggle padding + chevron + gap + thumb + gap */
+  --sc-inv-indent: 6.25rem;
+}
+
+.dashboard-theme-scope .sc-inv-strong {
+  color: var(--sc-inv-ink);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Tabs: low and out counts keep their status tint, so a non-zero count reads at a glance. */
+.dashboard-theme-scope .sc-inv-page .sc-list-tab-count {
+  font-variant-numeric: tabular-nums;
+}
+.dashboard-theme-scope .sc-inv-page .sc-list-tab .sc-list-tab-count.sc-inv-tone {
+  background: revert-layer;
+  color: revert-layer;
+}
+
+/* Toolbar */
+.dashboard-theme-scope .sc-inv-toolbar {
+  row-gap: 0.625rem;
+}
+.dashboard-theme-scope .sc-inv-search-row {
+  display: flex;
+  flex: 1 1 22rem;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+.dashboard-theme-scope .sc-inv-search-row > .sc-list-search {
+  flex: 1 1 auto;
+}
+.dashboard-theme-scope .sc-inv-search-input {
+  padding-inline-end: 2.25rem;
+}
+.dashboard-theme-scope .sc-inv-search-input::-webkit-search-cancel-button {
+  display: none;
+}
+.dashboard-theme-scope .sc-inv-search-clear {
+  position: absolute;
+  inset-inline-end: 0.25rem;
+  top: 50%;
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  transform: translateY(-50%);
+  border-radius: 0.375rem;
+  color: var(--color-muted-foreground);
+}
+.dashboard-theme-scope .sc-inv-search-clear:hover {
+  background: var(--color-muted);
+  color: var(--color-foreground);
+}
+.dashboard-theme-scope .sc-inv-filter-toggle {
+  position: relative;
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  min-width: 2.5rem;
+  height: 2.5rem;
+  padding-inline: 0.625rem;
+  border: 1px solid var(--sc-inv-line);
+  border-radius: 0.5rem;
+  background: var(--color-card);
+  color: var(--sc-inv-ink);
+}
+.dashboard-theme-scope .sc-inv-filter-toggle[aria-expanded="true"],
+.dashboard-theme-scope .sc-inv-filter-toggle.has-filters {
+  border-color: color-mix(in oklab, var(--sc-inv-accent) 45%, var(--sc-inv-line));
+  color: var(--sc-inv-accent);
+}
+.dashboard-theme-scope .sc-inv-filter-count {
+  min-width: 1.125rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.dashboard-theme-scope .sc-inv-filters {
+  flex-wrap: nowrap;
+}
+.dashboard-theme-scope .sc-inv-category {
+  flex: 0 1 11rem;
+  min-width: 8.5rem;
+}
+.dashboard-theme-scope .sc-inv-threshold {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  height: 2.25rem;
+  padding-inline: 0.75rem 0.25rem;
+  border: 1px solid var(--sc-inv-line);
+  border-radius: 0.5rem;
+  background: var(--color-card);
+  color: var(--sc-inv-quiet);
+  font-size: 0.8125rem;
+  white-space: nowrap;
+}
+.dashboard-theme-scope .sc-inv-threshold:focus-within {
+  border-color: var(--sc-inv-accent);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--sc-inv-accent) 18%, transparent);
+}
+.dashboard-theme-scope .sc-inv-threshold input {
+  width: 3.25rem;
+  height: 1.75rem;
+  padding-inline: 0.375rem;
+  border-radius: 0.375rem;
+  min-height: 0;
+  color: var(--sc-inv-ink);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  outline: none;
+}
+.dashboard-theme-scope .sc-inv-toggle {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 0.375rem;
+  height: 2.25rem;
+  padding-inline: 0.75rem;
+  border: 1px solid var(--sc-inv-line);
+  border-radius: 0.5rem;
+  background: var(--color-card);
+  color: var(--sc-inv-ink);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.dashboard-theme-scope .sc-inv-toggle:hover {
+  background: var(--sc-inv-hover);
+}
+.dashboard-theme-scope .sc-inv-toggle.is-active {
+  border-color: color-mix(in oklab, var(--sc-inv-accent) 45%, var(--sc-inv-line));
+  background: color-mix(in oklab, var(--sc-inv-accent) 9%, var(--color-background));
+  color: var(--sc-inv-accent);
+}
+.dashboard-theme-scope .sc-inv-filters > .sc-list-text-button {
+  flex: 0 0 auto;
+}
+
+/* The global 44px minimum for icon-only buttons is for loose layouts; these
+   compact controls set their own sizes (40px+ on phones). */
+:is(.dashboard-theme-scope .sc-inv-page, .dashboard-theme-scope.sc-inv-drawer)
+  :is(
+    .sc-inv-step,
+    .sc-inv-search-clear,
+    .sc-inv-icon-button,
+    .sc-inv-page-button,
+    .sc-inv-toggle,
+    .sc-inv-filter-toggle
+  ) {
+  min-width: 0;
+  min-height: 0;
+}
+@media (min-width: 1024px) {
+  .dashboard-theme-scope .sc-inv-filter-toggle {
+    display: none;
+  }
+}
+
+/* Status line under the toolbar */
+.dashboard-theme-scope .sc-inv-statusbar {
+  background: color-mix(in oklab, var(--color-muted) 35%, var(--color-card));
+}
+.dashboard-theme-scope .sc-inv-status-text {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.625rem;
+  margin: 0;
+}
+.dashboard-theme-scope .sc-inv-status-sep {
+  width: 1px;
+  height: 0.875rem;
+  background: var(--sc-inv-line);
+}
+.dashboard-theme-scope .sc-inv-hint {
+  margin: 0;
+}
+.dashboard-theme-scope .sc-inv-unsaved {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--sc-inv-ink);
+}
+
+/* Product groups */
+.dashboard-theme-scope .sc-inv-list {
+  border-block-start: 1px solid var(--sc-inv-line);
+}
+.dashboard-theme-scope .sc-inv-group + .sc-inv-group {
+  border-block-start: 1px solid var(--sc-inv-line);
+}
+.dashboard-theme-scope .sc-inv-group-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem;
+}
+.dashboard-theme-scope .sc-inv-group-toggle {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+  min-height: 3.25rem;
+  padding: 0.375rem 0.5rem;
+  border-radius: 0.5rem;
+  text-align: start;
+}
+.dashboard-theme-scope .sc-inv-group-toggle:hover {
+  background: var(--sc-inv-hover);
+}
+.dashboard-theme-scope .sc-inv-group-toggle:focus-visible,
+.dashboard-theme-scope
+  .sc-inv-page
+  :is(
+    .sc-inv-icon-button,
+    .sc-inv-step,
+    .sc-inv-history,
+    .sc-inv-page-button,
+    .sc-inv-toggle,
+    .sc-inv-filter-toggle,
+    .sc-inv-search-clear
+  ):focus-visible {
+  outline: 2px solid var(--color-ring);
+  outline-offset: 1px;
+}
+.dashboard-theme-scope .sc-inv-chevron {
+  flex: 0 0 auto;
+  width: 1rem;
+  height: 1rem;
+  color: var(--sc-inv-quiet);
+  transform: rotate(-90deg);
+  transition: transform 0.15s ease;
+}
+[dir="rtl"] .dashboard-theme-scope .sc-inv-chevron,
+.dashboard-theme-scope [dir="rtl"] .sc-inv-chevron {
+  transform: rotate(90deg);
+}
+.dashboard-theme-scope .sc-inv-group.is-open .sc-inv-chevron {
+  transform: none;
+}
+.dashboard-theme-scope .sc-inv-thumb {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  overflow: hidden;
+  border: 1px solid var(--sc-inv-line);
+  border-radius: 0.5rem;
+  background: var(--color-muted);
+  color: var(--sc-inv-quiet);
+}
+.dashboard-theme-scope .sc-inv-thumb img {
+  width: 100%;
+  height: 100%;
+  padding: 0.125rem;
+  object-fit: contain;
+}
+.dashboard-theme-scope .sc-inv-group-main {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+}
+.dashboard-theme-scope .sc-inv-group-name {
+  overflow-wrap: anywhere;
+  color: var(--sc-inv-ink);
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.dashboard-theme-scope .sc-inv-group-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+  color: var(--sc-inv-quiet);
+  font-size: 0.75rem;
+  line-height: 1.4;
+}
+.dashboard-theme-scope .sc-inv-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 0.375rem;
+  border-radius: 0.3125rem;
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1.25rem;
+  white-space: nowrap;
+}
+.dashboard-theme-scope .sc-inv-group-total {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  align-items: flex-end;
+  min-width: 5rem;
+  text-align: end;
+}
+.dashboard-theme-scope .sc-inv-group-total-label {
+  color: var(--sc-inv-quiet);
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+.dashboard-theme-scope .sc-inv-group-total-value {
+  color: var(--sc-inv-ink);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.dashboard-theme-scope .sc-inv-icon-button {
+  display: inline-grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 0.5rem;
+  color: var(--sc-inv-quiet);
+}
+.dashboard-theme-scope .sc-inv-icon-button:hover {
+  background: var(--color-muted);
+  color: var(--sc-inv-ink);
+}
+.dashboard-theme-scope .sc-inv-edit {
+  width: 2.25rem;
+  height: 2.25rem;
+  border: 1px solid var(--sc-inv-line);
+}
+
+/* Variant rows: aligned under the product name, one stock column. */
+.dashboard-theme-scope .sc-inv-variants {
+  padding-block-end: 0.375rem;
+}
+.dashboard-theme-scope .sc-inv-variant {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 12.5rem;
+  align-items: center;
+  gap: 0.75rem 1.5rem;
+  margin-inline: 0.75rem;
+  padding-block: 0.625rem;
+  padding-inline: calc(var(--sc-inv-indent) - 0.75rem) 0.5rem;
+  border-block-start: 1px dashed color-mix(in oklab, var(--sc-inv-line) 80%, transparent);
+}
+.dashboard-theme-scope .sc-inv-variant.is-dirty {
+  background: color-mix(in oklab, var(--sc-inv-accent) 5%, transparent);
+  border-radius: 0.5rem;
+}
+.dashboard-theme-scope .sc-inv-variant-info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+}
+.dashboard-theme-scope .sc-inv-variant-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem 0.5rem;
+}
+.dashboard-theme-scope .sc-inv-variant-name {
+  overflow-wrap: anywhere;
+  color: var(--sc-inv-ink);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+.dashboard-theme-scope .sc-inv-status {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 0.4375rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1.25rem;
+  white-space: nowrap;
+}
+.dashboard-theme-scope .sc-inv-variant-options {
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: var(--sc-inv-quiet);
+  font-size: 0.75rem;
+}
+.dashboard-theme-scope .sc-inv-variant-codes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.125rem 1rem;
+  color: var(--sc-inv-quiet);
+  font-size: 0.75rem;
+}
+.dashboard-theme-scope .sc-inv-code {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-width: 0;
+  max-width: 100%;
+}
+.dashboard-theme-scope .sc-inv-code-label {
+  color: var(--sc-inv-quiet);
+}
+.dashboard-theme-scope .sc-inv-code-value {
+  overflow-wrap: anywhere;
+  color: var(--sc-inv-ink);
+  font-variant-numeric: tabular-nums;
+}
+.dashboard-theme-scope .sc-inv-copy {
+  width: 1.75rem;
+  height: 1.75rem;
+  margin-block: -0.25rem;
+}
+
+.dashboard-theme-scope .sc-inv-stock {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+.dashboard-theme-scope .sc-inv-stock-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.dashboard-theme-scope .sc-inv-stepper {
+  display: inline-flex;
+  align-items: stretch;
+  height: 2.25rem;
+  border: 1px solid var(--sc-inv-line);
+  border-radius: 0.5rem;
+  background: var(--color-card);
+  overflow: hidden;
+}
+.dashboard-theme-scope .sc-inv-stepper:focus-within {
+  border-color: color-mix(in oklab, var(--sc-inv-accent) 55%, var(--sc-inv-line));
+}
+.dashboard-theme-scope .sc-inv-step {
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  padding: 0;
+  line-height: 1;
+  color: var(--sc-inv-ink);
+  font-size: 0.75rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.dashboard-theme-scope .sc-inv-step + .sc-inv-step,
+.dashboard-theme-scope .sc-inv-qty + .sc-inv-step {
+  border-inline-start: 1px solid var(--sc-inv-line);
+}
+.dashboard-theme-scope .sc-inv-step:has(+ .sc-inv-qty) {
+  border-inline-end: 1px solid var(--sc-inv-line);
+}
+/* The dashboard-wide field style (border, radius, card fill) is written with a
+   long :not() chain; mirror it so these inline fields stay borderless. */
+.dashboard-theme-scope
+  :is(.sc-inv-stepper, .sc-inv-threshold)
+  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="color"]):not(
+    [type="range"]
+  ) {
+  min-height: 0;
+  border: 0;
+  border-radius: 0.375rem;
+  background-color: var(--sc-inv-field-bg, transparent);
+  box-shadow: var(--sc-inv-field-ring, none);
+}
+.dashboard-theme-scope
+  .sc-inv-stepper
+  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="color"]):not(
+    [type="range"]
+  ) {
+  border-radius: 0;
+}
+.dashboard-theme-scope .sc-inv-step.is-five {
+  width: 2.5rem;
+  color: var(--sc-inv-quiet);
+}
+.dashboard-theme-scope .sc-inv-step:hover:not(:disabled) {
+  background: var(--color-muted);
+  color: var(--sc-inv-ink);
+}
+.dashboard-theme-scope .sc-inv-step:disabled {
+  color: color-mix(in oklab, var(--sc-inv-quiet) 45%, transparent);
+  cursor: not-allowed;
+}
+.dashboard-theme-scope .sc-inv-step:focus-visible {
+  outline-offset: -2px;
+}
+.dashboard-theme-scope .sc-inv-qty {
+  width: 4rem;
+  min-width: 0;
+  min-height: 0;
+  height: auto;
+  padding-inline: 0.25rem;
+  background: transparent;
+  color: var(--sc-inv-ink);
+  font-size: 0.875rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  outline: none;
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+.dashboard-theme-scope .sc-inv-qty::-webkit-outer-spin-button,
+.dashboard-theme-scope .sc-inv-qty::-webkit-inner-spin-button {
+  margin: 0;
+  -webkit-appearance: none;
+}
+.dashboard-theme-scope .sc-inv-qty:focus-visible {
+  --sc-inv-field-bg: color-mix(in oklab, var(--sc-inv-accent) 7%, transparent);
+  --sc-inv-field-ring: inset 0 0 0 2px var(--sc-inv-accent);
+  outline: none;
+}
+.dashboard-theme-scope .sc-inv-qty:disabled {
+  --sc-inv-field-bg: var(--color-muted);
+  color: var(--sc-inv-quiet);
+}
+.dashboard-theme-scope .sc-inv-variant.is-dirty .sc-inv-qty {
+  color: var(--sc-inv-accent);
+}
+
+.dashboard-theme-scope .sc-inv-history {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  min-height: 2.5rem;
+  padding: 0.25rem 0.5rem;
+  border-radius: 0.5rem;
+  color: var(--sc-inv-quiet);
+  text-align: start;
+}
+.dashboard-theme-scope .sc-inv-history:hover {
+  background: var(--color-muted);
+  color: var(--sc-inv-ink);
+}
+.dashboard-theme-scope .sc-inv-history-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.dashboard-theme-scope .sc-inv-history-title {
+  color: var(--sc-inv-ink);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+.dashboard-theme-scope .sc-inv-history-last {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.375rem;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+}
+.dashboard-theme-scope :is(.sc-inv-delta, .sc-inv-move-delta) {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.dashboard-theme-scope :is(.sc-inv-delta, .sc-inv-move-delta).is-up {
+  color: oklch(0.52 0.13 155);
+}
+.dashboard-theme-scope :is(.sc-inv-delta, .sc-inv-move-delta).is-down {
+  color: oklch(0.55 0.18 20);
+}
+.dark .dashboard-theme-scope :is(.sc-inv-delta, .sc-inv-move-delta).is-up {
+  color: oklch(0.78 0.13 155);
+}
+.dark .dashboard-theme-scope :is(.sc-inv-delta, .sc-inv-move-delta).is-down {
+  color: oklch(0.75 0.14 20);
+}
+
+/* Empty state and pager */
+.dashboard-theme-scope .sc-inv-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 3rem 1.5rem;
+  border-block-start: 1px solid var(--sc-inv-line);
+  color: var(--sc-inv-quiet);
+  text-align: center;
+}
+.dashboard-theme-scope .sc-inv-empty-title {
+  margin: 0.25rem 0 0;
+  color: var(--sc-inv-ink);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+.dashboard-theme-scope .sc-inv-empty-text {
+  max-width: 22rem;
+  margin: 0;
+  font-size: 0.8125rem;
+}
+.dashboard-theme-scope .sc-inv-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.625rem 0.75rem 0.625rem 1rem;
+  border-block-start: 1px solid var(--sc-inv-line);
+  color: var(--sc-inv-quiet);
+  font-size: 0.75rem;
+}
+.dashboard-theme-scope .sc-inv-footer-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1.25rem;
+}
+.dashboard-theme-scope .sc-inv-page-size {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.dashboard-theme-scope .sc-inv-page-size select {
+  height: 2rem;
+  padding-inline: 0.5rem;
+  border: 1px solid var(--sc-inv-line);
+  border-radius: 0.375rem;
+  background: var(--color-card);
+  color: var(--sc-inv-ink);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+.dashboard-theme-scope .sc-inv-pager {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+.dashboard-theme-scope .sc-inv-page-button {
+  display: grid;
+  place-items: center;
+  min-width: 2.25rem;
+  height: 2.25rem;
+  padding-inline: 0.5rem;
+  border-radius: 0.5rem;
+  color: var(--sc-inv-ink);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.dashboard-theme-scope .sc-inv-page-button:hover:not(:disabled) {
+  background: var(--color-muted);
+}
+.dashboard-theme-scope .sc-inv-page-button.is-current {
+  background: color-mix(in oklab, var(--sc-inv-accent) 12%, transparent);
+  color: var(--sc-inv-accent);
+  font-weight: 600;
+}
+.dashboard-theme-scope .sc-inv-page-button:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+.dashboard-theme-scope .sc-inv-page-gap {
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  color: var(--sc-inv-quiet);
+}
+
+/* Loading skeleton keeps the real layout */
+.dashboard-theme-scope .sc-inv-skeleton span {
+  display: block;
+}
+.dashboard-theme-scope .sc-inv-skeleton-tabs {
+  display: flex;
+  gap: 1.25rem;
+  height: 2.75rem;
+  align-items: center;
+  padding-inline: 1.25rem;
+  border-block-end: 1px solid var(--color-border);
+}
+.dashboard-theme-scope .sc-inv-skeleton-tabs > span {
+  width: 5.5rem;
+  height: 0.75rem;
+}
+.dashboard-theme-scope .sc-inv-skeleton-toolbar {
+  padding: 0.75rem;
+}
+.dashboard-theme-scope .sc-inv-skeleton-toolbar > span {
+  height: 2.25rem;
+  border-radius: 0.5rem;
+}
+.dashboard-theme-scope .sc-inv-skeleton-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.875rem 1.25rem;
+  border-block-start: 1px solid var(--color-border);
+}
+.dashboard-theme-scope .sc-inv-skeleton-thumb {
+  flex: 0 0 auto;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 0.5rem;
+}
+.dashboard-theme-scope .sc-inv-skeleton-lines {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.dashboard-theme-scope .sc-inv-skeleton-lines > span {
+  width: min(22rem, 70%);
+  height: 0.75rem;
+}
+.dashboard-theme-scope .sc-inv-skeleton-lines > span + span {
+  width: min(12rem, 40%);
+}
+.dashboard-theme-scope
+  :is(
+    .sc-inv-skeleton-tabs > span,
+    .sc-inv-skeleton-toolbar > span,
+    .sc-inv-skeleton-thumb,
+    .sc-inv-skeleton-lines > span,
+    .sc-inv-move-line
+  ) {
+  border-radius: 0.375rem;
+  background: var(--color-muted);
+  animation: sc-inv-pulse 1.4s ease-in-out infinite;
+}
+@keyframes sc-inv-pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+/* History drawer (portalled; it carries the scope class itself) */
+.dashboard-theme-scope.sc-inv-drawer {
+  /* The scope class also lays out the app shell as a two-column grid on
+     desktop; the drawer only borrows its tokens. */
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  grid-template-columns: none;
+  --sc-inv-line: var(--color-border);
+  --sc-inv-ink: var(--color-foreground);
+  --sc-inv-quiet: var(--color-muted-foreground);
+  --sc-inv-accent: var(--color-primary);
+  /* tokens the shared sc-list controls read (normally set by .sc-list-panel) */
+  --sc-list-line: var(--color-border);
+  --sc-list-ink: var(--color-foreground);
+  --sc-list-quiet: var(--color-muted-foreground);
+  --sc-list-accent: var(--color-primary);
+  line-height: 1.5;
+}
+.dashboard-theme-scope .sc-inv-drawer-head {
+  gap: 0.25rem;
+  padding-block: 1.25rem 1rem;
+  padding-inline: 1.25rem 3.5rem;
+  border-block-end: 1px solid var(--sc-inv-line);
+  background: var(--color-card);
+}
+.dashboard-theme-scope .sc-inv-drawer-kicker {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  color: var(--sc-inv-quiet);
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+.dashboard-theme-scope .sc-inv-drawer-title {
+  overflow-wrap: anywhere;
+  color: var(--sc-inv-ink);
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+}
+.dashboard-theme-scope .sc-inv-drawer-desc {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.125rem 0.875rem;
+  color: var(--sc-inv-quiet);
+  font-size: 0.8125rem;
+}
+.dashboard-theme-scope .sc-inv-drawer-filters {
+  padding: 0.875rem 1.25rem;
+  border-block-end: 1px solid var(--sc-inv-line);
+  background: var(--color-card);
+}
+.dashboard-theme-scope .sc-inv-drawer-filters-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.125rem 0.5rem;
+  color: var(--sc-inv-ink);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+.dashboard-theme-scope .sc-inv-drawer-filters-hint {
+  color: var(--sc-inv-quiet);
+  font-size: 0.75rem;
+  font-weight: 400;
+}
+.dashboard-theme-scope .sc-inv-drawer-filters .sc-list-select {
+  min-width: 0;
+}
+.dashboard-theme-scope .sc-inv-drawer-body {
+  padding: 0.75rem 1.25rem 1.25rem;
+}
+.dashboard-theme-scope .sc-inv-move-list {
+  display: flex;
+  flex-direction: column;
+}
+.dashboard-theme-scope .sc-inv-move {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.375rem 1rem;
+  padding-block: 0.875rem;
+  border-block-end: 1px solid var(--sc-inv-line);
+}
+.dashboard-theme-scope .sc-inv-move-main {
+  min-width: 0;
+}
+.dashboard-theme-scope .sc-inv-move-type {
+  color: var(--sc-inv-ink);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+.dashboard-theme-scope .sc-inv-move-date {
+  display: block;
+  color: var(--sc-inv-quiet);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+.dashboard-theme-scope .sc-inv-move-delta {
+  align-self: start;
+  min-width: 3rem;
+  padding: 0.125rem 0.5rem;
+  border-radius: 0.375rem;
+  background: var(--color-muted);
+  color: var(--sc-inv-ink);
+  font-size: 0.875rem;
+  text-align: center;
+}
+.dashboard-theme-scope .sc-inv-move-note {
+  grid-column: 1 / -1;
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: var(--sc-inv-ink);
+  font-size: 0.8125rem;
+}
+.dashboard-theme-scope .sc-inv-move-meta {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1 / -1;
+  gap: 0.25rem 1.5rem;
+  margin: 0;
+  font-size: 0.75rem;
+}
+.dashboard-theme-scope .sc-inv-move-meta > div {
+  display: flex;
+  gap: 0.375rem;
+  min-width: 0;
+}
+.dashboard-theme-scope .sc-inv-move-meta dt {
+  color: var(--sc-inv-quiet);
+}
+.dashboard-theme-scope .sc-inv-move-meta dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: var(--sc-inv-ink);
+}
+.dashboard-theme-scope .sc-inv-move-skeleton {
+  align-items: center;
+}
+.dashboard-theme-scope .sc-inv-move-line {
+  display: block;
+  height: 0.75rem;
+}
+.dashboard-theme-scope .sc-inv-drawer-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  max-width: 22rem;
+  margin: 3rem auto 0;
+  text-align: center;
+}
+.dashboard-theme-scope .sc-inv-drawer-state-title {
+  color: var(--sc-inv-ink);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.dashboard-theme-scope .sc-inv-drawer-state-text {
+  margin: 0 0 0.25rem;
+  overflow-wrap: anywhere;
+  color: var(--sc-inv-quiet);
+  font-size: 0.8125rem;
+}
+.dashboard-theme-scope .sc-inv-move-error {
+  margin-block-start: 0.75rem;
+  padding: 0.75rem;
+  border: 1px solid color-mix(in oklab, oklch(0.6 0.2 20) 30%, var(--sc-inv-line));
+  border-radius: 0.5rem;
+  color: var(--sc-inv-ink);
+  font-size: 0.8125rem;
+}
+.dashboard-theme-scope .sc-inv-load-more {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 2.5rem;
+  margin-block-start: 0.75rem;
+  border: 1px solid var(--sc-inv-line);
+  border-radius: 0.5rem;
+  color: var(--sc-inv-ink);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+.dashboard-theme-scope .sc-inv-load-more:hover:not(:disabled) {
+  background: var(--color-muted);
+}
+.dashboard-theme-scope .sc-inv-load-more:disabled {
+  opacity: 0.55;
+}
+.dashboard-theme-scope .sc-inv-move-end {
+  padding-block: 0.75rem 0;
+  color: var(--sc-inv-quiet);
+  font-size: 0.75rem;
+  text-align: center;
+}
+
+/* Tablets and phones */
+@media (max-width: 1023px) {
+  .dashboard-theme-scope .sc-inv-filters {
+    display: none;
+  }
+  .dashboard-theme-scope .sc-inv-filters.is-open {
+    display: flex;
+    flex: 1 1 100%;
+  }
+  .dashboard-theme-scope .sc-inv-variant {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .dashboard-theme-scope .sc-inv-history {
+    grid-column: 1 / -1;
+    justify-self: start;
+    margin-inline-start: -0.5rem;
+  }
+}
+
+@media (max-width: 767px) {
+  .dashboard-theme-scope .sc-inv-page {
+    --sc-inv-indent: 0.75rem;
+  }
+  /* three stock views fit a 390px phone in both languages without scrolling */
+  .dashboard-theme-scope .sc-inv-page .dashboard-inventory-stock-tabs .sc-list-tabs-track {
+    gap: 0;
+    padding-inline: 0.375rem;
+  }
+  .dashboard-theme-scope .sc-inv-page .dashboard-inventory-stock-tabs .sc-list-tab {
+    gap: 0.375rem;
+    padding-inline: 0.5rem;
+  }
+  .dashboard-theme-scope .sc-inv-search-row {
+    flex-basis: 100%;
+  }
+  .dashboard-theme-scope .sc-inv-filters.is-open {
+    flex-wrap: wrap;
+    overflow: visible;
+    margin-inline: 0;
+    padding: 0;
+  }
+  .dashboard-theme-scope .sc-inv-category {
+    flex: 1 1 100%;
+  }
+  .dashboard-theme-scope :is(.sc-inv-threshold, .sc-inv-toggle) {
+    height: 2.5rem;
+  }
+  .dashboard-theme-scope .sc-inv-threshold input {
+    font-size: 1rem;
+  }
+  .dashboard-theme-scope :is(.sc-inv-hint, .sc-inv-status-sep) {
+    display: none;
+  }
+  .dashboard-theme-scope .sc-inv-group-head {
+    align-items: flex-start;
+    padding: 0.5rem;
+  }
+  .dashboard-theme-scope .sc-inv-group-toggle {
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 0.5rem 0.625rem;
+    padding: 0.375rem;
+  }
+  .dashboard-theme-scope .sc-inv-chevron {
+    margin-block-start: 0.75rem;
+  }
+  .dashboard-theme-scope .sc-inv-group-main {
+    flex-basis: calc(100% - 5.5rem);
+  }
+  .dashboard-theme-scope .sc-inv-group-total {
+    flex-direction: row;
+    align-items: baseline;
+    gap: 0.375rem;
+    min-width: 0;
+    /* chevron + gap + thumb + gap, so it lines up with the product name */
+    margin-inline-start: 4.75rem;
+    text-align: start;
+  }
+  .dashboard-theme-scope .sc-inv-edit {
+    width: 2.5rem;
+    height: 2.5rem;
+  }
+  .dashboard-theme-scope .sc-inv-copy {
+    width: 2.5rem;
+    height: 2.5rem;
+    margin-block: -0.625rem;
+    margin-inline-start: -0.5rem;
+  }
+  .dashboard-theme-scope .sc-inv-search-clear {
+    width: 2.5rem;
+    height: 2.5rem;
+    inset-inline-end: 0;
+  }
+  .dashboard-theme-scope .sc-inv-variant {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.625rem;
+    margin-inline: 0.5rem;
+    padding: 0.75rem 0.5rem;
+  }
+  .dashboard-theme-scope .sc-inv-stock {
+    justify-content: space-between;
+  }
+  .dashboard-theme-scope .sc-inv-stock-label {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+    color: var(--sc-inv-quiet);
+    font-size: 0.75rem;
+  }
+  /* 42px frame so each step inside the 1px border is a full 40px target */
+  .dashboard-theme-scope .sc-inv-stepper {
+    height: 2.625rem;
+  }
+  .dashboard-theme-scope .sc-inv-step {
+    width: 2.5rem;
+  }
+  .dashboard-theme-scope .sc-inv-step.is-five {
+    width: 2.625rem;
+  }
+  .dashboard-theme-scope .sc-inv-qty {
+    width: 3.75rem;
+    font-size: 1rem;
+  }
+  .dashboard-theme-scope .sc-inv-history {
+    margin-inline-start: 0;
+  }
+  .dashboard-theme-scope .sc-inv-footer {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 0.75rem;
+  }
+  .dashboard-theme-scope .sc-inv-footer-meta {
+    justify-content: space-between;
+  }
+  .dashboard-theme-scope .sc-inv-pager {
+    justify-content: center;
+  }
+  /* same specificity as the compact reset above, so the 40px phone minimum wins */
+  .dashboard-theme-scope .sc-inv-page :is(.sc-inv-page-button, .sc-inv-filter-toggle) {
+    min-width: 2.5rem;
+    height: 2.5rem;
+  }
+  .dashboard-theme-scope .sc-inv-page-size select {
+    height: 2.5rem;
+  }
+  .dashboard-theme-scope .sc-inv-drawer-head,
+  .dashboard-theme-scope .sc-inv-drawer-filters,
+  .dashboard-theme-scope .sc-inv-drawer-body {
+    padding-inline: 1rem;
+  }
+  .dashboard-theme-scope .sc-inv-drawer .sc-list-control {
+    height: 2.5rem;
+    font-size: 1rem;
+  }
+}
+
+/* The sheet's own close button is 32px; give it a 40px target here. */
+.dashboard-theme-scope.sc-inv-drawer > button:first-child {
+  inset-block-start: 0.75rem;
+  inset-inline-end: 0.75rem;
+  width: 2.5rem;
+  height: 2.5rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-theme-scope .sc-inv-chevron {
+    transition: none;
+  }
+  .dashboard-theme-scope
+    :is(
+      .sc-inv-skeleton-tabs > span,
+      .sc-inv-skeleton-toolbar > span,
+      .sc-inv-skeleton-thumb,
+      .sc-inv-skeleton-lines > span,
+      .sc-inv-move-line
+    ) {
+    animation: none;
+  }
+}

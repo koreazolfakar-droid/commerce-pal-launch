@@ -2,6 +2,19 @@ import "@/dashboard/styles/receiving.css";
 import { dashboardListHref } from "@/dashboard/lib/listContext";
 import { formatDateTime } from "@/dashboard/lib/format";
 import { ReceiptStatus } from "@/dashboard/components/receiving/ReceivingOverview";
+import { BillingPrintRoot } from "@/dashboard/components/billing/InvoiceDocument";
+import { printBillingDocument } from "@/dashboard/components/billing/billingPrint";
+import { ReceivingGifts } from "@/dashboard/components/receiving/ReceivingGifts";
+import { ReceivingNote } from "@/dashboard/components/receiving/ReceivingNote";
+import { loadReceivingGifts, type ReceivingGift } from "@/dashboard/data/receivingTerms";
+import { knownScanError } from "@/dashboard/lib/receivingScan";
+import {
+  adminReasons,
+  effectiveUnitCost,
+  expectedFree,
+  paidAmount,
+  type AdminReason,
+} from "@/dashboard/lib/receivingTerms";
 import { useLanguage } from "@/dashboard/i18n";
 import {
   ArrowLeft,
@@ -9,6 +22,7 @@ import {
   FileText,
   PackageCheck,
   Plus,
+  Printer,
   Save,
   Trash2,
   XCircle,
@@ -36,6 +50,11 @@ type SerialDraftRow = ReceivingSerialDraft & { key: string };
 type ReceivingLineDraft = {
   received: string;
   damaged: string;
+  /** Follows the order until someone types it. */
+  free: string;
+  freeTyped: boolean;
+  rejected: string;
+  rejectionReason: string;
   unitCost: string;
   overageConfirmed: boolean;
   overageReason: string;
@@ -52,6 +71,7 @@ export default function ReceivingDetailPage({ id }: { id: string }) {
   const [po, setPo] = useState<ReceivingPurchaseOrderBaseline | null>(null);
   const [events, setEvents] = useState<ProcurementEventSummary[]>([]);
   const [attachments, setAttachments] = useState<ProcurementAttachment[]>([]);
+  const [gifts, setGifts] = useState<ReceivingGift[]>([]);
   const [isAdmin, setIsAdmin] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -76,7 +96,7 @@ export default function ReceivingDetailPage({ id }: { id: string }) {
     setError("");
     setReceipt((current) => current?.id === id ? current : null);
     try {
-      const detail = await loadReceivingDetail(id);
+      const [detail, nextGifts] = await Promise.all([loadReceivingDetail(id), loadReceivingGifts(id)]);
       if (request !== requestVersion.current || !mounted.current || activeId.current !== id) return;
       const found = detail.receipt;
       if (!found) throw new Error("Receiving record was not found.");
@@ -84,6 +104,7 @@ export default function ReceivingDetailPage({ id }: { id: string }) {
       setPo(detail.purchaseOrder);
       setEvents(detail.events);
       setAttachments(detail.attachments);
+      setGifts(nextGifts);
       setIsAdmin(detail.role === "admin");
       // Document and serial operations must not discard other unsaved invoice/line edits.
       if (!preserveDrafts) {
@@ -97,6 +118,10 @@ export default function ReceivingDetailPage({ id }: { id: string }) {
             {
               received: String(line.receivedQuantity),
               damaged: String(line.damagedQuantity),
+              free: String(line.freeQuantity),
+              freeTyped: false,
+              rejected: String(line.rejectedQuantity),
+              rejectionReason: line.rejectionReason ?? "",
               unitCost: String(line.unitCost),
               overageConfirmed: line.overageQuantity > 0,
               overageReason: line.overageReason ?? "",
@@ -118,6 +143,18 @@ export default function ReceivingDetailPage({ id }: { id: string }) {
           ]),
         ),
       );
+      } else {
+        // Free units that follow the order take the number the database settled on.
+        setLineDrafts((current) =>
+          Object.fromEntries(
+            Object.entries(current).map(([lineId, draft]) => {
+              const line = found.items.find((item) => item.id === lineId);
+              return line && !draft.freeTyped && Number(draft.received) === line.receivedQuantity
+                ? [lineId, { ...draft, free: String(line.freeQuantity) }]
+                : [lineId, draft];
+            }),
+          ),
+        );
       }
       setError("");
     } catch (cause) {
@@ -139,19 +176,60 @@ export default function ReceivingDetailPage({ id }: { id: string }) {
     };
   }, [id, load]);
 
-  const invoiceTotal = useMemo(
-    () =>
-      receipt?.items.reduce((sum, line) => sum + line.deliveredQuantity * line.unitCost, 0) ?? 0,
-    [receipt],
-  );
+  // A draft shows the numbers being typed, so the total can be checked against the paper invoice.
+  const [invoiceTotal, poBaselineTotal] = useMemo(() => {
+    if (!receipt) return [0, 0];
+    const amount = (value: string, saved: number) => {
+      const typed = Number(value);
+      return value.trim() && Number.isFinite(typed) && typed >= 0 ? typed : saved;
+    };
+    return receipt.items.reduce(
+      ([invoice, baseline], line) => {
+        const draft = receipt.status === "draft" ? lineDrafts[line.id] : undefined;
+        const units = draft
+          ? amount(draft.received, line.receivedQuantity) +
+            amount(draft.damaged, line.damagedQuantity)
+          : line.deliveredQuantity;
+        const free = draft ? amount(draft.free, line.freeQuantity) : line.freeQuantity;
+        const cost = draft ? amount(draft.unitCost, line.unitCost) : line.unitCost;
+        const orderCost =
+          po?.items.find((item) => item.id === line.purchaseOrderItemId)?.unitCost ?? cost;
+        return [
+          invoice + paidAmount(units, free, cost),
+          baseline + paidAmount(units, free, orderCost),
+        ];
+      },
+      [0, 0],
+    );
+  }, [lineDrafts, po, receipt]);
 
-  const poBaselineTotal = useMemo(() => {
-    if (!receipt || !po) return 0;
-    return receipt.items.reduce((sum, line) => {
-      const poLine = po.items.find((item) => item.id === line.purchaseOrderItemId);
-      return sum + line.deliveredQuantity * (poLine?.unitCost ?? line.unitCost);
-    }, 0);
-  }, [po, receipt]);
+  const reasonText: Record<AdminReason, string> =
+    lang === "ar"
+      ? { price: "فرق السعر أكثر من 2%", excess: "كمية أكثر من المطلوب", free: "المجاني مختلف عن الطلب" }
+      : { price: "price differs by more than 2%", excess: "more units than ordered", free: "free units differ from the order" };
+  // Preview only: the database checks the same limits when the receipt is approved.
+  const adminLimits =
+    receipt?.status !== "draft" || isAdmin
+      ? []
+      : receipt.items.flatMap((line) => {
+          const draft = lineDrafts[line.id];
+          const poLine = po?.items.find((item) => item.id === line.purchaseOrderItemId);
+          if (!draft || !poLine) return [];
+          const received = Number(draft.received);
+          const reasons = adminReasons({
+            orderCost: poLine.unitCost,
+            unitCost: Number(draft.unitCost),
+            received,
+            damaged: Number(draft.damaged),
+            remainingBefore: line.remainingQuantityBefore,
+            free: Number(draft.free),
+            expectedFree: expectedFree(poLine, line.remainingQuantityBefore, received),
+          });
+          return reasons.length ? [{ id: line.id, title: line.title, reasons }] : [];
+        });
+
+  const failureMessage = (cause: unknown, fallback: string) =>
+    knownScanError(cause, lang === "ar") ?? (cause instanceof Error ? cause.message : fallback);
 
   const buildReceivingDraftLines = () => {
     if (!receipt) throw new Error("Receiving record is not loaded.");
@@ -163,6 +241,8 @@ export default function ReceivingDetailPage({ id }: { id: string }) {
       const receivedQuantity = Number(draft.received);
       const damagedQuantity = Number(draft.damaged);
       const unitCost = Number(draft.unitCost);
+      const rejectedQuantity = Number(draft.rejected);
+      const freeQuantity = Number(draft.free);
 
       if (!draft.received.trim() || !Number.isSafeInteger(receivedQuantity) || receivedQuantity < 0) {
         throw new Error(`${line.title}: received quantity must be a non-negative whole number.`);
@@ -170,8 +250,33 @@ export default function ReceivingDetailPage({ id }: { id: string }) {
       if (!draft.damaged.trim() || !Number.isSafeInteger(damagedQuantity) || damagedQuantity < 0) {
         throw new Error(`${line.title}: damaged quantity must be a non-negative whole number.`);
       }
-      if (receivedQuantity + damagedQuantity <= 0) {
-        throw new Error(`${line.title}: enter at least one received or damaged unit.`);
+      if (!Number.isSafeInteger(rejectedQuantity) || rejectedQuantity < 0) {
+        throw new Error(
+          lang === "ar"
+            ? `${line.title}: الكمية المرفوضة يجب أن تكون عدداً صحيحاً.`
+            : `${line.title}: rejected quantity must be a non-negative whole number.`,
+        );
+      }
+      if (rejectedQuantity > 0 && !draft.rejectionReason.trim()) {
+        throw new Error(
+          lang === "ar"
+            ? `${line.title}: اكتب سبب الرفض.`
+            : `${line.title}: write why the units were rejected.`,
+        );
+      }
+      if (!Number.isSafeInteger(freeQuantity) || freeQuantity < 0 || freeQuantity > receivedQuantity) {
+        throw new Error(
+          lang === "ar"
+            ? `${line.title}: القطع المجانية يجب ألا تتجاوز المستلمة.`
+            : `${line.title}: free units cannot be more than the received units.`,
+        );
+      }
+      if (receivedQuantity + damagedQuantity + rejectedQuantity <= 0) {
+        throw new Error(
+          lang === "ar"
+            ? `${line.title}: اكتب كمية مستلمة أو تالفة أو مرفوضة.`
+            : `${line.title}: enter at least one received, damaged or rejected unit.`,
+        );
       }
       if (!draft.unitCost.trim() || !Number.isFinite(unitCost) || unitCost < 0) {
         throw new Error(`${line.title}: unit cost must be zero or greater.`);
@@ -189,6 +294,11 @@ export default function ReceivingDetailPage({ id }: { id: string }) {
         receivingItemId: line.id,
         receivedQuantity,
         damagedQuantity,
+        // An untouched line keeps its saved free units; a changed one follows the order.
+        freeQuantity:
+          draft.freeTyped || receivedQuantity === line.receivedQuantity ? freeQuantity : undefined,
+        rejectedQuantity,
+        rejectionReason: draft.rejectionReason,
         unitCost,
         overageConfirmed: delivered > line.remainingQuantityBefore ? draft.overageConfirmed : false,
         overageReason: delivered > line.remainingQuantityBefore ? draft.overageReason : undefined,
@@ -231,7 +341,7 @@ export default function ReceivingDetailPage({ id }: { id: string }) {
       toast.success("Receiving draft updated.");
     } catch (cause) {
       if (!mounted.current || activeId.current !== id) return;
-      toast.error(cause instanceof Error ? cause.message : "Updating receiving draft failed.");
+      toast.error(failureMessage(cause, "Updating receiving draft failed."));
     } finally {
       mutationLock.current = false;
       if (mounted.current) setSaving(false);
@@ -284,7 +394,7 @@ export default function ReceivingDetailPage({ id }: { id: string }) {
       await load();
     } catch (cause) {
       if (!mounted.current || activeId.current !== id) return;
-      toast.error(cause instanceof Error ? cause.message : "Approval failed.");
+      toast.error(failureMessage(cause, "Approval failed."));
     } finally {
       mutationLock.current = false;
       if (mounted.current) setSaving(false);
@@ -395,7 +505,7 @@ export default function ReceivingDetailPage({ id }: { id: string }) {
   const variance = (value: number) =>
     value === 0
       ? t("Matches PO")
-      : `${value > 0 ? "+" : ""}${money(value, currency)} / unit`;
+      : `${value > 0 ? "+" : ""}${money(value, currency)} / ${lang === "ar" ? "قطعة" : "unit"}`;
 
   return (
     <fieldset disabled={saving || loading} aria-busy={saving || loading} className="rc-page min-w-0">
@@ -434,6 +544,21 @@ export default function ReceivingDetailPage({ id }: { id: string }) {
           >
             <FileText className="size-3.5" aria-hidden="true" /> {t("Open PO")}
           </button>
+          <button
+            type="button"
+            onClick={() => printBillingDocument("a4")}
+            title={
+              isDraft
+                ? lang === "ar"
+                  ? "تُطبع آخر نسخة محفوظة"
+                  : "Prints the last saved version"
+                : undefined
+            }
+            className="dashboard-button"
+          >
+            <Printer className="size-3.5" aria-hidden="true" />
+            {lang === "ar" ? "طباعة سند الاستلام" : "Print receiving note"}
+          </button>
           {isDraft ? (
             <>
               <button
@@ -464,6 +589,24 @@ export default function ReceivingDetailPage({ id }: { id: string }) {
           ) : null}
         </div>
       </header>
+
+      {adminLimits.length ? (
+        <div role="status" data-testid="receiving-admin-limits" className="rc-limits">
+          <p>
+            {lang === "ar"
+              ? "هذا الاستلام يحتاج اعتماد المدير. احفظ المسودة وأبلغه."
+              : "An admin must approve this receipt. Save the draft and let them know."}
+          </p>
+          <ul>
+            {adminLimits.map((line) => (
+              <li key={line.id}>
+                <b>{line.title}</b>:{" "}
+                {line.reasons.map((reason) => reasonText[reason]).join(lang === "ar" ? "، " : ", ")}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
 
       {receipt.status === "approved" ? (
         <div className="rc-banner" role="note">
@@ -589,7 +732,45 @@ export default function ReceivingDetailPage({ id }: { id: string }) {
                                   onChange={(event) =>
                                     setLineDrafts((current) => ({
                                       ...current,
-                                      [line.id]: { ...current[line.id], received: event.target.value },
+                                      [line.id]: {
+                                        ...current[line.id],
+                                        received: event.target.value,
+                                        free:
+                                          current[line.id].freeTyped || !poLine
+                                            ? current[line.id].free
+                                            : String(
+                                                Number(event.target.value) === line.receivedQuantity
+                                                  ? line.freeQuantity
+                                                  : expectedFree(
+                                                      poLine,
+                                                      line.remainingQuantityBefore,
+                                                      Math.max(0, Number(event.target.value) || 0),
+                                                    ),
+                                              ),
+                                      },
+                                    }))
+                                  }
+                                  className="rc-input"
+                                />
+                              </label>
+                              <label>
+                                <span className="rc-metric-label">
+                                  {lang === "ar" ? "منها مجاني" : "Of which free"}
+                                </span>
+                                <input
+                                  type="number"
+                                  min={0}
+                                  step={1}
+                                  inputMode="numeric"
+                                  value={draft?.free ?? ""}
+                                  onChange={(event) =>
+                                    setLineDrafts((current) => ({
+                                      ...current,
+                                      [line.id]: {
+                                        ...current[line.id],
+                                        free: event.target.value,
+                                        freeTyped: true,
+                                      },
                                     }))
                                   }
                                   className="rc-input"
@@ -612,6 +793,25 @@ export default function ReceivingDetailPage({ id }: { id: string }) {
                                   className="rc-input"
                                 />
                               </label>
+                              <label>
+                                <span className="rc-metric-label">
+                                  {lang === "ar" ? "مرفوض" : "Rejected"}
+                                </span>
+                                <input
+                                  type="number"
+                                  min={0}
+                                  step={1}
+                                  inputMode="numeric"
+                                  value={draft?.rejected ?? ""}
+                                  onChange={(event) =>
+                                    setLineDrafts((current) => ({
+                                      ...current,
+                                      [line.id]: { ...current[line.id], rejected: event.target.value },
+                                    }))
+                                  }
+                                  className="rc-input"
+                                />
+                              </label>
                               <div>
                                 <span className="rc-metric-label">{t("Missing")}</span>
                                 <span className={`rc-metric-value ${missing > 0 ? "rc-loss" : ""}`}>
@@ -623,7 +823,7 @@ export default function ReceivingDetailPage({ id }: { id: string }) {
                                 <span
                                   className={`rc-metric-value ${difference > 0 ? "rc-variance is-off" : ""}`}
                                 >
-                                  {difference}
+                                  <bdi dir="ltr">{difference}</bdi>
                                 </span>
                               </div>
                               <label>
@@ -647,8 +847,41 @@ export default function ReceivingDetailPage({ id }: { id: string }) {
                                 >
                                   {variance(draftPriceVariance)}
                                 </span>
+                                {Number(draft?.free) > 0 && received > 0 && Number.isFinite(unitCost) ? (
+                                  <span className="rc-effective">
+                                    {lang === "ar" ? "بعد توزيع المجاني" : "With free units"}{" "}
+                                    <bdi>
+                                      {money(
+                                        effectiveUnitCost(received, Number(draft?.free), unitCost),
+                                        currency,
+                                      )}
+                                    </bdi>
+                                  </span>
+                                ) : null}
                               </label>
                             </div>
+
+                            {Number(draft?.rejected) > 0 ? (
+                              <label className="rc-field rc-reject">
+                                <span className="rc-label">
+                                  {lang === "ar" ? "سبب الرفض" : "Why were they rejected?"}
+                                </span>
+                                <input
+                                  value={draft?.rejectionReason ?? ""}
+                                  maxLength={500}
+                                  onChange={(event) =>
+                                    setLineDrafts((current) => ({
+                                      ...current,
+                                      [line.id]: {
+                                        ...current[line.id],
+                                        rejectionReason: event.target.value,
+                                      },
+                                    }))
+                                  }
+                                  className="rc-input"
+                                />
+                              </label>
+                            ) : null}
 
                             {requiresOverage ? (
                               <div className="rc-overage">
@@ -697,7 +930,9 @@ export default function ReceivingDetailPage({ id }: { id: string }) {
                           ["Expected", line.expectedQuantity],
                           ["Remaining before", line.remainingQuantityBefore],
                           ["Received", line.receivedQuantity],
+                          [lang === "ar" ? "منها مجاني" : "Of which free", line.freeQuantity],
                           ["Damaged", line.damagedQuantity],
+                          [lang === "ar" ? "مرفوض" : "Rejected", line.rejectedQuantity],
                           ["Missing", line.missingQuantity],
                           ["Difference", line.difference],
                         ].map(([label, value]) => (
@@ -715,6 +950,12 @@ export default function ReceivingDetailPage({ id }: { id: string }) {
                             {variance(rowPriceVariance)}
                           </dd>
                         </div>
+                        {line.rejectionReason ? (
+                          <div className="rc-reject-note">
+                            <dt>{lang === "ar" ? "سبب الرفض" : "Rejected because"}</dt>
+                            <dd>{line.rejectionReason}</dd>
+                          </div>
+                        ) : null}
                       </dl>
                     )}
 
@@ -875,6 +1116,13 @@ export default function ReceivingDetailPage({ id }: { id: string }) {
               })}
             </div>
           </section>
+
+          <ReceivingGifts
+            receivingId={receipt.id}
+            gifts={gifts}
+            editable={isDraft}
+            onChanged={() => void load(true)}
+          />
         </div>
 
         <aside className="rc-stack">
@@ -1002,7 +1250,7 @@ export default function ReceivingDetailPage({ id }: { id: string }) {
               <ol className="rc-timeline">
                 {events.map((event) => (
                   <li key={event.id}>
-                    <div className="rc-timeline-type">{event.type.replaceAll("_", " ")}</div>
+                    <div className="rc-timeline-type">{t(event.type.replaceAll("_", " "))}</div>
                     <div className="rc-timeline-time">{formatDateTime(event.createdAt, lang)}</div>
                   </li>
                 ))}
@@ -1015,6 +1263,9 @@ export default function ReceivingDetailPage({ id }: { id: string }) {
           </section>
         </aside>
       </div>
+      <BillingPrintRoot>
+        <ReceivingNote receipt={receipt} gifts={gifts} lang={lang === "ar" ? "ar" : "en"} />
+      </BillingPrintRoot>
     </fieldset>
   );
 }

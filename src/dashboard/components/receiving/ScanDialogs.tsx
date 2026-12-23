@@ -221,3 +221,88 @@ export function DismissExceptionDialog({
     </DashboardModal>
   );
 }
+
+export type RejectedUnits = { poItemId: string; quantity: number; reason: string };
+
+/** Units sent back at the door. They never enter stock and are saved on the receipt. */
+export function RejectUnitsDialog({
+  lines,
+  onClose,
+  onAdd,
+}: {
+  lines: ScanLine[];
+  onClose: () => void;
+  onAdd: (units: RejectedUnits) => void;
+}) {
+  const { lang } = useLanguage();
+  const ar = lang === "ar";
+  const L = (en: string, arabic: string) => (ar ? arabic : en);
+  const [poItemId, setPoItemId] = useState("");
+  const [quantity, setQuantity] = useState("1");
+  const [reason, setReason] = useState("");
+
+  return (
+    <DashboardModal
+      title={L("Record rejected units", "تسجيل قطع مرفوضة")}
+      subtitle={L(
+        "They go back to the supplier and do not enter stock.",
+        "ترجع للمورّد ولا تدخل المخزون.",
+      )}
+      onClose={onClose}
+    >
+      <form
+        className="grid gap-4 text-sm"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (reason.trim()) onAdd({ poItemId, quantity: Number(quantity), reason: reason.trim() });
+        }}
+      >
+        <label className="font-medium">
+          {L("Product", "المنتج")}
+          <select
+            required
+            value={poItemId}
+            onChange={(event) => setPoItemId(event.target.value)}
+            className={field}
+          >
+            <option value="">{L("Choose a product", "اختر منتجاً")}</option>
+            {lines.map((line) => (
+              <option key={line.poItemId} value={line.poItemId}>
+                {line.title}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="font-medium">
+          {L("Rejected quantity", "الكمية المرفوضة")}
+          <input
+            required
+            type="number"
+            min={1}
+            max={10000}
+            step={1}
+            inputMode="numeric"
+            value={quantity}
+            onChange={(event) => setQuantity(event.target.value)}
+            className={field}
+          />
+        </label>
+        <label className="font-medium">
+          {L("Reason", "السبب")}
+          <textarea
+            required
+            maxLength={500}
+            rows={2}
+            value={reason}
+            placeholder={L("Wrong color", "لون غير مطابق")}
+            onChange={(event) => setReason(event.target.value)}
+            className={`${field} h-auto py-2.5`}
+          />
+        </label>
+        <button type="submit" className="dashboard-button dashboard-button-primary">
+          {L("Add to receipt", "إضافة للاستلام")}
+        </button>
+      </form>
+    </DashboardModal>
+  );
+}

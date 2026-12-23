@@ -41,7 +41,6 @@ import { useLanguage } from "@/dashboard/i18n";
 import { formatMoney } from "@/dashboard/lib/format";
 import {
   createScanQueue,
-  lineAmount,
   normalizeScanCode,
   scanErrorMessage,
   type QueueSnapshot,
@@ -49,13 +48,25 @@ import {
   type ScanRequest,
   type ScanResult,
 } from "@/dashboard/lib/receivingScan";
+import { expectedFree, paidAmount, stockLevelWarning } from "@/dashboard/lib/receivingTerms";
 import { CameraScanner } from "./CameraScanner";
 import { ExceptionList } from "./ExceptionList";
-import { DismissExceptionDialog, LinkBarcodeDialog } from "./ScanDialogs";
+import {
+  DismissExceptionDialog,
+  LinkBarcodeDialog,
+  RejectUnitsDialog,
+  type RejectedUnits,
+} from "./ScanDialogs";
 import { playScanFeedback, readScanMuted, saveScanMuted } from "./scanFeedback";
 import { OUTCOME_TEXT } from "./scanText";
 
-type Saved = { pending: ScanRequest[]; invoice: string; receiver: string; notes: string };
+type Saved = {
+  pending: ScanRequest[];
+  invoice: string;
+  receiver: string;
+  notes: string;
+  rejections: RejectedUnits[];
+};
 type Notice =
   | { kind: "result"; result: ScanResult; request: ScanRequest }
   | { kind: "error"; message: string; code: string | null };
@@ -67,7 +78,7 @@ const field =
 const storageKey = (poId: string) => `space-call:receiving-scan:${poId}`;
 
 function readSaved(poId: string): Saved {
-  const empty: Saved = { pending: [], invoice: "", receiver: "", notes: "" };
+  const empty: Saved = { pending: [], invoice: "", receiver: "", notes: "", rejections: [] };
   try {
     const saved = JSON.parse(window.localStorage.getItem(storageKey(poId)) ?? "null");
     return saved && Array.isArray(saved.pending) ? { ...empty, ...saved } : empty;
@@ -121,6 +132,8 @@ export function ScanSession({ poId }: { poId: string }) {
   const [invoice, setInvoice] = useState(saved.invoice);
   const [receiver, setReceiver] = useState(saved.receiver);
   const [notes, setNotes] = useState(saved.notes);
+  const [rejections, setRejections] = useState(saved.rejections);
+  const [rejecting, setRejecting] = useState(false);
   const [finishError, setFinishError] = useState("");
   const [busy, setBusy] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
@@ -219,12 +232,18 @@ export function ScanSession({ poId }: { poId: string }) {
     try {
       window.localStorage.setItem(
         storageKey(poId),
-        JSON.stringify({ pending: queue.pending, invoice, receiver, notes } satisfies Saved),
+        JSON.stringify({
+          pending: queue.pending,
+          invoice,
+          receiver,
+          notes,
+          rejections,
+        } satisfies Saved),
       );
     } catch {
       // Storage is optional; counted scans are already in the database.
     }
-  }, [poId, queue.pending, invoice, receiver, notes]);
+  }, [poId, queue.pending, invoice, receiver, notes, rejections]);
 
   const scan = useCallback(
     (raw: string | null, options: { item?: string; from?: ScanRequest } = {}) => {
@@ -325,9 +344,11 @@ export function ScanSession({ poId }: { poId: string }) {
         invoiceNumber: invoice.trim(),
         employeeLabel: receiver.trim(),
         notes: notes.trim(),
+        rejections,
       });
       setInvoice("");
       setNotes("");
+      setRejections([]);
       toast.success(
         L("Draft ready. Check costs, then approve.", "المسودة جاهزة. راجع التكلفة ثم اعتمدها."),
       );
@@ -354,7 +375,7 @@ export function ScanSession({ poId }: { poId: string }) {
 
   const counted = state.lines.reduce((sum, line) => sum + line.counted, 0);
   const remaining = state.lines.reduce((sum, line) => sum + line.remaining, 0);
-  const amount = state.lines.reduce((sum, line) => sum + lineAmount(line.usable, line.unitCost), 0);
+  const amount = state.lines.reduce((sum, line) => sum + owed(line), 0);
   const lastAccepted = state.recent.find((entry) => entry.result === "accepted" && !entry.undone);
   // What was just scanned goes first; finished lines go last.
   const activeLine = notice?.kind === "result" ? notice.result.poItemId : null;
@@ -685,6 +706,45 @@ export function ScanSession({ poId }: { poId: string }) {
                     className={`${field} py-2.5`}
                   />
                 </label>
+                {rejections.length ? (
+                  <ul className="grid gap-2">
+                    {rejections.map((item) => (
+                      <li
+                        key={item.poItemId}
+                        data-testid="scan-rejection"
+                        className="flex items-center gap-2 rounded-lg bg-muted px-3 py-2"
+                      >
+                        <span className="min-w-0 flex-1">
+                          <span className="block break-words font-medium">
+                            {state.lines.find((line) => line.poItemId === item.poItemId)?.title}
+                          </span>
+                          <span className="block break-words text-xs text-muted-foreground">
+                            {L("Rejected", "مرفوض")} {item.quantity} · {item.reason}
+                          </span>
+                        </span>
+                        <button
+                          type="button"
+                          className="dashboard-button !w-11 !p-0"
+                          aria-label={L("Remove rejection", "حذف الرفض")}
+                          onClick={() =>
+                            setRejections((current) =>
+                              current.filter((entry) => entry.poItemId !== item.poItemId),
+                            )
+                          }
+                        >
+                          <XCircle className="size-4" aria-hidden="true" />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+                <button
+                  type="button"
+                  className="dashboard-button"
+                  onClick={() => setRejecting(true)}
+                >
+                  {L("Record rejected units", "تسجيل قطع مرفوضة")}
+                </button>
                 {finishError ? (
                   <p role="alert" className="font-medium text-destructive">
                     {finishError}
@@ -693,18 +753,20 @@ export function ScanSession({ poId }: { poId: string }) {
                 <button
                   type="button"
                   className="dashboard-button dashboard-button-primary"
-                  disabled={busy || counted === 0 || queue.pending.length > 0}
+                  disabled={
+                    busy || (counted === 0 && !rejections.length) || queue.pending.length > 0
+                  }
                   onClick={() => void finish()}
                 >
                   {busy ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : null}
                   {L("Create receiving draft", "إنشاء مسودة الاستلام")}
                 </button>
                 <p className="text-xs text-muted-foreground">
-                  {counted === 0
+                  {counted === 0 && !rejections.length
                     ? L("Scan at least one item first.", "امسح عنصراً واحداً على الأقل.")
                     : L(
-                        "Next you can edit costs, add photos and IMEI, then approve.",
-                        "بعدها تعدّل التكلفة وتضيف الصور وIMEI ثم تعتمد.",
+                        "Next you can edit costs, add gifts, photos and IMEI, then approve.",
+                        "بعدها تعدّل التكلفة وتضيف الهدايا والصور وIMEI ثم تعتمد.",
                       )}
                 </p>
               </div>
@@ -830,6 +892,20 @@ export function ScanSession({ poId }: { poId: string }) {
           }}
         />
       ) : null}
+      {rejecting ? (
+        <RejectUnitsDialog
+          lines={state.lines}
+          onClose={() => setRejecting(false)}
+          onAdd={(units) => {
+            // One entry per product: a second one replaces the first.
+            setRejections((current) => [
+              ...current.filter((entry) => entry.poItemId !== units.poItemId),
+              units,
+            ]);
+            setRejecting(false);
+          }}
+        />
+      ) : null}
     </div>
   );
 }
@@ -936,6 +1012,19 @@ function NoticeCard({
   );
 }
 
+/** Free units are not paid for, so they are left out of the amount. */
+function owed(line: Line) {
+  return paidAmount(line.usable, freeUnits(line), line.unitCost);
+}
+
+function freeUnits(line: Line) {
+  return expectedFree(
+    { expectedQuantity: line.ordered, freeQuantity: line.freeOrdered },
+    line.remaining,
+    line.usable,
+  );
+}
+
 function LineRow({
   line,
   currency,
@@ -951,9 +1040,23 @@ function LineRow({
 }) {
   const L = (en: string, arabic: string) => (ar ? arabic : en);
   const done = line.counted >= line.remaining;
+  const level = stockLevelWarning({
+    stock: line.currentStock,
+    incoming: line.usable,
+    min: line.minStock,
+    max: line.maxStock,
+  });
   const facts: [string, ReactNode][] = [
     [L("Ordered", "المطلوب"), line.ordered],
     [L("Received before", "مستلم سابقاً"), line.previouslyReceived],
+    ...(line.freeOrdered > 0
+      ? ([
+          [
+            L("Free", "مجاني"),
+            <Ratio key="free" value={freeUnits(line)} total={line.freeOrdered} />,
+          ],
+        ] as [string, ReactNode][])
+      : []),
     [L("Damaged", "تالف"), line.damaged],
     [
       L("Stock", "المخزون"),
@@ -962,10 +1065,7 @@ function LineRow({
       </bdi>,
     ],
     [L("Unit cost", "تكلفة القطعة"), <bdi key="cost">{formatMoney(line.unitCost, currency)}</bdi>],
-    [
-      L("Amount", "القيمة"),
-      <bdi key="amount">{formatMoney(lineAmount(line.usable, line.unitCost), currency)}</bdi>,
-    ],
+    [L("Amount", "القيمة"), <bdi key="amount">{formatMoney(owed(line), currency)}</bdi>],
   ];
   return (
     <li
@@ -980,6 +1080,14 @@ function LineRow({
             {[line.sku, line.barcode].filter(Boolean).join(" · ") || L("No code", "بدون كود")}
           </bdi>
         </p>
+        {level === "above_max" ? (
+          <p className="text-xs font-medium text-amber-700 dark:text-amber-400">
+            {L(
+              `Stock will go above the maximum of ${line.maxStock}`,
+              `المخزون سيتجاوز الحد الأعلى ${line.maxStock}`,
+            )}
+          </p>
+        ) : null}
         {line.serialTracking ? (
           <p className="text-xs font-medium text-amber-700 dark:text-amber-400">
             {L("IMEI is added on the draft", "يُضاف IMEI في المسودة")}
@@ -1002,7 +1110,9 @@ function LineRow({
       ) : done ? (
         <CheckCircle2 className="size-5 text-emerald-600" aria-label={L("Complete", "مكتمل")} />
       ) : null}
-      <dl className="grid w-full grid-cols-3 gap-x-3 gap-y-1.5 text-xs sm:grid-cols-6">
+      <dl
+        className={`grid w-full grid-cols-3 gap-x-3 gap-y-1.5 text-xs ${line.freeOrdered > 0 ? "sm:grid-cols-7" : "sm:grid-cols-6"}`}
+      >
         {facts.map(([label, value]) => (
           <div key={label}>
             <dt className="text-muted-foreground">{label}</dt>

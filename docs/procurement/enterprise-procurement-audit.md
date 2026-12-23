@@ -4,17 +4,17 @@ Audited at commit `6922339` (22 December 2026) from the migrations, RPCs, RLS
 policies, dashboard pages and tests, using the Graphify index built at that same
 commit, plus read-only counts from the production database.
 
-- Status of phases 1 to 3: both migrations were applied to production on 22
-  December 2026 with the owner's approval, before the merge. The screen goes live
-  when the pull request is merged.
-- Phases 4 to 7: designed below, not built.
+- Phases 1 to 3: live since 22 December 2026 (migrations applied, then merged).
+- Phase 4: built and tested; section 8. Its two migrations are **not** applied to
+  production yet and must be applied before the merge.
+- Phases 5 to 7: designed below, not built.
 
 ## 1. What exists and what is missing
 
 | Area | Today | Missing | Phase |
 |---|---|---|---|
-| Purchase orders | Draft, approval, issue, partial receipt, close; versioned RPCs | Buy terms (FOC, payment terms) | 4, 5 |
-| Receiving | Draft and approval, damaged units, over-receipt with admin and reason, serial/IMEI, private attachments, event log | Rejected and FOC quantities, printable GRN | 4 |
+| Purchase orders | Draft, approval, issue, partial receipt, close; versioned RPCs | Payment terms (FOC **built**) | 4, 5 |
+| Receiving | Draft and approval, damaged units, over-receipt with admin and reason, serial/IMEI, private attachments, event log | Rejected and FOC quantities, gifts, printable GRN | **4, built** |
 | Scanning | None. The camera was blocked site-wide by `Permissions-Policy` | Scan against the PO, scan log, refused-item queue | **3, built** |
 | Barcodes | One text barcode on product and variant, no uniqueness | Supplier barcodes, packages with units, approval | **2, built** |
 | Supplier mapping | Supplier SKU, cost, currency, MOQ, lead time, preferred flag | Price history, supplier product name and image | 5 |
@@ -34,7 +34,7 @@ treated as supplier payables.
 | A1 | PO freight, discount and tax never reach `average_cost`; only `unit_cost × exchange_rate` does | Cost and profit are wrong whenever they are used |
 | A2 | Stock whose average cost is 0 is averaged in as if it were free | Example: 10 units at unknown cost plus 10 at $20 gives $10, not $20 |
 | A3 | An approved receipt cannot be reversed | Mistakes need manual stock edits |
-| A4 | Any staff member can change a receipt cost and approve it, with no limit | Error and fraud risk |
+| A4 | Any staff member can change a receipt cost and approve it, with no limit | Error and fraud risk. Phase 4 closes it: above 2% needs an admin |
 
 A2 matters now: in production **322 of 325** stocked variants have an average
 cost of 0. The formula must not change before the owner decides how to value
@@ -148,3 +148,38 @@ migration.
 - The Android app needs its own camera permission. A USB or Bluetooth scanner
   works without it.
 - A box barcode is accepted only if the whole box fits in the remaining quantity.
+
+## 8. Phase 4: free units, rejected units, gifts, price limit, stock levels
+
+| Migration | Adds or changes |
+|---|---|
+| `20261223100000_receiving_terms.sql` | `foc_quantity` on order and receipt lines; `rejected_quantity` and `rejection_reason` on receipt lines; `store_receiving_gifts` with `add_receiving_gift` and `remove_receiving_gift`. **Replaces** the functions that create and edit orders and receipts, the average-cost trigger, the approval guard and `receiving_scan_create_draft` |
+| `20261223100100_stock_levels.sql` | `store_stock_levels`, `set_stock_level`; the scan state also returns free units and levels |
+
+The replaced functions start from the bodies running in production, not from the
+older ones in this repository. Rollbacks are in `supabase/rollbacks/`; run the
+stock levels one first.
+
+Rules:
+
+- `expected_quantity` stays the total of paid and free units, so remaining
+  quantities, scanning and order status work as before.
+- Paid units are counted as received first, free units last. The amount owed is
+  (received + damaged − free) × unit cost.
+- The amount paid is spread over every usable unit: 10 paid at $20 plus 2 free
+  give an average cost of $16.67.
+- Staff cannot approve a receipt when a price differs from the order by more than
+  2% in either direction, when more units arrived than were ordered, or when the
+  free units differ from the order. An admin can.
+- Rejected units need a reason, never enter stock and stay open on the order.
+- A gift is a catalog product that is **not** on the order. Any staff member can
+  add it to a draft with a reason. It enters stock at zero cost on approval, which
+  lowers that product's average cost.
+- Products tracked by serial number cannot be gifts yet; order them at zero cost.
+- The printed receiving note shows quantities and signatures and no prices.
+- Minimum and maximum stock are per variant. Below the minimum, the reorder list
+  suggests filling up to the maximum; items without levels use the general target.
+
+Release order: apply both migrations, check them, then merge. The new screens read
+the new columns, so merging first would break the order and receiving pages. The
+screens that are live today keep working after the migrations.

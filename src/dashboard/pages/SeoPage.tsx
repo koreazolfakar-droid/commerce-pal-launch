@@ -1,3 +1,4 @@
+import "@/dashboard/styles/storefront.css";
 import { PageHeader } from "@/dashboard/components/layout/PageTitle";
 import DashboardLoadError from "@/dashboard/components/DashboardLoadError";
 import { useDashboardFormGuard } from "@/dashboard/hooks/useDashboardFormGuard";
@@ -186,23 +187,26 @@ export default function SeoPage() {
     }
   };
 
+  const ar = lang === "ar";
+  const connectedCount = pages.filter((page) => LIVE_ROUTES.has(page.pageSlug)).length;
+
   return (
-    <div aria-busy={loading || saving}>
-      {saving && <p role="status" className="mb-3 text-xs text-muted-foreground">{lang === "ar" ? "جارٍ حفظ التغييرات…" : "Saving changes…"}</p>}
+    <div className="sc-list-page sc-sf" aria-busy={loading || saving}>
+      {saving && <p role="status" className="mb-3 text-xs text-muted-foreground">{ar ? "جارٍ حفظ التغييرات…" : "Saving changes…"}</p>}
       {loadError && (
         <DashboardLoadError message={loadError} busy={loading} onRetry={() => void load()} />
       )}
       <PageHeader
         eyebrow="Marketing / Live CMS"
         title="SEO"
-        description="Manage bilingual metadata, canonical URLs, robots and JSON-LD stored in cms_seo_pages."
+        description={lang === "ar" ? "عناوين وأوصاف الصفحات بالعربية والإنجليزية، والروابط الأساسية وتعليمات محركات البحث وبيانات JSON-LD." : "Manage bilingual metadata, canonical URLs, robots and JSON-LD stored in cms_seo_pages."}
       >
         <button
           onClick={() => void load()}
           disabled={loading || saving}
           className="dashboard-button"
         >
-          <RefreshCw className="size-3.5" /> {t("Refresh")}
+          <RefreshCw className={`size-3.5 ${loading ? "animate-spin" : ""}`} /> {t("Refresh")}
         </button>
         <button
           onClick={openCreate}
@@ -213,94 +217,119 @@ export default function SeoPage() {
         </button>
       </PageHeader>
 
-      <div className="mb-4 rounded-2xl border border-[#dfe2ff] bg-[#f5f6ff] p-4 text-[11px] leading-5 text-[#5962b8]">
-        <strong>{t("Live now:")}</strong>{" "}
-        {t(
-          "Home and Brands routes consume cms_seo_pages directly. Other page slugs can be prepared here, but only affect routes that explicitly call cmsSeoPage.",
-        )}
+      <div className="sc-sf-note">
+        <p>
+          <strong>{t("Live now:")}</strong>{" "}
+          {ar
+            ? "صفحتا الرئيسية والماركات تقرآن هذه البيانات مباشرة. يمكنك تجهيز صفحات أخرى هنا، لكنها لا تظهر إلا في الصفحات المربوطة بها."
+            : t(
+                "Home and Brands routes consume cms_seo_pages directly. Other page slugs can be prepared here, but only affect routes that explicitly call cmsSeoPage.",
+              )}
+        </p>
       </div>
 
-      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
-        <div className="border-b border-slate-100 p-4">
-          <div className="relative">
-            <Search className="absolute start-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
+      <div className="sc-list-panel">
+        <div className="sc-list-toolbar">
+          <label className="sc-list-search">
+            <span className="sr-only">{t("Search SEO pages...")}</span>
+            <Search aria-hidden="true" />
             <input
+              type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder={t("Search SEO pages...")}
               aria-label={t("Search SEO pages...")}
-              className="h-10 w-full rounded-xl border border-slate-200 ps-9 pe-3 text-[12px] outline-none focus:border-indigo-400"
+              className="sc-list-control"
             />
-          </div>
+          </label>
+        </div>
+        <div className="sc-list-statusbar">
+          <span role="status" className="tabular-nums">
+            {loading
+              ? ar ? "جارٍ تحميل الصفحات…" : "Loading pages…"
+              : query.trim()
+                ? ar ? `${filtered.length} من ${pages.length} صفحة` : `${filtered.length} of ${pages.length} pages`
+                : ar ? `${pages.length} صفحة، ${connectedCount} مرتبطة بالمتجر` : `${pages.length} pages, ${connectedCount} connected to the storefront`}
+          </span>
+          {query.trim() ? (
+            <button type="button" onClick={() => setQuery("")} className="sc-list-text-button">
+              {ar ? "مسح البحث" : "Clear search"}
+            </button>
+          ) : null}
         </div>
         {loading ? (
-          <div className="grid min-h-64 place-items-center">
-            <Loader2 className="size-6 animate-spin text-indigo-500" />
+          <div role="status" aria-label={ar ? "جارٍ تحميل صفحات SEO" : "Loading SEO pages"} className="grid min-h-64 place-items-center border-t border-border">
+            <Loader2 className="size-5 animate-spin text-primary" />
           </div>
         ) : (
           <div className="overflow-x-auto">
             <DashboardResponsiveTable>
               <table className="w-full min-w-[900px] text-start">
                 <thead>
-                  <tr className="border-b border-slate-100 text-[10px] uppercase tracking-[.1em] text-slate-400">
+                  <tr className="sc-list-thead-row">
                     <th className="px-5 py-3">{t("Page")}</th>
                     <th className="px-3 py-3">{t("English title")}</th>
                     <th className="px-3 py-3">{t("Arabic title")}</th>
                     <th className="px-3 py-3">{t("Robots")}</th>
                     <th className="px-3 py-3">{t("Public")}</th>
                     <th className="px-3 py-3">{t("Route use")}</th>
-                    <th className="px-5 py-3 text-end">{t("Actions")}</th>
+                    <th className="px-5 py-3">{t("Actions")}</th>
                   </tr>
                 </thead>
                 <tbody>
                   {filtered.map((page) => (
-                    <tr key={page.pageSlug} className="border-b border-slate-50 last:border-0">
-                      <td className="px-5 py-4 text-[12px] font-bold text-indigo-600">
-                        {page.pageSlug}
+                    <tr key={page.pageSlug}>
+                      <td className="px-5 py-3">
+                        <span className="sc-sf-cell-strong" dir="ltr">{page.pageSlug || "—"}</span>
                       </td>
-                      <td className="max-w-[260px] truncate px-3 py-4 text-[12px] text-slate-700">
-                        {page.titleEn || "—"}
+                      <td className="max-w-[260px] truncate px-3 py-3 text-[13px] text-foreground">
+                        <span dir="auto">{page.titleEn || "—"}</span>
                       </td>
-                      <td
-                        className="max-w-[260px] truncate px-3 py-4 text-[12px] text-slate-500"
-                        dir="rtl"
-                      >
-                        {page.titleAr || "—"}
+                      <td className="max-w-[260px] truncate px-3 py-3 text-[13px] text-foreground">
+                        <span dir="rtl">{page.titleAr || "—"}</span>
                       </td>
-                      <td className="px-3 py-4 text-[10px] text-slate-500">{page.robots}</td>
-                      <td className="px-3 py-4">
-                        <span className="sr-only">{page.isPublic ? t("Public") : t("Private")}</span>
-                        {page.isPublic ? (
-                          <Eye className="size-4 text-emerald-600" />
-                        ) : (
-                          <EyeOff className="size-4 text-slate-400" />
-                        )}
+                      <td className="px-3 py-3">
+                        <span className="sc-sf-code" dir="ltr">{page.robots || "—"}</span>
                       </td>
-                      <td className="px-3 py-4">
+                      <td className="px-3 py-3">
+                        <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+                          {page.isPublic ? (
+                            <Eye aria-hidden="true" className="size-3.5 text-emerald-600" />
+                          ) : (
+                            <EyeOff aria-hidden="true" className="size-3.5" />
+                          )}
+                          {page.isPublic ? t("Public") : ar ? "خاص" : t("Private")}
+                        </span>
+                      </td>
+                      <td className="px-3 py-3">
                         <span
-                          className={`rounded-full px-2 py-1 text-[10px] font-bold ${LIVE_ROUTES.has(page.pageSlug) ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-500"}`}
+                          className="sc-sf-pill"
+                          data-tone={LIVE_ROUTES.has(page.pageSlug) ? "success" : undefined}
                         >
                           {LIVE_ROUTES.has(page.pageSlug) ? t("Connected") : t("Prepared")}
                         </span>
                       </td>
-                      <td className="px-5 py-4">
-                        <div className="flex justify-end gap-1">
+                      <td className="px-5 py-3">
+                        <div className="flex gap-1">
                           <button
                             onClick={() => openEdit(page)}
                             disabled={saving || Boolean(loadError)}
                             aria-label={`${t("Edit SEO page")}: ${page.pageSlug}`}
-                            className="grid size-8 place-items-center rounded-lg text-slate-500 hover:bg-slate-50"
+                            title={t("Edit SEO page")}
+                            className="sc-sf-icon-button"
                           >
-                            <Pencil className="size-3.5" />
+                            <Pencil />
                           </button>
                           {canDelete && page.pageSlug !== "home" ? (
                             <button
                               onClick={() => void remove(page)}
                               disabled={saving || Boolean(loadError)}
                               aria-label={`${t("Delete")}: ${page.pageSlug}`}
-                              className="grid size-8 place-items-center rounded-lg text-rose-500 hover:bg-rose-50"
+                              title={t("Delete")}
+                              data-tone="danger"
+                              className="sc-sf-icon-button"
                             >
-                              <Trash2 className="size-3.5" />
+                              <Trash2 />
                             </button>
                           ) : null}
                         </div>
@@ -311,8 +340,26 @@ export default function SeoPage() {
               </table>
             </DashboardResponsiveTable>
             {!filtered.length ? (
-              <div className="p-12 text-center text-sm text-slate-400">
-                {t("No SEO pages found.")}
+              <div className="sc-sf-empty border-t border-border">
+                <div>
+                  <div className="sc-sf-empty-title">
+                    {query.trim() || pages.length ? t("No SEO pages found.") : ar ? "لا توجد صفحات SEO بعد" : "No SEO pages yet"}
+                  </div>
+                  <p className="sc-sf-empty-text">
+                    {query.trim()
+                      ? ar ? "جرّب كلمة أخرى أو امسح البحث." : "Try another word or clear the search."
+                      : ar ? "أضف عنوان ووصف الصفحة الرئيسية أولاً، فهي مرتبطة بالمتجر مباشرة." : "Start with the home page title and description; it is connected to the storefront."}
+                  </p>
+                  {query.trim() ? (
+                    <button type="button" onClick={() => setQuery("")} className="dashboard-button">
+                      {ar ? "مسح البحث" : "Clear search"}
+                    </button>
+                  ) : loadError ? null : (
+                    <button type="button" onClick={openCreate} disabled={saving} className="dashboard-button dashboard-button-primary">
+                      <Plus className="size-4" /> {ar ? "أضف أول صفحة" : "Add the first page"}
+                    </button>
+                  )}
+                </div>
               </div>
             ) : null}
           </div>
@@ -330,24 +377,25 @@ export default function SeoPage() {
             aria-modal="true"
             aria-label={editing ? t("Edit SEO page") : t("Add SEO page")}
             tabIndex={-1}
-            className="mx-auto w-full max-w-4xl rounded-2xl bg-white p-5 shadow-2xl"
+            className="mx-auto w-full max-w-4xl rounded-2xl border border-border bg-card p-5 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="mb-5 flex items-center justify-between">
-              <div>
-                <div className="text-lg font-bold text-slate-800">
+            <div className="mb-5 flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <div className="sc-sf-dialog-title">
                   {editing ? t("Edit SEO page") : t("Add SEO page")}
                 </div>
-                <div className="mt-1 text-[11px] text-slate-400">
+                <div className="sc-sf-dialog-text">
                   {t("Search titles and descriptions in both languages.")}
                 </div>
               </div>
               <button
                 onClick={formGuard.close}
                 disabled={saving}
-                className="grid size-8 place-items-center rounded-lg text-slate-400"
+                aria-label={t("Close")}
+                className="sc-sf-icon-button"
               >
-                <X className="size-4" />
+                <X />
               </button>
             </div>
             <div className="mb-4">
@@ -371,9 +419,9 @@ export default function SeoPage() {
               />
             </div>
             <div className="mb-4 rounded-xl border border-border bg-muted/40 p-3 text-xs text-muted-foreground" role="status">
-              <p className="font-semibold text-foreground">{lang === "ar" ? "معاينة عنوان البحث" : "Search title preview"}</p>
-              <p className="mt-1 break-words">{(lang === "ar" ? draft.titleAr : draft.titleEn) || draft.title || "Space Call"}</p>
-              <p className="mt-2">{lang === "ar" ? "حروف العنوان والوصف الإنجليزي" : "English title and description characters"}: {draft.titleEn.length} / {draft.descriptionEn.length}</p>
+              <p className="font-semibold text-foreground">{ar ? "معاينة عنوان البحث" : "Search title preview"}</p>
+              <p className="mt-1 break-words text-[13px] text-foreground">{(ar ? draft.titleAr : draft.titleEn) || draft.title || "Space Call"}</p>
+              <p className="mt-2 tabular-nums">{ar ? "حروف العنوان والوصف الإنجليزي" : "English title and description characters"}: {draft.titleEn.length} / {draft.descriptionEn.length}</p>
             </div>
             <fieldset disabled={saving} className="min-w-0 grid gap-4 sm:grid-cols-2">
               <Field
@@ -431,7 +479,7 @@ export default function SeoPage() {
                 onChange={(value) => setDraft((d) => ({ ...d, canonicalUrl: value }))}
                 dir="ltr"
               />
-              <label className="flex items-center gap-2 rounded-xl border border-slate-200 px-3 py-3 text-[11px] font-semibold text-slate-600 sm:col-span-2">
+              <label className="flex min-h-11 items-center gap-2 rounded-lg border border-border px-3 py-2 text-[13px] text-foreground sm:col-span-2">
                 <input
                   type="checkbox"
                   checked={draft.isPublic}
@@ -440,30 +488,29 @@ export default function SeoPage() {
                 {t("Public / active SEO configuration")}
               </label>
               <label className="block sm:col-span-2">
-                <span className="mb-1.5 block text-[11px] font-bold text-slate-600">
-                  {t("JSON-LD object")}
-                </span>
+                <span className="sc-sf-label">{t("JSON-LD object")}</span>
                 <textarea
                   value={jsonText}
                   onChange={(e) => setJsonText(e.target.value)}
                   rows={8}
                   spellCheck={false}
-                  className="w-full rounded-xl border border-slate-200 p-3 font-mono text-[11px] outline-none focus:border-indigo-400"
+                  dir="ltr"
+                  className="sc-sf-input font-mono text-xs"
                 />
               </label>
             </fieldset>
-            <div className="mt-5 flex justify-end gap-2">
+            <div className="sc-sf-dialog-actions">
               <button
                 onClick={formGuard.close}
                 disabled={saving}
-                className="h-10 rounded-xl border border-slate-200 px-4 text-[11px] font-bold text-slate-600"
+                className="dashboard-button"
               >
                 {t("Cancel")}
               </button>
               <button
                 onClick={() => void save()}
                 disabled={saving}
-                className="flex h-10 items-center gap-2 rounded-xl bg-[#5968ea] px-4 text-[11px] font-bold text-white disabled:opacity-50"
+                className="dashboard-button dashboard-button-primary"
               >
                 {saving ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}{" "}
                 {t("Save SEO")}
@@ -494,14 +541,14 @@ function Field({
   const { t } = useLanguage();
   return (
     <label className="block">
-      <span className="mb-1.5 block text-[11px] font-bold text-slate-600">{t(label)}</span>
+      <span className="sc-sf-label">{t(label)}</span>
       <input
         value={value}
         disabled={disabled}
         dir={dir}
         placeholder={placeholder}
         onChange={(e) => onChange(e.target.value)}
-        className="h-10 w-full rounded-xl border border-slate-200 px-3 text-[12px] outline-none focus:border-indigo-400 disabled:bg-slate-50 disabled:text-slate-400"
+        className="sc-sf-input"
       />
     </label>
   );
@@ -520,13 +567,13 @@ function TextArea({
   const { t } = useLanguage();
   return (
     <label className="block">
-      <span className="mb-1.5 block text-[11px] font-bold text-slate-600">{t(label)}</span>
+      <span className="sc-sf-label">{t(label)}</span>
       <textarea
         value={value}
         dir={dir}
         onChange={(e) => onChange(e.target.value)}
         rows={4}
-        className="w-full rounded-xl border border-slate-200 p-3 text-[12px] outline-none focus:border-indigo-400"
+        className="sc-sf-input"
       />
     </label>
   );

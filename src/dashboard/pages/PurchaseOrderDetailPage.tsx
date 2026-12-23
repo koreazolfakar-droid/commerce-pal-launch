@@ -556,6 +556,11 @@ export default function PurchaseOrderDetailPage({ id }: { id: string }) {
                   <div className="text-[9px] text-slate-400">{t("Ordered")}</div>
                   <div className="text-[12px] font-bold text-slate-700">
                     {item.expectedQuantity}
+                    {item.freeQuantity > 0 ? (
+                      <span className="block text-[10px] font-semibold text-emerald-700">
+                        {lang === "ar" ? `منها ${item.freeQuantity} مجاني` : `${item.freeQuantity} free`}
+                      </span>
+                    ) : null}
                   </div>
                 </div>
                 <div className="rounded-lg bg-emerald-50 p-2">
@@ -600,7 +605,14 @@ export default function PurchaseOrderDetailPage({ id }: { id: string }) {
                   <td className="px-3 py-3 font-mono text-[10px] text-slate-400">
                     {item.sku || "—"}
                   </td>
-                  <td className="px-3 py-3 text-[11px] text-slate-600">{item.expectedQuantity}</td>
+                  <td className="px-3 py-3 text-[11px] text-slate-600">
+                    {item.expectedQuantity}
+                    {item.freeQuantity > 0 ? (
+                      <span className="block text-[10px] font-semibold text-emerald-700">
+                        {lang === "ar" ? `منها ${item.freeQuantity} مجاني` : `${item.freeQuantity} free`}
+                      </span>
+                    ) : null}
+                  </td>
                   <td className="px-3 py-3 text-[11px] font-bold text-emerald-600">
                     {item.approvedReceivedQuantity}
                   </td>

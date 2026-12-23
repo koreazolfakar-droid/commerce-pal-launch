@@ -1,26 +1,33 @@
 import {
   ArrowDownRight,
   ArrowUpRight,
-  ArrowRight,
+  ChevronRight,
   Inbox,
   Minus,
   Package,
   RefreshCw,
+  TriangleAlert,
   type LucideIcon,
 } from "lucide-react";
 import { Link } from "wouter";
 import { useLanguage } from "@/dashboard/i18n";
 import { percentageChange } from "@/dashboard/lib/analytics";
+import { dashboardLocale } from "@/dashboard/lib/format";
 import type { ReactNode } from "react";
 
 export function Trend({
   current,
   previous,
   baseline = "Current total",
+  /** Costs and stock-outs are better when they fall: flip the colour, not the arrow. */
+  lowerIsBetter = false,
+  showComparison = false,
 }: {
   current: number;
   previous: number | null | undefined;
   baseline?: string;
+  lowerIsBetter?: boolean;
+  showComparison?: boolean;
 }) {
   const { t, lang } = useLanguage();
   const change = percentageChange(current, previous);
@@ -28,19 +35,25 @@ export function Trend({
   if (change === null)
     return <span className="analytics-trend neutral">{t("No previous baseline")}</span>;
   const Icon = change > 0 ? ArrowUpRight : change < 0 ? ArrowDownRight : Minus;
+  const good = lowerIsBetter ? change < 0 : change > 0;
+  const tone = change === 0 ? "neutral" : good ? "positive" : "negative";
   return (
-    <span
-      title={t("Change vs previous period")}
-      className={`analytics-trend ${change > 0 ? "positive" : change < 0 ? "negative" : "neutral"}`}
-    >
-      <Icon aria-hidden="true" className="size-3.5" />
-      {Math.abs(change).toLocaleString(lang === "ar" ? "ar" : "en-US", {
-        maximumFractionDigits: 1,
-      })}
-      %{" "}
-      <span className="sr-only">
-        {t(change > 0 ? "Increase" : change < 0 ? "Decrease" : "No change")}
+    <span title={t("Change vs previous period")} className="analytics-trend-group">
+      <span className={`analytics-trend ${tone}`}>
+        <Icon aria-hidden="true" className="size-3.5" />
+        {Math.abs(change).toLocaleString(dashboardLocale(lang), {
+          maximumFractionDigits: 1,
+        })}
+        %{" "}
+        <span className="sr-only">
+          {t(change > 0 ? "Increase" : change < 0 ? "Decrease" : "No change")}
+        </span>
       </span>
+      {showComparison && (
+        <span className="analytics-trend-note">
+          {lang === "ar" ? "مقارنة بالفترة السابقة" : "vs previous period"}
+        </span>
+      )}
     </span>
   );
 }
@@ -48,7 +61,6 @@ export function SmartKpi({
   title,
   value,
   helper,
-  icon: Icon,
   href,
   current,
   previous,
@@ -58,46 +70,62 @@ export function SmartKpi({
   title: string;
   value: string;
   helper: string;
-  icon: LucideIcon;
+  /** Kept for callers that still pass one; metric cells no longer draw icons. */
+  icon?: LucideIcon;
   href?: string;
   current: number;
   previous?: number | null;
   status?: "normal" | "warning" | "critical";
   periodMetric?: boolean;
 }) {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
+  const statusLabel =
+    status === "critical"
+      ? lang === "ar"
+        ? "يحتاج إجراء"
+        : "Needs action"
+      : status === "warning"
+        ? lang === "ar"
+          ? "راقب"
+          : "Watch"
+        : "";
   const body = (
     <>
       <div className="analytics-kpi-heading">
         <span>{t(title)}</span>
-        <span className="analytics-kpi-icon">
-          <Icon className="size-[18px]" aria-hidden="true" />
-        </span>
+        {href && (
+          <ChevronRight className="analytics-kpi-go size-4 rtl:rotate-180" aria-hidden="true" />
+        )}
       </div>
-      <div className="analytics-kpi-value" dir="auto">
-        {value}
+      <div className="analytics-kpi-value">
+        <bdi dir="ltr">{value}</bdi>
       </div>
-      <div className="analytics-kpi-footer">
-        <Trend
-          current={current}
-          previous={previous}
-          baseline={periodMetric ? "Comparison off" : "Current total"}
-        />
-        {href && <ArrowRight className="size-3.5 rtl:rotate-180" aria-hidden="true" />}
-      </div>
+      {(periodMetric || previous != null || statusLabel) && (
+        <div className="analytics-kpi-footer">
+          {statusLabel ? (
+            <span className={`analytics-kpi-status ${status}`}>
+              <TriangleAlert className="size-3.5" aria-hidden="true" />
+              {statusLabel}
+            </span>
+          ) : (
+            <Trend
+              current={current}
+              previous={previous}
+              baseline={periodMetric ? "Comparison off" : "Current total"}
+              showComparison
+            />
+          )}
+        </div>
+      )}
       <p>{helper}</p>
     </>
   );
   return href ? (
-    <Link
-      href={href}
-      className={`analytics-kpi analytics-panel ${status}`}
-      aria-label={`${t(title)}: ${value}`}
-    >
+    <Link href={href} className={`analytics-kpi ${status}`} aria-label={`${t(title)}: ${value}`}>
       {body}
     </Link>
   ) : (
-    <div className={`analytics-kpi analytics-panel ${status}`}>{body}</div>
+    <div className={`analytics-kpi ${status}`}>{body}</div>
   );
 }
 export function AnalyticsPanel({
@@ -105,17 +133,19 @@ export function AnalyticsPanel({
   description,
   children,
   action,
+  className = "",
 }: {
   title: string;
   description?: string;
   children: ReactNode;
   action?: ReactNode;
+  className?: string;
 }) {
   const { t } = useLanguage();
   return (
-    <section className="analytics-panel">
+    <section className={`analytics-panel ${className}`.trim()}>
       <div className="analytics-panel-header">
-        <div>
+        <div className="min-w-0">
           <h2>{t(title)}</h2>
           {description && <p>{t(description)}</p>}
         </div>
@@ -129,9 +159,7 @@ export function AnalyticsEmpty({ title, description }: { title: string; descript
   const { t } = useLanguage();
   return (
     <div className="analytics-empty">
-      <span>
-        <Inbox className="size-6" aria-hidden="true" />
-      </span>
+      <Inbox className="size-5" aria-hidden="true" />
       <h3>{t(title)}</h3>
       <p>{t(description)}</p>
     </div>
