@@ -26,9 +26,9 @@ export default function ProductPublishReview({
       id="product-publish-review"
       tabIndex={-1}
       aria-labelledby="product-review-heading"
-      className="mb-4 min-w-0 scroll-mt-28 overflow-hidden rounded-2xl border border-border bg-card shadow-sm"
+      className="pf-review mb-4 min-w-0 scroll-mt-28 overflow-hidden rounded-2xl border border-border bg-card shadow-sm"
     >
-      <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-5">
+      <div className="pf-review-head flex flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-5">
         <div className="min-w-0">
           <h2 id="product-review-heading" className="text-sm font-semibold text-foreground">
             {ar ? "مراجعة المنتج قبل النشر" : "Review before publishing"}
@@ -50,11 +50,11 @@ export default function ProductPublishReview({
           <ChevronDown aria-hidden="true" className={`size-4 transition-transform ${expanded ? "rotate-180" : ""}`} />
         </button>
       </div>
-      <div className="grid gap-3 border-t border-border bg-muted/20 px-4 py-3 sm:grid-cols-3 sm:px-5">
+      <div className="pf-review-counts grid gap-3 border-t border-border bg-muted/20 px-4 py-3 sm:grid-cols-3 sm:px-5">
         <div className="flex items-center gap-2 text-xs font-medium text-foreground">
           <CheckCircle2 aria-hidden="true" className="size-4 text-primary" />
           <span>{ar ? "شروط تم التحقق منها" : "Checks passed"}</span>
-          <strong className="ms-auto tabular-nums" dir="ltr">{result.checksPassed}/{result.checksTotal}</strong>
+          <strong className="ms-auto tabular-nums"><bdi dir="ltr">{result.checksPassed}/{result.checksTotal}</bdi></strong>
         </div>
         <div className="flex items-center gap-2 text-xs font-medium text-foreground">
           <AlertCircle aria-hidden="true" className="size-4 text-rose-600 dark:text-rose-400" />
