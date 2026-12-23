@@ -60,7 +60,7 @@ type EditState = {
 function ProductStatus({ status }: { status: DashboardProduct["status"] }) {
   const { t } = useLanguage();
   return (
-    <span className={"sc-catalog-status " + (status === "Active" ? "is-on" : "is-off")}>{t(status)}</span>
+    <span className={"sc-catalog-status " + (status === "Active" ? "is-on" : status === "Draft" ? "is-draft" : "is-off")}>{t(status)}</span>
   );
 }
 

@@ -65,7 +65,7 @@ export default function BrandList({
           <span className="text-[13px] text-muted-foreground" role="status"><span className="tabular-nums font-medium text-foreground">{brands.length}</span> {lang === "ar" ? "علامة تجارية" : "brands"}</span>
           <div role="group" aria-label={lang === "ar" ? "طريقة العرض" : "Brand view"} className="inline-flex rounded-lg border border-border bg-muted/30 p-0.5">
             {([{ value: "list", label: lang === "ar" ? "قائمة" : "List", icon: List }, { value: "grid", label: lang === "ar" ? "شبكة" : "Grid", icon: LayoutGrid }] as const).map(({ value, label, icon: Icon }) => (
-              <button key={value} type="button" aria-pressed={view === value} onClick={() => setView(value)} className={"flex min-h-9 items-center gap-1.5 rounded-md px-2.5 text-[13px] font-medium focus-visible:outline-2 focus-visible:outline-primary " + (view === value ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}><Icon className="size-4" aria-hidden="true" />{label}</button>
+              <button key={value} type="button" aria-pressed={view === value} onClick={() => setView(value)} className={"flex min-h-10 items-center gap-1.5 rounded-md px-2.5 text-[13px] font-medium focus-visible:outline-2 focus-visible:outline-primary " + (view === value ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}><Icon className="size-4" aria-hidden="true" />{label}</button>
             ))}
           </div>
         </div>

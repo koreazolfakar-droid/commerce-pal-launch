@@ -301,7 +301,8 @@ export default function CollectionsPage() {
                   </td>
                   <td data-label={t("Position")} className="sc-catalog-col-position">
                     <span className="sc-catalog-position">
-                      <span className="tabular-nums" aria-label={`${t("Order")} ${item.sortOrder + 1}`}>
+                      <span className="tabular-nums">
+                        <span className="sr-only">{t("Position")} </span>
                         {item.sortOrder + 1}
                       </span>
                       <button
