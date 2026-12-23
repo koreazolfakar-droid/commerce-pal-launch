@@ -16,3 +16,16 @@ The former Anker nautical anchor, POCO furniture-store wordmark and Vention soft
 POCO and realme retain their original yellow logo rectangles inside the white tile. Unknown brands use a text fallback until an original logo is uploaded to the exact Shopify `logo-<slug>` collection.
 
 [Simple Icons source and trademark notice](https://github.com/simple-icons/simple-icons#disclaimer).
+
+## Official vector logos added 2026-12
+
+These files keep the official geometry from the [Simple Icons](https://github.com/simple-icons/simple-icons) package (npm `simple-icons@16.41.0`), coloured with the brand colour from its metadata, with about 8% padding and a transparent background. Sony and HONOR use black, as in their own brand guidelines.
+
+| Brand   | File in `public/brand-logos/` | Colour  | Metadata source                                     |
+| ------- | ----------------------------- | ------- | --------------------------------------------------- |
+| OnePlus | `oneplus.svg`                 | #F5010C | https://www.oneplus.com/ca_en/brand/asset           |
+| OPPO    | `oppo.svg`                    | #2D683D | OPPO media kit                                      |
+| Dell    | `dell.svg`                    | #007DB8 | https://brand.delltechnologies.com/logos/           |
+| Lenovo  | `lenovo.svg` (replaces the old Arial-text placeholder) | #E2231A | https://news.lenovo.com/press-kits/ |
+| Sony    | `sony.svg`                    | #000000 | https://www.sony.com                                |
+| HONOR   | `honor.svg`                   | #000000 | https://www.hihonor.com/global/brand-guideline11/basics/logo |
