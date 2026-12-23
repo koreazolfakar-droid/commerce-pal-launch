@@ -85,3 +85,4 @@ jobs:
           node e2e/dashboard-product-editor-browser.mjs
           node e2e/dashboard-pos-browser.mjs
           node e2e/dashboard-receiving-scan-browser.mjs
+          node e2e/dashboard-receiving-terms-browser.mjs

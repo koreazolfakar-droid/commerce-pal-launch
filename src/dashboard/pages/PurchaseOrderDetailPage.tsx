@@ -578,7 +578,14 @@ export default function PurchaseOrderDetailPage({ id }: { id: string }) {
                   <dl className="sc-po-item-qty">
                     <div>
                       <dt>{t("Ordered")}</dt>
-                      <dd className="sc-po-num">{item.expectedQuantity}</dd>
+                      <dd className="sc-po-num">
+                        {item.expectedQuantity}
+                        {item.freeQuantity > 0 ? (
+                        <span className="sc-po-free">
+                          {isAr ? `منها ${item.freeQuantity} مجاني` : `${item.freeQuantity} free`}
+                        </span>
+                      ) : null}
+                      </dd>
                     </div>
                     <div>
                       <dt>{t("Received")}</dt>
@@ -597,7 +604,7 @@ export default function PurchaseOrderDetailPage({ id }: { id: string }) {
                       </bdi>
                     </span>
                     <span className="sc-po-num sc-po-strong">
-                      {money(item.unitCost * item.expectedQuantity, po.currency)}
+                      {money(item.unitCost * (item.expectedQuantity - item.freeQuantity), po.currency)}
                     </span>
                   </div>
                 </li>
@@ -622,14 +629,21 @@ export default function PurchaseOrderDetailPage({ id }: { id: string }) {
                     <tr key={item.id}>
                       <td className="sc-po-strong">{item.title}</td>
                       <td className="sc-po-muted">{item.sku || dash}</td>
-                      <td className="is-num">{item.expectedQuantity}</td>
+                      <td className="is-num">
+                        {item.expectedQuantity}
+                        {item.freeQuantity > 0 ? (
+                        <span className="sc-po-free">
+                          {isAr ? `منها ${item.freeQuantity} مجاني` : `${item.freeQuantity} free`}
+                        </span>
+                      ) : null}
+                      </td>
                       <td className="is-num" data-positive={item.approvedReceivedQuantity > 0 || undefined}>
                         {item.approvedReceivedQuantity}
                       </td>
                       <td className="is-num">{item.remainingQuantity}</td>
                       <td className="is-num">{money(item.unitCost, po.currency)}</td>
                       <td className="is-num sc-po-strong">
-                        {money(item.unitCost * item.expectedQuantity, po.currency)}
+                        {money(item.unitCost * (item.expectedQuantity - item.freeQuantity), po.currency)}
                       </td>
                     </tr>
                   ))}
