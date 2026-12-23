@@ -1,0 +1,785 @@
+/*
+ * Storefront content pages: Homepage, Deals, Hero banners, Navigation, SEO
+ * and Media library.
+ *
+ * These editors were written with their own palette (#5968ea buttons,
+ * #14203a ink, lavender notes, 2xl/3xl corners, soft card shadows) and so
+ * looked like a different product from the list pages. The rules below put
+ * them on the dashboard's tokens: one accent for actions and selection,
+ * neutral surfaces, 1px borders, 0.75rem corners, no decorative shadows.
+ *
+ * Every rule is scoped to `.sc-sf` (the page root) and skips `.sc-sf-preview`
+ * (storefront previews), which must keep the storefront's own colors.
+ */
+
+/* ---------- Tokens ---------- */
+.dashboard-theme-scope .sc-sf {
+  --sf-line: var(--color-border);
+  --sf-ink: var(--color-foreground);
+  --sf-quiet: var(--color-muted-foreground);
+  --sf-accent: var(--color-primary);
+  --sf-accent-soft: color-mix(in oklab, var(--color-primary) 9%, var(--color-card));
+  --sf-accent-line: color-mix(in oklab, var(--color-primary) 45%, var(--color-border));
+}
+
+/* ---------- Surfaces: one corner size, no decorative shadows ---------- */
+.dashboard-theme-scope
+  .sc-sf
+  :is(.rounded-2xl, .rounded-3xl):not(.sc-sf-preview, .sc-sf-preview *) {
+  border-radius: 0.75rem;
+}
+.dashboard-theme-scope
+  .sc-sf
+  :is([class*="shadow-[0_8px"], .shadow-md, .shadow-sm, .hover\:shadow-md:hover):not(
+    .sc-sf-preview,
+    .sc-sf-preview *
+  ) {
+  box-shadow: none;
+}
+.dashboard-theme-scope .sc-sf .shadow-2xl {
+  box-shadow: 0 16px 48px -12px rgb(15 23 42 / 0.28);
+}
+.dashboard-theme-scope .sc-sf .backdrop-blur-sm {
+  backdrop-filter: none;
+}
+.dashboard-theme-scope .sc-sf .hover\:-translate-y-0\.5:hover {
+  translate: none;
+}
+
+/* ---------- Ink and weights ---------- */
+.dashboard-theme-scope .sc-sf :is(.text-\[\#14203a\], .text-\[\#25315c\]):not(.sc-sf-preview *) {
+  color: var(--sf-ink);
+}
+.dashboard-theme-scope .sc-sf :is(.font-bold, .font-black):not(h1, .sc-sf-preview *) {
+  font-weight: 600;
+}
+.dashboard-theme-scope .sc-sf [class*="tracking-[-"]:not(.sc-sf-preview *) {
+  letter-spacing: -0.005em;
+}
+
+/* ---------- One accent: primary actions, selection and links ---------- */
+.dashboard-theme-scope .sc-sf :is(.bg-\[\#5968ea\], .bg-indigo-600):not(.sc-sf-preview *) {
+  background-color: var(--sf-accent);
+  color: var(--color-primary-foreground);
+}
+.dashboard-theme-scope .sc-sf .bg-\[\#14203a\]:is(button):not(.sc-sf-preview *) {
+  background-color: var(--sf-ink);
+  color: var(--color-background);
+}
+.dashboard-theme-scope
+  .sc-sf
+  :is(
+    .text-indigo-500,
+    .text-indigo-600,
+    .text-indigo-700,
+    .text-\[\#5968ea\],
+    .text-\[\#5962b8\]
+  ):not(.sc-sf-preview *) {
+  color: var(--sf-accent);
+}
+.dashboard-theme-scope
+  .sc-sf
+  :is(.bg-indigo-50, .bg-indigo-50\/70, .bg-\[\#eef0ff\], .bg-\[\#f5f6ff\]):not(.sc-sf-preview *) {
+  background-color: var(--sf-accent-soft);
+}
+.dashboard-theme-scope
+  .sc-sf
+  :is(
+    .border-indigo-200,
+    .border-indigo-300,
+    .border-\[\#6974eb\],
+    .border-\[\#6874f5\],
+    .border-\[\#dfe2ff\]
+  ):not(.sc-sf-preview *) {
+  border-color: var(--sf-accent-line);
+}
+.dashboard-theme-scope .sc-sf :is(.ring-\[\#6874f5\]\/10, .ring-\[\#6974eb\]\/10, .ring-4) {
+  --tw-ring-shadow: 0 0 0 0 transparent;
+  box-shadow: none;
+}
+.dashboard-theme-scope .sc-sf :is(.accent-indigo-600) {
+  accent-color: var(--sf-accent);
+}
+.dashboard-theme-scope .sc-sf :is(input, textarea, select):not(.bg-transparent):focus-visible {
+  border-color: var(--sf-accent);
+  outline: none;
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--sf-accent) 18%, transparent);
+}
+.dashboard-theme-scope
+  .sc-sf
+  :is(input, textarea, select):not(
+    [type="checkbox"],
+    [type="radio"],
+    [type="range"],
+    .bg-transparent,
+    .sc-list-control
+  ) {
+  background-color: var(--color-background);
+}
+.dashboard-theme-scope .sc-sf .hover\:bg-indigo-50:hover,
+.dashboard-theme-scope .sc-sf .hover\:bg-indigo-50\/30:hover {
+  background-color: var(--sf-accent-soft);
+}
+.dashboard-theme-scope .sc-sf .hover\:border-indigo-300:hover,
+.dashboard-theme-scope .sc-sf .hover\:border-indigo-400:hover {
+  border-color: var(--sf-accent-line);
+}
+
+/* ---------- Shared pieces used by these pages ---------- */
+
+/* A quiet one-line note (replaces the lavender banners). */
+.dashboard-theme-scope .sc-sf-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 0.75rem;
+  margin-block-end: 1rem;
+  padding: 0.625rem 0.875rem;
+  border: 1px solid var(--sf-line);
+  border-radius: 0.75rem;
+  background: var(--color-card);
+  color: var(--sf-quiet);
+  font-size: 0.8125rem;
+  line-height: 1.45;
+}
+.dashboard-theme-scope .sc-sf-note > p {
+  flex: 1 1 18rem;
+  min-width: 0;
+  margin: 0;
+}
+.dashboard-theme-scope .sc-sf-note strong {
+  color: var(--sf-ink);
+  font-weight: 600;
+}
+
+/* Small neutral or status pill with a count or a state. */
+.dashboard-theme-scope .sc-sf-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 1.5rem;
+  padding-inline: 0.5rem;
+  border-radius: 999px;
+  background: var(--color-muted);
+  color: var(--sf-quiet);
+  font-size: 0.75rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.dashboard-theme-scope .sc-sf-pill[data-tone="success"] {
+  background: color-mix(in oklab, var(--color-success) 13%, var(--color-card));
+  color: color-mix(in oklab, var(--color-success) 80%, var(--sf-ink));
+}
+.dashboard-theme-scope .sc-sf-pill[data-tone="info"] {
+  background: color-mix(in oklab, var(--color-info) 12%, var(--color-card));
+  color: color-mix(in oklab, var(--color-info) 78%, var(--sf-ink));
+}
+.dashboard-theme-scope .sc-sf-pill[data-tone="warning"] {
+  background: color-mix(in oklab, var(--color-warning) 16%, var(--color-card));
+  color: color-mix(in oklab, var(--color-warning) 55%, var(--sf-ink));
+}
+.dashboard-theme-scope .sc-sf-dot {
+  width: 0.4375rem;
+  height: 0.4375rem;
+  border-radius: 999px;
+  background: currentColor;
+}
+
+/* Save state next to the page actions: text with a dot, not a loud badge. */
+.dashboard-theme-scope .sc-sf-savestate {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4375rem;
+  min-height: 2.25rem;
+  padding-inline: 0.25rem 0.5rem;
+  color: var(--sf-quiet);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.dashboard-theme-scope .sc-sf-savestate[data-state="dirty"] .sc-sf-dot {
+  color: var(--color-warning);
+}
+.dashboard-theme-scope .sc-sf-savestate[data-state="saved"] .sc-sf-dot {
+  color: var(--color-success);
+}
+.dashboard-theme-scope .sc-sf-savestate[data-state="saving"] .sc-sf-dot {
+  color: var(--sf-accent);
+}
+
+/* Panel heading row (Sections, Slides). */
+.dashboard-theme-scope .sc-sf-panel {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--sf-line);
+  border-radius: 0.75rem;
+  background: var(--color-card);
+}
+.dashboard-theme-scope .sc-sf-panel-head {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-height: 3rem;
+  padding-block: 0.5rem;
+  padding-inline: 1rem 0.75rem;
+  border-block-end: 1px solid var(--sf-line);
+}
+.dashboard-theme-scope .sc-sf-panel-head > :first-child {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.dashboard-theme-scope .sc-sf-panel-head > :last-child:not(:first-child) {
+  flex-shrink: 0;
+}
+.dashboard-theme-scope .sc-sf-panel-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--sf-ink);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+/* Icon-only buttons in rows: quiet, square, keyboard-visible. */
+.dashboard-theme-scope .sc-sf-icon-button {
+  display: inline-grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 0.5rem;
+  color: var(--sf-quiet);
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
+}
+.dashboard-theme-scope .sc-sf-icon-button:hover:not(:disabled) {
+  background: var(--color-muted);
+  color: var(--sf-ink);
+}
+.dashboard-theme-scope .sc-sf-icon-button[data-tone="danger"]:hover:not(:disabled) {
+  background: color-mix(in oklab, var(--color-destructive) 10%, var(--color-card));
+  color: var(--color-destructive);
+}
+.dashboard-theme-scope .sc-sf-icon-button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.dashboard-theme-scope .sc-sf-icon-button svg {
+  width: 0.9375rem;
+  height: 0.9375rem;
+}
+.dashboard-theme-scope .sc-sf :is(button, a, [role="switch"]):focus-visible {
+  outline: 2px solid var(--color-ring);
+  outline-offset: 1px;
+}
+
+/* ---------- Homepage: section list ---------- */
+.dashboard-theme-scope .sc-sf-sections {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.dashboard-theme-scope .sc-sf-section {
+  position: relative;
+  padding-block: 0.625rem;
+  padding-inline: 0.5rem 0.75rem;
+  border-block-end: 1px solid var(--sf-line);
+  background: var(--color-card);
+  transition: background-color 0.15s ease;
+}
+.dashboard-theme-scope .sc-sf-section:last-child {
+  border-block-end: 0;
+}
+.dashboard-theme-scope .sc-sf-section:hover {
+  background: color-mix(in oklab, var(--color-muted) 45%, var(--color-card));
+}
+.dashboard-theme-scope .sc-sf-section.is-selected {
+  background: var(--sf-accent-soft);
+}
+.dashboard-theme-scope .sc-sf-section.is-selected::before {
+  content: "";
+  position: absolute;
+  inset-block: 0.5rem;
+  inset-inline-start: 0;
+  width: 3px;
+  border-start-end-radius: 3px;
+  border-end-end-radius: 3px;
+  background: var(--sf-accent);
+}
+.dashboard-theme-scope .sc-sf-section.is-off .sc-sf-section-name {
+  color: var(--sf-quiet);
+}
+.dashboard-theme-scope .sc-sf-section-row {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+.dashboard-theme-scope .sc-sf-grip {
+  display: grid;
+  place-items: center;
+  width: 1.25rem;
+  color: color-mix(in oklab, var(--sf-quiet) 60%, transparent);
+  cursor: grab;
+}
+.dashboard-theme-scope .sc-sf-section-main {
+  min-width: 0;
+  flex: 1;
+  padding-block: 0.125rem;
+  border-radius: 0.375rem;
+  text-align: start;
+}
+.dashboard-theme-scope .sc-sf-section-name {
+  overflow: hidden;
+  color: var(--sf-ink);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dashboard-theme-scope .sc-sf-section-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+  margin-block-start: 0.25rem;
+  color: var(--sf-quiet);
+  font-size: 0.75rem;
+}
+.dashboard-theme-scope .sc-sf-section-tools {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.125rem;
+}
+.dashboard-theme-scope .sc-sf-section-tools .sc-sf-icon-button {
+  width: 1.875rem;
+  height: 1.875rem;
+}
+.dashboard-theme-scope .sc-sf-section-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-block-start: 0.25rem;
+  padding-inline-start: 1.625rem;
+  color: var(--sf-quiet);
+  font-size: 0.75rem;
+}
+.dashboard-theme-scope .sc-sf-section-foot > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Add-section picker: a plain list of choices, not icon cards. */
+.dashboard-theme-scope .sc-sf-choice {
+  display: block;
+  width: 100%;
+  min-height: 4.25rem;
+  padding: 0.75rem 0.875rem;
+  border: 1px solid var(--sf-line);
+  border-radius: 0.625rem;
+  background: var(--color-card);
+  text-align: start;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease;
+}
+.dashboard-theme-scope .sc-sf-choice:hover {
+  border-color: var(--sf-accent-line);
+  background: var(--sf-accent-soft);
+}
+.dashboard-theme-scope .sc-sf-choice-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  color: var(--sf-ink);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+.dashboard-theme-scope .sc-sf-choice-title svg {
+  width: 0.9375rem;
+  height: 0.9375rem;
+  color: var(--sf-quiet);
+}
+.dashboard-theme-scope .sc-sf-choice:hover .sc-sf-choice-title svg {
+  color: var(--sf-accent);
+}
+.dashboard-theme-scope .sc-sf-choice-text {
+  margin-block-start: 0.25rem;
+  color: var(--sf-quiet);
+  font-size: 0.75rem;
+  line-height: 1.45;
+}
+
+/* Homepage on/off switches: the off track follows the theme (dark mode). */
+.dashboard-theme-scope .sc-sf [role="switch"].bg-slate-200 {
+  background-color: color-mix(in oklab, var(--sf-quiet) 35%, var(--color-card));
+}
+
+/* Segmented control (preview device, language). */
+.dashboard-theme-scope .sc-sf .bg-slate-100.p-1:not(.sc-sf-preview *) {
+  background: var(--color-muted);
+}
+
+/* ---------- Hero banners ---------- */
+.dashboard-theme-scope .sc-sf-slide {
+  border-radius: 0.625rem;
+}
+.dashboard-theme-scope .sc-sf-slide.is-selected {
+  border-color: var(--sf-accent-line);
+  background: var(--sf-accent-soft);
+}
+@media (min-width: 1280px) {
+  .dashboard-theme-scope .sc-sf-slide {
+    border-radius: 0;
+  }
+  .dashboard-theme-scope .sc-sf-slide.is-selected {
+    box-shadow: inset 3px 0 0 var(--sf-accent);
+  }
+  [dir="rtl"] .dashboard-theme-scope .sc-sf-slide.is-selected {
+    box-shadow: inset -3px 0 0 var(--sf-accent);
+  }
+}
+
+/* ---------- Media library ---------- */
+.dashboard-theme-scope .sc-sf-media-grid {
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: repeat(auto-fill, minmax(14.5rem, 1fr));
+}
+.dashboard-theme-scope .sc-sf-media-card {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--sf-line);
+  border-radius: 0.75rem;
+  background: var(--color-card);
+}
+.dashboard-theme-scope .sc-sf-media-thumb {
+  aspect-ratio: 4 / 3;
+  border-block-end: 1px solid var(--sf-line);
+  background-color: var(--color-muted);
+  background-image:
+    linear-gradient(
+      45deg,
+      color-mix(in oklab, var(--sf-line) 55%, transparent) 25%,
+      transparent 25%
+    ),
+    linear-gradient(
+      -45deg,
+      color-mix(in oklab, var(--sf-line) 55%, transparent) 25%,
+      transparent 25%
+    ),
+    linear-gradient(
+      45deg,
+      transparent 75%,
+      color-mix(in oklab, var(--sf-line) 55%, transparent) 75%
+    ),
+    linear-gradient(
+      -45deg,
+      transparent 75%,
+      color-mix(in oklab, var(--sf-line) 55%, transparent) 75%
+    );
+  background-position:
+    0 0,
+    0 6px,
+    6px -6px,
+    -6px 0;
+  background-size: 12px 12px;
+}
+.dashboard-theme-scope .sc-sf-media-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.75rem 0.875rem 0.5rem;
+}
+.dashboard-theme-scope .sc-sf-media-name {
+  overflow: hidden;
+  color: var(--sf-ink);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dashboard-theme-scope .sc-sf-media-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  color: var(--sf-quiet);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+.dashboard-theme-scope .sc-sf-media-path {
+  overflow: hidden;
+  color: var(--sf-quiet);
+  font-size: 0.75rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dashboard-theme-scope .sc-sf-media-alt {
+  display: -webkit-box;
+  min-height: 2.25rem;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  color: var(--sf-ink);
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+.dashboard-theme-scope .sc-sf-media-alt.is-missing {
+  color: color-mix(in oklab, var(--color-warning) 60%, var(--sf-ink));
+}
+.dashboard-theme-scope .sc-sf-media-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.125rem;
+  padding: 0.25rem 0.5rem;
+  border-block-start: 1px solid var(--sf-line);
+}
+.dashboard-theme-scope .sc-sf-media-actions .sc-sf-icon-button {
+  width: 2.5rem;
+  height: 2.5rem;
+}
+.dashboard-theme-scope .sc-sf-text-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 2.5rem;
+  padding-inline: 0.625rem;
+  border-radius: 0.5rem;
+  color: var(--sf-accent);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+.dashboard-theme-scope .sc-sf-text-button:hover:not(:disabled) {
+  background: var(--sf-accent-soft);
+}
+.dashboard-theme-scope .sc-sf-text-button:disabled {
+  opacity: 0.45;
+}
+
+/* ---------- Empty and loading states ---------- */
+.dashboard-theme-scope .sc-sf-empty {
+  display: grid;
+  min-height: 15rem;
+  place-items: center;
+  padding: 2.5rem 1.25rem;
+  text-align: center;
+}
+.dashboard-theme-scope .sc-sf-empty-title {
+  color: var(--sf-ink);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.dashboard-theme-scope .sc-sf-empty-text {
+  max-width: 26rem;
+  margin: 0.375rem auto 0;
+  color: var(--sf-quiet);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+.dashboard-theme-scope .sc-sf-empty .dashboard-button {
+  margin-block-start: 1rem;
+}
+
+/* ---------- Tables (Navigation, SEO) ---------- */
+.dashboard-theme-scope .sc-sf .sc-sf-code {
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 0.75rem;
+  color: var(--sf-quiet);
+}
+.dashboard-theme-scope .sc-sf td .sc-sf-cell-strong {
+  color: var(--sf-ink);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+.dashboard-theme-scope .sc-sf tbody tr {
+  border-block-end: 1px solid var(--sf-line);
+}
+.dashboard-theme-scope .sc-sf tbody tr:last-child {
+  border-block-end: 0;
+}
+.dashboard-theme-scope .sc-sf tbody tr:hover {
+  background: color-mix(in oklab, var(--color-muted) 40%, var(--color-card));
+}
+
+/* Visibility switch in the Navigation table. */
+.dashboard-theme-scope .sc-sf-switch {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  width: 2.25rem;
+  height: 1.25rem;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--sf-quiet) 35%, var(--color-card));
+  transition: background-color 0.15s ease;
+}
+.dashboard-theme-scope .sc-sf-switch::after {
+  content: "";
+  position: absolute;
+  inset-inline-start: 0.125rem;
+  width: 1rem;
+  height: 1rem;
+  border-radius: 999px;
+  background: var(--color-card);
+  box-shadow: 0 1px 2px rgb(15 23 42 / 0.25);
+  transition: inset-inline-start 0.15s ease;
+}
+.dashboard-theme-scope .sc-sf-switch[data-on="true"] {
+  background: var(--sf-accent);
+}
+.dashboard-theme-scope .sc-sf-switch[data-on="true"]::after {
+  inset-inline-start: 1.125rem;
+}
+.dashboard-theme-scope .sc-sf-switch-hit {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.5rem;
+  color: var(--sf-quiet);
+  font-size: 0.75rem;
+}
+.dashboard-theme-scope .sc-sf-switch-hit:disabled {
+  opacity: 0.5;
+}
+
+/* ---------- Dialogs ---------- */
+.dashboard-theme-scope .sc-sf-dialog-title {
+  color: var(--sf-ink);
+  font-size: 1rem;
+  font-weight: 600;
+}
+.dashboard-theme-scope .sc-sf-dialog-text {
+  margin-block-start: 0.25rem;
+  color: var(--sf-quiet);
+  font-size: 0.8125rem;
+}
+.dashboard-theme-scope .sc-sf-label {
+  display: block;
+  margin-block-end: 0.375rem;
+  color: var(--sf-ink);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+.dashboard-theme-scope .sc-sf-input {
+  width: 100%;
+  min-height: 2.5rem;
+  padding-inline: 0.75rem;
+  border: 1px solid var(--sf-line);
+  border-radius: 0.5rem;
+  background: var(--color-background);
+  color: var(--sf-ink);
+  font-size: 0.8125rem;
+}
+.dashboard-theme-scope textarea.sc-sf-input {
+  padding-block: 0.625rem;
+  line-height: 1.5;
+}
+.dashboard-theme-scope .sc-sf-input:disabled {
+  background: var(--color-muted);
+  color: var(--sf-quiet);
+}
+.dashboard-theme-scope .sc-sf-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-block-start: 1.25rem;
+  padding-block-start: 1rem;
+  border-block-start: 1px solid var(--sf-line);
+}
+
+/* ---------- Phones and tablets ---------- */
+@media (max-width: 767px) {
+  .dashboard-theme-scope .sc-sf :is(.size-7, .size-8, .size-9):is(button) {
+    min-width: 2.5rem;
+    min-height: 2.5rem;
+  }
+  .dashboard-theme-scope .sc-sf .sc-sf-icon-button,
+  .dashboard-theme-scope .sc-sf .sc-sf-section-tools .sc-sf-icon-button {
+    width: 2.5rem;
+    height: 2.5rem;
+  }
+  .dashboard-theme-scope .sc-sf-section-foot {
+    padding-inline-start: 0;
+  }
+  .dashboard-theme-scope .sc-sf-media-grid {
+    grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+    gap: 0.5rem;
+  }
+  .dashboard-theme-scope .sc-sf-media-actions {
+    flex-wrap: wrap;
+  }
+  .dashboard-theme-scope .sc-sf-note {
+    font-size: 0.8125rem;
+  }
+  /* Header actions: one row that scrolls instead of a tall stack. */
+  .dashboard-theme-scope .sc-sf .dashboard-page-actions {
+    flex-wrap: wrap;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-theme-scope
+    :is(.sc-sf-section, .sc-sf-choice, .sc-sf-icon-button, .sc-sf-switch, .sc-sf-switch::after) {
+    transition: none;
+  }
+}
+
+/* Phone cards: LTR codes and RTL labels start at the cell's start edge like
+   every other value, instead of following their own text direction. */
+@media (max-width: 767px) {
+  .dashboard-theme-scope .sc-sf .dashboard-responsive-table td > :is(span, button, div) {
+    justify-self: start;
+  }
+}
+
+/* Phone cards: show the whole value. Desktop cells stay one line with an
+   ellipsis; on a phone card a cut title or URL hides what the row is. */
+@media (max-width: 767px) {
+  .dashboard-theme-scope .sc-sf .dashboard-responsive-table tbody td {
+    max-width: none;
+    overflow: visible;
+    white-space: normal;
+    text-overflow: clip;
+  }
+  .dashboard-theme-scope .sc-sf .dashboard-responsive-table tbody td > span {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .dashboard-theme-scope .sc-sf .dashboard-responsive-table .sc-sf-code {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* Phone cards: keep each label and its value on one line.
+   - A control (switch, icon buttons) has no text baseline, so a baseline grid
+     drops the label below it; centre those rows instead.
+   - A value written in the other script (an English title on the Arabic page,
+     an Arabic name on the English page) still lines up with the card's other
+     values rather than jumping to the opposite edge when it wraps. */
+@media (max-width: 767px) {
+  .dashboard-theme-scope .sc-sf .dashboard-responsive-table tbody td:has(> button, > div > button) {
+    align-items: center;
+  }
+  .dashboard-theme-scope .sc-sf .dashboard-responsive-table tbody td:dir(rtl) > span[dir] {
+    text-align: right;
+  }
+  .dashboard-theme-scope .sc-sf .dashboard-responsive-table tbody td:dir(ltr) > span[dir] {
+    text-align: left;
+  }
+  .dashboard-theme-scope .sc-sf .dashboard-responsive-table .sc-sf-pill:empty {
+    display: none;
+  }
+}
