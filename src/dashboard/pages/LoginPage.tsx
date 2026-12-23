@@ -1,17 +1,5 @@
-import {
-  ArrowLeft,
-  ArrowRight,
-  Eye,
-  EyeOff,
-  KeyRound,
-  Languages,
-  Loader2,
-  Mail,
-  Moon,
-  ShieldCheck,
-  Sun,
-} from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Eye, EyeOff, Loader2, Moon, Sun } from "lucide-react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useLocation } from "wouter";
 import { useLanguage } from "@/dashboard/i18n";
@@ -19,6 +7,7 @@ import { useTheme, type Theme } from "@/dashboard/contexts/ThemeContext";
 import { supabase } from "@/integrations/supabase/client";
 import DashboardMfaStep from "@/dashboard/components/auth/DashboardMfaStep";
 import TurnstileChallenge from "@/dashboard/components/auth/TurnstileChallenge";
+import "@/dashboard/styles/login.css";
 import {
   getDashboardMfaStatus,
   type DashboardMfaStatus,
@@ -29,22 +18,20 @@ import {
 } from "@/dashboard/data/catalog";
 
 type LoginView = "signin" | "forgot" | "recovery" | "mfa";
-const EMAIL_STORAGE_KEY = "spacecall-dashboard-email";
+// Older versions could remember the email here. It is only ever cleared now.
+const LEGACY_EMAIL_STORAGE_KEY = "spacecall-dashboard-email";
 
 const loginCopy = {
   en: {
-    brandSubtitle: "DASHBOARD",
+    brandSubtitle: "Dashboard",
     forgotTitle: "Reset your password",
     forgotDescription: "Enter your account email to request a recovery link.",
     recoveryTitle: "Create a new password",
     recoveryDescription: "Choose a strong, unique password for your account.",
-    mfaTitle: "Confirm your identity",
-    mfaDescription: "Complete the additional verification to continue.",
     email: "Email",
     password: "Password",
     newPassword: "New password",
     confirmPassword: "Confirm new password",
-    rememberEmail: "Remember email",
     forgotPassword: "Forgot password?",
     signIn: "Sign in",
     signInWithPasskey: "Sign in with fingerprint / passkey",
@@ -91,13 +78,10 @@ const loginCopy = {
     forgotDescription: "أدخل بريد حسابك لطلب رابط الاستعادة.",
     recoveryTitle: "إنشاء كلمة مرور جديدة",
     recoveryDescription: "اختر كلمة مرور قوية وفريدة لحسابك.",
-    mfaTitle: "تأكيد الهوية",
-    mfaDescription: "أكمل خطوة التحقق الإضافية للمتابعة.",
     email: "البريد الإلكتروني",
     password: "كلمة المرور",
     newPassword: "كلمة المرور الجديدة",
     confirmPassword: "تأكيد كلمة المرور الجديدة",
-    rememberEmail: "تذكر البريد",
     forgotPassword: "نسيت كلمة المرور؟",
     signIn: "تسجيل الدخول",
     signInWithPasskey: "الدخول بالبصمة / Passkey",
@@ -142,17 +126,11 @@ function BrandLockup() {
   const { lang, t } = useLanguage();
   const copy = loginCopy[lang];
   return (
-    <div className="flex min-w-0 items-center gap-3">
-      <div className="login-logo-tile grid size-11 shrink-0 place-items-center overflow-hidden rounded-[15px] border border-white/10 bg-white/[.08] shadow-[0_10px_24px_rgba(37,99,235,.15)]">
-        <img src="/logo.svg" alt="" className="h-7 w-auto max-w-8 object-contain" />
-      </div>
+    <div className="login-brand">
+      <img src="/logo.svg" alt="" width={62} height={42} />
       <div className="min-w-0">
-        <div className="login-heading truncate text-base font-bold tracking-tight text-white">
-          {t("Space Call")}
-        </div>
-        <div className="login-muted mt-0.5 truncate text-xs font-semibold uppercase tracking-[.18em] text-slate-400">
-          {copy.brandSubtitle}
-        </div>
+        <div className="login-brand-name">{t("Space Call")}</div>
+        <div className="login-brand-area">{copy.brandSubtitle}</div>
       </div>
     </div>
   );
@@ -169,27 +147,59 @@ function ThemeLanguageControls({
   const copy = loginCopy[lang];
 
   return (
-    <div className="flex items-center gap-2">
+    <div className="login-controls">
       <button
         type="button"
         onClick={() => setLang(lang === "en" ? "ar" : "en")}
-        className="login-control flex h-10 min-w-10 items-center justify-center gap-1.5 rounded-xl border border-white/[.08] bg-white/[.04] px-2.5 text-slate-300 transition hover:bg-white/[.08] hover:text-white"
-        aria-label={copy.switchLanguage}
-        title={copy.switchLanguage}
+        className="login-control"
+        lang={lang === "en" ? "ar" : "en"}
       >
-        <Languages className="size-4" />
-        <span className="text-xs font-black">{lang === "en" ? "AR" : "EN"}</span>
+        {copy.switchLanguage}
       </button>
       <button
         type="button"
         onClick={onThemeToggle}
-        className="login-control grid size-10 place-items-center rounded-xl border border-white/[.08] bg-white/[.04] text-slate-300 transition hover:bg-white/[.08] hover:text-white"
+        className="login-control"
         aria-label={theme === "dark" ? copy.lightMode : copy.darkMode}
         title={theme === "dark" ? copy.lightMode : copy.darkMode}
       >
-        {theme === "dark" ? <Sun className="size-4" /> : <Moon className="size-4" />}
+        {theme === "dark" ? <Sun className="size-[18px]" /> : <Moon className="size-[18px]" />}
       </button>
     </div>
+  );
+}
+
+function EmailField({
+  value,
+  onChange,
+  autoComplete,
+  onEnter,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  autoComplete: string;
+  onEnter: () => void;
+}) {
+  const { lang } = useLanguage();
+  return (
+    <label className="login-field">
+      <span className="login-label">{loginCopy[lang].email}</span>
+      <input
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        type="email"
+        inputMode="email"
+        autoCapitalize="none"
+        autoCorrect="off"
+        spellCheck={false}
+        autoComplete={autoComplete}
+        dir="ltr"
+        onKeyDown={(event) => {
+          if (event.key === "Enter") onEnter();
+        }}
+        className="login-input"
+      />
+    </label>
   );
 }
 
@@ -212,62 +222,71 @@ function PasswordField({
 }) {
   const { lang } = useLanguage();
   const copy = loginCopy[lang];
-  const isRtl = lang === "ar";
+  const inputId = useId();
   const [capsLockOn, setCapsLockOn] = useState(false);
 
   return (
-    <label className="block">
-      <span className="login-label mb-2 block text-sm font-medium text-slate-300">
+    <div className="login-field has-toggle">
+      <label htmlFor={inputId} className="login-label">
         {label ?? copy.password}
-      </span>
-      <div className="relative">
-        <KeyRound
-          className={
-            isRtl
-              ? "absolute end-3.5 top-1/2 size-4 -translate-y-1/2 text-slate-500"
-              : "absolute start-3.5 top-1/2 size-4 -translate-y-1/2 text-slate-500"
-          }
-        />
-        <input
-          value={value}
-          onChange={(event) => onChange(event.target.value)}
-          type={visible ? "text" : "password"}
-          autoComplete={autoComplete}
-          autoCapitalize="none"
-          autoCorrect="off"
-          spellCheck={false}
-          dir={isRtl ? "rtl" : "ltr"}
-          onKeyDown={(event) => {
-            setCapsLockOn(event.getModifierState("CapsLock"));
-            if (event.key === "Enter") onEnter?.();
-          }}
-          onKeyUp={(event) => setCapsLockOn(event.getModifierState("CapsLock"))}
-          onBlur={() => setCapsLockOn(false)}
-          className="login-input h-[54px] w-full rounded-[16px] border border-white/[.09] bg-[#0a1426]/80 px-11 text-[16px] text-white shadow-inner shadow-black/10 outline-none transition duration-200 placeholder:text-slate-600 hover:border-white/[.14] focus:border-blue-400/70 focus:bg-[#0c1830] focus:ring-4 focus:ring-blue-500/10 sm:text-[13px]"
-        />
-        <button
-          type="button"
-          onClick={onToggle}
-          className={
-            isRtl
-              ? "login-icon-button absolute start-2 top-1/2 grid size-9 -translate-y-1/2 place-items-center rounded-lg text-slate-400 transition hover:bg-white/10 hover:text-white"
-              : "login-icon-button absolute end-2 top-1/2 grid size-9 -translate-y-1/2 place-items-center rounded-lg text-slate-400 transition hover:bg-white/10 hover:text-white"
-          }
-          aria-label={visible ? copy.hidePassword : copy.showPassword}
-        >
-          {visible ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
-        </button>
-      </div>
+      </label>
+      <input
+        id={inputId}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        type={visible ? "text" : "password"}
+        autoComplete={autoComplete}
+        autoCapitalize="none"
+        autoCorrect="off"
+        spellCheck={false}
+        dir="ltr"
+        onKeyDown={(event) => {
+          setCapsLockOn(event.getModifierState("CapsLock"));
+          if (event.key === "Enter") onEnter?.();
+        }}
+        onKeyUp={(event) => setCapsLockOn(event.getModifierState("CapsLock"))}
+        onBlur={() => setCapsLockOn(false)}
+        className="login-input"
+      />
+      <button
+        type="button"
+        onClick={onToggle}
+        className="login-icon-button"
+        aria-label={visible ? copy.hidePassword : copy.showPassword}
+      >
+        {visible ? <EyeOff className="size-[18px]" /> : <Eye className="size-[18px]" />}
+      </button>
       {capsLockOn ? (
-        <div
-          role="status"
-          className="mt-2 flex items-center gap-2 text-xs font-semibold text-amber-200"
-        >
-          <ShieldCheck className="size-3.5" />
+        <div role="status" className="login-message login-caps mt-0 px-4 pb-3">
           {copy.capsLock}
         </div>
       ) : null}
-    </label>
+    </div>
+  );
+}
+
+function SubmitButton({
+  label,
+  loading,
+  disabled = false,
+  onClick,
+}: {
+  label: string;
+  loading: boolean;
+  disabled?: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={loading || disabled}
+      aria-busy={loading}
+      className="login-submit bg-[#2563eb]"
+    >
+      {loading ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : null}
+      {label}
+    </button>
   );
 }
 
@@ -280,15 +299,12 @@ export default function LoginPage() {
     typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("mode") : null;
   const recoveryMode = requestedMode === "recovery";
   const mfaMode = requestedMode === "mfa";
-  const storedEmail =
-    typeof window !== "undefined" ? (window.localStorage.getItem(EMAIL_STORAGE_KEY) ?? "") : "";
 
   const [view, setView] = useState<LoginView>(recoveryMode || mfaMode ? "mfa" : "signin");
-  const [email, setEmail] = useState(storedEmail);
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-  const [rememberEmail, setRememberEmail] = useState(Boolean(storedEmail));
   const [showPassword, setShowPassword] = useState(false);
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
@@ -302,12 +318,21 @@ export default function LoginPage() {
   const { theme, toggleTheme } = useTheme();
 
   useEffect(() => {
+    try {
+      window.localStorage.removeItem(LEGACY_EMAIL_STORAGE_KEY);
+    } catch {
+      // Storage can be blocked by the browser; sign-in does not depend on it.
+    }
+  }, []);
+
+  useEffect(() => {
     if (recoveryMode) return;
 
     let cancelled = false;
     // Most visits to the sign-in page have no session. Avoid a pointless
     // server MFA check (and token-refresh attempt) in that case.
-    void supabase.auth.getSession()
+    void supabase.auth
+      .getSession()
       .then(({ data: { session } }) => {
         if (cancelled || !session) return null;
         return getDashboardMfaStatus();
@@ -384,14 +409,12 @@ export default function LoginPage() {
   const title = useMemo(() => {
     if (view === "forgot") return copy.forgotTitle;
     if (view === "recovery") return copy.recoveryTitle;
-    if (view === "mfa") return copy.mfaTitle;
     return copy.signIn;
   }, [copy, view]);
 
   const description = useMemo(() => {
     if (view === "forgot") return copy.forgotDescription;
     if (view === "recovery") return copy.recoveryDescription;
-    if (view === "mfa") return copy.mfaDescription;
     return "";
   }, [copy, view]);
 
@@ -409,9 +432,6 @@ export default function LoginPage() {
     try {
       setMfaInitialStatus(null);
       const mfaStatus = await signInDashboard(email, password, captchaToken ?? undefined);
-
-      if (rememberEmail) window.localStorage.setItem(EMAIL_STORAGE_KEY, email.trim());
-      else window.localStorage.removeItem(EMAIL_STORAGE_KEY);
 
       if (mfaStatus.ready) {
         toast.success(copy.signedIn);
@@ -530,116 +550,108 @@ export default function LoginPage() {
     setInlineError("");
   }, []);
 
+  const captchaPending = isDashboardTurnstileConfigured && !captchaToken;
+  const errorMessage = inlineError ? (
+    <div role="alert" className="login-message login-error">
+      {inlineError}
+    </div>
+  ) : null;
+
   return (
     <div
       dir={isRtl ? "rtl" : "ltr"}
       data-login-theme={theme}
-      className="login-root relative min-h-[100dvh] overflow-hidden bg-[#09172b] text-white print:hidden"
+      className="login-root flex min-h-[100dvh] items-center justify-center sm:px-6 sm:py-10 print:hidden"
     >
       <style>{`
-        [data-login-theme="light"].login-root { background: #f3f6fb !important; color: #0f172a !important; }
-        [data-login-theme="light"] .login-form-panel { background: #ffffff !important; border-color: #e2e8f0 !important; box-shadow: 0 24px 80px rgba(15,23,42,.09) !important; }
-        [data-login-theme="light"] .login-heading { color: #0f172a !important; }
-        [data-login-theme="light"] .login-muted { color: #64748b !important; }
-        [data-login-theme="light"] .login-label { color: #334155 !important; }
-        [data-login-theme="light"] .login-input { background: #f8fafc !important; border-color: #cbd5e1 !important; color: #0f172a !important; box-shadow: none !important; }
-        [data-login-theme="light"] .login-input:focus { background: #ffffff !important; border-color: #2563eb !important; }
-        [data-login-theme="light"] .login-icon-button, [data-login-theme="light"] .login-control { color: #475569 !important; background: #ffffff !important; border-color: #cbd5e1 !important; }
-        [data-login-theme="light"] .login-soft { background: #f8fafc !important; border-color: #e2e8f0 !important; box-shadow: none !important; }
-        [data-login-theme="light"] .login-footer { background: #f8fafc !important; border-color: #e2e8f0 !important; }
-        [data-login-theme="light"] .login-logo-tile { background: #ffffff !important; border-color: #dbe4f0 !important; box-shadow: 0 10px 24px rgba(15,23,42,.08) !important; }
-        [data-login-theme="light"] .login-error { background: #fff1f2 !important; border-color: #fecdd3 !important; color: #be123c !important; }
-        [data-login-theme="light"] .login-link { color: #1d4ed8 !important; }
         @media print {
-          html, body { background: #0a1224 !important; }
           body * { visibility: hidden !important; }
         }
       `}</style>
-      <div className="relative mx-auto flex min-h-[100dvh] w-full items-center justify-center px-4 py-8 sm:px-6">
-        <div className="w-full max-w-[460px]">
-          <header className="mb-6 flex items-center justify-between gap-3">
-            <BrandLockup />
-            <ThemeLanguageControls theme={theme} onThemeToggle={toggleTheme} />
-          </header>
-          <section className="login-form-panel w-full rounded-[24px] border border-white/[.09] bg-[#101e33] p-5 shadow-[0_24px_70px_rgba(0,0,0,.24)] sm:p-9">
-            <div className="w-full">
-              <div className={view === "mfa" ? "mb-6" : "mb-8"}>
-                <h1
-                  className={`login-heading font-semibold leading-tight tracking-tight text-white ${view === "mfa" ? "text-[30px] sm:text-[34px]" : "text-[28px] sm:text-[30px]"}`}
-                >
-                  {t(title)}
-                </h1>
-                {view !== "signin" ? (
-                  <p className="login-muted mt-2.5 max-w-md text-sm leading-5 text-slate-400">
-                    {t(description)}
-                  </p>
-                ) : null}
+      <main className="login-panel">
+        <header className="login-band">
+          <BrandLockup />
+          <ThemeLanguageControls theme={theme} onThemeToggle={toggleTheme} />
+        </header>
+        <div className="login-body">
+          {view === "mfa" ? (
+            <DashboardMfaStep
+              initialStatus={mfaInitialStatus}
+              onSuccess={handleMfaSuccess}
+              onCancel={handleMfaCancel}
+              theme={theme}
+            />
+          ) : (
+            <>
+              <h1 className="login-heading">{t(title)}</h1>
+              {view !== "signin" ? <p className="login-description">{t(description)}</p> : null}
+            </>
+          )}
+
+          {view === "signin" ? (
+            <div className="login-stack">
+              <div className="login-fields">
+                <EmailField
+                  value={email}
+                  onChange={setEmail}
+                  autoComplete="username"
+                  onEnter={() => void submit()}
+                />
+                <PasswordField
+                  value={password}
+                  onChange={setPassword}
+                  visible={showPassword}
+                  onToggle={() => setShowPassword((value) => !value)}
+                  onEnter={() => void submit()}
+                />
               </div>
 
-              {view === "signin" ? (
-                <div className="space-y-4">
-                  <label className="block">
-                    <span className="login-label mb-2 block text-sm font-medium text-slate-300">
-                      {copy.email}
-                    </span>
-                    <div className="relative">
-                      <Mail
-                        className={
-                          isRtl
-                            ? "absolute end-3.5 top-1/2 size-4 -translate-y-1/2 text-slate-500"
-                            : "absolute start-3.5 top-1/2 size-4 -translate-y-1/2 text-slate-500"
-                        }
-                      />
-                      <input
-                        value={email}
-                        onChange={(event) => setEmail(event.target.value)}
-                        type="email"
-                        inputMode="email"
-                        autoCapitalize="none"
-                        autoCorrect="off"
-                        spellCheck={false}
-                        autoComplete="username"
-                        dir="ltr"
-                        placeholder={t("name@company.com")}
-                        onKeyDown={(event) => {
-                          if (event.key === "Enter") void submit();
-                        }}
-                        className="login-input h-[54px] w-full rounded-[16px] border border-white/[.09] bg-[#0a1426]/80 px-11 text-[16px] text-white shadow-inner shadow-black/10 outline-none transition duration-200 placeholder:text-slate-600 hover:border-white/[.14] focus:border-blue-400/70 focus:bg-[#0c1830] focus:ring-4 focus:ring-blue-500/10 sm:text-[13px]"
-                      />
-                    </div>
-                  </label>
+              <TurnstileChallenge
+                onTokenChange={handleCaptchaToken}
+                resetNonce={captchaResetNonce}
+                theme={theme}
+              />
 
-                  <PasswordField
-                    value={password}
-                    onChange={setPassword}
-                    visible={showPassword}
-                    onToggle={() => setShowPassword((value) => !value)}
-                    onEnter={() => void submit()}
-                  />
+              {errorMessage}
 
-                  <div className="flex items-center justify-between gap-3">
-                    <label className="login-muted flex cursor-pointer items-center gap-2 text-xs font-medium text-slate-400">
-                      <input
-                        type="checkbox"
-                        checked={rememberEmail}
-                        onChange={(event) => setRememberEmail(event.target.checked)}
-                        className="size-4 rounded border-white/15 bg-white/5 accent-blue-600"
-                      />
-                      {copy.rememberEmail}
-                    </label>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setInlineError("");
-                        setPassword("");
-                        setShowPassword(false);
-                        resetCaptcha();
-                        setView("forgot");
-                      }}
-                      className="login-link rounded-md px-1 py-0.5 text-xs font-bold text-[#93c5fd] transition hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400/60"
-                    >
-                      {copy.forgotPassword}
-                    </button>
+              <SubmitButton
+                label={copy.signIn}
+                loading={loading}
+                disabled={captchaPending}
+                onClick={() => void submit()}
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  setInlineError("");
+                  setPassword("");
+                  setShowPassword(false);
+                  resetCaptcha();
+                  setView("forgot");
+                }}
+                className="login-link"
+              >
+                {copy.forgotPassword}
+              </button>
+            </div>
+          ) : null}
+
+          {view === "forgot" ? (
+            <div className="login-stack">
+              {resetSent ? (
+                <div role="status">
+                  <div className="font-semibold">{copy.recoveryReceived}</div>
+                  <p className="login-description">{copy.recoveryBody}</p>
+                </div>
+              ) : (
+                <>
+                  <div className="login-fields">
+                    <EmailField
+                      value={email}
+                      onChange={setEmail}
+                      autoComplete="email"
+                      onEnter={() => void sendReset()}
+                    />
                   </div>
 
                   <TurnstileChallenge
@@ -648,190 +660,61 @@ export default function LoginPage() {
                     theme={theme}
                   />
 
-                  {inlineError ? (
-                    <div
-                      role="alert"
-                      className="login-error rounded-[14px] border border-rose-300/15 bg-rose-400/[.07] px-3.5 py-3 text-sm leading-5 text-rose-100 shadow-[0_10px_30px_rgba(244,63,94,.06)]"
-                    >
-                      {inlineError}
-                    </div>
-                  ) : null}
+                  {errorMessage}
 
-                  <button
-                    onClick={() => void submit()}
-                    disabled={loading || (isDashboardTurnstileConfigured && !captchaToken)}
-                    className="mt-1 flex h-[52px] w-full items-center justify-center gap-2 rounded-[16px] border border-blue-300/10 bg-[#2563eb] text-[12px] font-bold text-white shadow-[0_14px_32px_rgba(37,99,235,.2)] transition duration-200 hover:-translate-y-0.5 hover:brightness-110 hover:shadow-[0_20px_38px_rgba(37,99,235,.23)] disabled:cursor-not-allowed disabled:translate-y-0 disabled:opacity-50"
-                  >
-                    {loading ? (
-                      <Loader2 className="size-4 animate-spin" />
-                    ) : (
-                      <>
-                        {copy.signIn}{" "}
-                        <ArrowRight className={isRtl ? "size-4 rotate-180" : "size-4"} />
-                      </>
-                    )}
-                  </button>
-                </div>
-              ) : null}
-
-              {view === "forgot" ? (
-                <div className="space-y-4">
-                  {resetSent ? (
-                    <div className="rounded-[20px] border border-emerald-300/15 bg-emerald-300/[.055] p-5 shadow-[0_18px_50px_rgba(16,185,129,.06)]">
-                      <div className="grid size-10 place-items-center rounded-full bg-emerald-300/10 text-emerald-300">
-                        <Mail className="size-4" />
-                      </div>
-                      <div className="login-heading mt-4 text-[14px] font-bold text-white">
-                        {copy.recoveryReceived}
-                      </div>
-                      <p className="login-muted mt-1.5 text-sm leading-5 text-slate-400">
-                        {copy.recoveryBody}
-                      </p>
-                    </div>
-                  ) : (
-                    <>
-                      <label className="block">
-                        <span className="login-label mb-2 block text-sm font-medium text-slate-300">
-                          {copy.email}
-                        </span>
-                        <div className="relative">
-                          <Mail
-                            className={
-                              isRtl
-                                ? "absolute end-3.5 top-1/2 size-4 -translate-y-1/2 text-slate-500"
-                                : "absolute start-3.5 top-1/2 size-4 -translate-y-1/2 text-slate-500"
-                            }
-                          />
-                          <input
-                            value={email}
-                            onChange={(event) => setEmail(event.target.value)}
-                            type="email"
-                            inputMode="email"
-                            autoCapitalize="none"
-                            autoCorrect="off"
-                            spellCheck={false}
-                            autoComplete="email"
-                            dir="ltr"
-                            placeholder={t("name@company.com")}
-                            onKeyDown={(event) => {
-                              if (event.key === "Enter") void sendReset();
-                            }}
-                            className="login-input h-[54px] w-full rounded-[16px] border border-white/[.09] bg-[#0a1426]/80 px-11 text-[16px] text-white shadow-inner shadow-black/10 outline-none transition duration-200 placeholder:text-slate-600 hover:border-white/[.14] focus:border-blue-400/70 focus:bg-[#0c1830] focus:ring-4 focus:ring-blue-500/10 sm:text-[13px]"
-                          />
-                        </div>
-                      </label>
-
-                      <TurnstileChallenge
-                        onTokenChange={handleCaptchaToken}
-                        resetNonce={captchaResetNonce}
-                        theme={theme}
-                      />
-
-                      {inlineError ? (
-                        <div
-                          role="alert"
-                          className="login-error rounded-[14px] border border-rose-300/15 bg-rose-400/[.07] px-3.5 py-3 text-sm leading-5 text-rose-100 shadow-[0_10px_30px_rgba(244,63,94,.06)]"
-                        >
-                          {inlineError}
-                        </div>
-                      ) : null}
-
-                      <button
-                        onClick={() => void sendReset()}
-                        disabled={loading || (isDashboardTurnstileConfigured && !captchaToken)}
-                        className="flex h-[52px] w-full items-center justify-center gap-2 rounded-[16px] border border-blue-300/10 bg-[#2563eb] text-[12px] font-bold text-white shadow-[0_14px_32px_rgba(37,99,235,.2)] transition hover:brightness-110 disabled:opacity-50"
-                      >
-                        {loading ? (
-                          <Loader2 className="size-4 animate-spin" />
-                        ) : (
-                          <>
-                            <Mail className="size-4" /> {copy.sendRecovery}
-                          </>
-                        )}
-                      </button>
-                    </>
-                  )}
-
-                  <button
-                    type="button"
-                    onClick={backToSignIn}
-                    className="login-muted flex h-10 w-full items-center justify-center gap-2 text-sm font-bold text-slate-400 transition hover:text-white"
-                  >
-                    <ArrowLeft className={isRtl ? "size-3.5 rotate-180" : "size-3.5"} />{" "}
-                    {copy.backToSignIn}
-                  </button>
-                </div>
-              ) : null}
-
-              {view === "recovery" ? (
-                <div className="space-y-4">
-                  <PasswordField
-                    label={copy.newPassword}
-                    value={newPassword}
-                    onChange={setNewPassword}
-                    visible={showNewPassword}
-                    onToggle={() => setShowNewPassword((value) => !value)}
-                    autoComplete="new-password"
+                  <SubmitButton
+                    label={copy.sendRecovery}
+                    loading={loading}
+                    disabled={captchaPending}
+                    onClick={() => void sendReset()}
                   />
-                  <PasswordField
-                    label={copy.confirmPassword}
-                    value={confirmPassword}
-                    onChange={setConfirmPassword}
-                    visible={showConfirmPassword}
-                    onToggle={() => setShowConfirmPassword((value) => !value)}
-                    autoComplete="new-password"
-                    onEnter={() => void saveNewPassword()}
-                  />
+                </>
+              )}
 
-                  <div className="login-soft login-muted rounded-xl border border-white/[.08] bg-white/[.035] px-3.5 py-3 text-xs leading-5 text-slate-400">
-                    {copy.passwordHint}
-                  </div>
-
-                  {inlineError ? (
-                    <div
-                      role="alert"
-                      className="login-error rounded-[14px] border border-rose-300/15 bg-rose-400/[.07] px-3.5 py-3 text-sm leading-5 text-rose-100 shadow-[0_10px_30px_rgba(244,63,94,.06)]"
-                    >
-                      {inlineError}
-                    </div>
-                  ) : null}
-
-                  <button
-                    onClick={() => void saveNewPassword()}
-                    disabled={loading}
-                    className="flex h-[52px] w-full items-center justify-center gap-2 rounded-[16px] border border-blue-300/10 bg-[#2563eb] text-[12px] font-bold text-white shadow-[0_14px_32px_rgba(37,99,235,.2)] transition hover:brightness-110 disabled:opacity-50"
-                  >
-                    {loading ? (
-                      <Loader2 className="size-4 animate-spin" />
-                    ) : (
-                      <>
-                        <KeyRound className="size-4" /> {copy.updatePassword}
-                      </>
-                    )}
-                  </button>
-                </div>
-              ) : null}
-
-              {view === "mfa" ? (
-                <DashboardMfaStep
-                  initialStatus={mfaInitialStatus}
-                  onSuccess={handleMfaSuccess}
-                  onCancel={handleMfaCancel}
-                  theme={theme}
-                />
-              ) : null}
-
-              <div
-                className={`login-footer rounded-[16px] border border-white/[.055] bg-white/[.025] px-4 py-3.5 ${view === "mfa" ? "mt-6" : "mt-8"}`}
-              >
-                <p className="login-muted text-center text-xs leading-4 text-slate-500">
-                  {copy.antiPhishing}
-                </p>
-              </div>
+              <button type="button" onClick={backToSignIn} className="login-link">
+                {copy.backToSignIn}
+              </button>
             </div>
-          </section>
+          ) : null}
+
+          {view === "recovery" ? (
+            <div className="login-stack">
+              <div className="login-fields">
+                <PasswordField
+                  label={copy.newPassword}
+                  value={newPassword}
+                  onChange={setNewPassword}
+                  visible={showNewPassword}
+                  onToggle={() => setShowNewPassword((value) => !value)}
+                  autoComplete="new-password"
+                />
+                <PasswordField
+                  label={copy.confirmPassword}
+                  value={confirmPassword}
+                  onChange={setConfirmPassword}
+                  visible={showConfirmPassword}
+                  onToggle={() => setShowConfirmPassword((value) => !value)}
+                  autoComplete="new-password"
+                  onEnter={() => void saveNewPassword()}
+                />
+              </div>
+              <p className="login-message">{copy.passwordHint}</p>
+
+              {errorMessage}
+
+              <SubmitButton
+                label={copy.updatePassword}
+                loading={loading}
+                onClick={() => void saveNewPassword()}
+              />
+            </div>
+          ) : null}
+
+          <footer className="login-footer">
+            <p>{copy.antiPhishing}</p>
+          </footer>
         </div>
-      </div>
+      </main>
     </div>
   );
 }

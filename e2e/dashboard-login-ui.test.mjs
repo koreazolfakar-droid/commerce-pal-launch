@@ -11,6 +11,10 @@ const login = await readFile(
   new URL("../src/dashboard/pages/LoginPage.tsx", import.meta.url),
   "utf8",
 );
+const loginCss = await readFile(
+  new URL("../src/dashboard/styles/login.css", import.meta.url),
+  "utf8",
+);
 const catalog = await readFile(
   new URL("../src/dashboard/data/catalog.ts", import.meta.url),
   "utf8",
@@ -27,8 +31,10 @@ test("dashboard login route uses the dedicated lazy-loaded page", () => {
 
 test("login page keeps staff authentication and never stores passwords", () => {
   assert.match(login, /signInDashboard\(email, password, captchaToken/);
-  assert.match(login, /EMAIL_STORAGE_KEY = "spacecall-dashboard-email"/);
-  assert.match(login, /Remember email/);
+  // The remembered-email option was removed; values saved by older versions are cleared.
+  assert.match(login, /localStorage\.removeItem\(LEGACY_EMAIL_STORAGE_KEY\)/);
+  assert.doesNotMatch(login, /Remember email|تذكر البريد|rememberEmail/);
+  assert.doesNotMatch(login, /localStorage\.(setItem|getItem)/);
   assert.doesNotMatch(login, /localStorage\.setItem\([^\n]*password/i);
   assert.doesNotMatch(catalog, /localStorage.*password/i);
 });
@@ -40,9 +46,9 @@ test("login page exposes bilingual theme-aware mobile UX without public security
   assert.match(login, /useTheme\(\)/);
   assert.match(login, /ThemeLanguageControls/);
   assert.match(login, /min-h-\[100dvh\]/);
-  assert.match(login, /sm:text-\[13px\]/);
-  assert.match(login, /max-w-\[460px\]/);
-  assert.match(login, /items-center justify-center px-4 py-8 sm:px-6/);
+  // 16px inputs keep iOS from zooming the page on focus.
+  assert.match(loginCss, /\.login-root \.login-input \{[^}]*font-size: 16px/);
+  assert.match(loginCss, /max-width: 460px/);
   assert.doesNotMatch(login, /lg:grid-cols-\[1\.05fr_\.95fr\]/);
   assert.doesNotMatch(login, /Supabase authentication with staff-role authorization/);
   assert.doesNotMatch(login, /Cloudflare Turnstile bot protection/);
@@ -70,7 +76,8 @@ test("password recovery flow is real and uses the protected auth path", () => {
 test("login provides accessible inline errors and loading states", () => {
   assert.match(login, /role="alert"/);
   assert.match(login, /Loader2/);
-  assert.match(login, /disabled=\{loading\}/);
+  assert.match(login, /disabled=\{loading \|\| disabled\}/);
+  assert.match(login, /aria-busy=\{loading\}/);
   assert.match(login, /autoComplete="username"/);
   assert.match(login, /autoComplete = "current-password"/);
   assert.match(login, /spellCheck=\{false\}/);

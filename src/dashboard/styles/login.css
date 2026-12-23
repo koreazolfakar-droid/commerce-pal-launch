@@ -1,0 +1,332 @@
+/* Staff sign-in. Everything is scoped to .login-root and driven by the tokens below. */
+.login-root {
+  --login-canvas: #e9edf4;
+  --login-surface: #ffffff;
+  --login-ink: #0c1a36;
+  --login-muted: #55617a;
+  --login-line: #c3ccdb;
+  --login-hairline: #e3e8f0;
+  --login-hover: #f4f6fa;
+  --login-link: #1d4ed8;
+  --login-focus: #2563eb;
+  --login-danger: #b4232f;
+  --login-warning: #8a5200;
+  --login-band: #0b1d42;
+  background: var(--login-canvas);
+  color: var(--login-ink);
+}
+.login-root[data-login-theme="dark"] {
+  --login-canvas: #0a0f19;
+  --login-surface: #141c2b;
+  --login-ink: #eef2f9;
+  --login-muted: #a3aec2;
+  --login-line: #3a475e;
+  --login-hairline: #263145;
+  --login-hover: #1b2537;
+  --login-link: #8db4ff;
+  --login-focus: #5b93ff;
+  --login-danger: #ff9a9f;
+  --login-warning: #f2c26b;
+  --login-band: #0d2250;
+}
+
+/* Panel: a card on larger screens, the whole screen on phones. */
+.login-panel {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  background: var(--login-surface);
+}
+.login-band {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 20px 24px;
+  background: var(--login-band);
+  color: #ffffff;
+}
+.login-brand {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+.login-brand img {
+  width: 62px;
+  height: auto;
+  flex: none;
+}
+.login-brand-name {
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.login-brand-area {
+  color: #b9c7e4;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.login-controls {
+  display: flex;
+  flex: none;
+  gap: 2px;
+  margin-inline-end: -10px;
+}
+.login-control {
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  height: 44px;
+  padding-inline: 8px;
+  border-radius: 8px;
+  color: #d5dff3;
+  font-size: 13px;
+  font-weight: 500;
+  transition: background-color 140ms;
+}
+.login-control:hover {
+  background: rgb(255 255 255 / 0.1);
+  color: #ffffff;
+}
+.login-control:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: -4px;
+}
+.login-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  padding: 32px 24px 24px;
+}
+.login-heading {
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.login-description {
+  margin-top: 6px;
+  color: var(--login-muted);
+  font-size: 14px;
+  line-height: 1.65;
+}
+.login-stack {
+  margin-top: 24px;
+}
+
+/* Fields: one bordered sheet, the label lives inside each row. */
+.login-fields {
+  border: 1px solid var(--login-line);
+  border-radius: 10px;
+}
+.login-field {
+  position: relative;
+  display: block;
+  cursor: text;
+}
+.login-field + .login-field {
+  border-top: 1px solid var(--login-line);
+}
+.login-label {
+  position: absolute;
+  inset-block-start: 10px;
+  inset-inline-start: 16px;
+  color: var(--login-muted);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.4;
+  pointer-events: none;
+}
+.login-root .login-input {
+  display: block;
+  width: 100%;
+  height: 68px;
+  padding: 28px 16px 6px;
+  border: 0 !important;
+  border-radius: 9px !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--login-ink);
+  font-size: 16px;
+  outline: none;
+}
+.login-root[dir="rtl"] .login-input {
+  text-align: right;
+}
+.login-root .login-input:focus {
+  outline: 2px solid var(--login-focus);
+  outline-offset: -1px;
+}
+.login-root .login-input:-webkit-autofill {
+  box-shadow: inset 0 0 0 100px var(--login-surface) !important;
+  -webkit-text-fill-color: var(--login-ink);
+}
+.login-field.has-toggle .login-input {
+  padding-inline-end: 60px;
+}
+.login-root[dir="rtl"] .login-field.has-toggle .login-input {
+  padding-right: 16px;
+  padding-left: 60px;
+}
+.login-icon-button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border-radius: 8px;
+  color: var(--login-muted);
+}
+.login-icon-button:hover:not(:disabled) {
+  background: var(--login-hover);
+  color: var(--login-ink);
+}
+.login-icon-button:disabled {
+  opacity: 0.4;
+}
+.login-field .login-icon-button {
+  position: absolute;
+  inset-block-start: 12px;
+  inset-inline-end: 8px;
+}
+.login-field .login-input.login-code {
+  font-size: 22px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+  letter-spacing: 0.22em;
+}
+
+.login-message {
+  margin-top: 12px;
+  color: var(--login-muted);
+  font-size: 14px;
+  line-height: 1.6;
+}
+.login-caps {
+  color: var(--login-warning);
+}
+.login-error {
+  padding-inline-start: 12px;
+  border-inline-start: 3px solid currentColor;
+  color: var(--login-danger);
+}
+
+/* Actions */
+.login-submit,
+.login-secondary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 52px;
+  padding: 10px 16px;
+  border-radius: 10px;
+  font-size: 16px;
+  font-weight: 600;
+  transition: background-color 140ms;
+}
+.login-submit {
+  margin-top: 20px;
+  color: #ffffff;
+}
+.login-submit:hover:not(:disabled) {
+  background: #1d4ed8;
+}
+.login-secondary {
+  margin-top: 10px;
+  border: 1px solid var(--login-line);
+  color: var(--login-ink);
+  font-weight: 500;
+}
+.login-secondary:hover:not(:disabled) {
+  background: var(--login-hover);
+}
+.login-submit:disabled,
+.login-secondary:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+.login-link {
+  display: block;
+  min-height: 44px;
+  margin: 8px auto 0;
+  padding-inline: 12px;
+  border-radius: 8px;
+  color: var(--login-link);
+  font-size: 14px;
+  font-weight: 500;
+}
+.login-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.login-submit:focus-visible,
+.login-secondary:focus-visible,
+.login-link:focus-visible,
+.login-icon-button:focus-visible {
+  outline: 2px solid var(--login-focus);
+  outline-offset: 2px;
+}
+.login-footer {
+  margin-top: auto;
+  padding-top: 24px;
+  color: var(--login-muted);
+  font-size: 13px;
+  line-height: 1.65;
+}
+.login-footer p {
+  padding-top: 16px;
+  border-top: 1px solid var(--login-hairline);
+}
+
+/* Authenticator enrolment */
+.login-qr {
+  width: 184px;
+  margin: 24px auto 16px;
+  padding: 12px;
+  border: 1px solid var(--login-hairline);
+  border-radius: 10px;
+  background: #ffffff;
+}
+.login-secret {
+  display: flex;
+  align-items: center;
+  margin-top: 8px;
+  padding: 2px 2px 2px 14px;
+  border: 1px solid var(--login-line);
+  border-radius: 10px;
+}
+.login-secret code {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+
+@media (min-width: 640px) {
+  .login-panel {
+    max-width: 460px;
+    overflow: hidden;
+    border: 1px solid var(--login-hairline);
+    border-radius: 16px;
+  }
+  .login-band {
+    padding: 22px 36px;
+  }
+  .login-body {
+    padding: 36px 36px 28px;
+  }
+}
+@media (max-width: 639px) {
+  .login-panel {
+    min-height: 100dvh;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .login-control,
+  .login-submit,
+  .login-secondary {
+    transition: none;
+  }
+}

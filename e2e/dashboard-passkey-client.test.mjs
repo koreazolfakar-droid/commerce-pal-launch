@@ -113,21 +113,24 @@ test("password is always completed before the second-factor choice", () => {
   assert.doesNotMatch(login, /signInDashboardWithPasskey/);
 
   assert.match(mfaStep, /type MfaMode = "loading" \| "choice" \| "enroll" \| "challenge"/);
-  assert.match(mfaStep, /Authenticator code/);
-  assert.match(mfaStep, /Fingerprint \/ Passkey/);
+  assert.match(mfaStep, /Use an authenticator code/);
+  assert.match(mfaStep, /Continue with fingerprint/);
   assert.match(mfaStep, /verifyDashboardPasskeySecondFactor\(\)/);
   assert.match(mfaStep, /setMode\(passkeySupported \? "choice" : "challenge"\)/);
 });
 
-test("MFA choice UI stays readable in light mode and compact on mobile", () => {
-  assert.match(mfaStep, /const isLightTheme = theme === "light"/);
-  assert.match(mfaStep, /bg-white shadow-\[0_10px_30px_rgba\(15,23,42,\.06\)\]/);
-  assert.match(mfaStep, /text-slate-950/);
-  assert.match(mfaStep, /text-slate-500/);
-  assert.match(mfaStep, /min-h-\[72px\]/);
-  assert.match(mfaStep, /text-start/);
-  assert.match(login, /view === "mfa" \? "mb-6" : "mb-8"/);
-  assert.match(login, /view === "mfa" \? "text-\[30px\] sm:text-\[34px\]"/);
+test("MFA choice leads with the fingerprint and shares the themed login styles", () => {
+  assert.match(mfaStep, /data-theme=\{theme\}/);
+  assert.ok(
+    mfaStep.indexOf("{copy.passkeyOption}") < mfaStep.indexOf("{copy.authenticatorOption}"),
+    "fingerprint is the primary action and the authenticator code is secondary",
+  );
+  assert.match(mfaStep, /className="login-submit bg-\[#2563eb\]"/);
+  assert.match(mfaStep, /className="login-secondary"/);
+  assert.doesNotMatch(mfaStep, /bg-gradient-to/);
+  // The step owns the only heading, so the page must not repeat it.
+  assert.equal(mfaStep.match(/<h1/g)?.length, 1);
+  assert.doesNotMatch(login, /mfaTitle/);
 });
 
 test("security center supports complete passkey lifecycle management", () => {

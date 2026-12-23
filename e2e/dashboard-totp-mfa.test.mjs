@@ -59,7 +59,7 @@ test("TOTP enrollment keeps setup credentials transient and hidden by default", 
 test("MFA UI is bilingual and does not expose internal assurance labels", () => {
   assert.match(mfa, /useLanguage\(\)/);
   assert.match(mfa, /تأكيد الهوية/);
-  assert.match(mfa, /Extra verification/);
+  assert.match(mfa, /Confirm your identity/);
   assert.doesNotMatch(mfa, /TOTP · AAL2 required/);
   assert.doesNotMatch(mfa, /Verification window:/);
 });

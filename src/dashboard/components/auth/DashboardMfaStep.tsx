@@ -1,14 +1,4 @@
-import {
-  Copy,
-  Eye,
-  EyeOff,
-  Fingerprint,
-  KeyRound,
-  Loader2,
-  LogOut,
-  ShieldCheck,
-  Smartphone,
-} from "lucide-react";
+import { Copy, Eye, EyeOff, Fingerprint, Loader2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useLanguage } from "@/dashboard/i18n";
@@ -34,13 +24,12 @@ const mfaCopy = {
     setupDescription: "Scan the QR code with your authenticator app, then enter the current code.",
     verifyDescription: "Enter the current code from your authenticator app to continue.",
     choiceTitle: "Choose your second step",
-    choiceDescription: "Use your authenticator code or verify with your fingerprint / passkey.",
-    authenticatorOption: "Authenticator code",
-    authenticatorHint: "Use the current code from your authenticator app.",
-    passkeyOption: "Fingerprint / Passkey",
-    passkeyHint: "Use your device fingerprint, face unlock, PIN or security key.",
-    passkeyFailed: "Fingerprint / passkey verification could not be completed.",
-    badge: "Extra verification",
+    choiceDescription:
+      "Use your device's fingerprint, face unlock or PIN, or enter a code from your authenticator app.",
+    authenticatorOption: "Use an authenticator code",
+    passkeyOption: "Continue with fingerprint",
+    passkeyFailed:
+      "Fingerprint verification didn't complete. Try again or use an authenticator code.",
     preparing: "Preparing verification…",
     cannotScan: "Can't scan the QR? The setup key is hidden by default.",
     hideKey: "Hide setup key",
@@ -70,14 +59,11 @@ const mfaCopy = {
     verifyTitle: "تأكيد الهوية",
     setupDescription: "امسح رمز QR بتطبيق المصادقة ثم أدخل الرمز الحالي.",
     verifyDescription: "أدخل الرمز الحالي من تطبيق المصادقة للمتابعة.",
-    choiceTitle: "اختر خطوة التحقق الثانية",
-    choiceDescription: "استخدم رمز تطبيق المصادقة أو تحقق بالبصمة / Passkey.",
-    authenticatorOption: "رمز Authenticator",
-    authenticatorHint: "استخدم الرمز الحالي من تطبيق المصادقة.",
-    passkeyOption: "البصمة / Passkey",
-    passkeyHint: "استخدم بصمة الجهاز أو الوجه أو PIN أو مفتاح الأمان.",
-    passkeyFailed: "تعذر إكمال التحقق بالبصمة / Passkey.",
-    badge: "تحقق إضافي",
+    choiceTitle: "أكّد أنك صاحب الحساب",
+    choiceDescription: "استخدم بصمة جهازك أو الوجه أو رمز PIN، أو أدخل رمزًا من تطبيق المصادقة.",
+    authenticatorOption: "استخدام رمز تطبيق المصادقة",
+    passkeyOption: "المتابعة بالبصمة",
+    passkeyFailed: "لم يكتمل التحقق بالبصمة. حاول مجددًا أو استخدم رمز تطبيق المصادقة.",
     preparing: "جارٍ تجهيز التحقق…",
     cannotScan: "تعذر مسح رمز QR؟ مفتاح الإعداد مخفي افتراضيًا.",
     hideKey: "إخفاء مفتاح الإعداد",
@@ -128,7 +114,6 @@ export default function DashboardMfaStep({
 }) {
   const { lang, t } = useLanguage();
   const copy = mfaCopy[lang];
-  const isRtl = lang === "ar";
   // Only use the authenticated handoff once. Direct MFA links still fetch fresh status.
   const initialStatusRef = useRef(initialStatus);
   const [mode, setMode] = useState<MfaMode>("loading");
@@ -146,18 +131,6 @@ export default function DashboardMfaStep({
   );
   const [challengeExpired, setChallengeExpired] = useState(false);
   const passkeySupported = useMemo(() => isDashboardPasskeySupported(), []);
-  const isLightTheme = theme === "light";
-  const choiceCardTheme = isLightTheme
-    ? "border-slate-200 bg-white shadow-[0_10px_30px_rgba(15,23,42,.06)] hover:border-indigo-200 hover:bg-indigo-50/40"
-    : "border-white/10 bg-white/[.045] shadow-[0_10px_30px_rgba(0,0,0,.12)] hover:border-indigo-300/20 hover:bg-white/[.07]";
-  const choiceTitleTheme = isLightTheme ? "text-slate-950" : "text-white";
-  const choiceHintTheme = isLightTheme ? "text-slate-500" : "text-slate-400";
-  const authenticatorIconTheme = isLightTheme
-    ? "bg-indigo-50 text-indigo-600"
-    : "bg-indigo-300/10 text-indigo-200";
-  const passkeyIconTheme = isLightTheme
-    ? "bg-emerald-50 text-emerald-600"
-    : "bg-emerald-300/10 text-emerald-200";
 
   const initialize = useCallback(async () => {
     setError("");
@@ -362,36 +335,45 @@ export default function DashboardMfaStep({
     [enrollment?.qrCode],
   );
 
+  const errorMessage = error ? (
+    <div role="alert" className="login-message login-error">
+      {error}
+    </div>
+  ) : null;
+
   if (mode === "loading") {
     return (
-      <div className="grid min-h-[190px] place-items-center">
-        <div className="text-center">
-          <Loader2 className="mx-auto size-6 animate-spin text-[#8d96ff]" />
-          <div className="login-muted mt-3 text-[11px] font-semibold text-slate-400">
-            {copy.preparing}
-          </div>
+      <div role="status" className="login-description grid min-h-[190px] place-items-center">
+        <div className="flex items-center gap-2.5">
+          <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+          {copy.preparing}
         </div>
       </div>
     );
   }
 
   return (
-    <div data-testid="dashboard-mfa-step" data-theme={theme} className="login-mfa-step">
-      <div className="mb-5 sm:mb-6">
-        <div className="login-badge mb-3 inline-flex items-center gap-2 rounded-full border border-emerald-300/15 bg-emerald-300/[.07] px-3 py-1.5 text-[9px] font-bold uppercase tracking-[.16em] text-emerald-200">
-          <ShieldCheck className="size-3.5" />
-          {copy.badge}
-        </div>
-        <h2 className="login-heading text-[22px] font-black leading-[1.08] tracking-[-.035em] text-white sm:text-[24px]">
-          {t(title)}
-        </h2>
-        <p className="login-muted mt-2 max-w-[38rem] text-[12px] leading-[1.65] text-slate-400">
-          {t(description)}
-        </p>
-      </div>
+    <div data-testid="dashboard-mfa-step" data-theme={theme}>
+      <h1 className="login-heading">{t(title)}</h1>
+      <p className="login-description">{t(description)}</p>
 
       {mode === "choice" ? (
-        <div className="space-y-2.5">
+        <>
+          {errorMessage}
+          <button
+            type="button"
+            onClick={() => void verifyPasskey()}
+            disabled={loading || !passkeySupported || challengeExpired}
+            aria-busy={loading}
+            className="login-submit bg-[#2563eb]"
+          >
+            {loading ? (
+              <Loader2 className="size-5 animate-spin" aria-hidden="true" />
+            ) : (
+              <Fingerprint className="size-5" aria-hidden="true" />
+            )}
+            {copy.passkeyOption}
+          </button>
           <button
             type="button"
             onClick={() => {
@@ -399,72 +381,16 @@ export default function DashboardMfaStep({
               setMode("challenge");
             }}
             disabled={loading}
-            className={`login-mfa-option group flex min-h-[72px] w-full items-center gap-3.5 rounded-[18px] border px-3.5 py-3 text-start transition duration-200 hover:-translate-y-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400/60 focus-visible:ring-offset-2 focus-visible:ring-offset-transparent disabled:translate-y-0 disabled:cursor-not-allowed disabled:opacity-50 ${choiceCardTheme}`}
+            className="login-secondary"
           >
-            <div
-              className={`grid size-11 shrink-0 place-items-center rounded-[14px] transition ${authenticatorIconTheme}`}
-            >
-              <KeyRound className="size-[18px]" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <div className={`text-[13px] font-bold leading-5 ${choiceTitleTheme}`}>
-                {copy.authenticatorOption}
-              </div>
-              <div className={`mt-0.5 text-[11px] leading-[1.5] ${choiceHintTheme}`}>
-                {copy.authenticatorHint}
-              </div>
-            </div>
+            {copy.authenticatorOption}
           </button>
-
-          <button
-            type="button"
-            onClick={() => void verifyPasskey()}
-            disabled={loading || !passkeySupported || challengeExpired}
-            className={`login-mfa-option group flex min-h-[72px] w-full items-center gap-3.5 rounded-[18px] border px-3.5 py-3 text-start transition duration-200 hover:-translate-y-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60 focus-visible:ring-offset-2 focus-visible:ring-offset-transparent disabled:translate-y-0 disabled:cursor-not-allowed disabled:opacity-50 ${choiceCardTheme}`}
-          >
-            <div
-              className={`grid size-11 shrink-0 place-items-center rounded-[14px] transition ${passkeyIconTheme}`}
-            >
-              {loading ? (
-                <Loader2 className="size-[18px] animate-spin" />
-              ) : (
-                <Fingerprint className="size-[18px]" />
-              )}
-            </div>
-            <div className="min-w-0 flex-1">
-              <div className={`text-[13px] font-bold leading-5 ${choiceTitleTheme}`}>
-                {copy.passkeyOption}
-              </div>
-              <div className={`mt-0.5 text-[11px] leading-[1.5] ${choiceHintTheme}`}>
-                {copy.passkeyHint}
-              </div>
-            </div>
-          </button>
-
-          {error ? (
-            <div
-              role="alert"
-              className="login-error rounded-xl border border-rose-400/15 bg-rose-400/[.08] px-3.5 py-3 text-[11px] leading-5 text-rose-200"
-            >
-              {error}
-            </div>
-          ) : null}
-
-          <button
-            type="button"
-            onClick={() => void cancel()}
-            disabled={loading}
-            className="login-muted mt-1 flex h-10 w-full items-center justify-center gap-2 rounded-xl text-[11px] font-bold text-slate-500 transition hover:bg-black/[.025] hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400/50 disabled:opacity-50 dark:hover:bg-white/[.04] dark:hover:text-slate-300"
-          >
-            <LogOut className="size-3.5" />
-            {copy.signOut}
-          </button>
-        </div>
+        </>
       ) : null}
 
       {mode === "enroll" && enrollment ? (
-        <div className="login-soft mb-5 rounded-2xl border border-white/10 bg-white/[.04] p-4">
-          <div className="mx-auto grid w-full max-w-[220px] place-items-center overflow-hidden rounded-2xl bg-white p-3">
+        <>
+          <div className="login-qr">
             <img
               src={qrSource}
               alt={copy.qrAlt}
@@ -473,119 +399,76 @@ export default function DashboardMfaStep({
             />
           </div>
 
-          <div className="login-muted mt-4 text-center text-[10px] font-semibold text-slate-400">
-            {copy.cannotScan}
-          </div>
-          <div className="login-secret mt-2 rounded-xl border border-white/10 bg-[#0b1427] p-2.5">
-            <div className="flex items-center gap-2">
-              <code
-                className="login-heading min-w-0 flex-1 break-all text-[10px] font-semibold tracking-[.08em] text-slate-200"
-                aria-label={copy.setupKeyLabel}
-              >
-                {secretRevealed ? enrollment.secret : "•••• •••• •••• ••••"}
-              </code>
-              <button
-                type="button"
-                onClick={() => setSecretRevealed((value) => !value)}
-                className="login-icon-button grid size-8 shrink-0 place-items-center rounded-lg bg-white/[.07] text-slate-300 hover:bg-white/10"
-                aria-label={secretRevealed ? copy.hideKey : copy.revealKey}
-              >
-                {secretRevealed ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
-              </button>
-              <button
-                type="button"
-                onClick={() => void copySecret()}
-                disabled={!secretRevealed}
-                className="login-icon-button grid size-8 shrink-0 place-items-center rounded-lg bg-white/[.07] text-slate-300 hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-35"
-                aria-label={copy.copyKey}
-              >
-                <Copy className="size-3.5" />
-              </button>
-            </div>
-            <p className="mt-2 text-[9px] leading-4 text-slate-500">{copy.keyNotice}</p>
-          </div>
-
           {enrollment.uri.startsWith("otpauth://") ? (
-            <a
-              href={enrollment.uri}
-              className="login-secondary mt-3 flex h-10 items-center justify-center gap-2 rounded-xl border border-indigo-300/15 bg-indigo-300/[.07] text-[10px] font-bold text-indigo-200"
-            >
-              <Smartphone className="size-3.5" />
+            <a href={enrollment.uri} className="login-secondary">
               {copy.openApp}
             </a>
           ) : null}
-        </div>
-      ) : null}
 
-      {mode !== "choice" ? (
-        <label className="block">
-          <span className="login-label mb-2 block text-[11px] font-bold text-slate-300">
-            {copy.codeLabel}
-          </span>
-          <div className="relative">
-            <KeyRound
-              className={
-                isRtl
-                  ? "absolute end-3.5 top-1/2 size-4 -translate-y-1/2 text-slate-500"
-                  : "absolute start-3.5 top-1/2 size-4 -translate-y-1/2 text-slate-500"
-              }
-            />
-            <input
-              value={code}
-              onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 10))}
-              onKeyDown={(event) => {
-                if (event.key === "Enter") void verify();
-              }}
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              autoFocus
-              disabled={challengeExpired}
-              placeholder="000000"
-              aria-label={copy.codeLabel}
-              className="login-input h-[54px] w-full rounded-[14px] border border-white/10 bg-white/[.065] px-10 text-center text-[18px] font-bold tracking-[.32em] text-white outline-none transition placeholder:text-slate-600 focus:border-[#7b86ff] focus:bg-white/[.09] focus:ring-4 focus:ring-[#6874f5]/10"
-            />
+          <p className="login-message">{copy.cannotScan}</p>
+          <div className="login-secret" dir="ltr">
+            <code aria-label={copy.setupKeyLabel}>
+              {secretRevealed ? enrollment.secret : "•••• •••• •••• ••••"}
+            </code>
+            <button
+              type="button"
+              onClick={() => setSecretRevealed((value) => !value)}
+              className="login-icon-button"
+              aria-label={secretRevealed ? copy.hideKey : copy.revealKey}
+            >
+              {secretRevealed ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+            </button>
+            <button
+              type="button"
+              onClick={() => void copySecret()}
+              disabled={!secretRevealed}
+              className="login-icon-button"
+              aria-label={copy.copyKey}
+            >
+              <Copy className="size-4" />
+            </button>
           </div>
-        </label>
-      ) : null}
-
-      {mode !== "choice" && error ? (
-        <div
-          role="alert"
-          className="login-error mt-3 rounded-xl border border-rose-400/15 bg-rose-400/[.08] px-3.5 py-3 text-[11px] leading-5 text-rose-200"
-        >
-          {error}
-        </div>
+          <p className="login-message">{copy.keyNotice}</p>
+        </>
       ) : null}
 
       {mode !== "choice" ? (
-        <button
-          type="button"
-          onClick={() => void verify()}
-          disabled={loading || challengeExpired}
-          className="mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-[14px] bg-gradient-to-r from-[#6271f6] to-[#785fe8] text-[12px] font-bold text-white shadow-[0_12px_30px_rgba(103,113,245,.28)] disabled:opacity-60"
-        >
-          {loading ? (
-            <Loader2 className="size-4 animate-spin" />
-          ) : (
-            <>
-              <ShieldCheck className="size-4" />
-              {mode === "enroll" ? copy.enableContinue : copy.verifyContinue}
-            </>
-          )}
-        </button>
+        <>
+          <div className="login-stack login-fields">
+            <label className="login-field">
+              <span className="login-label">{copy.codeLabel}</span>
+              <input
+                value={code}
+                onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 10))}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") void verify();
+                }}
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                autoFocus
+                disabled={challengeExpired}
+                dir="ltr"
+                className="login-input login-code"
+              />
+            </label>
+          </div>
+          {errorMessage}
+          <button
+            type="button"
+            onClick={() => void verify()}
+            disabled={loading || challengeExpired}
+            aria-busy={loading}
+            className="login-submit bg-[#2563eb]"
+          >
+            {loading ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : null}
+            {mode === "enroll" ? copy.enableContinue : copy.verifyContinue}
+          </button>
+        </>
       ) : null}
 
-      {mode !== "choice" ? (
-        <button
-          type="button"
-          onClick={() => void cancel()}
-          disabled={loading}
-          className="login-muted mt-2 flex h-10 w-full items-center justify-center gap-2 text-[10px] font-bold text-slate-500 transition hover:text-slate-300 disabled:opacity-50"
-        >
-          <LogOut className="size-3.5" />
-          {copy.signOut}
-        </button>
-      ) : null}
+      <button type="button" onClick={() => void cancel()} disabled={loading} className="login-link">
+        {copy.signOut}
+      </button>
     </div>
   );
 }
