@@ -7,7 +7,7 @@ test("homepage has one rebuilt catalog hero, one heading, one benefits strip and
   await page.goto("/");
   await expect(page.locator("h1")).toHaveCount(1);
   await expect(page.getByTestId("home-hero")).toBeVisible();
-  await expect(page.getByTestId("home-hero").locator("img")).toBeVisible();
+  await expect(page.getByTestId("home-hero").locator("img:visible")).toBeVisible();
   await expect(page.getByTestId("trust-benefits-rail")).toHaveCount(1);
   await expect(page.getByTestId("category-section")).toHaveCount(1);
   await expect(page.getByTestId("top-brands")).toBeVisible();
@@ -65,7 +65,7 @@ test("hero never falls back to Shopify artwork", async ({ page }) => {
   await expect(hero).not.toHaveAttribute("data-hero-source", "hero-product-fallback");
   await expect(hero).not.toHaveAttribute("data-hero-collection-handle", /.+/);
   await expect(hero).toHaveAttribute("data-hero-handle", /^(cms:.+|none)$/);
-  await expect(hero.locator("img")).toBeVisible();
+  await expect(hero.locator("img:visible")).toBeVisible();
 });
 
 test("curated brand and category showcases avoid replaying primary shelf products", async ({
