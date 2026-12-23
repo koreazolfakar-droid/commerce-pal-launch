@@ -302,7 +302,6 @@ export default function OrderDetailPage({ id }: { id: string }) {
     }
   };
 
-
   const ar = lang === "ar";
   const backToOrders = () => navigate(dashboardListHref("/dashboard/orders"));
 
@@ -443,8 +442,11 @@ export default function OrderDetailPage({ id }: { id: string }) {
               <StatusBadge status={paymentStatusLabel(order.paymentStatus)} />
             </div>
             <p className="sc-od-meta">
-              {t("Placed")} <span className="sc-od-num">{formatDateTime(order.createdAt, lang)}</span>{" "}
-              {t("by")} <strong><bdi>{order.customerName}</bdi></strong>
+              {t("Placed")}{" "}
+              <span className="sc-od-num">{formatDateTime(order.createdAt, lang)}</span> {t("by")}{" "}
+              <strong>
+                <bdi>{order.customerName}</bdi>
+              </strong>
             </p>
           </div>
         </div>
@@ -460,8 +462,22 @@ export default function OrderDetailPage({ id }: { id: string }) {
             {t("Refresh")}
           </button>
           {canDownloadInvoice ? (
-            <button type="button" className="sc-od-btn"
-              onClick={() => void downloadDashboardOrderInvoice(order, lang === "ar" ? "ar" : "en").catch((cause: unknown) => toast.error(cause instanceof Error ? cause.message : "Invoice download failed."))}>
+            <button
+              type="button"
+              className="sc-od-btn"
+              onClick={() =>
+                void downloadDashboardOrderInvoice(order, lang === "ar" ? "ar" : "en").catch(
+                  (cause: unknown) =>
+                    toast.error(
+                      cause instanceof Error
+                        ? cause.message
+                        : ar
+                          ? "تعذّر تنزيل الفاتورة."
+                          : "Invoice download failed.",
+                    ),
+                )
+              }
+            >
               <FileDown aria-hidden="true" />
               {lang === "ar" ? "تنزيل الفاتورة" : "Download invoice"}
             </button>
@@ -557,11 +573,7 @@ export default function OrderDetailPage({ id }: { id: string }) {
                         {item.variantTitle || item.sku ? (
                           <div className="sc-od-item-meta">
                             {item.variantTitle ? <span>{item.variantTitle}</span> : null}
-                            {item.sku ? (
-                              <bdi dir="ltr">
-                                SKU {item.sku}
-                              </bdi>
-                            ) : null}
+                            {item.sku ? <bdi dir="ltr">SKU {item.sku}</bdi> : null}
                           </div>
                         ) : null}
                       </div>
@@ -587,10 +599,7 @@ export default function OrderDetailPage({ id }: { id: string }) {
             )}
           </Card>
 
-          <Card
-            labelledBy="sc-od-payment"
-            title={t("Payment")}
-          >
+          <Card labelledBy="sc-od-payment" title={t("Payment")}>
             <div className="sc-od-card-body">
               <dl className="sc-od-rows">
                 <div>
@@ -603,7 +612,7 @@ export default function OrderDetailPage({ id }: { id: string }) {
                     {order.deliveryType === "free" && order.shippingTotal === 0 ? (
                       <span className="sc-od-muted">{t("Free Delivery")} · </span>
                     ) : null}
-                    {money(order.shippingTotal)}
+                    <bdi dir="ltr">{money(order.shippingTotal)}</bdi>
                   </dd>
                 </div>
                 {order.discountTotal > 0 ? (
@@ -663,7 +672,11 @@ export default function OrderDetailPage({ id }: { id: string }) {
                   </a>
                 ) : null}
                 {order.customerEmail ? (
-                  <a href={`mailto:${order.customerEmail}`} className="sc-od-truncate" title={order.customerEmail}>
+                  <a
+                    href={`mailto:${order.customerEmail}`}
+                    className="sc-od-truncate"
+                    title={order.customerEmail}
+                  >
                     {order.customerEmail}
                   </a>
                 ) : null}

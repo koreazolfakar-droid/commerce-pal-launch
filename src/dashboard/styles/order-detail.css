@@ -530,14 +530,6 @@
   align-items: end;
 }
 @media (min-width: 40rem) {
-  .dashboard-theme-scope .sc-od-static {
-    display: flex;
-    align-items: center;
-    min-height: 2.5rem;
-    font-size: 0.8125rem;
-    font-weight: 500;
-    overflow-wrap: anywhere;
-  }
   .dashboard-theme-scope .sc-od-payment-row {
     grid-template-columns: minmax(0, 1fr) minmax(12rem, 18rem);
   }
@@ -821,5 +813,16 @@
   .dashboard-theme-scope .sc-od-drawer-head,
   .dashboard-theme-scope .sc-od-drawer-foot {
     padding-inline: 1rem;
+  }
+  /* Customer name, phone and email are tap targets on phones: give each
+     link a full 40px row instead of a 20px line of text. */
+  .dashboard-theme-scope .sc-od-contact a {
+    display: flex;
+    align-items: center;
+    min-height: 2.5rem;
+  }
+  .dashboard-theme-scope .sc-od-contact a.sc-od-truncate {
+    display: block;
+    line-height: 2.5rem;
   }
 }

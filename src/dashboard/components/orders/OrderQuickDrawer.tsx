@@ -275,13 +275,17 @@ export default function OrderQuickDrawer({
                   <div>
                     <dt>{t("Delivery fee")}</dt>
                     <dd>
-                      {order.deliveryType === "free" || order.deliveryType === "paid" ? (
-                        <span className="sc-od-muted">
-                          {t(order.deliveryType === "free" ? "Free Delivery" : "Paid Delivery")}{" "}
-                          ·{" "}
-                        </span>
-                      ) : null}
-                      {money(order, order.shippingTotal)}
+                      <span className="sc-od-muted">
+                        {order.deliveryType === "free"
+                          ? t("Free Delivery")
+                          : order.deliveryType === "paid"
+                            ? t("Paid Delivery")
+                            : ar
+                              ? "لم تُحدَّد بعد"
+                              : "Not set yet"}{" "}
+                        ·{" "}
+                      </span>
+                      <bdi dir="ltr">{money(order, order.shippingTotal)}</bdi>
                     </dd>
                   </div>
                   <div className="is-total">
