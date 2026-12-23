@@ -39,7 +39,7 @@ import {
   categoryForProductType,
   isServiceType,
   productTypeFieldPreview,
-  productTypeForCategory,
+  productTypeForProduct,
   productTypeInSentence,
   type ProductTypeProfile,
 } from "@/dashboard/lib/productTypes";
@@ -104,6 +104,7 @@ export function ProductTypePicker({
   ar,
   categories,
   selectedCategoryId,
+  selectedProductType,
   busyTypeId,
   disabled,
   onPick,
@@ -114,6 +115,8 @@ export function ProductTypePicker({
   ar: boolean;
   categories: readonly PickerCategory[];
   selectedCategoryId: string;
+  /** The product type text on the form; it tells services apart in a shared telecom category. */
+  selectedProductType: string;
   busyTypeId: string | null;
   disabled: boolean;
   onPick: (type: ProductTypeProfile) => void;
@@ -124,7 +127,7 @@ export function ProductTypePicker({
 }) {
   const selectedCategory =
     categories.find((category) => category.id === selectedCategoryId) ?? null;
-  const selectedType = productTypeForCategory(selectedCategory);
+  const selectedType = productTypeForProduct(selectedCategory, selectedProductType);
   const selectedService = isServiceType(selectedType);
   const selectedHardwareIndex = selectedType
     ? HARDWARE_TYPES.findIndex((type) => type.id === selectedType.id)
