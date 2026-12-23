@@ -1,11 +1,12 @@
 import { PageHeader } from "@/dashboard/components/layout/PageTitle";
 import { useLanguage } from "@/dashboard/i18n";
-import { ChevronLeft, ChevronRight, Loader2, RefreshCw, Search, ShoppingBag } from "lucide-react";
+import { ChevronLeft, ChevronRight, RefreshCw, Search } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { Link, useLocation } from "wouter";
 import { listDashboardSales, type DashboardSalesResult } from "@/dashboard/data/sales";
 import { MONEY_LOCALE, dashboardLocale } from "@/dashboard/lib/format";
+import "@/dashboard/styles/sales-invoices.css";
 
 function money(value: number, currency: string, locale: string) {
   try {
@@ -25,6 +26,35 @@ function when(value: string, locale: string) {
     dateStyle: "medium",
     timeStyle: "short",
   }).format(date);
+}
+
+const METHOD_NAMES: Record<string, [string, string]> = {
+  cash_on_delivery: ["Cash on delivery", "الدفع عند الاستلام"],
+  cash: ["Cash", "نقدًا"],
+  card: ["Card", "بطاقة"],
+  whish: ["Whish", "Whish"],
+  transfer: ["Transfer", "تحويل"],
+  pos: ["Register", "الصندوق"],
+};
+const PAYMENT_STATUS_NAMES: Record<string, [string, string]> = {
+  paid: ["Paid", "مدفوع"],
+  pending: ["Pending", "قيد الانتظار"],
+  partially_paid: ["Partly paid", "مدفوع جزئيًا"],
+  refunded: ["Refunded", "مسترد"],
+  partially_refunded: ["Partly refunded", "مسترد جزئيًا"],
+  failed: ["Failed", "فشل"],
+};
+
+/** Readable label for a stored code ("cash_on_delivery" → "Cash on delivery"). */
+function codeLabel(
+  value: string,
+  names: Record<string, [string, string]>,
+  lang: "en" | "ar",
+) {
+  const known = names[value];
+  if (known) return lang === "ar" ? known[1] : known[0];
+  const words = value.replaceAll("_", " ").trim();
+  return words ? words.charAt(0).toUpperCase() + words.slice(1) : "—";
 }
 
 export default function SalesPage() {
@@ -90,8 +120,18 @@ export default function SalesPage() {
     setSearch(nextSearch);
   };
 
+  const ar = lang === "ar";
+  const shownFrom = result && result.total ? (page - 1) * result.pageSize + 1 : 0;
+  const shownTo = result ? Math.min(result.total, (page - 1) * result.pageSize + result.sales.length) : 0;
+  const clearSearch = () => {
+    setQuery("");
+    setPage(1);
+    setSearch("");
+    if (!search && page === 1) void load(false);
+  };
+
   return (
-    <div aria-busy={loading}>
+    <div aria-busy={loading} className="sc-list-page">
       <PageHeader
         eyebrow="Commerce / Completed orders"
         title="Sales"
@@ -107,79 +147,71 @@ export default function SalesPage() {
         </button>
       </PageHeader>
 
-      <div className="mb-4 grid gap-3 sm:grid-cols-2">
-        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-[0_8px_24px_rgba(33,47,82,.04)]">
-          <div className="text-[11px] text-slate-400">{search ? (lang === "ar" ? "المبيعات المطابقة" : "Matching sales") : t("Completed sales")}</div>
-          <div className="mt-1 text-2xl font-bold text-[#14203a]">
-            {result ? result.total.toLocaleString(locale) : "—"}
-          </div>
-        </div>
-        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-[0_8px_24px_rgba(33,47,82,.04)]">
-          <div className="text-[11px] text-slate-400">{t("Ledger rule")}</div>
-          <div className="mt-1 text-sm font-bold text-[#14203a]">
-            {t("DELIVERED → DONE → Sales")}
-          </div>
-          <div className="mt-1 text-[10px] text-slate-400">
-            {t("One immutable sales snapshot per order.")}
-          </div>
-        </div>
-      </div>
-
-      <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_8px_24px_rgba(33,47,82,.04)]">
-        <div className="flex flex-col gap-3 border-b border-slate-100 p-4 md:flex-row md:items-center md:justify-between">
-          <form onSubmit={submitSearch} role="search" className="flex w-full flex-wrap items-center gap-2 md:max-w-xl">
-            <div className="relative min-w-0 flex-[1_1_220px]">
-              <Search aria-hidden="true" className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-slate-300" />
+      <div className="sc-list-panel">
+        <div className="sc-list-toolbar">
+          <form onSubmit={submitSearch} role="search" className="si-search-form">
+            <label className="sc-list-search">
+              <span className="sr-only">{t("Search order number, customer or phone")}</span>
+              <Search aria-hidden="true" />
               <input
                 type="search"
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
                 aria-label={t("Search order number, customer or phone")}
                 placeholder={t("Search order number, customer or phone")}
-                className="h-10 w-full rounded-xl border border-slate-200 bg-white ps-9 pe-3 text-[12px] text-slate-700 outline-none focus:border-[#6974eb] focus:ring-4 focus:ring-[#6974eb]/10"
+                className="sc-list-control"
               />
-            </div>
-            <button
-              type="submit"
-              className="h-10 rounded-xl bg-[#5968ea] px-4 text-[11px] font-bold text-white focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#6974eb]/30"
-            >
+            </label>
+            <button type="submit" className="si-toolbar-button">
               {t("Search")}
             </button>
-            {(query || search) && (
-              <button
-                type="button"
-                onClick={() => {
-                  setQuery("");
-                  setPage(1);
-                  setSearch("");
-                  if (!search && page === 1) void load(false);
-                }}
-                className="h-10 rounded-xl border border-slate-200 px-3 text-[11px] font-semibold text-slate-600 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#6974eb]/20"
-              >
-                {t("Clear search")}
-              </button>
-            )}
           </form>
-          <div className="text-[10px] font-semibold text-slate-400">
+          {(query || search) && (
+            <button type="button" onClick={clearSearch} className="sc-list-text-button">
+              {t("Clear search")}
+            </button>
+          )}
+        </div>
+
+        <div className="sc-list-statusbar">
+          <span className="si-num" aria-live="polite">
             {result ? (
-              <>{t("Page")} {page.toLocaleString(locale)} {t("of")} {totalPages.toLocaleString(locale)}</>
-            ) : loading ? t("Loading…") : "—"}
-          </div>
+              <>
+                <strong className="font-semibold text-foreground">
+                  {result.total.toLocaleString(locale)}
+                </strong>{" "}
+                {search
+                  ? ar ? "مبيعات مطابقة" : "matching sales"
+                  : t("Completed sales").toLocaleLowerCase(locale)}
+              </>
+            ) : loading ? (
+              t("Loading…")
+            ) : (
+              "—"
+            )}
+          </span>
+          <span className="si-note">
+            <span>{t("Ledger rule")}:</span>
+            <strong>{t("DELIVERED → DONE → Sales")}</strong>
+            <span>{t("One immutable sales snapshot per order.")}</span>
+          </span>
         </div>
 
         {error && (
-          <div role="alert" className="m-4 rounded-xl border border-rose-100 bg-rose-50 p-4 text-sm text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-200">
-            <p className="break-words">{error}</p>
-            {result && (
-              <p className="mt-1 text-xs">
-                {lang === "ar" ? "تظهر آخر بيانات تم تحميلها بنجاح. أعد المحاولة لتحديثها." : "Showing the last successful data. Retry to update it."}
-              </p>
-            )}
+          <div role="alert" className="si-alert">
+            <p>
+              {error}
+              {result && (
+                <span className="si-sub">
+                  {ar ? "تظهر آخر بيانات تم تحميلها بنجاح. أعد المحاولة لتحديثها." : "Showing the last successful data. Retry to update it."}
+                </span>
+              )}
+            </p>
             <button
               type="button"
               onClick={() => void load(Boolean(result))}
               disabled={loading}
-              className="mt-3 rounded-lg border border-current px-3 py-1.5 text-xs font-semibold disabled:opacity-50"
+              className="si-toolbar-button"
             >
               {t("Retry")}
             </button>
@@ -187,36 +219,48 @@ export default function SalesPage() {
         )}
 
         {loading && !result ? (
-          <div role="status" className="grid min-h-[320px] place-items-center">
-            <div className="flex items-center gap-2 text-xs text-slate-500">
-              <Loader2 aria-hidden="true" className="size-5 animate-spin text-[#5968ea]" />
-              {t("Loading…")}
-            </div>
+          <div role="status" aria-label={t("Loading…")} className="border-t border-border">
+            {Array.from({ length: 6 }, (_, index) => (
+              <div key={index} className="si-skeleton-row" aria-hidden="true">
+                <span />
+                <span />
+                <span />
+                <span />
+              </div>
+            ))}
           </div>
         ) : error && !result ? null : (result?.sales.length ?? 0) === 0 ? (
-          <div className="grid min-h-[300px] place-items-center px-6 text-center">
+          <div className="si-state border-t border-border">
             <div>
-              <ShoppingBag className="mx-auto size-8 text-slate-300" />
-              <div className="mt-3 text-sm font-bold text-slate-700">
-                {search ? t("No results") : t("No completed sales yet.")}
-              </div>
-              <div className="mt-1 text-xs text-slate-400">
+              <h2>{search ? t("No results") : t("No completed sales yet.")}</h2>
+              <p>
                 {search ? t("Clear filters or try another search.") : t("A sale appears here only after an order reaches DONE.")}
+              </p>
+              <div className="si-state-actions">
+                {search ? (
+                  <button type="button" onClick={clearSearch} className="si-toolbar-button">
+                    {t("Clear search")}
+                  </button>
+                ) : (
+                  <Link href="/dashboard/orders" className="si-toolbar-button">
+                    {ar ? "افتح الطلبات" : "Open orders"}
+                  </Link>
+                )}
               </div>
             </div>
           </div>
         ) : (
           <>
             <div className="hidden overflow-x-auto md:block">
-              <table className="w-full min-w-[840px] border-collapse text-start">
+              <table className="si-table min-w-[760px]">
                 <thead>
-                  <tr className="border-b border-slate-100 bg-slate-50/60 text-[10px] uppercase tracking-wide text-slate-400">
-                    <th scope="col" className="px-5 py-3 text-start">{t("Order")}</th>
-                    <th scope="col" className="px-5 py-3 text-start">{t("Customer")}</th>
-                    <th scope="col" className="px-5 py-3 text-start">{t("Payment")}</th>
-                    <th scope="col" className="px-5 py-3 text-start">{t("Delivery")}</th>
-                    <th scope="col" className="px-5 py-3 text-start">{t("Total")}</th>
-                    <th scope="col" className="px-5 py-3 text-start">{t("Completed")}</th>
+                  <tr className="sc-list-thead-row">
+                    <th scope="col">{t("Order")}</th>
+                    <th scope="col">{t("Customer")}</th>
+                    <th scope="col">{t("Payment")}</th>
+                    <th scope="col">{t("Completed")}</th>
+                    <th scope="col" className="is-end">{t("Delivery")}</th>
+                    <th scope="col" className="is-end">{t("Total")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -224,91 +268,107 @@ export default function SalesPage() {
                     <tr
                       key={sale.id}
                       onClick={() => navigate(`/dashboard/orders/${sale.orderId}`)}
-                      className="cursor-pointer border-b border-slate-50 text-[12px] transition hover:bg-slate-50/70"
                     >
-                      <td className="px-5 py-4 font-bold text-[#14203a]">
+                      <td>
                         <Link
                           href={`/dashboard/orders/${sale.orderId}`}
                           onClick={(event) => event.stopPropagation()}
-                          className="rounded-md underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6974eb]"
+                          className="si-link si-num"
                           aria-label={`${t("Open order →")} #${sale.orderNumber}`}
                         >
                           #{sale.orderNumber}
                         </Link>
                       </td>
-                      <td className="px-5 py-4">
-                        <div className="font-semibold text-slate-700">{sale.customerName}</div>
-                        <div className="mt-0.5 text-[10px] text-slate-400">
-                          {sale.customerPhone}
-                        </div>
+                      <td>
+                        <span className="si-cell-truncate font-medium">{sale.customerName}</span>
+                        {sale.customerPhone ? (
+                          <span className="si-sub si-num">
+                            <bdi dir="ltr">{sale.customerPhone}</bdi>
+                          </span>
+                        ) : null}
                       </td>
-                      <td className="px-5 py-4 capitalize text-slate-500">
-                        {sale.paymentMethod} · {sale.paymentStatus.replaceAll("_", " ")}
+                      <td>
+                        {codeLabel(sale.paymentMethod, METHOD_NAMES, lang)}
+                        <span className="si-sub">
+                          {codeLabel(sale.paymentStatus, PAYMENT_STATUS_NAMES, lang)}
+                        </span>
                       </td>
-                      <td className="px-5 py-4 text-slate-500">
+                      <td className="si-muted si-num">{when(sale.completedAt, locale)}</td>
+                      <td className="is-end si-muted si-num">
                         {sale.shippingTotal === 0
                           ? t("Free")
                           : money(sale.shippingTotal, sale.currency, locale)}
                       </td>
-                      <td className="px-5 py-4 font-bold text-slate-700">
+                      <td className="is-end si-num font-semibold">
                         {money(sale.total, sale.currency, locale)}
                       </td>
-                      <td className="px-5 py-4 text-slate-500">{when(sale.completedAt, locale)}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
 
-            <div className="space-y-2 p-3 md:hidden">
+            <ul className="si-cards border-t border-border md:hidden">
               {result?.sales.map((sale) => (
-                <button
-                  key={sale.id}
-                  type="button"
-                  onClick={() => navigate(`/dashboard/orders/${sale.orderId}`)}
-                  className="w-full rounded-xl border border-slate-100 bg-white p-3 text-start shadow-sm"
-                >
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <div className="text-[12px] font-bold text-[#14203a]">
-                        #{sale.orderNumber}
-                      </div>
-                      <div className="mt-0.5 text-[11px] font-semibold text-slate-600">
-                        {sale.customerName}
-                      </div>
-                    </div>
-                    <div className="text-[12px] font-bold text-slate-700">
-                      {money(sale.total, sale.currency, locale)}
-                    </div>
-                  </div>
-                  <div className="mt-2 text-[10px] text-slate-400">{when(sale.completedAt, locale)}</div>
-                </button>
+                <li key={sale.id}>
+                  <button
+                    type="button"
+                    onClick={() => navigate(`/dashboard/orders/${sale.orderId}`)}
+                    className="si-card"
+                  >
+                    <span className="si-card-row">
+                      <span className="si-card-title si-num">#{sale.orderNumber}</span>
+                      <span className="si-card-amount">
+                        {money(sale.total, sale.currency, locale)}
+                      </span>
+                    </span>
+                    <span className="si-card-row">
+                      <span className="si-card-meta">{sale.customerName}</span>
+                      <span className="si-card-meta">
+                        {codeLabel(sale.paymentMethod, METHOD_NAMES, lang)}
+                      </span>
+                    </span>
+                    <span className="si-card-meta si-num">{when(sale.completedAt, locale)}</span>
+                  </button>
+                </li>
               ))}
-            </div>
+            </ul>
           </>
         )}
 
-        <div className="flex items-center justify-between border-t border-slate-100 px-4 py-3">
-          <button
-            type="button"
-            onClick={() => setPage((value) => Math.max(1, value - 1))}
-            disabled={page <= 1 || loading}
-            className="flex h-9 items-center gap-1 rounded-xl border border-slate-200 px-3 text-[10px] font-bold text-slate-500 disabled:opacity-40"
-          >
-            <ChevronLeft className="size-3.5" /> {t("Previous")}
-          </button>
-          <span className="text-[10px] font-semibold text-slate-400">
-            {result ? result.total.toLocaleString(locale) : "—"} {t("sales")}
+        <div className="si-pager">
+          <span className="si-num">
+            {result && result.total ? (
+              <>
+                {shownFrom.toLocaleString(locale)}–{shownTo.toLocaleString(locale)} {t("of")}{" "}
+                {result.total.toLocaleString(locale)} {t("sales")} · {t("Page")}{" "}
+                {page.toLocaleString(locale)} {t("of")} {totalPages.toLocaleString(locale)}
+              </>
+            ) : loading ? (
+              t("Loading…")
+            ) : (
+              <>
+                {(result?.total ?? 0).toLocaleString(locale)} {t("sales")}
+              </>
+            )}
           </span>
-          <button
-            type="button"
-            onClick={() => setPage((value) => Math.min(totalPages, value + 1))}
-            disabled={!result || page >= totalPages || loading}
-            className="flex h-9 items-center gap-1 rounded-xl border border-slate-200 px-3 text-[10px] font-bold text-slate-500 disabled:opacity-40"
-          >
-            {t("Next")}
-            <ChevronRight className="size-3.5" />
-          </button>
+          <span className="si-pager-buttons">
+            <button
+              type="button"
+              onClick={() => setPage((value) => Math.max(1, value - 1))}
+              disabled={page <= 1 || loading}
+            >
+              <ChevronLeft className="size-3.5 rtl:rotate-180" aria-hidden="true" /> {t("Previous")}
+            </button>
+            <button
+              type="button"
+              onClick={() => setPage((value) => Math.min(totalPages, value + 1))}
+              disabled={!result || page >= totalPages || loading}
+            >
+              {t("Next")}
+              <ChevronRight className="size-3.5 rtl:rotate-180" aria-hidden="true" />
+            </button>
+          </span>
         </div>
       </div>
     </div>
