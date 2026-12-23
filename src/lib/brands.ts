@@ -10,21 +10,32 @@
  */
 
 const LOCAL_LOGOS: Record<string, string> = {
-  apple: "/brand-logos/apple.svg",
-  samsung: "/brand-logos/samsung.png",
-  xiaomi: "/brand-logos/xiaomi.svg",
+  acefast: "/brand-logos/acefast.svg",
   anker: "/brand-logos/anker.svg",
-  blackshark: "/brand-logos/blackshark.svg",
+  apple: "/brand-logos/apple.svg",
+  bange: "/brand-logos/bange.svg",
   "black-shark": "/brand-logos/blackshark.svg",
+  blackshark: "/brand-logos/blackshark.svg",
+  cmf: "/brand-logos/cmf.svg",
+  dell: "/brand-logos/dell.svg",
+  infinix: "/brand-logos/infinix.svg",
   lenovo: "/brand-logos/lenovo.svg",
+  "mark-ryden": "/brand-logos/mark-ryden.svg",
+  mlehubl: "/brand-logos/mlehubl.svg",
+  oneplus: "/brand-logos/oneplus.svg",
+  oppo: "/brand-logos/oppo.svg",
   poco: "/brand-logos/poco.png",
+  powerology: "/brand-logos/powerology.webp",
   realme: "/brand-logos/realme.svg",
-  redmagic: "/brand-logos/redmagic.png",
   "red-magic": "/brand-logos/redmagic.png",
+  redmagic: "/brand-logos/redmagic.png",
   redmi: "/brand-logos/redmi.svg",
+  samsung: "/brand-logos/samsung.png",
   tecno: "/brand-logos/tecno.svg",
   ugreen: "/brand-logos/ugreen.png",
   vention: "/brand-logos/vention.png",
+  wiwu: "/brand-logos/wiwu.svg",
+  xiaomi: "/brand-logos/xiaomi.svg",
 };
 
 export interface BrandMeta {
