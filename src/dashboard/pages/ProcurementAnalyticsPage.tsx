@@ -1,3 +1,4 @@
+import { loadStockLevels, type StockLevel } from "@/dashboard/data/receivingTerms";
 import { PageHeader } from "@/dashboard/components/layout/PageTitle";
 import { useLanguage } from "@/dashboard/i18n";
 import DashboardResponsiveTable from "@/dashboard/components/DashboardResponsiveTable";
@@ -61,13 +62,25 @@ export default function ProcurementAnalyticsPage() {
     };
   }, [load]);
 
+  const [levels, setLevels] = useState<ReadonlyMap<string, StockLevel>>(new Map());
+  useEffect(() => {
+    let active = true;
+    // Without levels every item falls back to the general target.
+    loadStockLevels()
+      .then((next) => active && setLevels(next))
+      .catch((cause) => console.warn("[procurement-analytics] stock levels failed", cause));
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const analytics = useMemo(
     () => (workspace ? buildProcurementAnalytics(workspace) : null),
     [workspace],
   );
   const suggestions = useMemo(
-    () => (workspace && validTarget ? buildReorderSuggestions(workspace, parsedTarget) : []),
-    [parsedTarget, validTarget, workspace],
+    () => (workspace && validTarget ? buildReorderSuggestions(workspace, parsedTarget, levels) : []),
+    [levels, parsedTarget, validTarget, workspace],
   );
 
   const tr = (en: string, arabic: string) => (lang === "ar" ? arabic : en);
@@ -282,7 +295,13 @@ export default function ProcurementAnalyticsPage() {
         <div className="analytics-panel-header">
           <div className="min-w-0">
             <h2>{t("Suggested reorder")}</h2>
-            <p>{t("Uses current stock plus quantities already on open purchase orders.")}</p>
+            <p>
+              {t("Uses current stock plus quantities already on open purchase orders.")}{" "}
+              {tr(
+                "An item's own minimum and maximum come before the general target.",
+                "حدود الصنف الأدنى والأعلى تتقدّم على الهدف العام.",
+              )}
+            </p>
           </div>
           <label className="analytics-target">
             {t("Target stock")}
@@ -331,7 +350,14 @@ export default function ProcurementAnalyticsPage() {
                   <td className={item.recommendedSupplierName ? "" : "muted"}>
                     {item.recommendedSupplierName ?? t("No supplier history")}
                   </td>
-                  <td className="num strong">{item.suggestedQuantity}</td>
+                  <td className="num strong">
+                    {item.suggestedQuantity}
+                    {item.min !== null || item.max !== null ? (
+                      <span className="block text-[11px] font-medium text-muted-foreground">
+                        {tr("Min", "أدنى")} {item.min ?? "—"} · {tr("Max", "أعلى")} {item.max ?? "—"}
+                      </span>
+                    ) : null}
+                  </td>
                 </tr>
               ))}
             </tbody>

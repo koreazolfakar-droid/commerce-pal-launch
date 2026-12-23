@@ -1453,6 +1453,105 @@ try {
     checked("parallel scan receiving counts each scan once and never exceeds the order");
   }
 
+  {
+    // Gifts, the 2% limit and stock levels on a real server. The draft is voided
+    // and the product archived, so the figures checked below do not change.
+    const giftProduct = data(
+      await admin
+        .from("store_products")
+        .insert({ title: `${prefix} Gift`, handle: `${prefix}-gift`, status: "active" })
+        .select("id")
+        .single(),
+      "gift product",
+    );
+    const giftVariant = data(
+      await admin
+        .from("store_product_variants")
+        .insert({ product_id: giftProduct.id, title: "Default", sku: `${prefix}-GIFT` })
+        .select("id")
+        .single(),
+      "gift variant",
+    );
+    const draftId = await rpc(staff, "create_store_receiving", {
+      p_purchase_order_id: poId,
+      p_invoice_number: `${prefix}-invoice-gift`,
+      p_receiving_employee_label: null,
+      p_notes: null,
+      p_lines: [
+        {
+          purchase_order_item_id: poItem.id,
+          received_quantity: 1,
+          damaged_quantity: 0,
+          rejected_quantity: 1,
+          rejection_reason: "Box open",
+          unit_cost: 21,
+          overage_confirmed: false,
+          overage_reason: null,
+        },
+      ],
+    });
+    const requestId = randomUUID();
+    const gift = { code: `${prefix}-GIFT`, quantity: 2, reason: "Promotion" };
+    const sameGift = await Promise.all(
+      [1, 2, 3, 4].map(() =>
+        staff.rpc("add_receiving_gift", {
+          p_receiving_id: draftId,
+          p_request_id: requestId,
+          p_input: gift,
+        }),
+      ),
+    );
+    assert.deepEqual(sameGift.map((r) => r.error), [null, null, null, null]);
+    assert.equal(new Set(sameGift.map((r) => r.data.id)).size, 1);
+    const saved = data(
+      await staff.from("store_receiving_gifts").select("id,quantity").eq("receiving_id", draftId),
+      "staff read gifts",
+    );
+    assert.deepEqual(saved, [{ id: sameGift[0].data.id, quantity: 2 }]);
+    assert.ok(
+      (
+        await staff.from("store_receiving_gifts").update({ quantity: 9 }).eq("id", saved[0].id)
+      ).error,
+      "Gifts are written only through their RPCs",
+    );
+    for (const outsider of [customer, anonymous]) {
+      assert.ok(
+        (
+          await outsider.rpc("add_receiving_gift", {
+            p_receiving_id: draftId,
+            p_request_id: randomUUID(),
+            p_input: gift,
+          })
+        ).error,
+      );
+      assert.equal((await outsider.from("store_receiving_gifts").select("id")).data?.length ?? 0, 0);
+      assert.equal((await outsider.from("store_stock_levels").select("*")).data?.length ?? 0, 0);
+    }
+    // "staff" is an admin in this suite; the limit is for the editor role.
+    const refused = await editor.rpc("approve_store_receiving_v2", {
+      p_receiving_id: draftId,
+      p_expected_updated_at: (await row("store_receivings", draftId)).updated_at,
+    });
+    assert.match(refused.error?.message ?? "", /price difference above 2%/);
+    assert.equal(await stock(), 21, "A refused approval changes no stock");
+    await rpc(staff, "set_stock_level", { p_variant_id: giftVariant.id, p_min: 2, p_max: 9 });
+    assert.ok(
+      (await staff.rpc("set_stock_level", { p_variant_id: giftVariant.id, p_min: 9, p_max: 2 })).error,
+    );
+    await rpc(staff, "remove_receiving_gift", { p_gift_id: saved[0].id });
+    await rpc(staff, "void_store_receiving_v2", {
+      p_receiving_id: draftId,
+      p_expected_updated_at: (await row("store_receivings", draftId)).updated_at,
+      p_reason: "Acceptance only",
+    });
+    // The audit log keeps products from being deleted.
+    data(
+      await admin.from("store_products").update({ status: "archived" }).eq("id", giftProduct.id),
+      "gift cleanup",
+    );
+    checked("gifts are added once, the 2% limit holds for editors, and outsiders see neither");
+  }
+
 
   // Verify brand completeness, weighted cost, procurement relationships and collection creation
   // through the actual staff browser and local database (never production).

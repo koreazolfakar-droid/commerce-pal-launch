@@ -1,4 +1,5 @@
 import { dashboardListHref } from "@/dashboard/lib/listContext";
+import { orderLineUnits } from "@/dashboard/lib/receivingTerms";
 import { useLanguage } from "@/dashboard/i18n";
 import { ArrowLeft, Loader2, Plus, Save, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -19,7 +20,9 @@ const EMPTY_OPTIONS: ProcurementProductOption[] = [];
 type DraftLine = {
   id: string;
   optionKey: string;
+  /** Units paid for; free units are typed separately and added on save. */
   expectedQuantity: string;
+  freeQuantity: string;
   unitCost: string;
 };
 
@@ -114,7 +117,8 @@ export default function PurchaseOrderEditPage({ id }: { id: string }) {
       const loadedLines = found.items.map((line) => ({
         id: line.id,
         optionKey: optionKeyForLine(line, next.productOptions),
-        expectedQuantity: String(line.expectedQuantity),
+        expectedQuantity: String(line.expectedQuantity - line.freeQuantity),
+        freeQuantity: String(line.freeQuantity),
         unitCost: String(line.unitCost),
       }));
       savedLineProducts.current = new Map(loadedLines.map((line) => [line.id, line.optionKey]));
@@ -139,7 +143,7 @@ export default function PurchaseOrderEditPage({ id }: { id: string }) {
 
   const total = useMemo(() => {
     const subtotal = lines.reduce((sum, line) => {
-      const qty = Number(line.expectedQuantity || 0);
+      const qty = Number(line.expectedQuantity || 0); // paid units only
       const cost = Number(line.unitCost || 0);
       return sum + (Number.isFinite(qty) ? qty : 0) * (Number.isFinite(cost) ? cost : 0);
     }, 0);
@@ -180,18 +184,21 @@ export default function PurchaseOrderEditPage({ id }: { id: string }) {
           throw new Error("The same product / variant cannot be added twice.");
         used.add(option.key);
 
-        const expectedQuantity = Number(line.expectedQuantity);
+        const units = orderLineUnits(line.expectedQuantity, line.freeQuantity);
         const unitCost = Number(line.unitCost);
-        if (!Number.isSafeInteger(expectedQuantity) || expectedQuantity <= 0) {
-          throw new Error("Expected quantity must be a positive whole number.");
-        }
+        if (!units)
+          throw new Error(
+            lang === "ar"
+              ? "اكتب كميات صحيحة: مدفوعة أو مجانية، بأعداد صحيحة."
+              : "Enter whole paid or free quantities, at least one unit in total.",
+          );
         if (!line.unitCost.trim() || !Number.isFinite(unitCost) || unitCost < 0)
           throw new Error("Unit cost must be zero or greater.");
 
         return {
           productId: option.productId,
           variantId: option.variantId,
-          expectedQuantity,
+          ...units,
           unitCost,
         };
       });
@@ -393,7 +400,7 @@ export default function PurchaseOrderEditPage({ id }: { id: string }) {
           {lines.map((line, index) => (
             <div
               key={line.id}
-              className="grid gap-2 rounded-xl border border-slate-100 bg-slate-50/60 p-3 md:grid-cols-[1fr_120px_140px_38px] md:items-end"
+              className="grid gap-2 rounded-xl border border-slate-100 bg-slate-50/60 p-3 md:grid-cols-[1fr_110px_90px_130px_38px] md:items-end"
             >
               <label>
                 <FieldLabel>{t("Product / Variant")}</FieldLabel>
@@ -438,16 +445,33 @@ export default function PurchaseOrderEditPage({ id }: { id: string }) {
                 })()}
               </label>
               <label>
-                <FieldLabel>{t("Expected qty")}</FieldLabel>
+                <FieldLabel>{lang === "ar" ? "الكمية المدفوعة" : "Paid qty"}</FieldLabel>
                 <input
                   type="number"
-                  min={1}
+                  min={0}
                   step={1}
                   value={line.expectedQuantity}
                   onChange={(e) =>
                     setLines((current) =>
                       current.map((item) =>
                         item.id === line.id ? { ...item, expectedQuantity: e.target.value } : item,
+                      ),
+                    )
+                  }
+                  className="h-10 w-full rounded-xl border border-slate-200 px-3 text-[12px]"
+                />
+              </label>
+              <label>
+                <FieldLabel>{lang === "ar" ? "مجاني" : "Free qty"}</FieldLabel>
+                <input
+                  type="number"
+                  min={0}
+                  step={1}
+                  value={line.freeQuantity}
+                  onChange={(e) =>
+                    setLines((current) =>
+                      current.map((item) =>
+                        item.id === line.id ? { ...item, freeQuantity: e.target.value } : item,
                       ),
                     )
                   }
@@ -492,6 +516,7 @@ export default function PurchaseOrderEditPage({ id }: { id: string }) {
                 id: crypto.randomUUID(),
                 optionKey: option.key,
                 expectedQuantity: "1",
+                freeQuantity: "0",
                 unitCost: "0",
               },
             ]);

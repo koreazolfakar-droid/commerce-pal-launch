@@ -22,6 +22,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useDashboardRealtimeRefresh } from "@/dashboard/hooks/useDashboardRealtimeRefresh";
 import InventoryMovementHistoryDrawer from "@/dashboard/components/inventory/InventoryMovementHistoryDrawer";
+import StockLevelDialog from "@/dashboard/components/inventory/StockLevelDialog";
+import { loadStockLevels, type StockLevel } from "@/dashboard/data/receivingTerms";
 import InventoryGroupedList from "@/dashboard/components/inventory/InventoryGroupedList";
 import {
   adjustInventoryDelta,
@@ -99,6 +101,18 @@ export default function InventoryManagerPage() {
   const inventoryDirty = pendingDraftCount > 0;
   useDashboardUnsavedChanges(inventoryDirty);
   const [historyRow, setHistoryRow] = useState<InventoryRow | null>(null);
+  const [levels, setLevels] = useState<ReadonlyMap<string, StockLevel> | null>(null);
+  const [levelRow, setLevelRow] = useState<InventoryRow | null>(null);
+  useEffect(() => {
+    let active = true;
+    // Optional: the list stays usable when the levels cannot be read.
+    loadStockLevels()
+      .then((next) => active && setLevels(next))
+      .catch((cause) => console.warn("[dashboard-inventory] stock levels failed", cause));
+    return () => {
+      active = false;
+    };
+  }, []);
   const [page, setPage] = useDashboardQueryState<number>("page", 1);
   const [pageSize, setPageSize] = useDashboardQueryState<number>("pageSize", 20, [20, 50, 100]);
 
@@ -644,6 +658,8 @@ export default function InventoryManagerPage() {
           onCommit={(row) => void commitAbsolute(row)}
           onChangeBy={(row, delta) => void changeBy(row, delta)}
           onHistory={(row) => setHistoryRow(row)}
+          levels={levels}
+          onLevel={setLevelRow}
         />
         {!totalCount && (
           <div className="sc-inv-empty">
@@ -744,6 +760,22 @@ export default function InventoryManagerPage() {
         )}
       </div>
 
+      {levelRow && (
+        <StockLevelDialog
+          row={levelRow}
+          level={levels?.get(levelRow.variantId)}
+          onClose={() => setLevelRow(null)}
+          onSaved={(saved) => {
+            setLevels((current) => {
+              const next = new Map(current ?? []);
+              if (saved.min === null && saved.max === null) next.delete(saved.variantId);
+              else next.set(saved.variantId, saved);
+              return next;
+            });
+            setLevelRow(null);
+          }}
+        />
+      )}
       <InventoryMovementHistoryDrawer
         row={historyRow}
         open={Boolean(historyRow)}
