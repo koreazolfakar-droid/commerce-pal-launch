@@ -21,14 +21,17 @@ export default function AnalyticsContext({ snapshot }: { snapshot: AnalyticsSnap
               <Link key={order.id} href={`/dashboard/orders/${order.id}`}>
                 <div>
                   <strong>
-                    #{order.orderNumber} · {order.customer}
+                    <bdi dir="ltr">#{order.orderNumber}</bdi> · <bdi>{order.customer}</bdi>
                   </strong>
                   <small>
-                    {new Date(order.createdAt).toLocaleString(locale)} · {t(order.status)} ·{" "}
-                    {t(order.paymentStatus)}
+                    {new Date(order.createdAt).toLocaleString(locale, {
+                      dateStyle: "medium",
+                      timeStyle: "short",
+                    })}{" "}
+                    · {t(order.status)} · {t(order.paymentStatus)}
                   </small>
                 </div>
-                <b>{money(order.total, order.currency)}</b>
+                <b dir="ltr">{money(order.total, order.currency)}</b>
               </Link>
             ))}
           </div>
@@ -47,8 +50,10 @@ export default function AnalyticsContext({ snapshot }: { snapshot: AnalyticsSnap
                 <div>
                   <Link href="/dashboard/brands">{brand.name}</Link>
                   <span>
-                    {money(brand.revenue)} ·{" "}
-                    {(brand.share ?? 0).toLocaleString(locale, { maximumFractionDigits: 1 })}%
+                    <bdi dir="ltr">{money(brand.revenue)}</bdi>
+                    <b>
+                      {(brand.share ?? 0).toLocaleString(locale, { maximumFractionDigits: 1 })}%
+                    </b>
                   </span>
                 </div>
                 <progress value={brand.share ?? 0} max={100} aria-label={brand.name} />

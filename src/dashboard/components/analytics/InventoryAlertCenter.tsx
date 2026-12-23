@@ -5,6 +5,7 @@ import { useLanguage } from "@/dashboard/i18n";
 import { loadInventoryAlerts, type AlertSort, type AlertStatus } from "@/dashboard/data/analytics";
 import { useAnalyticsResource } from "@/dashboard/hooks/useAnalyticsResource";
 import { inventoryHref } from "@/dashboard/lib/analytics";
+import { dashboardLocale } from "@/dashboard/lib/format";
 import {
   AnalyticsEmpty,
   AnalyticsError,
@@ -40,7 +41,7 @@ export default function InventoryAlertCenter({ revision }: { revision: number })
     if (data && page > pages) setPage(pages);
   }, [data, page, pages]);
   const label = { out: "Out of stock", critical: "Critical stock", low: "Low stock" };
-  const count = (n: number) => n.toLocaleString(lang === "ar" ? "ar" : "en-US");
+  const count = (n: number) => n.toLocaleString(dashboardLocale(lang));
   const pending = search.trim() !== debounced;
   return (
     <AnalyticsPanel
@@ -123,7 +124,10 @@ export default function InventoryAlertCenter({ revision }: { revision: number })
                     {t("Threshold")}: {count(item.threshold)}
                   </small>
                 </div>
-                <span className={`analytics-status ${item.status}`}>{t(label[item.status])}</span>
+                <span className={`analytics-status ${item.status}`}>
+                  <i aria-hidden="true" />
+                  {t(label[item.status])}
+                </span>
                 <div className="analytics-row-actions">
                   <Link
                     className="analytics-button"
@@ -150,6 +154,7 @@ export default function InventoryAlertCenter({ revision }: { revision: number })
             </span>
             <div>
               <button
+                type="button"
                 className="analytics-button"
                 aria-label={t("Previous page")}
                 disabled={page === 1}
@@ -158,6 +163,7 @@ export default function InventoryAlertCenter({ revision }: { revision: number })
                 <ChevronLeft className="size-4 rtl:rotate-180" />
               </button>
               <button
+                type="button"
                 className="analytics-button"
                 aria-label={t("Next page")}
                 disabled={page >= pages}
