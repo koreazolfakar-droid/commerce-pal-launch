@@ -1074,7 +1074,7 @@ export async function getDashboardSecuritySnapshot(): Promise<DashboardSecurityS
 export async function requestDashboardPasswordReset(email: string, captchaToken?: string) {
   const normalizedEmail = email.trim().toLowerCase();
   if (!normalizedEmail) throw new Error("Enter your dashboard email first.");
-  if (normalizedEmail.length > 320 || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(normalizedEmail)) {
+  if (normalizedEmail.length > 320 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
     throw new Error("Enter a valid dashboard email address.");
   }
   if (isDashboardTurnstileConfigured && !captchaToken) {

@@ -157,3 +157,17 @@ test("login supports Arabic RTL and a persisted light or dark appearance", () =>
   assert.match(login, /toggleTheme/);
   assert.match(login, /data-login-theme=\{theme\}/);
 });
+
+test("password reset accepts real email addresses and rejects malformed ones", () => {
+  const start = catalog.indexOf("export async function requestDashboardPasswordReset");
+  const body = catalog.slice(start, catalog.indexOf("\n}\n", start));
+  const literal = body.match(/!\/(.+)\/\.test\(normalizedEmail\)/);
+  assert.ok(start >= 0 && literal, "the reset request must validate the email");
+  const pattern = new RegExp(literal[1]);
+  for (const email of ["staff@spacecall.com", "a.b+c@mail.example.co"]) {
+    assert.match(email, pattern);
+  }
+  for (const email of ["staff", "staff@spacecall", "a b@example.com", "@example.com"]) {
+    assert.doesNotMatch(email, pattern);
+  }
+});
