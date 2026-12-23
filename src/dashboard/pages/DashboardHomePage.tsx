@@ -178,7 +178,7 @@ function TrendTooltip({
       ) : null}
       <p className="sc-ov-tooltip-meta">
         {metric === "revenue"
-          ? `${formatInteger(point.orders)} ${ar ? "طلب" : point.orders === 1 ? "order" : "orders"}`
+          ? `${formatInteger(point.orders)} ${ar ? (point.orders >= 3 && point.orders <= 10 ? "طلبات" : "طلب") : point.orders === 1 ? "order" : "orders"}`
           : `${formatMoney(point.revenue)} ${ar ? "مبيعات مكتملة" : "completed sales"}`}
       </p>
     </div>
