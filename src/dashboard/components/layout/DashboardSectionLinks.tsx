@@ -25,7 +25,7 @@ export default function DashboardSectionLinks() {
   const { role } = useDashboardIdentity();
   const { capabilities: careCapabilities } = useCareAccess();
   const path = normalizeDashboardPath(location).replace(
-    /^\/dashboard\/receivings\//,
+    /^\/dashboard\/(receivings|receiving-scan)(\/|$)/,
     "/dashboard/receiving/",
   );
   const current = navigation

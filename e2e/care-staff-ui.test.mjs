@@ -574,6 +574,7 @@ test("existing dashboard paths are unchanged", () => {
       "/dashboard/purchase-orders/new",
       "/dashboard/purchase-orders",
       "/dashboard/receiving",
+      "/dashboard/receiving-scan",
       "/dashboard/suppliers",
       "/dashboard/customers",
       "/dashboard/homepage",

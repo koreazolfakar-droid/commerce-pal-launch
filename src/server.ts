@@ -281,6 +281,9 @@ function withDashboardNoStore(request: Request, response: Response): Response {
   // Apply an independent CSP policy so the SSR nonce and existing directives remain intact.
   headers.append("Content-Security-Policy", "frame-ancestors 'none'");
   headers.set("X-Frame-Options", "DENY");
+  // Staff scan product barcodes with the device camera while receiving stock.
+  // The storefront keeps camera=() from withSecurityHeaders.
+  headers.set("Permissions-Policy", "camera=(self), microphone=(self), geolocation=(self), payment=(), display-capture=()");
   return new Response(response.body, {
     status: response.status,
     statusText: response.statusText,
