@@ -26,15 +26,21 @@ const WEEKLY_AFTER_DAYS = 92;
 function bucketTrend(trend: Point[]): Bucket[] {
   if (trend.length <= WEEKLY_AFTER_DAYS)
     return trend.map((point) => ({ ...point, endDate: point.date, days: 1 }));
-  const weeks: Bucket[] = [];
-  for (let i = 0; i < trend.length; i += 7) {
-    const slice = trend.slice(i, i + 7);
+  // Count weeks back from the last day so the latest week is always complete:
+  // a 1-day "week" at the end would read as a collapse in sales. Leftover days
+  // (fewer than 7) join the oldest bucket, and its tooltip says how many days it holds.
+  const leftover = trend.length % 7;
+  const starts: number[] = [];
+  for (let i = leftover; i < trend.length; i += 7) starts.push(i);
+  if (leftover) starts[0] = 0;
+  return starts.map((start, index) => {
+    const slice = trend.slice(start, starts[index + 1] ?? trend.length);
     const sum = (key: "revenue" | "orders") => slice.reduce((total, p) => total + p[key], 0);
     const sumPrevious = (key: "previousRevenue" | "previousOrders") =>
       slice.every((p) => p[key] == null)
         ? null
         : slice.reduce((total, p) => total + (p[key] ?? 0), 0);
-    weeks.push({
+    return {
       date: slice[0].date,
       previousDate: slice[0].previousDate,
       endDate: slice[slice.length - 1].date,
@@ -43,9 +49,8 @@ function bucketTrend(trend: Point[]): Bucket[] {
       orders: sum("orders"),
       previousRevenue: sumPrevious("previousRevenue"),
       previousOrders: sumPrevious("previousOrders"),
-    });
-  }
-  return weeks;
+    };
+  });
 }
 
 /**
@@ -105,8 +110,11 @@ export default function AnalyticsCharts({
     return (
       <div className="analytics-chart-tooltip">
         <strong>
-          {point.days > 1 ? (ar ? "أسبوع " : "Week of ") : ""}
+          {point.days === 7 ? (ar ? "أسبوع " : "Week of ") : ""}
           {label(point)} · UTC
+          {point.days > 1 && point.days !== 7
+            ? ` · ${integer(point.days)} ${ar ? (point.days >= 11 ? "يومًا" : "أيام") : "days"}`
+            : ""}
         </strong>
         <span>
           <i className={revenue ? "current" : "current bar"} aria-hidden="true" />
@@ -183,7 +191,7 @@ export default function AnalyticsCharts({
         const hasData = snapshot.trend.some(
           (p) => p[key] !== 0 || (compare && (p[previousKey] ?? 0) !== 0),
         );
-        const selectedPoint = snapshot.trend.find((p) => p.date === selected);
+        const selectedPoint = buckets.find((p) => p.date === selected);
         const total = revenue ? snapshot.current.netSales : snapshot.current.orders;
         const prior = revenue ? snapshot.previous?.netSales : snapshot.previous?.orders;
         const summary = `${title}: ${revenue ? money(total) : integer(total)}${
@@ -319,18 +327,14 @@ export default function AnalyticsCharts({
                       onChange={(e) => setSelected(e.target.value)}
                     >
                       <option value="">{t("Choose a date")}</option>
-                      {snapshot.trend.map((p) => (
+                      {buckets.map((p) => (
                         <option key={p.date} value={p.date}>
-                          {date(p.date, true)}
+                          {label(p)}
                         </option>
                       ))}
                     </select>
                   </label>
-                  {selectedPoint && (
-                    <div aria-live="polite">
-                      {detail({ ...selectedPoint, endDate: selectedPoint.date, days: 1 }, revenue)}
-                    </div>
-                  )}
+                  {selectedPoint && <div aria-live="polite">{detail(selectedPoint, revenue)}</div>}
                 </div>
               </>
             ) : (

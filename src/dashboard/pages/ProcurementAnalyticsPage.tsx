@@ -177,7 +177,8 @@ export default function ProcurementAnalyticsPage() {
           />
           <SmartKpi
             title="Damage rate"
-            value={`${(analytics.damageRate * 100).toFixed(1)}%`}
+            // No approved receipts means no rate yet; "0.0%" would claim a perfect record.
+            value={receivedTotal ? `${(analytics.damageRate * 100).toFixed(1)}%` : "—"}
             current={analytics.damageRate}
             status={analytics.damageRate >= 0.05 ? "warning" : "normal"}
             helper={tr("Damaged share of approved receiving", "نسبة التالف من الاستلام المعتمد")}
