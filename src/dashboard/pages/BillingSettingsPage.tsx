@@ -12,6 +12,7 @@ import {
 import { useLanguage } from "@/dashboard/i18n";
 import { formatMoney, formatNumber, parseAmount } from "@/dashboard/lib/billingFormat";
 import { computeTotals, fromUsd } from "@/dashboard/lib/posCart";
+import "@/dashboard/styles/sales-invoices.css";
 
 type Draft = {
   businessName: string;
@@ -55,15 +56,14 @@ const toDraft = (settings: BillingSettings): Draft => ({
   footerAr: settings.footerAr ?? "",
 });
 
-const inputClass =
-  "h-11 w-full rounded-xl border border-border bg-card px-3 text-sm text-foreground outline-none focus:border-primary focus:ring-4 focus:ring-primary/15 disabled:opacity-60";
+const inputClass = "si-input";
 
 function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   return (
-    <label className="grid gap-1.5 text-sm font-medium text-foreground">
+    <label className="si-field">
       {label}
       {children}
-      {hint ? <span className="text-xs font-normal text-muted-foreground">{hint}</span> : null}
+      {hint ? <span className="si-field-hint">{hint}</span> : null}
     </label>
   );
 }
@@ -82,19 +82,38 @@ function Toggle({
   disabled?: boolean;
 }) {
   return (
-    <label className="flex items-start gap-3 rounded-xl border border-border p-3">
+    <label className="si-check">
       <input
         type="checkbox"
-        className="mt-1 size-4"
         checked={checked}
         disabled={disabled}
         onChange={(event) => onChange(event.target.checked)}
       />
       <span>
-        <span className="block text-sm font-medium text-foreground">{label}</span>
-        {hint ? <span className="block text-xs text-muted-foreground">{hint}</span> : null}
+        <span className="si-check-label">{label}</span>
+        {hint ? <span className="si-check-hint">{hint}</span> : null}
       </span>
     </label>
+  );
+}
+
+function SettingsSection({
+  title,
+  description,
+  children,
+}: {
+  title: string;
+  description: string;
+  children: ReactNode;
+}) {
+  return (
+    <section>
+      <div className="si-settings-intro">
+        <h2>{title}</h2>
+        <p>{description}</p>
+      </div>
+      <div className="si-fields">{children}</div>
+    </section>
   );
 }
 
@@ -124,25 +143,23 @@ export default function BillingSettingsPage() {
 
   if (!settings || !draft) {
     return error ? (
-      <div
-        role="alert"
-        className="mx-auto max-w-lg rounded-2xl border border-rose-200 bg-rose-50 p-5 text-sm text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-200"
-      >
-        {error}
-        <button
-          type="button"
-          onClick={() => void load()}
-          className="ms-3 rounded-lg border border-current px-3 py-1 text-xs font-semibold"
-        >
-          {L("Retry", "إعادة المحاولة")}
-        </button>
+      <div role="alert" className="si-state si-side">
+        <div>
+          <h2>{L("Billing settings could not be loaded", "تعذّر تحميل إعدادات الفوترة")}</h2>
+          <p>{error}</p>
+          <div className="si-state-actions">
+            <button type="button" onClick={() => void load()} className="si-toolbar-button">
+              {L("Retry", "إعادة المحاولة")}
+            </button>
+          </div>
+        </div>
       </div>
     ) : (
-      <div
-        role="status"
-        className="grid min-h-[320px] place-items-center text-sm text-muted-foreground"
-      >
-        <Loader2 className="size-5 animate-spin" aria-hidden="true" />
+      <div role="status" className="si-state">
+        <span className="flex items-center gap-2 text-sm text-muted-foreground">
+          <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+          {L("Loading…", "جارٍ التحميل…")}
+        </span>
       </div>
     );
   }
@@ -150,6 +167,7 @@ export default function BillingSettingsPage() {
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) =>
     setDraft((current) => (current ? { ...current, [key]: value } : current));
   const readOnly = !settings.canEdit;
+  const dirty = !readOnly && JSON.stringify(draft) !== JSON.stringify(toDraft(settings));
   const rate = parseAmount(draft.exchangeRate);
   const step = parseAmount(draft.secondaryRounding);
   const taxRate = parseAmount(draft.taxRate);
@@ -235,15 +253,20 @@ export default function BillingSettingsPage() {
       </PageHeader>
 
       {readOnly ? (
-        <p className="mb-4 rounded-xl border border-border bg-muted/50 p-3 text-sm text-muted-foreground">
+        <p className="si-readonly">
           {L("Only an admin can change billing settings.", "تعديل إعدادات الفوترة للمدير فقط.")}
         </p>
       ) : null}
 
-      <fieldset disabled={readOnly} className="grid gap-4 lg:grid-cols-2">
-        <section className="grid content-start gap-4 rounded-2xl border border-border bg-card p-5 shadow-sm">
-          <h2 className="text-base font-semibold text-foreground">{L("Currency", "العملة")}</h2>
-          <div className="grid gap-3 sm:grid-cols-2">
+      <fieldset disabled={readOnly} className="si-settings">
+        <SettingsSection
+          title={L("Currency", "العملة")}
+          description={L(
+            "Prices are in USD. Set the rate for the second currency customers pay in, and how cash in it is rounded.",
+            "الأسعار بالدولار. حدّد سعر صرف العملة الثانية التي يدفع بها الزبائن، وكيف يُقرَّب النقد بها.",
+          )}
+        >
+          <div className="si-row si-row--3">
             <Field label={L("Exchange rate (1 USD =)", "سعر الصرف (1 دولار =)")}>
               <input
                 inputMode="decimal"
@@ -262,13 +285,7 @@ export default function BillingSettingsPage() {
                 dir="ltr"
               />
             </Field>
-            <Field
-              label={L("Cash rounding", "تقريب النقد")}
-              hint={L(
-                "Amounts in the second currency round to this step.",
-                "تُقرَّب مبالغ العملة الثانية لأقرب قيمة من هذه.",
-              )}
-            >
+            <Field label={L("Cash rounding", "تقريب النقد")}>
               <input
                 inputMode="numeric"
                 value={draft.secondaryRounding}
@@ -277,20 +294,31 @@ export default function BillingSettingsPage() {
                 dir="ltr"
               />
             </Field>
-            <div className="rounded-xl bg-muted/50 p-3 text-sm">
-              <div className="text-xs text-muted-foreground">{L("Example", "مثال")}</div>
-              <div className="mt-1 font-semibold tabular-nums text-foreground">
-                $25.00 ={" "}
-                {rate > 0
-                  ? formatMoney(fromUsd(25, rate, step >= 0 ? step : 0), draft.secondaryCurrency)
-                  : "—"}
-              </div>
-            </div>
           </div>
-        </section>
+          <p className="si-field-hint">
+            {L(
+              "Amounts in the second currency round to this step.",
+              "تُقرَّب مبالغ العملة الثانية لأقرب قيمة من هذه.",
+            )}
+          </p>
+          <div className="si-example">
+            <span>{L("Example", "مثال")}</span>
+            <strong dir="ltr">
+              $25.00 ={" "}
+              {rate > 0
+                ? formatMoney(fromUsd(25, rate, step >= 0 ? step : 0), draft.secondaryCurrency)
+                : "—"}
+            </strong>
+          </div>
+        </SettingsSection>
 
-        <section className="grid content-start gap-4 rounded-2xl border border-border bg-card p-5 shadow-sm">
-          <h2 className="text-base font-semibold text-foreground">{L("Tax", "الضريبة")}</h2>
+        <SettingsSection
+          title={L("Tax", "الضريبة")}
+          description={L(
+            "Whether tax is charged, its rate and name, and whether your prices already include it.",
+            "هل تُطبَّق الضريبة، ونسبتها واسمها، وهل تشملها أسعارك أصلًا.",
+          )}
+        >
           <Toggle
             checked={draft.taxEnabled}
             onChange={(value) => set("taxEnabled", value)}
@@ -300,7 +328,7 @@ export default function BillingSettingsPage() {
               "تظهر على الإيصالات والفواتير كسطر منفصل.",
             )}
           />
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="si-row si-row--2">
             <Field label={L("Rate %", "النسبة %")}>
               <input
                 inputMode="decimal"
@@ -331,18 +359,21 @@ export default function BillingSettingsPage() {
               "عند الإيقاف: تُضاف الضريبة فوق السعر عند الصندوق.",
             )}
           />
-          <p className="text-sm text-muted-foreground">
-            {L("A $100 item →", "صنف بـ100$ ←")}{" "}
-            <strong className="tabular-nums text-foreground">
+          <div className="si-example">
+            <span>{L("A $100 item →", "صنف بـ100$ ←")}</span>
+            <strong>
               {formatMoney(example.total)} ({L("tax", "ضريبة")} {formatMoney(example.tax)})
             </strong>
-          </p>
-        </section>
+          </div>
+        </SettingsSection>
 
-        <section className="grid content-start gap-4 rounded-2xl border border-border bg-card p-5 shadow-sm">
-          <h2 className="text-base font-semibold text-foreground">
-            {L("Business on invoices", "بيانات المتجر على الفواتير")}
-          </h2>
+        <SettingsSection
+          title={L("Business on invoices", "بيانات المتجر على الفواتير")}
+          description={L(
+            "Printed at the top of every invoice and receipt. The footer prints at the bottom, in the document's language.",
+            "تُطبع أعلى كل فاتورة وإيصال. ويُطبع التذييل في الأسفل بلغة المستند.",
+          )}
+        >
           <Field label={L("Business name", "اسم المتجر")}>
             <input
               value={draft.businessName}
@@ -351,7 +382,7 @@ export default function BillingSettingsPage() {
               className={inputClass}
             />
           </Field>
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="si-row si-row--2">
             <Field label={L("Tax number", "الرقم الضريبي")}>
               <input
                 value={draft.taxNumber}
@@ -379,14 +410,14 @@ export default function BillingSettingsPage() {
               className={inputClass}
             />
           </Field>
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="si-row si-row--2">
             <Field label={L("Receipt footer (Arabic)", "تذييل الإيصال (عربي)")}>
               <textarea
                 value={draft.footerAr}
                 maxLength={500}
                 rows={2}
                 onChange={(e) => set("footerAr", e.target.value)}
-                className="rounded-xl border border-border bg-card p-3 text-sm text-foreground outline-none focus:border-primary"
+                className={inputClass}
                 dir="rtl"
               />
             </Field>
@@ -396,18 +427,21 @@ export default function BillingSettingsPage() {
                 maxLength={500}
                 rows={2}
                 onChange={(e) => set("footerEn", e.target.value)}
-                className="rounded-xl border border-border bg-card p-3 text-sm text-foreground outline-none focus:border-primary"
+                className={inputClass}
                 dir="ltr"
               />
             </Field>
           </div>
-        </section>
+        </SettingsSection>
 
-        <section className="grid content-start gap-4 rounded-2xl border border-border bg-card p-5 shadow-sm">
-          <h2 className="text-base font-semibold text-foreground">
-            {L("Register rules", "قواعد الصندوق")}
-          </h2>
-          <div className="grid gap-3 sm:grid-cols-3">
+        <SettingsSection
+          title={L("Register rules", "قواعد الصندوق")}
+          description={L(
+            "Invoice numbering and what a cashier may do without an admin.",
+            "ترقيم الفواتير وما يمكن للكاشير فعله دون المدير.",
+          )}
+        >
+          <div className="si-row si-row--2">
             <Field label={L("Invoice prefix", "بادئة الفاتورة")}>
               <input
                 value={draft.invoicePrefix}
@@ -430,6 +464,14 @@ export default function BillingSettingsPage() {
                 dir="ltr"
               />
             </Field>
+          </div>
+          <div className="si-example">
+            <span>{L("Next invoice looks like", "شكل الفاتورة التالية")}</span>
+            <strong dir="ltr">
+              {draft.invoicePrefix || "INV"}-{formatNumber(123).padStart(6, "0")}
+            </strong>
+          </div>
+          <div className="si-row si-row--2">
             <Field label={L("Cashier discount limit %", "حد خصم الكاشير %")}>
               <input
                 inputMode="decimal"
@@ -439,8 +481,6 @@ export default function BillingSettingsPage() {
                 dir="ltr"
               />
             </Field>
-          </div>
-          <div className="grid gap-3 sm:grid-cols-2">
             <Field
               label={L("Cashier pay-out limit per shift (USD)", "حد سحب الكاشير لكل وردية (USD)")}
               hint={L(
@@ -457,12 +497,6 @@ export default function BillingSettingsPage() {
               />
             </Field>
           </div>
-          <p className="text-xs text-muted-foreground">
-            {L("Next invoice looks like", "شكل الفاتورة التالية")}{" "}
-            <span className="font-semibold text-foreground" dir="ltr">
-              {draft.invoicePrefix || "INV"}-{formatNumber(123).padStart(6, "0")}
-            </span>
-          </p>
           <Toggle
             checked={draft.requireOpenShift}
             onChange={(value) => set("requireOpenShift", value)}
@@ -472,8 +506,36 @@ export default function BillingSettingsPage() {
               "يُعدّ النقد عند الفتح والإغلاق لاكتشاف أي فرق.",
             )}
           />
-        </section>
+        </SettingsSection>
       </fieldset>
+
+      {dirty ? (
+        <div
+          className="si-savebar"
+          role="region"
+          aria-label={L("Unsaved changes", "تغييرات غير محفوظة")}
+        >
+          <span>{L("You have unsaved changes.", "لديك تغييرات غير محفوظة.")}</span>
+          <div className="si-savebar-actions">
+            <button
+              type="button"
+              className="dashboard-button"
+              disabled={saving}
+              onClick={() => setDraft(toDraft(settings))}
+            >
+              {L("Discard", "تجاهل")}
+            </button>
+            <button
+              type="submit"
+              disabled={saving}
+              className="dashboard-button dashboard-button-primary"
+            >
+              {saving ? <Loader2 className="size-3.5 animate-spin" aria-hidden="true" /> : null}
+              {L("Save changes", "حفظ التغييرات")}
+            </button>
+          </div>
+        </div>
+      ) : null}
     </form>
   );
 }

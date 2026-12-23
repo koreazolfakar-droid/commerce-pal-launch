@@ -43,25 +43,14 @@ function CategoryRow({
 }: CategoryActionProps) {
   const { t } = useLanguage();
   return (
-    <div
-      className={
-        "relative rounded-2xl border transition " +
-        (selected
-          ? "border-indigo-200 bg-indigo-50/65 shadow-[0_6px_20px_rgba(89,104,234,.08)]"
-          : "border-transparent bg-white hover:border-slate-200 hover:bg-slate-50/70")
-      }
-    >
+    <div className={"sc-catalog-master-row" + (selected ? " is-selected" : "")}>
       <button
         type="button"
         onClick={onSelect}
-        className={`flex min-h-[72px] w-full items-center gap-3 px-3 py-2.5 text-start sm:min-h-[68px] ${reorderMode ? "pe-24 sm:pe-20" : "pe-14"}`}
+        aria-current={selected ? "true" : undefined}
+        className={`flex min-h-[72px] w-full items-center gap-3 rounded-lg px-3 py-2.5 text-start focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary sm:min-h-[64px] ${reorderMode ? "pe-24 sm:pe-20" : "pe-14"}`}
       >
-        <span
-          className={
-            "grid size-11 shrink-0 place-items-center overflow-hidden rounded-xl sm:size-10 " +
-            (selected ? "bg-white text-indigo-600 shadow-sm" : "bg-slate-100 text-slate-500")
-          }
-        >
+        <span className="grid size-11 shrink-0 place-items-center overflow-hidden rounded-lg border border-border bg-card text-muted-foreground sm:size-10">
           {category.image ? (
             <img src={category.image} alt="" className="size-full object-contain p-1" />
           ) : (
@@ -71,7 +60,7 @@ function CategoryRow({
 
         <span className="min-w-0 flex-1">
           <span className="flex min-w-0 items-center gap-2">
-            <span className="truncate text-[13px] font-black text-slate-700 sm:text-[11.5px]">
+            <span className="truncate text-[13px] font-medium text-foreground">
               {category.name}
             </span>
             {category.featured && (
@@ -81,24 +70,21 @@ function CategoryRow({
                     ? t("Featured on homepage")
                     : t("Featured is saved, but Hidden status takes precedence")
                 }
-                className="shrink-0 rounded-full bg-violet-50 px-1.5 py-0.5 text-[7.5px] font-black uppercase tracking-wide text-violet-700"
+                className="sc-catalog-flag shrink-0"
               >
                 {t("Featured")}
               </span>
             )}
           </span>
-          <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[10px] text-slate-400 sm:text-[9px]">
-            <span className="max-w-[140px] truncate">/{category.slug}</span>
-            <span>•</span>
+          <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+            <bdi dir="ltr" className="max-w-[140px] truncate">
+              /{category.slug}
+            </bdi>
+            <span aria-hidden="true">·</span>
             <span>
-              {productCount} {t("products")}
+              <span className="tabular-nums">{productCount}</span> {t("products")}
             </span>
-            <span
-              className={
-                "rounded-full px-2 py-0.5 font-bold " +
-                (category.active ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-500")
-              }
-            >
+            <span className={"sc-catalog-status " + (category.active ? "is-on" : "is-off")}>
               {category.active ? t("Active") : t("Hidden")}
             </span>
           </span>
@@ -116,7 +102,7 @@ function CategoryRow({
                 onMoveUp();
               }}
               aria-label={"Move " + category.name + " up"}
-              className="grid size-9 place-items-center rounded-xl border border-slate-200 bg-white text-slate-500 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-35"
+              className="grid size-9 place-items-center rounded-lg border border-border bg-card text-muted-foreground transition hover:bg-muted disabled:cursor-not-allowed disabled:opacity-35"
             >
               <ChevronUp className="size-3.5" />
             </button>
@@ -128,7 +114,7 @@ function CategoryRow({
                 onMoveDown();
               }}
               aria-label={"Move " + category.name + " down"}
-              className="grid size-9 place-items-center rounded-xl border border-slate-200 bg-white text-slate-500 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-35"
+              className="grid size-9 place-items-center rounded-lg border border-border bg-card text-muted-foreground transition hover:bg-muted disabled:cursor-not-allowed disabled:opacity-35"
             >
               <ChevronDown className="size-3.5" />
             </button>
@@ -193,7 +179,7 @@ export default function CategoryList({
   if (!categories.length) return null;
 
   return (
-    <div className="space-y-1.5">
+    <div className="space-y-0.5">
       {categories.map((category, index) => (
         <CategoryRow
           key={category.id}
