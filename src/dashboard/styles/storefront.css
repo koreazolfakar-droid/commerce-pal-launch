@@ -224,11 +224,9 @@
   justify-content: space-between;
   gap: 0.5rem;
   min-height: 3rem;
-  padding: 0.5rem 0.75rem 0.5rem 1rem;
+  padding-block: 0.5rem;
+  padding-inline: 1rem 0.75rem;
   border-block-end: 1px solid var(--sf-line);
-}
-[dir="rtl"] .dashboard-theme-scope .sc-sf-panel-head {
-  padding: 0.5rem 1rem 0.5rem 0.75rem;
 }
 .dashboard-theme-scope .sc-sf-panel-head > :first-child {
   min-width: 0;
@@ -287,13 +285,11 @@
 }
 .dashboard-theme-scope .sc-sf-section {
   position: relative;
-  padding: 0.625rem 0.75rem 0.625rem 0.5rem;
+  padding-block: 0.625rem;
+  padding-inline: 0.5rem 0.75rem;
   border-block-end: 1px solid var(--sf-line);
   background: var(--color-card);
   transition: background-color 0.15s ease;
-}
-[dir="rtl"] .dashboard-theme-scope .sc-sf-section {
-  padding: 0.625rem 0.5rem 0.625rem 0.75rem;
 }
 .dashboard-theme-scope .sc-sf-section:last-child {
   border-block-end: 0;
@@ -313,9 +309,6 @@
   border-start-end-radius: 3px;
   border-end-end-radius: 3px;
   background: var(--sf-accent);
-}
-[dir="rtl"] .dashboard-theme-scope .sc-sf-section.is-selected::before {
-  border-radius: 3px 0 0 3px;
 }
 .dashboard-theme-scope .sc-sf-section.is-off .sc-sf-section-name {
   color: var(--sf-quiet);
@@ -423,6 +416,11 @@
   color: var(--sf-quiet);
   font-size: 0.75rem;
   line-height: 1.45;
+}
+
+/* Homepage on/off switches: the off track follows the theme (dark mode). */
+.dashboard-theme-scope .sc-sf [role="switch"].bg-slate-200 {
+  background-color: color-mix(in oklab, var(--sf-quiet) 35%, var(--color-card));
 }
 
 /* Segmented control (preview device, language). */

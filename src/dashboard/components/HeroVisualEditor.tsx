@@ -373,6 +373,7 @@ export function HeroVisualEditor({
                 <input
                   className="mt-1 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-[11px] outline-none focus:border-indigo-400"
                   value={form[key]}
+                  dir={ar ? "rtl" : "ltr"}
                   onFocus={checkpoint}
                   onChange={(event) => onChange({ ...form, [key]: event.target.value })}
                 />

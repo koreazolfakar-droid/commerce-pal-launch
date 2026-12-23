@@ -298,7 +298,7 @@ export default function SeoPage() {
                           ) : (
                             <EyeOff aria-hidden="true" className="size-3.5" />
                           )}
-                          {page.isPublic ? t("Public") : t("Private")}
+                          {page.isPublic ? t("Public") : ar ? "خاص" : t("Private")}
                         </span>
                       </td>
                       <td className="px-3 py-3">

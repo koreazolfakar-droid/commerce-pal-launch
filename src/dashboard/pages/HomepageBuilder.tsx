@@ -262,7 +262,7 @@ function SectionCard({
         <Toggle
           checked={section.enabled}
           onChange={onToggle}
-          label={`${section.enabled ? t("Visible in preview") : t("Hidden from preview")}: ${section.name}`}
+          label={`${t("Visible in preview")}: ${section.name}`}
         />
       </div>
       <div className="sc-sf-section-foot">
@@ -1937,7 +1937,7 @@ export default function HomepageBuilderPage({ initialDeals = false }: { initialD
                       key={String(value)}
                       type="button"
                       aria-pressed={mode === value}
-                      aria-label={t(String(value) === "desktop" ? "Desktop" : String(value) === "tablet" ? "Tablet" : "Mobile")}
+                      aria-label={String(value) === "desktop" ? t("Desktop") : String(value) === "tablet" ? (lang === "ar" ? "الجهاز اللوحي" : "Tablet") : t("Mobile")}
                       onClick={() => setMode(value as DisplayMode)}
                       className={`grid size-8 place-items-center rounded-lg ${
                         mode === value ? "bg-indigo-50 text-indigo-600" : "text-slate-400"
