@@ -128,3 +128,45 @@ test("authenticator sign-in repeats activation and status only when enrollment n
   assert.match(source, /if \(!status\?\.ready\)/);
   assert.doesNotMatch(source, /await logDashboardSecurityEvent/);
 });
+
+test("a user that Auth has just returned is not fetched again before the status checks", () => {
+  assert.match(catalog, /clearDashboardAuthCaches\(\);[\s\S]{0,400}rememberValidatedDashboardUser\(data\.user\);\s*const mfaStatus/);
+  assert.match(catalog, /rememberValidatedDashboardUser\(verified\.user\)/);
+});
+
+test("the passkey ticket is requested early but used once, and never after it may expire", () => {
+  assert.match(mfa, /if \(mode === "choice"\) prepareDashboardPasskeySecondFactor\(\)/);
+  assert.match(catalog, /DASHBOARD_PASSKEY_TICKET_REUSE_MS = 4 \* 60 \* 1000/);
+  const start = catalog.indexOf("async function takeDashboardPasskeyTicket()");
+  const source = catalog.slice(start, catalog.indexOf("\n}\n", start));
+  assert.ok(start > 0);
+  assert.match(source, /dashboardPasskeyTicket = null/);
+  assert.match(source, /prepared\.expiresAt > Date\.now\(\)/);
+  assert.match(source, /requestDashboardPasskeyTicket\(\)/);
+  assert.match(catalog, /function clearDashboardAuthCaches\(\) \{[^}]*dashboardPasskeyTicket = null/);
+});
+
+test("passkey completion proves the step-up while role and factors are checked alongside it", () => {
+  const start = catalog.indexOf("export async function verifyDashboardPasskeySecondFactor()");
+  const source = catalog.slice(start, catalog.indexOf("\n}\n", start));
+  assert.match(catalog, /if \(completeError \|\| completeData\?\.ok !== true\) \{\s*throw/);
+  assert.match(source, /Promise\.all\(\[readDashboardMfaStatus\(stepUp\), stepUp\]\)/);
+  assert.match(source, /if \(!status\?\.ready \|\| !status\.passkeyStepUpReady\)/);
+});
+
+test("browsers may cache the CORS permission of the login functions", async () => {
+  for (const name of ["dashboard-auth-throttle", "dashboard-passkey-stepup"]) {
+    const source = await readFile(
+      new URL(`../supabase/functions/${name}/index.ts`, import.meta.url),
+      "utf8",
+    );
+    assert.match(source, /"Access-Control-Max-Age": "7200"/);
+  }
+});
+
+test("one parent route keeps the dashboard mounted between its home and its sections", async () => {
+  const read = (name) => readFile(new URL(`../src/routes/${name}`, import.meta.url), "utf8");
+  assert.match(await read("dashboard.tsx"), /component: AppMount/);
+  assert.doesNotMatch(await read("dashboard.index.tsx"), /AppMount/);
+  assert.doesNotMatch(await read("dashboard.$.tsx"), /AppMount/);
+});
