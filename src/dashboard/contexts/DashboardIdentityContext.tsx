@@ -1,6 +1,5 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { getDashboardRole, type DashboardRole } from "@/dashboard/data/catalog";
-import { supabase } from "@/integrations/supabase/client";
+import { getDashboardRole, getDashboardUser, type DashboardRole } from "@/dashboard/data/catalog";
 const Context = createContext<{ role: DashboardRole | null; name: string; loading: boolean }>({
   role: null,
   name: "",
@@ -15,13 +14,15 @@ export function DashboardIdentityProvider({ children }: { children: ReactNode })
   });
   useEffect(() => {
     let cancelled = false;
-    Promise.all([getDashboardRole(), supabase.auth.getUser()])
-      .then(([role, { data }]) => {
+    // Both reuse the gate's server-validated user and role, so opening the
+    // dashboard no longer sends a second /auth/v1/user and user_roles read.
+    Promise.all([getDashboardRole(), getDashboardUser()])
+      .then(([role, user]) => {
         if (cancelled) return;
         const name =
-          data.user?.user_metadata?.full_name ||
-          data.user?.user_metadata?.name ||
-          data.user?.email ||
+          user?.user_metadata?.full_name ||
+          user?.user_metadata?.name ||
+          user?.email ||
           "Staff";
         setIdentity({ role, name: String(name), loading: false });
       })
