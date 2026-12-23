@@ -31,9 +31,11 @@ export async function loadBrandRelationships(brandId: string) {
         while (true) {
           const result = await supabase.from("store_collection_products").select("collection_id,product_id").in("product_id", ids).order("collection_id").order("product_id").range(offset, offset + 99);
           if (result.error) throw new Error(result.error.message);
-          if (!result.data?.length) break;
-          data.push(...result.data);
-          offset += result.data.length;
+          const rows = result.data ?? [];
+          data.push(...rows);
+          offset += rows.length;
+          // A short page is the last one (see LOAD_ALL_ROWS_PAGE_SIZE).
+          if (rows.length < 100) break;
         }
       }
       return data;

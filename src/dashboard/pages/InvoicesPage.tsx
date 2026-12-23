@@ -1,17 +1,10 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useLocation } from "wouter";
-import {
-  ChevronLeft,
-  ChevronRight,
-  FileText,
-  Loader2,
-  RefreshCw,
-  Search,
-  Settings2,
-  Store,
-} from "lucide-react";
+import { ChevronLeft, ChevronRight, RefreshCw, Search, Settings2, Store } from "lucide-react";
+import ListStatusTabs from "@/dashboard/components/layout/ListStatusTabs";
 import { PageHeader } from "@/dashboard/components/layout/PageTitle";
 import "@/dashboard/components/billing/billing.css";
+import "@/dashboard/styles/sales-invoices.css";
 import {
   billingErrorMessage,
   listInvoices,
@@ -30,22 +23,15 @@ export function InvoiceStatusBadge({
   status: Invoice["status"];
   lang: "en" | "ar";
 }) {
-  const tone: Record<Invoice["status"], string> = {
-    paid: "bg-emerald-50 text-emerald-700 ring-emerald-600/20 dark:bg-emerald-950/50 dark:text-emerald-300",
-    partial:
-      "bg-amber-50 text-amber-800 ring-amber-600/20 dark:bg-amber-950/50 dark:text-amber-300",
-    unpaid: "bg-amber-50 text-amber-800 ring-amber-600/20 dark:bg-amber-950/50 dark:text-amber-300",
-    refunded: "bg-slate-100 text-slate-700 ring-slate-500/20 dark:bg-slate-800 dark:text-slate-300",
-    void: "bg-rose-50 text-rose-700 ring-rose-600/20 dark:bg-rose-950/50 dark:text-rose-300",
-  };
   return (
-    <span
-      className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 ring-inset ${tone[status]}`}
-    >
+    <span className={`si-badge si-badge--${status}`}>
       {STATUS_LABELS[status]?.[lang] ?? status}
     </span>
   );
 }
+
+/** Status tabs in the order a cashier acts on them: money still owed first. */
+const STATUS_TAB_ORDER: Invoice["status"][] = ["unpaid", "partial", "paid", "refunded", "void"];
 
 export default function InvoicesPage() {
   const { lang } = useLanguage();
@@ -98,11 +84,33 @@ export default function InvoicesPage() {
     setPage(1);
     setSearch(query.trim());
   };
-  const selectClass =
-    "h-10 rounded-xl border border-border bg-card px-3 text-xs font-medium text-foreground outline-none focus:border-primary";
+  const filtered = Boolean(search || kind || status || channel || from || to);
+  const clearFilters = () => {
+    setQuery("");
+    setSearch("");
+    setKind("");
+    setStatus("");
+    setChannel("");
+    setFrom("");
+    setTo("");
+    setPage(1);
+  };
+  const shownFrom = result && result.total ? (page - 1) * PAGE_SIZE + 1 : 0;
+  const shownTo = result ? Math.min(result.total, (page - 1) * PAGE_SIZE + result.rows.length) : 0;
+  const customerName = (name: string) => (name === "Walk-in customer" && ar ? "زبون مباشر" : name);
+  const metrics: { label: string; value: number | undefined; attention?: boolean }[] = [
+    { label: L("Invoiced", "المفوتر"), value: result?.summary.invoiced },
+    { label: L("Credited", "المرتجع"), value: result?.summary.credited },
+    {
+      label: L("Outstanding", "غير المحصّل"),
+      value: result?.summary.outstanding,
+      attention: (result?.summary.outstanding ?? 0) > 0,
+    },
+    { label: L("Tax collected", "الضريبة المحصلة"), value: result?.summary.tax },
+  ];
 
   return (
-    <div aria-busy={loading}>
+    <div aria-busy={loading} className="sc-list-page">
       <PageHeader
         eyebrow={L("Sales / Billing", "المبيعات / الفوترة")}
         title={L("Invoices", "الفواتير")}
@@ -128,33 +136,30 @@ export default function InvoicesPage() {
         </Link>
       </PageHeader>
 
-      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {[
-          [L("Invoiced", "المفوتر"), result?.summary.invoiced],
-          [L("Credited", "المرتجع"), result?.summary.credited],
-          [L("Outstanding", "غير المحصّل"), result?.summary.outstanding],
-          [L("Tax collected", "الضريبة المحصلة"), result?.summary.tax],
-        ].map(([label, value]) => (
-          <div
-            key={label as string}
-            className="rounded-2xl border border-border bg-card p-4 shadow-sm"
-          >
-            <div className="text-[11px] text-muted-foreground">{label}</div>
-            <div className="mt-1 text-xl font-bold tabular-nums text-foreground">
-              {value === undefined ? "—" : formatMoney(value as number)}
-            </div>
-          </div>
-        ))}
-      </div>
+      <div className="sc-list-panel">
+        <ListStatusTabs<"" | Invoice["status"]>
+          label={L("Status", "الحالة")}
+          value={status}
+          onChange={(value) => {
+            setPage(1);
+            setStatus(value);
+          }}
+          tabs={[
+            { value: "", label: L("All", "الكل") },
+            ...STATUS_TAB_ORDER.map((value) => ({ value, label: STATUS_LABELS[value][lang] })),
+          ]}
+        />
 
-      <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
-        <div className="grid gap-3 border-b border-border p-4">
-          <form onSubmit={submit} role="search" className="flex flex-wrap gap-2">
-            <div className="relative min-w-0 flex-[1_1_240px]">
-              <Search
-                aria-hidden="true"
-                className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
-              />
+        <div className="sc-list-toolbar">
+          <form onSubmit={submit} role="search" className="si-search-form">
+            <label className="sc-list-search">
+              <span className="sr-only">
+                {L(
+                  "Search invoice number, customer or order",
+                  "ابحث برقم الفاتورة أو الزبون أو الطلب",
+                )}
+              </span>
+              <Search aria-hidden="true" />
               <input
                 type="search"
                 value={query}
@@ -167,94 +172,99 @@ export default function InvoicesPage() {
                   "Search invoice number, customer or order",
                   "ابحث برقم الفاتورة أو الزبون أو الطلب",
                 )}
-                className="h-10 w-full rounded-xl border border-border bg-card pe-3 ps-9 text-sm text-foreground outline-none focus:border-primary"
+                className="sc-list-control"
               />
-            </div>
-            <button type="submit" className="dashboard-button dashboard-button-primary h-10">
+            </label>
+            <button type="submit" className="si-toolbar-button">
               {L("Search", "بحث")}
             </button>
           </form>
-          <div className="flex flex-wrap gap-2">
-            <select
-              aria-label={L("Type", "النوع")}
-              value={kind}
-              onChange={(e) => {
-                setPage(1);
-                setKind(e.target.value as typeof kind);
-              }}
-              className={selectClass}
-            >
-              <option value="">{L("All types", "كل الأنواع")}</option>
-              <option value="invoice">{L("Invoices", "فواتير")}</option>
-              <option value="credit_note">{L("Credit notes", "إشعارات دائنة")}</option>
-            </select>
-            <select
-              aria-label={L("Status", "الحالة")}
-              value={status}
-              onChange={(e) => {
-                setPage(1);
-                setStatus(e.target.value as typeof status);
-              }}
-              className={selectClass}
-            >
-              <option value="">{L("All statuses", "كل الحالات")}</option>
-              {(Object.keys(STATUS_LABELS) as Invoice["status"][]).map((value) => (
-                <option key={value} value={value}>
-                  {STATUS_LABELS[value][lang]}
-                </option>
-              ))}
-            </select>
-            <select
-              aria-label={L("Channel", "القناة")}
-              value={channel}
-              onChange={(e) => {
-                setPage(1);
-                setChannel(e.target.value as typeof channel);
-              }}
-              className={selectClass}
-            >
-              <option value="">{L("All channels", "كل القنوات")}</option>
-              <option value="pos">{L("Register", "الصندوق")}</option>
-              <option value="web">{L("Website", "الموقع")}</option>
-            </select>
-            <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
-              {L("From", "من")}
-              <input
-                type="date"
-                value={from}
+          <div className="sc-list-filters si-filters">
+            <div className="sc-list-select is-plain">
+              <select
+                aria-label={L("Type", "النوع")}
+                value={kind}
                 onChange={(e) => {
                   setPage(1);
-                  setFrom(e.target.value);
+                  setKind(e.target.value as typeof kind);
                 }}
-                className={selectClass}
-              />
-            </label>
-            <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
-              {L("To", "إلى")}
-              <input
-                type="date"
-                value={to}
+                className="sc-list-control"
+              >
+                <option value="">{L("All types", "كل الأنواع")}</option>
+                <option value="invoice">{L("Invoices", "فواتير")}</option>
+                <option value="credit_note">{L("Credit notes", "إشعارات دائنة")}</option>
+              </select>
+            </div>
+            <div className="sc-list-select is-plain">
+              <select
+                aria-label={L("Channel", "القناة")}
+                value={channel}
                 onChange={(e) => {
                   setPage(1);
-                  setTo(e.target.value);
+                  setChannel(e.target.value as typeof channel);
                 }}
-                className={selectClass}
-              />
-            </label>
+                className="sc-list-control"
+              >
+                <option value="">{L("All channels", "كل القنوات")}</option>
+                <option value="pos">{L("Register", "الصندوق")}</option>
+                <option value="web">{L("Website", "الموقع")}</option>
+              </select>
+            </div>
+            <div className="si-range">
+              <label>
+                {L("From", "من")}
+                <input
+                  type="date"
+                  value={from}
+                  max={to || undefined}
+                  onChange={(e) => {
+                    setPage(1);
+                    setFrom(e.target.value);
+                  }}
+                  className="sc-list-control"
+                />
+              </label>
+              <label>
+                {L("To", "إلى")}
+                <input
+                  type="date"
+                  value={to}
+                  min={from || undefined}
+                  onChange={(e) => {
+                    setPage(1);
+                    setTo(e.target.value);
+                  }}
+                  className="sc-list-control"
+                />
+              </label>
+            </div>
+            {filtered ? (
+              <button type="button" onClick={clearFilters} className="sc-list-text-button">
+                {L("Clear filters", "مسح الفلاتر")}
+              </button>
+            ) : null}
           </div>
         </div>
 
-        {error ? (
-          <div
-            role="alert"
-            className="m-4 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-200"
-          >
-            {error}
-            <button
-              type="button"
-              onClick={() => void load()}
-              className="ms-3 rounded-lg border border-current px-3 py-1 text-xs font-semibold"
+        <dl
+          className="si-metrics"
+          aria-label={L("Totals for the current filters", "المجاميع حسب الفلاتر الحالية")}
+        >
+          {metrics.map((metric) => (
+            <div
+              key={metric.label}
+              className={`si-metric${metric.attention ? " is-attention" : ""}`}
             >
+              <dt>{metric.label}</dt>
+              <dd>{metric.value === undefined ? "—" : formatMoney(metric.value)}</dd>
+            </div>
+          ))}
+        </dl>
+
+        {error ? (
+          <div role="alert" className="si-alert">
+            <p>{error}</p>
+            <button type="button" onClick={() => void load()} className="si-toolbar-button">
               {L("Retry", "إعادة المحاولة")}
             </button>
           </div>
@@ -263,134 +273,135 @@ export default function InvoicesPage() {
         {loading && !result ? (
           <div
             role="status"
-            className="grid min-h-[280px] place-items-center text-sm text-muted-foreground"
+            aria-label={L("Loading…", "جارٍ التحميل…")}
+            className="border-t border-border"
           >
-            <span className="flex items-center gap-2">
-              <Loader2 className="size-5 animate-spin" aria-hidden="true" />{" "}
-              {L("Loading…", "جارٍ التحميل…")}
-            </span>
+            {Array.from({ length: 6 }, (_, index) => (
+              <div key={index} className="si-skeleton-row" aria-hidden="true">
+                <span />
+                <span />
+                <span />
+                <span />
+              </div>
+            ))}
           </div>
         ) : !result?.rows.length ? (
-          <div className="grid min-h-[260px] place-items-center px-6 text-center">
+          <div className="si-state border-t border-border">
             <div>
-              <FileText className="mx-auto size-8 text-muted-foreground/50" aria-hidden="true" />
-              <p className="mt-3 text-sm font-semibold text-foreground">
-                {L("No invoices yet", "لا توجد فواتير بعد")}
+              <h2>
+                {filtered
+                  ? L("No invoices match these filters", "لا توجد فواتير تطابق هذه الفلاتر")
+                  : L("No invoices yet", "لا توجد فواتير بعد")}
+              </h2>
+              <p>
+                {filtered
+                  ? L("Clear the filters or try another search.", "امسح الفلاتر أو جرّب بحثًا آخر.")
+                  : L(
+                      "Sales from the register appear here automatically.",
+                      "تظهر مبيعات الصندوق هنا تلقائيًا.",
+                    )}
               </p>
-              <p className="mt-1 text-xs text-muted-foreground">
-                {L(
-                  "Sales from the register appear here automatically.",
-                  "تظهر مبيعات الصندوق هنا تلقائيًا.",
+              <div className="si-state-actions">
+                {filtered ? (
+                  <button type="button" onClick={clearFilters} className="si-toolbar-button">
+                    {L("Clear filters", "مسح الفلاتر")}
+                  </button>
+                ) : (
+                  <Link href="/dashboard/pos" className="si-toolbar-button">
+                    {L("Open register", "فتح نقطة البيع")}
+                  </Link>
                 )}
-              </p>
+              </div>
             </div>
           </div>
         ) : (
           <>
             <div className="hidden overflow-x-auto md:block">
-              <table className="w-full min-w-[860px] border-collapse text-sm">
+              <table className="si-table min-w-[820px]">
                 <thead>
-                  <tr className="border-b border-border bg-muted/40 text-[11px] uppercase tracking-wide text-muted-foreground">
-                    <th scope="col" className="px-4 py-3 text-start">
-                      {L("Number", "الرقم")}
-                    </th>
-                    <th scope="col" className="px-4 py-3 text-start">
-                      {L("Date", "التاريخ")}
-                    </th>
-                    <th scope="col" className="px-4 py-3 text-start">
-                      {L("Customer", "الزبون")}
-                    </th>
-                    <th scope="col" className="px-4 py-3 text-start">
-                      {L("Channel", "القناة")}
-                    </th>
-                    <th scope="col" className="px-4 py-3 text-start">
-                      {L("Status", "الحالة")}
-                    </th>
-                    <th scope="col" className="px-4 py-3 text-end">
+                  <tr className="sc-list-thead-row">
+                    <th scope="col">{L("Number", "الرقم")}</th>
+                    <th scope="col">{L("Date", "التاريخ")}</th>
+                    <th scope="col">{L("Customer", "الزبون")}</th>
+                    <th scope="col">{L("Channel", "القناة")}</th>
+                    <th scope="col">{L("Status", "الحالة")}</th>
+                    <th scope="col" className="is-end">
                       {L("Total", "الإجمالي")}
                     </th>
                   </tr>
                 </thead>
                 <tbody>
                   {result.rows.map((row) => (
-                    <tr
-                      key={row.id}
-                      onClick={() => navigate(`/dashboard/invoices/${row.id}`)}
-                      className="cursor-pointer border-b border-border/60 transition hover:bg-muted/50"
-                    >
-                      <td className="px-4 py-3 font-semibold text-foreground">
+                    <tr key={row.id} onClick={() => navigate(`/dashboard/invoices/${row.id}`)}>
+                      <td className="whitespace-nowrap">
                         <Link
                           href={`/dashboard/invoices/${row.id}`}
                           onClick={(event) => event.stopPropagation()}
-                          className="underline-offset-4 hover:underline"
+                          className="si-link si-num"
                           dir="ltr"
                         >
                           {row.number}
                         </Link>
                         {row.kind === "credit_note" ? (
-                          <span className="ms-2 text-[11px] font-medium text-muted-foreground">
-                            {L("Credit note", "إشعار دائن")}
-                          </span>
+                          <span className="si-tag ms-2">{L("Credit note", "إشعار دائن")}</span>
                         ) : null}
                       </td>
-                      <td className="px-4 py-3 text-muted-foreground">
+                      <td className="si-muted si-num whitespace-nowrap">
                         {formatDateTime(row.issuedAt, lang)}
                       </td>
-                      <td className="px-4 py-3 text-foreground">
-                        {row.customerName === "Walk-in customer" && ar
-                          ? "زبون مباشر"
-                          : row.customerName}
+                      <td>
+                        <span className="si-cell-truncate" title={row.customerName}>
+                          {customerName(row.customerName)}
+                        </span>
                         {row.orderNumber ? (
-                          <span className="text-xs text-muted-foreground" dir="ltr">
-                            {" "}
-                            · #{row.orderNumber}
+                          <span className="si-sub si-num">
+                            {L("Order", "الطلب")} <bdi dir="ltr">#{row.orderNumber}</bdi>
                           </span>
                         ) : null}
                       </td>
-                      <td className="px-4 py-3 text-muted-foreground">
+                      <td className="si-muted">
                         {row.channel === "pos" ? L("Register", "الصندوق") : L("Website", "الموقع")}
                       </td>
-                      <td className="px-4 py-3">
+                      <td>
                         <InvoiceStatusBadge status={row.status} lang={lang} />
                       </td>
-                      <td className="px-4 py-3 text-end font-semibold tabular-nums text-foreground">
-                        {row.kind === "credit_note" ? "−" : ""}
-                        {formatMoney(row.total, row.currency)}
+                      <td
+                        className={`is-end si-num font-semibold${row.status === "void" ? " si-muted line-through" : ""}`}
+                      >
+                        <bdi dir="ltr">
+                          {row.kind === "credit_note" ? "−" : ""}
+                          {formatMoney(row.total, row.currency)}
+                        </bdi>
                       </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
-            <ul className="grid gap-2 p-3 md:hidden">
+            <ul className="si-cards border-t border-border md:hidden">
               {result.rows.map((row) => (
                 <li key={row.id}>
-                  <Link
-                    href={`/dashboard/invoices/${row.id}`}
-                    className="block rounded-xl border border-border bg-card p-3 shadow-sm"
-                  >
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <div className="text-sm font-semibold text-foreground" dir="ltr">
-                          {row.number}
-                        </div>
-                        <div className="truncate text-xs text-muted-foreground">
-                          {row.customerName === "Walk-in customer" && ar
-                            ? "زبون مباشر"
-                            : row.customerName}
-                        </div>
-                      </div>
-                      <div className="text-end">
-                        <div className="text-sm font-bold tabular-nums text-foreground">
+                  <Link href={`/dashboard/invoices/${row.id}`} className="si-card">
+                    <span className="si-card-row">
+                      <span className="si-card-title si-num" dir="ltr">
+                        {row.number}
+                      </span>
+                      <span className="si-card-amount">
+                        <bdi dir="ltr">
                           {row.kind === "credit_note" ? "−" : ""}
                           {formatMoney(row.total, row.currency)}
-                        </div>
-                        <InvoiceStatusBadge status={row.status} lang={lang} />
-                      </div>
-                    </div>
-                    <div className="mt-2 text-[11px] text-muted-foreground">
-                      {formatDateTime(row.issuedAt, lang)}
-                    </div>
+                        </bdi>
+                      </span>
+                    </span>
+                    <span className="si-card-row">
+                      <span className="si-card-meta">{customerName(row.customerName)}</span>
+                      <InvoiceStatusBadge status={row.status} lang={lang} />
+                    </span>
+                    <span className="si-card-meta si-num">
+                      {formatDateTime(row.issuedAt, lang)} ·{" "}
+                      {row.channel === "pos" ? L("Register", "الصندوق") : L("Website", "الموقع")}
+                      {row.kind === "credit_note" ? ` · ${L("Credit note", "إشعار دائن")}` : ""}
+                    </span>
                   </Link>
                 </li>
               ))}
@@ -398,28 +409,35 @@ export default function InvoicesPage() {
           </>
         )}
 
-        <div className="flex items-center justify-between border-t border-border px-4 py-3">
-          <button
-            type="button"
-            onClick={() => setPage((value) => Math.max(1, value - 1))}
-            disabled={page <= 1 || loading}
-            className="flex h-9 items-center gap-1 rounded-xl border border-border px-3 text-xs font-semibold text-muted-foreground disabled:opacity-40"
-          >
-            <ChevronLeft className="size-3.5 rtl:rotate-180" aria-hidden="true" />{" "}
-            {L("Previous", "السابق")}
-          </button>
-          <span className="text-xs text-muted-foreground">
-            {page} / {totalPages} · {result?.total ?? 0}
+        <div className="si-pager">
+          <span className="si-num">
+            {result && result.total
+              ? L(
+                  `${shownFrom}–${shownTo} of ${result.total} · Page ${page} of ${totalPages}`,
+                  `${shownFrom}–${shownTo} من ${result.total} · الصفحة ${page} من ${totalPages}`,
+                )
+              : loading
+                ? L("Loading…", "جارٍ التحميل…")
+                : L("0 invoices", "0 فاتورة")}
           </span>
-          <button
-            type="button"
-            onClick={() => setPage((value) => Math.min(totalPages, value + 1))}
-            disabled={page >= totalPages || loading}
-            className="flex h-9 items-center gap-1 rounded-xl border border-border px-3 text-xs font-semibold text-muted-foreground disabled:opacity-40"
-          >
-            {L("Next", "التالي")}{" "}
-            <ChevronRight className="size-3.5 rtl:rotate-180" aria-hidden="true" />
-          </button>
+          <span className="si-pager-buttons">
+            <button
+              type="button"
+              onClick={() => setPage((value) => Math.max(1, value - 1))}
+              disabled={page <= 1 || loading}
+            >
+              <ChevronLeft className="size-3.5 rtl:rotate-180" aria-hidden="true" />{" "}
+              {L("Previous", "السابق")}
+            </button>
+            <button
+              type="button"
+              onClick={() => setPage((value) => Math.min(totalPages, value + 1))}
+              disabled={page >= totalPages || loading}
+            >
+              {L("Next", "التالي")}{" "}
+              <ChevronRight className="size-3.5 rtl:rotate-180" aria-hidden="true" />
+            </button>
+          </span>
         </div>
       </div>
     </div>

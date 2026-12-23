@@ -59,7 +59,7 @@ test("the state shows what the receiver needs", async () => {
   assert.equal(barcode, PHONE);
   assert.deepEqual(phone, {
     poItemId: ids.phoneLine, productId: ids.phone, variantId: ids.phoneV, title: "Phone", sku: "PH-1",
-    imageUrl: "primary.jpg", ordered: 10, previouslyReceived: 0, remaining: 10,
+    imageUrl: "primary.jpg", ordered: 10, freeOrdered: 0, minStock: null, maxStock: null, previouslyReceived: 0, remaining: 10,
     counted: 3, usable: 2, damaged: 1, unitCost: 12, currentStock: 8, serialTracking: false,
   });
   assert.deepEqual(s.recent.map((r) => [r.result, r.units, r.condition]), [["accepted", 1, "damaged"], ["accepted", 2, "usable"]]);
@@ -254,7 +254,10 @@ test("customers and anonymous callers get nothing; the log cannot be written dir
 
 test("rollback scripts remove everything the migrations add", async () => {
   const { db } = await setup();
-  for (const name of ["20261222100100_receiving_scan", "20261222100000_product_barcodes"])
+  for (const name of [
+    "20261223100100_stock_levels", "20261223100000_receiving_terms",
+    "20261222100100_receiving_scan", "20261222100000_product_barcodes",
+  ])
     await db.exec(await readFile(new URL(`../supabase/rollbacks/${name}.down.sql`, import.meta.url), "utf8"));
   const left = await one(db, "select (select count(*) from pg_class where relname in ('store_receiving_scans','store_product_barcodes'))::int t, (select count(*) from pg_proc where proname ~ 'receiving_scan|product_barcode|scan_code|resolve_product_code')::int f");
   assert.deepEqual(left, { t: 0, f: 0 });

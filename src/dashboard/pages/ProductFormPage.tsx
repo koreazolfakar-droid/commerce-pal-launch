@@ -1,3 +1,4 @@
+import "@/dashboard/styles/product-form.css";
 import {
   ConditionFields,
   EditorInput,
@@ -111,7 +112,7 @@ import {
   PRODUCT_TYPES,
   productFormSectionVisible,
   productTypeExample,
-  productTypeForCategory,
+  productTypeForProduct,
   productTypeTemplate,
   productTypeInSentence,
   type ProductFormSection,
@@ -558,8 +559,8 @@ export default function ProductFormPage({ id }: { id?: string }) {
   };
 
   const selectedProductType = useMemo(
-    () => productTypeForCategory(selectedCategory),
-    [selectedCategory],
+    () => productTypeForProduct(selectedCategory, form.productType),
+    [selectedCategory, form.productType],
   );
   const [typeBusy, setTypeBusy] = useState<string | null>(null);
   // Known types hide options they never use; unknown products keep everything.
@@ -945,7 +946,13 @@ export default function ProductFormPage({ id }: { id?: string }) {
       // Fill the type when empty, and replace one that only came from an
       // earlier tile (a service hides this field, so it can't be fixed by hand).
       const currentType = (form.productType ?? "").trim();
-      if (!currentType || PRODUCT_TYPES.some((other) => other.label === currentType)) {
+      // A shared telecom category can't tell its services apart, so there the
+      // picked type always replaces the text.
+      if (
+        !currentType ||
+        PRODUCT_TYPES.some((other) => other.label === currentType) ||
+        !productTypeForProduct(category, currentType)
+      ) {
         if (currentType !== type.label) update("productType", type.label);
       }
     } catch (cause) {
@@ -1889,15 +1896,15 @@ export default function ProductFormPage({ id }: { id?: string }) {
   };
 
   const collectionSummary = useMemo(() => {
-    if (!collectionIds.length) return "No collections";
+    if (!collectionIds.length) return ar ? "بدون مجموعات" : "No collections";
     if (collectionIds.length === 1) {
       return (
         collections.find((collection) => collection.id === collectionIds[0])?.title ??
-        "1 collection"
+        (ar ? "مجموعة واحدة" : "1 collection")
       );
     }
-    return `${collectionIds.length} collections selected`;
-  }, [collectionIds, collections]);
+    return ar ? `${collectionIds.length} مجموعات مختارة` : `${collectionIds.length} collections selected`;
+  }, [ar, collectionIds, collections]);
 
   // Matches the CSS breakpoint where the editor grid becomes one column.
   const stackedLayout = useMediaQuery("(max-width: 1279px)");
@@ -2201,7 +2208,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
       <Panel
         id="product-inventory"
         title={ar ? "المخزون والأرقام التسلسلية" : "Inventory & Serial Numbers"}
-        subtitle={variantLocked ? t("Managed per variant") : t("SKU · barcode · stock")}
+        subtitle={variantLocked ? t("Managed per variant") : ar ? "الرمز · الباركود · المخزون" : t("SKU · barcode · stock")}
       >
         <div className="grid gap-4 p-5 sm:grid-cols-2">
           <Field
@@ -2267,16 +2274,91 @@ export default function ProductFormPage({ id }: { id?: string }) {
     </>
   );
 
+  // Publish readiness and the setup guide. On stacked layouts both stay above
+  // the fields. On wide screens the review leads the side column and the guide
+  // closes it, sticky, so the form itself starts at the top of the page.
+  const publishReview = (
+      <ProductPublishReview
+        result={publishReadiness}
+        expanded={publishReviewExpanded}
+        busy={saving || pendingAction !== null || mediaBusy || variantsBusy || creatingReference}
+        onToggle={() => setPublishReviewExpanded((current) => !current)}
+        onJump={jumpToPublishIssue}
+        onConfirm={() => submitProduct("Active", true)}
+      />
+  );
+  const setupGuide = (
+      <ProductFormMap
+        sections={[
+          ...(showKindPanel
+            ? [{ id: "product-kind", label: ar ? `تفاصيل ${kind.labelAr}` : `${kind.label} details`, complete: attributeCheck.valid }]
+            : []),
+          { id: "product-information", label: "General", complete: Boolean(effectiveTitle.trim()) },
+          ...(showSection("condition")
+            ? [{ id: "product-condition", label: ar ? "الحالة" : "Condition", complete: Boolean(catalogDetails.condition) }]
+            : []),
+          ...(showSection("warranty")
+            ? [{ id: "product-warranty", label: ar ? "الكفالة" : "Warranty", complete: catalogDetails.warranty.type === "none" || Boolean(catalogDetails.warranty.duration) }]
+            : []),
+          {
+            id: "product-variants",
+            label: servicePackagesMode ? (ar ? "الباقات" : "Packages") : "Variants",
+            complete: servicePackagesMode
+              ? validateServicePackages(servicePackages).valid
+              : Boolean(variantCount || variantColorValue || variantStorageValue),
+          },
+          ...(servicePackagesMode
+            ? []
+            : [{
+                id: "product-inventory",
+                label: "Inventory",
+                complete: variantLocked || (form.stock.trim() !== "" && !validateProductDraft(form).errors.stock),
+              }]),
+          ...(showSection("media") ? [{
+            id: "product-media",
+            label: "Media",
+            complete: Boolean(form.imageUrl || pendingImages.length || existing?.image),
+          }] : []),
+          { id: "product-collections", label: "Collections", complete: collectionIds.length > 0 },
+          {
+            id: "product-organization",
+            label: "Product organization",
+            complete: Boolean(form.productType || form.tags),
+          },
+          ...(id ? [{ id: "product-publishing", label: "Publishing", complete: true }] : []),
+          ...(showSection("specifications")
+            ? [{
+                id: "product-specifications",
+                label: "Specifications",
+                complete: specificationKeys(specificationTemplate).some((key) => Boolean(specifications[key]?.trim())),
+              }]
+            : []),
+          {
+            id: "product-seo",
+            label: "SEO",
+            complete: Boolean(form.seoTitle.trim() && form.seoDescription.trim()),
+          },
+          ...(id && showSection("shipping") ? [{ id: "product-shipping", label: "Shipping", complete: true }] : []),
+          {
+            id: "product-pricing",
+            label: "Pricing",
+            complete: variantLocked || servicePackagesMode || (!validateProductDraft(form).errors.price && !validateProductDraft(form).errors.compareAt),
+          },
+          ...(id ? [{ id: "product-advanced", label: "Advanced", complete: true }] : []),
+        ]}
+      />
+  );
+
   return (
-    <div className={`dashboard-product-editor ${id ? "" : "pb-24 lg:pb-0"}`}>
+    <div className={`dashboard-product-editor pf-editor ${id ? "" : "pb-24 lg:pb-0"}`}>
       <button
         onClick={() => navigate(dashboardListHref("/dashboard/products"))}
-        className="mb-4 inline-flex min-h-10 items-center rounded-lg text-sm font-semibold text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        className="pf-back mb-4 inline-flex min-h-10 items-center rounded-lg text-sm font-semibold text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       >
         {t("← Back to products")}
       </button>
 
-      <div className="dashboard-editor-header mb-7 flex flex-col justify-between gap-5 xl:flex-row xl:items-end">
+      <div className="dashboard-editor-header pf-header mb-7 flex flex-col justify-between gap-5 xl:flex-row xl:items-end">
         <div>
           <div className="dashboard-page-eyebrow mb-2">
             {t("Catalog /")} {id ? t("Edit product") : t("New product")}
@@ -2293,12 +2375,30 @@ export default function ProductFormPage({ id }: { id?: string }) {
               >
                 {t("Draft")}
               </span>
+            ) : existing ? (
+              // The saved status, read at a glance; the Publishing panel changes it.
+              <span
+                data-status={existing.status.toLowerCase()}
+                className={`inline-flex shrink-0 items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold ${
+                  existing.status === "Active"
+                    ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300"
+                    : existing.status === "Draft"
+                      ? "border-amber-500/30 bg-amber-500/10 text-amber-800 dark:text-amber-300"
+                      : "border-border bg-muted text-muted-foreground"
+                }`}
+              >
+                {t(existing.status)}
+              </span>
             ) : null}
           </div>
           <p className="dashboard-page-description mt-2 max-w-2xl">
-            {t(
-              "Pick what you are adding, fill the essentials, and save. Everything else is optional.",
-            )}
+            {id
+              ? ar
+                ? "عدّل التفاصيل ثم احفظ. التعديلات ما بتظهر بالمتجر قبل الحفظ."
+                : "Edit the details, then save. Nothing changes in the store until you save."
+              : t(
+                  "Pick what you are adding, fill the essentials, and save. Everything else is optional.",
+                )}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -2314,7 +2414,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
                   }
                 }}
               >
-                {t("More Actions")}
+                {ar ? "إجراءات أخرى" : t("More Actions")}
               </summary>
               <div className="dashboard-product-more-menu">
                 <button
@@ -2445,6 +2545,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
           ar={ar}
           categories={categories}
           selectedCategoryId={form.categoryId}
+          selectedProductType={form.productType}
           busyTypeId={typeBusy}
           disabled={loading || saving || pendingAction !== null || mediaBusy || variantsBusy || creatingReference}
           onPick={(type) => void pickProductType(type)}
@@ -2496,76 +2597,12 @@ export default function ProductFormPage({ id }: { id?: string }) {
         </div>
       </section>
       ) : null}
-      <div className="dashboard-product-overview">
-      <ProductPublishReview
-        result={publishReadiness}
-        expanded={publishReviewExpanded}
-        busy={saving || pendingAction !== null || mediaBusy || variantsBusy || creatingReference}
-        onToggle={() => setPublishReviewExpanded((current) => !current)}
-        onJump={jumpToPublishIssue}
-        onConfirm={() => submitProduct("Active", true)}
-      />
-      <ProductFormMap
-        dirty={dirty}
-        sections={[
-          ...(showKindPanel
-            ? [{ id: "product-kind", label: ar ? `تفاصيل ${kind.labelAr}` : `${kind.label} details`, complete: attributeCheck.valid }]
-            : []),
-          { id: "product-information", label: "General", complete: Boolean(effectiveTitle.trim()) },
-          ...(showSection("condition")
-            ? [{ id: "product-condition", label: ar ? "الحالة" : "Condition", complete: Boolean(catalogDetails.condition) }]
-            : []),
-          ...(showSection("warranty")
-            ? [{ id: "product-warranty", label: ar ? "الكفالة" : "Warranty", complete: catalogDetails.warranty.type === "none" || Boolean(catalogDetails.warranty.duration) }]
-            : []),
-          {
-            id: "product-variants",
-            label: servicePackagesMode ? (ar ? "الباقات" : "Packages") : "Variants",
-            complete: servicePackagesMode
-              ? validateServicePackages(servicePackages).valid
-              : Boolean(variantCount || variantColorValue || variantStorageValue),
-          },
-          ...(servicePackagesMode
-            ? []
-            : [{
-                id: "product-inventory",
-                label: "Inventory",
-                complete: variantLocked || (form.stock.trim() !== "" && !validateProductDraft(form).errors.stock),
-              }]),
-          ...(showSection("media") ? [{
-            id: "product-media",
-            label: "Media",
-            complete: Boolean(form.imageUrl || pendingImages.length || existing?.image),
-          }] : []),
-          { id: "product-collections", label: "Collections", complete: collectionIds.length > 0 },
-          {
-            id: "product-organization",
-            label: "Product organization",
-            complete: Boolean(form.productType || form.tags),
-          },
-          ...(id ? [{ id: "product-publishing", label: "Publishing", complete: true }] : []),
-          ...(showSection("specifications")
-            ? [{
-                id: "product-specifications",
-                label: "Specifications",
-                complete: specificationKeys(specificationTemplate).some((key) => Boolean(specifications[key]?.trim())),
-              }]
-            : []),
-          {
-            id: "product-seo",
-            label: "SEO",
-            complete: Boolean(form.seoTitle.trim() && form.seoDescription.trim()),
-          },
-          ...(id && showSection("shipping") ? [{ id: "product-shipping", label: "Shipping", complete: true }] : []),
-          {
-            id: "product-pricing",
-            label: "Pricing",
-            complete: variantLocked || servicePackagesMode || (!validateProductDraft(form).errors.price && !validateProductDraft(form).errors.compareAt),
-          },
-          ...(id ? [{ id: "product-advanced", label: "Advanced", complete: true }] : []),
-        ]}
-      />
-      </div>
+      {stackedLayout ? (
+        <div className="dashboard-product-overview">
+          {publishReview}
+          {setupGuide}
+        </div>
+      ) : null}
 
       <fieldset
         disabled={saving || pendingAction !== null || creatingReference}
@@ -2910,10 +2947,12 @@ export default function ProductFormPage({ id }: { id?: string }) {
             defaultOpen={Boolean(id)}
           >
             <div className="p-5">
-              <div className="mb-3 text-[10px] leading-4 text-slate-400">
-                {t(
-                  "A product can now belong to multiple collections. Saving synchronizes the complete membership list.",
-                )}
+              <div className="mb-3 text-xs leading-5 text-muted-foreground">
+                {ar
+                  ? "المنتج ممكن يكون بأكثر من مجموعة. الحفظ بيحدّث كل المجموعات المختارة."
+                  : t(
+                      "A product can now belong to multiple collections. Saving synchronizes the complete membership list.",
+                    )}
               </div>
               <input
                 type="search"
@@ -3174,6 +3213,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
           />
         </div>
         <aside className="dashboard-product-aside space-y-4">
+          {stackedLayout ? null : <div className="pf-aside-overview">{publishReview}</div>}
           {stackedLayout ? null : commercePanels}
           {previewOpen ? (
             <div id="product-preview" tabIndex={-1}>
@@ -3219,12 +3259,12 @@ export default function ProductFormPage({ id }: { id?: string }) {
           {id ? (
           <Panel
             id="product-publishing"
-            title={t("Publishing")}
-            subtitle={t("Storefront visibility")}
+            title={ar ? "النشر" : t("Publishing")}
+            subtitle={ar ? "الظهور في المتجر" : t("Storefront visibility")}
           >
             <div className="space-y-4 p-5">
               <div className="flex items-center justify-between gap-3">
-                <span className="text-sm text-muted-foreground">{t("Current status")}</span>
+                <span className="text-sm text-muted-foreground">{ar ? "الحالة الحالية" : t("Current status")}</span>
                 <span
                   role="status"
                   className="rounded-full border border-border bg-muted px-3 py-1 text-xs font-semibold text-foreground"
@@ -3245,9 +3285,11 @@ export default function ProductFormPage({ id }: { id?: string }) {
                 </SelectField>
               ) : null}
               <p className="text-xs leading-5 text-muted-foreground">
-                {t(
-                  "Only published products appear in the public catalog. Saving a draft keeps it hidden.",
-                )}
+                {ar
+                  ? "المنتجات المنشورة بس بتظهر بالمتجر. حفظه كمسودة بيخلّيه مخفي."
+                  : t(
+                      "Only published products appear in the public catalog. Saving a draft keeps it hidden.",
+                    )}
               </p>
             </div>
           </Panel>
@@ -3255,24 +3297,24 @@ export default function ProductFormPage({ id }: { id?: string }) {
           {id && showSection("shipping") ? (
           <Panel
             id="product-shipping"
-            title={t("Shipping")}
-            subtitle={t("Store-wide delivery configuration")}
+            title={ar ? "التوصيل" : t("Shipping")}
+            subtitle={ar ? "إعدادات توصيل على مستوى المتجر" : t("Store-wide delivery configuration")}
           >
             <div className="space-y-3 p-5 text-sm text-muted-foreground">
               <p>
-                {t("Delivery fees are configured for the store, not individually per product.")}
+                {ar ? "رسوم التوصيل محددة للمتجر كله، مش لكل منتج لحاله." : t("Delivery fees are configured for the store, not individually per product.")}
               </p>
               <a
                 href="/dashboard/settings"
                 className="inline-flex min-h-11 items-center text-sm font-semibold text-primary underline-offset-4 hover:underline"
               >
-                {t("Manage delivery settings")}
+                {ar ? "إدارة إعدادات التوصيل" : t("Manage delivery settings")}
               </a>
             </div>
           </Panel>
           ) : null}
           {existing ? (
-            <Panel id="product-advanced" title={t("Product settings")}>
+            <Panel id="product-advanced" title={ar ? "إعدادات المنتج" : t("Product settings")}>
               <dl className="space-y-2 p-5 text-sm text-muted-foreground">
                 <div className="flex justify-between gap-4">
                   <dt>{t("Handle")}</dt>
@@ -3293,15 +3335,22 @@ export default function ProductFormPage({ id }: { id?: string }) {
               </dl>
             </Panel>
           ) : null}
+          {stackedLayout ? null : <div className="pf-aside-overview pf-aside-guide">{setupGuide}</div>}
         </aside>
       </fieldset>
 
-      <div className="dashboard-product-footer sticky bottom-[calc(3.75rem+env(safe-area-inset-bottom))] z-20 mt-6 rounded-xl border border-border bg-card/95 p-2 shadow-sm backdrop-blur md:bottom-3">
-        {autosaveStatus ? <p className="mb-1 px-1 text-xs text-muted-foreground" role="status">
-          {autosaveStatus === "saved" && !dirty
-            ? (ar ? "تم حفظ المسودة تلقائياً" : "Draft auto-saved")
-            : autosaveStatus === "error" ? (ar ? "تعذّر الحفظ التلقائي. احفظ المسودة يدوياً." : "Auto-save failed. Save your draft manually.") : ""}
-        </p> : null}
+      <div className="dashboard-product-footer sticky bottom-[calc(3.75rem+env(safe-area-inset-bottom))] z-20 mt-6 rounded-xl border border-border bg-card/95 p-2 shadow-sm backdrop-blur md:bottom-3 pf-savebar">
+        {/* Save state sits beside the buttons that change it. */}
+        <div className="pf-savebar-state">
+          <span role="status" className="pf-savebar-dirty" data-dirty={dirty}>
+            {t(dirty ? "Unsaved changes" : "No unsaved changes")}
+          </span>
+          {autosaveStatus ? <p className="pf-savebar-autosave text-xs text-muted-foreground" role="status">
+            {autosaveStatus === "saved" && !dirty
+              ? (ar ? "تم حفظ المسودة تلقائياً" : "Draft auto-saved")
+              : autosaveStatus === "error" ? (ar ? "تعذّر الحفظ التلقائي. احفظ المسودة يدوياً." : "Auto-save failed. Save your draft manually.") : ""}
+          </p> : null}
+        </div>
         {renderCreateActions()}
       </div>
 

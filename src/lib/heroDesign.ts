@@ -25,6 +25,26 @@ export function clampHeroPercent(value: unknown, fallback = 50): number {
     : fallback;
 }
 
+/**
+ * A finished ad image carries its own wording, so the storefront turns the whole
+ * image into the link and no separate button label is needed.
+ */
+export function heroIsArtworkOnly(
+  text: Record<
+    "titleEn" | "titleAr" | "subtitleEn" | "subtitleAr" | "eyebrowEn" | "eyebrowAr",
+    string
+  >,
+): boolean {
+  return ![
+    text.titleEn,
+    text.titleAr,
+    text.subtitleEn,
+    text.subtitleAr,
+    text.eyebrowEn,
+    text.eyebrowAr,
+  ].some((value) => value.trim());
+}
+
 function point(value: unknown): HeroPoint | undefined {
   if (!value || typeof value !== "object") return undefined;
   const p = value as Record<string, unknown>;
