@@ -38,32 +38,23 @@ function normalizeBrandKey(slug: string, label: string) {
 }
 
 /** Returns a restrained optical scale so mixed brand artwork reads at a consistent rail size. */
-function railOpticalScale(slug: string, label: string, aspectRatio: number) {
+function railOpticalScale(slug: string, label: string) {
   const key = normalizeBrandKey(slug, label);
 
-  // Keep optical corrections intentionally modest. The rail now reserves width
-  // from the label length and clips inside that invisible slot, so no logo is
-  // allowed to grow into its neighbour even when merchant artwork has padding.
+  // Corrections only ever shrink. Wide artwork already fills its clipped slot,
+  // so enlarging it would cut off the first and last letters.
   const knownScale: Record<string, number> = {
     apple: 0.88,
     xiaomi: 0.96,
     samsung: 1,
     anker: 1,
-    acefast: 1.1,
     lenovo: 0.98,
     oneplus: 0.96,
     sony: 0.92,
     huawei: 0.95,
     dell: 0.92,
   };
-  if (knownScale[key] !== undefined) return knownScale[key];
-
-  if (aspectRatio >= 5) {
-    return Math.min(1.22, Math.max(1.08, aspectRatio / 6));
-  }
-  if (aspectRatio >= 3.2) return 1.06;
-
-  return 1;
+  return knownScale[key] ?? 1;
 }
 
 export function BrandLogo({ size = 40, ...props }: BrandLogoProps) {
@@ -130,7 +121,7 @@ function LogoImage({
     imageAspectRatio >= 0.85 &&
     imageAspectRatio <= 1.15,
   );
-  const opticalScale = normalizeForRail ? railOpticalScale(slug, label, imageAspectRatio) : 1;
+  const opticalScale = normalizeForRail ? railOpticalScale(slug, label) : 1;
   const displayScale = paddedSquareMerchantWordmark ? Math.max(opticalScale, 1.08) : opticalScale;
   const compactLabelLength = label.replace(/[^a-z0-9]/gi, "").length;
   const normalizedWordmarkRatio = paddedSquareMerchantWordmark
