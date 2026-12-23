@@ -284,6 +284,21 @@
     transform: translateX(calc(var(--hero-shift, 100%) * -1));
   }
 }
+/* Slideshow controls sit straight on the artwork. A hairline of shade keeps
+ * them legible on light banners without a backing panel. */
+.hero-controls svg {
+  filter: drop-shadow(0 0 1px rgb(0 0 0 / 0.6));
+}
+.hero-controls-bar {
+  width: 16px;
+  height: 2px;
+  border-radius: 1px;
+  background: rgb(255 255 255 / 0.4);
+  box-shadow: 0 0 1px rgb(0 0 0 / 0.6);
+}
+[aria-current="true"] > .hero-controls-bar {
+  background: white;
+}
 @media (min-width: 640px) {
   .home-hero-stage[data-multiple] {
     border-radius: 12px;

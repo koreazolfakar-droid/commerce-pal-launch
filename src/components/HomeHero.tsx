@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 
 import { HeroScene } from "@/components/HeroScene";
-import { Pause, Play } from "lucide-react";
+import { ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 
 import { TrustBenefitsRail } from "@/components/TrustBenefitsRail";
@@ -173,15 +173,19 @@ export function HomeHero({
             role="group"
             aria-label={rtl ? "شرائح الهيرو" : "Hero slides"}
           >
-            {/* Slim visible pill, full-height hit targets: the artwork stays readable. */}
-            <div className="pointer-events-auto relative isolate flex max-w-[calc(100%-1rem)] items-center px-1.5 before:absolute before:inset-x-0 before:inset-y-3 before:-z-10 before:rounded-full before:bg-slate-950/45 before:content-['']">
+            {/* Same quiet marker as the bottom navigation: short 2px bars, no pill or blur. */}
+            <div className="hero-controls pointer-events-auto flex max-w-[calc(100%-6rem)] items-center">
               <button
                 type="button"
                 className="grid size-11 shrink-0 place-items-center rounded-full text-lg text-white/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white max-sm:hidden"
                 aria-label={rtl ? "الشريحة السابقة" : "Previous slide"}
                 onClick={() => step(-1)}
               >
-                ‹
+                <ChevronLeft
+                  aria-hidden="true"
+                  className="size-4 rtl:rotate-180"
+                  strokeWidth={1.9}
+                />
               </button>
               <div className="flex min-w-0 flex-1 items-center overflow-x-auto overscroll-x-contain [scrollbar-width:none]">
                 {renderedSlides.map((slide, index) => (
@@ -195,46 +199,43 @@ export function HomeHero({
                     aria-current={index === activeIndex ? "true" : undefined}
                     className="grid h-11 w-6 shrink-0 place-items-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white"
                   >
-                    <span
-                      aria-hidden="true"
-                      className={
-                        index === activeIndex
-                          ? "h-1.5 w-4 rounded-full bg-white"
-                          : "size-1.5 rounded-full bg-white/55"
-                      }
-                    />
+                    <span aria-hidden="true" className="hero-controls-bar" />
                   </button>
                 ))}
               </div>
-              <button
-                type="button"
-                className="grid h-11 w-7 shrink-0 place-items-center rounded-full text-white/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white"
-                aria-label={
-                  playing
-                    ? rtl
-                      ? "إيقاف التقليب التلقائي"
-                      : "Pause slideshow"
-                    : rtl
-                      ? "تشغيل التقليب التلقائي"
-                      : "Play slideshow"
-                }
-                onClick={() => setPlaying(!playing)}
-              >
-                {playing ? (
-                  <Pause aria-hidden="true" className="size-3 fill-current" />
-                ) : (
-                  <Play aria-hidden="true" className="size-3 fill-current" />
-                )}
-              </button>
               <button
                 type="button"
                 className="grid size-11 shrink-0 place-items-center rounded-full text-lg text-white/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white max-sm:hidden"
                 aria-label={rtl ? "الشريحة التالية" : "Next slide"}
                 onClick={() => step(1)}
               >
-                ›
+                <ChevronRight
+                  aria-hidden="true"
+                  className="size-4 rtl:rotate-180"
+                  strokeWidth={1.9}
+                />
               </button>
             </div>
+            <button
+              type="button"
+              className="hero-controls pointer-events-auto absolute bottom-0 end-0 grid size-11 place-items-center rounded-full text-white/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white"
+              aria-label={
+                playing
+                  ? rtl
+                    ? "إيقاف التقليب التلقائي"
+                    : "Pause slideshow"
+                  : rtl
+                    ? "تشغيل التقليب التلقائي"
+                    : "Play slideshow"
+              }
+              onClick={() => setPlaying(!playing)}
+            >
+              {playing ? (
+                <Pause aria-hidden="true" className="size-2.5 fill-current stroke-none" />
+              ) : (
+                <Play aria-hidden="true" className="size-2.5 fill-current stroke-none" />
+              )}
+            </button>
           </div>
         )}
       </section>

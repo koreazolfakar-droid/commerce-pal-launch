@@ -794,7 +794,7 @@ export default function HeroBannersPage() {
       <PageHeader
         eyebrow="Store content / CMS"
         title="Hero banners"
-        description={lang === "ar" ? "بنرات الواجهة الرئيسية، مواعيد عرضها وروابطها وصورها باللغتين. كل شريحة منشورة تتبدّل تلقائيًا كل 5 ثوانٍ بنفس الترتيب." : "Hero banners, their schedule, links and images in both languages. Published slides rotate every 5 seconds, in this order."}
+        description={lang === "ar" ? "بنرات الواجهة الرئيسية، مواعيد عرضها وروابطها وصورها باللغتين. تتبدّل الشرائح المنشورة تلقائيًا كل 5 ثوانٍ حسب ترتيبها." : "Hero banners, their schedule, links and images in both languages. Published slides rotate every 5 seconds, in this order."}
       >
         <button
           onClick={() => window.open("/", "_blank", "noopener,noreferrer")}
