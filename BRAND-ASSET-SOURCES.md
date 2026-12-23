@@ -29,3 +29,23 @@ These files keep the official geometry from the [Simple Icons](https://github.co
 | Lenovo  | `lenovo.svg` (replaces the old Arial-text placeholder) | #E2231A | https://news.lenovo.com/press-kits/ |
 | Sony    | `sony.svg`                    | #000000 | https://www.sony.com                                |
 | HONOR   | `honor.svg`                   | #000000 | https://www.hihonor.com/global/brand-guideline11/basics/logo |
+
+## Remaining stocked brands, added 2026-12
+
+Official files:
+
+| Brand                          | File in `public/brand-logos/` | Source                                                                             |
+| ------------------------------ | ----------------------------- | ---------------------------------------------------------------------------------- |
+| ACEFAST                        | `acefast.svg`                 | https://www.acefast.com                                                            |
+| Infinix                        | `infinix.svg`                 | https://www.infinixmobility.com                                                    |
+| Mietubl (listed as "Mlehubl")  | `mlehubl.svg`                 | https://www.mietubl.com, white letters recoloured #1A1A1A to show on white cards   |
+| Powerology                     | `powerology.webp`             | https://www.powerology.me                                                          |
+
+**Not official files.** The brand sites could not be downloaded from, so these are drawn from the lettering on the products. Replace them when the originals are available.
+
+| Brand      | File in `public/brand-logos/` | Drawn from                                                   |
+| ---------- | ----------------------------- | ------------------------------------------------------------ |
+| BANGE      | `bange.svg`                   | Bag print, set in the similar typeface Krona One             |
+| CMF        | `cmf.svg`                     | Lettering on the watch case                                  |
+| Mark Ryden | `mark-ryden.svg`              | Lettering embossed on the bag                                |
+| WiWU       | `wiwu.svg`                    | Bag label, set in the similar typeface Montserrat            |
