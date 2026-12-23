@@ -17,6 +17,12 @@ test("merchant brand artwork overrides curated local fallbacks", async () => {
     "public/brand-logos/samsung.png",
     "public/brand-logos/ugreen.png",
     "public/brand-logos/vention.png",
+    "public/brand-logos/oneplus.svg",
+    "public/brand-logos/oppo.svg",
+    "public/brand-logos/dell.svg",
+    "public/brand-logos/lenovo.svg",
+    "public/brand-logos/sony.svg",
+    "public/brand-logos/honor.svg",
   ])
     await access(new URL(asset, root));
 
@@ -27,7 +33,18 @@ test("merchant brand artwork overrides curated local fallbacks", async () => {
   ]);
   assert.match(brandLogo, /safeImageSource/);
   assert.match(brandDirectory, /compactBrandIdentity/);
-  for (const name of ["apple", "xiaomi", "anker", "poco", "tecno"]) {
+  for (const name of [
+    "apple",
+    "xiaomi",
+    "anker",
+    "poco",
+    "tecno",
+    "oneplus",
+    "oppo",
+    "dell",
+    "sony",
+    "honor",
+  ]) {
     assert.match(brands, new RegExp(`/${name}\\.(?:svg|png)`));
   }
 });
