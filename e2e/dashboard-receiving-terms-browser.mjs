@@ -160,7 +160,7 @@ try {
   await page.getByText("$96.00").filter({ visible: true }).first().waitFor();
   const line = (sku) =>
     page
-      .locator("div.p-4", { has: page.getByLabel("Invoice cost") })
+      .locator("article.rc-line", { has: page.getByLabel("Invoice cost") })
       .filter({ hasText: sku })
       .last();
   const phoneRow = line("Phone");

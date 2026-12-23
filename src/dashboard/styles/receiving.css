@@ -888,11 +888,10 @@
   }
 }
 /* Phase 4: free units, rejected units and the admin approval limits. */
-.dashboard-theme-scope .rc-metrics .rc-reject-note {
-  grid-column: 1 / -1;
-}
-.dashboard-theme-scope .rc-metrics .rc-reject-note dd {
-  font-weight: 400;
+.dashboard-theme-scope .rc-reject-note {
+  margin: 0.5rem 0 0;
+  color: var(--color-muted-foreground);
+  font-size: 0.8125rem;
 }
 .dashboard-theme-scope .rc-effective {
   color: var(--color-muted-foreground);

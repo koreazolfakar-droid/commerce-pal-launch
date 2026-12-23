@@ -950,14 +950,13 @@ export default function ReceivingDetailPage({ id }: { id: string }) {
                             {variance(rowPriceVariance)}
                           </dd>
                         </div>
-                        {line.rejectionReason ? (
-                          <div className="rc-reject-note">
-                            <dt>{lang === "ar" ? "سبب الرفض" : "Rejected because"}</dt>
-                            <dd>{line.rejectionReason}</dd>
-                          </div>
-                        ) : null}
                       </dl>
                     )}
+                    {!isDraft && line.rejectionReason ? (
+                      <p className="rc-reject-note">
+                        {lang === "ar" ? "سبب الرفض" : "Rejected because"}: {line.rejectionReason}
+                      </p>
+                    ) : null}
 
                     <div className="rc-serials">
                       <div className="rc-serials-head">
