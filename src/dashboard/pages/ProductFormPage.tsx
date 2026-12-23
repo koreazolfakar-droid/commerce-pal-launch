@@ -2371,7 +2371,16 @@ export default function ProductFormPage({ id }: { id?: string }) {
               </span>
             ) : existing ? (
               // The saved status, read at a glance; the Publishing panel changes it.
-              <span className="pf-status-pill" data-status={existing.status.toLowerCase()}>
+              <span
+                data-status={existing.status.toLowerCase()}
+                className={`inline-flex shrink-0 items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold ${
+                  existing.status === "Active"
+                    ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300"
+                    : existing.status === "Draft"
+                      ? "border-amber-500/30 bg-amber-500/10 text-amber-800 dark:text-amber-300"
+                      : "border-border bg-muted text-muted-foreground"
+                }`}
+              >
                 {t(existing.status)}
               </span>
             ) : null}
@@ -3281,7 +3290,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
           {id && showSection("shipping") ? (
           <Panel
             id="product-shipping"
-            title={t("Shipping")}
+            title={ar ? "التوصيل" : t("Shipping")}
             subtitle={ar ? "إعدادات توصيل على مستوى المتجر" : t("Store-wide delivery configuration")}
           >
             <div className="space-y-3 p-5 text-sm text-muted-foreground">

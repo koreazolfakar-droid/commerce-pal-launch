@@ -50,7 +50,7 @@ const SECTION_LABELS_AR: Record<string, string> = {
   Pricing: "السعر",
   Inventory: "المخزون",
   Media: "الصور",
-  Variants: "النسخ",
+  Variants: "المتغيرات",
   Collections: "المجموعات",
   Specifications: "المواصفات",
   SEO: "محركات البحث",

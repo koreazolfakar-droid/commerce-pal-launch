@@ -29,56 +29,6 @@
   line-height: 1.5;
 }
 
-.dashboard-theme-scope .pf-editor .pf-status-pill {
-  display: inline-flex;
-  flex-shrink: 0;
-  align-items: center;
-  gap: 0.375rem;
-  padding: 0.125rem 0.625rem;
-  border: 1px solid var(--color-border);
-  border-radius: 999px;
-  background: var(--color-muted);
-  color: var(--color-foreground);
-  font-size: 0.75rem;
-  font-weight: 500;
-  line-height: 1.25rem;
-}
-
-.dashboard-theme-scope .pf-editor .pf-status-pill::before {
-  content: "";
-  inline-size: 0.375rem;
-  block-size: 0.375rem;
-  border-radius: 999px;
-  background: var(--color-muted-foreground);
-}
-
-.dashboard-theme-scope .pf-editor .pf-status-pill[data-status="active"] {
-  border-color: color-mix(in oklab, #16a34a 35%, var(--color-border));
-  background: color-mix(in oklab, #16a34a 9%, var(--color-card));
-  color: color-mix(in oklab, #166534 85%, var(--color-foreground));
-}
-
-.dashboard-theme-scope .pf-editor .pf-status-pill[data-status="active"]::before {
-  background: #16a34a;
-}
-
-.dashboard-theme-scope .pf-editor .pf-status-pill[data-status="draft"] {
-  border-color: color-mix(in oklab, #d97706 35%, var(--color-border));
-  background: color-mix(in oklab, #d97706 9%, var(--color-card));
-  color: color-mix(in oklab, #92400e 85%, var(--color-foreground));
-}
-
-.dashboard-theme-scope .pf-editor .pf-status-pill[data-status="draft"]::before {
-  background: #d97706;
-}
-
-.dark
-  .dashboard-theme-scope
-  .pf-editor
-  .pf-status-pill:is([data-status="active"], [data-status="draft"]) {
-  color: var(--color-foreground);
-}
-
 /* ------------------------------------------------- AI start (edit mode) */
 
 /* One quiet row: what it does, how many fields it can fill, one button. */
@@ -177,10 +127,12 @@
     align-self: stretch;
   }
 
+  /* Clears the dashboard's sticky top bar (68px + gap, as other sticky
+   * dashboard panels do) and the sticky save bar at the bottom. */
   .dashboard-theme-scope .pf-editor .pf-aside-guide {
     position: sticky;
-    inset-block-start: 1rem;
-    max-block-size: calc(100dvh - 7.5rem);
+    inset-block-start: 5.25rem;
+    max-block-size: calc(100dvh - 11rem);
     overflow-y: auto;
     overscroll-behavior: contain;
     border-radius: var(--pro-radius-card, 0.75rem);
