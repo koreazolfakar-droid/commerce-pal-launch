@@ -23,7 +23,7 @@ export function ReceiptStatus({ status }: { status: string }) {
           ? ar
             ? "ملغى"
             : "Voided"
-          : status.replaceAll("_", " ");
+          : status.charAt(0).toUpperCase() + status.slice(1).replaceAll("_", " ");
   return <span className={`rc-status is-${status}`}>{label}</span>;
 }
 
@@ -193,7 +193,7 @@ export function ReceivedUnitsChart({ receivings }: { receivings: ReceivingSummar
             <Bar
               dataKey="units"
               fill="var(--color-primary)"
-              radius={[3, 3, 0, 0]}
+              radius={[4, 4, 0, 0]}
               maxBarSize={14}
               isAnimationActive={false}
             />
@@ -209,6 +209,31 @@ export function ReceivedUnitsChart({ receivings }: { receivings: ReceivingSummar
           </div>
         ) : null}
       </div>
+      {data.total > 0 ? (
+        <table className="sr-only">
+          <caption>{title}</caption>
+          <thead>
+            <tr>
+              <th scope="col">{ar ? "التاريخ" : "Date"}</th>
+              <th scope="col">{ar ? "دخلت المخزون" : "Added to stock"}</th>
+              <th scope="col">{ar ? "تالف" : "Damaged"}</th>
+              <th scope="col">{ar ? "إيصالات معتمدة" : "Approved receipts"}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {data.days
+              .filter((day) => day.receipts > 0)
+              .map((day) => (
+                <tr key={day.key}>
+                  <th scope="row">{longDate(day.date)}</th>
+                  <td>{integer(day.units)}</td>
+                  <td>{integer(day.damaged)}</td>
+                  <td>{integer(day.receipts)}</td>
+                </tr>
+              ))}
+          </tbody>
+        </table>
+      ) : null}
     </section>
   );
 }

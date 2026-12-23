@@ -125,6 +125,8 @@ function FieldLabel({ children }: { children: React.ReactNode }) {
   );
 }
 
+const RECEIPT_STATUS_FILTERS: readonly string[] = ["all", "draft", "approved", "voided"];
+
 export type ProcurementPageMode = "purchase-orders" | "purchase-order-create" | "receiving";
 
 export default function ReceivingPage({
@@ -155,6 +157,7 @@ export default function ReceivingPage({
   const [receiptStatusFilter, setReceiptStatusFilter] = useDashboardQueryState<string>(
     "receipt",
     "all",
+    RECEIPT_STATUS_FILTERS,
   );
   const [selectedReceiptId, setSelectedReceiptId] = useState<string | null>(null);
   const receivePanelRef = useRef<HTMLElement | null>(null);
@@ -1983,7 +1986,9 @@ export default function ReceivingPage({
                   <div>
                     <dt>{t("Received")}</dt>
                     <dd className={receipt.stockUnits > 0 ? "rc-gain" : ""}>
-                      {receipt.stockUnits > 0 ? `+${receipt.stockUnits}` : receipt.stockUnits}
+                      <bdi dir="ltr">
+                        {receipt.stockUnits > 0 ? `+${receipt.stockUnits}` : receipt.stockUnits}
+                      </bdi>
                     </dd>
                   </div>
                   <div>
@@ -1998,7 +2003,7 @@ export default function ReceivingPage({
                   </div>
                 </dl>
                 <div className="rc-queue-meta mt-2">
-                  <span>{receipt.employee}</span>
+                  <bdi>{receipt.employee}</bdi>
                   <span>{formatDateTime(receipt.receivedAt, lang)}</span>
                 </div>
                 <div className="rc-card-actions">
@@ -2060,12 +2065,16 @@ export default function ReceivingPage({
                     </td>
                     <td className="rc-num">{receipt.invoiceNumber || "—"}</td>
                     <td className={`is-num ${receipt.stockUnits > 0 ? "rc-gain" : ""}`}>
-                      {receipt.stockUnits > 0 ? `+${receipt.stockUnits}` : receipt.stockUnits}
+                      <bdi dir="ltr">
+                        {receipt.stockUnits > 0 ? `+${receipt.stockUnits}` : receipt.stockUnits}
+                      </bdi>
                     </td>
                     <td className={`is-num ${receipt.damagedUnits > 0 ? "rc-loss" : ""}`}>
                       {receipt.damagedUnits}
                     </td>
-                    <td className="max-w-[12rem] truncate">{receipt.employee}</td>
+                    <td className="max-w-[12rem] truncate">
+                      <bdi>{receipt.employee}</bdi>
+                    </td>
                     <td className="whitespace-nowrap rc-muted rc-num">
                       {formatDateTime(receipt.receivedAt, lang)}
                     </td>

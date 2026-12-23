@@ -198,7 +198,7 @@
   color: var(--color-muted-foreground);
   font-size: 0.75rem;
 }
-.dashboard-theme-scope .rc-queue-meta > span {
+.dashboard-theme-scope .rc-queue-meta > :is(span, bdi) {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1061,4 +1061,40 @@
 }
 .dark .dashboard-theme-scope .dashboard-button.rc-danger {
   color: #fda29b;
+}
+
+/* Dark mode: the light status inks above fall below 4.5:1 on dark cards. */
+.dark .dashboard-theme-scope :is(.rc-overdue, .rc-loss, .rc-alert-title),
+.dark .dashboard-theme-scope .rc-metrics :is(dd, .rc-metric-value).rc-loss {
+  color: #fda29b;
+}
+.dark .dashboard-theme-scope :is(.rc-gain, .rc-variance.is-match, .rc-banner > svg),
+.dark .dashboard-theme-scope .rc-metrics dd.rc-variance.is-match {
+  color: #6ee7b7;
+}
+.dark .dashboard-theme-scope .rc-variance.is-off,
+.dark .dashboard-theme-scope .rc-metrics :is(dd, .rc-metric-value).rc-variance.is-off {
+  color: #fcd34d;
+}
+.dark .dashboard-theme-scope .rc-warning {
+  border-color: #92400e;
+  color: #fcd34d;
+}
+.dark .dashboard-theme-scope .rc-alert {
+  border-color: color-mix(in oklab, #fda29b 35%, var(--color-border));
+}
+
+/* Phones: every tap target at least 40px tall. */
+@media (max-width: 767px) {
+  .dashboard-theme-scope :is(.rc-text-button, .rc-back, .rc-cards .rc-link, .rc-queue-po) {
+    min-height: 2.5rem;
+  }
+  .dashboard-theme-scope :is(.rc-cards .rc-link, .rc-queue-po) {
+    display: inline-flex;
+    align-items: center;
+  }
+  .dashboard-theme-scope .rc-icon-button {
+    width: 2.5rem;
+    height: 2.5rem;
+  }
 }
