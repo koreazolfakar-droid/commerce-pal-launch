@@ -21,8 +21,10 @@ export function HeroVisualEditor({
   mode: "desktop" | "mobile";
   language: "en" | "ar";
 }) {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const ar = language === "ar";
+  // Editor chrome follows the dashboard language; the preview follows the slide language.
+  const uiAr = lang === "ar";
   const [selected, setSelected] = useState<keyof HeroLayout>("content");
   const [cropMode, setCropMode] = useState(false);
   const [history, setHistory] = useState<DashboardHeroInput[]>([]);
@@ -122,7 +124,7 @@ export function HeroVisualEditor({
   }, [cropMode, hasPreviewImage]);
 
   return (
-    <div className="space-y-3" dir={ar ? "rtl" : "ltr"}>
+    <div className="space-y-3" dir={uiAr ? "rtl" : "ltr"}>
       <div className="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1">
         <button
           type="button"
@@ -132,9 +134,9 @@ export function HeroVisualEditor({
             !cropMode ? "bg-white text-[#14203a] shadow-sm" : "text-slate-500"
           }`}
         >
-          <span className="block">{ar ? "المحتوى" : "Content"}</span>
+          <span className="block">{uiAr ? "المحتوى" : "Content"}</span>
           <span className="mt-0.5 block text-[8px] font-medium opacity-65">
-            {ar ? "النص والأزرار" : "Text & buttons"}
+            {uiAr ? "النص والأزرار" : "Text & buttons"}
           </span>
         </button>
         <button
@@ -146,26 +148,27 @@ export function HeroVisualEditor({
             cropMode ? "bg-white text-indigo-700 shadow-sm" : "text-slate-500"
           }`}
         >
-          <span className="block">{ar ? "الصورة" : "Image"}</span>
+          <span className="block">{uiAr ? "الصورة" : "Image"}</span>
           <span className="mt-0.5 block text-[8px] font-medium opacity-65">
-            {ar ? "ضبط الصورة باللمس" : "Adjust image by touch"}
+            {uiAr ? "ضبط الصورة باللمس" : "Adjust image by touch"}
           </span>
         </button>
       </div>
 
       <p className="px-1 text-[10px] leading-4 text-slate-400">
         {cropMode
-          ? ar
+          ? uiAr
             ? "اسحب داخل المعاينة لتحديد الجزء المهم من الصورة."
             : "Drag directly on the preview to choose the important image area."
-          : ar
+          : uiAr
             ? "حرّك النص أو الأزرار داخل المعاينة، أو عدّل الحقول مباشرة تحتها."
             : "Move text or buttons in the preview, or edit the fields directly below it."}
       </p>
 
       <div
         ref={host}
-        className={`relative mx-auto w-full overflow-hidden rounded-2xl bg-slate-100 p-0 ${
+        dir={ar ? "rtl" : "ltr"}
+        className={`sc-sf-preview relative mx-auto w-full overflow-hidden rounded-2xl bg-slate-100 p-0 ${
           mode === "desktop" ? "max-w-[360px]" : "max-w-[390px]"
         }`}
         style={{ height: dimensions.height * scale }}
@@ -195,7 +198,7 @@ export function HeroVisualEditor({
           ) : (
             <div className="grid aspect-[16/9] place-items-center rounded-2xl bg-slate-100 px-6 text-center">
               <span className="text-[11px] font-medium text-slate-400">
-                {ar
+                {uiAr
                   ? "ارفع صورة لهذا الجهاز لتبدأ المعاينة"
                   : "Upload an image for this device to start previewing"}
               </span>
@@ -208,7 +211,7 @@ export function HeroVisualEditor({
             className="absolute inset-0 z-20 touch-none cursor-crosshair bg-slate-950/5 outline-none ring-inset focus-visible:ring-2 focus-visible:ring-indigo-500"
             tabIndex={0}
             role="group"
-            aria-label={ar ? "حرّك نقطة تركيز صورة الهيرو" : "Move the hero image focal point"}
+            aria-label={uiAr ? "حرّك نقطة تركيز صورة الهيرو" : "Move the hero image focal point"}
             onPointerDown={(event) => {
               checkpoint();
               event.currentTarget.setPointerCapture(event.pointerId);
@@ -257,7 +260,7 @@ export function HeroVisualEditor({
             }}
           >
             <span className="absolute start-3 top-3 rounded-full bg-slate-950/65 px-2.5 py-1 text-[9px] font-semibold text-white shadow-sm backdrop-blur">
-              {ar ? "اسحب الصورة" : "Drag image focus"}
+              {uiAr ? "اسحب الصورة" : "Drag image focus"}
             </span>
             <span
               aria-hidden="true"
@@ -275,7 +278,7 @@ export function HeroVisualEditor({
         <div className="rounded-xl border border-slate-200 bg-slate-50/50 p-3">
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="text-[10px] font-semibold text-slate-600">
-              {ar ? "أفقي" : "Horizontal focus"} · {focus.x}%
+              {uiAr ? "أفقي" : "Horizontal focus"} · {focus.x}%
               <input
                 type="range"
                 min="0"
@@ -298,7 +301,7 @@ export function HeroVisualEditor({
               />
             </label>
             <label className="text-[10px] font-semibold text-slate-600">
-              {ar ? "عمودي" : "Vertical focus"} · {focus.y}%
+              {uiAr ? "عمودي" : "Vertical focus"} · {focus.y}%
               <input
                 type="range"
                 min="0"
@@ -330,7 +333,7 @@ export function HeroVisualEditor({
               )
             }
           >
-            {ar ? "إعادة تركيز الصورة" : "Reset image focus"}
+            {uiAr ? "إعادة تركيز الصورة" : "Reset image focus"}
           </button>
         </div>
       ) : (
@@ -350,18 +353,18 @@ export function HeroVisualEditor({
               | "secondaryButtonLabelEn";
             const label =
               field === "title"
-                ? ar
+                ? uiAr
                   ? "العنوان"
                   : "Title"
                 : field === "subtitle"
-                  ? ar
+                  ? uiAr
                     ? "النص الوصفي"
                     : "Subtitle"
                   : field === "buttonLabel"
-                    ? ar
+                    ? uiAr
                       ? "نص الزر"
                       : "Button label"
-                    : ar
+                    : uiAr
                       ? "نص الزر الثاني"
                       : "Second button label";
             return (
@@ -370,6 +373,7 @@ export function HeroVisualEditor({
                 <input
                   className="mt-1 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-[11px] outline-none focus:border-indigo-400"
                   value={form[key]}
+                  dir={ar ? "rtl" : "ltr"}
                   onFocus={checkpoint}
                   onChange={(event) => onChange({ ...form, [key]: event.target.value })}
                 />
@@ -381,12 +385,12 @@ export function HeroVisualEditor({
 
       <details className="group overflow-hidden rounded-xl border border-slate-200 bg-white">
         <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-3 py-2 text-[10px] font-semibold text-slate-600 [&::-webkit-details-marker]:hidden">
-          <span>{ar ? "تحكم دقيق" : "Fine controls"}</span>
+          <span>{uiAr ? "تحكم دقيق" : "Fine controls"}</span>
           <span className="text-[9px] text-slate-400 group-open:hidden">
-            {ar ? "اختياري" : "Optional"}
+            {uiAr ? "اختياري" : "Optional"}
           </span>
           <span className="hidden text-[9px] text-slate-400 group-open:inline">
-            {ar ? "إخفاء" : "Hide"}
+            {uiAr ? "إخفاء" : "Hide"}
           </span>
         </summary>
         <div className="space-y-3 border-t border-slate-100 p-3">
@@ -403,7 +407,7 @@ export function HeroVisualEditor({
                 onChange(previous);
               }}
             >
-              {ar ? "تراجع" : "Undo"}
+              {uiAr ? "تراجع" : "Undo"}
             </button>
             <button
               type="button"
@@ -417,14 +421,14 @@ export function HeroVisualEditor({
                 onChange(next);
               }}
             >
-              {ar ? "إعادة" : "Redo"}
+              {uiAr ? "إعادة" : "Redo"}
             </button>
             <button
               type="button"
               className="min-h-10 rounded-lg border px-3 text-[10px]"
               onClick={() => updateConfig({ [layoutKey]: undefined })}
             >
-              {ar ? "إعادة المواضع" : "Reset positions"}
+              {uiAr ? "إعادة المواضع" : "Reset positions"}
             </button>
             <button
               type="button"
@@ -432,10 +436,10 @@ export function HeroVisualEditor({
               onClick={() => setCropMode((value) => !value)}
             >
               {cropMode
-                ? ar
+                ? uiAr
                   ? "تعديل المحتوى"
                   : "Edit content"
-                : ar
+                : uiAr
                   ? "تعديل الصورة"
                   : "Edit image"}
             </button>
@@ -444,7 +448,7 @@ export function HeroVisualEditor({
           {!cropMode ? (
             <>
               <label className="block text-[10px] font-semibold text-slate-600">
-                {ar ? "مكان الأزرار" : "Button placement"}
+                {uiAr ? "مكان الأزرار" : "Button placement"}
                 <select
                   className="mt-1 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3"
                   value={config.buttonPlacement ?? "inline"}
@@ -454,29 +458,29 @@ export function HeroVisualEditor({
                     })
                   }
                 >
-                  <option value="inline">{ar ? "مع النص" : "With text"}</option>
-                  <option value="free">{ar ? "حر داخل الصورة" : "Drag inside hero"}</option>
-                  <option value="below">{ar ? "تحت الصورة" : "Below hero"}</option>
+                  <option value="inline">{uiAr ? "مع النص" : "With text"}</option>
+                  <option value="free">{uiAr ? "حر داخل الصورة" : "Drag inside hero"}</option>
+                  <option value="below">{uiAr ? "تحت الصورة" : "Below hero"}</option>
                 </select>
               </label>
 
               <div className="grid gap-3 sm:grid-cols-3">
                 <label className="text-[10px] font-semibold text-slate-600">
-                  {ar ? "العنصر" : "Element"}
+                  {uiAr ? "العنصر" : "Element"}
                   <select
                     className="mt-1 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-2"
                     value={selected}
                     onChange={(event) => setSelected(event.target.value as keyof HeroLayout)}
                   >
-                    <option value="content">{ar ? "النص" : "Text"}</option>
+                    <option value="content">{uiAr ? "النص" : "Text"}</option>
                     {config.buttonPlacement === "free" ? (
-                      <option value="buttons">{ar ? "الأزرار" : "Buttons"}</option>
+                      <option value="buttons">{uiAr ? "الأزرار" : "Buttons"}</option>
                     ) : null}
                   </select>
                 </label>
                 {(["x", "y"] as const).map((axis) => (
                   <label key={axis} className="text-[10px] font-semibold text-slate-600">
-                    {axis === "x" ? (ar ? "أفقي" : "Horizontal") : ar ? "عمودي" : "Vertical"} ·{" "}
+                    {axis === "x" ? (uiAr ? "أفقي" : "Horizontal") : uiAr ? "عمودي" : "Vertical"} ·{" "}
                     {layout[selected][axis]}%
                     <input
                       type="range"
