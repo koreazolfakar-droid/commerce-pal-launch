@@ -265,7 +265,10 @@ const DASHBOARD_ACCESS_TOKEN_REFRESH_SKEW_MS = 5_000;
 export const DASHBOARD_AUTH_REQUIRED_EVENT = "spacecall:dashboard-auth-required";
 
 let dashboardRoleCache: { userId: string; role: DashboardRole; expiresAt: number } | null = null;
-let dashboardRoleRequest: { userId: string; promise: Promise<DashboardRole | null> } | null = null;
+let dashboardRoleRequest: {
+  userId: string;
+  promise: Promise<{ role: DashboardRole | null; failed: boolean }>;
+} | null = null;
 let dashboardValidatedUserCache: { user: User; expiresAt: number } | null = null;
 let dashboardUserValidationRequest: { userId: string; promise: Promise<User | null> } | null = null;
 let dashboardSessionRefreshRequest: Promise<boolean> | null = null;
@@ -430,20 +433,26 @@ async function requireDashboardRole(): Promise<DashboardRole> {
   return role;
 }
 
-export async function getDashboardRole(): Promise<DashboardRole | null> {
-  const user = await getValidatedDashboardUser();
-  if (!user) return null;
+type DashboardRoleLookup = { role: DashboardRole | null; failed: boolean };
 
-  const userId = user.id;
-  if (dashboardRoleCache?.userId === userId && dashboardRoleCache.expiresAt > Date.now()) {
-    return dashboardRoleCache.role;
-  }
+function readDashboardRoleCache(userId: string) {
+  return dashboardRoleCache?.userId === userId && dashboardRoleCache.expiresAt > Date.now()
+    ? dashboardRoleCache.role
+    : null;
+}
 
-  if (dashboardRoleRequest?.userId === userId) {
-    return dashboardRoleRequest.promise;
-  }
+function cacheDashboardRole(userId: string, role: DashboardRole) {
+  dashboardRoleCache = {
+    userId,
+    role,
+    expiresAt: Date.now() + DASHBOARD_ROLE_CACHE_TTL_MS,
+  };
+}
 
-  const request = (async (): Promise<DashboardRole | null> => {
+function lookupDashboardRole(userId: string): Promise<DashboardRoleLookup> {
+  if (dashboardRoleRequest?.userId === userId) return dashboardRoleRequest.promise;
+
+  const request = (async (): Promise<DashboardRoleLookup> => {
     // RLS remains the authorization boundary for every data query. This cache
     // only removes duplicate role round-trips fired by parallel dashboard loaders.
     const { data, error } = await supabase
@@ -451,31 +460,61 @@ export async function getDashboardRole(): Promise<DashboardRole | null> {
       .select("role")
       .eq("user_id", userId)
       .maybeSingle();
-    if (error) return null;
-    if (!data) {
-      notifyDashboardAuthRequired();
-      return null;
-    }
-
+    if (error) return { role: null, failed: true };
+    if (!data) return { role: null, failed: false };
     const role = data.role === "admin" || data.role === "editor" ? data.role : null;
-    if (role) {
-      dashboardRoleCache = {
-        userId,
-        role,
-        expiresAt: Date.now() + DASHBOARD_ROLE_CACHE_TTL_MS,
-      };
-    } else {
-      notifyDashboardAuthRequired();
-    }
-    return role;
+    return { role, failed: false };
   })();
 
   dashboardRoleRequest = { userId, promise: request };
-  try {
-    return await request;
-  } finally {
+  void request.finally(() => {
     if (dashboardRoleRequest?.promise === request) dashboardRoleRequest = null;
+  });
+  return request;
+}
+
+export async function getDashboardRole(): Promise<DashboardRole | null> {
+  // Start the role read together with the server-side session check instead of
+  // after it: from Lebanon each one is a ~300 ms round trip to the database.
+  // The role is only used once getValidatedDashboardUser() has confirmed the
+  // same user, so nothing is trusted earlier than before.
+  const {
+    data: { session },
+  } = await supabase.auth.getSession();
+  const sessionUserId =
+    session?.user?.id && !dashboardSessionNeedsRefresh(session) ? session.user.id : null;
+  const early =
+    sessionUserId && !readDashboardRoleCache(sessionUserId)
+      ? lookupDashboardRole(sessionUserId)
+      : null;
+
+  const user = await getValidatedDashboardUser();
+  if (!user) return null;
+
+  const userId = user.id;
+  const cached = readDashboardRoleCache(userId);
+  if (cached) return cached;
+
+  let lookup = early && sessionUserId === userId ? await early : null;
+  // A failed early read (for example a token refreshed meanwhile) is retried
+  // once with the validated session, exactly as the sequential path did.
+  if (!lookup || lookup.failed) {
+    if (early && dashboardRoleRequest?.promise === early) dashboardRoleRequest = null;
+    lookup = await lookupDashboardRole(userId);
   }
+  if (lookup.failed) return null;
+
+  if (lookup.role) {
+    cacheDashboardRole(userId, lookup.role);
+  } else {
+    notifyDashboardAuthRequired();
+  }
+  return lookup.role;
+}
+
+/** The server-validated dashboard user (shares the short validation cache). */
+export async function getDashboardUser(): Promise<User | null> {
+  return getValidatedDashboardUser();
 }
 
 async function dashboardLoginThrottle(
@@ -845,6 +884,9 @@ export async function getDashboardMfaStatus(): Promise<DashboardMfaStatus | null
   const { data: roleRow, error: roleError } = roleResult;
   if (roleError || !roleRow) return null;
   if (roleRow.role !== "admin" && roleRow.role !== "editor") return null;
+  // The gate just read this validated user's role: let the identity provider
+  // and the first page reuse it instead of reading user_roles again.
+  cacheDashboardRole(user.id, roleRow.role);
 
   throwIfError(aalResult.error, "Checking MFA assurance failed");
   throwIfError(factorsResult.error, "Loading MFA factors failed");
