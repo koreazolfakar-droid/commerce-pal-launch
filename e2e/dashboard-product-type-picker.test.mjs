@@ -156,6 +156,49 @@ test("existing service categories are recognised by Arabic or English names, so 
   assert.equal(types.categoryForProductType("alfa-recharge", alfa)?.id, "live");
 });
 
+const emptyTemplate = { sections: [] };
+const telecom = { id: "telecom", name: "Telecom", slug: "a", active: true, specTemplate: emptyTemplate };
+
+test("a product in a shared telecom category keeps the service type it was saved with", () => {
+  // The saved product type is the only thing that tells the services apart there.
+  assert.equal(types.productTypeForProduct(telecom, "Alfa recharge")?.id, "alfa-recharge");
+  assert.equal(types.productTypeForProduct(telecom, "Touch recharge")?.id, "touch-recharge");
+  assert.equal(types.productTypeForProduct(telecom, "Internet bundle")?.id, "internet-bundles");
+  assert.equal(
+    types.productTypeForProduct({ name: "اتصالات", slug: "اتصالات" }, "Alfa recharge")?.id,
+    "alfa-recharge",
+  );
+  assert.equal(types.productTypeForProduct(telecom, ""), null);
+  assert.equal(types.productTypeForProduct(telecom, "Smartphones"), null);
+});
+
+test("outside a telecom category the category alone decides the type", () => {
+  assert.equal(
+    types.productTypeForProduct({ name: "Smartphones", slug: "smartphones" }, "Alfa recharge")?.id,
+    "smartphones",
+  );
+  assert.equal(types.productTypeForProduct({ name: "Offers", slug: "offers" }, "Alfa recharge"), null);
+  assert.equal(types.productTypeForProduct(null, "Alfa recharge"), null);
+});
+
+test("picking a telecom service uses the visible telecom category, not a hidden leftover one", () => {
+  const hiddenAlfa = { id: "old", name: "Alfa recharge", slug: "alfa-recharge", active: false, specTemplate: emptyTemplate };
+  const visibleAlfa = { ...hiddenAlfa, id: "own", active: true };
+  assert.equal(types.categoryForProductType("alfa-recharge", [hiddenAlfa, telecom])?.id, "telecom");
+  assert.equal(types.categoryForProductType("touch-recharge", [telecom])?.id, "telecom");
+  // A visible category of its own still wins over the shared one.
+  assert.equal(types.categoryForProductType("alfa-recharge", [telecom, visibleAlfa])?.id, "own");
+  assert.equal(types.categoryForProductType("gift-cards", [telecom]), null);
+});
+
+test("the product form and the type picker read the type from the product, not only its category", async () => {
+  const form = await read("../src/dashboard/pages/ProductFormPage.tsx");
+  const picker = await read("../src/dashboard/components/products/ProductTypePicker.tsx");
+  assert.match(form, /productTypeForProduct\(selectedCategory, form\.productType\)/);
+  assert.match(form, /selectedProductType=\{form\.productType/);
+  assert.match(picker, /productTypeForProduct\(selectedCategory, selectedProductType\)/);
+});
+
 test("service matching never takes over hardware categories", () => {
   const hardware = [
     [{ name: "Chargers", slug: "chargers" }, "chargers"],
