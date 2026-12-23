@@ -501,14 +501,59 @@ export function productTypeForCategory(
   return productTypeById(preset?.id);
 }
 
-/** Best existing category for a type: active first, then one that already has fields. */
+/** Services that may share one telecom category. */
+const TELECOM_TYPE_IDS: readonly string[] = ["alfa-recharge", "touch-recharge", "internet-bundles"];
+const TELECOM_CATEGORY_KEYS: readonly string[] = [
+  "telecom",
+  "telecom-services",
+  "اتصالات",
+  "الاتصالات",
+  "خدمات-الاتصالات",
+  "خدمات-اتصالات",
+];
+
+function isTelecomCategory(category: Pick<CategoryLike, "name" | "slug">): boolean {
+  return [category.slug, category.name].some((value) =>
+    TELECOM_CATEGORY_KEYS.includes(categoryKey(value)),
+  );
+}
+
+/**
+ * The type of a product. Its category decides, except in a shared "Telecom"
+ * category: that one holds several services, so the product type saved on the
+ * product ("Alfa recharge") tells which one it is and keeps its packages editor.
+ */
+export function productTypeForProduct(
+  category: Pick<CategoryLike, "name" | "slug"> | null | undefined,
+  savedProductType: string | null | undefined,
+): ProductTypeProfile | null {
+  const type = productTypeForCategory(category);
+  if (type || !category || !isTelecomCategory(category)) return type;
+  const saved = categoryKey(savedProductType ?? "");
+  return (
+    PRODUCT_TYPES.find(
+      (entry) => TELECOM_TYPE_IDS.includes(entry.id) && categoryKey(entry.label) === saved,
+    ) ?? null
+  );
+}
+
+/**
+ * Best existing category for a type: active first, then the type's own category
+ * before the shared telecom one, then one that already has fields.
+ */
 export function categoryForProductType<T extends CategoryLike>(
   typeId: string,
   categories: readonly T[],
 ): T | null {
-  const matches = categories.filter((category) => productTypeForCategory(category)?.id === typeId);
+  const isOwn = (category: T) => productTypeForCategory(category)?.id === typeId;
+  const matches = categories.filter(
+    (category) =>
+      isOwn(category) || (TELECOM_TYPE_IDS.includes(typeId) && isTelecomCategory(category)),
+  );
   const score = (category: T) =>
-    (category.active === false ? 0 : 2) + (category.specTemplate.sections.length ? 1 : 0);
+    (category.active === false ? 0 : 4) +
+    (isOwn(category) ? 2 : 0) +
+    (category.specTemplate.sections.length ? 1 : 0);
   return [...matches].sort((a, b) => score(b) - score(a))[0] ?? null;
 }
 
