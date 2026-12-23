@@ -1,0 +1,799 @@
+/*
+ * Settings area: store settings, security, users, activity and reviews.
+ * One quiet system: thin borders, labels above inputs, helper text under
+ * them, one primary action. Sizes: 13px controls, 12px helper text minimum.
+ */
+
+.dashboard-theme-scope .sc-set {
+  --sc-set-line: var(--color-border);
+  --sc-set-ink: var(--color-foreground);
+  --sc-set-quiet: var(--color-muted-foreground);
+  --sc-set-accent: var(--color-primary);
+  --sc-set-danger: var(--color-destructive);
+  --sc-set-success: var(--color-success);
+  --sc-set-warning: var(--color-warning);
+  min-width: 0;
+}
+
+/* ---------- Panels ---------- */
+.dashboard-theme-scope .sc-set-panel {
+  min-width: 0;
+  background: var(--color-card);
+  border: 1px solid var(--sc-set-line);
+  border-radius: 0.75rem;
+  box-shadow: none;
+}
+.dashboard-theme-scope .sc-set-panel + .sc-set-panel {
+  margin-block-start: 1rem;
+}
+.dashboard-theme-scope .sc-set-panel-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+  padding: 1rem 1.25rem;
+  border-block-end: 1px solid var(--sc-set-line);
+}
+.dashboard-theme-scope .sc-set-panel-head > div {
+  min-width: 0;
+  flex: 1 1 16rem;
+}
+.dashboard-theme-scope .sc-set-panel-title {
+  margin: 0;
+  color: var(--sc-set-ink);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.dashboard-theme-scope .sc-set-panel-desc {
+  margin: 0.25rem 0 0;
+  color: var(--sc-set-quiet);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+.dashboard-theme-scope .sc-set-panel-body {
+  padding: 1.25rem;
+}
+.dashboard-theme-scope .sc-set-panel-body.is-flush {
+  padding: 0;
+}
+
+/* ---------- Form rows: section text beside its fields on wide screens ---------- */
+.dashboard-theme-scope .sc-set-group {
+  display: grid;
+  gap: 1rem 2rem;
+  padding: 1.25rem;
+}
+.dashboard-theme-scope .sc-set-group + .sc-set-group {
+  border-block-start: 1px solid var(--sc-set-line);
+}
+@media (min-width: 1100px) {
+  .dashboard-theme-scope .sc-set-group {
+    grid-template-columns: minmax(12rem, 15rem) minmax(0, 1fr);
+  }
+}
+.dashboard-theme-scope .sc-set-group-title {
+  margin: 0;
+  color: var(--sc-set-ink);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.dashboard-theme-scope .sc-set-group-desc {
+  margin: 0.25rem 0 0;
+  color: var(--sc-set-quiet);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+.dashboard-theme-scope .sc-set-fields {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+@media (min-width: 640px) {
+  .dashboard-theme-scope .sc-set-fields.is-two {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .dashboard-theme-scope .sc-set-fields .is-wide {
+    grid-column: 1 / -1;
+  }
+}
+
+/* ---------- Fields ---------- */
+.dashboard-theme-scope .sc-set-field {
+  display: block;
+  min-width: 0;
+}
+.dashboard-theme-scope .sc-set-label {
+  display: block;
+  margin-block-end: 0.375rem;
+  color: var(--sc-set-ink);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+.dashboard-theme-scope .sc-set-help {
+  display: block;
+  margin-block-start: 0.375rem;
+  color: var(--sc-set-quiet);
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+.dashboard-theme-scope .sc-set-input {
+  width: 100%;
+  min-width: 0;
+  height: 2.5rem;
+  padding-inline: 0.75rem;
+  border: 1px solid var(--sc-set-line);
+  border-radius: 0.5rem;
+  background: var(--color-background);
+  color: var(--sc-set-ink);
+  font-size: 0.8125rem;
+  outline: none;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+.dashboard-theme-scope textarea.sc-set-input {
+  height: auto;
+  min-height: 5.5rem;
+  padding-block: 0.5rem;
+  line-height: 1.5;
+  resize: vertical;
+}
+.dashboard-theme-scope .sc-set-input::placeholder {
+  color: color-mix(in oklab, var(--sc-set-quiet) 70%, transparent);
+}
+.dashboard-theme-scope .sc-set-input:hover:not(:disabled) {
+  border-color: color-mix(in oklab, var(--sc-set-line) 55%, var(--sc-set-quiet));
+}
+.dashboard-theme-scope .sc-set-input:focus-visible {
+  border-color: var(--sc-set-accent);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--sc-set-accent) 18%, transparent);
+}
+.dashboard-theme-scope .sc-set-input:disabled {
+  cursor: not-allowed;
+  background: var(--color-muted);
+  color: var(--sc-set-quiet);
+}
+.dashboard-theme-scope .sc-set-readonly {
+  display: flex;
+  align-items: center;
+  min-height: 2.5rem;
+  padding-inline: 0.75rem;
+  border: 1px dashed var(--sc-set-line);
+  border-radius: 0.5rem;
+  color: var(--sc-set-ink);
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- Buttons local to this area ---------- */
+.dashboard-theme-scope .sc-set-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  min-height: 2.5rem;
+  padding-inline: 0.875rem;
+  border: 1px solid var(--sc-set-line);
+  border-radius: 0.5rem;
+  background: var(--color-card);
+  color: var(--sc-set-ink);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  white-space: nowrap;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease;
+}
+.dashboard-theme-scope .sc-set-btn:hover:not(:disabled) {
+  background: var(--color-muted);
+}
+.dashboard-theme-scope .sc-set-btn:focus-visible {
+  outline: 2px solid var(--color-ring);
+  outline-offset: 2px;
+}
+.dashboard-theme-scope .sc-set-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+.dashboard-theme-scope .sc-set-btn.is-primary {
+  border-color: var(--sc-set-accent);
+  background: var(--sc-set-accent);
+  color: var(--color-primary-foreground, #fff);
+}
+.dashboard-theme-scope .sc-set-btn.is-primary:hover:not(:disabled) {
+  background: color-mix(in oklab, var(--sc-set-accent) 88%, black);
+}
+.dashboard-theme-scope .sc-set-btn.is-danger {
+  border-color: color-mix(in oklab, var(--sc-set-danger) 45%, var(--sc-set-line));
+  color: var(--sc-set-danger);
+}
+.dashboard-theme-scope .sc-set-btn.is-danger:hover:not(:disabled) {
+  background: color-mix(in oklab, var(--sc-set-danger) 8%, transparent);
+}
+.dashboard-theme-scope .sc-set-btn.is-quiet {
+  border-color: transparent;
+  background: transparent;
+  color: var(--sc-set-quiet);
+}
+.dashboard-theme-scope .sc-set-btn.is-quiet:hover:not(:disabled) {
+  background: var(--color-muted);
+  color: var(--sc-set-ink);
+}
+.dashboard-theme-scope .sc-set-icon-btn {
+  min-width: 2.5rem;
+  padding-inline: 0;
+}
+.dashboard-theme-scope .sc-set-btn svg {
+  width: 0.9375rem;
+  height: 0.9375rem;
+  flex: none;
+}
+
+/* ---------- Settings layout: section list + one form ---------- */
+.dashboard-theme-scope .sc-set-layout {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+@media (min-width: 1024px) {
+  .dashboard-theme-scope .sc-set-layout {
+    grid-template-columns: 13.5rem minmax(0, 1fr);
+    gap: 1.5rem;
+    align-items: start;
+  }
+}
+.dashboard-theme-scope .sc-set-nav {
+  min-width: 0;
+}
+.dashboard-theme-scope .sc-set-nav-list {
+  display: flex;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-x: auto;
+  scrollbar-width: none;
+  border-block-end: 1px solid var(--sc-set-line);
+}
+.dashboard-theme-scope .sc-set-nav-list::-webkit-scrollbar {
+  display: none;
+}
+.dashboard-theme-scope .sc-set-nav-item {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0;
+  background: transparent;
+  color: var(--sc-set-quiet);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  text-align: start;
+  white-space: nowrap;
+  transition:
+    color 0.15s ease,
+    background-color 0.15s ease;
+}
+.dashboard-theme-scope .sc-set-nav-item:hover {
+  color: var(--sc-set-ink);
+}
+.dashboard-theme-scope .sc-set-nav-item:focus-visible {
+  outline: 2px solid var(--color-ring);
+  outline-offset: -2px;
+}
+.dashboard-theme-scope .sc-set-nav-item[aria-pressed="true"] {
+  color: var(--sc-set-ink);
+  font-weight: 600;
+}
+.dashboard-theme-scope .sc-set-nav-item[aria-pressed="true"]::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0.5rem;
+  inset-block-end: -1px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--sc-set-accent);
+}
+.dashboard-theme-scope .sc-set-nav-hint,
+.dashboard-theme-scope .sc-set-nav-short {
+  display: none;
+}
+/* Phones: all four sections stay visible as equal columns with short labels,
+ * instead of a scrolling row that hides the last section off-screen. */
+@media (max-width: 639px) {
+  .dashboard-theme-scope .sc-set-nav-list {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0;
+    overflow: visible;
+  }
+  .dashboard-theme-scope .sc-set-nav-item {
+    width: 100%;
+    align-items: center;
+    padding-inline: 0.25rem;
+    text-align: center;
+  }
+  .dashboard-theme-scope .sc-set-nav-full {
+    display: none;
+  }
+  .dashboard-theme-scope .sc-set-nav-short {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+@media (min-width: 1024px) {
+  .dashboard-theme-scope .sc-set-nav {
+    position: sticky;
+    inset-block-start: 5.5rem;
+  }
+  .dashboard-theme-scope .sc-set-nav-list {
+    flex-direction: column;
+    gap: 0.125rem;
+    overflow: visible;
+    border-block-end: 0;
+  }
+  .dashboard-theme-scope .sc-set-nav-item {
+    width: 100%;
+    min-height: 0;
+    padding: 0.5rem 0.75rem;
+    border-radius: 0.5rem;
+    white-space: normal;
+  }
+  .dashboard-theme-scope .sc-set-nav-item:hover {
+    background: var(--color-muted);
+  }
+  .dashboard-theme-scope .sc-set-nav-item[aria-pressed="true"] {
+    background: var(--color-muted);
+  }
+  .dashboard-theme-scope .sc-set-nav-item[aria-pressed="true"]::after {
+    inset-inline: 0 auto;
+    inset-block: 0.5rem;
+    width: 2px;
+    height: auto;
+  }
+  .dashboard-theme-scope .sc-set-nav-hint {
+    display: block;
+    margin-block-start: 0.125rem;
+    color: var(--sc-set-quiet);
+    font-size: 0.75rem;
+    font-weight: 400;
+    line-height: 1.4;
+  }
+}
+
+/* Logo block */
+.dashboard-theme-scope .sc-set-logo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+}
+.dashboard-theme-scope .sc-set-logo-frame {
+  display: grid;
+  place-items: center;
+  width: 8.5rem;
+  height: 5.5rem;
+  flex: none;
+  overflow: hidden;
+  padding: 0.5rem;
+  border: 1px solid var(--sc-set-line);
+  border-radius: 0.625rem;
+  background: var(--color-muted);
+  color: var(--sc-set-quiet);
+}
+.dashboard-theme-scope .sc-set-logo-frame img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+.dashboard-theme-scope .sc-set-logo-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  min-width: 0;
+}
+.dashboard-theme-scope .sc-set-pending {
+  display: grid;
+  gap: 0.75rem;
+  margin-block-start: 0.75rem;
+  padding: 0.75rem;
+  border: 1px solid var(--sc-set-line);
+  border-radius: 0.625rem;
+  background: var(--color-muted);
+}
+.dashboard-theme-scope .sc-set-pending-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+/* Save bar at the end of the form: the only save action. It follows the
+ * screen only while there is something to save (contextual save bar). */
+.dashboard-theme-scope .sc-set-savebar {
+  position: static;
+  inset-block-end: calc(76px + env(safe-area-inset-bottom));
+  z-index: 20;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  margin-block-start: 1rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--sc-set-line);
+  border-radius: 0.75rem;
+  background: var(--color-card);
+  box-shadow: 0 1px 2px rgb(15 23 42 / 0.06);
+}
+@media (min-width: 1024px) {
+  .dashboard-theme-scope .sc-set-savebar {
+    inset-block-end: 1rem;
+  }
+}
+.dashboard-theme-scope .sc-set-savebar.is-dirty {
+  position: sticky;
+  border-color: color-mix(in oklab, var(--sc-set-accent) 40%, var(--sc-set-line));
+}
+.dashboard-theme-scope .sc-set-savebar-text {
+  min-width: 0;
+  flex: 1 1 14rem;
+}
+.dashboard-theme-scope .sc-set-savebar-text strong {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--sc-set-ink);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+.dashboard-theme-scope .sc-set-savebar-text span {
+  display: block;
+  color: var(--sc-set-quiet);
+  font-size: 0.75rem;
+}
+.dashboard-theme-scope .sc-set-savebar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+/* Phones: one compact row; it only follows the screen once there is something to save. */
+@media (max-width: 639px) {
+  .dashboard-theme-scope .sc-set-savebar {
+    flex-wrap: nowrap;
+    padding-block: 0.5rem;
+    padding-inline: 0.75rem 0.5rem;
+  }
+  .dashboard-theme-scope .sc-set-savebar-text {
+    flex: 1 1 auto;
+  }
+  .dashboard-theme-scope .sc-set-savebar-text span:not(.is-important) {
+    display: none;
+  }
+  .dashboard-theme-scope .sc-set-savebar-actions .dashboard-button {
+    min-height: 2.5rem;
+    white-space: nowrap;
+  }
+}
+
+/* ---------- Status dots and notices ---------- */
+.dashboard-theme-scope .sc-set-dot {
+  display: inline-block;
+  width: 0.5rem;
+  height: 0.5rem;
+  flex: none;
+  border-radius: 999px;
+  background: var(--sc-set-quiet);
+}
+.dashboard-theme-scope .sc-set-dot.is-ok {
+  background: var(--sc-set-success);
+}
+.dashboard-theme-scope .sc-set-dot.is-warn {
+  background: var(--sc-set-warning);
+}
+.dashboard-theme-scope .sc-set-dot.is-danger {
+  background: var(--sc-set-danger);
+}
+.dashboard-theme-scope .sc-set-notice {
+  margin-block-end: 1rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--sc-set-line);
+  border-inline-start: 3px solid var(--sc-set-quiet);
+  border-radius: 0.5rem;
+  background: var(--color-card);
+  color: var(--sc-set-ink);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.dashboard-theme-scope .sc-set-notice.is-warn {
+  border-inline-start-color: var(--sc-set-warning);
+}
+.dashboard-theme-scope .sc-set-notice.is-danger {
+  border-inline-start-color: var(--sc-set-danger);
+}
+.dashboard-theme-scope .sc-set-notice p {
+  margin: 0;
+}
+.dashboard-theme-scope .sc-set-notice p + p {
+  margin-block-start: 0.25rem;
+  color: var(--sc-set-quiet);
+}
+.dashboard-theme-scope .sc-set-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.125rem 0.5rem;
+  border: 1px solid var(--sc-set-line);
+  border-radius: 999px;
+  color: var(--sc-set-ink);
+  font-size: 0.75rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+/* ---------- Key/value status list (security overview) ---------- */
+.dashboard-theme-scope .sc-set-status {
+  display: grid;
+  margin: 0;
+}
+@media (min-width: 900px) {
+  .dashboard-theme-scope .sc-set-status {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.dashboard-theme-scope .sc-set-status-item {
+  min-width: 0;
+  padding: 1rem 1.25rem;
+  border-block-start: 1px solid var(--sc-set-line);
+}
+.dashboard-theme-scope .sc-set-status-item:first-child {
+  border-block-start: 0;
+}
+@media (min-width: 900px) {
+  .dashboard-theme-scope .sc-set-status-item:nth-child(2) {
+    border-block-start: 0;
+  }
+  .dashboard-theme-scope .sc-set-status-item:nth-child(even) {
+    border-inline-start: 1px solid var(--sc-set-line);
+  }
+}
+.dashboard-theme-scope .sc-set-status dt {
+  color: var(--sc-set-quiet);
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+.dashboard-theme-scope .sc-set-status dd {
+  margin: 0;
+}
+.dashboard-theme-scope .sc-set-status-value {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-block-start: 0.25rem;
+  color: var(--sc-set-ink);
+  font-size: 0.875rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.dashboard-theme-scope .sc-set-status-detail {
+  margin-block-start: 0.25rem;
+  color: var(--sc-set-quiet);
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+
+/* ---------- Rows (passkeys, sessions, events, records) ---------- */
+.dashboard-theme-scope .sc-set-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.dashboard-theme-scope .sc-set-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  min-width: 0;
+  padding: 0.875rem 1.25rem;
+  border-block-start: 1px solid var(--sc-set-line);
+}
+.dashboard-theme-scope .sc-set-row:first-child {
+  border-block-start: 0;
+}
+.dashboard-theme-scope .sc-set-row-main {
+  min-width: 0;
+  flex: 1 1 14rem;
+}
+.dashboard-theme-scope .sc-set-row-title {
+  color: var(--sc-set-ink);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.dashboard-theme-scope .sc-set-row-title a {
+  color: var(--sc-set-accent);
+}
+.dashboard-theme-scope .sc-set-row-title a:hover {
+  text-decoration: underline;
+}
+.dashboard-theme-scope .sc-set-row-meta {
+  margin-block-start: 0.125rem;
+  color: var(--sc-set-quiet);
+  font-size: 0.75rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.dashboard-theme-scope .sc-set-row-time {
+  flex: none;
+  color: var(--sc-set-quiet);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.dashboard-theme-scope .sc-set-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.dashboard-theme-scope .sc-set-rename {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.dashboard-theme-scope .sc-set-rename .sc-set-input {
+  flex: 1 1 12rem;
+}
+
+/* Empty, loading and error blocks keep the panel's footprint. */
+.dashboard-theme-scope .sc-set-empty {
+  padding: 2.5rem 1.25rem;
+  text-align: center;
+}
+.dashboard-theme-scope .sc-set-empty strong {
+  display: block;
+  color: var(--sc-set-ink);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.dashboard-theme-scope .sc-set-empty p {
+  max-width: 32rem;
+  margin: 0.25rem auto 0;
+  color: var(--sc-set-quiet);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+/* Load errors: the message reads as an error (danger color + icon), not as
+ * an empty list. The color passes 4.5:1 on the card in light and dark. */
+.dashboard-theme-scope .sc-set-empty.is-error strong,
+.dashboard-theme-scope .sc-set-empty.is-error .sc-set-error-icon {
+  color: var(--sc-set-danger);
+}
+.dashboard-theme-scope .sc-set-error-icon {
+  display: block;
+  width: 1.5rem;
+  height: 1.5rem;
+  margin: 0 auto 0.5rem;
+}
+.dashboard-theme-scope .sc-set-empty .sc-set-btn {
+  margin-block-start: 1rem;
+}
+.dashboard-theme-scope .sc-set-skeleton {
+  height: 0.75rem;
+  border-radius: 999px;
+  background: var(--color-muted);
+  animation: sc-set-pulse 1.4s ease-in-out infinite;
+}
+.dashboard-theme-scope .sc-set-skeleton.is-short {
+  width: 40%;
+  margin-block-start: 0.5rem;
+}
+@keyframes sc-set-pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-theme-scope .sc-set-skeleton {
+    animation: none;
+  }
+}
+
+/* Danger zone: separated, one outlined destructive action per row. */
+.dashboard-theme-scope .sc-set-panel.is-danger {
+  border-color: color-mix(in oklab, var(--sc-set-danger) 35%, var(--sc-set-line));
+}
+.dashboard-theme-scope .sc-set-panel.is-danger .sc-set-panel-title {
+  color: var(--sc-set-danger);
+}
+
+/* Footer status bar with pagination. */
+.dashboard-theme-scope .sc-set-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  padding: 0.625rem 1.25rem;
+  border-block-start: 1px solid var(--sc-set-line);
+  color: var(--sc-set-quiet);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+.dashboard-theme-scope .sc-set-pager {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+/* Two-column grid of panels on wide screens. */
+.dashboard-theme-scope .sc-set-split {
+  display: grid;
+  gap: 1rem;
+  margin-block-start: 1rem;
+}
+.dashboard-theme-scope .sc-set-split > .sc-set-panel + .sc-set-panel {
+  margin-block-start: 0;
+}
+@media (min-width: 1280px) {
+  .dashboard-theme-scope .sc-set-split {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+  }
+}
+
+/* Workspace list (users, activity) toolbar note. */
+.dashboard-theme-scope .sc-set-toolbar-note {
+  flex: 1 1 18rem;
+  min-width: 0;
+  margin: 0;
+  color: var(--sc-set-quiet);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+
+/* Reviews: feedback beside its response form on wide screens. */
+.dashboard-theme-scope .sc-set-feedback {
+  display: grid;
+  gap: 1rem 1.5rem;
+  padding: 1.25rem;
+  border-block-start: 1px solid var(--sc-set-line);
+}
+.dashboard-theme-scope .sc-set-feedback:first-child {
+  border-block-start: 0;
+}
+@media (min-width: 1100px) {
+  .dashboard-theme-scope .sc-set-feedback {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+.dashboard-theme-scope .sc-set-feedback-body {
+  margin: 0.75rem 0 0;
+  color: var(--sc-set-ink);
+  font-size: 0.875rem;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.dashboard-theme-scope .sc-set-feedback-form {
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+}
+.dashboard-theme-scope .sc-set-feedback-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.dashboard-theme-scope .sc-set-feedback-actions .is-danger {
+  margin-inline-start: auto;
+}
