@@ -365,6 +365,7 @@ export const CompactProductCard = memo(function CompactProductCard({
   }
 
   if (market) {
+    const arabic = language === "ar";
     return (
       <article
         data-testid="product-card"
@@ -397,7 +398,11 @@ export const CompactProductCard = memo(function CompactProductCard({
             type="button"
             onClick={() => toggleWishlist(node.handle)}
             aria-label={
-              wishlisted ? `Remove ${displayTitle} from wishlist` : `Save ${displayTitle}`
+              arabic
+                ? `${wishlisted ? "إزالة" : "حفظ"} ${displayTitle}`
+                : wishlisted
+                  ? `Remove ${displayTitle} from wishlist`
+                  : `Save ${displayTitle}`
             }
             aria-pressed={wishlisted}
             className="press absolute end-0 top-0 z-20 grid size-11 place-items-center text-(--home-card-ink)"
@@ -413,13 +418,19 @@ export const CompactProductCard = memo(function CompactProductCard({
             <div
               role="group"
               className="absolute bottom-2 end-2 z-20 flex h-11 items-center rounded-full bg-primary text-primary-foreground"
-              aria-label={`${displayTitle} quantity ${cartQuantity}`}
+              aria-label={
+                arabic
+                  ? `كمية ${displayTitle}: ${cartQuantity}`
+                  : `${displayTitle} quantity ${cartQuantity}`
+              }
             >
               <button
                 type="button"
                 onClick={(event) => void handleDecrement(cartQuantity, event.currentTarget)}
                 disabled={isAdding}
-                aria-label={`Decrease ${displayTitle} quantity`}
+                aria-label={
+                  arabic ? `تقليل كمية ${displayTitle}` : `Decrease ${displayTitle} quantity`
+                }
                 className="press grid size-11 place-items-center rounded-full"
               >
                 <Minus aria-hidden className="size-[18px]" strokeWidth={2.2} />
@@ -431,7 +442,9 @@ export const CompactProductCard = memo(function CompactProductCard({
                 type="button"
                 onClick={() => handleQuantityChange(cartQuantity + 1)}
                 disabled={isAdding}
-                aria-label={`Increase ${displayTitle} quantity`}
+                aria-label={
+                  arabic ? `زيادة كمية ${displayTitle}` : `Increase ${displayTitle} quantity`
+                }
                 className="press grid size-11 place-items-center rounded-full"
               >
                 {isAdding ? (
@@ -447,7 +460,7 @@ export const CompactProductCard = memo(function CompactProductCard({
               type="button"
               onClick={handleAdd}
               disabled={isAdding || !variant}
-              aria-label={`Add ${displayTitle} to bag`}
+              aria-label={arabic ? `أضف ${displayTitle} إلى السلة` : `Add ${displayTitle} to bag`}
               className="press absolute bottom-2 end-2 z-20 grid size-11 place-items-center rounded-full bg-primary text-primary-foreground"
             >
               {isAdding ? (
@@ -471,7 +484,7 @@ export const CompactProductCard = memo(function CompactProductCard({
             </h3>
           </Link>
           <p className="mt-0.5 truncate text-[0.8125rem] leading-5 text-muted-foreground">
-            {inStock ? <bdi>{summary}</bdi> : language === "ar" ? "نفد" : "Sold out"}
+            {inStock ? <bdi>{summary}</bdi> : arabic ? "نفد" : "Sold out"}
           </p>
           {/* Prices line up across the row, whether a name takes one line or two. */}
           <p className="mt-auto flex flex-wrap items-baseline gap-x-2 pt-1">
@@ -479,7 +492,7 @@ export const CompactProductCard = memo(function CompactProductCard({
               {formatPrice(price.amount, price.currencyCode)}
             </bdi>
             {discount !== null && compareAt && (
-              <del className="text-[0.8125rem] text-muted-foreground">
+              <del className="text-[0.8125rem] leading-none text-muted-foreground">
                 <bdi>{formatPrice(compareAt, price.currencyCode)}</bdi>
               </del>
             )}

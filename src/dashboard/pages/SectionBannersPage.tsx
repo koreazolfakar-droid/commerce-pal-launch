@@ -395,7 +395,7 @@ export default function SectionBannersPage() {
           </p>
           <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">
             {t(
-              "Sections with a visible banner come first on the home page, in this order. The others stay as they are, without a picture.",
+              "Sections with a visible banner come first on the home page, in this order. The others keep their usual place.",
             )}
           </p>
         </>

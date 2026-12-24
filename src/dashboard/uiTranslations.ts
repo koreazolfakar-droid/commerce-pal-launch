@@ -1917,8 +1917,8 @@ export const dashboardUiArabic: Record<string, string> = {
   "Only the section and the mobile image are required.":
     "المطلوب بس القسم وصورة الموبايل. الباقي اختياري.",
   "Visible on the store": "ظاهرة بالموقع",
-  "When it is off, only the picture disappears. The products stay.":
-    "إذا مطفية، بتختفي الصورة بس. المنتجات بتضل.",
+  "When it is off, only the picture disappears. If the home page shows this section only because of its banner, the section goes too.":
+    "إذا مطفية، بتختفي الصورة بس. وإذا القسم ظاهر بالصفحة الرئيسية بس لأن إلو لوحة، بيختفي معها.",
   "This is how it will look": "هيك رح تبين",
   "On a phone": "على الموبايل",
   "On a computer": "على الكمبيوتر",
@@ -1975,8 +1975,8 @@ export const dashboardUiArabic: Record<string, string> = {
   "Move {name} down": "نقل {name} لتحت",
   "{name} moved to position {position} of {total}":
     "صار {name} بالترتيب {position} من {total}",
-  "Sections with a visible banner come first on the home page, in this order. The others stay as they are, without a picture.":
-    "الأقسام اللي إلها لوحة ظاهرة بتطلع أول شي بالصفحة الرئيسية، بهالترتيب. والأقسام اللي ما إلها لوحة بتضل ظاهرة بدون صورة.",
+  "Sections with a visible banner come first on the home page, in this order. The others keep their usual place.":
+    "الأقسام اللي إلها لوحة ظاهرة بتطلع أول شي بالصفحة الرئيسية، بهالترتيب. والباقي بيضل بمكانو المعتاد.",
   "Dashboard verification expired. Verify again, then repeat this action.":
     "انتهت صلاحية التحقق. تحقّق من جديد وبعدها أعد المحاولة.",
   "Section banners are not set up in the database yet. Apply the section banners migration first.":

@@ -128,6 +128,37 @@ describe("section banners page", () => {
     await page.context().close();
   });
 
+  test("nothing can be changed while a banner is saving, so no edit is lost", async () => {
+    const page = await open();
+    let finishUpload;
+    const upload = new Promise((resolve) => (finishUpload = resolve));
+    await page.route("**/storage/v1/object/**", async (route) => {
+      if (route.request().method() === "GET") return route.fallback();
+      await upload;
+      return route.fallback();
+    });
+    await page.getByRole("button", { name: "New banner" }).first().click();
+    const dialog = page.getByRole("dialog", { name: "New banner" });
+    await dialog.getByLabel("Brand or category").selectOption(`brand:${slug("Apple")}`);
+    await dialog
+      .getByLabel("Mobile image", { exact: true })
+      .setInputFiles({ name: "apple.png", mimeType: "image/png", buffer: picture });
+    await page.getByRole("button", { name: "Use this crop" }).click();
+    await dialog.getByRole("button", { name: "Save" }).click();
+    await dialog.getByRole("button", { name: "Saving…" }).waitFor();
+    for (const field of [
+      dialog.getByRole("switch", { name: "Visible on the store" }),
+      dialog.getByLabel("Brand or category"),
+      dialog.getByLabel("Mobile image", { exact: true }),
+      dialog.getByLabel("Ends (optional)"),
+    ])
+      assert.equal(await field.isDisabled(), true);
+    finishUpload();
+    await dialog.waitFor({ state: "detached" });
+    assert.equal((await rows()).length, 1);
+    await page.context().close();
+  });
+
   test("each banner shows the status a customer would meet", async () => {
     const day = 86_400_000;
     const at = (days) => new Date(Date.now() + days * day);

@@ -335,155 +335,160 @@ export default function SectionBannerForm({
           void save();
         }}
       >
-        <Switch
-          label={t("Visible on the store")}
-          hint={t("When it is off, only the picture disappears. The products stay.")}
-          checked={form.isEnabled}
-          onChange={(isEnabled) => change({ isEnabled })}
-        />
+        {/* The save sends the form as it was when it started, so it stays closed until then. */}
+        <fieldset disabled={saving} className="min-w-0 space-y-5">
+          <Switch
+            label={t("Visible on the store")}
+            hint={t(
+              "When it is off, only the picture disappears. If the home page shows this section only because of its banner, the section goes too.",
+            )}
+            checked={form.isEnabled}
+            onChange={(isEnabled) => change({ isEnabled })}
+          />
 
-        <div className="space-y-3">
-          <div className="sc-sf-label">{t("This is how it will look")}</div>
-          {mobileUrl ? (
-            (["mobile", "desktop"] as const).map((device) => (
-              <figure key={device} data-banner-preview={device} className="space-y-1.5">
-                <figcaption className="text-[13px] text-muted-foreground">
-                  {device === "mobile" ? t("On a phone") : t("On a computer")}
-                </figcaption>
-                <div className="sc-sf-preview">
-                  <SectionBannerImage
-                    device={device}
-                    images={{ ...form, imageUrl: mobileUrl, desktopImageUrl: desktopUrl }}
-                    alt={section ? name(section) : ""}
-                    className={PREVIEW_FRAME[device]}
-                  />
-                </div>
-              </figure>
-            ))
-          ) : (
-            <div className="grid aspect-[380/96] max-w-[380px] place-items-center rounded-[12px] border border-dashed border-border text-[13px] text-muted-foreground">
-              {t("No image yet")}
-            </div>
-          )}
-          {imageField("mobile")}
-          {files.mobile ? (
-            <ImageOptimizationPreview
-              files={[files.mobile]}
-              resolution={SECTION_BANNER_RESOLUTION.mobile}
-              title={t("Mobile banner compression preview")}
-              compact
-            />
-          ) : null}
-        </div>
+          <div className="space-y-3">
+            <div className="sc-sf-label">{t("This is how it will look")}</div>
+            {mobileUrl ? (
+              (["mobile", "desktop"] as const).map((device) => (
+                <figure key={device} data-banner-preview={device} className="space-y-1.5">
+                  <figcaption className="text-[13px] text-muted-foreground">
+                    {device === "mobile" ? t("On a phone") : t("On a computer")}
+                  </figcaption>
+                  <div className="sc-sf-preview">
+                    <SectionBannerImage
+                      device={device}
+                      images={{ ...form, imageUrl: mobileUrl, desktopImageUrl: desktopUrl }}
+                      alt={section ? name(section) : ""}
+                      className={PREVIEW_FRAME[device]}
+                    />
+                  </div>
+                </figure>
+              ))
+            ) : (
+              <div className="grid aspect-[380/96] max-w-[380px] place-items-center rounded-[12px] border border-dashed border-border text-[13px] text-muted-foreground">
+                {t("No image yet")}
+              </div>
+            )}
+            {imageField("mobile")}
+            {files.mobile ? (
+              <ImageOptimizationPreview
+                files={[files.mobile]}
+                resolution={SECTION_BANNER_RESOLUTION.mobile}
+                title={t("Mobile banner compression preview")}
+                compact
+              />
+            ) : null}
+          </div>
 
-        <Field
-          label={t("Brand or category")}
-          hint={
-            section && !section.onStore
-              ? t("This section has no published products or is hidden, so it will not show yet.")
-              : undefined
-          }
-        >
-          <select
-            className="sc-sf-input min-h-11"
-            value={form.sectionSlug ? `${form.sectionType}:${form.sectionSlug}` : ""}
-            onChange={(event) => {
-              const [sectionType, ...slug] = event.target.value.split(":");
-              change({
-                sectionType: sectionType as SectionBannerType,
-                sectionSlug: slug.join(":"),
-              });
-            }}
+          <Field
+            label={t("Brand or category")}
+            hint={
+              section && !section.onStore
+                ? t("This section has no published products or is hidden, so it will not show yet.")
+                : undefined
+            }
           >
-            <option value="" disabled>
-              {t("Choose a section")}
-            </option>
-            {(["brand", "category"] as const).map((type) => (
-              <optgroup
-                key={type}
-                label={type === "brand" ? t("Brand sections") : t("Category sections")}
-              >
-                {sections
-                  .filter((entry) => entry.type === type)
-                  .map((entry) => (
-                    <option key={entry.slug} value={`${type}:${entry.slug}`}>
-                      {name(entry)}
+            <select
+              className="sc-sf-input min-h-11"
+              value={form.sectionSlug ? `${form.sectionType}:${form.sectionSlug}` : ""}
+              onChange={(event) => {
+                const [sectionType, ...slug] = event.target.value.split(":");
+                change({
+                  sectionType: sectionType as SectionBannerType,
+                  sectionSlug: slug.join(":"),
+                });
+              }}
+            >
+              <option value="" disabled>
+                {t("Choose a section")}
+              </option>
+              {(["brand", "category"] as const).map((type) => (
+                <optgroup
+                  key={type}
+                  label={type === "brand" ? t("Brand sections") : t("Category sections")}
+                >
+                  {sections
+                    .filter((entry) => entry.type === type)
+                    .map((entry) => (
+                      <option key={entry.slug} value={`${type}:${entry.slug}`}>
+                        {name(entry)}
+                      </option>
+                    ))}
+                </optgroup>
+              ))}
+            </select>
+          </Field>
+
+          <Field
+            label={t("Open a product (optional)")}
+            hint={t("Without a product, the picture opens the section page.")}
+          >
+            <select
+              className="sc-sf-input min-h-11"
+              value={form.productId ?? ""}
+              onChange={(event) => change({ productId: event.target.value || null })}
+            >
+              <option value="">{t("No product")}</option>
+              {productGroups.map((group) => (
+                <optgroup key={group.label} label={group.label}>
+                  {group.options.map((product) => (
+                    <option key={product.id} value={product.id}>
+                      {product.label}
                     </option>
                   ))}
-              </optgroup>
-            ))}
-          </select>
-        </Field>
-
-        <Field
-          label={t("Open a product (optional)")}
-          hint={t("Without a product, the picture opens the section page.")}
-        >
-          <select
-            className="sc-sf-input min-h-11"
-            value={form.productId ?? ""}
-            onChange={(event) => change({ productId: event.target.value || null })}
-          >
-            <option value="">{t("No product")}</option>
-            {productGroups.map((group) => (
-              <optgroup key={group.label} label={group.label}>
-                {group.options.map((product) => (
-                  <option key={product.id} value={product.id}>
-                    {product.label}
-                  </option>
-                ))}
-              </optgroup>
-            ))}
-            {form.productId && !linkedProduct ? (
-              <option value={form.productId}>{t("Archived product")}</option>
-            ) : null}
-          </select>
-        </Field>
-        {form.productId ? (
-          <Switch
-            label={t("Turn it off when the product sells out")}
-            hint={t("The section and its products stay on the store.")}
-            checked={form.hideWhenOutOfStock}
-            onChange={(hideWhenOutOfStock) => change({ hideWhenOutOfStock })}
-          />
-        ) : null}
-
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label={t("Starts (optional)")}>
-            <input
-              type="datetime-local"
-              className="sc-sf-input min-h-11"
-              value={toLocalInput(form.startsAt)}
-              onChange={(event) => change({ startsAt: fromLocalInput(event.target.value) })}
-            />
+                </optgroup>
+              ))}
+              {form.productId && !linkedProduct ? (
+                <option value={form.productId}>{t("Archived product")}</option>
+              ) : null}
+            </select>
           </Field>
-          <Field label={t("Ends (optional)")}>
-            <input
-              type="datetime-local"
-              className="sc-sf-input min-h-11"
-              value={toLocalInput(form.endsAt)}
-              onChange={(event) => change({ endsAt: fromLocalInput(event.target.value) })}
-            />
-          </Field>
-        </div>
-
-        <div className="space-y-3">
-          <div className="sc-sf-label">{t("Desktop image (optional)")}</div>
-          <p className="text-[13px] leading-relaxed text-muted-foreground">
-            {t("Without it, computers show the mobile image, cropped to a wider strip.")}
-          </p>
-          {imageField("desktop")}
-          {files.desktop ? (
-            <ImageOptimizationPreview
-              files={[files.desktop]}
-              resolution={SECTION_BANNER_RESOLUTION.desktop}
-              title={t("Desktop banner compression preview")}
-              compact
+          {form.productId ? (
+            <Switch
+              label={t("Turn it off when the product sells out")}
+              hint={t("The section and its products stay on the store.")}
+              checked={form.hideWhenOutOfStock}
+              onChange={(hideWhenOutOfStock) => change({ hideWhenOutOfStock })}
             />
           ) : null}
-          {mobileUrl ? focalFields("mobile") : null}
-          {desktopUrl ? focalFields("desktop") : null}
-        </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label={t("Starts (optional)")}>
+              <input
+                type="datetime-local"
+                className="sc-sf-input min-h-11"
+                value={toLocalInput(form.startsAt)}
+                onChange={(event) => change({ startsAt: fromLocalInput(event.target.value) })}
+              />
+            </Field>
+            <Field label={t("Ends (optional)")}>
+              <input
+                type="datetime-local"
+                className="sc-sf-input min-h-11"
+                value={toLocalInput(form.endsAt)}
+                onChange={(event) => change({ endsAt: fromLocalInput(event.target.value) })}
+              />
+            </Field>
+          </div>
+
+          <div className="space-y-3">
+            <div className="sc-sf-label">{t("Desktop image (optional)")}</div>
+            <p className="text-[13px] leading-relaxed text-muted-foreground">
+              {t("Without it, computers show the mobile image, cropped to a wider strip.")}
+            </p>
+            {imageField("desktop")}
+            {files.desktop ? (
+              <ImageOptimizationPreview
+                files={[files.desktop]}
+                resolution={SECTION_BANNER_RESOLUTION.desktop}
+                title={t("Desktop banner compression preview")}
+                compact
+              />
+            ) : null}
+            {mobileUrl ? focalFields("mobile") : null}
+            {desktopUrl ? focalFields("desktop") : null}
+          </div>
+        </fieldset>
 
         <div className="sticky -bottom-5 -mx-5 -mb-5 flex flex-wrap items-center gap-3 border-t border-border bg-card px-5 py-3 sm:-bottom-6 sm:-mx-6 sm:-mb-6 sm:px-6">
           {error ? (
