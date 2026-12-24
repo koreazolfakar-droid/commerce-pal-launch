@@ -8,16 +8,27 @@ type PagedQuery<T> = {
   };
 };
 
-/** Read every page, including when the API caps a response below our page size. */
+/**
+ * Rows per request. Must stay at or below the API's max-rows cap
+ * (Supabase default 1000; the live API returned 393 rows in one response on
+ * 2026-12-23), so a page with fewer rows than this is always the last page.
+ */
+export const LOAD_ALL_ROWS_PAGE_SIZE = 100;
+
+/**
+ * Read every page. A short page ends the read, so a table that fits in one
+ * page costs one round trip instead of two (the old loop always fetched one
+ * extra, empty page, which added a full Beirut-Sydney round trip per table).
+ */
 export async function loadAllRows<T>(query: PagedQuery<T>): Promise<PageResult<T>> {
   const ordered = query.order("id", { ascending: true });
   const data: T[] = [];
   while (true) {
-    const page = await ordered.range(data.length, data.length + 99);
+    const page = await ordered.range(data.length, data.length + LOAD_ALL_ROWS_PAGE_SIZE - 1);
     if (page.error) return { data: null, error: page.error };
     const rows = page.data ?? [];
-    if (!rows.length) return { data, error: null };
     data.push(...rows);
+    if (rows.length < LOAD_ALL_ROWS_PAGE_SIZE) return { data, error: null };
   }
 }
 

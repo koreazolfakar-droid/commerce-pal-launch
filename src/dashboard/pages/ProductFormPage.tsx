@@ -112,7 +112,7 @@ import {
   PRODUCT_TYPES,
   productFormSectionVisible,
   productTypeExample,
-  productTypeForCategory,
+  productTypeForProduct,
   productTypeTemplate,
   productTypeInSentence,
   type ProductFormSection,
@@ -559,8 +559,8 @@ export default function ProductFormPage({ id }: { id?: string }) {
   };
 
   const selectedProductType = useMemo(
-    () => productTypeForCategory(selectedCategory),
-    [selectedCategory],
+    () => productTypeForProduct(selectedCategory, form.productType),
+    [selectedCategory, form.productType],
   );
   const [typeBusy, setTypeBusy] = useState<string | null>(null);
   // Known types hide options they never use; unknown products keep everything.
@@ -946,7 +946,13 @@ export default function ProductFormPage({ id }: { id?: string }) {
       // Fill the type when empty, and replace one that only came from an
       // earlier tile (a service hides this field, so it can't be fixed by hand).
       const currentType = (form.productType ?? "").trim();
-      if (!currentType || PRODUCT_TYPES.some((other) => other.label === currentType)) {
+      // A shared telecom category can't tell its services apart, so there the
+      // picked type always replaces the text.
+      if (
+        !currentType ||
+        PRODUCT_TYPES.some((other) => other.label === currentType) ||
+        !productTypeForProduct(category, currentType)
+      ) {
         if (currentType !== type.label) update("productType", type.label);
       }
     } catch (cause) {
@@ -2539,6 +2545,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
           ar={ar}
           categories={categories}
           selectedCategoryId={form.categoryId}
+          selectedProductType={form.productType}
           busyTypeId={typeBusy}
           disabled={loading || saving || pendingAction !== null || mediaBusy || variantsBusy || creatingReference}
           onPick={(type) => void pickProductType(type)}

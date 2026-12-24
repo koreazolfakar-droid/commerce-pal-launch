@@ -10,6 +10,9 @@
 /category-icons/*
   Cache-Control: public, max-age=604800
 
+/hero-ads/*
+  Cache-Control: public, max-age=604800
+
 /logo.svg
   Cache-Control: public, max-age=604800
 

@@ -41,6 +41,7 @@ jobs:
             sleep 1
           done
           E2E_BASE_URL=http://127.0.0.1:4173 node e2e/hero-responsive-check.mjs
+          E2E_BASE_URL=http://127.0.0.1:4173 node e2e/hero-rotation-check.mjs
 
       - name: Production build
         run: bun run build

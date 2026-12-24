@@ -13,6 +13,7 @@ const {
   normalizeHeroVisualConfig: normalize,
   moveHeroPoint,
   defaultHeroLayout,
+  heroIsArtworkOnly,
 } = await import(
   `data:text/javascript;base64,${Buffer.from(js).toString("base64")}`
 );
@@ -84,4 +85,22 @@ test("new device layouts have independent default positions", () => {
   one.content.x = 0;
   assert.equal(two.content.x, 50);
   assert.equal(two.content.y, 0);
+});
+
+const slideText = {
+  titleEn: "",
+  titleAr: "",
+  subtitleEn: "",
+  subtitleAr: "",
+  eyebrowEn: "",
+  eyebrowAr: "",
+};
+test("a finished ad image can link somewhere without an extra button label", () => {
+  assert.equal(heroIsArtworkOnly(slideText), true);
+  assert.equal(heroIsArtworkOnly({ ...slideText, titleEn: "  " }), true);
+});
+test("a slide with its own text still needs a labelled button for its link", () => {
+  for (const field of Object.keys(slideText)) {
+    assert.equal(heroIsArtworkOnly({ ...slideText, [field]: "Sale" }), false, field);
+  }
 });

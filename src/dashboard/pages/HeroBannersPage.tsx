@@ -21,6 +21,7 @@ import {
   UploadCloud,
   X,
 } from "lucide-react";
+import { heroIsArtworkOnly } from "@/lib/heroDesign";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import ImageOptimizationPreview from "@/dashboard/components/ImageOptimizationPreview";
@@ -464,7 +465,12 @@ export default function HeroBannersPage() {
       toast.error("Choose a destination before publishing the primary button.");
       return;
     }
-    if (form.isPublished && form.targetType !== "none" && !primaryLabel) {
+    if (
+      form.isPublished &&
+      form.targetType !== "none" &&
+      !primaryLabel &&
+      !heroIsArtworkOnly(form)
+    ) {
       toast.error("Add a primary button label before publishing.");
       return;
     }
@@ -794,7 +800,7 @@ export default function HeroBannersPage() {
       <PageHeader
         eyebrow="Store content / CMS"
         title="Hero banners"
-        description={lang === "ar" ? "بنرات الواجهة الرئيسية، مواعيد عرضها وروابطها وصورها باللغتين." : "Hero banners, their schedule, links and images in both languages."}
+        description={lang === "ar" ? "بنرات الواجهة الرئيسية، مواعيد عرضها وروابطها وصورها باللغتين. تتبدّل الشرائح المنشورة تلقائيًا كل 5 ثوانٍ حسب ترتيبها." : "Hero banners, their schedule, links and images in both languages. Published slides rotate every 5 seconds, in this order."}
       >
         <button
           onClick={() => window.open("/", "_blank", "noopener,noreferrer")}
