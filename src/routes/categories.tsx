@@ -11,6 +11,7 @@ import { catalogQueryOptions } from "@/lib/queries";
 import { absoluteUrl, canonicalLink } from "@/lib/seo";
 import { STORE_NAME } from "@/lib/storeConfig";
 import type { CatalogFacet } from "@/lib/taxonomy";
+import { cn } from "@/lib/utils";
 
 type ManagedStoreCategory = {
   name: string;
@@ -92,15 +93,15 @@ function CategoriesPage() {
 
   return (
     <StoreLayout>
-      <div className="mx-auto w-full max-w-7xl px-4 py-7 sm:py-9 lg:px-6">
-        <header className="mb-6 max-w-2xl sm:mb-8">
-          <h1 className="text-2xl font-bold tracking-[-0.025em] sm:text-4xl">
+      <div className="mx-auto w-full max-w-7xl px-4 py-5 sm:py-9 lg:px-6">
+        <header className="mb-4 max-w-2xl sm:mb-7">
+          <h1 className="text-[1.625rem] font-bold leading-[1.2] tracking-[-0.025em] sm:text-4xl">
             {language === "ar" ? "الفئات" : "Categories"}
           </h1>
         </header>
 
         <div
-          className="grid grid-cols-3 gap-x-2 gap-y-4 min-[480px]:grid-cols-4 sm:grid-cols-5 sm:gap-x-3 sm:gap-y-5 lg:grid-cols-7 xl:grid-cols-8"
+          className="grid grid-cols-3 gap-x-3 gap-y-[1.125rem] min-[480px]:grid-cols-4 sm:grid-cols-5 sm:gap-x-4 sm:gap-y-6 lg:grid-cols-7"
           role="list"
           aria-label={language === "ar" ? "تصنيفات المتجر" : "Store categories"}
         >
@@ -111,13 +112,16 @@ function CategoriesPage() {
               params={{ slug: category.slug }}
               role="listitem"
               aria-label={category.label}
-              className="group flex min-w-0 flex-col items-center gap-2 rounded-lg px-1.5 py-2 text-center transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 sm:gap-2.5 sm:px-2"
+              className="group flex min-w-0 flex-col gap-2 rounded-xl text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
             >
               <span
-                className="relative grid h-[4.6rem] w-[4.6rem] shrink-0 place-items-center overflow-hidden rounded-lg border border-border/70 bg-card shadow-card transition-colors duration-150 group-hover:border-primary/25 sm:h-[5.3rem] sm:w-[5.3rem]"
+                className={cn(
+                  "grid aspect-square w-full place-items-center overflow-hidden rounded-xl border border-border transition-colors duration-150 group-hover:border-foreground/30",
+                  // Dashboard artwork has a white background, so its tile stays white in dark mode.
+                  category.imageUrl ? "bg-white" : "bg-card",
+                )}
                 aria-hidden="true"
               >
-                <span className="pointer-events-none absolute inset-0 bg-card" />
                 {category.imageUrl ? (
                   <img
                     src={category.imageUrl}
@@ -126,17 +130,14 @@ function CategoriesPage() {
                     decoding="async"
                     width={240}
                     height={240}
-                    className="relative h-full w-full object-contain p-1.5"
+                    className="h-full w-full object-contain p-2"
                   />
                 ) : (
-                  <CategoryGlyph
-                    slug={category.glyphSlug}
-                    className="relative h-[4.1rem] w-[4.1rem] sm:h-[4.75rem] sm:w-[4.75rem]"
-                  />
+                  <CategoryGlyph slug={category.glyphSlug} className="h-4/5 w-4/5" />
                 )}
               </span>
 
-              <h2 className="line-clamp-2 min-h-[2rem] max-w-full text-[11px] font-semibold leading-[1.3] tracking-[-0.01em] text-foreground transition-colors group-hover:text-primary sm:min-h-[2.15rem] sm:text-xs">
+              <h2 className="line-clamp-2 max-w-full text-[13px] font-semibold leading-[1.3] tracking-[-0.01em] text-foreground transition-colors group-hover:text-primary sm:text-sm">
                 {category.label}
               </h2>
             </Link>
