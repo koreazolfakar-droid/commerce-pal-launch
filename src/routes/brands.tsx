@@ -4,7 +4,12 @@ import { createFileRoute } from "@tanstack/react-router";
 import { BrandLogo } from "@/components/BrandLogo";
 import { CatalogLoadError } from "@/components/CatalogLoadError";
 import { StoreLayout } from "@/components/StoreLayout";
-import { applyCmsBrands, buildStoreBrands } from "@/lib/brandDirectory";
+import {
+  applyCmsBrands,
+  brandCountLabel,
+  brandsForDirectory,
+  buildStoreBrands,
+} from "@/lib/brandDirectory";
 import { cmsSeoPage, fetchCmsSnapshot } from "@/lib/cms";
 import { useLanguage } from "@/lib/i18n";
 import { catalogQueryOptions } from "@/lib/queries";
@@ -48,50 +53,48 @@ function BrandsPage() {
   const { data: catalog } = useSuspenseQuery(catalogQueryOptions());
   const { cms } = Route.useLoaderData();
   const { language } = useLanguage();
-  const brands = applyCmsBrands(buildStoreBrands(catalog.brands, undefined), cms.brands);
+  const brands = brandsForDirectory(
+    applyCmsBrands(buildStoreBrands(catalog.brands, undefined), cms.brands),
+  );
 
   return (
     <StoreLayout>
-      <div className="mx-auto w-full max-w-7xl px-4 py-7 sm:px-5 sm:py-10 lg:px-6">
-        <header className="mb-6 max-w-2xl sm:mb-8">
-          <h1 className="text-[2rem] font-bold leading-[1.15] tracking-[-0.025em] sm:text-4xl">
+      <div className="mx-auto w-full max-w-7xl px-4 py-5 sm:px-5 sm:py-9 lg:px-6">
+        <header className="mb-4 max-w-2xl sm:mb-7">
+          <h1 className="text-[1.625rem] font-bold leading-[1.2] tracking-[-0.025em] sm:text-4xl">
             {language === "ar" ? "العلامات التجارية" : "Brands"}
           </h1>
         </header>
 
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+        <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-4 sm:gap-4 md:grid-cols-5 lg:grid-cols-6">
           {brands.map((brand) => {
             const href = brand.href || `/brand/${brand.slug}`;
+            const countLabel = brand.count ? brandCountLabel(brand.count, language) : undefined;
             return (
               <a
                 key={brand.slug}
                 href={href}
-                className="group flex flex-col rounded-lg border border-border bg-card p-3 transition-colors hover:border-foreground/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 sm:p-4"
-                aria-label={brand.label}
+                className="group flex min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-card text-center transition-colors hover:border-foreground/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+                aria-label={countLabel ? `${brand.label}, ${countLabel}` : brand.label}
               >
-                <span className="grid h-[6.25rem] w-full place-items-center overflow-hidden rounded-md bg-white p-3 sm:h-[6.75rem] sm:p-3.5 dark:bg-white">
-                  <span className="flex h-full w-full items-center justify-center overflow-hidden">
-                    <BrandLogo
-                      slug={brand.slug}
-                      label={brand.label}
-                      size={56}
-                      wordmark
-                      className="!h-[3.5rem] !w-full !max-w-[10rem] !rounded-none !bg-transparent [&>img]:!h-full [&>img]:!w-full [&>img]:!object-contain"
-                      {...(brand.image ? { imageUrl: brand.image } : {})}
-                    />
-                  </span>
+                {/* Logos are drawn for white, so this plate stays white in dark mode. */}
+                <span className="grid flex-1 place-items-center bg-white px-2.5 py-3 sm:px-4 sm:py-5">
+                  {/* The name shows here only when the brand has no usable logo. */}
+                  <BrandLogo
+                    slug={brand.slug}
+                    label={brand.label}
+                    size={48}
+                    wordmark
+                    className="!w-full max-w-[8.5rem] !rounded-none [&>span]:!text-[clamp(0.875rem,4.3vw,1.0625rem)] [&>span]:!font-bold [&>span]:tracking-[-0.02em]"
+                    {...(brand.image ? { imageUrl: brand.image } : {})}
+                  />
                 </span>
 
-                <span className="mt-3 flex w-full items-baseline justify-between gap-3">
-                  <span className="min-w-0 truncate text-[0.95rem] font-semibold leading-tight text-foreground">
-                    {brand.label}
+                {countLabel ? (
+                  <span className="px-1 pb-2.5 pt-1 text-xs leading-tight tabular-nums text-muted-foreground dark:pt-2">
+                    {countLabel}
                   </span>
-                  {brand.count ? (
-                    <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
-                      {brand.count}
-                    </span>
-                  ) : null}
-                </span>
+                ) : null}
               </a>
             );
           })}
