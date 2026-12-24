@@ -56,7 +56,8 @@ test("media library uses protected cms-media storage and homepage builder uses i
   assert.match(mediaData, /from\("cms_media_assets"\)/);
   assert.match(mediaData, /storage\s*\.from\(BUCKET\)\s*\.upload/);
   assert.match(mediaData, /register_cms_media_asset/);
-  assert.match(mediaData, /convertProductImageToWebp\(file, "1920"\)/);
+  assert.match(mediaData, /resolution = "1920"/);
+  assert.match(mediaData, /convertProductImageToWebp\(file, resolution\)/);
   assert.match(mediaPage, /loadDashboardMediaWorkspace/);
   assert.match(mediaPicker, /uploadDashboardMediaImage/);
   assert.match(homepageBuilder, /DashboardMediaPicker/);
