@@ -50,6 +50,8 @@ jobs:
         run: node e2e/dashboard-commerce-acceptance.mjs
       - name: Space Call Care (RLS, IDOR, lifecycle, tracking, public gateway, staff interface)
         run: bun run test:care
+      - name: Home section banners (visitor RLS, staff writes, integrity rules)
+        run: bun run test:section-banners
       - name: Remove local test services and data
         if: always()
         run: node e2e/helpers/prepare-commerce-stack.mjs --stop
