@@ -35,6 +35,7 @@ export const CompactProductCard = memo(function CompactProductCard({
   className?: string;
   listItem?: boolean;
   eager?: boolean;
+  /** The frameless home page card: grey stage, heart, and a "+" that becomes a quantity. */
   market?: boolean;
   borderless?: boolean;
   recommendation?: boolean;
@@ -57,7 +58,7 @@ export const CompactProductCard = memo(function CompactProductCard({
   const discount = discountPercent(price.amount, compareAt);
   const selectedOptions = variant?.selectedOptions;
   const summary = variantSummary(
-    recommendation
+    recommendation || market
       ? selectedOptions?.filter(({ value }) => !/^default(?:\s+title)?$/i.test(value.trim()))
       : selectedOptions,
   );
@@ -127,9 +128,7 @@ export const CompactProductCard = memo(function CompactProductCard({
         "transition-[color,background-color,border-color,transform]",
         "hover:border-primary/35 hover:bg-background hover:text-primary",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-        market
-          ? "market-product-action market-wishlist-button end-2 top-2 h-[38px] w-[38px]"
-          : "end-2.5 top-2.5 h-9 w-9",
+        "end-2.5 top-2.5 h-9 w-9",
       )}
     >
       <Heart
@@ -152,7 +151,7 @@ export const CompactProductCard = memo(function CompactProductCard({
         "hover:scale-[1.03] hover:shadow-lg",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
         "disabled:scale-100 disabled:opacity-40",
-        market ? "market-product-action h-9 w-9" : "h-9 w-9",
+        "h-9 w-9",
       )}
     >
       {isAdding ? (
@@ -160,7 +159,7 @@ export const CompactProductCard = memo(function CompactProductCard({
       ) : (
         <ShoppingCart
           aria-hidden
-          className={market ? "h-[17px] w-[17px]" : "h-4 w-4"}
+          className="h-4 w-4"
           strokeWidth={1.9}
         />
       )}
@@ -370,158 +369,123 @@ export const CompactProductCard = memo(function CompactProductCard({
       <article
         data-testid="product-card"
         role={listItem ? "listitem" : undefined}
-        className={cn(
-          "market-product-card group relative flex h-full min-w-0 w-full flex-col overflow-hidden border border-border/75 bg-card shadow-card transition-[border-color,box-shadow,transform] hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-card-hover",
-          className,
-        )}
+        className={cn("flex w-full min-w-0 flex-col", className)}
       >
-        <div className="product-card-media market-product-media relative min-w-0">
+        <div className="relative">
           <Link
             to="/product/$handle"
             params={{ handle: node.handle }}
             aria-label={displayTitle}
-            className="block"
+            className="block overflow-hidden rounded-[12px]"
           >
             <ProductImage
               url={image?.thumbnailUrl ?? image?.url}
               fallbackUrl={image?.url}
               alt={image?.altText ?? displayTitle}
               size={320}
-              sizes="(min-width: 1024px) 240px, (min-width: 640px) 31vw, 31vw"
+              sizes="(min-width: 1024px) 240px, (min-width: 640px) 31vw, 44vw"
               eager={eager}
-              className="market-product-image"
+              className="!bg-(--home-card-stage)"
               imageClassName={cn(
-                "!p-[3%] sm:!p-[4%] transition-[transform,filter,opacity] duration-300 group-hover:scale-[1.035]",
-                !inStock && "scale-[1.01] blur-[2px] opacity-70 grayscale-[0.12]",
+                "bg-transparent p-[9%] [mix-blend-mode:var(--home-card-blend)] sm:p-[9%]",
+                !inStock && "opacity-45",
               )}
             />
           </Link>
 
-          {!inStock && (
-            <>
-              <div
-                aria-hidden
-                className="pointer-events-none absolute inset-0 z-[5] bg-black/15 backdrop-blur-[0.5px]"
-              />
-              <div className="pointer-events-none absolute inset-0 z-10 grid place-items-center px-2">
-                <span className="rounded-full bg-red-600/95 px-2.5 py-1 text-[9px] font-extrabold uppercase tracking-[0.08em] text-white shadow">
-                  {t("soldOut")}
-                </span>
-              </div>
-            </>
-          )}
+          <button
+            type="button"
+            onClick={() => toggleWishlist(node.handle)}
+            aria-label={
+              wishlisted ? `Remove ${displayTitle} from wishlist` : `Save ${displayTitle}`
+            }
+            aria-pressed={wishlisted}
+            className="press absolute end-0 top-0 z-20 grid size-11 place-items-center text-(--home-card-ink)"
+          >
+            <Heart
+              aria-hidden
+              className={cn("size-[22px]", wishlisted && "fill-primary text-primary")}
+              strokeWidth={1.8}
+            />
+          </button>
 
-          {discount !== null && (
-            <span className="absolute start-1.5 top-1.5 z-20 rounded-lg bg-destructive px-2 py-1 text-[9px] font-extrabold text-destructive-foreground shadow-sm sm:text-[10px]">
-              {discount}% OFF
-            </span>
+          {!inStock ? null : cartQuantity > 0 ? (
+            <div
+              role="group"
+              className="absolute bottom-2 end-2 z-20 flex h-11 items-center rounded-full bg-primary text-primary-foreground"
+              aria-label={`${displayTitle} quantity ${cartQuantity}`}
+            >
+              <button
+                type="button"
+                onClick={(event) => void handleDecrement(cartQuantity, event.currentTarget)}
+                disabled={isAdding}
+                aria-label={`Decrease ${displayTitle} quantity`}
+                className="press grid size-11 place-items-center rounded-full"
+              >
+                <Minus aria-hidden className="size-[18px]" strokeWidth={2.2} />
+              </button>
+              <span className="min-w-4 text-center text-sm font-semibold tabular-nums">
+                {cartQuantity}
+              </span>
+              <button
+                type="button"
+                onClick={() => handleQuantityChange(cartQuantity + 1)}
+                disabled={isAdding}
+                aria-label={`Increase ${displayTitle} quantity`}
+                className="press grid size-11 place-items-center rounded-full"
+              >
+                {isAdding ? (
+                  <Loader2 aria-hidden className="size-[18px] animate-spin" />
+                ) : (
+                  <Plus aria-hidden className="size-[18px]" strokeWidth={2.2} />
+                )}
+              </button>
+            </div>
+          ) : (
+            <button
+              ref={replacementAddButtonRef}
+              type="button"
+              onClick={handleAdd}
+              disabled={isAdding || !variant}
+              aria-label={`Add ${displayTitle} to bag`}
+              className="press absolute bottom-2 end-2 z-20 grid size-11 place-items-center rounded-full bg-primary text-primary-foreground"
+            >
+              {isAdding ? (
+                <Loader2 aria-hidden className="size-5 animate-spin" />
+              ) : (
+                <Plus aria-hidden className="size-5" strokeWidth={2.2} />
+              )}
+            </button>
           )}
-
-          <QuickViewButton product={product} />
-          {wishlistButton}
         </div>
 
-        <div className="product-card-body market-product-copy market-product-copy-grid min-w-0 p-2.5 sm:p-3">
-          <div className="market-product-brand flex min-h-4 min-w-0 items-center">
-            {brand ? (
-              <span className="market-product-brand-label truncate text-[10px] font-medium leading-4 text-muted-foreground sm:text-[11px]">
-                {brand.label}
-              </span>
-            ) : null}
-          </div>
-
-          <Link to="/product/$handle" params={{ handle: node.handle }} className="min-w-0">
-            <h3 className="product-card-title line-clamp-2 min-h-[2.15rem] break-words text-[0.8rem] font-semibold leading-[1.42] text-foreground transition-colors group-hover:text-primary sm:text-sm">
-              {displayTitle}
+        <div
+          className={cn(
+            "flex flex-1 flex-col pt-2.5",
+            inStock ? "text-foreground" : "text-muted-foreground",
+          )}
+        >
+          <Link to="/product/$handle" params={{ handle: node.handle }} tabIndex={-1}>
+            <h3 className="product-card-title line-clamp-2 text-sm font-semibold leading-[1.4]">
+              <bdi>{displayTitle}</bdi>
             </h3>
           </Link>
-
-          <div className="market-product-variant min-h-4">
-            {summary ? (
-              <p className="market-product-summary truncate text-[10px] leading-4 text-muted-foreground sm:text-xs">
-                {summary}
-              </p>
-            ) : null}
-          </div>
-
-          <div className="market-product-price-row flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5">
-            <bdi className="product-card-price whitespace-nowrap text-sm font-medium leading-tight tabular-nums tracking-normal text-foreground sm:text-[0.9375rem]">
+          <p className="mt-0.5 truncate text-[0.8125rem] leading-5 text-muted-foreground">
+            {inStock ? <bdi>{summary}</bdi> : language === "ar" ? "نفد" : "Sold out"}
+          </p>
+          {/* Prices line up across the row, whether a name takes one line or two. */}
+          <p className="mt-auto flex flex-wrap items-baseline gap-x-2 pt-1">
+            <bdi className="product-card-price text-base font-bold">
               {formatPrice(price.amount, price.currencyCode)}
             </bdi>
             {discount !== null && compareAt && (
-              <bdi className="whitespace-nowrap text-[10px] tabular-nums text-muted-foreground line-through sm:text-xs">
-                {formatPrice(compareAt, price.currencyCode)}
-              </bdi>
+              <del className="text-[0.8125rem] text-muted-foreground">
+                <bdi>{formatPrice(compareAt, price.currencyCode)}</bdi>
+              </del>
             )}
-          </div>
-
-          <div className="market-product-footer flex min-w-0 items-center justify-between gap-2">
-            <p
-              className={cn(
-                "product-card-status market-product-stock inline-flex min-w-0 flex-1 items-center gap-1.5 text-[10px] font-medium leading-4 sm:text-xs",
-                inStock ? "text-success" : "text-destructive",
-              )}
-            >
-              <span
-                aria-hidden
-                className={cn(
-                  "h-1.5 w-1.5 shrink-0 rounded-full",
-                  inStock ? "bg-success" : "bg-destructive",
-                )}
-              />
-              <span className="truncate">{inStock ? t("inStock") : t("outOfStock")}</span>
-            </p>
-
-            {cartQuantity > 0 ? (
-              <div
-                className="market-product-quantity inline-flex h-[38px] shrink-0 items-center overflow-hidden rounded-full border border-border/70 bg-background text-primary shadow-[0_1px_3px_rgba(0,0,0,0.05)]"
-                aria-label={`${displayTitle} quantity ${cartQuantity}`}
-              >
-                <button
-                  type="button"
-                  onClick={(event) => void handleDecrement(cartQuantity, event.currentTarget)}
-                  disabled={isAdding}
-                  aria-label={`Decrease ${displayTitle} quantity`}
-                  className="press grid h-full w-8 place-items-center transition-colors hover:bg-primary/10 disabled:opacity-40"
-                >
-                  <Minus aria-hidden className="h-3.5 w-3.5" strokeWidth={2} />
-                </button>
-                <span className="min-w-5 px-0.5 text-center text-[11px] font-bold tabular-nums">
-                  {cartQuantity}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => handleQuantityChange(cartQuantity + 1)}
-                  disabled={isAdding || !inStock}
-                  aria-label={`Increase ${displayTitle} quantity`}
-                  className="press grid h-full w-8 place-items-center transition-colors hover:bg-primary/10 disabled:opacity-40"
-                >
-                  {isAdding ? (
-                    <Loader2 aria-hidden className="h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <Plus aria-hidden className="h-3.5 w-3.5" strokeWidth={2} />
-                  )}
-                </button>
-              </div>
-            ) : (
-              <button
-                ref={replacementAddButtonRef}
-                type="button"
-                onClick={handleAdd}
-                disabled={isAdding || !variant || !inStock}
-                aria-label={`Add ${displayTitle} to bag`}
-                className="market-product-action market-add-button product-card-primary-action product-action-button press relative grid h-[38px] w-[38px] shrink-0 place-items-center rounded-full border border-border/70 bg-background text-primary shadow-[0_1px_3px_rgba(0,0,0,0.05)] transition-[background-color,color,border-color,transform,box-shadow] hover:border-primary/35 hover:bg-primary/10 hover:shadow-sm active:scale-95 disabled:opacity-40"
-              >
-                {isAdding ? (
-                  <Loader2 aria-hidden className="h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <Plus aria-hidden className="h-4 w-4" strokeWidth={2} />
-                )}
-              </button>
-            )}
-          </div>
+          </p>
         </div>
-    </article>
+      </article>
     );
   }
 

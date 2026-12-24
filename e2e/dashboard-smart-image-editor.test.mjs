@@ -77,8 +77,7 @@ test("product and variant images can adjust both new and already-uploaded media"
 
 test("product editor mirrors the live storefront media geometry without double padding", () => {
   assert.match(storefrontProductImage, /object-contain/);
-  assert.match(storefrontProductCard, /!p-\[3%\]/);
-  assert.match(storefrontProductCard, /sm:!p-\[4%\]/);
+  assert.match(storefrontProductCard, /!p-\[7%\]/);
   assert.match(storefrontProductGallery, /aspect-\[1\/0\.82\]/);
   assert.match(storefrontProductGallery, /object-contain p-2 transition/);
   assert.match(storefrontProductGallery, /lg:p-7/);

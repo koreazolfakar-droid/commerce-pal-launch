@@ -79,7 +79,10 @@ type StorefrontCategoryRow = Pick<
   CategoryRow,
   "id" | "name" | "slug" | "is_active" | "spec_template"
 >;
-type StorefrontNavigationCategoryRow = Pick<CategoryRow, "id" | "name" | "slug" | "sort_order">;
+type StorefrontNavigationCategoryRow = Pick<
+  CategoryRow,
+  "id" | "name" | "name_ar" | "slug" | "sort_order"
+>;
 type NavigationProductRow = Pick<
   ProductRow,
   "id" | "title" | "handle" | "brand_id" | "category_id" | "product_type" | "tags" | "catalog_details"
@@ -148,7 +151,7 @@ const STOREFRONT_COLLECTION_SELECT =
 const STOREFRONT_COLLECTION_LINK_SELECT = "collection_id,product_id,sort_order" as const;
 const STOREFRONT_BRAND_SELECT = "id,name,slug" as const;
 const STOREFRONT_CATEGORY_SELECT = "id,name,slug,is_active,spec_template" as const;
-const STOREFRONT_NAVIGATION_CATEGORY_SELECT = "id,name,slug,sort_order" as const;
+const STOREFRONT_NAVIGATION_CATEGORY_SELECT = "id,name,name_ar,slug,sort_order" as const;
 const STOREFRONT_NAVIGATION_PRODUCT_SELECT =
   "id,title,handle,brand_id,category_id,product_type,tags,catalog_details,variants:store_product_variants(options,is_active)" as const;
 const RUST_CATALOG_BASE_URL = "https://space-call-rust-backend-production.up.railway.app";
@@ -1161,6 +1164,7 @@ export async function fetchNavigationCatalogFacets() {
     ? managedCategories.map((category) => ({
         slug: category.slug,
         label: category.name,
+        labelAr: category.name_ar,
         count: categoryCounts.get(category.id) ?? 0,
         icon: categoryDefinition(category.slug)?.icon,
       }))
