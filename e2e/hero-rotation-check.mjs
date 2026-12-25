@@ -206,7 +206,19 @@ try {
     assert.equal((await hero(page).boundingBox()).height, height);
     assert.equal(await action.count(), 0);
     assert.equal(await hero(page).locator(".hero-scene-below a").count(), 0);
-    assert.equal(await hero(page).locator(".hero-scene-below").isVisible(), false);
+    const inactive = hero(page).locator(".hero-scene-below");
+    assert.equal(await inactive.getAttribute("aria-hidden"), "true");
+    assert.equal(
+      await inactive.isVisible(),
+      false,
+      await inactive.evaluate((row) =>
+        JSON.stringify({
+          visibility: getComputedStyle(row).visibility,
+          transform: getComputedStyle(row).transform,
+          rect: row.getBoundingClientRect(),
+        }),
+      ),
+    );
     assert.equal(
       await hero(page).getByRole("link", { name: "Shop products" }).getAttribute("href"),
       "/shop",

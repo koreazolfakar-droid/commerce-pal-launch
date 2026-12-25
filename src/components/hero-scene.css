@@ -205,8 +205,12 @@
   outline: 3px solid #818cf8;
   outline-offset: 3px;
 }
+/* Retain the intrinsic grid height for wrapping labels, but give an inactive
+ * row no painted or hit-testable rectangle, even during a slide change. */
 .hero-scene-below[aria-hidden="true"] {
   visibility: hidden;
+  transform: scale(0);
+  pointer-events: none;
 }
 .hero-scene-below {
   padding: 16px;
