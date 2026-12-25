@@ -1,7 +1,7 @@
 import { Check } from "lucide-react";
 
 import { cn } from "@/lib/utils";
-import { productSwatchColor as swatchColor } from "@/lib/productColorPalette";
+import { productColorName, productSwatchColor as swatchColor } from "@/lib/productColorPalette";
 import { useLanguage } from "@/lib/i18n";
 import { productOptionLabel, productOptionValue } from "@/lib/productOptionDisplay";
 
@@ -37,6 +37,11 @@ export function VariantPicker({
   className?: string;
 }) {
   const { language } = useLanguage();
+  // Colours read in the shopper's language; the stored value still picks the variant.
+  const shown = (name: string, value: string) =>
+    isColorOption(name)
+      ? productColorName(value, language === "ar" ? "ar" : "en")
+      : productOptionValue(name, value);
   const real = options.filter(
     (option) =>
       option.values.length > 0 &&
@@ -77,7 +82,7 @@ export function VariantPicker({
                 />
               )}
               <span className="font-medium text-foreground">
-                <bdi>{productOptionValue(option.name, option.values[0])}</bdi>
+                <bdi>{shown(option.name, option.values[0])}</bdi>
               </span>
             </div>
           );
@@ -87,7 +92,7 @@ export function VariantPicker({
               <h2 className="text-[11px] font-medium text-muted-foreground">{label}</h2>
               {selected[option.name] && (
                 <span className="min-w-0 truncate text-xs font-semibold text-foreground">
-                  <bdi>{productOptionValue(option.name, selected[option.name])}</bdi>
+                  <bdi>{shown(option.name, selected[option.name])}</bdi>
                 </span>
               )}
             </div>
@@ -101,8 +106,8 @@ export function VariantPicker({
                     <button
                       key={value}
                       type="button"
-                      title={value}
-                      aria-label={`${label}: ${productOptionValue(option.name, value)}`}
+                      title={shown(option.name, value)}
+                      aria-label={`${label}: ${shown(option.name, value)}`}
                       aria-pressed={active}
                       disabled={!available}
                       onClick={() => onSelect(option.name, value)}
@@ -139,7 +144,7 @@ export function VariantPicker({
                   <button
                     key={value}
                     type="button"
-                    aria-label={`${label}: ${productOptionValue(option.name, value)}`}
+                    aria-label={`${label}: ${shown(option.name, value)}`}
                     aria-pressed={active}
                     disabled={!available}
                     onClick={() => onSelect(option.name, value)}
@@ -151,7 +156,7 @@ export function VariantPicker({
                       !available && "opacity-40 line-through",
                     )}
                   >
-                    <bdi>{productOptionValue(option.name, value)}</bdi>
+                    <bdi>{shown(option.name, value)}</bdi>
                   </button>
                 );
               })}

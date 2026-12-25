@@ -50,7 +50,10 @@ test("card colours read in the shopper's language and keep the stored value", as
     "تيتانيوم أسود",
   );
   assert.equal(productCardOptions([{ name: "Color", value: "Glacier" }], "ar")[0].text, "Glacier");
-  assert.equal(productCardOptions([{ name: "color", value: "اسود" }], "ar")[0].text, "اسود");
+  // A colour typed in Arabic reads as its preset: spelled right in Arabic, English on the English store.
+  assert.equal(productCardOptions([{ name: "color", value: "اسود" }], "ar")[0].text, "أسود");
+  assert.equal(productCardOptions([{ name: "color", value: "اسود" }], "en")[0].text, "Black");
+  assert.equal(productCardOptions([{ name: "color", value: "سماوي فاتح" }], "en")[0].text, "سماوي فاتح");
   assert.equal(
     productCardOptions([{ name: "Color", value: "Cosmic Orange" }], "en")[0].text,
     "Cosmic Orange",

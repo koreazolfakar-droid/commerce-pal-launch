@@ -122,7 +122,13 @@ export const CompactProductCard = memo(function CompactProductCard({
     <button
       type="button"
       onClick={() => toggleWishlist(node.handle)}
-      aria-label={wishlisted ? `Remove ${displayTitle} from wishlist` : `Save ${displayTitle}`}
+      aria-label={
+        language === "ar"
+          ? `${wishlisted ? "إزالة" : "حفظ"} ${displayTitle}`
+          : wishlisted
+            ? `Remove ${displayTitle} from wishlist`
+            : `Save ${displayTitle}`
+      }
       aria-pressed={wishlisted}
       className={cn(
         "product-card-secondary-action product-action-button press absolute z-20 grid place-items-center rounded-full border border-border/65",
@@ -146,7 +152,7 @@ export const CompactProductCard = memo(function CompactProductCard({
       type="button"
       onClick={handleAdd}
       disabled={isAdding || !variant || !inStock}
-      aria-label={`Add ${displayTitle} to bag`}
+      aria-label={language === "ar" ? `أضف ${displayTitle} إلى السلة` : `Add ${displayTitle} to bag`}
       className={cn(
         "product-card-primary-action product-action-button press relative grid shrink-0 place-items-center rounded-full bg-primary text-primary-foreground",
         "shadow-md transition-[opacity,transform,box-shadow]",
@@ -247,9 +253,17 @@ export const CompactProductCard = memo(function CompactProductCard({
           </div>
 
           {!recommendation && (
-            <bdi className="mt-0.5 whitespace-nowrap text-[0.86rem] font-semibold leading-[1.2] tabular-nums tracking-tight text-foreground sm:text-[0.95rem]">
-              {currentPrice}
-            </bdi>
+            <p className="mt-0.5 flex min-w-0 flex-wrap items-baseline gap-x-1.5">
+              <bdi className="whitespace-nowrap text-[0.86rem] font-semibold leading-[1.2] tabular-nums tracking-tight text-foreground sm:text-[0.95rem]">
+                {currentPrice}
+              </bdi>
+              {/* A "-10%" badge always shows the price it is cut from. */}
+              {discount !== null && compareAt && (
+                <del className="whitespace-nowrap text-[10px] tabular-nums text-muted-foreground sm:text-xs">
+                  <bdi>{formatPrice(compareAt, price.currencyCode)}</bdi>
+                </del>
+              )}
+            </p>
           )}
 
           <Link to="/product/$handle" params={{ handle: node.handle }} className="mt-1 min-w-0">
@@ -316,13 +330,13 @@ export const CompactProductCard = memo(function CompactProductCard({
             {cartQuantity > 0 ? (
               <div
                 className="inline-flex h-9 shrink-0 items-center overflow-hidden rounded-full border border-border/70 bg-background text-primary shadow-[0_1px_3px_rgba(0,0,0,0.05)]"
-                aria-label={`${displayTitle} quantity ${cartQuantity}`}
+                aria-label={language === "ar" ? `كمية ${displayTitle}: ${cartQuantity}` : `${displayTitle} quantity ${cartQuantity}`}
               >
                 <button
                   type="button"
                   onClick={(event) => void handleDecrement(cartQuantity, event.currentTarget)}
                   disabled={isAdding}
-                  aria-label={`Decrease ${displayTitle} quantity`}
+                  aria-label={language === "ar" ? `تقليل كمية ${displayTitle}` : `Decrease ${displayTitle} quantity`}
                   className="press grid h-full w-8 place-items-center transition-colors hover:bg-primary/10 disabled:opacity-40"
                 >
                   <Minus aria-hidden className="h-3.5 w-3.5" strokeWidth={2} />
@@ -334,7 +348,7 @@ export const CompactProductCard = memo(function CompactProductCard({
                   type="button"
                   onClick={() => handleQuantityChange(cartQuantity + 1)}
                   disabled={isAdding || !inStock}
-                  aria-label={`Increase ${displayTitle} quantity`}
+                  aria-label={language === "ar" ? `زيادة كمية ${displayTitle}` : `Increase ${displayTitle} quantity`}
                   className="press grid h-full w-8 place-items-center transition-colors hover:bg-primary/10 disabled:opacity-40"
                 >
                   {isAdding ? (
@@ -350,7 +364,7 @@ export const CompactProductCard = memo(function CompactProductCard({
                 type="button"
                 onClick={handleAdd}
                 disabled={isAdding || !variant || !inStock}
-                aria-label={`Add ${displayTitle} to bag`}
+                aria-label={language === "ar" ? `أضف ${displayTitle} إلى السلة` : `Add ${displayTitle} to bag`}
                 className="press grid h-9 w-9 shrink-0 place-items-center rounded-full border border-border/70 bg-background text-primary shadow-[0_1px_3px_rgba(0,0,0,0.05)] transition-[background-color,color,border-color,transform,box-shadow] hover:border-primary/35 hover:bg-primary/10 hover:shadow-sm active:scale-95 disabled:opacity-40"
               >
                 {isAdding ? (

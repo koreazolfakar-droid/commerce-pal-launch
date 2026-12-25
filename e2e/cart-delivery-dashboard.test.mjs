@@ -24,7 +24,8 @@ test("cart reads the public dashboard delivery fee and shows it in the total", (
   assert.match(cart, /cmsQueryOptions\(\)/);
   assert.match(cart, /settings\["delivery_fee"\]/);
   assert.match(cart, /const grandTotal = subtotal \+ deliveryFee/);
-  assert.match(cart, /Fast delivery across Lebanon/);
+  // The note under the fee says how long delivery takes, from the store's shipping policy.
+  assert.match(cart, /deliveryEstimate\(cms\?\.settings, "en"\)/);
 });
 
 test("checkout route passes the same delivery fee into the existing secure order form", () => {

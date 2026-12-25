@@ -141,7 +141,8 @@ function tokenMatchScore(
         continue;
       }
 
-      if (!numeric && variant.length >= 4) {
+      // A typo keeps its first letter ("samsng"), so "iphone" never fuzzes into "phone".
+      if (!numeric && variant.length >= 4 && fieldToken[0] === variant[0]) {
         const allowedDistance = variant.length >= 8 ? 2 : 1;
         if (editDistanceAtMost(fieldToken, variant, allowedDistance)) {
           best = Math.max(best, weight - 8);

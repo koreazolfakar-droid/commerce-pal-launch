@@ -268,6 +268,19 @@ test("search normalizes Arabic spelling and supports conservative brand aliases"
   assert.equal(normalizeSearchText("  آيــفون  "), "ايفون");
 });
 
+test("an iPhone search does not bring other phones through the word phone", () => {
+  const poco = product({
+    title: "POCO F8 Pro 5G 512GB",
+    vendor: "POCO",
+    productType: "Smartphone",
+    tags: ["phone"],
+  });
+  const iphone = product({ title: "Apple iPhone 17 Pro", vendor: "Apple" });
+  assert.equal(productSearchScore(poco, "ايفون"), 0);
+  assert.equal(productSearchScore(poco, "iphone"), 0);
+  assert.ok(productSearchScore(iphone, "ايفون") > 0);
+});
+
 test("catalog q filtering uses the same precise search matcher", () => {
   const catalog = taxonomy.buildCatalogIndex(products);
   const matches = applyFilters(products, catalog, { q: "samsng fixture 4" });
