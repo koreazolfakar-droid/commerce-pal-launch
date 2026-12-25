@@ -3,7 +3,7 @@
  * and the dashboard share this file so that a status shown to staff always
  * matches what a customer sees.
  */
-export type SectionBannerType = "brand" | "category";
+export type SectionBannerType = "brand" | "category" | "deals";
 
 export type SectionBannerImages = {
   imageUrl: string;

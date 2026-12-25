@@ -21,6 +21,8 @@ import {
   navigationCatalogQueryOptions,
   collectionsQueryOptions,
 } from "@/lib/queries";
+import { SectionBanner } from "@/components/SectionBanner";
+import { sectionBannerView } from "@/lib/sectionBanners";
 import { sectionBannersQueryOptions } from "@/lib/sectionBannersQuery";
 import type { HomepageProductSource } from "@/lib/storefrontData";
 import { findFacetMerchandising, isHomepageMerchandise } from "@/lib/homeMerchandising";
@@ -556,6 +558,11 @@ function Index() {
     ...sectionBannersQueryOptions(),
     enabled: typeof window !== "undefined",
   });
+  const dealsBanner = sectionBanners.find(
+    (banner) => banner.sectionType === "deals" && banner.sectionSlug === "deals",
+  );
+  const dealsBannerView = dealsBanner && sectionBannerView(dealsBanner, dealsBanner.productState);
+  const dealsTarget = dealsBannerView?.opensProduct ? dealsBanner?.product : null;
   const catalogReady = Boolean(catalog);
   // Start curated rails once the catalog has loaded, rather than waiting for
   // the browser's idle window; avoid competing with the first product request.
@@ -717,6 +724,17 @@ function Index() {
                   </div>
                 }
               />
+              {dealsBanner && dealsBannerView?.visible && (
+                <SectionBanner
+                  images={dealsBanner}
+                  alt={dealsTarget
+                    ? (language === "ar" && dealsTarget.titleAr?.trim()) || dealsTarget.title
+                    : t("todaysDeals")}
+                  sectionType="deals"
+                  sectionSlug="deals"
+                  productHandle={dealsTarget?.handle ?? null}
+                />
+              )}
               <Suspense fallback={<SectionFallback />}>
                 {dealsConfig.layout === "grid" ? (
                   <LazyDealSpotlight products={deals} />

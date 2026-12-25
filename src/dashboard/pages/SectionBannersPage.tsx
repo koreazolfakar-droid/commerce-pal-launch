@@ -35,6 +35,7 @@ const STATUS: Record<SectionBannerStatus, { en: string; ar: string; tone?: strin
 };
 
 const TYPE = {
+  deals: { one: { en: "Deals", ar: "العروض" }, many: { en: "Deals", ar: "العروض" } },
   brand: { one: { en: "Brand", ar: "ماركة" }, many: { en: "Brands", ar: "الماركات" } },
   category: { one: { en: "Category", ar: "فئة" }, many: { en: "Categories", ar: "الفئات" } },
 };
@@ -190,7 +191,7 @@ export default function SectionBannersPage() {
       <PageHeader
         eyebrow="Store content / CMS"
         title="Section banners"
-        description="A picture above a brand or category on the home page."
+        description={lang === "ar" ? "صورة فوق عروض اليوم أو ماركة أو فئة في الصفحة الرئيسية." : "A picture above today’s deals, a brand or a category on the home page."}
       >
         {newButton}
       </PageHeader>
@@ -221,7 +222,7 @@ export default function SectionBannersPage() {
             <div className="sc-sf-empty-title">{t("No section banners yet")}</div>
             <p className="sc-sf-empty-text">
               {t(
-                "The home page works as usual without them. Add one to put a picture above a brand or category.",
+                "Add a picture above today’s deals, a brand or a category.",
               )}
             </p>
             {newButton}
@@ -236,7 +237,7 @@ export default function SectionBannersPage() {
               label="Filter section banners"
               value={filter}
               onChange={setFilter}
-              tabs={(["all", "brand", "category"] as const).map((value) => ({
+              tabs={(["all", "brand", "category", "deals"] as const).map((value) => ({
                 value,
                 label: value === "all" ? t("All") : TYPE[value].many[lang],
                 count:
