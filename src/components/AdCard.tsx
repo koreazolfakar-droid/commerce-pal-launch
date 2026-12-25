@@ -127,8 +127,9 @@ function AdCardProduct({ product }: { product: StoreProduct }) {
         ) : null}
       </p>
       <Link to="/product/$handle" params={{ handle: node.handle }} tabIndex={-1}>
-        <h3 className="ad-card-product-title">
-          <bdi>{title}</bdi>
+        {/* dir="auto": an English name on the Arabic page is cut at its own end, not its start. */}
+        <h3 dir="auto" className="ad-card-product-title">
+          {title}
         </h3>
       </Link>
     </li>
