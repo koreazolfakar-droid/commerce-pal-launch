@@ -10,6 +10,18 @@ export type AdCardStatus = "off" | "scheduled" | "expired" | "blocked" | "live" 
 export const AD_CARDS_ON_PAGE = 2;
 export const AD_CARD_PRODUCTS = 3;
 
+/** The places a card can take, from the top of the home page to its end. */
+export const AD_CARD_PLACEMENTS = [
+  "after_hero",
+  "after_categories",
+  "after_brands",
+  "after_featured",
+  "after_deals",
+  "after_new_items",
+  "after_brand_sections",
+] as const;
+export type AdCardPlacement = (typeof AD_CARD_PLACEMENTS)[number];
+
 type AdCardState = {
   isEnabled: boolean;
   startsAt: string | null;

@@ -17,7 +17,7 @@ import {
 } from "./care/stack.mjs";
 
 const PUBLIC_COLUMNS =
-  "id,link_type,link_slug,title_ar,title_en,logo_url,image_url,product_ids,sort_order,ends_at";
+  "id,link_type,link_slug,title_ar,title_en,logo_url,image_url,product_ids,sort_order,ends_at,placement";
 const url = (path) => `https://media.example.test/storage/v1/object/public/cms-media/${path}`;
 const IMAGE = url("ad-cards/a.webp");
 const MISSING = "00000000-0000-4000-8000-000000000000";
@@ -295,6 +295,20 @@ describe("rules the database enforces", () => {
     }
   });
 
+  test("a card stands under the deals until another place is chosen, and keeps its place", async () => {
+    const card = await save(editor());
+    assert.equal(card.placement, "after_deals");
+    const change = (more) => save(editor(), { p_card_id: card.id, ...more });
+    assert.equal((await change({ p_placement: "after_hero" })).placement, "after_hero");
+    assert.equal((await change({ p_title_en: "Title" })).placement, "after_hero");
+    await rejects(
+      editor(),
+      "save_cms_ad_card",
+      draft({ p_placement: "somewhere" }),
+      /cms_ad_cards_placement/,
+    );
+  });
+
   test("a missing card is reported, not ignored", async () => {
     await rejects(editor(), "save_cms_ad_card", draft({ p_card_id: MISSING }), /ad_card_not_found/);
     await rejects(
@@ -322,26 +336,34 @@ describe("rules the database enforces", () => {
 
 describe("neighbouring features", () => {
   const file = (path) => readFileSync(new URL(`../supabase/${path}`, import.meta.url), "utf8");
-  const migration = file("migrations/20261225190000_ad_cards.sql");
-  const rollback = file("rollbacks/20261225190000_ad_cards.down.sql").replace(
-    /^(begin|commit);$/gm,
-    "",
+  const names = ["20261225190000_ad_cards", "20261225220000_ad_card_placement"];
+  const [migration, placement] = names.map((name) => file(`migrations/${name}.sql`));
+  const [rollback, placementRollback] = names.map((name) =>
+    file(`rollbacks/${name}.down.sql`).replace(/^(begin|commit);$/gm, ""),
   );
 
   test("the migration needs no helper that production does not have, and rolls back", async () => {
     let touched;
     let left;
+    let one;
     await undone(async (tx) => {
+      await tx.unsafe(placementRollback).simple();
+      [one] = await tx`select pronargs::int as arguments,
+        has_function_privilege('anon', oid, 'execute') as visitor,
+        has_function_privilege('authenticated', oid, 'execute') as staff
+        from pg_proc where proname = 'save_cms_ad_card'`;
       await tx.unsafe(rollback).simple();
       [left] = await tx`select to_regclass('public.cms_ad_cards') as card,
         (select count(*)::int from pg_proc where proname like '%cms_ad_card%') as functions`;
       await tx`drop function public.touch_updated_at() cascade`;
       await tx.unsafe(migration).simple();
+      await tx.unsafe(placement).simple();
       await tx`insert into public.cms_ad_cards (link_type, link_slug, updated_at)
         values ('brand', ${slug("brand")}, '2020-01-01')`;
       [touched] = await tx`update public.cms_ad_cards set sort_order = 1
         returning updated_at > '2020-01-02' as now`;
     });
+    assert.deepEqual({ ...one }, { arguments: 11, visitor: false, staff: true });
     assert.deepEqual({ ...left }, { card: null, functions: 0 });
     assert.deepEqual({ ...touched }, { now: true });
   });
