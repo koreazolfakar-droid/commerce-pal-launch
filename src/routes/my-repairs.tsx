@@ -70,8 +70,8 @@ function MyRepairs({ requestsOn }: { requestsOn: boolean }) {
   const rows = list.data?.pages.flatMap((page) => page.rows) ?? [];
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-8 sm:py-12">
-      <h1 className="text-2xl font-semibold tracking-tight">{copy["mine.title"]}</h1>
+    <div className="store-page-shell mx-auto max-w-3xl px-4 py-8 sm:py-12">
+      <h1 className="store-page-title text-2xl font-semibold tracking-tight">{copy["mine.title"]}</h1>
 
       <div
         className="-mx-4 mt-5 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]"

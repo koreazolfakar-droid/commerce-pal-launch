@@ -50,7 +50,7 @@ function FacetList({
   if (items.length === 0) return null;
   return (
     <div className="border-b pb-5 last:border-0">
-      <h3 className="mb-3 text-[11px] font-semibold tracking-[0.02em] text-muted-foreground">
+      <h3 className="mb-3 text-xs font-semibold text-muted-foreground">
         {title}
       </h3>
       <ul className="space-y-2">
@@ -137,7 +137,7 @@ function FilterControls({
       />
 
       <div className="border-b pb-5">
-        <h3 className="mb-3 text-[11px] font-semibold tracking-[0.02em] text-muted-foreground">
+        <h3 className="mb-3 text-xs font-semibold text-muted-foreground">
           {t("availability")}
         </h3>
         <div className="flex flex-wrap gap-2">
@@ -164,7 +164,7 @@ function FilterControls({
       </div>
 
       <div>
-        <h3 className="mb-1 text-[11px] font-semibold tracking-[0.02em] text-muted-foreground">
+        <h3 className="mb-1 text-xs font-semibold text-muted-foreground">
           {t("price")}
         </h3>
         <p className="mb-3 text-xs text-muted-foreground">
@@ -264,7 +264,7 @@ export function CatalogView({
       {topContent}
       {!hideHeading ? (
         <header className="mb-4 sm:mb-5">
-          <h1 className="text-2xl font-bold tracking-[-0.02em] lg:text-[2rem]">{title}</h1>
+          <h1 className="store-page-title">{title}</h1>
           {description && (
             <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-muted-foreground">
               {description}
@@ -300,7 +300,7 @@ export function CatalogView({
         </aside>
 
         <div>
-          <div className="-mx-3 mb-3.5 flex items-center gap-2 overflow-x-auto px-3 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden min-[390px]:-mx-4 min-[390px]:px-4 sm:mx-0 sm:mb-4 sm:px-0 lg:hidden">
+          <div className="mb-3 flex items-center gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:mb-4 lg:hidden">
             <button
               type="button"
               onClick={() => onChange({ category: undefined })}
@@ -333,14 +333,14 @@ export function CatalogView({
               {total} {products.length === 1 ? t("product") : t("products")}
             </p>
 
-            <div className="flex w-full shrink-0 items-center justify-between gap-2 sm:w-auto sm:justify-start">
+            <div className="catalog-action-row flex w-full min-w-0 items-center justify-between sm:w-auto sm:justify-start">
               <Sheet>
                 <SheetTrigger asChild>
-                  <Button variant="outline" size="sm" className="press rounded-md lg:hidden">
-                    <SlidersHorizontal className="me-1.5 h-4 w-4" />
+                  <Button variant="outline" size="sm" className="catalog-filter-button press rounded-md lg:hidden">
+                    <SlidersHorizontal className="h-4 w-4" />
                     {t("filters")}
                     {activeCount > 0 && (
-                      <span className="ms-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1 text-[11px] font-semibold text-primary-foreground">
+                      <span className="grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1 text-[11px] font-semibold text-primary-foreground">
                         {activeCount}
                       </span>
                     )}
@@ -377,7 +377,7 @@ export function CatalogView({
                 onChange={(event) =>
                   onChange({ sort: event.target.value as ProductFilters["sort"] })
                 }
-                className="h-9 min-w-0 max-w-[10.5rem] flex-1 rounded-md border bg-background px-3 text-[12px] font-medium outline-none transition-[border-color,box-shadow] focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/20 sm:max-w-none sm:flex-none sm:text-[13px]"
+                className="catalog-sort-select h-11 min-w-0 max-w-[10.5rem] flex-1 rounded-md border bg-background px-3 text-[12px] font-medium outline-none transition-[border-color,box-shadow] focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/20 sm:max-w-none sm:flex-none sm:text-[13px]"
                 aria-label={t("sort")}
               >
                 {SORT_OPTIONS.map((option) => (

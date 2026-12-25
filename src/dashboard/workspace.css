@@ -395,13 +395,16 @@
   align-items: center;
   gap: 0.5rem;
   padding: 0.625rem 1rem;
-  font-size: 0.8125rem;
-  font-weight: 650;
+  font-size: 0.875rem;
+  line-height: 1.4;
+  font-weight: 600;
   border: 1px solid var(--color-border);
   border-radius: 0.75rem;
   background: var(--color-card);
   color: var(--color-foreground);
-  white-space: nowrap;
+  white-space: normal;
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
   transition:
     background 0.15s,
     border-color 0.15s;
@@ -510,7 +513,7 @@
 }
 .dashboard-theme-scope .dashboard-kpi-value {
   font-size: clamp(1.65rem, 2.5vw, 2.15rem);
-  font-weight: 750;
+  font-weight: 700;
   letter-spacing: -0.04em;
   font-variant-numeric: tabular-nums;
   line-height: 1.3;
@@ -604,7 +607,7 @@
 }
 .dashboard-theme-scope .dashboard-inline-action {
   color: var(--dashboard-accent);
-  font-weight: 650;
+  font-weight: 600;
   text-decoration: underline;
   text-underline-offset: 0.2em;
 }
@@ -712,7 +715,7 @@
 }
 .dashboard-theme-scope .dashboard-breadcrumb [aria-current] {
   color: var(--color-foreground);
-  font-weight: 650;
+  font-weight: 600;
 }
 .dashboard-theme-scope .dashboard-related-links {
   display: flex;
@@ -838,7 +841,7 @@
 .dashboard-theme-scope .dashboard-sidebar-section {
   letter-spacing: 0.045em;
   color: #9baac2;
-  font-weight: 650;
+  font-weight: 600;
 }
 .dashboard-theme-scope .dashboard-sidebar-action {
   position: relative;
@@ -903,8 +906,8 @@
 
 .dashboard-theme-scope .dashboard-page-actions .dashboard-button svg {
   flex: none;
-  width: 1rem;
-  height: 1rem;
+  width: var(--dashboard-icon-size);
+  height: var(--dashboard-icon-size);
 }
 
 .dashboard-theme-scope .dashboard-page-heading {
@@ -931,7 +934,7 @@
 }
 .dashboard-theme-scope .dashboard-page-title {
   font-size: clamp(1.625rem, 2vw, 2.125rem);
-  font-weight: 720;
+  font-weight: 700;
   letter-spacing: -0.04em;
   line-height: 1.22;
   color: var(--dashboard-heading);
@@ -992,7 +995,7 @@
 }
 .dashboard-theme-scope .dashboard-metric-card > :nth-child(2) {
   font-size: clamp(1.35rem, 2vw, 1.75rem);
-  font-weight: 750;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
   line-height: 1.2;
 }
@@ -1007,7 +1010,7 @@
 }
 .dashboard-theme-scope .dashboard-button {
   border-radius: var(--dashboard-control-radius);
-  font-weight: 650;
+  font-weight: 600;
   transition: background-color 150ms, border-color 150ms, box-shadow 150ms;
 }
 .dashboard-theme-scope .dashboard-button:focus-visible {
@@ -1101,7 +1104,11 @@
     flex-basis: 100%;
   }
   .dashboard-theme-scope .dashboard-page-actions .dashboard-button {
-    flex: 1 1 auto;
+    flex: 1 1 9rem;
+  }
+  .dashboard-theme-scope .dashboard-page-actions .dashboard-product-create {
+    order: -1;
+    flex-basis: 100%;
   }
   .dashboard-theme-scope .dashboard-page-header,
   .dashboard-theme-scope .dashboard-editor-header {
@@ -1175,7 +1182,7 @@
 }
 .dashboard-theme-scope .dashboard-brand-mark > span {
   font-size: 0.875rem;
-  font-weight: 800;
+  font-weight: 700;
   line-height: 1;
   letter-spacing: -.07em;
 }
@@ -1192,7 +1199,7 @@
 }
 .dashboard-theme-scope .dashboard-brand-name {
   font-size: 1.06rem;
-  font-weight: 750;
+  font-weight: 700;
   letter-spacing: -.045em;
   line-height: 1.3;
   color: var(--sc-command-ink);
@@ -1203,7 +1210,7 @@
 .dashboard-theme-scope .dashboard-brand-caption {
   margin-block-start: .35rem;
   font-size: 0.75rem;
-  font-weight: 650;
+  font-weight: 600;
   letter-spacing: .16em;
   color: var(--sc-command-secondary);
 }
@@ -1222,7 +1229,7 @@
 .dashboard-theme-scope .dashboard-sidebar-section {
   color: var(--sc-command-secondary);
   font-size: 0.75rem;
-  font-weight: 750;
+  font-weight: 700;
   letter-spacing: .09em;
   text-transform: uppercase;
   border: 1px solid transparent;
@@ -1265,7 +1272,7 @@
   border-color: color-mix(in srgb, var(--sc-command-active) 13%, transparent);
   box-shadow: none;
   color: var(--sc-command-active);
-  font-weight: 720;
+  font-weight: 700;
 }
 .dashboard-theme-scope .dashboard-sidebar-action[aria-current="page"]::before {
   content: "";
@@ -1518,7 +1525,7 @@
 }
 .dashboard-theme-scope .dashboard-product-editor .dashboard-editor-panel-heading > div:first-child {
   font-size: 0.875rem;
-  font-weight: 650;
+  font-weight: 600;
   line-height: 1.4;
 }
 .dashboard-theme-scope .dashboard-product-editor .dashboard-editor-panel :where(input, select, textarea) {
@@ -1899,8 +1906,8 @@
 }
 
 .dashboard-theme-scope .dashboard-button {
-  min-height: 2.875rem;
-  border-radius: 0.8rem;
+  min-height: var(--dashboard-touch);
+  border-radius: var(--dashboard-control-radius);
 }
 
 .dashboard-theme-scope .dashboard-overview-header {
@@ -2296,7 +2303,7 @@
   justify-content: space-between;
   gap: 0.875rem;
   color: var(--color-foreground);
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .dashboard-work-heading {
@@ -2667,7 +2674,7 @@
   color: var(--color-primary-foreground);
   background: var(--color-primary);
   font-size: 0.8125rem;
-  font-weight: 650;
+  font-weight: 600;
   white-space: nowrap;
   box-shadow: 0 6px 16px color-mix(in oklab, var(--color-primary) 28%, transparent);
   transition: filter 0.15s ease, transform 0.15s ease;
@@ -2702,7 +2709,7 @@
   color: var(--color-primary-foreground);
   background: var(--color-primary);
   font-size: 0.8125rem;
-  font-weight: 650;
+  font-weight: 600;
 }
 .dashboard-theme-scope .dashboard-spec-setup-button:focus-visible {
   outline: 2px solid var(--color-ring);

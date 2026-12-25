@@ -336,7 +336,7 @@ function CustomerOrderDetailsPage() {
   if (authLoading) {
     return (
       <StoreLayout>
-        <div className="mx-auto max-w-3xl px-4 py-8 text-sm text-muted-foreground">
+        <div className="store-page-shell mx-auto max-w-3xl px-4 py-8 text-sm text-muted-foreground">
           {ar ? "جارٍ التحميل..." : "Loading order..."}
         </div>
       </StoreLayout>
@@ -346,9 +346,9 @@ function CustomerOrderDetailsPage() {
   if (!user) {
     return (
       <StoreLayout>
-        <div className="mx-auto max-w-3xl px-4 py-8">
+        <div className="store-page-shell mx-auto max-w-3xl px-4 py-8">
           <div className="rounded-2xl border bg-card p-6 text-center">
-            <h1 className="text-lg font-semibold">
+            <h1 className="store-page-title text-lg font-semibold">
               {ar ? "سجّل الدخول لعرض الطلب" : "Sign in to view this order"}
             </h1>
             <Button className="mt-4" onClick={() => openAuth()}>
@@ -363,7 +363,7 @@ function CustomerOrderDetailsPage() {
   if (ordersQuery.isLoading) {
     return (
       <StoreLayout>
-        <div className="mx-auto max-w-3xl px-4 py-8 text-sm text-muted-foreground">
+        <div className="store-page-shell mx-auto max-w-3xl px-4 py-8 text-sm text-muted-foreground">
           {ar ? "جارٍ تحميل الطلب..." : "Loading order..."}
         </div>
       </StoreLayout>
@@ -373,7 +373,7 @@ function CustomerOrderDetailsPage() {
   if (ordersQuery.isError || !order) {
     return (
       <StoreLayout>
-        <div className="mx-auto max-w-3xl px-4 py-8">
+        <div className="store-page-shell mx-auto max-w-3xl px-4 py-8">
           <Link
             to="/my-orders"
             className="mb-5 inline-flex items-center gap-2 text-sm font-semibold text-primary"
@@ -391,7 +391,7 @@ function CustomerOrderDetailsPage() {
 
   return (
     <StoreLayout>
-      <div className="mx-auto max-w-3xl px-4 py-7 sm:py-8">
+      <div className="store-page-shell mx-auto max-w-3xl px-4 py-7 sm:py-8">
         <Link
           to="/my-orders"
           className="mb-5 inline-flex items-center gap-2 text-sm font-semibold text-primary"
@@ -405,7 +405,7 @@ function CustomerOrderDetailsPage() {
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <h1 className="text-lg font-bold">
+                  <h1 className="store-page-title text-lg font-bold">
                     {ar ? "طلب" : "Order"} #{order.publicOrderNumber}
                   </h1>
                   <span

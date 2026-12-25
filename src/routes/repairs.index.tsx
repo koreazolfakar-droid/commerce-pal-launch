@@ -76,8 +76,8 @@ function RepairsHub() {
 
   return (
     <StoreLayout>
-      <div className="mx-auto max-w-5xl px-4 py-8 sm:py-12">
-        <h1 className="text-2xl font-semibold tracking-tight">{copy["hub.title"]}</h1>
+      <div className="store-page-shell mx-auto max-w-5xl px-4 py-8 sm:py-12">
+        <h1 className="store-page-title text-2xl font-semibold tracking-tight">{copy["hub.title"]}</h1>
         <p className="mt-2 max-w-prose text-sm text-muted-foreground text-pretty">
           {copy["hub.lead"]}
         </p>

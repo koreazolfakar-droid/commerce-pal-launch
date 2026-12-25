@@ -415,7 +415,7 @@ export function InfoPage({
 
   return (
     <StoreLayout>
-      <article dir={direction} className="mx-auto w-full max-w-5xl space-y-8 px-4 py-8 sm:py-14">
+      <article dir={direction} className="store-page-shell mx-auto w-full max-w-5xl space-y-8 px-4 py-8 sm:py-14">
         <header className="overflow-hidden rounded-lg border bg-card p-6 shadow-card sm:p-8">
           <h1 className="text-3xl font-bold tracking-[-0.025em] sm:text-4xl">
             {t(INFO_PAGES[page])}
