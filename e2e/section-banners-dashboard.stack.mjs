@@ -201,6 +201,94 @@ describe("section banners page", () => {
     await page.context().close();
   });
 
+  test("while a banner is switching its form stays closed, and the other banners still work", async () => {
+    await seed({ section_slug: slug("Apple") }, { section_slug: slug("Anker") });
+    const page = await open();
+    let finish;
+    const held = new Promise((resolve) => (finish = resolve));
+    await page.route("**/rpc/set_cms_section_banner_enabled", async (route) => {
+      await held;
+      return route.fallback();
+    });
+    const edit = row(page, "Apple").getByRole("button", { name: /^Edit/ });
+    await row(page, "Apple").getByRole("switch").click();
+    await row(page, "Anker").getByRole("switch").click();
+    // A form opened now would hold the old state, and saving it would undo the switch.
+    assert.equal(await edit.isDisabled(), true);
+    finish();
+    await row(page, "Apple").getByText("Off", { exact: true }).waitFor();
+    await row(page, "Anker").getByText("Off", { exact: true }).waitFor();
+    assert.deepEqual(
+      (await rows()).map((entry) => entry.is_enabled),
+      [false, false],
+    );
+    assert.equal(await edit.isDisabled(), false);
+    await page.context().close();
+  });
+
+  test("a banner of a renamed or deleted section asks for another section", async () => {
+    await seed({ section_slug: slug("renamed") });
+    const page = await open();
+    await page.getByRole("button", { name: `Edit ${slug("renamed")}` }).click();
+    const dialog = page.getByRole("dialog", { name: "Edit banner" });
+    const choice = dialog.getByLabel("Brand or category");
+    // It must not look as if another section were already chosen.
+    assert.equal(await choice.inputValue(), "");
+    await dialog
+      .getByText("This brand or category no longer exists. Choose another section.")
+      .waitFor();
+    await dialog.getByRole("button", { name: "Save" }).click();
+    await dialog.getByRole("alert").getByText("Choose the brand or category first.").waitFor();
+
+    const first = await choice.locator("option:enabled").first().getAttribute("value");
+    await choice.selectOption(first);
+    await dialog.getByRole("button", { name: "Save" }).click();
+    await dialog.waitFor({ state: "detached" });
+    const [saved] = await rows();
+    assert.equal(`${saved.section_type}:${saved.section_slug}`, first);
+    await page.context().close();
+  });
+
+  test("a date typed in one go keeps its four digit year", async () => {
+    await seed({ section_slug: slug("Apple") });
+    const page = await open();
+    const failures = [];
+    page.on("pageerror", (error) => failures.push(error.message));
+    await row(page, "Apple").getByRole("button", { name: /^Edit/ }).click();
+    const ends = page.getByRole("dialog").getByLabel("Ends (optional)");
+    await ends.focus();
+    await page.keyboard.type("123120260930PM");
+    assert.equal(await ends.inputValue(), "2026-12-31T21:30");
+    // A browser may still hand over a year the calendar does not know.
+    await ends.fill("10000-01-01T00:00");
+    assert.equal(await ends.inputValue(), "");
+    assert.deepEqual(failures, []);
+    await page.context().close();
+  });
+
+  test("dates are compared as moments, in whatever time zone the database answers", async () => {
+    await seed({ section_slug: slug("Apple"), starts_at: "2030-01-01T10:00:00Z" });
+    const page = await open();
+    // The same moment, as a database set to Beirut time writes it.
+    await page.route("**/rest/v1/cms_section_banners*", async (route) => {
+      const response = await route.fetch();
+      const body = (await response.text()).replace("T10:00:00+00:00", "T12:00:00+02:00");
+      return route.fulfill({ response, body });
+    });
+    await page.reload();
+    await row(page, "Apple").getByRole("button", { name: /^Edit/ }).click();
+    const dialog = page.getByRole("dialog", { name: "Edit banner" });
+    const oneHourLater = await page.evaluate(() => {
+      const end = new Date("2030-01-01T11:00:00Z");
+      return new Date(end - end.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+    });
+    await dialog.getByLabel("Ends (optional)").fill(oneHourLater);
+    await dialog.getByRole("button", { name: "Save" }).click();
+    await dialog.waitFor({ state: "detached", timeout: 10_000 });
+    assert.equal((await rows())[0].ends_at.toISOString(), "2030-01-01T11:00:00.000Z");
+    await page.context().close();
+  });
+
   test("the order changes with the mouse and with the keyboard", async () => {
     await seed(
       { section_slug: slug("Apple") },

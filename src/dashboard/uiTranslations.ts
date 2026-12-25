@@ -1977,6 +1977,7 @@ export const dashboardUiArabic: Record<string, string> = {
     "صار {name} بالترتيب {position} من {total}",
   "Sections with a visible banner come first on the home page, in this order. The others keep their usual place.":
     "الأقسام اللي إلها لوحة ظاهرة بتطلع أول شي بالصفحة الرئيسية، بهالترتيب. والباقي بيضل بمكانو المعتاد.",
+  "Dashboard authentication is required.": "لازم تسجّل دخولك على لوحة التحكم أول.",
   "Dashboard verification expired. Verify again, then repeat this action.":
     "انتهت صلاحية التحقق. تحقّق من جديد وبعدها أعد المحاولة.",
   "Section banners are not set up in the database yet. Apply the section banners migration first.":

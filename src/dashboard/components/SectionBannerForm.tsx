@@ -57,7 +57,12 @@ function toLocalInput(value: string | null) {
   const date = new Date(value);
   return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
 }
-const fromLocalInput = (value: string) => (value ? new Date(value).toISOString() : null);
+function fromLocalInput(value: string) {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date.toISOString();
+}
+/** Without a limit browsers accept six digit years, and the time typed next lands in the year. */
+const LAST_DATE = "9999-12-31T23:59";
 
 function Switch({
   label,
@@ -198,11 +203,11 @@ export default function SectionBannerForm({
 
   const save = async () => {
     if (saving) return;
-    const problem = !form.sectionSlug
+    const problem = !section
       ? "Choose the brand or category first."
       : form.isEnabled && !mobileUrl
         ? "Add a mobile image before turning the banner on."
-        : form.startsAt && form.endsAt && form.endsAt <= form.startsAt
+        : form.startsAt && form.endsAt && Date.parse(form.endsAt) <= Date.parse(form.startsAt)
           ? "The end date must be after the start date."
           : "";
     setError(problem);
@@ -383,14 +388,18 @@ export default function SectionBannerForm({
           <Field
             label={t("Brand or category")}
             hint={
-              section && !section.onStore
-                ? t("This section has no published products or is hidden, so it will not show yet.")
-                : undefined
+              form.sectionSlug && !section
+                ? t("This brand or category no longer exists. Choose another section.")
+                : section && !section.onStore
+                  ? t(
+                      "This section has no published products or is hidden, so it will not show yet.",
+                    )
+                  : undefined
             }
           >
             <select
               className="sc-sf-input min-h-11"
-              value={form.sectionSlug ? `${form.sectionType}:${form.sectionSlug}` : ""}
+              value={section ? `${section.type}:${section.slug}` : ""}
               onChange={(event) => {
                 const [sectionType, ...slug] = event.target.value.split(":");
                 change({
@@ -457,6 +466,7 @@ export default function SectionBannerForm({
               <input
                 type="datetime-local"
                 className="sc-sf-input min-h-11"
+                max={LAST_DATE}
                 value={toLocalInput(form.startsAt)}
                 onChange={(event) => change({ startsAt: fromLocalInput(event.target.value) })}
               />
@@ -465,6 +475,7 @@ export default function SectionBannerForm({
               <input
                 type="datetime-local"
                 className="sc-sf-input min-h-11"
+                max={LAST_DATE}
                 value={toLocalInput(form.endsAt)}
                 onChange={(event) => change({ endsAt: fromLocalInput(event.target.value) })}
               />

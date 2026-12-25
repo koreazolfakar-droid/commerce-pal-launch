@@ -50,7 +50,7 @@ export default function SectionBannersPage() {
   const [loadError, setLoadError] = useState("");
   const [filter, setFilter] = useState<"all" | SectionBannerType>("all");
   const [editing, setEditing] = useState<{ banner: DashboardSectionBanner | null } | null>(null);
-  const [switchingId, setSwitchingId] = useState("");
+  const [switching, setSwitching] = useState<string[]>([]);
   const [dragId, setDragId] = useState("");
   const [dropId, setDropId] = useState("");
   const [orderNote, setOrderNote] = useState("");
@@ -111,15 +111,15 @@ export default function SectionBannersPage() {
   const visible = banners.filter((banner) => filter === "all" || banner.sectionType === filter);
 
   const toggle = async (banner: DashboardSectionBanner) => {
-    if (switchingId) return;
-    setSwitchingId(banner.id);
+    if (switching.includes(banner.id)) return;
+    setSwitching((current) => [...current, banner.id]);
     try {
       const saved = await setSectionBannerEnabled(banner.id, !banner.isEnabled);
       setBanners((current) => current.map((entry) => (entry.id === saved.id ? saved : entry)));
     } catch (cause) {
       reportError(cause);
     } finally {
-      setSwitchingId("");
+      setSwitching((current) => current.filter((id) => id !== banner.id));
     }
   };
 
@@ -357,6 +357,8 @@ export default function SectionBannersPage() {
                       })}
                       <button
                         type="button"
+                        // Opened during a switch, the form would hold the old state and undo it.
+                        disabled={switching.includes(banner.id)}
                         onClick={() => setEditing({ banner })}
                         aria-label={`${t("Edit")} ${name}`}
                         className="sc-sf-icon-button !size-11"
@@ -368,7 +370,7 @@ export default function SectionBannersPage() {
                         role="switch"
                         aria-checked={banner.isEnabled}
                         aria-label={`${t("Visible on the store")}: ${name}`}
-                        aria-busy={switchingId === banner.id}
+                        aria-busy={switching.includes(banner.id)}
                         disabled={!hasImage && !banner.isEnabled}
                         onClick={() => void toggle(banner)}
                         className="grid size-11 place-items-center disabled:opacity-40"
