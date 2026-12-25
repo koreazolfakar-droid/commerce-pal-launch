@@ -993,6 +993,30 @@ try {
   const expiredAddition = data(await deliveryAddition(staff,"list"),"stale pending request after delivery").find(x=>x.id===pendingDeliveryAdditionId);
   assert.equal(expiredAddition.status,"expired");
   assert.equal(expiredAddition.order_status,"delivered");
+  // Replaying the same idempotency key after delivery must project expiry
+  // without mutating the request, order, stock, inventory ledger, or audit.
+  const replayOrderBefore = await row("store_orders",orderId);
+  const replayStockBefore = await stock();
+  const replayMovementsBefore = await admin.from("store_inventory_movements").select("*",{count:"exact",head:true}).eq("reference_type","order").eq("reference_id",orderId);
+  assert.equal(replayMovementsBefore.error,null);
+  const replayAuditBefore = await admin.from("store_order_audit_log").select("*",{count:"exact",head:true}).eq("order_id",orderId);
+  assert.equal(replayAuditBefore.error,null);
+  const replayResult = data(await deliveryAddition(customer,"request",deliveryQuote),"expired idempotent addition replay");
+  assert.equal(replayResult.id,pendingDeliveryAdditionId);
+  assert.equal(replayResult.status,"expired");
+  const replayOrderAfter = await row("store_orders",orderId);
+  assert.equal(replayOrderAfter.version,replayOrderBefore.version);
+  assert.equal(Number(replayOrderAfter.total),Number(replayOrderBefore.total));
+  assert.equal(replayOrderAfter.status,replayOrderBefore.status);
+  assert.equal(replayOrderAfter.payment_status,replayOrderBefore.payment_status);
+  assert.equal(await stock(),replayStockBefore);
+  const replayMovementsAfter = await admin.from("store_inventory_movements").select("*",{count:"exact",head:true}).eq("reference_type","order").eq("reference_id",orderId);
+  assert.equal(replayMovementsAfter.error,null);
+  assert.equal(replayMovementsAfter.count,replayMovementsBefore.count);
+  const replayAuditAfter = await admin.from("store_order_audit_log").select("*",{count:"exact",head:true}).eq("order_id",orderId);
+  assert.equal(replayAuditAfter.error,null);
+  assert.equal(replayAuditAfter.count,replayAuditBefore.count);
+  checked("expired idempotent replay returns the effective state without changing order, stock, inventory movements or audit");
   assert.match((await deliveryAddition(staff,"approve",{p_id:pendingDeliveryAdditionId})).error?.message??"",/Only new or confirmed unpaid orders can be amended/);
   assert.match((await deliveryAddition(customer,"request",{...deliveryQuote,p_id:randomUUID()})).error?.message??"",/Only new or confirmed unpaid orders can be amended/);
   assert.equal(Number((await row("store_orders",orderId)).total),Number(beforeDelivery.total));
