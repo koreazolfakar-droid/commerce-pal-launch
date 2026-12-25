@@ -46,7 +46,10 @@ test("section links are named for where they go instead of repeating View all", 
   }
   assert.match(home, /Browse the store/);
   assert.match(home, /Everything new/);
-  assert.match(showcase, /`Shop \$\{title\}`/);
+  // Each section link shows "View all" beside its arrow, and its accessible name
+  // starts with those words and adds the section, so screen readers still tell them apart.
+  assert.match(showcase, /`View all \$\{title\}`/);
+  assert.match(showcase, /`عرض الكل من \$\{title\}`/);
   assert.match(suggestions, /`Shop \$\{brand\.label\}`/);
 });
 

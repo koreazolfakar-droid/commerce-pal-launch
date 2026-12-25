@@ -209,3 +209,16 @@
     border-top: 1px solid color-mix(in oklab, var(--color-border) 80%, transparent);
   }
 }
+
+/*
+ * Product names take their own direction (dir="auto"), so an English name on
+ * the Arabic page wraps and is cut at its own end. They still line up with the
+ * rest of the card, on the side the page reads from.
+ */
+html[dir="rtl"] .product-card-title[dir="auto"] {
+  text-align: right;
+}
+
+html[dir="ltr"] .product-card-title[dir="auto"] {
+  text-align: left;
+}

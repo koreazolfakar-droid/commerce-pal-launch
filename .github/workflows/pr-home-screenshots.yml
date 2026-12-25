@@ -1,0 +1,84 @@
+name: Home page screenshots
+
+# Before and after pictures of the home page brand sections for a pull request:
+# phone and desktop, Arabic and English, read from the live catalogue.
+# They are uploaded as the "home-shelf-screenshots" artifact; nothing is asserted.
+on:
+  pull_request:
+    branches:
+      - main
+      - "claude/**"
+    paths:
+      - "src/components/BrandShowcaseSections.tsx"
+      - "src/components/CompactProductCard.tsx"
+      - "src/components/ProductRail.tsx"
+      - "src/components/SectionBanner.tsx"
+      - "src/*.css"
+      - "e2e/home-shelf-screenshots.mjs"
+      - ".github/workflows/pr-home-screenshots.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: home-screenshots-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  screenshots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout pull request
+        uses: actions/checkout@v6.1.0
+        with:
+          path: head
+          persist-credentials: false
+
+      - name: Checkout base branch
+        uses: actions/checkout@v6.1.0
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: base
+          persist-credentials: false
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2.2.0
+        with:
+          bun-version: latest
+
+      - name: Install dependencies
+        run: |
+          (cd head && bun install --frozen-lockfile)
+          (cd base && bun install --frozen-lockfile)
+
+      - name: Install Chromium
+        run: ./head/node_modules/.bin/playwright install --with-deps chromium
+
+      - name: Build both versions
+        run: |
+          (cd head && bun run build)
+          (cd base && bun run build)
+
+      - name: Take pictures
+        run: |
+          (cd base && SPACE_CALL_PREVIEW_PORT=4174 node e2e/helpers/production-preview.mjs > /tmp/base-preview.log 2>&1) &
+          (cd head && SPACE_CALL_PREVIEW_PORT=4173 node e2e/helpers/production-preview.mjs > /tmp/head-preview.log 2>&1) &
+          for port in 4173 4174; do
+            for _ in {1..60}; do
+              curl --fail --silent "http://127.0.0.1:$port/" > /dev/null && break
+              sleep 1
+            done
+          done
+          cd head
+          node e2e/home-shelf-screenshots.mjs http://127.0.0.1:4174 /tmp/home-shelf-shots/before
+          node e2e/home-shelf-screenshots.mjs http://127.0.0.1:4173 /tmp/home-shelf-shots/after
+
+      - name: Upload pictures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: home-shelf-screenshots
+          path: /tmp/home-shelf-shots
+          retention-days: 7
+          if-no-files-found: warn
