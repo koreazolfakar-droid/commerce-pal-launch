@@ -409,15 +409,16 @@ export const CompactProductCard = memo(function CompactProductCard({
           >
             <Heart
               aria-hidden
-              className={cn("size-[22px]", wishlisted && "fill-primary text-primary")}
+              className={cn("size-(--sc-icon-size)", wishlisted && "fill-primary text-primary")}
               strokeWidth={1.8}
             />
           </button>
 
+          {/* The blue shape is 32px high; the buttons around it stay 44px to tap. */}
           {!inStock ? null : cartQuantity > 0 ? (
             <div
               role="group"
-              className="absolute bottom-2 end-2 z-20 flex h-11 items-center rounded-full bg-primary text-primary-foreground"
+              className="absolute bottom-0.5 end-0.5 z-20 flex h-11 items-center text-primary-foreground before:absolute before:inset-1.5 before:-z-10 before:rounded-full before:bg-primary"
               aria-label={
                 arabic
                   ? `كمية ${displayTitle}: ${cartQuantity}`
@@ -433,9 +434,9 @@ export const CompactProductCard = memo(function CompactProductCard({
                 }
                 className="press grid size-11 place-items-center rounded-full"
               >
-                <Minus aria-hidden className="size-[18px]" strokeWidth={2.2} />
+                <Minus aria-hidden className="size-(--sc-icon-size-sm)" strokeWidth={2.2} />
               </button>
-              <span className="min-w-4 text-center text-sm font-semibold tabular-nums">
+              <span className="min-w-4 text-center text-(length:--sc-text-product) font-semibold tabular-nums">
                 {cartQuantity}
               </span>
               <button
@@ -448,9 +449,9 @@ export const CompactProductCard = memo(function CompactProductCard({
                 className="press grid size-11 place-items-center rounded-full"
               >
                 {isAdding ? (
-                  <Loader2 aria-hidden className="size-[18px] animate-spin" />
+                  <Loader2 aria-hidden className="size-(--sc-icon-size-sm) animate-spin" />
                 ) : (
-                  <Plus aria-hidden className="size-[18px]" strokeWidth={2.2} />
+                  <Plus aria-hidden className="size-(--sc-icon-size-sm)" strokeWidth={2.2} />
                 )}
               </button>
             </div>
@@ -461,13 +462,15 @@ export const CompactProductCard = memo(function CompactProductCard({
               onClick={handleAdd}
               disabled={isAdding || !variant}
               aria-label={arabic ? `أضف ${displayTitle} إلى السلة` : `Add ${displayTitle} to bag`}
-              className="press absolute bottom-2 end-2 z-20 grid size-11 place-items-center rounded-full bg-primary text-primary-foreground"
+              className="press absolute bottom-0.5 end-0.5 z-20 grid size-11 place-items-center rounded-full"
             >
-              {isAdding ? (
-                <Loader2 aria-hidden className="size-5 animate-spin" />
-              ) : (
-                <Plus aria-hidden className="size-5" strokeWidth={2.2} />
-              )}
+              <span className="grid size-8 place-items-center rounded-full bg-primary text-primary-foreground">
+                {isAdding ? (
+                  <Loader2 aria-hidden className="size-(--sc-icon-size-sm) animate-spin" />
+                ) : (
+                  <Plus aria-hidden className="size-(--sc-icon-size-sm)" strokeWidth={2.2} />
+                )}
+              </span>
             </button>
           )}
         </div>
@@ -479,20 +482,20 @@ export const CompactProductCard = memo(function CompactProductCard({
           )}
         >
           <Link to="/product/$handle" params={{ handle: node.handle }} tabIndex={-1}>
-            <h3 className="product-card-title line-clamp-2 text-sm font-semibold leading-[1.4]">
+            <h3 className="product-card-title line-clamp-2 text-(length:--sc-text-product) font-semibold leading-[1.4] sm:text-sm">
               <bdi>{displayTitle}</bdi>
             </h3>
           </Link>
-          <p className="mt-0.5 truncate text-[0.8125rem] leading-5 text-muted-foreground">
+          <p className="mt-0.5 truncate text-xs leading-[1.125rem] text-muted-foreground sm:text-[0.8125rem] sm:leading-5">
             {inStock ? <bdi>{summary}</bdi> : arabic ? "نفد" : "Sold out"}
           </p>
           {/* Prices line up across the row, whether a name takes one line or two. */}
           <p className="mt-auto flex flex-wrap items-baseline gap-x-2 pt-1">
-            <bdi className="product-card-price text-base font-bold">
+            <bdi className="product-card-price text-(length:--type-price) font-bold sm:text-base">
               {formatPrice(price.amount, price.currencyCode)}
             </bdi>
             {discount !== null && compareAt && (
-              <del className="text-[0.8125rem] leading-none text-muted-foreground">
+              <del className="text-xs leading-none text-muted-foreground sm:text-[0.8125rem]">
                 <bdi>{formatPrice(compareAt, price.currencyCode)}</bdi>
               </del>
             )}

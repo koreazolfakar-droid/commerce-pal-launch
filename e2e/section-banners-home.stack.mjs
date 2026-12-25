@@ -96,6 +96,23 @@ const close = async (page) => {
   await page.context().close();
 };
 
+/** How wide a control looks: on its middle line, the pixels that differ from its corner. */
+async function visibleWidth(locator) {
+  await locator.scrollIntoViewIfNeeded();
+  const { data, info } = await sharp(await locator.screenshot({ scale: "css" }))
+    .removeAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  const at = (x, y) => [0, 1, 2].map((c) => data[(y * info.width + x) * info.channels + c]);
+  const corner = at(1, 1);
+  const painted = Array.from({ length: info.width }, (_, x) => x).filter((x) =>
+    at(x, info.height >> 1).some((value, c) => Math.abs(value - corner[c]) > 2),
+  );
+  return painted.length ? painted.at(-1) - painted[0] + 1 : 0;
+}
+const fontSize = (locator) =>
+  locator.evaluate((node) => Number.parseFloat(getComputedStyle(node).fontSize));
+
 before(async () => {
   for (const [name, tall] of [
     ["wide", 300],
@@ -117,6 +134,9 @@ before(async () => {
   await addProduct("a-gone", "Alpha", { stock: 0, sort_order: 1 });
   await addProduct("a-phone", "Alpha", { sort_order: 2, base_price: 80, compare_at_price: 70 });
   await addProduct("deal", "Filler", { sort_order: 9, base_price: 80, compare_at_price: 100 });
+  // One that can go into the bag.
+  await sql`insert into public.store_product_variants (product_id, price, compare_at_price, stock_quantity)
+    values (${products.deal.id}, 80, 100, 5)`;
   await addProduct("b-phone", "Beta", { sort_order: 3 });
   await addProduct("g-phone", "Gamma", { sort_order: 4 });
   await addProduct("cable", null, { sort_order: 5, category_id: categories.cables });
@@ -431,6 +451,104 @@ describe("section banners on the home page", () => {
       assert.ok(box.width >= 44 && box.height >= 44, JSON.stringify(box));
     }
     await close(page);
+  });
+
+  test("titles, texts and icons stay compact on a phone, with a full 44px to tap", async () => {
+    const page = await home();
+    const alpha = section(page, "Alpha");
+    const titles = await page
+      .locator(".home-page h2:visible")
+      .evaluateAll((nodes) =>
+        nodes.map((node) => Number.parseFloat(getComputedStyle(node).fontSize)),
+      );
+    assert.ok(titles.length > 3 && titles.every((size) => size >= 18 && size < 19), `${titles}`);
+
+    // An "All ..." link stands on the line of its title.
+    const lifts = await page
+      .locator(".home-page .home-section-header:visible:has(a)")
+      .evaluateAll((rows) =>
+        rows.map((row) => {
+          const [title, link] = [row.querySelector("h2"), row.querySelector("a")].map((node) => {
+            const range = document.createRange();
+            range.selectNodeContents(node);
+            const { top, bottom } = range.getBoundingClientRect();
+            return (top + bottom) / 2;
+          });
+          return Math.abs(title - link);
+        }),
+      );
+    assert.ok(lifts.length >= 3 && lifts.every((lift) => lift <= 4), `${lifts}`);
+
+    const card = page.getByTestId("deals-section").getByTestId("product-card").first();
+    assert.equal(await fontSize(card.locator("h3")), 13);
+    assert.equal(await fontSize(card.locator(".product-card-price")), 15);
+    assert.equal(await fontSize(card.locator("del")), 12);
+
+    const add = card.getByRole("button", { name: /Add .* to bag/ });
+    const heart = card.getByRole("button", { name: /^Save / });
+    const arrow = alpha.getByRole("link", { name: `Shop ${label("Alpha")}` });
+    for (const [control, widest] of [
+      [add, 32],
+      [heart, 18],
+      [arrow, 32],
+    ]) {
+      const [box, looks] = [await control.boundingBox(), await visibleWidth(control)];
+      assert.ok(looks > 10 && looks <= widest, `looks ${looks}px wide, at most ${widest}px`);
+      assert.ok(box.width >= 44 && box.height >= 44, JSON.stringify(box));
+      const edges = await control.evaluate((node) => {
+        const { left, right, top, bottom } = node.getBoundingClientRect();
+        const [x, y] = [(left + right) / 2, (top + bottom) / 2];
+        const points = {
+          top: [x, top + 1],
+          bottom: [x, bottom - 1],
+          left: [left + 1, y],
+          right: [right - 1, y],
+        };
+        return Object.keys(points).filter(
+          (side) => !node.contains(document.elementFromPoint(...points[side])),
+        );
+      });
+      assert.deepEqual(edges, [], "these edges of the 44px do not answer a tap");
+    }
+
+    await add.click();
+    const quantity = card.getByRole("group");
+    await quantity.waitFor();
+    const minus = await quantity.getByRole("button").first().boundingBox();
+    assert.ok(minus.width >= 44 && minus.height >= 44, JSON.stringify(minus));
+    const [stage, pill] = [
+      await card.locator("a").first().boundingBox(),
+      await visibleWidth(quantity),
+    ];
+    assert.ok(pill < stage.width * 0.62, `the quantity takes ${pill}px of ${stage.width}px`);
+    await close(page);
+  });
+
+  test("the placeholder of a product row is as tall as its cards", async () => {
+    const page = await home();
+    const card = page.getByTestId("new-items").getByTestId("product-card").first();
+    const real = await card.boundingBox();
+    await close(page);
+
+    // Without scripts the page stays as the server sent it, placeholders included.
+    const context = await ui.browser.newContext({
+      viewport: page.viewportSize(),
+      javaScriptEnabled: false,
+    });
+    const first = await context.newPage();
+    await first.goto(BASE_URL);
+    const placeholder = await first
+      .getByTestId("product-rail-skeleton")
+      .first()
+      .locator(".product-rail-items > div")
+      .first()
+      .boundingBox();
+    await context.close();
+    assert.ok(Math.abs(placeholder.width - real.width) < 1, `${placeholder.width} ${real.width}`);
+    assert.ok(
+      Math.abs(placeholder.height - real.height) <= 2,
+      `${placeholder.height} ${real.height}`,
+    );
   });
 
   test("Arabic names the section, the image and the card, and reads right to left", async () => {
