@@ -93,7 +93,9 @@ test("home cards cut names at their own end and show real labels only", async ()
   const market = card.slice(card.indexOf("if (market) {"));
   assert.match(market, /<h3\s+dir="auto"\s+className="product-card-title line-clamp-2/);
   assert.doesNotMatch(market, /<bdi>\{displayTitle\}<\/bdi>/);
-  assert.match(css, /html\[dir="rtl"\] \.product-card-title\[dir="auto"\] \{\s*text-align: right;/);
+  // Right-aligning an English name on the Arabic page hides Chrome's "…" past the
+  // card edge, so names keep the alignment of their own language.
+  assert.doesNotMatch(css, /\.product-card-title\[dir="auto"\]/);
   // Corner label: a saving first, then "new"; nothing on a sold out card.
   assert.match(market, /!inStock\s*\? null\s*: discount !== null/);
   assert.match(market, /isNewProduct\(node\.createdAt\)/);

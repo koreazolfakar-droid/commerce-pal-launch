@@ -35,16 +35,25 @@ try {
     await shelves.first().waitFor({ state: "visible", timeout: 45_000 });
     // Bring the first section with a banner (else the first section) under the header.
     const withBanner = page
-      .locator('[data-testid="brand-showcases"] section[data-facet-kind]:has(picture)')
+      .locator('[data-testid="brand-showcases"] section[data-facet-kind]:has(img[width="1200"])')
       .first();
     const target = (await withBanner.count()) ? withBanner : shelves.first();
-    await target.scrollIntoViewIfNeeded();
+    await target.evaluate((node) => node.scrollIntoView({ block: "start" }));
     await page.evaluate(() => window.scrollBy(0, -90));
     await page.waitForLoadState("networkidle", { timeout: 20_000 }).catch(() => {});
     await page.waitForTimeout(1_500);
+    await target.evaluate((node) => node.scrollIntoView({ block: "start" }));
+    await page.evaluate(() => window.scrollBy(0, -90));
+    await page.waitForTimeout(500);
     await page.screenshot({ path: join(outDir, `${item.name}.png`) });
     // A small copy too, for reading the pictures back from the job log.
     await page.screenshot({ path: join(outDir, `${item.name}.jpg`), type: "jpeg", quality: 80 });
+    // The same section on its own, so before and after line up whatever the scroll.
+    await target.screenshot({
+      path: join(outDir, `${item.name}-section.jpg`),
+      type: "jpeg",
+      quality: 80,
+    });
     metrics[item.name] = await page.evaluate(() =>
       [...document.querySelectorAll('[data-testid="brand-showcases"] section[data-facet-kind]')]
         .slice(0, 4)
