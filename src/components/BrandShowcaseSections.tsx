@@ -86,67 +86,35 @@ function Header({
   subtitle,
   href,
   linkLabel,
-  brand,
 }: {
   id: string;
   title: string;
   subtitle?: string | undefined;
   href: string;
   linkLabel?: string;
-  brand?: Pick<StoreBrand, "image" | "label"> | undefined;
 }) {
   const { language } = useLanguage();
-
-  const [failedLogo, setFailedLogo] = useState<string>();
-  const logo = brand?.image;
-  const showLogo = logo && logo !== failedLogo;
-  const viewAll = language === "ar" ? "عرض الكل" : "View all";
 
   return (
     <div className="home-shelf-header flex items-center justify-between gap-4">
       <div className="min-w-0">
         <h2 id={id} className="break-words">
-          {showLogo && (
-            <img
-              src={logo}
-              alt=""
-              loading="lazy"
-              decoding="async"
-              onError={() => setFailedLogo(logo)}
-              className="inline-block h-7 max-w-24 object-contain object-start align-middle sm:h-8 sm:max-w-28 dark:rounded dark:bg-white dark:p-1"
-            />
-          )}
-          {showLogo ? (
-            <span className={title === brand?.label ? "sr-only" : "ms-2"}>{title}</span>
-          ) : (
-            title
-          )}
+          {title}
         </h2>
         {subtitle && (
           <p className="mt-0.5 line-clamp-2 text-sm leading-5 text-muted-foreground">{subtitle}</p>
         )}
       </div>
-      {brand ? (
-        <Link
-          to={href as "/shop"}
-          className="-my-1.5 inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-md text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring"
-        >
-          {viewAll}
-          <span className="sr-only"> {title}</span>
-          <ArrowRight aria-hidden className="size-4 rtl:rotate-180" />
-        </Link>
-      ) : (
-        <Link
-          to={href as "/shop"}
-          aria-label={linkLabel ?? (language === "ar" ? `تسوّق ${title}` : `Shop ${title}`)}
-          className="group -my-1.5 -me-1.5 grid size-11 shrink-0 place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-        >
-          {/* 32px to look at, 44px to tap. */}
-          <span className="grid size-7 place-items-center rounded-full bg-secondary text-foreground transition-colors group-hover:bg-accent">
-            <ArrowRight aria-hidden className="size-(--sc-icon-size-sm) rtl:rotate-180" />
-          </span>
-        </Link>
-      )}
+      <Link
+        to={href as "/shop"}
+        aria-label={linkLabel ?? (language === "ar" ? `تسوّق ${title}` : `Shop ${title}`)}
+        className="group -my-1.5 -me-1.5 grid size-11 shrink-0 place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      >
+        {/* 32px to look at, 44px to tap. */}
+        <span className="grid size-7 place-items-center rounded-full bg-secondary text-foreground transition-colors group-hover:bg-accent">
+          <ArrowRight aria-hidden className="size-(--sc-icon-size-sm) rtl:rotate-180" />
+        </span>
+      </Link>
     </div>
   );
 }
@@ -212,7 +180,6 @@ export function BundleSection({ collections }: { collections: StoreCollection[] 
 }
 
 type HomeFacet = {
-  brand?: StoreBrand;
   kind: Exclude<SectionBannerType, "deals">;
   slug: string;
   label: string;
@@ -248,7 +215,6 @@ export function BrandShowcase({
       const merchandising = findFacetMerchandising(collections, "brand", brand.slug);
       return {
         kind: "brand" as const,
-        brand,
         slug: brand.slug,
         label: brand.label,
         title: merchandising?.title || brand.label,
@@ -373,7 +339,6 @@ function FacetSection({
     >
       <Header
         id={headingId}
-        brand={facet.brand}
         title={title}
         subtitle={facet.description || undefined}
         href={`/${kind}/${slug}`}

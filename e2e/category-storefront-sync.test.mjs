@@ -61,7 +61,8 @@ test("other managed visual sections resolve authoritative data before rendering 
   assert.match(categoryRoute, /Promise\.all\([\s\S]*?fetchManagedCategory\(params\.slug\)/);
   assert.match(brandsRoute, /Promise\.all\([\s\S]*?fetchQuery\(cmsQueryOptions\(\)\)/);
   assert.match(homeRoute, /useQuery\(cmsQueryOptions\(\)\)/);
-  assert.match(homeRoute, /<HomeHero cmsHeroSlides=\{cms\.heroSlides\}/);
+  assert.match(homeRoute, /heroState: await fetchPublicHeroSlides\(\)/);
+  assert.match(homeRoute, /<HomeHero heroState=\{heroState\}/);
 
   assert.doesNotMatch(categoriesPage, /findCategoryArtworkCollection/);
 });
