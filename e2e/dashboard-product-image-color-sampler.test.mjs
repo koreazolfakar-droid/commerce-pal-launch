@@ -53,5 +53,7 @@ test("create and edit variant pickers use actual product images and storefront r
   assert.match(variants, /imageSources=\{\[draft\.imageUrl, \.\.\.productImageSources\]\}/);
   assert.match(variants, /imageFile=\{pendingImageFile\}/);
   assert.match(picker, /explicitProductColorHex\(value\) \?\? selected\?\.hex/);
-  assert.match(storefront, /const sampled = explicitProductColorHex\(value\);\s*if \(sampled\) return sampled;/);
+  // The storefront swatch mapping now lives in the palette, shared by the product page and the cards.
+  assert.match(storefront, /productSwatchColor as swatchColor/);
+  assert.match(palette, /const sampled = explicitProductColorHex\(value\);\s*if \(sampled\) return sampled;/);
 });
