@@ -45,13 +45,6 @@
     transform-origin: var(--hero-mobile-focus-x, 50%) var(--hero-mobile-focus-y, 50%);
   }
 }
-/* A finished ad includes its own copy. Keep it fully visible in a wide frame
- * unless the merchant has chosen a desktop crop. */
-@container (min-width: 640px) {
-  .hero-scene[data-artwork-only] .hero-scene-artwork img {
-    object-fit: contain;
-  }
-}
 .hero-scene-shade {
   z-index: 2;
   background: black;
