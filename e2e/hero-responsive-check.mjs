@@ -46,7 +46,7 @@ try {
     );
     const source = await hero.getAttribute("data-hero-source");
     assert.ok(
-      source === "supabase-cms" || source === "placeholder",
+      source === "supabase-cms" || ["loading", "empty", "error"].includes(source),
       `${testCase.name}: unexpected hero source ${source}`,
     );
 
@@ -54,47 +54,43 @@ try {
     if (source === "supabase-cms") {
       assert.equal(contentCount, 1, `${testCase.name}: CMS hero content missing`);
     } else {
-      assert.equal(contentCount, 0, `${testCase.name}: placeholder should not render CMS content`);
+      assert.equal(contentCount, 0, `${testCase.name}: no-image state should not render CMS content`);
     }
 
     const image = hero.locator("img:visible");
-    await image.waitFor({ state: "visible" });
-    const alt = await image.getAttribute("alt");
-    assert.ok(alt !== null, `${testCase.name}: hero image alt attribute missing`);
-
-    const media = page.locator('[data-testid="home-hero-media"]:visible');
-    const mediaBox = await media.boundingBox();
-    assert.ok(mediaBox, `${testCase.name}: hero media is missing`);
-    assert.ok(
-      Math.abs(mediaBox.width - metrics.width) <= 2,
-      `${testCase.name}: media width mismatch`,
-    );
-    assert.ok(
-      Math.abs(mediaBox.height - metrics.height) <= 2,
-      `${testCase.name}: media height mismatch`,
-    );
-
-    if (source === "supabase-cms" && testCase.mobile) {
-      const ratio = mediaBox.width / mediaBox.height;
-      assert.ok(
-        ratio >= 1.7 && ratio <= 1.85,
-        `${testCase.name}: mobile CMS hero is not close to 16:9`,
-      );
-    } else if (source === "supabase-cms") {
+    if (source === "supabase-cms") {
+      await image.waitFor({ state: "visible" });
+      const alt = await image.getAttribute("alt");
+      assert.ok(alt !== null, `${testCase.name}: hero image alt attribute missing`);
+      const mediaBox = await image.boundingBox();
+      assert.ok(mediaBox, `${testCase.name}: CMS hero image is missing`);
+      assert.ok(Math.abs(mediaBox.width - metrics.width) <= 2, `${testCase.name}: image width mismatch`);
+      assert.ok(Math.abs(mediaBox.height - metrics.height) <= 2, `${testCase.name}: image height mismatch`);
+      if (testCase.mobile) {
+        const ratio = mediaBox.width / mediaBox.height;
+        assert.ok(ratio >= 1.7 && ratio <= 1.85, `${testCase.name}: mobile CMS hero is not close to 16:9`);
+      } else {
       assert.ok(metrics.height >= 318, `${testCase.name}: desktop CMS hero became too short`);
       assert.ok(metrics.height <= 442, `${testCase.name}: desktop CMS hero became too tall`);
-    } else if (testCase.mobile) {
-      assert.ok(metrics.height >= 239, `${testCase.name}: mobile placeholder became too short`);
-      assert.ok(metrics.height <= 321, `${testCase.name}: mobile placeholder became too tall`);
+      }
     } else {
-      assert.ok(metrics.height >= 400, `${testCase.name}: desktop placeholder became too short`);
-      assert.ok(metrics.height <= 500, `${testCase.name}: desktop placeholder became too tall`);
+      assert.equal(await image.count(), 0, `${testCase.name}: an unconfirmed image must not be shown`);
+      assert.ok(await hero.locator('[data-testid="home-hero-state-panel"]:visible').count());
+      if (testCase.mobile) {
+        assert.ok(metrics.height >= 239, `${testCase.name}: mobile no-image panel became too short`);
+        assert.ok(metrics.height <= 321, `${testCase.name}: mobile no-image panel became too tall`);
+      } else {
+        assert.ok(metrics.height >= 400, `${testCase.name}: desktop no-image panel became too short`);
+        assert.ok(metrics.height <= 500, `${testCase.name}: desktop no-image panel became too tall`);
+      }
     }
 
-    const before = page.url();
-    await media.click({ position: { x: 8, y: 8 } });
-    await page.waitForTimeout(100);
-    assert.equal(page.url(), before, `${testCase.name}: hero media click changed route`);
+    if (source === "supabase-cms") {
+      const before = page.url();
+      await image.click({ position: { x: 8, y: 8 } });
+      await page.waitForTimeout(100);
+      assert.equal(page.url(), before, `${testCase.name}: hero media click changed route`);
+    }
 
     console.log(
       `PASS ${testCase.name}: responsive hero layout, CMS content and inert media click OK`,

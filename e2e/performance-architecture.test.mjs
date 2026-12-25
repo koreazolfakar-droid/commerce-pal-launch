@@ -71,27 +71,28 @@ test("root warms the primary storefront backend connection", async () => {
   assert.doesNotMatch(root, /preconnect"[\s\S]*?cdn\.shopify\.com/);
 });
 
-test("homepage LCP uses a stable Storage alias without runtime hero discovery", async () => {
-  const [home, hero, heroScene, criticalHero] = await Promise.all([
+test("homepage LCP preloads only the active versioned CMS hero", async () => {
+  const [home, hero, heroScene, cms, publicCms] = await Promise.all([
     read("src/routes/index.tsx"),
     read("src/components/HomeHero.tsx"),
     read("src/components/HeroScene.tsx"),
-    read("src/lib/criticalHero.ts"),
+    read("src/lib/cms.ts"),
+    read("supabase/functions/public-cms/index.ts"),
   ]);
 
-  assert.doesNotMatch(home, /loader:\s*async/);
-  assert.doesNotMatch(home, /fetchCriticalHeroSlide/);
-  assert.match(home, /CRITICAL_HERO_MOBILE_URL/);
-  assert.match(home, /CRITICAL_HERO_DESKTOP_URL/);
-  assert.match(home, /cmsHeroSlides=\{cms\.heroSlides\}/);
+  assert.match(home, /loader: async \(\) => \(\{ heroState: await fetchPublicHeroSlides\(\) \}\)/);
+  assert.match(home, /Route\.useLoaderData\(\)/);
+  assert.match(home, /currentHero\?\.image_url/);
+  assert.match(home, /currentHero\?\.mobile_image_url/);
+  assert.match(home, /rel: "preload"/);
+  assert.match(home, /fetchPriority: "high"/);
+  assert.doesNotMatch(`${home}\n${hero}`, /CRITICAL_HERO_(?:DESKTOP|MOBILE)_URL/);
 
-  assert.match(hero, /<source media="\(max-width: 639px\)" srcSet=\{CRITICAL_HERO_MOBILE_URL\}/);
-  assert.match(hero, /src=\{CRITICAL_HERO_DESKTOP_URL\}/);
-  assert.match(hero, /loading="eager"/);
-  assert.match(hero, /fetchPriority="high"/);
-
-  assert.match(criticalHero, /hero\/current-desktop/);
-  assert.match(criticalHero, /hero\/current-mobile/);
+  assert.match(hero, /data-hero-state=\{heroStatus\}/);
+  assert.doesNotMatch(hero, /<picture[\s\S]*?placeholder/);
+  assert.match(cms, /searchParams\.set\("request", requestId\)/);
+  assert.match(publicCms, /hero_v/);
+  assert.match(publicCms, /private, no-store, max-age=0/);
   assert.match(heroScene, /fetchPriority=\{priority \? "high" : "auto"\}/);
 });
 
@@ -113,8 +114,10 @@ test("homepage hero refresh never replays stale local fallback", async () => {
 
   assert.doesNotMatch(hero, /space-call-home-hero-refresh-fallback-v1/);
   assert.doesNotMatch(hero, /readStoredHero|storeHero|sessionStorage/);
-  // Native default caching is implicit; Workers rejects an explicit default mode.
-  assert.doesNotMatch(cms, /cache:\s*"(?:default|no-store)"/);
+  assert.match(cms, /fetchPublicHeroSlides/);
+  assert.match(cms, /"Cache-Control": "no-cache"/);
+  assert.match(cms, /status: "error", slides: \[\]/);
+  assert.doesNotMatch(hero, /CRITICAL_HERO_(?:DESKTOP|MOBILE)_URL/);
 });
 
 test("storefront disables decorative motion; only the hero rotates, and visitors can stop it", async () => {
@@ -210,36 +213,38 @@ test("shop bounds initial SSR catalog work and progressively renders the full ca
   assert.doesNotMatch(mobileCategoryRail, /catalogQueryOptions\(\)/);
 });
 
-test("homepage hero preload is static, immediate and route-driven", async () => {
+test("homepage hero preload is dynamic and limited to the authoritative current hero", async () => {
   const [cms, home] = await Promise.all([read("src/lib/cms.ts"), read("src/routes/index.tsx")]);
 
-  assert.doesNotMatch(cms, /RUST_PUBLIC_CMS_URL|fetchCriticalHeroSlide/);
-  assert.match(home, /CRITICAL_HERO_MOBILE_URL/);
-  assert.match(home, /CRITICAL_HERO_DESKTOP_URL/);
+  assert.match(cms, /fetchPublicHeroSlides/);
+  assert.match(home, /loader: async/);
+  assert.match(home, /loaderData\?\.heroState\.status === "success"/);
+  assert.match(home, /desktopHeroUrl/);
+  assert.match(home, /mobileHeroUrl/);
+  assert.doesNotMatch(home, /CRITICAL_HERO_(?:DESKTOP|MOBILE)_URL/);
   assert.match(home, /rel:\s*"preload"/);
   assert.match(home, /as:\s*"image"/);
   assert.match(home, /media:\s*"\(max-width: 639px\)"/);
   assert.match(home, /media:\s*"\(min-width: 640px\)"/);
 });
 
-test("homepage renders the stable hero image in first HTML without a logo placeholder", async () => {
+test("homepage SSR renders only a confirmed current hero and never a legacy placeholder", async () => {
   const [home, hero, root] = await Promise.all([
     read("src/routes/index.tsx"),
     read("src/components/HomeHero.tsx"),
     read("src/routes/__root.tsx"),
   ]);
 
-  assert.doesNotMatch(home, /loader:\s*async/);
-  assert.doesNotMatch(home, /Route\.useLoaderData\(\)/);
+  assert.match(home, /loader:\s*async/);
+  assert.match(home, /Route\.useLoaderData\(\)/);
   assert.match(home, /const \{ data: cms = EMPTY_CMS \} = useQuery\(cmsQueryOptions\(\)\)/);
-  assert.match(home, /<HomeHero cmsHeroSlides=\{cms\.heroSlides\} showBenefits=\{isLive\(coreSection\("trust"\)\)\} \/>/);
+  assert.match(home, /<HomeHero heroState=\{heroState\} showBenefits=\{isLive\(coreSection\("trust"\)\)\} \/>/);
 
   assert.doesNotMatch(hero, /<img src="\/logo\.svg"/);
-  assert.match(hero, /CRITICAL_HERO_MOBILE_URL/);
-  assert.match(hero, /CRITICAL_HERO_DESKTOP_URL/);
-  assert.match(hero, /data-testid="home-hero-media"/);
-  assert.match(hero, /<picture/);
-  assert.match(hero, /fetchPriority="high"/);
+  assert.doesNotMatch(hero, /CRITICAL_HERO_(?:DESKTOP|MOBILE)_URL/);
+  assert.match(hero, /data-testid="home-hero-state-panel"/);
+  assert.match(hero, /data-hero-state=\{heroStatus\}/);
+  assert.match(hero, /<HeroScene/);
 
   assert.doesNotMatch(root, /HOME_HERO_DISCOVERY_SCRIPT/);
 });
@@ -275,18 +280,19 @@ test("mobile startup keeps overlays, footer, and interactive brand rail out of t
   assert.match(productImage, /fetchPriority=\{eager \? "high" : "low"\}/);
 });
 
-test("critical hero remains independent from the full CMS snapshot", async () => {
-  const [cms, criticalHero, home] = await Promise.all([
+test("authoritative hero reads are independent from the cached full CMS snapshot", async () => {
+  const [cms, home, publicCms] = await Promise.all([
     read("src/lib/cms.ts"),
-    read("src/lib/criticalHero.ts"),
     read("src/routes/index.tsx"),
+    read("supabase/functions/public-cms/index.ts"),
   ]);
 
-  assert.doesNotMatch(cms, /fetchCriticalHeroSlide|\/rest\/v1\/cms_hero_slides/);
-  assert.match(criticalHero, /CRITICAL_HERO_DESKTOP_OBJECT_PATH/);
-  assert.match(criticalHero, /CRITICAL_HERO_MOBILE_OBJECT_PATH/);
-  assert.match(home, /CRITICAL_HERO_DESKTOP_URL/);
-  assert.match(home, /CRITICAL_HERO_MOBILE_URL/);
+  assert.match(cms, /fetchPublicHeroSlides/);
+  assert.match(home, /heroState: await fetchPublicHeroSlides\(\)/);
+  assert.match(publicCms, /scope === "hero"/);
+  assert.match(publicCms, /private, no-store/);
+  assert.match(publicCms, /\.map\(projectHeroRow\)/);
+  assert.doesNotMatch(home, /CRITICAL_HERO_(?:DESKTOP|MOBILE)_URL/);
 });
 
 test("server no longer performs critical hero discovery work", async () => {

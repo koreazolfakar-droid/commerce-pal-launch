@@ -10,9 +10,14 @@ import { BrandRailSkeleton, HomeCategorySkeleton, ProductRailSkeleton } from "@/
 import { DeferredTopBrands } from "@/components/DeferredTopBrands";
 import { StoreLayout } from "@/components/StoreLayout";
 import { applyCmsBrands, buildStoreBrands } from "@/lib/brandDirectory";
-import { cmsText, EMPTY_CMS, localizeSection, type CmsSection } from "@/lib/cms";
+import {
+  cmsText,
+  EMPTY_CMS,
+  fetchPublicHeroSlides,
+  localizeSection,
+  type CmsSection,
+} from "@/lib/cms";
 import { cmsQueryOptions } from "@/lib/cmsQuery";
-import { CRITICAL_HERO_DESKTOP_URL, CRITICAL_HERO_MOBILE_URL } from "@/lib/criticalHero";
 import { importWithChunkRecovery } from "@/lib/lazyChunkRecovery";
 import {
   newestQueryOptions,
@@ -125,9 +130,15 @@ function takeUniqueProducts<T extends { node: { id: string } }>(
 }
 
 export const Route = createFileRoute("/")({
-  head: () => {
+  loader: async () => ({ heroState: await fetchPublicHeroSlides() }),
+  staleTime: 0,
+  head: ({ loaderData }) => {
     const title = `${SITE_NAME} Lebanon | Official Online Electronics Store`;
     const description = `${SITE_NAME} Lebanon is an online electronics store for smartphones, tablets, laptops, headphones, smartwatches and accessories with live availability and direct Space Call checkout.`;
+    const currentHero =
+      loaderData?.heroState.status === "success" ? loaderData.heroState.slides[0] : undefined;
+    const desktopHeroUrl = currentHero?.image_url;
+    const mobileHeroUrl = currentHero?.mobile_image_url || desktopHeroUrl;
 
     return {
       meta: [
@@ -143,25 +154,32 @@ export const Route = createFileRoute("/")({
           title,
           description,
           path: "/",
-          image: CRITICAL_HERO_DESKTOP_URL,
+          ...(desktopHeroUrl ? { image: desktopHeroUrl } : {}),
         }),
       ],
       links: [
-        {
-          rel: "preload" as const,
-          as: "image" as const,
-          href: CRITICAL_HERO_MOBILE_URL,
-          media: "(max-width: 639px)",
-          // Phones are where the hero is the largest paint, so it gets the same priority.
-          fetchPriority: "high" as const,
-        },
-        {
-          rel: "preload" as const,
-          as: "image" as const,
-          href: CRITICAL_HERO_DESKTOP_URL,
-          media: "(min-width: 640px)",
-          fetchPriority: "high" as const,
-        },
+        ...(mobileHeroUrl
+          ? [
+              {
+                rel: "preload" as const,
+                as: "image" as const,
+                href: mobileHeroUrl,
+                media: "(max-width: 639px)",
+                fetchPriority: "high" as const,
+              },
+            ]
+          : []),
+        ...(desktopHeroUrl
+          ? [
+              {
+                rel: "preload" as const,
+                as: "image" as const,
+                href: desktopHeroUrl,
+                media: "(min-width: 640px)",
+                fetchPriority: "high" as const,
+              },
+            ]
+          : []),
         canonicalLink("/"),
         ...languageAlternateLinks({ path: "/", arabicPath: "/ar" }),
       ],
@@ -522,6 +540,7 @@ function CmsBuilderSection({ section }: { section: CmsSection }) {
 
 function Index() {
   const { t, language } = useLanguage();
+  const { heroState } = Route.useLoaderData();
   const deferredWorkReady = useDeferredHomepageWork();
   const { data: cms = EMPTY_CMS } = useQuery(cmsQueryOptions());
   const homeSections = cms.sections.filter((section) => section.page_slug === "home");
@@ -659,7 +678,7 @@ function Index() {
       // The service promises sit directly under the hero; the "trust" CMS
       // section only decides whether they are shown.
       node: (
-        <HomeHero cmsHeroSlides={cms.heroSlides} showBenefits={isLive(coreSection("trust"))} />
+        <HomeHero heroState={heroState} showBenefits={isLive(coreSection("trust"))} />
       ),
     },
     {
