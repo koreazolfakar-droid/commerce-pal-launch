@@ -103,7 +103,7 @@ const listening = new Promise((resolveListening) => server.listen(0, "127.0.0.1"
 await listening;
 const address = server.address();
 const baseUrl = `http://127.0.0.1:${address.port}`;
-const browser = await chromium.launch({ headless: true });
+let browser = null;
 
 async function installApiFixtures(page) {
   await page.route(/https:\/\/[^/]+\.supabase\.co\/.*/, async (route) => {
@@ -156,6 +156,37 @@ async function newPage(viewport) {
   });
   return page;
 }
+
+if (!existsSync(chromium.executablePath())) {
+  try {
+    const stale = slides("ci-stale", "old");
+    const current = slides("ci-current", "current");
+    fixtures.setCmsHeroFixtures({ current: [current], snapshot: [stale] });
+    let html = await rawHome();
+    assert.match(html, /data-hero-id="ci-current"/);
+    assert.match(html, /hero_v=current/);
+    assert.doesNotMatch(html, /data-hero-id="ci-stale"/);
+
+    fixtures.setCmsHeroFixtures({ current: [], snapshot: [stale] });
+    html = await rawHome();
+    assert.match(html, /data-hero-state="empty"/);
+    assert.doesNotMatch(html, /data-hero-id="ci-stale"/);
+    assert.doesNotMatch(html, /ci-stale-(?:desktop|mobile)\.svg/);
+
+    fixtures.setCmsHeroFixtures({ current: [], snapshot: [stale], status: 503 });
+    html = await rawHome();
+    assert.match(html, /data-hero-state="error"/);
+    assert.doesNotMatch(html, /data-hero-id=/);
+    console.log("PASS SSR-only fallback: current, stale-snapshot deletion and failed-read states verified");
+  } finally {
+    server.closeAllConnections?.();
+    await new Promise((done) => server.close(done));
+  }
+  console.log("SKIP Playwright interaction cases: Chromium is not installed on this runner");
+  process.exit(0);
+}
+
+browser = await chromium.launch({ headless: true });
 
 try {
   // A stale full-CMS snapshot is intentionally returned to the client while the
