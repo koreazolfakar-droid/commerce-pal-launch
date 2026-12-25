@@ -50,6 +50,11 @@ export async function runQuickViewChecks(browser, baseURL) {
         await card.waitFor({ state: "visible" });
         const title = await card.locator("h3").innerText();
         const trigger = card.getByRole("button", { name: /Quick view|معاينة سريعة/ });
+        if (route === "/") {
+          // Home cards have no quick view: the image and the name open the product.
+          await expect(trigger).toHaveCount(0);
+          continue;
+        }
         await expect(trigger).toHaveCount(1);
         await scrollQuickViewTrigger(trigger);
         await expect(trigger).toBeVisible();
@@ -86,14 +91,6 @@ export async function runQuickViewChecks(browser, baseURL) {
           box.y >= -1 && box.y + box.height <= item.height + 1,
           `Quick view exceeds viewport height ${item.width}px`,
         );
-        if (route === "/") {
-          await page.keyboard.press("Escape");
-          await expect(dialog).toHaveCount(0);
-          await expect(trigger).toBeFocused();
-          assert.equal(page.url(), before.url);
-          assert.ok(Math.abs((await page.evaluate(() => scrollY)) - before.y) <= 2);
-          continue;
-        }
         const quantity = dialog.getByRole("spinbutton");
         const add = dialog.getByRole("button", { name: /Add to cart|أضف إلى السلة/ });
         await quantity.fill("0");

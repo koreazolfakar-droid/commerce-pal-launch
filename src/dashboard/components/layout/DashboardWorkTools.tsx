@@ -3,6 +3,7 @@ import {
   ClipboardList,
   FolderOpen,
   Image,
+  Images,
   Layers3,
   LayoutTemplate,
   ListTree,
@@ -54,6 +55,7 @@ const sections = [
     tools: [
       { label: "Edit homepage", href: "/dashboard/homepage", icon: LayoutTemplate },
       { label: "Hero banners", href: "/dashboard/homepage/hero", icon: Image },
+      { label: "Section banners", href: "/dashboard/homepage/section-banners", icon: Images },
       { label: "Media library", href: "/dashboard/media", icon: FolderOpen },
       { label: "Navigation", href: "/dashboard/navigation", icon: ListTree },
       { label: "SEO", href: "/dashboard/seo", icon: SearchCheck },

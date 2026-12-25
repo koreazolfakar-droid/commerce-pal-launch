@@ -60,7 +60,7 @@ export function ProductImage({
           )}
         />
       ) : (
-        <span className="absolute inset-0 z-10 grid place-items-center bg-image-stage px-3 text-center text-xs text-neutral-500">
+        <span className="absolute inset-0 z-10 grid place-items-center px-3 text-center text-xs text-neutral-500">
           {t("galleryEmpty")}
         </span>
       )}

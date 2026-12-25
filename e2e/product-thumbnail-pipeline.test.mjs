@@ -56,7 +56,8 @@ test("storefront cards prefer thumbnails while original product media stays avai
   const marketCard = compactCard.slice(compactCard.indexOf("if (market)"));
   assert.match(marketCard, /url=\{image\?\.thumbnailUrl \?\? image\?\.url\}/);
   assert.match(marketCard, /fallbackUrl=\{image\?\.url\}/);
-  assert.match(recent, /thumbnailUrl \?\? product\.node\.images\.edges\[0\]\.node\.url/);
+  // Recently viewed uses the same rail, so the same card and image rules.
+  assert.match(recent, /<ProductRail products=\{recent\}/);
   assert.match(search, /image\?\.thumbnailUrl \?\? image\?\.url/);
 });
 
