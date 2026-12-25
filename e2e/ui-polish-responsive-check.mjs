@@ -439,8 +439,59 @@ async function runRoutes(browser) {
   console.log(`PASS ${engineName}: ${routeGroup} route smoke checks`);
 }
 
+async function checkBrandNavigation(browser) {
+  for (const width of [412, 1280]) {
+    const page = await createStorefrontPage(browser, {
+      viewport: { width, height: 900 },
+      hasTouch: width === 412,
+    });
+    let release;
+    const held = new Promise((resolve) => { release = resolve; });
+    try {
+      await page.goto(`${baseURL}/brands`, { waitUntil: "networkidle" });
+      const link = page.locator('main a[href="/brand/samsung"]');
+      await link.waitFor({ state: "visible", timeout: 8000 });
+      const documents = [];
+      page.on("request", (request) => {
+        if (request.resourceType() === "document") documents.push(request.url());
+      });
+      let reads = 0;
+      await page.route("**/rest/v1/store_products?*", async (route) => {
+        const query = new URL(route.request().url()).searchParams;
+        if (query.has("id") && query.get("select")?.includes("images:store_product_images")) {
+          reads++;
+          await held;
+        }
+        await route.fallback();
+      });
+      const activate = () => width === 412 ? link.tap() : link.click();
+      await activate();
+      // Hold the data response instead of depending on runner or network speed.
+      await page.locator("main [aria-busy=true]").waitFor({ state: "visible", timeout: 5000 });
+      assert.equal(await page.locator('[role="progressbar"]').count() > 0, true);
+      release();
+      const heading = page.locator("main h1").filter({ hasText: /Samsung/i });
+      await heading.waitFor({ state: "visible", timeout: 8000 });
+      assert.equal(reads, 1);
+      await page.goBack();
+      await link.waitFor({ state: "visible", timeout: 8000 });
+      await activate();
+      await heading.waitFor({ state: "visible", timeout: 8000 });
+      assert.equal(reads, 1, "returning to the same brand should reuse its products");
+      assert.deepEqual(documents, [], "brand navigation must stay in the same document");
+      console.log(`PASS brand navigation ${width}px, two visits, ${reads} scoped read`);
+    } finally {
+      release();
+      await page.close();
+    }
+  }
+}
+
 const browser = await launcher.launch({ headless: true });
 try {
+  if (suite === "all" && engineName === "chromium" && process.env.SPACE_CALL_VISUAL_FIXTURES !== "0") {
+    await checkBrandNavigation(browser);
+  }
   if (suite === "all") await runQuickViewChecks(browser, baseURL);
   if (suite === "all") {
     const loadingPage = await createStorefrontPage(browser, {

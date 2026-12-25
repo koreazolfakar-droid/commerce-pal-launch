@@ -1,4 +1,3 @@
-import { CatalogPending } from "@/components/CatalogPending";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useSuspenseQuery, useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
@@ -26,9 +25,6 @@ import { useLanguage } from "@/lib/i18n";
 export const Route = createFileRoute("/shop")({
   validateSearch: parseProductSearch,
   errorComponent: CatalogLoadError,
-  pendingComponent: CatalogPending,
-  pendingMs: 150,
-  pendingMinMs: 0,
   loader: async ({ context }) => {
     const catalog = await context.queryClient.ensureQueryData(catalogPreviewQueryOptions());
     void context.queryClient.prefetchQuery(collectionsQueryOptions());

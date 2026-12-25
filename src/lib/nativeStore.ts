@@ -1231,7 +1231,7 @@ export async function fetchProductByHandle(handle: string): Promise<StoreProduct
 
 function publicProductQuery(
   categoryColumns: typeof STOREFRONT_CATEGORY_SELECT | "id,name,slug,is_active",
-  ) {
+) {
   return publicSupabase
     .from("store_products")
     .select(
