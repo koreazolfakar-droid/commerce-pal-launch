@@ -488,10 +488,14 @@ function lookupDashboardRole(userId: string): Promise<DashboardRoleLookup> {
   const request = (async (): Promise<DashboardRoleLookup> => {
     // RLS remains the authorization boundary for every data query. This cache
     // only removes duplicate role round-trips fired by parallel dashboard loaders.
+    // A user may hold more than one user_roles row (PK is user_id+role). Pick the highest role
+    // ("admin" sorts before "editor") so .maybeSingle() never fails with several rows (SEC-04).
     const { data, error } = await supabase
       .from("user_roles")
       .select("role")
       .eq("user_id", userId)
+      .order("role", { ascending: true })
+      .limit(1)
       .maybeSingle();
     if (error) return { role: null, failed: true };
     if (!data) return { role: null, failed: false };
@@ -946,10 +950,14 @@ async function readDashboardMfaStatus(
   // session user is validated. Never grant access until the staff-role result
   // and both MFA assurance/factor results have been checked.
   const [roleResult, aalResult, factorsResult, passkeyStepUpReady] = await Promise.all([
+    // Highest role first ("admin" < "editor"); limit(1) keeps .maybeSingle() safe when a user
+    // holds several user_roles rows (SEC-04).
     supabase
       .from("user_roles")
       .select("role,mfa_required,mfa_enrolled_at")
       .eq("user_id", user.id)
+      .order("role", { ascending: true })
+      .limit(1)
       .maybeSingle(),
     supabase.auth.mfa.getAuthenticatorAssuranceLevel(),
     supabase.auth.mfa.listFactors(),

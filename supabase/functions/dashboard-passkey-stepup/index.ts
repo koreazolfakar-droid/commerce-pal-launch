@@ -198,10 +198,14 @@ Deno.serve(async (req) => {
     return json(req, { error: "invalid_session" }, 401);
   }
 
+  // A user may hold more than one user_roles row (PK is user_id+role). Pick the highest role
+  // ("admin" sorts before "editor") so .maybeSingle() never fails with several rows (SEC-04).
   const { data: roleRow, error: roleError } = await admin
     .from("user_roles")
     .select("role")
     .eq("user_id", mainUser.id)
+    .order("role", { ascending: true })
+    .limit(1)
     .maybeSingle();
   if (roleError) return json(req, { error: "authorization_unavailable" }, 503);
   if (roleRow?.role !== "admin" && roleRow?.role !== "editor") {
