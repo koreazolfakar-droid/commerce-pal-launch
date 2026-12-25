@@ -6,7 +6,7 @@ export class RequestBodyTooLargeError extends Error {
   }
 }
 
-export async function readBoundedText(request: Request, maxBytes: number): Promise<string> {
+export async function readBoundedText(request: Request | Response, maxBytes: number): Promise<string> {
   if (!Number.isSafeInteger(maxBytes) || maxBytes < 0) throw new RangeError("invalid_body_limit");
   const reader = request.body?.getReader();
   if (!reader) return "";

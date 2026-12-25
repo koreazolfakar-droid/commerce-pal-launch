@@ -1,6 +1,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.116.0";
 import { readBoundedText, RequestBodyTooLargeError } from "../_shared/requestBody.ts";
+import { parsePwnedPasswordRange } from "../_shared/pwnedPasswordRange.ts";
 
 const HIBP_RANGE_URL = "https://api.pwnedpasswords.com/range/";
 const HIBP_TIMEOUT_MS = 8_000;
@@ -110,17 +111,8 @@ async function isPasswordCompromised(password: string) {
       throw new Error(`hibp_status_${response.status}`);
     }
 
-    const body = await response.text();
-    for (const line of body.split(/\r?\n/)) {
-      const separator = line.indexOf(":");
-      if (separator <= 0) continue;
-      if (line.slice(0, separator).trim().toUpperCase() !== suffix) continue;
-
-      const count = Number.parseInt(line.slice(separator + 1).trim(), 10);
-      return Number.isFinite(count) && count > 0;
-    }
-
-    return false;
+    const body = await readBoundedText(response, 1024 * 1024);
+    return parsePwnedPasswordRange(body, suffix) > 0;
   } finally {
     clearTimeout(timeoutId);
   }
@@ -196,6 +188,16 @@ Deno.serve(async (req) => {
     return json(req, { error: "dashboard_access_required" }, 403);
   }
 
+  const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
+  if (!anonKey) return json(req, { error: "server_not_configured" }, 503);
+  const caller = createClient(url, anonKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: { headers: { Authorization: `Bearer ${token}` } },
+  });
+  const { data: ready, error: sessionError } = await caller.rpc("dashboard_staff_access_ready");
+  if (sessionError) return json(req, { error: "authorization_unavailable" }, 503);
+  if (ready !== true) return json(req, { error: "dashboard_access_required" }, 403);
+
   let compromised: boolean;
   try {
     compromised = await isPasswordCompromised(password);
@@ -209,15 +211,10 @@ Deno.serve(async (req) => {
     return json(req, { error: "compromised_password" }, 422);
   }
 
-  const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
-  if (!anonKey) return json(req, { error: "server_not_configured" }, 503);
-  const caller = createClient(url, anonKey, {
-    auth: { persistSession: false, autoRefreshToken: false },
-    global: { headers: { Authorization: `Bearer ${token}` } },
-  });
-  const { data: ready, error: sessionError } = await caller.rpc("dashboard_staff_access_ready");
-  if (sessionError) return json(req, { error: "authorization_unavailable" }, 503);
-  if (ready !== true) return json(req, { error: "dashboard_access_required" }, 403);
+  // Recheck after the external screening call to reduce the revocation race.
+  const { data: stillReady, error: recheckError } = await caller.rpc("dashboard_staff_access_ready");
+  if (recheckError) return json(req, { error: "authorization_unavailable" }, 503);
+  if (stillReady !== true) return json(req, { error: "dashboard_access_required" }, 403);
 
   const { error: updateError } = await admin.auth.admin.updateUserById(user.id, {
     password,
