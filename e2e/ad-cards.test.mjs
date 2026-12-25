@@ -8,7 +8,8 @@ const PAST = "2026-06-14T12:00:00Z";
 const FUTURE = "2026-06-16T12:00:00Z";
 
 describe("the products of a card", () => {
-  const shelf = (...ids) => ids.map((id) => ({ id: id.toLowerCase(), stock: id === id.toLowerCase() }));
+  const shelf = (...ids) =>
+    ids.map((id) => ({ id: id.toLowerCase(), stock: id === id.toLowerCase() }));
   // A capital letter is a product that is sold out.
   const pick = (ids, chosen, others) =>
     pickAdCardProducts(ids, shelf(...chosen), shelf(...others), {
@@ -49,7 +50,13 @@ test("a phrase in one language is used for both", () => {
 });
 
 test("the dashboard status follows the switch, the dates and the two places on the page", () => {
-  const card = (extra = {}) => ({ isEnabled: true, startsAt: null, endsAt: null, ...extra });
+  const card = (extra = {}) => ({
+    isEnabled: true,
+    startsAt: null,
+    endsAt: null,
+    blocked: false,
+    ...extra,
+  });
   const status = (...cards) => cards.map((_, index) => adCardStatus(cards, index, NOW));
   assert.deepEqual(
     status(
@@ -62,4 +69,12 @@ test("the dashboard status follows the switch, the dates and the two places on t
     ),
     ["off", "scheduled", "expired", "live", "live", "waiting"],
   );
+  // A card that customers cannot see does not keep a place from the next one.
+  assert.deepEqual(status(card({ blocked: true }), card(), card(), card()), [
+    "blocked",
+    "live",
+    "live",
+    "waiting",
+  ]);
+  assert.deepEqual(status(card({ blocked: true, isEnabled: false })), ["off"]);
 });

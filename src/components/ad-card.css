@@ -41,7 +41,7 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   font-size: 1rem;
-  font-weight: var(--weight-semibold);
+  font-weight: var(--weight-bold);
   line-height: 1.4;
 }
 

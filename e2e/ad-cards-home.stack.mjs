@@ -268,6 +268,32 @@ describe("the ad card on the home page", () => {
     await close(page);
   });
 
+  test("a card that cannot be shown leaves its place to the next one", async () => {
+    await sql`update public.store_products set status = 'draft' where id = ${products["s-one"]}`;
+    try {
+      await setCards(
+        { link: "Small" },
+        { image_url: `${BASE_URL}/missing-picture.png` },
+        {},
+        { link_type: "collection", link: "travel" },
+      );
+      const page = await home({
+        before: (next) =>
+          next.route("**/missing-picture.png", (route) => route.fulfill({ status: 404 })),
+      });
+      await card(page).scrollIntoViewIfNeeded();
+      await page.waitForFunction(
+        () =>
+          [...document.querySelectorAll("[data-ad-card] h2")]
+            .map((node) => node.textContent.at(-1))
+            .join() === "2,3",
+      );
+      await close(page);
+    } finally {
+      await sql`update public.store_products set status = 'active' where id = ${products["s-one"]}`;
+    }
+  });
+
   test("a card that ends while the page is open disappears", async () => {
     await setCards({ ends_at: new Date(Date.now() + 60_000) });
     const page = await home({ before: (next) => next.clock.install() });

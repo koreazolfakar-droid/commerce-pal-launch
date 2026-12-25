@@ -21,7 +21,7 @@ quick add button. The hero stays as it is. The owner approved the look (mockup o
 
 ## What staff control
 
-Dashboard > Section "Ad cards": brand or collection, phrase in Arabic and
+Dashboard > "Ad cards": brand or collection, phrase in Arabic and
 English, picture, optional logo (a brand uses its own logo without one), up to
 three products, start and end dates, order, on/off. Empty product places are
 filled by the same replacement rule. The list shows the status customers meet.

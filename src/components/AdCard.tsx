@@ -1,11 +1,10 @@
-import "./ad-card.css";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, Loader2, Plus } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { Loader2, Plus } from "lucide-react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 
-import { BrandLogo } from "@/components/BrandLogo";
+import { AdCardHeading } from "@/components/AdCardHeading";
 import { ProductImage } from "@/components/ProductImage";
 import {
   AD_CARD_PRODUCTS,
@@ -45,37 +44,6 @@ function AdCardLink({
     <Link to="/brand/$slug" params={{ slug: linkSlug }} {...props} />
   ) : (
     <Link to="/collections/$handle" params={{ handle: linkSlug }} {...props} />
-  );
-}
-
-/** The logo and the phrase, shared with the dashboard preview. */
-export function AdCardHeading({
-  title,
-  logoUrl,
-  linkSlug,
-  linkName,
-  linkType,
-}: LinkTarget & { title: string; logoUrl: string; linkName: string }) {
-  return (
-    <>
-      {logoUrl || linkType === "brand" ? (
-        <span className="ad-card-logo" aria-hidden="true">
-          <BrandLogo
-            slug={linkType === "brand" ? linkSlug : ""}
-            label={linkName}
-            imageUrl={logoUrl}
-            size={36}
-            frameless
-          />
-        </span>
-      ) : null}
-      <h2 className="ad-card-title">
-        <bdi>{title}</bdi>
-      </h2>
-      <span className="ad-card-arrow" aria-hidden="true">
-        <ArrowRight className="size-4 rtl:rotate-180" />
-      </span>
-    </>
   );
 }
 
@@ -167,7 +135,7 @@ function AdCardProduct({ product }: { product: StoreProduct }) {
   );
 }
 
-function AdCard({ card }: { card: HomeAdCard }) {
+function AdCard({ card, onBlocked }: { card: HomeAdCard; onBlocked: (id: string) => void }) {
   const { language } = useLanguage();
   const [failedUrl, setFailedUrl] = useState("");
   const chosen = useQuery({
@@ -200,7 +168,11 @@ function AdCard({ card }: { card: HomeAdCard }) {
         id: (product) => product.node.id,
         inStock: sellable,
       });
-  if (failedUrl === card.imageUrl || (!loading && !products.length)) return null;
+  const blocked = failedUrl === card.imageUrl || (!loading && !products.length);
+  useEffect(() => {
+    if (blocked) onBlocked(card.id);
+  }, [blocked, card.id, onBlocked]);
+  if (blocked) return null;
 
   const title = adCardTitle(card, language);
   const target = { linkType: card.linkType, linkSlug: card.linkSlug };
@@ -240,10 +212,23 @@ function AdCard({ card }: { card: HomeAdCard }) {
   );
 }
 
-/** The live cards, at most two. A card that ends while the page is open leaves it. */
+/** The first two cards a customer can use. One that ends or fails leaves its place to the next. */
 export function AdCards({ cards }: { cards: HomeAdCard[] }) {
   const [now, setNow] = useState(() => Date.now());
-  const live = cards.filter((card) => !adCardEnded(card, now)).slice(0, AD_CARDS_ON_PAGE);
+  // Kept for this answer of the server only: an edited card gets a new chance.
+  const [blocked, setBlocked] = useState({ cards, ids: [] as string[] });
+  const blockedIds = blocked.cards === cards ? blocked.ids : [];
+  const block = useCallback(
+    (id: string) =>
+      setBlocked((current) => ({
+        cards,
+        ids: [...(current.cards === cards ? current.ids : []), id],
+      })),
+    [cards],
+  );
+  const live = cards
+    .filter((card) => !adCardEnded(card, now) && !blockedIds.includes(card.id))
+    .slice(0, AD_CARDS_ON_PAGE);
   const nextEnd = Math.min(
     ...live.flatMap((card) => (card.endsAt ? [Date.parse(card.endsAt)] : [])),
   );
@@ -256,5 +241,5 @@ export function AdCards({ cards }: { cards: HomeAdCard[] }) {
     return () => window.clearTimeout(timer);
   }, [nextEnd, now]);
 
-  return live.map((card) => <AdCard key={card.id} card={card} />);
+  return live.map((card) => <AdCard key={card.id} card={card} onBlocked={block} />);
 }

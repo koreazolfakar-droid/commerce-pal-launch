@@ -350,7 +350,8 @@ describe("neighbouring features", () => {
     const assets = [];
     for (const name of ["picture", "logo"]) {
       const path = `${prefix}/${name}.webp`;
-      const [asset] = await sql`insert into public.cms_media_assets (bucket_id, object_path, file_name)
+      const [asset] =
+        await sql`insert into public.cms_media_assets (bucket_id, object_path, file_name)
         values ('cms-media', ${path}, ${name}) returning id`;
       assets.push({ ...asset, url: url(path) });
     }

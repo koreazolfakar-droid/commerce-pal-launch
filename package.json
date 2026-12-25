@@ -22,6 +22,7 @@
     "test:commerce:stop": "node e2e/helpers/prepare-commerce-stack.mjs --stop",
     "test:care": "node --test --test-concurrency=1 e2e/care/care-phase1.stack.mjs e2e/care/care-public.stack.mjs e2e/care/care-customer.stack.mjs e2e/care/care-staff-ui.stack.mjs e2e/care/care-portal.stack.mjs e2e/care/care-portal-off.stack.mjs e2e/care/care-portal-ui.stack.mjs",
     "test:section-banners": "node --test --test-concurrency=1 e2e/section-banners.stack.mjs e2e/section-banners-dashboard.stack.mjs e2e/section-banners-home.stack.mjs",
+    "test:ad-cards": "node --test --test-concurrency=1 e2e/ad-cards.stack.mjs e2e/ad-cards-dashboard.stack.mjs e2e/ad-cards-home.stack.mjs",
     "test:dashboard:professional": "node --test e2e/dashboard-professional-workflows.test.mjs && node e2e/dashboard-professional-workflows.mjs",
     "test:dashboard:ai": "node --test e2e/dashboard-ai-form-fill.test.mjs e2e/dashboard-ai-assist.test.mjs e2e/dashboard-product-specifications.test.mjs && node e2e/dashboard-ai-form-fill-browser.mjs",
     "test:e2e:ui": "playwright test --ui",

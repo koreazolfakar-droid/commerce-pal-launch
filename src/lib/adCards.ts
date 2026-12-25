@@ -4,25 +4,32 @@
  */
 export type AdCardLinkType = "brand" | "collection";
 
-export type AdCardStatus = "off" | "scheduled" | "expired" | "live" | "waiting";
+export type AdCardStatus = "off" | "scheduled" | "expired" | "blocked" | "live" | "waiting";
 
 /** The page shows the first two live cards; more would push the products away. */
 export const AD_CARDS_ON_PAGE = 2;
 export const AD_CARD_PRODUCTS = 3;
 
-type AdCardSchedule = { isEnabled: boolean; startsAt: string | null; endsAt: string | null };
+type AdCardState = {
+  isEnabled: boolean;
+  startsAt: string | null;
+  endsAt: string | null;
+  /** Customers cannot see it: its page is hidden, or it has nothing to sell. */
+  blocked: boolean;
+};
 
 export const adCardEnded = (card: { endsAt: string | null }, now = Date.now()) =>
   card.endsAt !== null && Date.parse(card.endsAt) <= now;
 
-function ownStatus(card: AdCardSchedule, now: number): Exclude<AdCardStatus, "waiting"> {
+function ownStatus(card: AdCardState, now: number): Exclude<AdCardStatus, "waiting"> {
   if (!card.isEnabled) return "off";
   if (card.startsAt !== null && Date.parse(card.startsAt) > now) return "scheduled";
-  return adCardEnded(card, now) ? "expired" : "live";
+  if (adCardEnded(card, now)) return "expired";
+  return card.blocked ? "blocked" : "live";
 }
 
 /** `cards` is the complete list in its order: a live card can wait behind earlier ones. */
-export function adCardStatus(cards: AdCardSchedule[], index: number, now = Date.now()): AdCardStatus {
+export function adCardStatus(cards: AdCardState[], index: number, now = Date.now()): AdCardStatus {
   const status = ownStatus(cards[index]!, now);
   if (status !== "live") return status;
   const ahead = cards.slice(0, index).filter((card) => ownStatus(card, now) === "live").length;
@@ -45,7 +52,8 @@ export function pickAdCardProducts<T>(
 ): T[] {
   const sellable = new Map(chosen.filter(inStock).map((product) => [id(product), product]));
   const spare = others.filter(
-    (product) => inStock(product) && !(sellable.has(id(product)) && chosenIds.includes(id(product))),
+    (product) =>
+      inStock(product) && !(sellable.has(id(product)) && chosenIds.includes(id(product))),
   );
   const ids = [...new Set(chosenIds)];
   return Array.from({ length: AD_CARD_PRODUCTS }, (_, place) => ids[place]).flatMap((chosenId) => {

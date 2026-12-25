@@ -19,6 +19,7 @@ export type SmartImagePreset =
   | "hero-mobile"
   | "section-banner-desktop"
   | "section-banner-mobile"
+  | "ad-card"
   | "free";
 
 type EditorOptions = {
@@ -100,6 +101,7 @@ const PRESET_SIZE: Record<Exclude<SmartImagePreset, "free">, [number, number]> =
   "hero-mobile": [1080, 608],
   "section-banner-desktop": [2400, 320],
   "section-banner-mobile": [1200, 300],
+  "ad-card": [1600, 800],
 };
 
 function clamp(value: number, min: number, max: number) {
@@ -379,7 +381,7 @@ function SmartImageEditorDialog({
   const { t } = useLanguage();
   const preset = request.options.preset ?? "square";
   const isHeroPreset = preset === "hero-desktop" || preset === "hero-mobile";
-  const isSectionBanner = preset.startsWith("section-banner-");
+  const isSectionBanner = preset.startsWith("section-banner-") || preset === "ad-card";
   const fillsFrame = isHeroPreset || isSectionBanner;
   const transparent = request.options.transparent ?? true;
   const outputFormat = request.options.outputFormat ?? "png";
