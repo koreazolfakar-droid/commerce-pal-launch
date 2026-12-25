@@ -3,11 +3,12 @@
 // policy and independent enrollment, not a new cryptographic protocol.
 import { assertSupportE2eeReady, validateSupportEnrollment } from "./supportE2eePreflight.mjs";
 
+import { createSupportKeyRotation } from "./supportE2eeRotation.mjs";
 import { unlockDeviceKeyEnvelope } from "./supportE2eeDeviceKey.mjs";
 
 const deny = () => new Error("Secure chat unavailable. No plaintext message was sent.");
 
-export function createEncryptedRoomFetch({ origin, roomId, fetchImpl, sessionSignal }) {
+export function createEncryptedRoomFetch({ origin, roomId, fetchImpl, sessionSignal, authorizeEncryptedSend }) {
   const base = new URL(origin);
   if (base.protocol !== "https:" || base.username || base.password ||
       base.pathname !== "/" || base.search || base.hash || typeof fetchImpl !== "function") throw deny();
@@ -24,6 +25,7 @@ export function createEncryptedRoomFetch({ origin, roomId, fetchImpl, sessionSig
     if (parts.some(part => part.includes("/") || part.includes("\\") || part === "." || part === "..")) throw deny();
     const roomWrite = parts[4] === "rooms" && !["GET","HEAD"].includes(request.method);
     if (roomWrite && (parts[5] !== roomId || url.search || !parts[6])) throw deny();
+    let encryptedSessionId;
     if (parts[4] === "rooms" && parts[6] === "send") {
       if (parts.length !== 9 || parts[5] !== roomId ||
           parts[7] !== "m.room.encrypted" || request.method !== "PUT") throw deny();
@@ -32,6 +34,7 @@ export function createEncryptedRoomFetch({ origin, roomId, fetchImpl, sessionSig
           typeof event.ciphertext !== "string" || !event.ciphertext ||
           typeof event.session_id !== "string" || !event.session_id ||
           Object.keys(event).some(key => !["algorithm","ciphertext","session_id","sender_key","device_id"].includes(key))) throw deny();
+      encryptedSessionId = event.session_id;
     }
     // This text-only adapter cannot send media, state changes, or messages
     // through other room-write routes. Other crypto/sync API calls remain
@@ -54,6 +57,7 @@ export function createEncryptedRoomFetch({ origin, roomId, fetchImpl, sessionSig
     if (!["GET","HEAD"].includes(request.method) && ["join","knock","createRoom","directory"].includes(parts[4])) throw deny();
     if (sessionSignal?.aborted) throw deny();
     const signal = sessionSignal ? AbortSignal.any([request.signal, sessionSignal]) : request.signal;
+    if (encryptedSessionId !== undefined && authorizeEncryptedSend) authorizeEncryptedSend(encryptedSessionId);
     return fetchImpl(new Request(request, { redirect: "error", credentials: "omit", signal }));
   };
 }
@@ -81,6 +85,7 @@ export async function openExperimentalSupportSession({
   let resolveReady, rejectReady;
   const ready = new Promise((resolve, reject) => { resolveReady = resolve; rejectReady = reject; });
   let client;
+  let rotation;
   let closed = false;
   let sending = false;
   let lockTask;
@@ -88,6 +93,7 @@ export async function openExperimentalSupportSession({
     if (!closed) {
       closed = true;
       controller.abort();
+      rotation?.invalidate();
       try { client?.stopClient(); } finally { release(); }
     }
     await lockTask;
@@ -98,11 +104,15 @@ export async function openExperimentalSupportSession({
       client = sdk.createClient({
         baseUrl: origin, userId: session.userId, deviceId: session.deviceId,
         accessToken: session.accessToken, useAuthorizationHeader: true, disableVoip: true,
-        fetchFn: createEncryptedRoomFetch({ origin, roomId: pinned.roomId, fetchImpl, sessionSignal: controller.signal }),
+        fetchFn: createEncryptedRoomFetch({ origin, roomId: pinned.roomId, fetchImpl, sessionSignal: controller.signal, authorizeEncryptedSend: id => {
+          if (!rotation) throw deny();
+          rotation.authorizeWire(id);
+        } }),
       });
       await client.initRustCrypto({ useIndexedDB: true, cryptoDatabasePrefix: prefix, storageKey });
       const crypto = client.getCrypto();
       if (!crypto) throw deny();
+      rotation = createSupportKeyRotation({crypto, roomId:pinned.roomId});
       crypto.setDeviceIsolationMode(new OnlySignedDevicesIsolationMode());
       await client.startClient({ initialSyncLimit: 20 });
       resolveReady(Object.freeze({
@@ -111,13 +121,20 @@ export async function openExperimentalSupportSession({
               value.length > 2000 || new TextEncoder().encode(value).length > 8000) throw deny();
           sending = true;
           try {
-            await assertSupportE2eeReady(client, pinned);
+            let roster;
+            await assertSupportE2eeReady(client, pinned, value => { roster = value; });
             if (closed) throw deny();
             // The SDK encrypts at send time; the fetch guard refuses any
             // plaintext room event if the SDK sees a downgrade or race.
-            const result = await client.sendTextMessage(pinned.roomId, value.trim());
+            const result = await rotation.send(roster, () => {
+              if (closed) throw deny();
+              return client.sendTextMessage(pinned.roomId, value.trim());
+            });
             if (closed || typeof result?.event_id !== "string" || !result.event_id) throw deny();
             return { eventId: result.event_id };
+          } catch (error) {
+            rotation.invalidate();
+            throw error;
           } finally { sending = false; }
         },
         async readVerifiedText() {
