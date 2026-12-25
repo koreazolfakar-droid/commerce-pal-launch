@@ -170,8 +170,16 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 });
 
 function RootShell({ children }: { children: ReactNode }) {
+  // Lets the storefront type scale (src/store-type-scale.css) reach dialogs and
+  // drawers outside the store layout while leaving the dashboard untouched.
+  const surface = useRouterState({
+    select: (state) =>
+      state.location.pathname === "/dashboard" || state.location.pathname.startsWith("/dashboard/")
+        ? "dashboard"
+        : "store",
+  });
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" data-surface={surface} suppressHydrationWarning>
       <head>
         <ScriptOnce>{THEME_INIT_SCRIPT}</ScriptOnce>
         <ScriptOnce>{LANGUAGE_INIT_SCRIPT}</ScriptOnce>
