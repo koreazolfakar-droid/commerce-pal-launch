@@ -1,0 +1,46 @@
+/*
+ * Space Call storefront type scale: smaller and lighter text for the shop.
+ *
+ * Why this file exists: most shop text gets its size and weight from Tailwind
+ * classes in the components (text-sm, font-semibold, font-bold,
+ * font-extrabold...), not from the --type-* tokens. Those classes read
+ * Tailwind's theme variables, so lowering the variables here makes every shop
+ * page lighter at once, without touching each component.
+ *
+ * Scope: html[data-surface="store"] is set by RootShell for every route except
+ * /dashboard. Dialogs, drawers and toasts render outside .store-layout, so the
+ * scope sits on <html> to reach them too. The dashboard keeps its own scale
+ * (src/dashboard/type-scale.css).
+ *
+ * Kept on purpose:
+ * - --text-xs stays 12px, the smallest comfortable size.
+ * - --text-base stays 16px: phone inputs below 16px make iOS zoom the page.
+ * - Every weight used here has a real IBM Plex face (400/500/600/700), so the
+ *   browser never fakes a bold.
+ */
+html[data-surface="store"] {
+  /* Weights: one step lighter. */
+  --font-weight-semibold: 500;
+  --font-weight-bold: 600;
+  --font-weight-extrabold: 600;
+  --font-weight-black: 700;
+
+  /* Sizes: about one step smaller from 14px up. */
+  --text-sm: 0.8125rem; /* 14px -> 13px */
+  --text-lg: 1.0625rem; /* 18px -> 17px */
+  --text-xl: 1.125rem; /* 20px -> 18px */
+  --text-2xl: 1.3125rem; /* 24px -> 21px */
+  --text-3xl: 1.625rem; /* 30px -> 26px */
+  --text-4xl: 1.875rem; /* 36px -> 30px */
+
+  /* Space Call tokens used by the storefront stylesheets. */
+  --weight-semibold: 500;
+  --weight-bold: 600;
+  --weight-price: 600;
+  --type-hero-mobile: 1.625rem;
+  --type-hero-desktop: 2.25rem;
+  --type-page-title-mobile: 1.375rem;
+  --type-page-title-desktop: 1.75rem;
+  --type-section-title-mobile: 1.0625rem;
+  --type-section-title-desktop: 1.25rem;
+}
