@@ -74,6 +74,20 @@ jobs:
           node e2e/home-shelf-screenshots.mjs http://127.0.0.1:4174 /tmp/home-shelf-shots/before
           node e2e/home-shelf-screenshots.mjs http://127.0.0.1:4173 /tmp/home-shelf-shots/after
 
+      # The same pictures as text, for readers that can fetch job logs but not artifacts.
+      - name: Print pictures
+        if: always()
+        run: |
+          for file in /tmp/home-shelf-shots/*/*.jpg /tmp/home-shelf-shots/*/metrics.json; do
+            [ -f "$file" ] || continue
+            echo "::group::$file"
+            echo "SHOT-BEGIN ${file#/tmp/home-shelf-shots/}"
+            base64 -w0 "$file"
+            echo
+            echo "SHOT-END"
+            echo "::endgroup::"
+          done
+
       - name: Upload pictures
         if: always()
         uses: actions/upload-artifact@v4

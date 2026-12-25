@@ -43,6 +43,8 @@ try {
     await page.waitForLoadState("networkidle", { timeout: 20_000 }).catch(() => {});
     await page.waitForTimeout(1_500);
     await page.screenshot({ path: join(outDir, `${item.name}.png`) });
+    // A small copy too, for reading the pictures back from the job log.
+    await page.screenshot({ path: join(outDir, `${item.name}.jpg`), type: "jpeg", quality: 80 });
     metrics[item.name] = await page.evaluate(() =>
       [...document.querySelectorAll('[data-testid="brand-showcases"] section[data-facet-kind]')]
         .slice(0, 4)
