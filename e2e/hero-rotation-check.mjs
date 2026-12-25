@@ -205,6 +205,8 @@ try {
     await becomes(page, "slide-2");
     assert.equal((await hero(page).boundingBox()).height, height);
     assert.equal(await action.count(), 0);
+    assert.equal(await hero(page).locator(".hero-scene-below a").count(), 0);
+    assert.equal(await hero(page).locator(".hero-scene-below").isVisible(), false);
     assert.equal(
       await hero(page).getByRole("link", { name: "Shop products" }).getAttribute("href"),
       "/shop",

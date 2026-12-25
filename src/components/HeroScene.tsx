@@ -52,15 +52,15 @@ function heroButtons(slide: CmsHeroSlide) {
 
 function HeroButtons({
   buttons,
-  editor,
+  nonInteractive,
 }: {
   buttons: ReturnType<typeof heroButtons>;
-  editor?: Editor;
+  nonInteractive: boolean;
 }) {
   return (
     <div className="hero-scene-buttons-row">
       {buttons.map((button, i) =>
-        editor ? (
+        nonInteractive ? (
           <span key={i} className="hero-scene-button" data-style={button.style}>
             {button.label}
           </span>
@@ -100,12 +100,12 @@ export function HeroBelowActions({
           <div
             key={slide.id}
             className="hero-scene hero-scene-below col-start-1 row-start-1"
-            style={{ visibility: hidden ? "hidden" : "visible" }}
+            aria-hidden={hidden || undefined}
             inert={hidden}
             data-align={slide.content_alignment}
             data-radius={slide.visual_config.buttonRadius}
           >
-            <HeroButtons buttons={buttons} />
+            <HeroButtons buttons={buttons} nonInteractive={hidden} />
           </div>
         );
       })}
@@ -310,7 +310,7 @@ export function HeroScene({
           ? "/shop"
           : undefined)
       : undefined;
-  const buttonNodes = <HeroButtons buttons={buttons} editor={editor} />;
+  const buttonNodes = <HeroButtons buttons={buttons} nonInteractive={Boolean(editor)} />;
   return (
     <div
       className="hero-scene"

@@ -205,6 +205,9 @@
   outline: 3px solid #818cf8;
   outline-offset: 3px;
 }
+.hero-scene-below[aria-hidden="true"] {
+  visibility: hidden;
+}
 .hero-scene-below {
   padding: 16px;
   background: var(--card, #f1f5f9);
