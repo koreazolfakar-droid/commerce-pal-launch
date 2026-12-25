@@ -1069,42 +1069,61 @@ export async function fetchBrandVendors(): Promise<string[]> {
  * variant or image tables merely to render navigation.
  */
 export async function fetchNavigationCatalogFacets() {
-  const [productResult, collectionResult, linkResult, brandResult, categoryResult] =
-    await Promise.all([
-      publicSupabase
+  // These rows now also drive section membership. Never silently use a
+  // PostgREST-truncated first page or unstable ordering at page boundaries.
+  const [productRows, collectionRows, links, brands, managedCategories] = await Promise.all([
+    fetchAllSnapshotPages<NavigationProductRow>(
+      (from, to) => publicSupabase
         .from("store_products")
         .select(STOREFRONT_NAVIGATION_PRODUCT_SELECT)
         .eq("status", "active")
-        .order("sort_order", { ascending: true }),
-      publicSupabase
+        .order("sort_order")
+        .order("created_at", { ascending: false })
+        .order("id")
+        .range(from, to),
+      "navigation products",
+    ),
+    fetchAllSnapshotPages<StorefrontCollectionRow>(
+      (from, to) => publicSupabase
         .from("store_collections")
         .select(STOREFRONT_COLLECTION_SELECT)
-        .eq("is_active", true),
-      publicSupabase
+        .eq("is_active", true)
+        .order("id")
+        .range(from, to),
+      "navigation collections",
+    ),
+    fetchAllSnapshotPages<StorefrontCollectionLinkRow>(
+      (from, to) => publicSupabase
         .from("store_collection_products")
         .select(STOREFRONT_COLLECTION_LINK_SELECT)
-        .order("sort_order", { ascending: true }),
-      publicSupabase
+        .order("sort_order")
+        .order("collection_id")
+        .order("product_id")
+        .range(from, to),
+      "navigation collection links",
+    ),
+    fetchAllSnapshotPages<StorefrontBrandRow>(
+      (from, to) => publicSupabase
         .from("cms_brands")
         .select(STOREFRONT_BRAND_SELECT)
         .eq("is_visible", true)
-        .order("sort_order", { ascending: true }),
-      publicSupabase
+        .order("sort_order")
+        .order("id")
+        .range(from, to),
+      "navigation brands",
+    ),
+    fetchAllSnapshotPages<StorefrontNavigationCategoryRow>(
+      (from, to) => publicSupabase
         .from("store_categories")
         .select(STOREFRONT_NAVIGATION_CATEGORY_SELECT)
         .eq("is_active", true)
-        .order("sort_order", { ascending: true })
-        .order("name", { ascending: true }),
-    ]);
-
-  const productRows = assertResult(productResult, "navigation products") as NavigationProductRow[];
-  const collectionRows = assertResult(collectionResult, "navigation collections");
-  const links = assertResult(linkResult, "navigation collection links");
-  const brands = assertResult(brandResult, "navigation brands");
-  // Managed categories are authoritative when the public read succeeds.
-  const managedCategories = categoryResult.error
-    ? null
-    : ((categoryResult.data ?? []) as StorefrontNavigationCategoryRow[]);
+        .order("sort_order")
+        .order("name")
+        .order("id")
+        .range(from, to),
+      "navigation categories",
+    ).catch(() => null),
+  ]);
   const managedCategoriesById = new Map(
     (managedCategories ?? []).map((category) => [category.id, category]),
   );
@@ -1169,35 +1188,26 @@ export async function fetchNavigationCatalogFacets() {
         icon: categoryDefinition(category.slug)?.icon,
       }))
     : catalog.categories;
-  return { categories, brands: catalog.brands, usedPhoneCount: usedPhoneProducts(products).length };
+  // Retain only membership, never expose these zero-price stubs as product cards.
+  const members = products.map(({ node }) => ({
+    node: { id: node.id, categoryId: node.categoryId, productType: node.productType },
+    brandSlug: catalog.brandOf.get(node.handle)?.slug,
+    categorySlugs: catalog.categoryOf.get(node.handle) ?? [],
+  }));
+  return {
+    categories,
+    brands: catalog.brands,
+    usedPhoneCount: usedPhoneProducts(products).length,
+    members: managedCategories === null ? null : members,
+  };
 }
 
 export async function fetchProductByHandle(handle: string): Promise<StoreProduct | null> {
   const normalized = handle.trim().toLowerCase();
   if (!normalized) return null;
 
-  const readProduct = (
-    categoryColumns: typeof STOREFRONT_CATEGORY_SELECT | "id,name,slug,is_active",
-  ) =>
-    publicSupabase
-      .from("store_products")
-      .select(
-        `${STOREFRONT_PRODUCT_SELECT},
-         variants:store_product_variants(${STOREFRONT_VARIANT_SELECT}),
-         images:store_product_images(${STOREFRONT_IMAGE_SELECT}),
-         links:store_collection_products(collection:store_collections!inner(${STOREFRONT_COLLECTION_SELECT})),
-         brand:cms_brands!store_products_brand_id_fkey(${STOREFRONT_BRAND_SELECT}),
-         category:store_categories!store_products_category_id_fkey(${categoryColumns})`,
-      )
-      .eq("handle", normalized)
-      .eq("status", "active")
-      .eq("variants.is_active", true)
-      .eq("brand.is_visible", true)
-      .eq("links.collection.is_active", true)
-      .order("sort_order", { referencedTable: "variants" })
-      .order("sort_order", { referencedTable: "images" })
-      .order("sort_order", { referencedTable: "links" })
-      .maybeSingle();
+  const readProduct = (columns: typeof STOREFRONT_CATEGORY_SELECT | "id,name,slug,is_active") =>
+    publicProductQuery(columns).eq("handle", normalized).maybeSingle();
 
   // All relations use the public client's existing access rules. Keep the
   // top-level product even when it has no public category, brand, or media.
@@ -1217,6 +1227,68 @@ export async function fetchProductByHandle(handle: string): Promise<StoreProduct
     brand ?? undefined,
     category ? { spec_template: null, ...category } : undefined,
   );
+}
+
+function publicProductQuery(
+  categoryColumns: typeof STOREFRONT_CATEGORY_SELECT | "id,name,slug,is_active",
+) {
+  return publicSupabase
+    .from("store_products")
+    .select(
+      `${STOREFRONT_PRODUCT_SELECT},
+       variants:store_product_variants(${STOREFRONT_VARIANT_SELECT}),
+       images:store_product_images(${STOREFRONT_IMAGE_SELECT}),
+       links:store_collection_products(collection:store_collections!inner(${STOREFRONT_COLLECTION_SELECT})),
+       brand:cms_brands!store_products_brand_id_fkey(${STOREFRONT_BRAND_SELECT}),
+       category:store_categories!store_products_category_id_fkey(${categoryColumns})`,
+    )
+    .eq("status", "active")
+    .eq("variants.is_active", true)
+    .eq("brand.is_visible", true)
+    .eq("links.collection.is_active", true)
+    .order("sort_order", { referencedTable: "variants" })
+    .order("sort_order", { referencedTable: "images" })
+    .order("sort_order", { referencedTable: "links" });
+}
+
+// Bounded IN lists keep REST URLs short. Embed the same public relations as
+// product detail so each batch needs one round trip, even with collections.
+async function readSectionBatch(ids: string[]) {
+  const readBatch = (columns: typeof STOREFRONT_CATEGORY_SELECT | "id,name,slug,is_active") =>
+    publicProductQuery(columns).in("id", ids);
+
+  let result = await readBatch(STOREFRONT_CATEGORY_SELECT);
+  if (isMissingCategorySpecTemplate(result.error)) {
+    result = await readBatch("id,name,slug,is_active");
+  }
+  return assertResult(result, "section products").map(
+    ({ variants, images, links, brand, category, ...row }) =>
+      buildProduct(
+        row,
+        variants,
+        images,
+        links.map(({ collection }) => collection),
+        brand ?? undefined,
+        category ? { spec_template: null, ...category } : undefined,
+      ),
+  );
+}
+
+export async function fetchSectionProducts(ids: string[]) {
+  const batchSize = 64;
+  const byId = new Map<string, StoreProduct>();
+  const queue = [...new Set(ids)];
+  let next = 0;
+  async function worker() {
+    while (next < queue.length) {
+      const start = next;
+      next += batchSize;
+      const batch = await readSectionBatch(queue.slice(start, next));
+      for (const product of batch) byId.set(product.node.id, product);
+    }
+  }
+  await Promise.all([worker(), worker(), worker()]);
+  return queue.map((id) => byId.get(id)).filter((item): item is StoreProduct => !!item);
 }
 
 export async function fetchCollections(first = 100): Promise<StoreCollection[]> {
