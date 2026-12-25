@@ -180,7 +180,7 @@ export function BundleSection({ collections }: { collections: StoreCollection[] 
 }
 
 type HomeFacet = {
-  kind: SectionBannerType;
+  kind: Exclude<SectionBannerType, "deals">;
   slug: string;
   label: string;
   title: string;

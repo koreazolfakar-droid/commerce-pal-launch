@@ -105,6 +105,13 @@ export function SectionBanner({
       </Link>
     );
   }
+  if (sectionType === "deals") {
+    return (
+      <Link to="/shop" search={{ availability: "on-sale" }} className={className}>
+        {image}
+      </Link>
+    );
+  }
   return sectionType === "brand" ? (
     <Link to="/brand/$slug" params={{ slug: sectionSlug }} className={className}>
       {image}
