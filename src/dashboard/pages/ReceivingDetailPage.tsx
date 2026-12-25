@@ -44,6 +44,7 @@ import {
   type ReceivingSerialDraft,
   type ReceivingSummary,
 } from "@/dashboard/data/receiving";
+import { PROCUREMENT_ATTACHMENT_ACCEPT } from "@/dashboard/lib/procurementAttachments";
 
 type SerialDraftRow = ReceivingSerialDraft & { key: string };
 
@@ -1201,7 +1202,7 @@ export default function ReceivingDetailPage({ id }: { id: string }) {
                 {t("Upload")}
                 <input
                   type="file"
-                  accept="application/pdf,image/*"
+                  accept={PROCUREMENT_ATTACHMENT_ACCEPT}
                   disabled={saving}
                   aria-label={t("Upload")}
                   onChange={(e) => {

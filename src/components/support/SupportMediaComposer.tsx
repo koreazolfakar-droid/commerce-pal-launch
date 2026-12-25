@@ -38,7 +38,13 @@ export function SupportMediaComposer({customerId, viewerId, sender, ar, disabled
   const queryClient = useQueryClient();
   const [queuedId,setQueuedId] = useState("");
   const resumeKey=["support-media-resume",viewerId,customerId,sender] as const;
-  const resume=useQuery<string|null>({queryKey:resumeKey,enabled:Boolean(viewerId&&customerId),gcTime:0,retry:false,queryFn:async({signal})=>{
+  const ready = useQuery({
+    queryKey:["support-media-available",viewerId], gcTime:0, retry:false,
+    queryFn:async () => { const {data,error} = await looseSupabase.rpc("support_media_available"); if(error) throw new Error(error.message); return data === true; },
+  });
+  // Only look for a resumable upload once media is confirmed available; while it is
+  // disabled there is nothing to resume, so skip one RPC per thread open.
+  const resume=useQuery<string|null>({queryKey:resumeKey,enabled:Boolean(viewerId&&customerId)&&ready.data===true,gcTime:0,retry:false,queryFn:async({signal})=>{
     const {data,error}=await looseSupabase.rpc("resume_support_media",{p_customer_id:customerId,p_sender:sender}).abortSignal(signal);
     if(error?.code==="PGRST202")return null;
     if(error)throw new Error(error.message);
@@ -48,10 +54,6 @@ export function SupportMediaComposer({customerId, viewerId, sender, ar, disabled
     queryKey:["support-media-queue",viewerId,customerId,sender,queuedId],enabled:Boolean(queuedId),gcTime:0,retry:false,
     queryFn:async()=>{const {data,error}=await looseSupabase.rpc("support_media_queue_status",{p_customer_id:customerId,p_sender:sender,p_id:queuedId});if(error)throw new Error(error.message);return data as string|null;},
     refetchInterval:q=>q.state.data==="pending"||q.state.data===undefined?3000:false,
-  });
-  const ready = useQuery({
-    queryKey:["support-media-available",viewerId], gcTime:0, retry:false,
-    queryFn:async () => { const {data,error} = await looseSupabase.rpc("support_media_available"); if(error) throw new Error(error.message); return data === true; },
   });
   const [file,setFile] = useState<File|null>(null);
   const [preview,setPreview] = useState("");

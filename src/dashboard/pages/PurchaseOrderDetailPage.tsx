@@ -35,6 +35,7 @@ import {
   type ReceivingSupplier,
 } from "@/dashboard/data/receiving";
 import { formatDateTime, formatMoney } from "@/dashboard/lib/format";
+import { PROCUREMENT_ATTACHMENT_ACCEPT } from "@/dashboard/lib/procurementAttachments";
 
 function money(value: number, currency = "USD") {
   return formatMoney(value, currency);
@@ -704,7 +705,7 @@ export default function PurchaseOrderDetailPage({ id }: { id: string }) {
                   <input
                     type="file"
                     className="sr-only"
-                    accept="application/pdf,image/*"
+                    accept={PROCUREMENT_ATTACHMENT_ACCEPT}
                     disabled={saving || refreshing}
                     onChange={(event) => {
                       const file = event.target.files?.[0] ?? null;
