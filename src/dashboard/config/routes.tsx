@@ -70,6 +70,7 @@ const NAVIGATION_GROUPS: { label: string; items: string[] }[] = [
       "Deals",
       "Hero banners",
       "Section banners",
+      "Ad cards",
       "Navigation",
       "Media library",
       "Promotions",
@@ -221,6 +222,7 @@ const customerDetailPage = lazyPage(() => import("@/dashboard/pages/CustomerDeta
 const homepagePage = lazyPage(() => import("@/dashboard/pages/HomepageBuilder"));
 const heroBannersPage = lazyPage(() => import("@/dashboard/pages/HeroBannersPage"));
 const sectionBannersPage = lazyPage(() => import("@/dashboard/pages/SectionBannersPage"));
+const adCardsPage = lazyPage(() => import("@/dashboard/pages/AdCardsPage"));
 const brandsPage = lazyPage(() => import("@/dashboard/pages/BrandsPage"));
 const navigationPage = lazyPage(() => import("@/dashboard/pages/NavigationPage"));
 const seoPage = lazyPage(() => import("@/dashboard/pages/SeoPage"));
@@ -657,6 +659,22 @@ const routes: DashboardRouteDefinition[] = [
       section: "Store content",
       label: "Section banners",
       icon: "Images",
+      order: 1,
+    },
+  }),
+  staticRoute({
+    id: "ad-cards",
+    path: "/dashboard/homepage/ad-cards",
+    page: adCardsPage,
+    meta: {
+      eyebrow: "Store content / CMS",
+      title: "Ad cards",
+      description: "A picture and three products of one brand or collection on the home page.",
+    },
+    navigation: {
+      section: "Store content",
+      label: "Ad cards",
+      icon: "GalleryVerticalEnd",
       order: 1,
     },
   }),
