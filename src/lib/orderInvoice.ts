@@ -1,3 +1,4 @@
+import { buildImagePdf, IMAGE_PDF_WIDTH, IMAGE_PDF_HEIGHT } from "@/lib/imagePdf";
 import { STORE_CONFIG, STORE_NAME } from "@/lib/storeConfig";
 
 export type InvoiceLanguage = "ar" | "en";
@@ -20,6 +21,8 @@ export type InvoiceLineItem = {
   warranty?: string;
   imei?: string;
   serialNumber?: string;
+  /** Additional device identifiers without another charged quantity or amount. */
+  detailsOnly?: boolean;
 };
 
 export type OrderInvoiceInput = {
@@ -43,8 +46,8 @@ export type OrderInvoiceInput = {
   items: InvoiceLineItem[];
 };
 
-const PAGE_WIDTH = 1240;
-const PAGE_HEIGHT = 1754;
+const PAGE_WIDTH = IMAGE_PDF_WIDTH;
+const PAGE_HEIGHT = IMAGE_PDF_HEIGHT;
 const PAGE_PADDING = 82;
 const FOOTER_HEIGHT = 120;
 const ACCENT = "#2563eb";
@@ -135,8 +138,8 @@ function createPage(language: InvoiceLanguage) {
 
 function statusColor(status: string) {
   const normalized = status.toLowerCase();
-  if (/(paid|confirmed|مدفوع|مؤكد)/.test(normalized)) return SUCCESS;
-  if (/(pending|due|waiting|بانتظار|مستحق)/.test(normalized)) return WARNING;
+  if (/(unpaid|partial|pending|due|waiting|غير مدفوع|جزئي|بانتظار|مستحق)/.test(normalized)) return WARNING;
+  if (/(^paid$|^confirmed$|^مدفوع$|^مؤكد$)/.test(normalized)) return SUCCESS;
   return ACCENT;
 }
 
@@ -359,6 +362,7 @@ function drawItemRow(
   ctx.font = "500 16px Arial, sans-serif";
   drawWrappedText(ctx, invoiceItemDetails(item, input.language) || "—", PAGE_PADDING + 500, y + 32, 280, 24, MAX_ITEM_DETAIL_LINES);
 
+  if (item.detailsOnly) return bottom;
   ctx.direction = "ltr";
   ctx.fillStyle = TEXT;
   ctx.font = "700 17px Arial, sans-serif";
@@ -517,59 +521,6 @@ function decodeDataUrl(dataUrl: string) {
   return bytes;
 }
 
-function buildImagePdf(images: Uint8Array[]) {
-  const encoder = new TextEncoder();
-  const chunks: Uint8Array[] = [];
-  const offsets: number[] = [0];
-  let length = 0;
-
-  const push = (chunk: string | Uint8Array) => {
-    const bytes = typeof chunk === "string" ? encoder.encode(chunk) : chunk;
-    chunks.push(bytes);
-    length += bytes.length;
-  };
-  const object = (id: number, body: Array<string | Uint8Array>) => {
-    offsets[id] = length;
-    push(`${id} 0 obj\n`);
-    body.forEach(push);
-    push("\nendobj\n");
-  };
-
-  push("%PDF-1.4\n% Space Call invoice\n");
-  object(1, ["<</Type /Catalog /Pages 2 0 R>>"]);
-
-  const pageIds = images.map((_, index) => 3 + index * 3);
-  object(2, [
-    `<</Type /Pages /Count ${images.length} /Kids [${pageIds.map((id) => `${id} 0 R`).join(" ")}]>>`,
-  ]);
-
-  images.forEach((jpeg, index) => {
-    const pageId = 3 + index * 3;
-    const imageId = pageId + 1;
-    const contentId = pageId + 2;
-    object(imageId, [
-      `<</Type /XObject /Subtype /Image /Width ${PAGE_WIDTH} /Height ${PAGE_HEIGHT} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpeg.length}>>\nstream\n`,
-      jpeg,
-      "\nendstream",
-    ]);
-    const content = `q\n595 0 0 842 0 0 cm\n/Im${index} Do\nQ`;
-    object(contentId, [`<</Length ${content.length}>>\nstream\n${content}\nendstream`]);
-    object(pageId, [
-      `<</Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources <</XObject <</Im${index} ${imageId} 0 R>>>> /Contents ${contentId} 0 R>>`,
-    ]);
-  });
-
-  const xrefOffset = length;
-  const maxId = 2 + images.length * 3;
-  push(`xref\n0 ${maxId + 1}\n`);
-  push("0000000000 65535 f \n");
-  for (let id = 1; id <= maxId; id += 1) {
-    push(`${String(offsets[id] ?? 0).padStart(10, "0")} 00000 n \n`);
-  }
-  push(`trailer\n<</Size ${maxId + 1} /Root 1 0 R>>\nstartxref\n${xrefOffset}\n%%EOF`);
-
-  return new Blob(chunks as BlobPart[], { type: "application/pdf" });
-}
 
 export async function createOrderInvoicePdfBlob(input: OrderInvoiceInput) {
   if (typeof document === "undefined" || typeof window === "undefined") {
