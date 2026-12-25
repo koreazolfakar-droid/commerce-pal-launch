@@ -57,6 +57,17 @@ async function openHome({ language = "en", brokenSlide, brokenMobile, ...options
   await page.addInitScript((value) => localStorage.setItem("space-cell-language", value), language);
   await page.goto(baseURL, { waitUntil: "load" });
   await page.locator('[data-testid="home-hero"][data-hero-id="slide-1"]').waitFor();
+  // The first slide is present in server HTML before click/swipe handlers
+  // and the visitor's language are ready. Neighbours only mount on the client.
+  if (await page.getByTestId("home-hero-dots").count()) {
+    await page.locator('.home-hero-layer[data-next="true"] img').waitFor({ state: "attached" });
+    await page
+      .locator(
+        `.home-hero-layer[data-state="active"] .hero-scene[dir="${language === "ar" ? "rtl" : "ltr"}"]`,
+      )
+      .waitFor();
+  }
+  await page.evaluate(() => document.fonts.ready.then(() => true));
   return page;
 }
 
@@ -99,7 +110,14 @@ async function runCheck(name, run) {
     console.log(`PASS ${name}`);
   } catch (error) {
     failures.push(name);
-    console.error(`FAIL ${name}: ${error.message.split("\n")[0]}`);
+    console.error(`FAIL ${name}`, error);
+    if (process.env.GITHUB_ACTIONS) {
+      const detail = error.message
+        .replaceAll("%", "%25")
+        .replaceAll("\r", "%0D")
+        .replaceAll("\n", "%0A");
+      console.error(`::error file=e2e/hero-rotation-check.mjs::${name}: ${detail}`);
+    }
   }
 }
 
@@ -201,8 +219,6 @@ try {
   ]) {
     check(`${viewport.width}px: banners rotate in order and loop in one fixed frame`, async () => {
       const page = await openHome({ viewport });
-      // The desktop header mounts after load; measure once the page has settled.
-      await page.waitForTimeout(1500);
       const frame = await hero(page).boundingBox();
       for (const id of ["slide-2", "slide-3", "slide-1"]) {
         await becomes(page, id);
