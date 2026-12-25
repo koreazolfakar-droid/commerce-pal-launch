@@ -112,6 +112,11 @@ export type CmsSnapshot = {
   seoPages: CmsSeoPage[];
 };
 
+export type CmsHeroState = {
+  status: "loading" | "empty" | "success" | "error";
+  slides: CmsHeroSlide[];
+};
+
 export const EMPTY_CMS: CmsSnapshot = {
   settings: {},
   heroSlides: [],
@@ -177,6 +182,79 @@ export async function fetchCmsSnapshot(): Promise<CmsSnapshot> {
   } catch (error) {
     console.warn("[CMS] public-cms unavailable; storefront fallbacks remain active.", error);
     return EMPTY_CMS;
+  } finally {
+    globalThis.clearTimeout(timeout);
+  }
+}
+
+/**
+ * Read hero slides independently from the cached public CMS snapshot. Each
+ * request has a unique URL so a CDN response cached before a deletion cannot
+ * put a deleted slide back into the storefront. The edge route also responds
+ * with no-store for this narrowly scoped request.
+ */
+export async function fetchPublicHeroSlides(): Promise<CmsHeroState> {
+  const { url, key } = getPublicSupabaseConfig();
+  if (!url || !key) return { status: "error", slides: [] };
+
+  const requestId =
+    typeof globalThis.crypto?.randomUUID === "function"
+      ? globalThis.crypto.randomUUID()
+      : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  const endpoint = new URL(`${url}/functions/v1/public-cms`);
+  endpoint.searchParams.set("scope", "hero");
+  endpoint.searchParams.set("request", requestId);
+  const controller = new AbortController();
+  const timeout = globalThis.setTimeout(() => controller.abort(), CMS_PUBLIC_READ_TIMEOUT_MS);
+
+  try {
+    const response = await fetch(endpoint.toString(), {
+      method: "GET",
+      headers: {
+        apikey: key,
+        Accept: "application/json",
+        // Older gateways do not allow Cache-Control on a browser preflight.
+        // Browser reads already have a unique request URL and a no-store response.
+        ...(typeof window === "undefined" ? { "Cache-Control": "no-cache" } : {}),
+      },
+      signal: controller.signal,
+    });
+    if (!response.ok) {
+      console.warn(`[CMS] public hero read returned HTTP ${response.status}`);
+      return { status: "error", slides: [] };
+    }
+
+    const payload: unknown = await response.json();
+    if (!isObject(payload) || !Array.isArray(payload.heroSlides)) {
+      console.warn("[CMS] public hero read returned an invalid response.");
+      return { status: "error", slides: [] };
+    }
+
+    const seen = new Set<string>();
+    const slides = payload.heroSlides
+      .filter(
+        (slide): slide is CmsHeroSlide =>
+          isObject(slide) &&
+          typeof slide.id === "string" &&
+          Boolean(slide.id.trim()) &&
+          typeof slide.image_url === "string" &&
+          Boolean(slide.image_url.trim()),
+      )
+      .filter(({ id }) => {
+        if (seen.has(id)) return false;
+        seen.add(id);
+        return true;
+      })
+      .map((slide) => ({
+        ...slide,
+        image_url: slide.image_url.trim(),
+        mobile_image_url: cleanText(slide.mobile_image_url) ?? null,
+      }));
+    if (payload.heroSlides.length && !slides.length) return { status: "error", slides: [] };
+    return slides.length ? { status: "success", slides } : { status: "empty", slides: [] };
+  } catch (error) {
+    console.warn("[CMS] public hero read failed; no hero image will be shown.", error);
+    return { status: "error", slides: [] };
   } finally {
     globalThis.clearTimeout(timeout);
   }

@@ -111,7 +111,7 @@ function Header({
         className="group -my-1.5 -me-1.5 grid size-11 shrink-0 place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       >
         {/* 32px to look at, 44px to tap. */}
-        <span className="grid size-8 place-items-center rounded-full bg-secondary text-foreground transition-colors group-hover:bg-accent">
+        <span className="grid size-7 place-items-center rounded-full bg-secondary text-foreground transition-colors group-hover:bg-accent">
           <ArrowRight aria-hidden className="size-(--sc-icon-size-sm) rtl:rotate-180" />
         </span>
       </Link>
@@ -180,7 +180,7 @@ export function BundleSection({ collections }: { collections: StoreCollection[] 
 }
 
 type HomeFacet = {
-  kind: SectionBannerType;
+  kind: Exclude<SectionBannerType, "deals">;
   slug: string;
   label: string;
   title: string;

@@ -318,7 +318,15 @@ describe("rules the database enforces", () => {
       values ('category', ${sections[0]})`;
   });
 
-  test("the section must be a real brand or category", async () => {
+  test("deals only accepts the fixed slot and cannot be duplicated", async () => {
+    const slot = { p_section_type: "deals", p_section_slug: "deals" };
+    const banner = await save(editor(), slot);
+    assert.equal(banner.section_type, "deals");
+    await rejects(editor(), "save_cms_section_banner", draft(slot), /cms_section_banners_section_key/);
+    await rejects(editor(), "save_cms_section_banner", draft({ p_section_type: "deals" }), /section_not_found/);
+  });
+
+  test("brand and category banners require existing sections", async () => {
     await rejects(
       editor(),
       "save_cms_section_banner",

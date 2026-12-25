@@ -76,6 +76,9 @@ jobs:
           E2E_BASE_URL=http://127.0.0.1:4173 node e2e/hero-responsive-check.mjs
           E2E_BASE_URL=http://127.0.0.1:4173 node e2e/bottom-nav-responsive-check.mjs
 
+      - name: Published hero and slideshow checks
+        run: node e2e/hero-rotation-check.mjs
+
       - name: SSR smoke test
         run: SPACE_CALL_VISUAL_FIXTURES=1 NODE_OPTIONS="--import ./e2e/helpers/storefront-fixture-fetch.mjs" bun run test:ssr
 

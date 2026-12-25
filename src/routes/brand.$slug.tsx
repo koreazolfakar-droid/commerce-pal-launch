@@ -1,3 +1,4 @@
+import { CatalogPending } from "@/components/CatalogPending";
 import { createFileRoute, notFound, useNavigate } from "@tanstack/react-router";
 import { useMemo } from "react";
 
@@ -7,7 +8,7 @@ import { CatalogLoadError } from "@/components/CatalogLoadError";
 import { StoreLayout } from "@/components/StoreLayout";
 import { publicSupabase } from "@/integrations/supabase/publicClient";
 import { applyFilters, parseProductSearch, type ProductFilters } from "@/lib/filters";
-import { allVendorProductsQueryOptions, catalogQueryOptions } from "@/lib/queries";
+import { sectionCatalog, sectionNavigation } from "@/lib/sectionCatalog";
 import { breadcrumbJsonLd, canonicalLink, itemListJsonLd, jsonLd, socialMeta } from "@/lib/seo";
 import { STORE_NAME } from "@/lib/storeConfig";
 import { buildCatalogIndex, type CatalogIndex } from "@/lib/taxonomy";
@@ -16,15 +17,25 @@ import type { StoreProduct } from "@/lib/storeTypes";
 export const Route = createFileRoute("/brand/$slug")({
   validateSearch: parseProductSearch,
   errorComponent: CatalogLoadError,
+  pendingComponent: CatalogPending,
+  pendingMs: 150,
+  pendingMinMs: 0,
   loader: async ({ context, params }) => {
     const [catalog, managedBrandResult] = await Promise.all([
-      context.queryClient.ensureQueryData(catalogQueryOptions()),
-      publicSupabase
-        .from("cms_brands")
-        .select("name,slug,description,seo_title,seo_description")
-        .eq("slug", params.slug)
-        .eq("is_visible", true)
-        .maybeSingle(),
+      sectionNavigation(context.queryClient).then((navigation) =>
+        sectionCatalog(context.queryClient, navigation, { kind: "brand", slug: params.slug }),
+      ),
+      context.queryClient.fetchQuery({
+        queryKey: ["supabase", "brand-metadata", params.slug],
+        staleTime: 60_000,
+        queryFn: async () =>
+          publicSupabase
+            .from("cms_brands")
+            .select("name,slug,description,seo_title,seo_description")
+            .eq("slug", params.slug)
+            .eq("is_visible", true)
+            .maybeSingle(),
+      }),
     ]);
     const brand = catalog.brands.find((entry) => entry.slug === params.slug);
     if (!brand) throw notFound();
@@ -37,19 +48,6 @@ export const Route = createFileRoute("/brand/$slug")({
       (product) => catalog.brandOf.get(product.node.handle)?.slug === params.slug,
     );
 
-    let vendorProducts: StoreProduct[] = [];
-    try {
-      vendorProducts = await context.queryClient.ensureQueryData(
-        allVendorProductsQueryOptions(brand.label),
-      );
-    } catch (error) {
-      console.error(`Failed to fetch the complete ${brand.label} brand catalogue.`, error);
-    }
-
-    const uniqueProducts = new Map<string, StoreProduct>();
-    for (const product of [...indexedProducts, ...vendorProducts]) {
-      uniqueProducts.set(product.node.id, product);
-    }
     return {
       label: managedBrand?.name?.trim() || brand.label,
       description: managedBrand?.description?.trim() || null,
@@ -57,7 +55,7 @@ export const Route = createFileRoute("/brand/$slug")({
       seoDescription: managedBrand?.seo_description?.trim() || null,
       // Catalog facets contain React icon components. Only plain product data
       // may cross the loader serialization boundary; rebuild facets in the page.
-      products: [...uniqueProducts.values()],
+      products: indexedProducts,
     };
   },
   head: ({ params, loaderData }) => {
