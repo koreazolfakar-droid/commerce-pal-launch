@@ -205,11 +205,15 @@
   outline: 3px solid #818cf8;
   outline-offset: 3px;
 }
-/* Retain the intrinsic grid height for wrapping labels, but give an inactive
- * row no painted or hit-testable rectangle, even during a slide change. */
+/* The global reduced-motion rule sets a tiny nonzero duration on every
+ * element. Never transition visibility when swapping active slide controls. */
+.home-hero-layer,
+.hero-scene-below,
+.hero-scene-below .hero-scene-button {
+  transition-property: none;
+}
 .hero-scene-below[aria-hidden="true"] {
   visibility: hidden;
-  transform: scale(0);
   pointer-events: none;
 }
 .hero-scene-below {

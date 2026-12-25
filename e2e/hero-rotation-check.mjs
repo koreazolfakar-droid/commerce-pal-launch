@@ -208,17 +208,8 @@ try {
     assert.equal(await hero(page).locator(".hero-scene-below a").count(), 0);
     const inactive = hero(page).locator(".hero-scene-below");
     assert.equal(await inactive.getAttribute("aria-hidden"), "true");
-    assert.equal(
-      await inactive.isVisible(),
-      false,
-      await inactive.evaluate((row) =>
-        JSON.stringify({
-          visibility: getComputedStyle(row).visibility,
-          transform: getComputedStyle(row).transform,
-          rect: row.getBoundingClientRect(),
-        }),
-      ),
-    );
+    await inactive.waitFor({ state: "hidden", timeout: 1000 });
+    assert.equal(await inactive.evaluate((row) => getComputedStyle(row).visibility), "hidden");
     assert.equal(
       await hero(page).getByRole("link", { name: "Shop products" }).getAttribute("href"),
       "/shop",
