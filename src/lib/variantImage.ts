@@ -1,4 +1,8 @@
-import { PRODUCT_COLOR_PRESETS, findProductColor, productColorName } from "@/lib/productColorPalette";
+import {
+  PRODUCT_COLOR_PRESETS,
+  findProductColor,
+  productColorName,
+} from "@/lib/productColorPalette";
 import { productOptionKind } from "@/lib/productOptionDisplay";
 
 /**
@@ -14,20 +18,27 @@ export type VariantImageCandidate = {
 };
 
 function normalize(value: string) {
-  return value
-    .toLowerCase()
-    .replace(/[أإآ]/g, "ا")
-    // "on a white background" describes the studio, not the product's colour.
-    .replace(/\b(?:on\s+)?(?:a\s+)?(?:clean\s+)?(?:white|black|grey|gray)\s+(?:background|backdrop)\b/g, " ")
-    .replace(/[_\-./]+/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
+  return (
+    value
+      .toLowerCase()
+      .replace(/[أإآ]/g, "ا")
+      // "on a white background" describes the studio, not the product's colour.
+      .replace(
+        /\b(?:on\s+)?(?:a\s+)?(?:clean\s+)?(?:white|black|grey|gray)\s+(?:background|backdrop)\b/g,
+        " ",
+      )
+      .replace(/[_\-./]+/g, " ")
+      .replace(/\s+/g, " ")
+      .trim()
+  );
 }
 
 function imageText(image: VariantImageCandidate) {
   let file = "";
   try {
-    file = decodeURIComponent(new URL(image.url, "https://x.invalid").pathname.split("/").pop() ?? "");
+    file = decodeURIComponent(
+      new URL(image.url, "https://x.invalid").pathname.split("/").pop() ?? "",
+    );
   } catch {
     file = image.url.split("/").pop() ?? "";
   }
@@ -38,7 +49,9 @@ function mentions(text: string, word: string) {
   const key = normalize(word);
   if (!key) return false;
   if (/[\u0600-\u06ff]/.test(key)) return text.includes(key);
-  return new RegExp(`(?:^|[^a-z])${key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?:[^a-z]|$)`).test(text);
+  return new RegExp(`(?:^|[^a-z])${key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?:[^a-z]|$)`).test(
+    text,
+  );
 }
 
 /** The words a picture of this colour may carry in its description or file name. */
@@ -46,7 +59,13 @@ function colourWords(value: string) {
   const preset = findProductColor(value);
   return [
     ...new Set(
-      [value, preset?.name, preset?.ar, productColorName(value, "en"), productColorName(value, "ar")]
+      [
+        value,
+        preset?.name,
+        preset?.ar,
+        productColorName(value, "en"),
+        productColorName(value, "ar"),
+      ]
         .map((word) => word?.trim())
         .filter((word): word is string => Boolean(word && word.length > 1)),
     ),

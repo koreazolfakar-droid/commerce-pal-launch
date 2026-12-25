@@ -59,10 +59,16 @@ export function CheckoutOrderSummary({
       {items.map((item) => {
         const image = cartLineImage(item.product, item.variantId, item.selectedOptions);
         const title =
-          ar && item.product.node.titleAr?.trim() ? item.product.node.titleAr : item.product.node.title;
+          ar && item.product.node.titleAr?.trim()
+            ? item.product.node.titleAr
+            : item.product.node.title;
         const options = productCardSummary(productCardOptions(item.selectedOptions, language));
         return (
-          <li key={item.variantId} className="flex items-center gap-3 py-2.5" data-testid="checkout-summary-line">
+          <li
+            key={item.variantId}
+            className="flex items-center gap-3 py-2.5"
+            data-testid="checkout-summary-line"
+          >
             <span className="relative grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-lg border bg-image-stage">
               {image ? (
                 <img
@@ -143,7 +149,10 @@ export function CheckoutOrderSummary({
             <span className="text-xs font-medium text-muted-foreground">
               ({productCountLabel(count, language)})
             </span>
-            <ChevronDown aria-hidden className="h-4 w-4 transition-transform group-open:rotate-180" />
+            <ChevronDown
+              aria-hidden
+              className="h-4 w-4 transition-transform group-open:rotate-180"
+            />
           </span>
           <bdi className="tabular-nums">{formatPrice(total, currency)}</bdi>
         </summary>

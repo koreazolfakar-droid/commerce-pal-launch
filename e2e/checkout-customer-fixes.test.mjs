@@ -15,7 +15,10 @@ const read = (path) => readFile(new URL(`../${path}`, import.meta.url), "utf8");
 const variantImage = () => server.ssrLoadModule("/src/lib/variantImage.ts");
 
 const images = [
-  { url: "https://cdn.test/iphone-silver.png", altText: "Apple iPhone 18 Pro Max Silver on white background" },
+  {
+    url: "https://cdn.test/iphone-silver.png",
+    altText: "Apple iPhone 18 Pro Max Silver on white background",
+  },
   { url: "https://cdn.test/iphone-b.png", altText: "Apple iPhone 18 Pro Max Black" },
 ];
 const black = [
@@ -54,11 +57,17 @@ test("the cart line uses the variant's picture, then the colour's picture", asyn
 
 test("the product page says so when the only photo shows another colour", async () => {
   const { imageShowsOtherColour } = await variantImage();
-  const cable = { url: "https://cdn.test/cable.png", altText: "Anker 322 braided cable, white, 6ft" };
+  const cable = {
+    url: "https://cdn.test/cable.png",
+    altText: "Anker 322 braided cable, white, 6ft",
+  };
   assert.equal(imageShowsOtherColour(cable, [{ name: "Color", value: "Black" }]), true);
   assert.equal(imageShowsOtherColour(cable, [{ name: "Color", value: "White" }]), false);
   const route = await read("src/routes/product.$handle.tsx");
-  assert.match(route, /imageForSelectedColour\(galleryImages, selectedVariant\?\.selectedOptions\)/);
+  assert.match(
+    route,
+    /imageForSelectedColour\(galleryImages, selectedVariant\?\.selectedOptions\)/,
+  );
   assert.match(route, /data-testid="product-image-colour-note"/);
 });
 
@@ -72,7 +81,10 @@ test("checkout says up front that placing an order needs an account", async () =
 
 test("Whish Money is offered only once the store account is configured", async () => {
   const form = await read("src/components/CheckoutDetailsForm.tsx");
-  assert.match(form, /\{whishConfigured \? \(\s*<label className=\{paymentCardClass\(details\.paymentMethod === "whish_money"\)\}/);
+  assert.match(
+    form,
+    /\{whishConfigured \? \(\s*<label className=\{paymentCardClass\(details\.paymentMethod === "whish_money"\)\}/,
+  );
   assert.match(form, /parsed\.paymentMethod === "whish_money" && WHISH_MONEY_ACCOUNT\.length > 0/);
 });
 
@@ -113,7 +125,10 @@ test("English text inside Arabic pages keeps its own direction", async () => {
 
 test("category names, colours and search cards read in the shopper's language", async () => {
   const i18n = await read("src/lib/i18n.tsx");
-  assert.match(i18n, /if \(language === "ar" && category\.labelAr\?\.trim\(\)\) return category\.labelAr\.trim\(\)/);
+  assert.match(
+    i18n,
+    /if \(language === "ar" && category\.labelAr\?\.trim\(\)\) return category\.labelAr\.trim\(\)/,
+  );
   assert.match(i18n, /"smart-watch": "smartwatches"/);
   const picker = await read("src/components/product/VariantPicker.tsx");
   assert.match(picker, /productColorName\(value, language === "ar" \? "ar" : "en"\)/);
