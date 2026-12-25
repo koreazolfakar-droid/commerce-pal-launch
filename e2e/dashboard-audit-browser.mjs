@@ -133,6 +133,7 @@ try {
     "sales",
     "homepage",
     "homepage/hero",
+    "homepage/section-banners",
     "settings",
     "media",
     "navigation",

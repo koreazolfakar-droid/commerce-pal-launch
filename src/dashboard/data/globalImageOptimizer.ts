@@ -7,7 +7,8 @@ import { convertProductThumbnailToWebp } from "@/dashboard/lib/imageProcessing";
 import { supabase } from "@/integrations/supabase/client";
 import { invalidateNativeStoreCache } from "@/lib/nativeStore";
 
-export type GlobalImageSource = "media" | "product" | "brand" | "category" | "hero";
+export type GlobalImageSource =
+  "media" | "product" | "brand" | "category" | "hero" | "section_banner";
 
 export type GlobalLegacyImageAsset = {
   key: string;
@@ -29,6 +30,21 @@ const MAX_OUTPUT_BYTES = 10 * 1024 * 1024;
 
 function throwIfError(error: { message: string } | null, label: string) {
   if (error) throw new Error(`${label}: ${error.message}`);
+}
+
+/**
+ * Section banner images. The table arrives with its own migration, so before
+ * that there is nothing to track. Any other failure stops the caller: guessing
+ * "no references" here could delete an image that a banner still uses.
+ */
+async function loadSectionBannerImages() {
+  const { data, error } = await supabase
+    .from("cms_section_banners")
+    .select("id,section_slug,image_url,desktop_image_url")
+    .limit(5000);
+  if (error?.code === "PGRST205" || error?.code === "42P01") return [];
+  throwIfError(error, "Loading section banner images failed");
+  return data ?? [];
 }
 
 async function requireDashboardAdmin() {
@@ -80,26 +96,34 @@ function asset(
 export async function loadGlobalLegacyImageAssets(): Promise<GlobalLegacyImageAsset[]> {
   await requireDashboardAdmin();
 
-  const [mediaResult, productImageResult, productResult, brandResult, categoryResult, heroResult] =
-    await Promise.all([
-      supabase
-        .from("cms_media_assets")
-        .select("id,bucket_id,object_path,file_name,mime_type,size_bytes")
-        .order("created_at", { ascending: false })
-        .limit(1000),
-      supabase
-        .from("store_product_images")
-        .select("id,product_id,url")
-        .order("created_at", { ascending: false })
-        .limit(1000),
-      supabase.from("store_products").select("id,title").limit(1000),
-      supabase.from("cms_brands").select("id,name,logo_url,cover_image_url").limit(1000),
-      supabase.from("store_categories").select("id,name,image_url").limit(1000),
-      supabase
-        .from("cms_hero_slides")
-        .select("id,title,title_en,image_url,mobile_image_url")
-        .limit(1000),
-    ]);
+  const [
+    mediaResult,
+    productImageResult,
+    productResult,
+    brandResult,
+    categoryResult,
+    heroResult,
+    sectionBanners,
+  ] = await Promise.all([
+    supabase
+      .from("cms_media_assets")
+      .select("id,bucket_id,object_path,file_name,mime_type,size_bytes")
+      .order("created_at", { ascending: false })
+      .limit(1000),
+    supabase
+      .from("store_product_images")
+      .select("id,product_id,url")
+      .order("created_at", { ascending: false })
+      .limit(1000),
+    supabase.from("store_products").select("id,title").limit(1000),
+    supabase.from("cms_brands").select("id,name,logo_url,cover_image_url").limit(1000),
+    supabase.from("store_categories").select("id,name,image_url").limit(1000),
+    supabase
+      .from("cms_hero_slides")
+      .select("id,title,title_en,image_url,mobile_image_url")
+      .limit(1000),
+    loadSectionBannerImages(),
+  ]);
 
   throwIfError(mediaResult.error, "Loading media assets failed");
   throwIfError(productImageResult.error, "Loading product images failed");
@@ -156,6 +180,17 @@ export async function loadGlobalLegacyImageAssets(): Promise<GlobalLegacyImageAs
       rows.push(
         asset("hero", row.id, "mobile_image_url", `${title} · Mobile`, row.mobile_image_url),
       );
+    }
+  }
+
+  for (const row of sectionBanners) {
+    for (const [field, device] of [
+      ["image_url", "Mobile"],
+      ["desktop_image_url", "Desktop"],
+    ] as const) {
+      const url = row[field];
+      if (url)
+        rows.push(asset("section_banner", row.id, field, `${row.section_slug} · ${device}`, url));
     }
   }
 
@@ -416,6 +451,15 @@ export async function replaceGlobalLegacyImageWithWebp(
       .from("cms_hero_slides")
       .update(payload)
       .eq("id", assetRow.recordId));
+  } else if (assetRow.source === "section_banner") {
+    const payload =
+      assetRow.field === "desktop_image_url"
+        ? { desktop_image_url: uploaded.url }
+        : { image_url: uploaded.url };
+    ({ error } = await supabase
+      .from("cms_section_banners")
+      .update(payload)
+      .eq("id", assetRow.recordId));
   }
 
   if (error) {
@@ -460,6 +504,7 @@ const CLEANUP_PREFIXES = [
   "brands",
   "categories",
   "hero",
+  "section-banners",
   "library",
   "variants",
   "settings",
@@ -495,6 +540,7 @@ async function loadAllKnownReferencedObjectPaths(): Promise<Set<string>> {
     categoriesResult,
     heroResult,
     settingsResult,
+    sectionBanners,
   ] = await Promise.all([
     supabase
       .from("cms_media_assets")
@@ -507,6 +553,7 @@ async function loadAllKnownReferencedObjectPaths(): Promise<Set<string>> {
     supabase.from("store_categories").select("image_url").limit(5000),
     supabase.from("cms_hero_slides").select("image_url,mobile_image_url").limit(5000),
     supabase.from("cms_site_settings").select("key,value_text").eq("key", "logo_url").limit(10),
+    loadSectionBannerImages(),
   ]);
 
   throwIfError(mediaResult.error, "Loading media references failed");
@@ -537,6 +584,10 @@ async function loadAllKnownReferencedObjectPaths(): Promise<Set<string>> {
     addReferencedUrl(referenced, row.mobile_image_url);
   }
   for (const row of settingsResult.data ?? []) addReferencedUrl(referenced, row.value_text);
+  for (const row of sectionBanners) {
+    addReferencedUrl(referenced, row.image_url);
+    addReferencedUrl(referenced, row.desktop_image_url);
+  }
 
   return referenced;
 }

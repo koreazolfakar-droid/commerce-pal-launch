@@ -12,7 +12,6 @@ test("deferred homepage product skeleton matches the live horizontal rail", () =
 
   assert.match(skeleton, /className="product-rail min-w-0 overflow-hidden"/);
   assert.match(skeleton, /scroll-rail product-rail-items product-swipe-rail/);
-  assert.match(skeleton, /market-product-card homepage-product-card/);
   assert.match(skeleton, /aspect-square/);
   assert.match(rail, /product-rail-items product-swipe-rail/);
 });
@@ -39,7 +38,6 @@ test("carousel arrows share accessible 44px hit targets", () => {
 
 test("storefront motion respects reduced-motion preferences", () => {
   const css = source("src/design-consistency.css");
-  assert.match(css, /@media \(hover: hover\) and \(prefers-reduced-motion: no-preference\)/);
-  assert.match(css, /\.store-layout \.homepage-product-card:focus-within/);
+  assert.match(css, /@media \(prefers-reduced-motion: reduce\)/);
   assert.match(source("src/components/StoreLayout.tsx"), /min-h-\[100dvh\]/);
 });

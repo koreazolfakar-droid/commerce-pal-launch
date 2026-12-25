@@ -9,6 +9,16 @@
 
 :root {
   --sc-deal-accent: oklch(0.62 0.21 33);
+
+  /*
+   * Home product cards. Every photo sits on one light grey stage. "multiply"
+   * lets the white background of a photo take the colour of the stage, so no
+   * image file is edited. For plain white cards: stage #fff, blend normal.
+   * The stage stays light at night, because the photos have light backgrounds.
+   */
+  --home-card-stage: #f3f4f6;
+  --home-card-blend: multiply;
+  --home-card-ink: #17191f;
 }
 
 /* Brighter coral at night so "Deals" stays legible (7:1) on the navy page. */
@@ -23,7 +33,7 @@
 .store-layout
   .home-page
   > div
-  > :is([data-testid="best-sellers"], [data-testid="deals-section"], [data-testid="new-items"])
+  > :is([data-testid="best-sellers"], [data-testid="deals-section"], [data-testid="new-items"], [aria-labelledby="home-bundles"])
   + * {
   margin-top: var(--sc-section-gap-mobile);
 }
@@ -32,7 +42,7 @@
   .store-layout
     .home-page
     > div
-    > :is([data-testid="best-sellers"], [data-testid="deals-section"], [data-testid="new-items"])
+    > :is([data-testid="best-sellers"], [data-testid="deals-section"], [data-testid="new-items"], [aria-labelledby="home-bundles"])
     + * {
     margin-top: var(--sc-section-gap-tablet);
   }
@@ -42,7 +52,7 @@
   .store-layout
     .home-page
     > div
-    > :is([data-testid="best-sellers"], [data-testid="deals-section"], [data-testid="new-items"])
+    > :is([data-testid="best-sellers"], [data-testid="deals-section"], [data-testid="new-items"], [aria-labelledby="home-bundles"])
     + * {
     margin-top: var(--sc-section-gap-desktop);
   }
@@ -54,11 +64,68 @@
   gap: 0.75rem 1rem;
 }
 
-.store-layout .home-page .home-section-header h2 {
-  font-size: clamp(1.25rem, 1.1rem + 0.6vw, 1.5rem);
+.store-layout .home-page :is(.home-section-header, .home-shelf-header) h2 {
+  font-size: clamp(1.375rem, 1.2rem + 0.8vw, 1.75rem);
   font-weight: 700;
   line-height: 1.25;
   letter-spacing: -0.015em;
+}
+
+/*
+ * Brand, category and collection sections: title, optional banner, products,
+ * 12px apart. Below 1280px the product row runs to both screen edges, so the
+ * padding of the section gives it that room inside its own paint box.
+ */
+.store-layout .home-page {
+  --home-gutter: 1rem;
+  padding-inline: var(--home-gutter);
+}
+
+.home-shelves {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sc-section-gap-mobile);
+}
+
+.home-shelf {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+}
+
+@supports (content-visibility: auto) {
+  /* Skip layout and paint of a section until it comes near the viewport. */
+  .home-shelf {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 24rem;
+  }
+}
+
+@media (min-width: 640px) {
+  .home-shelves {
+    gap: var(--sc-section-gap-tablet);
+  }
+}
+
+@media (min-width: 1024px) {
+  .home-shelves {
+    gap: var(--sc-section-gap-desktop);
+  }
+}
+
+@media (max-width: 1279px) {
+  .home-page :is(.home-shelf, .product-rail) {
+    margin-inline: calc(-1 * var(--home-gutter));
+  }
+
+  .home-page .home-shelf {
+    padding-inline: var(--home-gutter);
+  }
+
+  .home-page .product-rail-items {
+    padding-inline: var(--home-gutter);
+    scroll-padding-inline: var(--home-gutter);
+  }
 }
 
 /* Section links are plain text links, each named for where it goes. */

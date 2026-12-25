@@ -13,7 +13,16 @@ const workflows = [
   ["orders", "customers", "sales", "inventory"],
   ["products", "brands", "categories", "collections", "inventory"],
   ["inventory", "purchase-orders", "receiving", "suppliers", "procurement"],
-  ["homepage", "homepage/hero", "navigation", "media", "seo", "promotions", "marketing"],
+  [
+    "homepage",
+    "homepage/hero",
+    "homepage/section-banners",
+    "navigation",
+    "media",
+    "seo",
+    "promotions",
+    "marketing",
+  ],
   ["settings", "security", "activity", "users"],
   ["care", "care/new", "care/setup", "care/settings"],
 ];

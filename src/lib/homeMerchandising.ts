@@ -1,4 +1,4 @@
-import type { StoreCollection } from "@/lib/storeTypes";
+import type { StoreCollection, StoreProduct } from "@/lib/storeTypes";
 import type { CatalogFacet } from "@/lib/taxonomy";
 
 /** Exact merchandising handles only; these collections are configuration, not normal catalogue navigation. */
@@ -67,6 +67,14 @@ export function orderedBrands<T extends CatalogFacet>(brands: T[]): T[] {
     const rankB = BRAND_PRIORITY.get(b.slug) ?? fallbackRank;
     return rankA - rankB || a.label.localeCompare(b.label);
   });
+}
+
+/** A product of the hero collection without a price only carries artwork, so no shelf may sell it. */
+export function isHomepageMerchandise(product: StoreProduct): boolean {
+  return (
+    Number(product.node.priceRange.minVariantPrice.amount) > 0 ||
+    !product.node.collections?.edges.some(({ node }) => node.handle === "homepage-hero")
+  );
 }
 
 /** Configuration collections stay out of navigation and customer-facing filters. */

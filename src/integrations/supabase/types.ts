@@ -314,6 +314,74 @@ export type Database = {
         }
         Relationships: []
       }
+      cms_section_banners: {
+        Row: {
+          created_at: string
+          desktop_focal_x: number
+          desktop_focal_y: number
+          desktop_image_url: string | null
+          ends_at: string | null
+          hide_when_out_of_stock: boolean
+          id: string
+          image_focal_x: number
+          image_focal_y: number
+          image_url: string | null
+          is_enabled: boolean
+          product_id: string | null
+          section_slug: string
+          section_type: string
+          sort_order: number
+          starts_at: string | null
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          desktop_focal_x?: number
+          desktop_focal_y?: number
+          desktop_image_url?: string | null
+          ends_at?: string | null
+          hide_when_out_of_stock?: boolean
+          id?: string
+          image_focal_x?: number
+          image_focal_y?: number
+          image_url?: string | null
+          is_enabled?: boolean
+          product_id?: string | null
+          section_slug: string
+          section_type: string
+          sort_order?: number
+          starts_at?: string | null
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          desktop_focal_x?: number
+          desktop_focal_y?: number
+          desktop_image_url?: string | null
+          ends_at?: string | null
+          hide_when_out_of_stock?: boolean
+          id?: string
+          image_focal_x?: number
+          image_focal_y?: number
+          image_url?: string | null
+          is_enabled?: boolean
+          product_id?: string | null
+          section_slug?: string
+          section_type?: string
+          sort_order?: number
+          starts_at?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cms_section_banners_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "store_products"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       cms_sections: {
         Row: {
           content: Json
@@ -2868,6 +2936,7 @@ export type Database = {
         Returns: string
       }
       reorder_cms_hero_slides: { Args: { p_items: Json }; Returns: undefined }
+      reorder_cms_section_banners: { Args: { p_ids: string[] }; Returns: undefined }
       reorder_store_brands: { Args: { p_items: Json }; Returns: undefined }
       reorder_store_categories: { Args: { p_items: Json }; Returns: undefined }
       reorder_store_collections: { Args: { p_items: Json }; Returns: undefined }
@@ -2882,6 +2951,49 @@ export type Database = {
       replace_store_receiving_serials: {
         Args: { p_receiving_item_id: string; p_serials: Json }
         Returns: number
+      }
+      save_cms_section_banner: {
+        Args: {
+          p_banner_id: string
+          p_desktop_focal_x?: number
+          p_desktop_focal_y?: number
+          p_desktop_image_url?: string
+          p_ends_at?: string
+          p_hide_when_out_of_stock?: boolean
+          p_image_focal_x?: number
+          p_image_focal_y?: number
+          p_image_url?: string
+          p_is_enabled?: boolean
+          p_product_id?: string
+          p_section_slug: string
+          p_section_type: string
+          p_starts_at?: string
+        }
+        Returns: {
+          created_at: string
+          desktop_focal_x: number
+          desktop_focal_y: number
+          desktop_image_url: string | null
+          ends_at: string | null
+          hide_when_out_of_stock: boolean
+          id: string
+          image_focal_x: number
+          image_focal_y: number
+          image_url: string | null
+          is_enabled: boolean
+          product_id: string | null
+          section_slug: string
+          section_type: string
+          sort_order: number
+          starts_at: string | null
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "cms_section_banners"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
       save_store_product_editor_details: {
         Args: { p_editor: Json; p_details: Json }
@@ -3007,6 +3119,34 @@ export type Database = {
         SetofOptions: {
           from: "*"
           to: "cms_hero_slides"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      set_cms_section_banner_enabled: {
+        Args: { p_banner_id: string; p_is_enabled: boolean }
+        Returns: {
+          created_at: string
+          desktop_focal_x: number
+          desktop_focal_y: number
+          desktop_image_url: string | null
+          ends_at: string | null
+          hide_when_out_of_stock: boolean
+          id: string
+          image_focal_x: number
+          image_focal_y: number
+          image_url: string | null
+          is_enabled: boolean
+          product_id: string | null
+          section_slug: string
+          section_type: string
+          sort_order: number
+          starts_at: string | null
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "cms_section_banners"
           isOneToOne: true
           isSetofReturn: false
         }

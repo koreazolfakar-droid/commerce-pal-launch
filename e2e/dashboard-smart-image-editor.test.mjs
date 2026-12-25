@@ -77,8 +77,7 @@ test("product and variant images can adjust both new and already-uploaded media"
 
 test("product editor mirrors the live storefront media geometry without double padding", () => {
   assert.match(storefrontProductImage, /object-contain/);
-  assert.match(storefrontProductCard, /!p-\[3%\]/);
-  assert.match(storefrontProductCard, /sm:!p-\[4%\]/);
+  assert.match(storefrontProductCard, /!p-\[7%\]/);
   assert.match(storefrontProductGallery, /aspect-\[1\/0\.82\]/);
   assert.match(storefrontProductGallery, /object-contain p-2 transition/);
   assert.match(storefrontProductGallery, /lg:p-7/);
@@ -108,11 +107,13 @@ test("hero images have separate desktop and mobile smart crops and can be re-edi
 test("hero smart editor cannot shrink artwork inside the frame", () => {
   assert.match(editor, /const isHeroPreset = preset === "hero-desktop" \|\| preset === "hero-mobile"/);
   assert.match(editor, /Hero safety lock: Fill mode · 0% padding · minimum 100% zoom/);
-  assert.match(editor, /min=\{isHeroPreset \? 1 : 0\.55\}/);
-  assert.match(editor, /setZoom\(isHeroPreset \? Math\.max\(1, value\) : value\)/);
-  assert.match(editor, /setPadding\(isHeroPreset \? 0 : initialPadding\)/);
-  assert.match(editor, /setFit\(isHeroPreset \? "cover" : initialFit\)/);
-  assert.match(editor, /isHeroPreset \? t\("Use this crop"\) : t\("Save adjustment"\)/);
+  // Section banners follow the same rule as the hero.
+  assert.match(editor, /const fillsFrame = isHeroPreset \|\| isSectionBanner/);
+  assert.match(editor, /min=\{fillsFrame \? 1 : 0\.55\}/);
+  assert.match(editor, /setZoom\(fillsFrame \? Math\.max\(1, value\) : value\)/);
+  assert.match(editor, /setPadding\(fillsFrame \? 0 : initialPadding\)/);
+  assert.match(editor, /setFit\(fillsFrame \? "cover" : initialFit\)/);
+  assert.match(editor, /fillsFrame \? t\("Use this crop"\) : t\("Save adjustment"\)/);
 });
 
 test("shared media surfaces support smart adjustment without breaking existing links", () => {

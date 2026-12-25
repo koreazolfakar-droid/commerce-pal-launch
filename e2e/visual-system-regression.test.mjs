@@ -102,7 +102,6 @@ test("product actions stay aligned without overlapping compact card content", as
   ]);
 
   assert.doesNotMatch(compact, /absolute -bottom-2 end-0\.5/);
-  assert.match(compact, /market-product-footer/);
   assert.match(compact, /product-action-button/);
   assert.match(compact, /replacementAddButtonRef/);
   assert.match(compact, /handleDecrement/);
@@ -113,24 +112,13 @@ test("product actions stay aligned without overlapping compact card content", as
   );
   assert.match(
     compact,
-    /product-card-title line-clamp-2 min-h-\[2\.15rem\]/,
-    "market cards should reserve a stable two-line title area",
+    /mt-auto flex flex-wrap items-baseline[^"]*pt-1/,
+    "home cards should line prices up whatever the length of the name",
   );
 
   assert.match(consistency, /\.store-layout \.product-action-button \{/);
   assert.match(consistency, /width: 2\.25rem;/);
   assert.match(consistency, /height: 2\.25rem;/);
-  assert.match(consistency, /\.market-product-card \.market-product-action svg\.lucide/);
-  assert.match(consistency, /grid-template-rows: 1rem 2\.2rem 1rem 1\.1rem 2\.375rem/);
-  assert.match(
-    consistency,
-    /\.homepage-product-card \.product-card-title \{[\s\S]*?min-height: 2\.15rem/,
-  );
-  assert.match(
-    consistency,
-    /\.market-product-card \.market-product-action \{[\s\S]*?width: 2\.375rem/,
-  );
-  assert.match(consistency, /\.market-product-quantity button \{[\s\S]*?min-width: 2rem/);
 });
 
 test("dashboard command navigation keeps five reachable mobile actions and contextual search", async () => {
