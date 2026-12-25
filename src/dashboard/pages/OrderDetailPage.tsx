@@ -24,7 +24,10 @@ import { toast } from "sonner";
 import { Link, useLocation } from "wouter";
 import {
   getDashboardOrder,
+  isPosOrder,
   nextOrderStatus,
+  ORDER_MUTATION_ERROR_MESSAGES,
+  orderMutationErrorMessage,
   orderStatusLabel,
   paymentStatusLabel,
   updateDashboardOrderDelivery,
@@ -247,7 +250,9 @@ export default function OrderDetailPage({ id }: { id: string }) {
       toast.success(`Payment status changed to ${paymentStatusLabel(status)}.`);
     } catch (cause) {
       if (!mounted.current || currentOrderId.current !== order.id) return;
-      toast.error(cause instanceof Error ? cause.message : "Payment status update failed.");
+      toast.error(
+        orderMutationErrorMessage(cause, lang === "ar" ? "ar" : "en", "Payment status update failed."),
+      );
     } finally {
       mutationOrderId.current = null;
       if (mounted.current) {
@@ -289,7 +294,9 @@ export default function OrderDetailPage({ id }: { id: string }) {
       toast.success(deliveryType === "free" ? "Free delivery applied." : "Delivery fee updated.");
     } catch (cause) {
       if (!mounted.current || currentOrderId.current !== order.id) return;
-      toast.error(cause instanceof Error ? cause.message : "Delivery update failed.");
+      toast.error(
+        orderMutationErrorMessage(cause, lang === "ar" ? "ar" : "en", "Delivery update failed."),
+      );
     } finally {
       mutationOrderId.current = null;
       if (mounted.current) {
@@ -406,8 +413,14 @@ export default function OrderDetailPage({ id }: { id: string }) {
   const canCancel = ["new", "confirmed", "processing", "ready", "out_for_delivery"].includes(
     order.status,
   );
+  // POS sales change money only through a return on their POS invoice (database guard
+  // pos_order_locked), so payment and delivery stay read-only here.
+  const posOrder = isPosOrder(order);
+  const posLockedNote = ORDER_MUTATION_ERROR_MESSAGES.pos_order_locked[ar ? "ar" : "en"];
   const canEditDelivery =
-    order.paymentStatus === "unpaid" && !["delivered", "done", "cancelled"].includes(order.status);
+    !posOrder &&
+    order.paymentStatus === "unpaid" &&
+    !["delivered", "done", "cancelled"].includes(order.status);
   const canAdvanceStatus = nextStatus !== "done" || order.paymentStatus !== "unpaid";
   const allowedPaymentStatuses = paymentStatusOptions(order.paymentStatus);
   const deliveryChanged = deliveryType !== order.deliveryType ||
@@ -641,7 +654,7 @@ export default function OrderDetailPage({ id }: { id: string }) {
                     onChange={(event) =>
                       void changePayment(event.target.value as DashboardPaymentStatus)
                     }
-                    disabled={saving || loading}
+                    disabled={saving || loading || posOrder}
                     className="sc-od-input"
                   >
                     {allowedPaymentStatuses.map((value) => (
@@ -652,6 +665,12 @@ export default function OrderDetailPage({ id }: { id: string }) {
                   </select>
                 </label>
               </div>
+              {posOrder ? (
+                <div className="sc-od-note">
+                  <Lock aria-hidden="true" />
+                  {posLockedNote}
+                </div>
+              ) : null}
             </div>
           </Card>
         </div>
@@ -750,9 +769,11 @@ export default function OrderDetailPage({ id }: { id: string }) {
               {!canEditDelivery ? (
                 <div className="sc-od-note">
                   <Lock aria-hidden="true" />
-                  {t(
-                    "Delivery pricing locks after payment or when the order reaches a final stage.",
-                  )}
+                  {posOrder
+                    ? posLockedNote
+                    : t(
+                        "Delivery pricing locks after payment or when the order reaches a final stage.",
+                      )}
                 </div>
               ) : (
                 <div className="sc-od-note">
