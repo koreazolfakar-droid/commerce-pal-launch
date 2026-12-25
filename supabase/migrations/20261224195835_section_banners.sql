@@ -3,8 +3,9 @@
 -- Visitors read this table directly through RLS, like brands and products, and
 -- unlike the hero, which stays behind the public-cms Edge Function. The owner
 -- approved this exception: a banner is public content with nothing private in
--- it. RLS decides which rows a visitor sees, and column grants keep the
--- management columns out of reach.
+-- it. RLS decides which rows a visitor sees. The storefront always reads as
+-- anon, and column grants keep the management columns away from that role. A
+-- signed-in account that calls the API itself can read them, for live rows only.
 --
 -- Rollback: supabase/rollbacks/20261224195835_section_banners.down.sql
 
