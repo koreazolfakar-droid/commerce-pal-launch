@@ -166,10 +166,10 @@ export function HomeCategorySection({
                     params={{ slug: category.slug }}
                     aria-label={label}
                     preload="intent"
-                    className="category-home-item group flex w-[4.5rem] shrink-0 snap-start flex-col items-center gap-2 px-0 py-1 text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 sm:w-[6.65rem] sm:gap-2.5 sm:px-0.5 lg:w-[7.15rem]"
+                    className="category-home-item group flex w-[4rem] shrink-0 snap-start flex-col items-center gap-2 px-0 py-1 text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 sm:w-[6.65rem] sm:gap-2.5 sm:px-0.5 lg:w-[7.15rem]"
                   >
                     <span
-                      className="category-home-media relative grid h-[4.5rem] w-[4.5rem] shrink-0 place-items-center overflow-hidden rounded-xl border border-border/45 bg-card shadow-[0_1px_3px_rgba(15,23,42,0.05)] transition-[border-color,box-shadow,transform] duration-150 group-hover:-translate-y-px group-hover:scale-[1.035] group-hover:border-primary/25 group-hover:shadow-[0_6px_16px_-12px_rgba(15,23,42,0.28)] sm:h-[5.65rem] sm:w-[5.65rem] lg:h-[6rem] lg:w-[6rem]"
+                      className="category-home-media relative grid h-[4rem] w-[4rem] shrink-0 place-items-center overflow-hidden rounded-xl border border-border/45 bg-card shadow-[0_1px_3px_rgba(15,23,42,0.05)] transition-[border-color,box-shadow,transform] duration-150 group-hover:-translate-y-px group-hover:scale-[1.035] group-hover:border-primary/25 group-hover:shadow-[0_6px_16px_-12px_rgba(15,23,42,0.28)] sm:h-[5.65rem] sm:w-[5.65rem] lg:h-[6rem] lg:w-[6rem]"
                       aria-hidden="true"
                     >
                       <span className="pointer-events-none absolute inset-0 bg-card" />
@@ -187,11 +187,11 @@ export function HomeCategorySection({
                       ) : (
                         <CategoryGlyph
                           slug={category.glyphSlug}
-                          className="relative h-[4rem] w-[4rem] sm:h-[5.05rem] sm:w-[5.05rem] lg:h-[5.35rem] lg:w-[5.35rem]"
+                          className="relative h-[3.5rem] w-[3.5rem] sm:h-[5.05rem] sm:w-[5.05rem] lg:h-[5.35rem] lg:w-[5.35rem]"
                         />
                       )}
                     </span>
-                    <h3 className="category-home-label line-clamp-2 min-h-[2.1rem] w-full max-w-full text-center text-[11.5px] font-semibold leading-[1.25] tracking-[-0.01em] text-foreground transition-colors group-hover:text-primary sm:min-h-[2.2rem] sm:text-xs">
+                    <h3 className="category-home-label -mx-1.5 line-clamp-2 min-h-[2.1rem] w-[calc(100%+0.75rem)] text-center text-[11.5px] font-semibold leading-[1.25] tracking-[-0.01em] text-foreground transition-colors group-hover:text-primary sm:mx-0 sm:min-h-[2.2rem] sm:w-full sm:text-xs">
                       {label}
                     </h3>
                   </Link>

@@ -16,8 +16,8 @@ test("homepage categories keep dashboard data rules and premium rail rhythm", as
     categories,
     /category-home-rail flex snap-x snap-proximity gap-3 overflow-x-auto px-4 pe-10/,
   );
-  assert.match(categories, /category-home-item group flex w-\[4\.5rem\][\s\S]*?px-0 py-1/);
-  assert.match(categories, /category-home-media relative grid h-\[4\.5rem\] w-\[4\.5rem\]/);
+  assert.match(categories, /category-home-item group flex w-\[4rem\][\s\S]*?px-0 py-1/);
+  assert.match(categories, /category-home-media relative grid h-\[4rem\] w-\[4rem\]/);
   assert.match(categories, /rounded-xl border border-border\/45 bg-card/);
   assert.match(categories, /cdnImage\(category\.image \|\| artwork\?\.image\?\.url, 192\)/);
   assert.match(categories, /loading="lazy"/);
