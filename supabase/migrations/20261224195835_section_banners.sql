@@ -55,7 +55,7 @@ comment on table public.cms_section_banners is
 
 drop trigger if exists cms_section_banners_touch on public.cms_section_banners;
 create trigger cms_section_banners_touch before update on public.cms_section_banners
-for each row execute function public.touch_updated_at();
+for each row execute function private.store_touch_updated_at();
 
 alter table public.cms_section_banners enable row level security;
 

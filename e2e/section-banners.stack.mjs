@@ -2,6 +2,7 @@
 // through the real REST and Auth services. Run against the LOCAL stack only:
 //   node e2e/helpers/prepare-commerce-stack.mjs && bun run test:section-banners
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { after, before, beforeEach, describe, test } from "node:test";
 import {
   anon,
@@ -58,6 +59,16 @@ async function seed(rows) {
       ...row,
     })}`;
   }
+}
+
+/** Runs a change that only this test may see, then takes it back. */
+async function undone(change) {
+  await sql
+    .begin(async (tx) => {
+      await change(tx);
+      throw new Error("roll back");
+    })
+    .catch((error) => assert.equal(error.message, "roll back"));
 }
 
 const visibleSlugs = async (client) => {
@@ -356,15 +367,12 @@ describe("rules the database enforces", () => {
     // The catalog audit trigger refuses hard deletes today; step around it here
     // to prove the foreign key itself, then roll everything back.
     let row;
-    await sql
-      .begin(async (tx) => {
-        await tx`alter table public.store_products disable trigger store_products_catalog_audit`;
-        await tx`delete from public.store_products where id = ${product.id}`;
-        [row] = await tx`
-          select product_id from public.cms_section_banners where id = ${banner.id}`;
-        throw new Error("roll back");
-      })
-      .catch((error) => assert.equal(error.message, "roll back"));
+    await undone(async (tx) => {
+      await tx`alter table public.store_products disable trigger store_products_catalog_audit`;
+      await tx`delete from public.store_products where id = ${product.id}`;
+      [row] = await tx`
+        select product_id from public.cms_section_banners where id = ${banner.id}`;
+    });
     assert.deepEqual({ ...row }, { product_id: null });
   });
 
@@ -418,6 +426,25 @@ describe("ordering", () => {
 });
 
 describe("neighbouring features", () => {
+  test("the migration needs no helper that production does not have", async () => {
+    // The early CMS files of this repository never ran there, so this function is missing.
+    const migration = readFileSync(
+      new URL("../supabase/migrations/20261224195835_section_banners.sql", import.meta.url),
+      "utf8",
+    );
+    let touched;
+    await undone(async (tx) => {
+      await tx`drop table public.cms_section_banners cascade`;
+      await tx`drop function public.touch_updated_at() cascade`;
+      await tx.unsafe(migration).simple();
+      await tx`insert into public.cms_section_banners (section_type, section_slug, updated_at)
+        values ('brand', ${sections[0]}, '2020-01-01')`;
+      [touched] = await tx`update public.cms_section_banners set sort_order = 1
+        returning updated_at > '2020-01-02' as now`;
+    });
+    assert.deepEqual({ ...touched }, { now: true });
+  });
+
   test("an image used by a banner cannot be deleted from the media library", async () => {
     const paths = ["mobile", "desktop"].map((name) => `${prefix}/${name}.webp`);
     const url = (path) => `https://media.example.test/storage/v1/object/public/cms-media/${path}`;
