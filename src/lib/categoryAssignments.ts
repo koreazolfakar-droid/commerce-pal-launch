@@ -10,10 +10,12 @@ export type ManagedCategoryIdentity = {
  * Product Type contains a custom merchandising label. Only legacy products
  * without a category assignment may use the old name-based matching.
  */
-export function productsInManagedCategory(
-  products: StoreProduct[],
+export function productsInManagedCategory<
+  T extends { node: Pick<StoreProduct["node"], "categoryId" | "productType"> },
+>(
+  products: T[],
   category: ManagedCategoryIdentity,
-): StoreProduct[] {
+): T[] {
   const normalizedName = category.name.trim().toLocaleLowerCase();
 
   return products.filter(({ node }) => {

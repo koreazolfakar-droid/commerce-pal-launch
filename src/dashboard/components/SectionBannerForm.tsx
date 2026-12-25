@@ -168,7 +168,7 @@ export default function SectionBannerForm({
       ((lang === "ar" && product.titleAr) || product.title) +
       (product.state === "sold_out" ? ` (${t("Sold out")})` : "");
     const inSection = (product: BannerProduct) =>
-      form.sectionSlug !== "" &&
+      form.sectionType !== "deals" && form.sectionSlug !== "" &&
       (form.sectionType === "brand" ? product.brandSlug : product.categorySlug) ===
         form.sectionSlug;
     const options = products
@@ -177,7 +177,7 @@ export default function SectionBannerForm({
       .map((product) => ({ ...product, label: label(product), inSection: inSection(product) }));
     return [
       { label: t("Products of this section"), options: options.filter((o) => o.inSection) },
-      { label: t("Other products"), options: options.filter((o) => !o.inSection) },
+      { label: form.sectionType === "deals" ? (lang === "ar" ? "المنتجات" : "Products") : t("Other products"), options: options.filter((o) => !o.inSection) },
     ].filter((group) => group.options.length);
   }, [form.productId, form.sectionSlug, form.sectionType, lang, products, t]);
   const linkedProduct = products.find((product) => product.id === form.productId);
@@ -204,7 +204,7 @@ export default function SectionBannerForm({
   const save = async () => {
     if (saving) return;
     const problem = !section
-      ? "Choose the brand or category first."
+      ? "Choose a section"
       : form.isEnabled && !mobileUrl
         ? "Add a mobile image before turning the banner on."
         : form.startsAt && form.endsAt && Date.parse(form.endsAt) <= Date.parse(form.startsAt)
@@ -386,9 +386,11 @@ export default function SectionBannerForm({
           </div>
 
           <Field
-            label={t("Brand or category")}
+            label={lang === "ar" ? "قسم الصفحة الرئيسية" : "Home section"}
             hint={
-              form.sectionSlug && !section
+              section?.type === "deals"
+                ? (lang === "ar" ? "تظهر الصورة عند وجود عروض في قسم عروض اليوم." : "Appears when today’s deals are shown on the home page.")
+                : form.sectionSlug && !section
                 ? t("This brand or category no longer exists. Choose another section.")
                 : section && !section.onStore
                   ? t(
@@ -411,6 +413,9 @@ export default function SectionBannerForm({
               <option value="" disabled>
                 {t("Choose a section")}
               </option>
+              {sections.filter((entry) => entry.type === "deals").map((entry) => (
+                <option key={entry.slug} value={`deals:${entry.slug}`}>{name(entry)}</option>
+              ))}
               {(["brand", "category"] as const).map((type) => (
                 <optgroup
                   key={type}
@@ -430,7 +435,9 @@ export default function SectionBannerForm({
 
           <Field
             label={t("Open a product (optional)")}
-            hint={t("Without a product, the picture opens the section page.")}
+            hint={form.sectionType === "deals"
+              ? (lang === "ar" ? "بدون اختيار منتج، تفتح الصورة كل العروض." : "Without a product, the picture opens all deals.")
+              : t("Without a product, the picture opens the section page.")}
           >
             <select
               className="sc-sf-input min-h-11"

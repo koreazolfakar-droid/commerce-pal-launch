@@ -21,7 +21,9 @@ export function useHeroRotation(slideIds: string[]) {
   }>({ direction: 1 });
   const [playing, setPlaying] = useState(true);
   const [neighborsReady, setNeighborsReady] = useState(false);
-  const [held, setHeld] = useState(false);
+  const [hovered, setHovered] = useState(false);
+  const [touching, setTouching] = useState(false);
+  const [focused, setFocused] = useState(false);
   const [onScreen, setOnScreen] = useState(true);
   const [tabVisible, setTabVisible] = useState(true);
 
@@ -41,18 +43,26 @@ export function useHeroRotation(slideIds: string[]) {
   };
 
   useEffect(() => {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) setPlaying(false);
+    const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const respectMotion = () => {
+      if (motion.matches) setPlaying(false);
+    };
+    respectMotion();
+    motion.addEventListener("change", respectMotion);
     const onVisibility = () => setTabVisible(!document.hidden);
     onVisibility();
     document.addEventListener("visibilitychange", onVisibility);
-    return () => document.removeEventListener("visibilitychange", onVisibility);
+    return () => {
+      motion.removeEventListener("change", respectMotion);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
   }, []);
 
   useEffect(() => {
     const stage = stageRef.current;
     if (!stage || count < 2) return;
     const observer = new IntersectionObserver(
-      ([entry]) => setOnScreen(Boolean(entry?.isIntersecting)),
+      ([entry]) => setOnScreen(entry.intersectionRatio >= 0.25),
       { threshold: 0.25 },
     );
     observer.observe(stage);
@@ -63,19 +73,32 @@ export function useHeroRotation(slideIds: string[]) {
     };
   }, [count]);
 
-  const running = playing && !held && onScreen && tabVisible && count > 1;
+  const running =
+    playing && !hovered && !touching && !focused && onScreen && tabVisible && count > 1;
   useEffect(() => {
     if (!running) return;
     let cancelled = false;
-    const timer = window.setTimeout(async () => {
+    let timer: number;
+    const advance = async () => {
       // Never slide in an empty frame: wait for the next artwork to be decoded.
       // A failed image is reported by its own onError, which drops that banner.
       const nextImage = stageRef.current?.querySelector<HTMLImageElement>(
         '.home-hero-layer[data-next="true"] img',
       );
-      await nextImage?.decode().catch(() => undefined);
+      if (!nextImage) {
+        timer = window.setTimeout(advance, HERO_ROTATION_MS);
+        return;
+      }
+      try {
+        await nextImage.decode();
+      } catch {
+        // A responsive source change or failed image must not expose a blank frame.
+        if (!cancelled) timer = window.setTimeout(advance, HERO_ROTATION_MS);
+        return;
+      }
       if (!cancelled) setView({ activeId: nextId, leavingId: activeId, direction: 1 });
-    }, HERO_ROTATION_MS);
+    };
+    timer = window.setTimeout(advance, HERO_ROTATION_MS);
     return () => {
       cancelled = true;
       window.clearTimeout(timer);
@@ -86,7 +109,11 @@ export function useHeroRotation(slideIds: string[]) {
     stageRef,
     activeIndex,
     nextId,
-    leavingId: view.leavingId === activeId ? undefined : view.leavingId,
+    leavingId:
+      view.activeId === activeId && view.leavingId && slideIds.includes(view.leavingId)
+        ? view.leavingId
+        : undefined,
+    finishTransition: () => setView((current) => ({ ...current, leavingId: undefined })),
     direction: view.direction,
     neighborsReady,
     playing,
@@ -94,13 +121,13 @@ export function useHeroRotation(slideIds: string[]) {
     show,
     step,
     holdHandlers: {
-      onPointerEnter: (event: PointerEvent) => event.pointerType === "mouse" && setHeld(true),
-      onPointerLeave: () => setHeld(false),
-      onPointerDown: () => setHeld(true),
-      onPointerUp: (event: PointerEvent) => event.pointerType !== "mouse" && setHeld(false),
-      onPointerCancel: () => setHeld(false),
-      onFocus: (event: FocusEvent) => event.target.matches(":focus-visible") && setHeld(true),
-      onBlur: () => setHeld(false),
+      onPointerEnter: (event: PointerEvent) => event.pointerType === "mouse" && setHovered(true),
+      onPointerLeave: () => setHovered(false),
+      onPointerDown: (event: PointerEvent) => event.pointerType !== "mouse" && setTouching(true),
+      onPointerUp: () => setTouching(false),
+      onPointerCancel: () => setTouching(false),
+      onFocus: (event: FocusEvent) => setFocused(event.target.matches(":focus-visible")),
+      onBlur: () => setFocused(false),
     },
   };
 }

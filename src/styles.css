@@ -798,8 +798,8 @@
   }
   .policy-content :is(h2, h3, h4) {
     margin-block: 1.5rem 0.75rem;
-    font-size: 1.25rem;
-    font-weight: 700;
+    font-size: 1.125rem;
+    font-weight: var(--weight-bold);
   }
   .policy-content :is(ul, ol) {
     padding-inline-start: 1.5rem;

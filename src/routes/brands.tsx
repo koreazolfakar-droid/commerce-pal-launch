@@ -1,4 +1,4 @@
-import { useSuspenseQuery } from "@tanstack/react-query";
+import { BrandLink } from "@/components/BrandLink";
 import { createFileRoute } from "@tanstack/react-router";
 
 import { BrandLogo } from "@/components/BrandLogo";
@@ -10,7 +10,9 @@ import {
   brandsForDirectory,
   buildStoreBrands,
 } from "@/lib/brandDirectory";
-import { cmsSeoPage, fetchCmsSnapshot } from "@/lib/cms";
+import { cmsSeoPage } from "@/lib/cms";
+import { cmsQueryOptions } from "@/lib/cmsQuery";
+import { sectionNavigation } from "@/lib/sectionCatalog";
 import { useLanguage } from "@/lib/i18n";
 import { catalogQueryOptions } from "@/lib/queries";
 import { absoluteUrl, canonicalLink } from "@/lib/seo";
@@ -19,11 +21,12 @@ import { STORE_NAME } from "@/lib/storeConfig";
 export const Route = createFileRoute("/brands")({
   errorComponent: CatalogLoadError,
   loader: async ({ context }) => {
-    const [, cms] = await Promise.all([
-      context.queryClient.ensureQueryData(catalogQueryOptions()),
-      fetchCmsSnapshot(),
+    const [navigation, cms] = await Promise.all([
+      sectionNavigation(context.queryClient),
+      context.queryClient.fetchQuery(cmsQueryOptions()),
     ]);
-    return { cms };
+    const catalog = navigation ?? await context.queryClient.fetchQuery(catalogQueryOptions());
+    return { cms, brands: catalog.brands };
   },
   head: ({ loaderData }) => {
     const seo = loaderData ? cmsSeoPage(loaderData.cms, "brands") : undefined;
@@ -50,8 +53,8 @@ export const Route = createFileRoute("/brands")({
 });
 
 function BrandsPage() {
-  const { data: catalog } = useSuspenseQuery(catalogQueryOptions());
-  const { cms } = Route.useLoaderData();
+  const catalog = Route.useLoaderData();
+  const { cms } = catalog;
   const { language } = useLanguage();
   const brands = brandsForDirectory(
     applyCmsBrands(buildStoreBrands(catalog.brands, undefined), cms.brands),
@@ -68,12 +71,12 @@ function BrandsPage() {
 
         <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-4 sm:gap-4 md:grid-cols-5 lg:grid-cols-6">
           {brands.map((brand) => {
-            const href = brand.href || `/brand/${brand.slug}`;
             const countLabel = brand.count ? brandCountLabel(brand.count, language) : undefined;
             return (
-              <a
+              <BrandLink
                 key={brand.slug}
-                href={href}
+                slug={brand.slug}
+                href={brand.href}
                 className="group flex min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-card text-center transition-colors hover:border-foreground/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
                 aria-label={countLabel ? `${brand.label}, ${countLabel}` : brand.label}
               >
@@ -95,7 +98,7 @@ function BrandsPage() {
                     {countLabel}
                   </span>
                 ) : null}
-              </a>
+              </BrandLink>
             );
           })}
         </div>

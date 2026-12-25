@@ -102,7 +102,7 @@ describe("section banners page", () => {
     await snap(page, "banners-empty");
     await page.getByRole("button", { name: "New banner" }).first().click();
     const dialog = page.getByRole("dialog", { name: "New banner" });
-    await dialog.getByLabel("Brand or category").selectOption(`brand:${slug("Apple")}`);
+    await dialog.getByLabel("Home section").selectOption(`brand:${slug("Apple")}`);
 
     // Turning it on without an image is refused before anything is sent.
     await dialog.getByRole("switch", { name: "Visible on the store" }).click();
@@ -139,7 +139,7 @@ describe("section banners page", () => {
     });
     await page.getByRole("button", { name: "New banner" }).first().click();
     const dialog = page.getByRole("dialog", { name: "New banner" });
-    await dialog.getByLabel("Brand or category").selectOption(`brand:${slug("Apple")}`);
+    await dialog.getByLabel("Home section").selectOption(`brand:${slug("Apple")}`);
     await dialog
       .getByLabel("Mobile image", { exact: true })
       .setInputFiles({ name: "apple.png", mimeType: "image/png", buffer: picture });
@@ -148,7 +148,7 @@ describe("section banners page", () => {
     await dialog.getByRole("button", { name: "Saving…" }).waitFor();
     for (const field of [
       dialog.getByRole("switch", { name: "Visible on the store" }),
-      dialog.getByLabel("Brand or category"),
+      dialog.getByLabel("Home section"),
       dialog.getByLabel("Mobile image", { exact: true }),
       dialog.getByLabel("Ends (optional)"),
     ])
@@ -231,16 +231,17 @@ describe("section banners page", () => {
     const page = await open();
     await page.getByRole("button", { name: `Edit ${slug("renamed")}` }).click();
     const dialog = page.getByRole("dialog", { name: "Edit banner" });
-    const choice = dialog.getByLabel("Brand or category");
+    const choice = dialog.getByLabel("Home section");
     // It must not look as if another section were already chosen.
     assert.equal(await choice.inputValue(), "");
     await dialog
       .getByText("This brand or category no longer exists. Choose another section.")
       .waitFor();
     await dialog.getByRole("button", { name: "Save" }).click();
-    await dialog.getByRole("alert").getByText("Choose the brand or category first.").waitFor();
+    await dialog.getByRole("alert").getByText("Choose a section").waitFor();
 
-    const first = await choice.locator("option:enabled").first().getAttribute("value");
+    const first = "deals:deals";
+    assert.equal(await choice.locator('option[value="deals:deals"]').textContent(), "Today’s deals");
     await choice.selectOption(first);
     await dialog.getByRole("button", { name: "Save" }).click();
     await dialog.waitFor({ state: "detached" });

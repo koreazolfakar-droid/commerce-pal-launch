@@ -113,7 +113,7 @@ test("account support remains first-party and never hands users to Shopify", asy
   assert.doesNotMatch(infoPage, /secure Shopify account page|SHOPIFY_ACCOUNT_URL|myshopify/);
 });
 
-test("homepage uses CMS hero slides and preloads its immediate fallback without blocking on catalog", async () => {
+test("homepage uses fresh CMS hero state and preloads only a valid slide without blocking on catalog", async () => {
   const [home, hero] = await Promise.all([
     source("src/routes/index.tsx"),
     source("src/components/HomeHero.tsx"),
@@ -121,14 +121,16 @@ test("homepage uses CMS hero slides and preloads its immediate fallback without 
   assert.doesNotMatch(home, /ensureQueryData\(newestQueryOptions\(\)\)/);
   assert.doesNotMatch(home, /collectionQueryOptions\(HOME_HERO_COLLECTION_HANDLE, 4\)/);
   assert.match(home, /const catalogReady = Boolean\(catalog\)/);
-  assert.match(home, /cmsHeroSlides=\{cms\.heroSlides\}/);
+  assert.match(home, /heroState: await fetchPublicHeroSlides\(\)/);
+  assert.match(home, /<HomeHero heroState=\{heroState\}/);
   assert.match(home, /useQuery\(cmsQueryOptions\(\)\)/);
   assert.match(home, /rel: "preload"(?: as const)?,\s*as: "image"(?: as const)?/);
   assert.match(home, /media: "\(max-width: 639px\)"/);
   assert.match(home, /media: "\(min-width: 640px\)"/);
   assert.match(hero, /localizeHeroSlide/);
   assert.match(hero, /const renderedSlides = localizedCmsSlides/);
-  assert.match(hero, /localizedCmsSlides\.length \? "supabase-cms" : "placeholder"/);
+  assert.match(hero, /cmsSlide \? "supabase-cms" : heroStatus/);
+  assert.match(hero, /data-hero-state=\{heroStatus\}/);
   assert.match(hero, /"supabase-cms"/);
 });
 
