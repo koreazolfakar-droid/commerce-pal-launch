@@ -537,6 +537,8 @@ export function resolveBrand(
 export interface CatalogFacet {
   slug: string;
   label: string;
+  /** Arabic name set by staff; only managed categories have one. */
+  labelAr?: string | null;
   count: number;
   icon?: LucideIcon;
 }

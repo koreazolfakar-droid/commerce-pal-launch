@@ -88,6 +88,7 @@ test("unloaded brand shelves do not display productless headings", async () => {
           catalog: buildCatalogIndex([]),
           collections: [],
           brands: [{ slug: "apple", label: "Apple" }],
+          banners: [],
           excludedProductIds: new Set(),
         }),
       ),

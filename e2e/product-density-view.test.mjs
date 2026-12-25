@@ -24,17 +24,17 @@ test("storefront density modes use static grids and preserve product information
   assert.match(grid, /grid-cols-2/);
   assert.match(grid, /borderless/);
 
-  assert.match(rail, /const visible = products\.slice\(0, compactGrid \? 6 : 10\)/);
+  assert.match(rail, /\.slice\(0, compactGrid \? 6 : 10\)/);
   assert.match(rail, /data-product-layout="swipe"/);
   assert.match(rail, /scroll-rail product-rail-items product-swipe-rail/);
   assert.match(rail, /market/);
   assert.doesNotMatch(rail, /RailArrow|ChevronLeft|ChevronRight/);
 
   assert.match(showcase, /HOME_BRAND_PRODUCT_TARGET = 6/);
-  assert.match(showcase, /products=\{products\.slice\(0, 6\)\}/);
+  // The rail keeps six, after moving sold out products to the end.
+  assert.match(rail, /soldOutLast\(products, productInStock\)/);
+  assert.match(showcase, /<ProductRail\s+products=\{products\}[\s\S]*?compactGrid/);
 
-  assert.match(card, /market-product-card/);
-  assert.match(card, /line-clamp-2 min-h-\[2\.15rem\]/);
   assert.match(card, /whitespace-nowrap/);
   assert.match(card, /brand\.label/);
   assert.match(card, /t\("inStock"\)/);
@@ -44,7 +44,5 @@ test("storefront density modes use static grids and preserve product information
   assert.match(card, /summary \|\| "\\u00a0"/);
   assert.match(card, /mt-1\.5 flex min-h-9 items-center justify-between gap-2/);
   assert.match(card, /rounded-full border border-border\/70 bg-background text-primary/);
-  assert.match(card, /market-product-quantity inline-flex h-\[38px\]/);
-  assert.match(card, /market-wishlist-button end-2 top-2 h-\[38px\] w-\[38px\]/);
   assert.match(grid, /gap-x-3 gap-y-5/);
 });

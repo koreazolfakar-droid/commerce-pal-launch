@@ -1909,4 +1909,86 @@ export const dashboardUiArabic: Record<string, string> = {
     "سعر الصرف والضريبة وترقيم الفواتير وما يُطبع على الإيصالات.",
   "Every sale from the register and the website, with credit notes and payments.":
     "كل مبيعات الصندوق والموقع، مع الإشعارات الدائنة والدفعات.",
+  "Section banners": "لوحات الأقسام",
+  "A picture above a brand or category on the home page.":
+    "صورة فوق قسم الماركة أو الفئة بالصفحة الرئيسية.",
+  "New banner": "لوحة جديدة",
+  "Edit banner": "تعديل اللوحة",
+  "Only the section and the mobile image are required.":
+    "المطلوب بس القسم وصورة الموبايل. الباقي اختياري.",
+  "Visible on the store": "ظاهرة بالموقع",
+  "When it is off, only the picture disappears. If the home page shows this section only because of its banner, the section goes too.":
+    "إذا مطفية، بتختفي الصورة بس. وإذا القسم ظاهر بالصفحة الرئيسية بس لأن إلو لوحة، بيختفي معها.",
+  "This is how it will look": "هيك رح تبين",
+  "On a phone": "على الموبايل",
+  "On a computer": "على الكمبيوتر",
+  "Change the image": "تغيير الصورة",
+  "Add an image": "إضافة صورة",
+  "Change the desktop image": "تغيير صورة الكمبيوتر",
+  "Add a desktop image": "إضافة صورة للكمبيوتر",
+  "Remove the desktop image": "إزالة صورة الكمبيوتر",
+  "Best size": "أحسن مقاس",
+  "Adjust the mobile banner": "ضبط لوحة الموبايل",
+  "Adjust the desktop banner": "ضبط لوحة الكمبيوتر",
+  "Mobile banner compression preview": "معاينة ضغط لوحة الموبايل",
+  "Desktop banner compression preview": "معاينة ضغط لوحة الكمبيوتر",
+  "Brand or category": "الماركة أو الفئة",
+  "Choose a section": "اختر القسم",
+  "Brand sections": "الماركات",
+  "Category sections": "الفئات",
+  "This section has no published products or is hidden, so it will not show yet.":
+    "هالقسم مخفي أو ما فيه منتجات منشورة، فما رح يظهر حالياً.",
+  "Open a product (optional)": "افتح منتج عند الضغط (اختياري)",
+  "Without a product, the picture opens the section page.":
+    "بدون منتج، الصورة بتفتح صفحة القسم.",
+  "No product": "بدون منتج",
+  "Archived product": "منتج مؤرشف",
+  "Products of this section": "منتجات هالقسم",
+  "Other products": "منتجات تانية",
+  "Turn it off when the product sells out": "اطفيها إذا خلص المنتج",
+  "The section and its products stay on the store.": "القسم ومنتجاته بيضلوا بالموقع.",
+  "Starts (optional)": "بتبدأ (اختياري)",
+  "Ends (optional)": "بتنتهي (اختياري)",
+  "Desktop image (optional)": "صورة الكمبيوتر (اختياري)",
+  "Without it, computers show the mobile image, cropped to a wider strip.":
+    "بدونها، الكمبيوتر بيعرض صورة الموبايل مقصوصة على شريط أعرض.",
+  "Focus of the mobile image": "نقطة التركيز بصورة الموبايل",
+  "Focus of the desktop image": "نقطة التركيز بصورة الكمبيوتر",
+  "Left to right": "من اليسار لليمين",
+  "Top to bottom": "من فوق لتحت",
+  "Choose the brand or category first.": "اختر الماركة أو الفئة أول.",
+  "Add a mobile image before turning the banner on.": "أضف صورة موبايل قبل ما تفعّل اللوحة.",
+  "The end date must be after the start date.": "تاريخ النهاية لازم يكون بعد تاريخ البداية.",
+  "Banner saved.": "انحفظت اللوحة.",
+  "Something went wrong.": "صار خطأ. جرّب مرة تانية.",
+  "Saving the section banner failed": "ما قدرنا نحفظ اللوحة",
+  "Loading section banners failed": "ما قدرنا نحمّل اللوحات",
+  "Filter section banners": "تصفية اللوحات",
+  "No section banners yet": "ما في لوحات بعد",
+  "The home page works as usual without them. Add one to put a picture above a brand or category.":
+    "الصفحة الرئيسية شغّالة عادي بدونها. أضف لوحة لتحط صورة فوق ماركة أو فئة.",
+  "No banners of this kind yet.": "ما في لوحات من هالنوع بعد.",
+  "Add an image to turn it on": "أضف صورة لتقدر تفعّلها",
+  "The section itself is not on the store": "القسم نفسه مش ظاهر بالموقع",
+  "Drag to reorder": "اسحب للترتيب",
+  "Move {name} up": "نقل {name} لفوق",
+  "Move {name} down": "نقل {name} لتحت",
+  "{name} moved to position {position} of {total}":
+    "صار {name} بالترتيب {position} من {total}",
+  "Sections with a visible banner come first on the home page, in this order. The others keep their usual place.":
+    "الأقسام اللي إلها لوحة ظاهرة بتطلع أول شي بالصفحة الرئيسية، بهالترتيب. والباقي بيضل بمكانو المعتاد.",
+  "Dashboard authentication is required.": "لازم تسجّل دخولك على لوحة التحكم أول.",
+  "Dashboard verification expired. Verify again, then repeat this action.":
+    "انتهت صلاحية التحقق. تحقّق من جديد وبعدها أعد المحاولة.",
+  "Section banners are not set up in the database yet. Apply the section banners migration first.":
+    "لوحات الأقسام لسا مش مجهّزة بقاعدة البيانات. لازم ينطبّق ملف القاعدة الخاص فيها أول.",
+  "The list changed in another window, so the new order was not saved. The latest list is shown now.":
+    "القائمة تغيّرت من نافذة تانية، فما انحفظ الترتيب الجديد. هلق ظاهرة آخر نسخة.",
+  "This brand or category no longer exists. Choose another section.":
+    "هالماركة أو الفئة ما عادت موجودة. اختر قسم تاني.",
+  "This banner no longer exists. Refresh the page.": "هاللوحة ما عادت موجودة. حدّث الصفحة.",
+  "This section already has a banner.": "هالقسم إله لوحة من قبل.",
+  "Sold out": "نفد المخزون",
+  "Drag to position the banner, or zoom in. It always fills its frame.":
+    "اسحب لتضبط مكان الصورة، أو كبّرها. دايماً بتعبّي الإطار.",
 };

@@ -69,6 +69,7 @@ const NAVIGATION_GROUPS: { label: string; items: string[] }[] = [
       "Homepage",
       "Deals",
       "Hero banners",
+      "Section banners",
       "Navigation",
       "Media library",
       "Promotions",
@@ -219,6 +220,7 @@ const customersPage = lazyPage(() => import("@/dashboard/pages/CustomersPage"));
 const customerDetailPage = lazyPage(() => import("@/dashboard/pages/CustomerDetailPage"));
 const homepagePage = lazyPage(() => import("@/dashboard/pages/HomepageBuilder"));
 const heroBannersPage = lazyPage(() => import("@/dashboard/pages/HeroBannersPage"));
+const sectionBannersPage = lazyPage(() => import("@/dashboard/pages/SectionBannersPage"));
 const brandsPage = lazyPage(() => import("@/dashboard/pages/BrandsPage"));
 const navigationPage = lazyPage(() => import("@/dashboard/pages/NavigationPage"));
 const seoPage = lazyPage(() => import("@/dashboard/pages/SeoPage"));
@@ -639,6 +641,22 @@ const routes: DashboardRouteDefinition[] = [
       section: "Store content",
       label: "Hero banners",
       icon: "Image",
+      order: 1,
+    },
+  }),
+  staticRoute({
+    id: "section-banners",
+    path: "/dashboard/homepage/section-banners",
+    page: sectionBannersPage,
+    meta: {
+      eyebrow: "Store content / CMS",
+      title: "Section banners",
+      description: "A picture above a brand or category on the home page.",
+    },
+    navigation: {
+      section: "Store content",
+      label: "Section banners",
+      icon: "Images",
       order: 1,
     },
   }),
