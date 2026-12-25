@@ -2,31 +2,24 @@ import { Link } from "@tanstack/react-router";
 
 import { HeroScene } from "@/components/HeroScene";
 import { ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useMemo, useRef, useState, type CSSProperties } from "react";
 
 import { TrustBenefitsRail } from "@/components/TrustBenefitsRail";
-import { localizeHeroSlide, type CmsHeroSlide } from "@/lib/cms";
-import { CRITICAL_HERO_DESKTOP_URL, CRITICAL_HERO_MOBILE_URL } from "@/lib/criticalHero";
+import { localizeHeroSlide, type CmsHeroState } from "@/lib/cms";
 import { useHeroRotation } from "@/hooks/useHeroRotation";
 import { useLanguage } from "@/lib/i18n";
 
 export function HomeHero({
-  cmsHeroSlides = [],
+  heroState,
   showBenefits = true,
 }: {
-  cmsHeroSlides?: CmsHeroSlide[];
+  heroState?: CmsHeroState;
   showBenefits?: boolean;
 }) {
   const { t, language } = useLanguage();
   const [failedCmsSlideIds, setFailedCmsSlideIds] = useState<string[]>([]);
-  const [placeholderFailed, setPlaceholderFailed] = useState(false);
-  const placeholderRef = useRef<HTMLImageElement>(null);
-
-  // An image that already failed during server render never fires onError after hydration.
-  useEffect(() => {
-    const img = placeholderRef.current;
-    if (img && img.complete && img.naturalWidth === 0) setPlaceholderFailed(true);
-  }, []);
+  const resolvedHeroState = heroState ?? { status: "loading" as const, slides: [] };
+  const cmsHeroSlides = resolvedHeroState.slides;
   const localizedCmsSlides = useMemo(
     () =>
       cmsHeroSlides
@@ -37,6 +30,10 @@ export function HomeHero({
 
   const renderedSlides = localizedCmsSlides;
   const slideCount = renderedSlides.length;
+  const heroStatus =
+    resolvedHeroState.status === "success" && renderedSlides.length === 0
+      ? "error"
+      : resolvedHeroState.status;
   const swipe = useRef<{ x: number; y: number } | null>(null);
   const {
     stageRef,
@@ -61,7 +58,7 @@ export function HomeHero({
     const distance = Math.abs(index - activeIndex);
     return neighborsReady && (distance === 1 || distance === slideCount - 1);
   });
-  const heroSource = localizedCmsSlides.length ? "supabase-cms" : "placeholder";
+  const heroSource = cmsSlide ? "supabase-cms" : heroStatus;
 
   return (
     <>
@@ -87,6 +84,7 @@ export function HomeHero({
         }}
         data-testid="home-hero"
         data-hero-source={heroSource}
+        data-hero-state={heroStatus}
         data-hero-id={cmsSlide?.id}
         data-hero-handle={cmsSlide ? `cms:${cmsSlide.id}` : "none"}
         className={`${cmsSlide ? "relative isolate w-full min-w-0 max-w-full overflow-hidden" : "relative isolate h-[clamp(15rem,62vw,20rem)] w-full max-w-full min-w-0 overflow-hidden rounded-lg border border-hero-border bg-hero text-hero-foreground sm:h-[22rem] md:h-[24rem] lg:h-[28rem] xl:h-[30rem]"}`}
@@ -129,41 +127,28 @@ export function HomeHero({
               );
             })}
           </div>
-        ) : placeholderFailed ? (
-          // The stored hero image is unavailable: show a plain branded panel
-          // instead of a broken-image icon on a dark box.
+        ) : (
           <div
-            data-testid="home-hero-fallback"
-            className="absolute inset-0 z-[1] flex flex-col items-start justify-end gap-4 p-5 sm:p-8"
+            data-testid="home-hero-state-panel"
+            data-hero-state={heroStatus}
+            aria-busy={heroStatus === "loading" || undefined}
+            className="absolute inset-0 z-[1] flex flex-col items-start justify-end gap-4 bg-hero p-5 text-hero-foreground sm:p-8"
           >
-            <p className="max-w-md text-xl font-semibold leading-snug sm:text-3xl">
+            <p
+              className="max-w-md text-xl font-semibold leading-snug sm:text-3xl"
+              role={heroStatus === "error" ? "alert" : heroStatus === "loading" ? "status" : undefined}
+            >
               {t("heroFallbackTitle")}
             </p>
-            <Link
-              to="/shop"
-              className="inline-flex min-h-11 items-center rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
-            >
-              {t("browseProducts")}
-            </Link>
+            {heroStatus !== "loading" ? (
+              <Link
+                to="/shop"
+                className="inline-flex min-h-11 items-center rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+              >
+                {t("browseProducts")}
+              </Link>
+            ) : null}
           </div>
-        ) : (
-          <picture
-            data-testid="home-hero-media"
-            aria-hidden="true"
-            className="absolute inset-0 z-[1] block overflow-hidden bg-hero"
-          >
-            <source media="(max-width: 639px)" srcSet={CRITICAL_HERO_MOBILE_URL} />
-            <img
-              src={CRITICAL_HERO_DESKTOP_URL}
-              alt=""
-              loading="eager"
-              fetchPriority="high"
-              decoding="async"
-              ref={placeholderRef}
-              onError={() => setPlaceholderFailed(true)}
-              className="h-full w-full object-cover"
-            />
-          </picture>
         )}
 
         {slideCount > 1 && (

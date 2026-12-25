@@ -1,13 +1,15 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.116.0";
 
-function headers(_req: Request) {
+function headers(_req: Request, noStore = false) {
   return {
     "Access-Control-Allow-Origin": "*",
     "Access-Control-Allow-Headers": "content-type, apikey, authorization",
     "Access-Control-Allow-Methods": "GET, OPTIONS",
     "Content-Type": "application/json; charset=utf-8",
-    "Cache-Control": "public, max-age=30, s-maxage=60, stale-while-revalidate=300",
+    "Cache-Control": noStore
+      ? "private, no-store, max-age=0, must-revalidate"
+      : "public, max-age=30, s-maxage=60, stale-while-revalidate=300",
     "X-Content-Type-Options": "nosniff",
   };
 }
@@ -24,6 +26,59 @@ function serviceKey() {
     }
   }
   return Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")?.trim() || "";
+}
+
+function versionedImageUrl(value: unknown, version: string) {
+  if (typeof value !== "string" || !value) return null;
+  try {
+    const url = new URL(value);
+    if (url.protocol !== "https:") return value;
+    url.searchParams.set("hero_v", version);
+    return url.toString();
+  } catch {
+    return value;
+  }
+}
+
+function projectHeroRow(row: Record<string, unknown>) {
+  const version = typeof row.updated_at === "string" && row.updated_at.trim()
+    ? row.updated_at
+    : String(row.id);
+  return {
+    id: row.id,
+    title: row.title ?? null,
+    title_en: row.title_en ?? null,
+    title_ar: row.title_ar ?? null,
+    subtitle: row.subtitle ?? null,
+    subtitle_en: row.subtitle_en ?? null,
+    subtitle_ar: row.subtitle_ar ?? null,
+    eyebrow_en: row.eyebrow_en ?? null,
+    eyebrow_ar: row.eyebrow_ar ?? null,
+    image_url: versionedImageUrl(row.image_url, version),
+    mobile_image_url: versionedImageUrl(row.mobile_image_url, version),
+    image_alt_en: row.image_alt_en ?? null,
+    image_alt_ar: row.image_alt_ar ?? null,
+    mobile_image_alt_en: row.mobile_image_alt_en ?? null,
+    mobile_image_alt_ar: row.mobile_image_alt_ar ?? null,
+    button_label: row.button_label ?? null,
+    button_label_en: row.button_label_en ?? null,
+    button_label_ar: row.button_label_ar ?? null,
+    target_type: row.target_type ?? "none",
+    target_value: row.target_value ?? null,
+    secondary_button_label_en: row.secondary_button_label_en ?? null,
+    secondary_button_label_ar: row.secondary_button_label_ar ?? null,
+    secondary_target_type: row.secondary_target_type ?? "none",
+    secondary_target_value: row.secondary_target_value ?? null,
+    sort_order: row.sort_order ?? 0,
+    content_alignment: row.content_alignment ?? "start",
+    overlay_opacity: row.overlay_opacity ?? 20,
+    button_style: row.button_style ?? "primary",
+    secondary_button_style: row.secondary_button_style ?? "secondary",
+    content_theme: row.content_theme ?? "light",
+    open_in_new_tab: row.open_in_new_tab ?? false,
+    secondary_open_in_new_tab: row.secondary_open_in_new_tab ?? false,
+    visual_config: row.visual_config ?? {},
+  };
 }
 
 Deno.serve(async (req: Request) => {
@@ -49,6 +104,7 @@ Deno.serve(async (req: Request) => {
   });
   const nowIso = new Date().toISOString();
   const scope = new URL(req.url).searchParams.get("scope");
+  const heroHeaders = headers(req, scope === "hero");
 
   if (scope === "hero") {
     const heroResult = await db
@@ -58,62 +114,23 @@ Deno.serve(async (req: Request) => {
       .or(`starts_at.is.null,starts_at.lte.${nowIso}`)
       .or(`ends_at.is.null,ends_at.gt.${nowIso}`)
       .order("sort_order")
-      .limit(1)
-      .maybeSingle();
+      .order("created_at");
 
     if (heroResult.error) {
       console.error("public-cms hero query failed", heroResult.error.message);
       return new Response(JSON.stringify({ error: "cms_hero_query_failed" }), {
         status: 500,
-        headers: headers(req),
+        headers: heroHeaders,
       });
     }
 
-    const row = heroResult.data;
-    const hero =
-      row &&
-      typeof row.image_url === "string" &&
-      row.image_url.trim()
-        ? {
-            id: row.id,
-            title: row.title ?? null,
-            title_en: row.title_en ?? null,
-            title_ar: row.title_ar ?? null,
-            subtitle: row.subtitle ?? null,
-            subtitle_en: row.subtitle_en ?? null,
-            subtitle_ar: row.subtitle_ar ?? null,
-            eyebrow_en: row.eyebrow_en ?? null,
-            eyebrow_ar: row.eyebrow_ar ?? null,
-            image_url: row.image_url,
-            mobile_image_url: row.mobile_image_url ?? null,
-            image_alt_en: row.image_alt_en ?? null,
-            image_alt_ar: row.image_alt_ar ?? null,
-            mobile_image_alt_en: row.mobile_image_alt_en ?? null,
-            mobile_image_alt_ar: row.mobile_image_alt_ar ?? null,
-            button_label: row.button_label ?? null,
-            button_label_en: row.button_label_en ?? null,
-            button_label_ar: row.button_label_ar ?? null,
-            target_type: row.target_type ?? "none",
-            target_value: row.target_value ?? null,
-            secondary_button_label_en: row.secondary_button_label_en ?? null,
-            secondary_button_label_ar: row.secondary_button_label_ar ?? null,
-            secondary_target_type: row.secondary_target_type ?? "none",
-            secondary_target_value: row.secondary_target_value ?? null,
-            sort_order: row.sort_order ?? 0,
-            content_alignment: row.content_alignment ?? "start",
-            overlay_opacity: row.overlay_opacity ?? 20,
-            button_style: row.button_style ?? "primary",
-            secondary_button_style: row.secondary_button_style ?? "secondary",
-            content_theme: row.content_theme ?? "light",
-            open_in_new_tab: row.open_in_new_tab ?? false,
-            secondary_open_in_new_tab: row.secondary_open_in_new_tab ?? false,
-            visual_config: row.visual_config ?? {},
-          }
-        : null;
+    const heroSlides = (heroResult.data ?? [])
+      .filter((row) => typeof row.image_url === "string" && row.image_url.trim())
+      .map(projectHeroRow);
 
-    return new Response(JSON.stringify({ hero }), {
+    return new Response(JSON.stringify({ heroSlides }), {
       status: 200,
-      headers: headers(req),
+      headers: heroHeaders,
     });
   }
 
@@ -173,41 +190,7 @@ Deno.serve(async (req: Request) => {
 
   const heroSlides = (heroesResult.data ?? [])
     .filter((row) => typeof row.image_url === "string" && row.image_url.trim())
-    .map((row) => ({
-      id: row.id,
-      title: row.title ?? null,
-      title_en: row.title_en ?? null,
-      title_ar: row.title_ar ?? null,
-      subtitle: row.subtitle ?? null,
-      subtitle_en: row.subtitle_en ?? null,
-      subtitle_ar: row.subtitle_ar ?? null,
-      eyebrow_en: row.eyebrow_en ?? null,
-      eyebrow_ar: row.eyebrow_ar ?? null,
-      image_url: row.image_url,
-      mobile_image_url: row.mobile_image_url ?? null,
-      image_alt_en: row.image_alt_en ?? null,
-      image_alt_ar: row.image_alt_ar ?? null,
-      mobile_image_alt_en: row.mobile_image_alt_en ?? null,
-      mobile_image_alt_ar: row.mobile_image_alt_ar ?? null,
-      button_label: row.button_label ?? null,
-      button_label_en: row.button_label_en ?? null,
-      button_label_ar: row.button_label_ar ?? null,
-      target_type: row.target_type,
-      target_value: row.target_value ?? null,
-      secondary_button_label_en: row.secondary_button_label_en ?? null,
-      secondary_button_label_ar: row.secondary_button_label_ar ?? null,
-      secondary_target_type: row.secondary_target_type ?? "none",
-      secondary_target_value: row.secondary_target_value ?? null,
-      sort_order: row.sort_order,
-      content_alignment: row.content_alignment ?? "start",
-      overlay_opacity: row.overlay_opacity ?? 20,
-      button_style: row.button_style ?? "primary",
-      secondary_button_style: row.secondary_button_style ?? "secondary",
-      content_theme: row.content_theme ?? "light",
-      open_in_new_tab: row.open_in_new_tab ?? false,
-      secondary_open_in_new_tab: row.secondary_open_in_new_tab ?? false,
-      visual_config: row.visual_config ?? {},
-    }));
+    .map(projectHeroRow);
 
   const sections = (sectionsResult.data ?? []).map((row) => ({
     id: row.id,

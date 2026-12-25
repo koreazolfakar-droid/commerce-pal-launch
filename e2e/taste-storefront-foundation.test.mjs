@@ -18,10 +18,10 @@ test("deferred homepage product skeleton matches the live horizontal rail", () =
 
 test("deferred product rails do not compete with the critical hero for high-priority images", () => {
   const rail = source("src/components/ProductRail.tsx");
-  const hero = source("src/components/HomeHero.tsx");
+  const heroScene = source("src/components/HeroScene.tsx");
   assert.match(rail, /eagerCount = 0/);
   assert.match(rail, /eager=\{index < eagerCount\}/);
-  assert.match(hero, /fetchPriority="high"/);
+  assert.match(heroScene, /fetchPriority=\{priority \? "high" : "auto"\}/);
 });
 
 test("dense catalog keeps two columns on very narrow phones", () => {
