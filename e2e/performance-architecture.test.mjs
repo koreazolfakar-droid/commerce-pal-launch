@@ -80,7 +80,10 @@ test("homepage LCP preloads only the active versioned CMS hero", async () => {
     read("supabase/functions/public-cms/index.ts"),
   ]);
 
-  assert.match(home, /loader: async \(\) => \(\{ heroState: await fetchPublicHeroSlides\(\) \}\)/);
+  assert.match(home, /heroState: await fetchPublicHeroSlides\(\), adCards: await adCards \};/);
+  // The ad cards start before the hero is awaited, and give up early.
+  assert.match(home, /const adCards = fetchAdCardsOnServer\(\);\s+return \{ heroState: await/);
+  assert.match(await read("src/lib/adCardsQuery.ts"), /SERVER_READ_TIMEOUT_MS = 800;/);
   assert.match(home, /Route\.useLoaderData\(\)/);
   assert.match(home, /currentHero\?\.image_url/);
   assert.match(home, /currentHero\?\.mobile_image_url/);

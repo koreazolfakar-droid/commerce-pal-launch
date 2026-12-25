@@ -7,6 +7,7 @@ import AdCardForm from "@/dashboard/components/AdCardForm";
 import DashboardLoadError from "@/dashboard/components/DashboardLoadError";
 import { PageHeader } from "@/dashboard/components/layout/PageTitle";
 import {
+  AD_CARD_PLACE,
   loadAdCardsWorkspace,
   reorderAdCards,
   setAdCardEnabled,
@@ -242,14 +243,15 @@ export default function AdCardsPage() {
                             {STATUS[status][lang]}
                           </span>
                         ) : (
-                          t("Add a picture and a phrase to turn it on")
+                          <span>{t("Add a picture and a phrase to turn it on")}</span>
                         )}
                         {problem ? <span>{t(problem)}</span> : null}
+                        <span>{t(AD_CARD_PLACE[card.placement])}</span>
                       </div>
                     </div>
 
                     <div className="flex w-full items-center justify-end gap-1 sm:w-auto">
-                      {(["up", "down"] as const).map((direction) => {
+                      {(cards.length > 1 ? (["up", "down"] as const) : []).map((direction) => {
                         const target = cards[index + (direction === "up" ? -1 : 1)];
                         const Icon = direction === "up" ? ChevronUp : ChevronDown;
                         return (
@@ -306,7 +308,7 @@ export default function AdCardsPage() {
           </p>
           <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">
             {t(
-              "The home page shows the first two live cards, in this order. The next one takes the place when a card ends or is turned off.",
+              "To move a card up or down the page, open it and change its place. The home page shows the first two live cards of this list. The next one shows when a card ends or is turned off.",
             )}
           </p>
         </>

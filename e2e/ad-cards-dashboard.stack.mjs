@@ -141,6 +141,9 @@ describe("ad cards page", () => {
     }
     const preview = dialog.locator("[data-ad-card-preview]");
     await preview.getByText("Shop the Anker collection").waitFor();
+    const place = dialog.getByLabel("Place on the home page");
+    assert.equal(await place.locator("option:checked").textContent(), "Under today’s deals");
+    await place.selectOption({ label: "Under the hero" });
     await dialog.getByLabel("Product 1").selectOption(products.cable);
     await dialog.getByLabel("Product 3").selectOption(products.charger);
     assert.equal(
@@ -158,15 +161,27 @@ describe("ad cards page", () => {
       ["brand", slug("Anker"), "تسوّق مجموعة أنكر", "Shop the Anker collection", true],
     );
     assert.deepEqual(saved.product_ids, [products.cable, products.charger]);
+    assert.equal(saved.placement, "after_hero");
     for (const url of [saved.image_url, saved.logo_url]) {
       assert.match(url, /\/cms-media\/ad-cards\/.+\.webp$/);
     }
-    await row(page, "Shop the Anker collection").getByText("Live", { exact: true }).waitFor();
+    const added = row(page, "Shop the Anker collection");
+    await added.getByText("Live", { exact: true }).waitFor();
+    await added.getByText("Under the hero", { exact: true }).waitFor();
+    assert.equal(
+      await added.getByRole("button", { name: /^Move/ }).count(),
+      0,
+      "one card has no order to change",
+    );
     await close(page);
   });
 
   test("editing keeps what was not touched, and closing with changes asks first", async () => {
-    await seed({ product_ids: [products.gone, products.charger], title_ar: "كرت" });
+    await seed({
+      product_ids: [products.gone, products.charger],
+      title_ar: "كرت",
+      placement: "after_brands",
+    });
     const [before] = await rows();
     const page = await open();
     await page.getByRole("button", { name: "Edit Card 0" }).click();

@@ -24,6 +24,7 @@ export type Database = {
           link_slug: string
           link_type: string
           logo_url: string | null
+          placement: string
           product_ids: string[]
           sort_order: number
           starts_at: string | null
@@ -40,6 +41,7 @@ export type Database = {
           link_slug: string
           link_type: string
           logo_url?: string | null
+          placement?: string
           product_ids?: string[]
           sort_order?: number
           starts_at?: string | null
@@ -56,6 +58,7 @@ export type Database = {
           link_slug?: string
           link_type?: string
           logo_url?: string | null
+          placement?: string
           product_ids?: string[]
           sort_order?: number
           starts_at?: string | null
@@ -3001,6 +3004,7 @@ export type Database = {
           p_link_slug: string
           p_link_type: string
           p_logo_url?: string
+          p_placement?: string
           p_product_ids?: string[]
           p_starts_at?: string
           p_title_ar?: string
@@ -3015,6 +3019,7 @@ export type Database = {
           link_slug: string
           link_type: string
           logo_url: string | null
+          placement: string
           product_ids: string[]
           sort_order: number
           starts_at: string | null
@@ -3211,6 +3216,7 @@ export type Database = {
           link_slug: string
           link_type: string
           logo_url: string | null
+          placement: string
           product_ids: string[]
           sort_order: number
           starts_at: string | null
