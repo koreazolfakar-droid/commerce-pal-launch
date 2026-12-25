@@ -16,7 +16,6 @@ const cms = await readFile(new URL("../src/lib/cms.ts", import.meta.url), "utf8"
 const cmsQuery = await readFile(new URL("../src/lib/cmsQuery.ts", import.meta.url), "utf8");
 const hero = await readFile(new URL("../src/components/HomeHero.tsx", import.meta.url), "utf8");
 const home = await readFile(new URL("../src/routes/index.tsx", import.meta.url), "utf8");
-const criticalHero = await readFile(new URL("../src/lib/criticalHero.ts", import.meta.url), "utf8");
 const syncHeroEdge = await readFile(new URL("../supabase/functions/sync-current-hero/index.ts", import.meta.url), "utf8");
 const migration = await readFile(
   new URL("../supabase/migrations/20260918230000_harden_cms_hero_targets.sql", import.meta.url),
@@ -52,7 +51,7 @@ test("hero dashboard supports real Supabase CRUD, storage upload and media libra
   assert.match(data, /rpc\(\s*"update_cms_hero_slide_v3"/);
   assert.match(data, /rpc\(\s*"delete_cms_hero_slide"/);
   assert.match(data, /rpc\(\s*"reorder_cms_hero_slides"/);
-  assert.match(data, /supabase\.functions\.invoke\("sync-current-hero"/);
+  assert.doesNotMatch(data, /syncStorefrontCriticalHero|sync-current-hero/);
   assert.match(data, /storage\s*\.from\(HERO_BUCKET\)\s*\.upload/);
   assert.match(data, /rpc\(\s*"register_cms_media_asset"/);
   assert.match(data, /from\("cms_media_assets"\)/);
@@ -113,22 +112,21 @@ test("public CMS uses an edge gateway with resilient empty fallback", () => {
   assert.match(cmsQuery, /queryFn: fetchCmsSnapshot/);
 });
 
-test("homepage keeps CMS content dynamic while first hero pixels use stable aliases", async () => {
+test("homepage loads authoritative CMS hero state and never relies on fixed aliases", async () => {
   assert.match(home, /useQuery\(cmsQueryOptions\(\)\)/);
   assert.doesNotMatch(home, /ensureQueryData\(cmsQueryOptions\(\)\)/);
-  assert.match(home, /cmsHeroSlides=\{cms\.heroSlides\}/);
+  assert.match(home, /loader: async.*fetchPublicHeroSlides/s);
+  assert.match(home, /heroState: await fetchPublicHeroSlides\(\)/);
+  assert.match(home, /<HomeHero heroState=\{heroState\}/);
   assert.doesNotMatch(home, /heroCollection=\{heroCollection\}/);
 
-  assert.match(criticalHero, /hero\/current-desktop/);
-  assert.match(criticalHero, /hero\/current-mobile/);
-  assert.match(home, /CRITICAL_HERO_DESKTOP_URL/);
-  assert.match(home, /CRITICAL_HERO_MOBILE_URL/);
+  assert.doesNotMatch(home, /CRITICAL_HERO_(?:DESKTOP|MOBILE)_URL/);
 
   assert.match(hero, /localizeHeroSlide/);
   assert.match(hero, /"supabase-cms"/);
-  assert.match(hero, /"placeholder"/);
-  assert.match(hero, /CRITICAL_HERO_DESKTOP_URL/);
-  assert.match(hero, /CRITICAL_HERO_MOBILE_URL/);
+  assert.match(hero, /heroStatus/);
+  assert.match(cms, /status: "loading" \| "empty" \| "success" \| "error"/);
+  assert.doesNotMatch(hero, /CRITICAL_HERO_(?:DESKTOP|MOBILE)_URL/);
   assert.doesNotMatch(
     hero,
     /shopify-collection|hero-product-fallback|homepageHeroCollections|SHOPIFY_CDN/i,
@@ -161,4 +159,3 @@ test("hero changes are auditable", async () => {
     /cms_audit_log|log_cms_action/,
   );
 });
-

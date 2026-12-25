@@ -26,7 +26,7 @@ const setBanners = async (...entries) => {
       is_enabled: true,
       sort_order: index,
       ...entry,
-      section_slug: slug(entry.section_slug),
+      section_slug: entry.section_type === "deals" ? "deals" : slug(entry.section_slug),
     })}`;
   }
 };
@@ -428,6 +428,21 @@ describe("section banners on the home page", () => {
     await close(page);
   });
 
+  test("today’s deals banner opens all offers or the chosen product", async () => {
+    for (const product_id of [null, products["a-phone"].id]) {
+      await setBanners({ section_type: "deals", product_id });
+      const page = await home();
+      const panel = page.getByTestId("deals-section");
+      const link = panel.locator("a:has([data-section-banner-frame])");
+      await link.waitFor();
+      const url = new URL(await link.getAttribute("href"), BASE_URL);
+      assert.equal(url.pathname, product_id ? "/product/" + slug("a-phone") : "/shop");
+      if (!product_id) assert.equal(url.searchParams.get("availability"), "on-sale");
+      await panel.getByTestId("product-card").first().waitFor();
+      await close(page);
+    }
+  });
+
   test("sold out products go last without an add button, and only real discounts are struck through", async () => {
     const page = await home();
     const cards = section(page, "Alpha").getByTestId("product-card");
@@ -461,7 +476,8 @@ describe("section banners on the home page", () => {
       .evaluateAll((nodes) =>
         nodes.map((node) => Number.parseFloat(getComputedStyle(node).fontSize)),
       );
-    assert.ok(titles.length > 3 && titles.every((size) => size >= 18 && size < 19), `${titles}`);
+    // 17px on a phone since the lighter storefront type scale (src/store-type-scale.css).
+    assert.ok(titles.length > 3 && titles.every((size) => size >= 17 && size < 18), `${titles}`);
 
     // An "All ..." link stands on the line of its title.
     const lifts = await page
@@ -487,10 +503,11 @@ describe("section banners on the home page", () => {
     const add = card.getByRole("button", { name: /Add .* to bag/ });
     const heart = card.getByRole("button", { name: /^Save / });
     const arrow = alpha.getByRole("link", { name: `Shop ${label("Alpha")}` });
+    // The add disc and the brand arrow disc share one 28px size (src/store-icon-scale.css).
     for (const [control, widest] of [
-      [add, 32],
+      [add, 28],
       [heart, 18],
-      [arrow, 32],
+      [arrow, 28],
     ]) {
       const [box, looks] = [await control.boundingBox(), await visibleWidth(control)];
       assert.ok(looks > 10 && looks <= widest, `looks ${looks}px wide, at most ${widest}px`);

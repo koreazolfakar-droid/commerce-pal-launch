@@ -1,3 +1,4 @@
+import { BrandLink } from "@/components/BrandLink";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -240,8 +241,9 @@ export function SiteHeader() {
                 <DropdownMenuContent align="start" className="w-64 rounded-2xl p-2">
                   {brands.map((brand) => (
                     <DropdownMenuItem key={brand.slug} asChild>
-                      <a
-                        href={brand.href || `/brand/${brand.slug}`}
+                      <BrandLink
+                        slug={brand.slug}
+                        href={brand.href}
                         className="flex min-w-0 items-center gap-2.5 rounded-xl px-3 py-2 text-[13px] font-medium"
                       >
                         <BrandLogo
@@ -254,7 +256,7 @@ export function SiteHeader() {
                         <span className="shrink-0 text-xs text-muted-foreground">
                           {brand.count}
                         </span>
-                      </a>
+                      </BrandLink>
                     </DropdownMenuItem>
                   ))}
                 </DropdownMenuContent>

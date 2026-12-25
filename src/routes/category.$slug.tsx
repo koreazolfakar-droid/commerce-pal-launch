@@ -1,5 +1,7 @@
+import { CatalogPending } from "@/components/CatalogPending";
 import { createFileRoute, notFound, redirect, useNavigate } from "@tanstack/react-router";
-import { useSuspenseQuery, useQuery } from "@tanstack/react-query";
+import { useMemo } from "react";
+import { useQuery } from "@tanstack/react-query";
 
 import { CatalogView } from "@/components/CatalogView";
 import { CatalogLoadError } from "@/components/CatalogLoadError";
@@ -7,8 +9,9 @@ import { StoreLayout } from "@/components/StoreLayout";
 import { publicSupabase } from "@/integrations/supabase/publicClient";
 import { categoryLabel, useLanguage } from "@/lib/i18n";
 import { applyFilters, parseProductSearch, type ProductFilters } from "@/lib/filters";
-import { catalogQueryOptions, collectionsQueryOptions } from "@/lib/queries";
-import { categoryDefinition, displayCollections, productsInCategory } from "@/lib/taxonomy";
+import { sectionCatalog, sectionNavigation } from "@/lib/sectionCatalog";
+import { collectionsQueryOptions } from "@/lib/queries";
+import { buildCatalogIndex, categoryDefinition, displayCollections, productsInCategory } from "@/lib/taxonomy";
 import { productsInManagedCategory } from "@/lib/categoryAssignments";
 import { breadcrumbJsonLd, canonicalLink, itemListJsonLd, jsonLd, socialMeta } from "@/lib/seo";
 import { STORE_NAME } from "@/lib/storeConfig";
@@ -62,16 +65,26 @@ export const Route = createFileRoute("/category/$slug")({
     }
   },
   errorComponent: CatalogLoadError,
+  pendingComponent: CatalogPending,
+  pendingMs: 150,
+  pendingMinMs: 0,
   loader: async ({ context, params }) => {
-    const [catalog, managedCategory] = await Promise.all([
-      context.queryClient.ensureQueryData(catalogQueryOptions()),
-      fetchManagedCategory(params.slug),
+    void context.queryClient.prefetchQuery(collectionsQueryOptions());
+    const [navigation, managedCategory] = await Promise.all([
+      sectionNavigation(context.queryClient),
+      context.queryClient.fetchQuery({
+        queryKey: ["supabase", "category-metadata", params.slug],
+        staleTime: 60_000,
+        queryFn: () => fetchManagedCategory(params.slug),
+      }),
     ]);
+    const catalog = await sectionCatalog(context.queryClient, navigation, {
+      kind: "category", slug: params.slug, managed: managedCategory,
+    });
 
     if (managedCategory) {
       const products = productsInManagedCategory(catalog.products, managedCategory);
 
-      void context.queryClient.prefetchQuery(collectionsQueryOptions());
       return {
         label: managedCategory.name,
         labelAr: managedCategory.name_ar,
@@ -89,10 +102,6 @@ export const Route = createFileRoute("/category/$slug")({
       catalog.categories.find((item) => item.slug === params.slug) ??
       categoryDefinition(params.slug);
     if (!definition) throw notFound();
-
-    // Collections power optional filters only. Do not block the server response on
-    // this secondary request: faster category HTML gives crawlers useful content sooner.
-    void context.queryClient.prefetchQuery(collectionsQueryOptions());
 
     return {
       label: definition.label,
@@ -148,7 +157,7 @@ function CategoryPage() {
   const { t, language } = useLanguage();
   const { slug } = Route.useParams();
   const loaderData = Route.useLoaderData();
-  const { data: catalog } = useSuspenseQuery(catalogQueryOptions());
+  const catalog = useMemo(() => buildCatalogIndex(loaderData.products), [loaderData.products]);
   const { data: collections } = useQuery(collectionsQueryOptions());
   const filters = Route.useSearch();
   const navigate = useNavigate({ from: Route.fullPath });

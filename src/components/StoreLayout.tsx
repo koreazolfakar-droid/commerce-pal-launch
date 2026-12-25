@@ -17,6 +17,8 @@ import "../ui-overhaul.css";
 import "../design-consistency.css";
 import "../storefront-refresh.css";
 import "../store-brand.css";
+import "../store-type-scale.css";
+import "../store-icon-scale.css";
 
 /** Shared store chrome: desktop header, mobile app bar, footer and bottom nav. */
 export function StoreLayout({ children }: { children: ReactNode }) {

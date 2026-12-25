@@ -77,6 +77,25 @@ const tables = {
     sort_order: i,
   })),
 };
+let currentHeroSlides = [];
+let snapshotHeroSlides = [];
+let heroReadStatus = 200;
+const heroReadRequests = [];
+
+export function setCmsHeroFixtures({ current = [], snapshot = current, status = 200 } = {}) {
+  currentHeroSlides = structuredClone(current);
+  snapshotHeroSlides = structuredClone(snapshot);
+  heroReadStatus = status;
+}
+
+export function resetCmsHeroRequestLog() {
+  heroReadRequests.length = 0;
+}
+
+export function getCmsHeroRequestLog() {
+  return [...heroReadRequests];
+}
+
 export function fixtureResponse(input, init = {}) {
   const url = new URL(typeof input === "string" || input instanceof URL ? input : input.url);
   const method = init.method || input.method || "GET";
@@ -99,15 +118,24 @@ export function fixtureResponse(input, init = {}) {
         "access-control-allow-methods": "GET,HEAD,POST,OPTIONS",
       },
     });
-  if (url.pathname.endsWith("/functions/v1/public-cms"))
+  if (url.pathname.endsWith("/functions/v1/public-cms")) {
+    if (url.searchParams.get("scope") === "hero") {
+      const requestHeaders = new Headers(init.headers || input.headers);
+      heroReadRequests.push({
+        request: url.searchParams.get("request"),
+        cacheControl: requestHeaders.get("cache-control"),
+      });
+      return json({ heroSlides: currentHeroSlides }, heroReadStatus);
+    }
     return json({
       settings: {},
-      heroSlides: [],
+      heroSlides: snapshotHeroSlides,
       sections: [],
       navigation: [],
       brands,
       seoPages: [],
     });
+  }
   if (!url.pathname.startsWith("/rest/v1/")) return null;
   if (!["GET", "HEAD"].includes(method)) return json({ error: "Read-only visual fixture" }, 403);
   const table = url.pathname.split("/").at(-1);
