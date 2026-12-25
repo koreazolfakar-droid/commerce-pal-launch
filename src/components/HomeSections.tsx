@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 
 import { ProductRail } from "@/components/ProductRail";
+import { isHomepageMerchandise } from "@/lib/homeMerchandising";
 import { productsByHandlesQueryOptions } from "@/lib/queries";
 import { useLanguage } from "@/lib/i18n";
 import { useRecentlyViewedStore } from "@/stores/recentlyViewedStore";
@@ -10,7 +11,8 @@ export function RecentlyViewed() {
   const { t } = useLanguage();
   const handles = useRecentlyViewedStore((state) => state.handles);
   const requestedHandles = handles.slice(0, 6);
-  const { data: recent = [] } = useQuery(productsByHandlesQueryOptions(requestedHandles));
+  const { data: opened = [] } = useQuery(productsByHandlesQueryOptions(requestedHandles));
+  const recent = opened.filter(isHomepageMerchandise);
   if (!recent.length) return null;
   return (
     <section aria-labelledby="recently-viewed">

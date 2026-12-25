@@ -13,6 +13,7 @@ const ui = {};
 const slug = (name) => `${prefix}-${name}`.toLowerCase();
 const label = (name) => `${name} ${prefix}`;
 const products = {};
+const categories = {};
 let brands;
 const picture = {};
 
@@ -43,6 +44,31 @@ const order = (page) =>
           .flatMap((value) => (value.startsWith(start) ? [value.slice(start.length)] : [])),
       `${prefix}-`,
     );
+
+/** A section asks for more products once it is near: wait until those are in. */
+async function filled(page, name) {
+  await section(page, name).scrollIntoViewIfNeeded();
+  await page.waitForLoadState("networkidle");
+  return section(page, name).locator("h3").allTextContents();
+}
+async function addProduct(name, brand, { stock = 5, daysAgo = 30, ...rest } = {}) {
+  [products[name]] = await sql`insert into public.store_products ${sql({
+    title: label(name),
+    title_ar: label(`منتج ${name}`),
+    handle: slug(name),
+    status: "active",
+    base_price: 10,
+    stock_quantity: stock,
+    created_at: new Date(Date.now() - daysAgo * 86_400_000),
+    brand_id: brand ? brands.find((row) => row.slug === slug(brand)).id : null,
+    ...rest,
+  })} returning id`;
+}
+async function addCategory(name, title, titleAr = null) {
+  const [row] = await sql`insert into public.store_categories (name, name_ar, slug)
+    values (${title}, ${titleAr}, ${slug(name)}) returning id`;
+  return row.id;
+}
 
 /** Opens the home page and waits until the featured test brands are on it. */
 async function home({
@@ -87,33 +113,18 @@ before(async () => {
   }
   brands = await sql`select id, name, slug, logo_url, href, sort_order, is_visible, is_featured
     from public.cms_brands where slug like ${`${prefix}%`} order by sort_order`;
-  await sql`insert into public.store_categories (name, name_ar, slug)
-    values (${label("Cables")}, ${label("كابلات")}, ${slug("cables")})`;
-  const add = async (name, brand, { stock = 5, daysAgo = 30, ...rest } = {}) => {
-    [products[name]] = await sql`insert into public.store_products ${sql({
-      title: label(name),
-      title_ar: label(`منتج ${name}`),
-      handle: slug(name),
-      status: "active",
-      base_price: 10,
-      stock_quantity: stock,
-      created_at: new Date(Date.now() - daysAgo * 86_400_000),
-      brand_id: brand ? brands.find((row) => row.slug === slug(brand)).id : null,
-      ...rest,
-    })} returning id`;
-  };
-  await add("a-gone", "Alpha", { stock: 0, sort_order: 1 });
-  await add("a-phone", "Alpha", { sort_order: 2, base_price: 80, compare_at_price: 70 });
-  await add("deal", "Filler", { sort_order: 9, base_price: 80, compare_at_price: 100 });
-  await add("b-phone", "Beta", { sort_order: 3 });
-  await add("g-phone", "Gamma", { sort_order: 4 });
-  const [cables] = await sql`select id from public.store_categories where slug = ${slug("cables")}`;
-  await add("cable", null, { sort_order: 5, category_id: cables.id });
+  categories.cables = await addCategory("cables", label("Cables"), label("كابلات"));
+  await addProduct("a-gone", "Alpha", { stock: 0, sort_order: 1 });
+  await addProduct("a-phone", "Alpha", { sort_order: 2, base_price: 80, compare_at_price: 70 });
+  await addProduct("deal", "Filler", { sort_order: 9, base_price: 80, compare_at_price: 100 });
+  await addProduct("b-phone", "Beta", { sort_order: 3 });
+  await addProduct("g-phone", "Gamma", { sort_order: 4 });
+  await addProduct("cable", null, { sort_order: 5, category_id: categories.cables });
   // "New items" already shows this one, so its own section would be empty.
-  await add("d-phone", "Delta", { sort_order: 6, daysAgo: 0 });
+  await addProduct("d-phone", "Delta", { sort_order: 6, daysAgo: 0 });
   // Enough others to fill the shelves above the brand sections.
   for (let index = 0; index < 16; index++) {
-    await add(`filler-${index}`, "Filler", {
+    await addProduct(`filler-${index}`, "Filler", {
       sort_order: 20 + index,
       daysAgo: 1,
       best_seller: index < 6,
@@ -279,6 +290,121 @@ describe("section banners on the home page", () => {
     assert.deepEqual(await section(page, "Delta").locator("h3").allTextContents(), [
       label("d-phone"),
     ]);
+    await close(page);
+  });
+
+  test("a banner section shows its products not seen yet before it repeats any", async () => {
+    const id = await addCategory("covers", label("Covers"));
+    // Six stand under "New items". The other two lie past the 48 products of the home catalogue.
+    for (let index = 1; index <= 8; index++) {
+      await addProduct(`cover-${index}`, "Delta", {
+        category_id: id,
+        ...(index <= 6 ? { sort_order: 7, daysAgo: 0 } : { sort_order: 9_000, daysAgo: 60 }),
+      });
+    }
+    for (let index = 0; index < 30; index++) {
+      await addProduct(`extra-${index}`, "Filler", { sort_order: 100, daysAgo: 90 });
+    }
+    try {
+      await setBanners(
+        { section_type: "category", section_slug: "covers" },
+        { section_slug: "Delta" },
+      );
+      const page = await home();
+      for (const name of ["covers", "Delta"]) {
+        const titles = await filled(page, name);
+        assert.deepEqual(titles.sort(), [label("cover-7"), label("cover-8")], name);
+      }
+      await close(page);
+    } finally {
+      await sql`update public.store_products set status = 'archived'
+        where handle like ${`${slug("cover")}%`} or handle like ${`${slug("extra")}%`}`;
+    }
+  });
+
+  test("a category never takes products from another one named like its address", async () => {
+    // The address is unique, the name is not, and the table answers in no fixed order.
+    const decoys = [await addCategory("before", slug("chargers"))];
+    const chargers = await addCategory("chargers", label("Chargers"));
+    decoys.push(await addCategory("after", slug("chargers")));
+    await addProduct("charger", null, { sort_order: 10, category_id: chargers });
+    for (const [index, category_id] of decoys.entries()) {
+      await addProduct(`other-${index}`, null, { sort_order: 11, category_id });
+    }
+    await setBanners({ section_type: "category", section_slug: "chargers" });
+    const page = await home();
+    assert.deepEqual(await filled(page, "chargers"), [label("charger")]);
+    await close(page);
+  });
+
+  test("a hero placeholder without a price never becomes a product card", async () => {
+    await addProduct("placeholder", "Gamma", { base_price: 0, category_id: categories.cables });
+    const [hero] = await sql`insert into public.store_collections (handle, title)
+      values ('homepage-hero', ${label("Hero")})
+      on conflict (handle) do update set handle = excluded.handle returning id`;
+    await sql`insert into public.store_collection_products (collection_id, product_id)
+      values (${hero.id}, ${products.placeholder.id})`;
+    try {
+      await setBanners(
+        { section_type: "category", section_slug: "Cables" },
+        { section_slug: "Gamma" },
+      );
+      const page = await home({
+        before: (page) =>
+          page.addInitScript(
+            (handles) =>
+              localStorage.setItem(
+                "space-cell-recently-viewed",
+                JSON.stringify({ state: { handles }, version: 0 }),
+              ),
+            [slug("placeholder"), slug("b-phone")],
+          ),
+      });
+      assert.deepEqual(await filled(page, "Cables"), [label("cable")]);
+      assert.deepEqual(await filled(page, "Gamma"), [label("g-phone")]);
+      const recent = page.locator('section[aria-labelledby="recently-viewed"]');
+      await recent.scrollIntoViewIfNeeded();
+      assert.deepEqual(await recent.locator("h3").allTextContents(), [label("b-phone")]);
+      await close(page);
+    } finally {
+      await sql`delete from public.store_collection_products
+        where product_id = ${products.placeholder.id}`;
+      await sql`delete from public.store_collections where title = ${label("Hero")}`;
+      await sql`update public.store_products set status = 'archived'
+        where id = ${products.placeholder.id}`;
+    }
+  });
+
+  test("a customer who comes back to an open page sees the banners of today", async () => {
+    await setBanners({ section_slug: "Alpha" });
+    const page = await home({ before: (page) => page.clock.install() });
+    await frame(page, "Alpha").waitFor();
+    await sql`update public.cms_section_banners set is_enabled = false`;
+    await page.clock.fastForward("02:00");
+    await page.evaluate(() =>
+      document.dispatchEvent(new Event("visibilitychange", { bubbles: true })),
+    );
+    await frame(page, "Alpha").waitFor({ state: "detached", timeout: 10_000 });
+    assert.ok(await section(page, "Alpha").getByTestId("product-card").count());
+    await close(page);
+  });
+
+  test("coming back to an open page never takes the sections away while the read fails", async () => {
+    const page = await home({
+      before: (page) =>
+        page.route("**/rest/v1/cms_section_banners*", (route) =>
+          route.fulfill({ status: 404, json: { code: "PGRST205", message: "no table" } }),
+        ),
+    });
+    const alpha = section(page, "Alpha");
+    await alpha.evaluate((element) => (element.dataset.sameElement = "yes"));
+    const secondRead = page.waitForResponse("**/rest/v1/cms_section_banners*");
+    await page.evaluate(() =>
+      document.dispatchEvent(new Event("visibilitychange", { bubbles: true })),
+    );
+    await secondRead;
+    await page.waitForTimeout(500);
+    assert.equal(await alpha.getAttribute("data-same-element"), "yes");
     await close(page);
   });
 

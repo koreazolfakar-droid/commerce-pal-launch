@@ -23,7 +23,7 @@ import {
 } from "@/lib/queries";
 import { sectionBannersQueryOptions } from "@/lib/sectionBannersQuery";
 import type { HomepageProductSource } from "@/lib/storefrontData";
-import { findFacetMerchandising } from "@/lib/homeMerchandising";
+import { findFacetMerchandising, isHomepageMerchandise } from "@/lib/homeMerchandising";
 import { productDiscountPercent, productInStock } from "@/lib/productPricing";
 import { readDealsConfig, dealsVisible } from "@/lib/homeDeals";
 import {
@@ -551,7 +551,8 @@ function Index() {
     enabled: deferredWorkReady,
   });
   // Read next to the catalogue, so the sections already know their order when they appear.
-  const { data: sectionBanners = [], isPending: sectionBannersPending } = useQuery({
+  // They wait for the first answer only: a failed read is pending again each time it is retried.
+  const { data: sectionBanners = [], isFetched: sectionBannersAnswered } = useQuery({
     ...sectionBannersQueryOptions(),
     enabled: typeof window !== "undefined",
   });
@@ -572,10 +573,6 @@ function Index() {
     ...homepageConfiguredProductsQueryOptions({ source: "manual", sourceValue: "", manualProductIds: dealsConfig.ids, count: Math.max(1, dealsConfig.ids.length) }),
     enabled: secondaryQueriesReady && dealsConfig.manual && dealsConfig.ids.length > 0 && dealsVisible(dealsConfig, dealsDay),
   });
-
-  const isHomepageMerchandise = (product: NonNullable<typeof catalog>["products"][number]) =>
-    Number(product.node.priceRange.minVariantPrice.amount) > 0 ||
-    !product.node.collections?.edges.some(({ node }) => node.handle === "homepage-hero");
 
   const products = catalog?.products ?? [];
   const merchandiseProducts = products.filter(isHomepageMerchandise);
@@ -754,7 +751,7 @@ function Index() {
           {deferredWorkReady ? (
             <Suspense fallback={<SectionFallback />}>
               <LazyBundleSection collections={collections} />
-              {homepageCatalog && !sectionBannersPending ? (
+              {homepageCatalog && sectionBannersAnswered ? (
                 <LazyBrandShowcase
                   catalog={homepageCatalog}
                   collections={collections}

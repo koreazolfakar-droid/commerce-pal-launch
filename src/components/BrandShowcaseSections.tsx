@@ -17,7 +17,7 @@ import { useQueries, useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 
 import type { StoreBrand } from "@/lib/brandDirectory";
-import { findFacetMerchandising } from "@/lib/homeMerchandising";
+import { findFacetMerchandising, isHomepageMerchandise } from "@/lib/homeMerchandising";
 import { productsInCategory, productsOfBrand } from "@/lib/taxonomy";
 
 import { fetchCollectionByHandle } from "@/lib/storefrontData";
@@ -25,6 +25,8 @@ import type { StoreCollection, StoreProduct } from "@/lib/storeTypes";
 import type { CatalogIndex } from "@/lib/taxonomy";
 
 const HOME_BRAND_PRODUCT_TARGET = 6;
+/** More than a shelf holds, because the first ones often stand higher on the page already. */
+const BANNER_SECTION_PRODUCTS = 10;
 
 function mergeUniqueProducts(...groups: StoreProduct[][]) {
   const seen = new Set<string>();
@@ -282,17 +284,18 @@ function FacetSection({
     facet.label;
   const vendorQuery = useQuery({
     ...homeVendorProductsQueryOptions(exactVendor),
-    enabled: kind === "brand" && needsBackfill && nearby,
+    enabled: !banner && needsBackfill && nearby,
   });
-  const categoryQuery = useQuery({
+  const bannerQuery = useQuery({
     ...homepageConfiguredProductsQueryOptions({
-      source: "category",
+      source: kind,
       sourceValue: slug,
-      count: HOME_BRAND_PRODUCT_TARGET,
+      count: BANNER_SECTION_PRODUCTS,
     }),
-    enabled: kind === "category" && needsBackfill && nearby,
+    enabled: Boolean(banner) && needsBackfill && nearby,
   });
-  const { data: extraProducts = [], isPending } = kind === "brand" ? vendorQuery : categoryQuery;
+  const { data = [], isPending } = banner ? bannerQuery : vendorQuery;
+  const extraProducts = data.filter(isHomepageMerchandise);
   const settled = !needsBackfill || (nearby && !isPending);
 
   const freshProducts = mergeUniqueProducts(

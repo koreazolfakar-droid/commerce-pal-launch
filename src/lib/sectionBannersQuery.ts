@@ -81,5 +81,7 @@ export const sectionBannersQueryOptions = () =>
     queryKey: ["storefront", "section-banners"],
     queryFn: fetchSectionBanners,
     staleTime: 60_000,
+    // Like the hero: an open page catches up when the customer comes back to it.
+    refetchOnWindowFocus: true,
     retry: false,
   });

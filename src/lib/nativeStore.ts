@@ -1412,6 +1412,17 @@ export async function fetchCollectionByHandle(
 export type HomepageProductSource =
   "best_sellers" | "newest" | "manual" | "collection" | "brand" | "category";
 
+/** Staff may write a name, a slug or an id. Only the slug is unique among them, so it goes first. */
+function findBySlugOrName<T extends { id: string; name: string; slug: string }>(
+  rows: T[],
+  value: string,
+) {
+  return (
+    rows.find((row) => row.slug.toLowerCase() === value) ??
+    rows.find((row) => [row.id, row.name].some((entry) => entry.toLowerCase() === value))
+  );
+}
+
 export async function fetchHomepageConfiguredProducts(config: {
   source: HomepageProductSource;
   sourceValue?: string;
@@ -1436,9 +1447,7 @@ export async function fetchHomepageConfiguredProducts(config: {
       .select("id,name,slug")
       .eq("is_visible", true);
     const brands = assertResult(brandResult, "homepage brand source");
-    const brand = brands.find((row) =>
-      [row.id, row.name, row.slug].some((entry) => entry.toLowerCase() === normalized),
-    );
+    const brand = findBySlugOrName(brands, normalized);
     if (!brand) return [];
 
     const productResult = await publicSupabase
@@ -1458,9 +1467,7 @@ export async function fetchHomepageConfiguredProducts(config: {
       .select("id,name,slug")
       .eq("is_active", true);
     const categories = assertResult(categoryResult, "homepage category source");
-    const category = categories.find((row) =>
-      [row.id, row.name, row.slug].some((entry) => entry.toLowerCase() === normalized),
-    );
+    const category = findBySlugOrName(categories, normalized);
     if (!category) return [];
 
     const productResult = await publicSupabase
