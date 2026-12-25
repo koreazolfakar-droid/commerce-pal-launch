@@ -47,15 +47,19 @@ final class SpaceCallUrlPolicy {
                 path = "/";
             }
 
-            URI canonical = new URI(
-                    "https",
-                    null,
-                    CANONICAL_HOST,
-                    -1,
-                    path,
-                    requested.getRawQuery(),
-                    requested.getRawFragment());
-            return canonical.toASCIIString();
+            // The multi-argument URI constructor escapes '%' again. Preserve
+            // already encoded path/query/fragment components without decoding
+            // separators, and rebuild the authority from a fixed trusted host.
+            StringBuilder canonical = new StringBuilder("https://")
+                    .append(CANONICAL_HOST)
+                    .append(path);
+            if (requested.getRawQuery() != null) {
+                canonical.append('?').append(requested.getRawQuery());
+            }
+            if (requested.getRawFragment() != null) {
+                canonical.append('#').append(requested.getRawFragment());
+            }
+            return new URI(canonical.toString()).toASCIIString();
         } catch (IllegalArgumentException | URISyntaxException invalidUrl) {
             return CANONICAL_URL;
         }
