@@ -2239,7 +2239,6 @@ export type Database = {
         }
         Returns: string
       }
-      claim_admin: { Args: never; Returns: boolean }
       close_store_purchase_order: {
         Args: { p_purchase_order_id: string }
         Returns: string
@@ -2686,10 +2685,6 @@ export type Database = {
         }[]
       }
       dashboard_staff_access_ready: { Args: never; Returns: boolean }
-      dashboard_staff_email_exists: {
-        Args: { p_email: string }
-        Returns: boolean
-      }
       delete_cms_hero_slide: {
         Args: { p_slide_id: string }
         Returns: undefined
@@ -2868,13 +2863,6 @@ export type Database = {
           isOneToOne: false
           isSetofReturn: true
         }
-      }
-      has_role: {
-        Args: {
-          _role: Database["public"]["Enums"]["app_role"]
-          _user_id: string
-        }
-        Returns: boolean
       }
       is_staff: { Args: { _user_id: string }; Returns: boolean }
       issue_store_purchase_order: {
