@@ -26,6 +26,7 @@ import {
   navigationCatalogQueryOptions,
   collectionsQueryOptions,
 } from "@/lib/queries";
+import { AdCard } from "@/components/AdCard";
 import { SectionBanner } from "@/components/SectionBanner";
 import { useLiveAdCards } from "@/hooks/useLiveAdCards";
 import type { AdCardPlacement } from "@/lib/adCards";
@@ -46,11 +47,6 @@ import {
   websiteJsonLd,
 } from "@/lib/seo";
 
-const LazyAdCard = lazy(() =>
-  importWithChunkRecovery("ad-cards", () =>
-    import("@/components/AdCard").then((module) => ({ default: module.AdCard })),
-  ),
-);
 const LazyDealSpotlight = lazy(() =>
   importWithChunkRecovery("deal-spotlight", () =>
     import("@/components/DealSpotlight").then((module) => ({ default: module.DealSpotlight })),
@@ -597,17 +593,15 @@ function Index() {
     initialData: sentAdCards ?? undefined,
   });
   const { live: liveAdCards, block: blockAdCard } = useLiveAdCards(adCards);
+  // Not loaded lazily: React would take a card that came with the page away for a
+  // moment when the language changes to the stored one, and the page would jump.
   const adCardsAt = (...placements: AdCardPlacement[]) => {
     const cards = placements.flatMap((placement) =>
       liveAdCards.filter((card) => card.placement === placement),
     );
-    return cards.length ? (
-      <Suspense fallback={null}>
-        {cards.map((card) => (
-          <LazyAdCard key={card.id} card={card} onBlocked={blockAdCard} />
-        ))}
-      </Suspense>
-    ) : null;
+    return cards.length
+      ? cards.map((card) => <AdCard key={card.id} card={card} onBlocked={blockAdCard} />)
+      : null;
   };
   const dealsBanner = sectionBanners.find(
     (banner) => banner.sectionType === "deals" && banner.sectionSlug === "deals",

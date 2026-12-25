@@ -361,6 +361,26 @@ describe("the ad card on the home page", () => {
     const html = await (await fetch(BASE_URL)).text();
     assert.match(html, /data-ad-card=/);
     assert.match(html, /data-ad-card-picture/);
+
+    // The page is sent in English and turns to Arabic in the browser. The card
+    // must stay on it all the while.
+    const page = await home({
+      lang: "ar",
+      before: (next) =>
+        next.addInitScript(() => {
+          let seen = false;
+          window.cardLeft = false;
+          new MutationObserver(() => {
+            const node = document.querySelector("[data-ad-card]");
+            const shown = Boolean(node && node.getClientRects().length);
+            if (seen && !shown) window.cardLeft = true;
+            seen ||= shown;
+          }).observe(document, { subtree: true, childList: true, attributes: true });
+        }),
+    });
+    await names(page);
+    assert.equal(await page.evaluate(() => window.cardLeft), false);
+    await close(page);
   });
 
   test("two cards can stand in different places", async () => {
