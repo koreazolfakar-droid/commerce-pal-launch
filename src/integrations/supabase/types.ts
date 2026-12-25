@@ -14,6 +14,57 @@ export type Database = {
   }
   public: {
     Tables: {
+      cms_ad_cards: {
+        Row: {
+          created_at: string
+          ends_at: string | null
+          id: string
+          image_url: string | null
+          is_enabled: boolean
+          link_slug: string
+          link_type: string
+          logo_url: string | null
+          product_ids: string[]
+          sort_order: number
+          starts_at: string | null
+          title_ar: string | null
+          title_en: string | null
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          ends_at?: string | null
+          id?: string
+          image_url?: string | null
+          is_enabled?: boolean
+          link_slug: string
+          link_type: string
+          logo_url?: string | null
+          product_ids?: string[]
+          sort_order?: number
+          starts_at?: string | null
+          title_ar?: string | null
+          title_en?: string | null
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          ends_at?: string | null
+          id?: string
+          image_url?: string | null
+          is_enabled?: boolean
+          link_slug?: string
+          link_type?: string
+          logo_url?: string | null
+          product_ids?: string[]
+          sort_order?: number
+          starts_at?: string | null
+          title_ar?: string | null
+          title_en?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
       cms_audit_log: {
         Row: {
           action: string
@@ -2924,6 +2975,7 @@ export type Database = {
         Returns: string
       }
       reorder_cms_hero_slides: { Args: { p_items: Json }; Returns: undefined }
+      reorder_cms_ad_cards: { Args: { p_ids: string[] }; Returns: undefined }
       reorder_cms_section_banners: { Args: { p_ids: string[] }; Returns: undefined }
       reorder_store_brands: { Args: { p_items: Json }; Returns: undefined }
       reorder_store_categories: { Args: { p_items: Json }; Returns: undefined }
@@ -2939,6 +2991,43 @@ export type Database = {
       replace_store_receiving_serials: {
         Args: { p_receiving_item_id: string; p_serials: Json }
         Returns: number
+      }
+      save_cms_ad_card: {
+        Args: {
+          p_card_id: string
+          p_ends_at?: string
+          p_image_url?: string
+          p_is_enabled?: boolean
+          p_link_slug: string
+          p_link_type: string
+          p_logo_url?: string
+          p_product_ids?: string[]
+          p_starts_at?: string
+          p_title_ar?: string
+          p_title_en?: string
+        }
+        Returns: {
+          created_at: string
+          ends_at: string | null
+          id: string
+          image_url: string | null
+          is_enabled: boolean
+          link_slug: string
+          link_type: string
+          logo_url: string | null
+          product_ids: string[]
+          sort_order: number
+          starts_at: string | null
+          title_ar: string | null
+          title_en: string | null
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "cms_ad_cards"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
       save_cms_section_banner: {
         Args: {
@@ -3107,6 +3196,31 @@ export type Database = {
         SetofOptions: {
           from: "*"
           to: "cms_hero_slides"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      set_cms_ad_card_enabled: {
+        Args: { p_card_id: string; p_is_enabled: boolean }
+        Returns: {
+          created_at: string
+          ends_at: string | null
+          id: string
+          image_url: string | null
+          is_enabled: boolean
+          link_slug: string
+          link_type: string
+          logo_url: string | null
+          product_ids: string[]
+          sort_order: number
+          starts_at: string | null
+          title_ar: string | null
+          title_en: string | null
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "cms_ad_cards"
           isOneToOne: true
           isSetofReturn: false
         }

@@ -64,6 +64,7 @@ test("route registry preserves exact and dynamic dashboard paths", () => {
     "/dashboard/homepage",
     "/dashboard/homepage/hero",
     "/dashboard/homepage/section-banners",
+    "/dashboard/homepage/ad-cards",
     "/dashboard/promotions",
     "/dashboard/marketing",
     "/dashboard/coupons",

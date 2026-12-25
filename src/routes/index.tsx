@@ -27,6 +27,7 @@ import {
   collectionsQueryOptions,
 } from "@/lib/queries";
 import { SectionBanner } from "@/components/SectionBanner";
+import { adCardsQueryOptions } from "@/lib/adCardsQuery";
 import { sectionBannerView } from "@/lib/sectionBanners";
 import { sectionBannersQueryOptions } from "@/lib/sectionBannersQuery";
 import type { HomepageProductSource } from "@/lib/storefrontData";
@@ -43,6 +44,11 @@ import {
   websiteJsonLd,
 } from "@/lib/seo";
 
+const LazyAdCards = lazy(() =>
+  importWithChunkRecovery("ad-cards", () =>
+    import("@/components/AdCard").then((module) => ({ default: module.AdCards })),
+  ),
+);
 const LazyDealSpotlight = lazy(() =>
   importWithChunkRecovery("deal-spotlight", () =>
     import("@/components/DealSpotlight").then((module) => ({ default: module.DealSpotlight })),
@@ -577,6 +583,10 @@ function Index() {
     ...sectionBannersQueryOptions(),
     enabled: typeof window !== "undefined",
   });
+  const { data: adCards = [] } = useQuery({
+    ...adCardsQueryOptions(),
+    enabled: typeof window !== "undefined",
+  });
   const dealsBanner = sectionBanners.find(
     (banner) => banner.sectionType === "deals" && banner.sectionSlug === "deals",
   );
@@ -762,6 +772,12 @@ function Index() {
                 )}
               </Suspense>
             </section>
+          ) : null}
+
+          {adCards.length > 0 ? (
+            <Suspense fallback={null}>
+              <LazyAdCards cards={adCards} />
+            </Suspense>
           ) : null}
 
           {latest.length > 0 ? (

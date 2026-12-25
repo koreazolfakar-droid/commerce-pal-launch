@@ -8,7 +8,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { invalidateNativeStoreCache } from "@/lib/nativeStore";
 
 export type GlobalImageSource =
-  "media" | "product" | "brand" | "category" | "hero" | "section_banner";
+  "media" | "product" | "brand" | "category" | "hero" | "section_banner" | "ad_card";
 
 export type GlobalLegacyImageAsset = {
   key: string;
@@ -44,6 +44,17 @@ async function loadSectionBannerImages() {
     .limit(5000);
   if (error?.code === "PGRST205" || error?.code === "42P01") return [];
   throwIfError(error, "Loading section banner images failed");
+  return data ?? [];
+}
+
+/** Ad card images, read with the same care as the section banners above. */
+async function loadAdCardImages() {
+  const { data, error } = await supabase
+    .from("cms_ad_cards")
+    .select("id,link_slug,image_url,logo_url")
+    .limit(5000);
+  if (error?.code === "PGRST205" || error?.code === "42P01") return [];
+  throwIfError(error, "Loading ad card images failed");
   return data ?? [];
 }
 
@@ -104,6 +115,7 @@ export async function loadGlobalLegacyImageAssets(): Promise<GlobalLegacyImageAs
     categoryResult,
     heroResult,
     sectionBanners,
+    adCards,
   ] = await Promise.all([
     supabase
       .from("cms_media_assets")
@@ -123,6 +135,7 @@ export async function loadGlobalLegacyImageAssets(): Promise<GlobalLegacyImageAs
       .select("id,title,title_en,image_url,mobile_image_url")
       .limit(1000),
     loadSectionBannerImages(),
+    loadAdCardImages(),
   ]);
 
   throwIfError(mediaResult.error, "Loading media assets failed");
@@ -192,6 +205,13 @@ export async function loadGlobalLegacyImageAssets(): Promise<GlobalLegacyImageAs
       if (url)
         rows.push(asset("section_banner", row.id, field, `${row.section_slug} · ${device}`, url));
     }
+  }
+
+  for (const row of adCards) {
+    if (row.image_url)
+      rows.push(asset("ad_card", row.id, "image_url", `${row.link_slug} · Picture`, row.image_url));
+    if (row.logo_url)
+      rows.push(asset("ad_card", row.id, "logo_url", `${row.link_slug} · Logo`, row.logo_url));
   }
 
   return rows;
@@ -460,6 +480,10 @@ export async function replaceGlobalLegacyImageWithWebp(
       .from("cms_section_banners")
       .update(payload)
       .eq("id", assetRow.recordId));
+  } else if (assetRow.source === "ad_card") {
+    const payload =
+      assetRow.field === "logo_url" ? { logo_url: uploaded.url } : { image_url: uploaded.url };
+    ({ error } = await supabase.from("cms_ad_cards").update(payload).eq("id", assetRow.recordId));
   }
 
   if (error) {
@@ -505,6 +529,7 @@ const CLEANUP_PREFIXES = [
   "categories",
   "hero",
   "section-banners",
+  "ad-cards",
   "library",
   "variants",
   "settings",
@@ -541,6 +566,7 @@ async function loadAllKnownReferencedObjectPaths(): Promise<Set<string>> {
     heroResult,
     settingsResult,
     sectionBanners,
+    adCards,
   ] = await Promise.all([
     supabase
       .from("cms_media_assets")
@@ -554,6 +580,7 @@ async function loadAllKnownReferencedObjectPaths(): Promise<Set<string>> {
     supabase.from("cms_hero_slides").select("image_url,mobile_image_url").limit(5000),
     supabase.from("cms_site_settings").select("key,value_text").eq("key", "logo_url").limit(10),
     loadSectionBannerImages(),
+    loadAdCardImages(),
   ]);
 
   throwIfError(mediaResult.error, "Loading media references failed");
@@ -587,6 +614,10 @@ async function loadAllKnownReferencedObjectPaths(): Promise<Set<string>> {
   for (const row of sectionBanners) {
     addReferencedUrl(referenced, row.image_url);
     addReferencedUrl(referenced, row.desktop_image_url);
+  }
+  for (const row of adCards) {
+    addReferencedUrl(referenced, row.image_url);
+    addReferencedUrl(referenced, row.logo_url);
   }
 
   return referenced;

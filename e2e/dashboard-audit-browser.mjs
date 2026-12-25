@@ -134,6 +134,7 @@ try {
     "homepage",
     "homepage/hero",
     "homepage/section-banners",
+    "homepage/ad-cards",
     "settings",
     "media",
     "navigation",
