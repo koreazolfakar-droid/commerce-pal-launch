@@ -3,9 +3,17 @@
 import assert from "node:assert/strict";
 import { chromium } from "@playwright/test";
 
-import { createStorefrontPage } from "./helpers/storefront-fixture-fetch.mjs";
+import { once } from "node:events";
 
-const baseURL = process.env.E2E_BASE_URL ?? "http://127.0.0.1:4173";
+// The initial route loader reads the CMS during SSR, before Playwright can intercept requests.
+process.env.SPACE_CALL_VISUAL_FIXTURES = "1";
+process.env.SPACE_CALL_PREVIEW_PORT = "0";
+const { createStorefrontPage, setCmsHeroFixtures } =
+  await import("./helpers/storefront-fixture-fetch.mjs");
+const { server } = await import("./helpers/production-preview.mjs");
+if (!server.listening) await once(server, "listening");
+
+const baseURL = `http://127.0.0.1:${server.address().port}`;
 const ROTATION_MS = 5000;
 const SETTLE_MS = 2500;
 const imageBase =
@@ -25,24 +33,11 @@ const slides = colors.map((_, index) => ({
 const browser = await chromium.launch({ headless: true });
 const failures = [];
 
-async function openHome({ count = 3, language = "en", brokenSlide, ...options } = {}) {
+async function openHome({ language = "en", brokenSlide, brokenMobile, ...options } = {}) {
   const page = await createStorefrontPage(browser, {
     viewport: { width: 390, height: 844 },
     ...options,
   });
-  await page.route("**/functions/v1/public-cms*", (route) =>
-    route.fulfill({
-      headers: { "access-control-allow-origin": "*" },
-      json: {
-        settings: {},
-        heroSlides: slides.slice(0, count),
-        sections: [],
-        navigation: [],
-        brands: [],
-        seoPages: [],
-      },
-    }),
-  );
   await page.route(`${imageBase}/*`, (route) => {
     const index =
       Number(
@@ -51,6 +46,8 @@ async function openHome({ count = 3, language = "en", brokenSlide, ...options } 
           .url()
           .match(/(\d)\.svg/)[1],
       ) - 1;
+    if (brokenMobile && route.request().url().includes("mobile-"))
+      return route.fulfill({ status: 404 });
     if (brokenSlide === index + 1) return route.fulfill({ status: 404, body: "" });
     return route.fulfill({
       contentType: "image/svg+xml",
@@ -107,6 +104,97 @@ async function runCheck(name, run) {
 }
 
 try {
+  setCmsHeroFixtures({ current: slides.slice(0, 1) });
+  await runCheck("a single banner stays still and shows no controls", async () => {
+    const page = await openHome();
+    for (const width of [320, 390, 430, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      const frame = await hero(page).boundingBox();
+      const img = hero(page).locator("img");
+      assert.deepEqual(await img.boundingBox(), frame);
+      assert.ok(frame.x >= 0 && frame.x + frame.width <= width);
+      if (width < 640) {
+        assert.ok(Math.abs(frame.width / frame.height - 16 / 9) < 0.01);
+      } else {
+        assert.equal(await img.evaluate((node) => getComputedStyle(node).objectFit), "contain");
+      }
+    }
+    await page.waitForTimeout(ROTATION_MS + 1500);
+    assert.equal(await activeId(page), "slide-1");
+    assert.equal(await page.getByTestId("home-hero-dots").count(), 0);
+    await page.close();
+  });
+
+  await runCheck("invalid rows cannot stand in for a confirmed empty hero", async () => {
+    setCmsHeroFixtures({
+      current: [
+        { ...slides[0], id: " " },
+        { ...slides[1], image_url: " " },
+      ],
+    });
+    const html = await (await fetch(baseURL)).text();
+    assert.match(html, /data-hero-state="error"/);
+    assert.doesNotMatch(html, /data-hero-id="slide-/);
+  });
+
+  const first = {
+    ...slides[0],
+    mobile_image_url: `${imageBase}/mobile-1.svg`,
+    mobile_image_alt_en: "Mobile banner",
+    image_alt_en: "Desktop banner",
+    button_label_en: "Shop now",
+    target_type: "url",
+    target_value: "/shop",
+    visual_config: { buttonPlacement: "below" },
+  };
+  setCmsHeroFixtures({ current: [first, first, ...slides.slice(1)] });
+  await runCheck(
+    "mobile failure before hydration uses the same slide's desktop image",
+    async () => {
+      const page = await openHome({ brokenMobile: true, reducedMotion: "reduce" });
+      await page.waitForFunction(
+        () => {
+          const img = document.querySelector('[data-testid="home-hero"] img');
+          return (
+            img?.naturalWidth && img.currentSrc.endsWith("/1.svg") && img.alt === "Desktop banner"
+          );
+        },
+        undefined,
+        { timeout: 5000 },
+      );
+      assert.equal(await activeId(page), "slide-1");
+      await page.close();
+    },
+  );
+  await runCheck("controls stay on the artwork and clear the separate action", async () => {
+    const page = await openHome({ reducedMotion: "reduce" });
+    assert.equal(
+      await hero(page)
+        .getByRole("button", { name: /Show hero image/ })
+        .count(),
+      3,
+    );
+    const image = hero(page).getByAltText("Mobile banner");
+    await image.waitFor({ timeout: 5000 });
+    const canvas = await hero(page).getByTestId("home-hero-media").first().boundingBox();
+    assert.deepEqual(await image.boundingBox(), canvas);
+    const controls = await page.getByTestId("home-hero-dots").boundingBox();
+    const action = hero(page).getByRole("link", { name: "Shop now" });
+    assert.ok(controls.y + controls.height <= (await action.boundingBox()).y);
+    await action.click({ trial: true, timeout: 2000 });
+    const height = (await hero(page).boundingBox()).height;
+    await page.getByRole("button", { name: "Show hero image 2" }).click();
+    await becomes(page, "slide-2");
+    assert.equal((await hero(page).boundingBox()).height, height);
+    assert.equal(await action.count(), 0);
+    assert.equal(
+      await hero(page).getByRole("link", { name: "Shop products" }).getAttribute("href"),
+      "/shop",
+    );
+    await page.close();
+  });
+
+  setCmsHeroFixtures({ current: slides });
   for (const viewport of [
     { width: 390, height: 844 },
     { width: 1440, height: 900 },
@@ -134,11 +222,24 @@ try {
 
   check("the change is animated, not an instant swap", async () => {
     const page = await openHome();
+    // Record both actual starts in the browser. Polling getAnimations from
+    // Node can miss the entire 600ms transition on a busy CI runner.
+    await hero(page).evaluate((element) => {
+      window.heroAnimations = [];
+      element.addEventListener("animationstart", (event) => {
+        if (event.target.matches(".home-hero-layer"))
+          window.heroAnimations.push(event.animationName);
+      });
+    });
     await becomes(page, "slide-2");
-    const running = await hero(page).evaluate(
-      (element) => element.getAnimations({ subtree: true }).length,
+    await page.waitForFunction(
+      () =>
+        ["home-hero-enter", "home-hero-leave"].every((name) =>
+          window.heroAnimations.includes(name),
+        ),
+      undefined,
+      { timeout: SETTLE_MS },
     );
-    assert.ok(running >= 2, `expected both banners to animate, saw ${running}`);
     await page.close();
   });
 
@@ -155,18 +256,20 @@ try {
     await page.close();
   });
 
-  check("reduced motion never rotates on its own", async () => {
-    const page = await openHome({ reducedMotion: "reduce" });
-    await page.waitForTimeout(ROTATION_MS + 1500);
+  check("turning on reduced motion stops an active timer", async () => {
+    const page = await openHome();
+    await page.getByRole("button", { name: "Pause slideshow" }).waitFor();
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.getByRole("button", { name: "Play slideshow" }).waitFor({ timeout: 4000 });
+    await page.waitForTimeout(ROTATION_MS + 500);
     assert.equal(await activeId(page), "slide-1");
     await page.close();
   });
 
-  check("a single banner stays still and shows no controls", async () => {
-    const page = await openHome({ count: 1 });
+  check("reduced motion never rotates on its own", async () => {
+    const page = await openHome({ reducedMotion: "reduce" });
     await page.waitForTimeout(ROTATION_MS + 1500);
     assert.equal(await activeId(page), "slide-1");
-    assert.equal(await page.getByTestId("home-hero-dots").count(), 0);
     await page.close();
   });
 
@@ -190,6 +293,10 @@ try {
   await Promise.all(pending);
 } finally {
   await browser.close();
+  server.closeAllConnections();
+  await new Promise((done) => server.close(done));
 }
 
 assert.deepEqual(failures, []);
+// As in the other SSR checks, the imported worker retains background timers.
+process.exit(process.exitCode ?? 0);

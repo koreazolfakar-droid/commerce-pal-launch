@@ -15,7 +15,7 @@ import {
 } from "@/dashboard/lib/productPublishReadiness";
 import { useLanguage } from "@/dashboard/i18n";
 import { useDashboardUnsavedChanges } from "@/dashboard/hooks/useDashboardUnsavedChanges";
-import { useMediaQuery } from "@/dashboard/hooks/useMediaQuery";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { Archive, Check, Copy, Loader2, Save, Sparkles, Trash2, UploadCloud } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import ProductCreatePreview from "@/dashboard/components/products/ProductCreatePreview";

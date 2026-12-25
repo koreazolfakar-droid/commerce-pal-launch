@@ -213,7 +213,9 @@ export async function fetchPublicHeroSlides(): Promise<CmsHeroState> {
       headers: {
         apikey: key,
         Accept: "application/json",
-        "Cache-Control": "no-cache",
+        // Older gateways do not allow Cache-Control on a browser preflight.
+        // Browser reads already have a unique request URL and a no-store response.
+        ...(typeof window === "undefined" ? { "Cache-Control": "no-cache" } : {}),
       },
       signal: controller.signal,
     });
@@ -228,13 +230,27 @@ export async function fetchPublicHeroSlides(): Promise<CmsHeroState> {
       return { status: "error", slides: [] };
     }
 
-    const slides = payload.heroSlides.filter(
-      (slide): slide is CmsHeroSlide =>
-        isObject(slide) &&
-        typeof slide.id === "string" &&
-        typeof slide.image_url === "string" &&
-        Boolean(slide.image_url.trim()),
-    );
+    const seen = new Set<string>();
+    const slides = payload.heroSlides
+      .filter(
+        (slide): slide is CmsHeroSlide =>
+          isObject(slide) &&
+          typeof slide.id === "string" &&
+          Boolean(slide.id.trim()) &&
+          typeof slide.image_url === "string" &&
+          Boolean(slide.image_url.trim()),
+      )
+      .filter(({ id }) => {
+        if (seen.has(id)) return false;
+        seen.add(id);
+        return true;
+      })
+      .map((slide) => ({
+        ...slide,
+        image_url: slide.image_url.trim(),
+        mobile_image_url: cleanText(slide.mobile_image_url) ?? null,
+      }));
+    if (payload.heroSlides.length && !slides.length) return { status: "error", slides: [] };
     return slides.length ? { status: "success", slides } : { status: "empty", slides: [] };
   } catch (error) {
     console.warn("[CMS] public hero read failed; no hero image will be shown.", error);

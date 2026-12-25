@@ -37,8 +37,20 @@
   display: block;
   object-fit: cover;
   object-position: var(--hero-mobile-focus-x, 50%) var(--hero-mobile-focus-y, 50%);
-  transform: scale(1.06);
-  transform-origin: var(--hero-mobile-focus-x, 50%) var(--hero-mobile-focus-y, 50%);
+}
+/* Unedited 16:9 artwork can contain text right up to its edges. */
+@container (width < 640px) {
+  .hero-scene[data-mobile-crop] .hero-scene-artwork img {
+    transform: scale(1.06);
+    transform-origin: var(--hero-mobile-focus-x, 50%) var(--hero-mobile-focus-y, 50%);
+  }
+}
+/* A finished ad includes its own copy. Keep it fully visible in a wide frame
+ * unless the merchant has chosen a desktop crop. */
+@container (min-width: 640px) {
+  .hero-scene[data-artwork-only] .hero-scene-artwork img {
+    object-fit: contain;
+  }
 }
 .hero-scene-shade {
   z-index: 2;
@@ -241,6 +253,40 @@
   }
 }
 
+/* Leave room for the CTA and controls on narrow phones. */
+@container (width < 480px) {
+  .hero-scene-safe {
+    inset: 8px 12px 44px;
+  }
+  .hero-scene-content {
+    width: 100%;
+  }
+  .hero-scene[data-size] h2 {
+    font-size: clamp(18px, 6cqw, 28px);
+  }
+  .hero-scene[data-size="compact"] h2 {
+    font-size: clamp(16px, 5cqw, 24px);
+  }
+  .hero-scene[data-size="large"] h2 {
+    font-size: clamp(20px, 7cqw, 32px);
+  }
+  .hero-scene p {
+    margin-top: 3px;
+    font-size: 12px;
+  }
+  .hero-scene-eyebrow {
+    margin-bottom: 2px;
+  }
+  .hero-scene-copy .hero-scene-buttons-row {
+    margin-top: 5px;
+  }
+  .hero-scene-button {
+    padding: 6px 12px;
+  }
+  .hero-scene[data-theme="glass"] .hero-scene-copy {
+    padding: 6px;
+  }
+}
 .hero-scene[dir="rtl"] h2 {
   line-height: 1.3;
   letter-spacing: 0;
@@ -255,6 +301,8 @@
 /* Homepage slideshow. The active banner alone defines the frame; the others
  * are stacked over it, so rotating never changes the hero's size or spacing. */
 .home-hero-stage {
+  grid-area: 1 / 1;
+  min-width: 0;
   position: relative;
   overflow: hidden;
 }
