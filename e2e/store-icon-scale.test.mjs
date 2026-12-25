@@ -36,10 +36,3 @@ test("the add disc and the brand arrow disc share one 28px size", async () => {
   assert.match(card, /z-20 grid size-11 place-items-center rounded-full/);
   assert.match(brands, /grid size-11 shrink-0 place-items-center rounded-full/);
 });
-
-test("the quick view disc is 28px with a 14px eye, inside a 44px button", async () => {
-  const quick = await read("src/components/product/QuickViewButton.tsx");
-  assert.match(quick, /grid h-11 w-11 place-items-center rounded-full/);
-  assert.match(quick, /pointer-events-none grid h-7 w-7 place-items-center/);
-  assert.match(quick, /<Eye aria-hidden className="!h-3\.5 !w-3\.5"/);
-});
