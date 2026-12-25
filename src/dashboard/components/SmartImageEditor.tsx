@@ -12,7 +12,14 @@ import {
 } from "react";
 
 export type SmartImagePreset =
-  "logo" | "square" | "cover" | "hero-desktop" | "hero-mobile" | "free";
+  | "logo"
+  | "square"
+  | "cover"
+  | "hero-desktop"
+  | "hero-mobile"
+  | "section-banner-desktop"
+  | "section-banner-mobile"
+  | "free";
 
 type EditorOptions = {
   title?: string;
@@ -91,6 +98,8 @@ const PRESET_SIZE: Record<Exclude<SmartImagePreset, "free">, [number, number]> =
   cover: [1920, 1080],
   "hero-desktop": [1920, 1080],
   "hero-mobile": [1080, 608],
+  "section-banner-desktop": [2400, 320],
+  "section-banner-mobile": [1200, 300],
 };
 
 function clamp(value: number, min: number, max: number) {
@@ -370,12 +379,13 @@ function SmartImageEditorDialog({
   const { t } = useLanguage();
   const preset = request.options.preset ?? "square";
   const isHeroPreset = preset === "hero-desktop" || preset === "hero-mobile";
+  const isSectionBanner = preset.startsWith("section-banner-");
+  const fillsFrame = isHeroPreset || isSectionBanner;
   const transparent = request.options.transparent ?? true;
   const outputFormat = request.options.outputFormat ?? "png";
   const outputType = outputFormat === "webp" ? "image/webp" : "image/png";
   const initialFit: "contain" | "cover" =
-    request.options.defaultFit ??
-    (preset === "cover" || preset.startsWith("hero-") ? "cover" : "contain");
+    request.options.defaultFit ?? (preset === "cover" || fillsFrame ? "cover" : "contain");
   const initialPadding =
     preset === "logo"
       ? 10
@@ -421,7 +431,11 @@ function SmartImageEditorDialog({
         };
         setLoaded(next);
         const [width, height] = targetSize(preset, next);
-        const smart = smartTransform(next, width, height, initialFit, initialPadding);
+        // Banner artwork is composed on purpose: open it whole, without the
+        // automatic zoom towards the detected subject.
+        const smart = isSectionBanner
+          ? { zoom: 1, x: 0, y: 0 }
+          : smartTransform(next, width, height, initialFit, initialPadding);
         setZoom(smart.zoom);
         setX(smart.x);
         setY(smart.y);
@@ -437,7 +451,7 @@ function SmartImageEditorDialog({
       cancelled = true;
       if (activePreviewUrl) URL.revokeObjectURL(activePreviewUrl);
     };
-  }, [initialFit, initialPadding, preset, request.source]);
+  }, [initialFit, initialPadding, isSectionBanner, preset, request.source]);
 
   const dimensions = useMemo(() => {
     if (!loaded) return [1, 1] as const;
@@ -456,9 +470,36 @@ function SmartImageEditorDialog({
     setZoom(1);
     setX(0);
     setY(0);
-    setPadding(isHeroPreset ? 0 : initialPadding);
-    setFit(isHeroPreset ? "cover" : initialFit);
+    setPadding(fillsFrame ? 0 : initialPadding);
+    setFit(fillsFrame ? "cover" : initialFit);
   };
+
+  const previewSize = useMemo(() => {
+    if (!loaded) return { width: 0, height: 0 };
+    const [frameWidth, frameHeight] = dimensions;
+    const innerW = frameWidth * (1 - (padding / 100) * 2);
+    const innerH = frameHeight * (1 - (padding / 100) * 2);
+    const baseScale =
+      fit === "cover"
+        ? Math.max(innerW / loaded.width, innerH / loaded.height)
+        : Math.min(innerW / loaded.width, innerH / loaded.height);
+    const scale = baseScale * zoom;
+    return {
+      width: (loaded.width * scale * 100) / frameWidth,
+      height: (loaded.height * scale * 100) / frameHeight,
+    };
+  }, [dimensions, fit, loaded, padding, zoom]);
+
+  // A section banner frame is very wide: the crop must reach every edge of a
+  // tall photo, and never pass it, which would leave an empty strip.
+  const limits = isSectionBanner
+    ? {
+        x: Math.max(0, (previewSize.width - 100) / 2),
+        y: Math.max(0, (previewSize.height - 100) / 2),
+      }
+    : { x: 45, y: 45 };
+  const offsetX = clamp(x, -limits.x, limits.x);
+  const offsetY = clamp(y, -limits.y, limits.y);
 
   const save = async () => {
     if (!loaded || saving) return;
@@ -486,8 +527,8 @@ function SmartImageEditorDialog({
       const scale = baseScale * zoom;
       const drawW = loaded.width * scale;
       const drawH = loaded.height * scale;
-      const drawX = (width - drawW) / 2 + (x / 100) * width;
-      const drawY = (height - drawH) / 2 + (y / 100) * height;
+      const drawX = (width - drawW) / 2 + (offsetX / 100) * width;
+      const drawY = (height - drawH) / 2 + (offsetY / 100) * height;
       context.imageSmoothingEnabled = true;
       context.imageSmoothingQuality = "high";
       context.drawImage(loaded.element, drawX, drawY, drawW, drawH);
@@ -505,36 +546,20 @@ function SmartImageEditorDialog({
     if (!loaded) return;
     event.preventDefault();
     event.currentTarget.setPointerCapture(event.pointerId);
-    dragRef.current = { x: event.clientX, y: event.clientY, startX: x, startY: y };
+    dragRef.current = { x: event.clientX, y: event.clientY, startX: offsetX, startY: offsetY };
   };
 
   const moveDrag = (event: ReactPointerEvent<HTMLDivElement>) => {
     const drag = dragRef.current;
     if (!drag) return;
     const rect = event.currentTarget.getBoundingClientRect();
-    setX(clamp(drag.startX + ((event.clientX - drag.x) / rect.width) * 100, -45, 45));
-    setY(clamp(drag.startY + ((event.clientY - drag.y) / rect.height) * 100, -45, 45));
+    setX(clamp(drag.startX + ((event.clientX - drag.x) / rect.width) * 100, -limits.x, limits.x));
+    setY(clamp(drag.startY + ((event.clientY - drag.y) / rect.height) * 100, -limits.y, limits.y));
   };
 
   const endDrag = () => {
     dragRef.current = null;
   };
-
-  const previewSize = useMemo(() => {
-    if (!loaded) return { width: 0, height: 0 };
-    const [frameWidth, frameHeight] = dimensions;
-    const innerW = frameWidth * (1 - (padding / 100) * 2);
-    const innerH = frameHeight * (1 - (padding / 100) * 2);
-    const baseScale =
-      fit === "cover"
-        ? Math.max(innerW / loaded.width, innerH / loaded.height)
-        : Math.min(innerW / loaded.width, innerH / loaded.height);
-    const scale = baseScale * zoom;
-    return {
-      width: (loaded.width * scale * 100) / frameWidth,
-      height: (loaded.height * scale * 100) / frameHeight,
-    };
-  }, [dimensions, fit, loaded, padding, zoom]);
 
   return (
     <div className="fixed inset-0 z-[140] grid place-items-end bg-slate-950/65 p-0 backdrop-blur-sm sm:place-items-center sm:p-4">
@@ -586,8 +611,8 @@ function SmartImageEditorDialog({
                   style={{
                     width: `${previewSize.width}%`,
                     height: `${previewSize.height}%`,
-                    left: `calc(50% + ${x}%)`,
-                    top: `calc(50% + ${y}%)`,
+                    left: `calc(50% + ${offsetX}%)`,
+                    top: `calc(50% + ${offsetY}%)`,
                     transform: "translate(-50%, -50%)",
                     transformOrigin: "center",
                   }}
@@ -608,9 +633,11 @@ function SmartImageEditorDialog({
                 ? t(
                     "Drag to position the Hero. It always fills the 16:9 frame; zoom in only when needed.",
                   )
-                : t(
-                    "Drag the image to choose the crop. Use Zoom for fine adjustment; Auto Center can recenter the visible subject.",
-                  )}
+                : isSectionBanner
+                  ? t("Drag to position the banner, or zoom in. It always fills its frame.")
+                  : t(
+                      "Drag the image to choose the crop. Use Zoom for fine adjustment; Auto Center can recenter the visible subject.",
+                    )}
             </p>
 
             {request.options.previewContext === "product" && loaded ? (
@@ -681,7 +708,7 @@ function SmartImageEditorDialog({
               <div className="rounded-xl border border-indigo-100 bg-indigo-50/70 px-3 py-2.5 text-[9px] leading-4 text-indigo-700">
                 {t("Hero safety lock: Fill mode · 0% padding · minimum 100% zoom.")}
               </div>
-            ) : (
+            ) : isSectionBanner ? null : (
               <div className="rounded-2xl border border-slate-200 p-3">
                 <div className="mb-2 flex items-center justify-between text-[10px] font-bold text-slate-600">
                   <span>{t("Fit mode")}</span>
@@ -707,31 +734,31 @@ function SmartImageEditorDialog({
             <RangeControl
               label={t("Zoom")}
               value={zoom}
-              min={isHeroPreset ? 1 : 0.55}
+              min={fillsFrame ? 1 : 0.55}
               max={3}
               step={0.01}
               display={`${Math.round(zoom * 100)}%`}
-              onChange={(value) => setZoom(isHeroPreset ? Math.max(1, value) : value)}
+              onChange={(value) => setZoom(fillsFrame ? Math.max(1, value) : value)}
             />
             <RangeControl
               label={t("Horizontal")}
-              value={x}
-              min={-45}
-              max={45}
+              value={offsetX}
+              min={-limits.x}
+              max={limits.x}
               step={1}
-              display={String(Math.round(x))}
+              display={String(Math.round(offsetX))}
               onChange={setX}
             />
             <RangeControl
               label={t("Vertical")}
-              value={y}
-              min={-45}
-              max={45}
+              value={offsetY}
+              min={-limits.y}
+              max={limits.y}
               step={1}
-              display={String(Math.round(y))}
+              display={String(Math.round(offsetY))}
               onChange={setY}
             />
-            {!isHeroPreset ? (
+            {!fillsFrame ? (
               <RangeControl
                 label={
                   request.options.previewContext === "product"
@@ -765,7 +792,7 @@ function SmartImageEditorDialog({
               className="sticky bottom-2 z-10 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#14203a] px-4 text-[11px] font-black text-white shadow-lg disabled:opacity-50 sm:static sm:h-11 sm:shadow-none"
             >
               {saving ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />}
-              {isHeroPreset ? t("Use this crop") : t("Save adjustment")}
+              {fillsFrame ? t("Use this crop") : t("Save adjustment")}
             </button>
           </div>
         </div>

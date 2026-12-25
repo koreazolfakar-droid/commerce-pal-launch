@@ -4,7 +4,10 @@ import { rpcArgs } from "@/dashboard/lib/rpcArgs";
 import { supabase } from "@/integrations/supabase/client";
 import type { Tables } from "@/integrations/supabase/types";
 import { getDashboardRole, type DashboardRole } from "@/dashboard/data/catalog";
-import { convertProductImageToWebp } from "@/dashboard/lib/imageProcessing";
+import {
+  convertProductImageToWebp,
+  type ProductImageResolution,
+} from "@/dashboard/lib/imageProcessing";
 
 type MediaRow = Tables<"cms_media_assets">;
 
@@ -72,12 +75,16 @@ export async function loadDashboardMediaWorkspace(): Promise<{
 export async function uploadDashboardMediaImage(
   file: File,
   altText = "",
+  {
+    prefix = LIBRARY_PREFIX,
+    resolution = "1920",
+  }: { prefix?: string; resolution?: ProductImageResolution } = {},
 ): Promise<DashboardMediaAsset> {
   await requireDashboardStaff();
   if (file.size <= 0) throw new Error("The selected image is empty.");
   if (file.size > MAX_SOURCE_BYTES) throw new Error("Image must be 20 MB or smaller.");
 
-  const conversion = await convertProductImageToWebp(file, "1920");
+  const conversion = await convertProductImageToWebp(file, resolution);
   if (conversion.file.size > MAX_STORED_BYTES) {
     throw new Error("Optimized image must be 10 MB or smaller.");
   }
@@ -86,7 +93,7 @@ export async function uploadDashboardMediaImage(
       ? crypto.randomUUID()
       : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
   const day = new Date().toISOString().slice(0, 10);
-  const objectPath = `${LIBRARY_PREFIX}/${day}/${unique}.webp`;
+  const objectPath = `${prefix}/${day}/${unique}.webp`;
 
   const { error: uploadError } = await supabase.storage
     .from(BUCKET)

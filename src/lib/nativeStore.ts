@@ -79,7 +79,10 @@ type StorefrontCategoryRow = Pick<
   CategoryRow,
   "id" | "name" | "slug" | "is_active" | "spec_template"
 >;
-type StorefrontNavigationCategoryRow = Pick<CategoryRow, "id" | "name" | "slug" | "sort_order">;
+type StorefrontNavigationCategoryRow = Pick<
+  CategoryRow,
+  "id" | "name" | "name_ar" | "slug" | "sort_order"
+>;
 type NavigationProductRow = Pick<
   ProductRow,
   "id" | "title" | "handle" | "brand_id" | "category_id" | "product_type" | "tags" | "catalog_details"
@@ -148,7 +151,7 @@ const STOREFRONT_COLLECTION_SELECT =
 const STOREFRONT_COLLECTION_LINK_SELECT = "collection_id,product_id,sort_order" as const;
 const STOREFRONT_BRAND_SELECT = "id,name,slug" as const;
 const STOREFRONT_CATEGORY_SELECT = "id,name,slug,is_active,spec_template" as const;
-const STOREFRONT_NAVIGATION_CATEGORY_SELECT = "id,name,slug,sort_order" as const;
+const STOREFRONT_NAVIGATION_CATEGORY_SELECT = "id,name,name_ar,slug,sort_order" as const;
 const STOREFRONT_NAVIGATION_PRODUCT_SELECT =
   "id,title,handle,brand_id,category_id,product_type,tags,catalog_details,variants:store_product_variants(options,is_active)" as const;
 const RUST_CATALOG_BASE_URL = "https://space-call-rust-backend-production.up.railway.app";
@@ -1161,6 +1164,7 @@ export async function fetchNavigationCatalogFacets() {
     ? managedCategories.map((category) => ({
         slug: category.slug,
         label: category.name,
+        labelAr: category.name_ar,
         count: categoryCounts.get(category.id) ?? 0,
         icon: categoryDefinition(category.slug)?.icon,
       }))
@@ -1408,6 +1412,17 @@ export async function fetchCollectionByHandle(
 export type HomepageProductSource =
   "best_sellers" | "newest" | "manual" | "collection" | "brand" | "category";
 
+/** Staff may write a name, a slug or an id. Only the slug is unique among them, so it goes first. */
+function findBySlugOrName<T extends { id: string; name: string; slug: string }>(
+  rows: T[],
+  value: string,
+) {
+  return (
+    rows.find((row) => row.slug.toLowerCase() === value) ??
+    rows.find((row) => [row.id, row.name].some((entry) => entry.toLowerCase() === value))
+  );
+}
+
 export async function fetchHomepageConfiguredProducts(config: {
   source: HomepageProductSource;
   sourceValue?: string;
@@ -1432,9 +1447,7 @@ export async function fetchHomepageConfiguredProducts(config: {
       .select("id,name,slug")
       .eq("is_visible", true);
     const brands = assertResult(brandResult, "homepage brand source");
-    const brand = brands.find((row) =>
-      [row.id, row.name, row.slug].some((entry) => entry.toLowerCase() === normalized),
-    );
+    const brand = findBySlugOrName(brands, normalized);
     if (!brand) return [];
 
     const productResult = await publicSupabase
@@ -1454,9 +1467,7 @@ export async function fetchHomepageConfiguredProducts(config: {
       .select("id,name,slug")
       .eq("is_active", true);
     const categories = assertResult(categoryResult, "homepage category source");
-    const category = categories.find((row) =>
-      [row.id, row.name, row.slug].some((entry) => entry.toLowerCase() === normalized),
-    );
+    const category = findBySlugOrName(categories, normalized);
     if (!category) return [];
 
     const productResult = await publicSupabase

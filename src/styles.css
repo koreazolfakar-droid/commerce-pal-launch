@@ -348,7 +348,7 @@
     line-height: 1.45;
     letter-spacing: 0;
   }
-  html[dir="rtl"] :is(.market-product-brand-label, .hero-scene-eyebrow) {
+  html[dir="rtl"] .hero-scene-eyebrow {
     letter-spacing: 0;
   }
   html[dir="rtl"] :is(input, textarea, select) {
@@ -644,15 +644,14 @@
   .product-rail-items {
     display: flex;
     gap: 0.75rem;
-    padding-block: 0.25rem 0.85rem;
-    padding-inline-end: clamp(1.5rem, 7cqw, 5rem);
+    /* Room for focus rings, which the scroll box would cut; it adds no height. */
+    padding-block: 0.25rem;
+    margin-block: -0.25rem;
     scroll-behavior: smooth;
   }
+  /* Two cards and the edge of a third: 16px at the start, two 12px gaps, 36px of peek. */
   .product-rail-items > * {
-    flex: 0 0 clamp(9.75rem, 44cqw, 13rem);
-    min-inline-size: 0;
-  }
-  .homepage-product-card {
+    flex: 0 0 calc(50cqw - 2.375rem);
     min-inline-size: 0;
   }
 
@@ -847,17 +846,10 @@
     overflow-x: clip;
   }
 
-  .homepage-product-card button,
   .product-list-card button,
   .mobile-top-bar button {
     min-width: 44px;
     min-height: 44px;
-  }
-
-  .homepage-product-card h3 {
-    min-height: 2.7rem;
-    max-width: 100%;
-    overflow-wrap: anywhere;
   }
 
   .brand-logo-tile img {
@@ -926,39 +918,6 @@
       min-height: 44px;
       flex: 1 1 9rem;
       justify-content: center;
-    }
-
-    .product-rail-items {
-      gap: 0.625rem;
-      padding-bottom: 0.5rem;
-    }
-
-    .product-rail-items > * {
-      flex-basis: calc(50% - 0.3125rem);
-      max-width: calc(50% - 0.3125rem);
-    }
-
-    .homepage-product-card {
-      border-radius: 1rem;
-    }
-
-    .homepage-product-card > div:last-child {
-      gap: 0.375rem;
-      padding: 0.75rem;
-    }
-
-    .homepage-product-card h3 {
-      min-height: 2.65rem;
-      font-size: 0.78125rem;
-      line-height: 1.35;
-    }
-
-    .homepage-product-card .text-base {
-      font-size: 0.875rem;
-    }
-
-    .homepage-product-card .rounded-xl {
-      min-height: 44px;
     }
 
     .brand-logo-rail {
@@ -1257,33 +1216,6 @@
 
 /* Product density layouts keep every tile aligned in two or three-column grids. */
 @layer components {
-  .market-product-card {
-    min-inline-size: 0;
-    border-radius: var(--sc-card-radius);
-  }
-
-  .market-product-card .market-product-media {
-    overflow: hidden;
-    border-bottom: 1px solid var(--color-border);
-  }
-
-  .market-product-card .market-product-image {
-    border-radius: 0 !important;
-  }
-
-  .market-product-card .market-product-copy {
-    min-width: 0;
-  }
-
-  .market-product-card .market-product-copy bdi {
-    overflow-wrap: normal !important;
-    word-break: normal;
-  }
-
-  .market-product-card h3 {
-    overflow-wrap: normal !important;
-    word-break: normal;
-  }
 
   @media (max-width: 639px) {
     .product-rail-items.product-rail--dense {
@@ -1303,87 +1235,17 @@
       flex: 0 0 calc((100% - 0.625rem) / 2);
       max-width: calc((100% - 0.625rem) / 2);
     }
-
-    .market-product-card.homepage-product-card > .market-product-copy {
-      gap: 0.125rem;
-      padding: 0.625rem;
-    }
-
-    .market-product-card.homepage-product-card h3 {
-      min-height: 2.35rem;
-      font-size: 0.75rem;
-      line-height: 1.45;
-    }
-
-    .market-product-card .market-wishlist-button {
-      min-width: 2rem !important;
-      min-height: 2rem !important;
-    }
   }
 }
 
 
 /* Product typography hierarchy: calm, retail-grade, and consistent at every density. */
 @layer components {
-  .market-product-brand-label {
-    font-size: var(--type-label);
-    line-height: 1rem;
-    font-weight: var(--weight-semibold);
-    letter-spacing: var(--tracking-label);
-    text-transform: none;
-  }
-
-  .market-product-card .product-card-price {
-    font-size: var(--type-price);
-    line-height: 1.15;
-    font-weight: var(--weight-price);
-    letter-spacing: var(--tracking-tight);
-  }
-
-  .market-product-card .product-card-title {
-    font-size: var(--type-product-title);
-    line-height: var(--leading-title);
-    font-weight: var(--weight-semibold);
-    letter-spacing: var(--tracking-product);
-  }
-
-  .market-product-summary,
-  .market-product-stock {
-    font-size: var(--type-secondary);
-    line-height: var(--leading-secondary);
-  }
-
-  .market-product-summary {
-    font-weight: var(--weight-regular);
-  }
-
-  .market-product-stock {
-    font-weight: var(--weight-semibold);
-  }
 
   @media (max-width: 639px) {
     .dense-product-card .product-card-body,
     .catalog-dense-product-card .product-card-body {
       padding: 0.5rem 0.5rem 0.6rem;
-    }
-
-    .dense-product-card .market-product-brand,
-    .catalog-dense-product-card .market-product-brand {
-      min-height: 0.875rem;
-      margin-bottom: 0.15rem;
-      gap: 0.25rem;
-    }
-
-    .dense-product-card .market-product-brand-label,
-    .catalog-dense-product-card .market-product-brand-label {
-      max-width: 100%;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-      font-size: var(--type-label-dense);
-      line-height: 0.875rem;
-      font-weight: var(--weight-semibold);
-      letter-spacing: 0.015em;
     }
 
     .dense-product-card .product-card-price,
@@ -1402,60 +1264,6 @@
       line-height: 1rem;
       font-weight: var(--weight-semibold);
       letter-spacing: var(--tracking-product);
-    }
-
-    .dense-product-card .market-product-summary,
-    .dense-product-card .market-product-stock,
-    .catalog-dense-product-card .market-product-summary,
-    .catalog-dense-product-card .market-product-stock {
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-      font-size: 0.625rem;
-      line-height: 0.9rem;
-    }
-
-    .dense-product-card .market-product-summary,
-    .catalog-dense-product-card .market-product-summary {
-      margin-top: 0.15rem;
-      font-weight: var(--weight-regular);
-    }
-
-    .dense-product-card .market-product-stock,
-    .catalog-dense-product-card .market-product-stock {
-      font-weight: var(--weight-semibold);
-    }
-
-    .dense-product-card .market-product-footer,
-    .catalog-dense-product-card .market-product-footer {
-      gap: 0.3rem;
-      padding-top: 0.3rem;
-    }
-
-    .dense-product-card .market-product-action,
-    .catalog-dense-product-card .market-product-action {
-      width: 2rem;
-      height: 2rem;
-      min-width: 2rem;
-      min-height: 2rem;
-      box-shadow: 0 4px 10px color-mix(in oklab, var(--color-primary) 16%, transparent);
-    }
-
-    .dense-product-card .market-product-action svg,
-    .catalog-dense-product-card .market-product-action svg {
-      width: 0.95rem;
-      height: 0.95rem;
-      stroke-width: 1.8;
-    }
-
-    .dense-product-card .market-wishlist-button,
-    .catalog-dense-product-card .market-wishlist-button {
-      inset-inline-end: 0.35rem;
-      top: 0.35rem;
-      width: 1.9rem !important;
-      height: 1.9rem !important;
-      min-width: 1.9rem !important;
-      min-height: 1.9rem !important;
     }
   }
 

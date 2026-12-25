@@ -21,8 +21,9 @@ import {
   navigationCatalogQueryOptions,
   collectionsQueryOptions,
 } from "@/lib/queries";
+import { sectionBannersQueryOptions } from "@/lib/sectionBannersQuery";
 import type { HomepageProductSource } from "@/lib/storefrontData";
-import { findFacetMerchandising } from "@/lib/homeMerchandising";
+import { findFacetMerchandising, isHomepageMerchandise } from "@/lib/homeMerchandising";
 import { productDiscountPercent, productInStock } from "@/lib/productPricing";
 import { readDealsConfig, dealsVisible } from "@/lib/homeDeals";
 import {
@@ -549,6 +550,12 @@ function Index() {
     ...collectionsQueryOptions(),
     enabled: deferredWorkReady,
   });
+  // Read next to the catalogue, so the sections already know their order when they appear.
+  // They wait for the first answer only: a failed read is pending again each time it is retried.
+  const { data: sectionBanners = [], isFetched: sectionBannersAnswered } = useQuery({
+    ...sectionBannersQueryOptions(),
+    enabled: typeof window !== "undefined",
+  });
   const catalogReady = Boolean(catalog);
   // Start curated rails once the catalog has loaded, rather than waiting for
   // the browser's idle window; avoid competing with the first product request.
@@ -567,10 +574,6 @@ function Index() {
     enabled: secondaryQueriesReady && dealsConfig.manual && dealsConfig.ids.length > 0 && dealsVisible(dealsConfig, dealsDay),
   });
 
-  const isHomepageMerchandise = (product: NonNullable<typeof catalog>["products"][number]) =>
-    Number(product.node.priceRange.minVariantPrice.amount) > 0 ||
-    !product.node.collections?.edges.some(({ node }) => node.handle === "homepage-hero");
-
   const products = catalog?.products ?? [];
   const merchandiseProducts = products.filter(isHomepageMerchandise);
   const homepageCatalog = catalog
@@ -588,10 +591,16 @@ function Index() {
   const brandFeatureFlagsAvailable = cms.brands.some(
     (brand) => typeof brand.is_featured === "boolean",
   );
+  const bannerBrandSlugs = new Set(
+    sectionBanners.flatMap((banner) =>
+      banner.sectionType === "brand" ? [banner.sectionSlug] : [],
+    ),
+  );
   const showcaseBrands = brandFeatureFlagsAvailable
     ? brands.filter(
         (brand) =>
           brand.featured === true ||
+          bannerBrandSlugs.has(brand.slug) ||
           Boolean(findFacetMerchandising(collections, "brand", brand.slug)),
       )
     : brands;
@@ -742,14 +751,17 @@ function Index() {
           {deferredWorkReady ? (
             <Suspense fallback={<SectionFallback />}>
               <LazyBundleSection collections={collections} />
-              {homepageCatalog ? (
+              {homepageCatalog && sectionBannersAnswered ? (
                 <LazyBrandShowcase
                   catalog={homepageCatalog}
                   collections={collections}
                   brands={showcaseBrands}
+                  banners={sectionBanners}
                   excludedProductIds={seenHomepageProductIds}
                 />
-              ) : null}
+              ) : (
+                <SectionFallback />
+              )}
             </Suspense>
           ) : null}
         </>

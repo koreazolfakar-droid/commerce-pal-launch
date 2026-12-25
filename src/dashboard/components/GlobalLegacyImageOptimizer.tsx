@@ -54,6 +54,7 @@ const SOURCE_LABELS: Record<GlobalImageSource | "all", string> = {
   brand: "Brands",
   category: "Categories",
   hero: "Hero",
+  section_banner: "Section banners",
   media: "Media library",
 };
 
