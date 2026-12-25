@@ -7,6 +7,7 @@ import {
   type ProductAttributes,
 } from "@/lib/productKinds";
 import { loadAllRows } from "@/dashboard/lib/loadAllRows";
+import { removeProductImageFileIfUnused } from "@/dashboard/lib/productImageFiles";
 import { rpcArgs } from "@/dashboard/lib/rpcArgs";
 import { createEphemeralPasskeyClient, supabase } from "@/integrations/supabase/client";
 import { looseSupabase } from "@/integrations/supabase/looseClient";
@@ -1803,11 +1804,38 @@ async function uploadProductImageFile(
   };
 }
 
+/** Rows that still use this exact URL; null when any lookup failed (then the file is kept). */
+async function countProductImageFileReferences(url: string): Promise<number | null> {
+  const [images, thumbnails, variants] = await Promise.all([
+    supabase.from("store_product_images").select("id", { count: "exact", head: true }).eq("url", url),
+    supabase
+      .from("store_product_images")
+      .select("id", { count: "exact", head: true })
+      .eq("thumbnail_url", url),
+    supabase
+      .from("store_product_variants")
+      .select("id", { count: "exact", head: true })
+      .eq("image_url", url),
+  ]);
+  if (images.error || thumbnails.error || variants.error) return null;
+  if (images.count == null || thumbnails.count == null || variants.count == null) return null;
+  return images.count + thumbnails.count + variants.count;
+}
+
+/**
+ * Removes a product image file only when no image row or variant still uses it
+ * (Duplicate product shares files between the original and the copy). Callers run
+ * this after their own row was deleted or re-pointed, so it is no longer counted.
+ */
 async function removeOwnedProductImageFile(url?: string) {
-  const objectPath = productStoragePathFromUrl(url ?? "");
-  if (!objectPath) return;
-  const { error } = await supabase.storage.from(PRODUCT_IMAGE_BUCKET).remove([objectPath]);
-  throwIfError(error, "Deleting product image file failed");
+  await removeProductImageFileIfUnused(url, {
+    storagePath: productStoragePathFromUrl,
+    countReferences: countProductImageFileReferences,
+    removeObject: async (objectPath) => {
+      const { error } = await supabase.storage.from(PRODUCT_IMAGE_BUCKET).remove([objectPath]);
+      throwIfError(error, "Deleting product image file failed");
+    },
+  });
 }
 
 export async function uploadDashboardProductImage(
