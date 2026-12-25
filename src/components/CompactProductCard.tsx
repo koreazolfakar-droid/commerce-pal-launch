@@ -414,11 +414,11 @@ export const CompactProductCard = memo(function CompactProductCard({
             />
           </button>
 
-          {/* The blue shape is 32px high; the buttons around it stay 44px to tap. */}
+          {/* The blue shape is 28px high, like the brand arrow; the buttons around it stay 44px to tap. */}
           {!inStock ? null : cartQuantity > 0 ? (
             <div
               role="group"
-              className="absolute bottom-0.5 end-0.5 z-20 flex h-11 items-center text-primary-foreground before:absolute before:inset-1.5 before:-z-10 before:rounded-full before:bg-primary"
+              className="absolute bottom-0.5 end-0.5 z-20 flex h-11 items-center text-primary-foreground before:absolute before:inset-2 before:-z-10 before:rounded-full before:bg-primary"
               aria-label={
                 arabic
                   ? `كمية ${displayTitle}: ${cartQuantity}`
@@ -464,7 +464,7 @@ export const CompactProductCard = memo(function CompactProductCard({
               aria-label={arabic ? `أضف ${displayTitle} إلى السلة` : `Add ${displayTitle} to bag`}
               className="press absolute bottom-0.5 end-0.5 z-20 grid size-11 place-items-center rounded-full"
             >
-              <span className="grid size-8 place-items-center rounded-full bg-primary text-primary-foreground">
+              <span className="grid size-7 place-items-center rounded-full bg-primary text-primary-foreground">
                 {isAdding ? (
                   <Loader2 aria-hidden className="size-(--sc-icon-size-sm) animate-spin" />
                 ) : (

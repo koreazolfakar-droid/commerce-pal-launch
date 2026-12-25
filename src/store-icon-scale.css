@@ -1,0 +1,29 @@
+/*
+ * Space Call storefront icon scale: one line weight and a few fixed sizes.
+ *
+ * Why: shop icons came with their own stroke widths (1.75, 1.8, 1.9, 2, 2.2),
+ * and a Lucide stroke scales with the icon, so a 14px arrow drew a 1.2px line
+ * while a 22px nav icon drew 1.8px. Next to the lighter type
+ * (store-type-scale.css) the mix read as icons of different sizes.
+ *
+ * - Every Lucide icon in the shop draws the same 1.5px line, whatever its size
+ *   (non-scaling stroke, like Lucide's absoluteStrokeWidth).
+ * - Phone header actions (menu, theme, account, messages) are 20px, like the
+ *   desktop header's wishlist and bag.
+ * Tap targets are unchanged (44px buttons around every icon).
+ *
+ * Scope matches store-type-scale.css: html[data-surface="store"], so dialogs
+ * and drawers follow and the dashboard keeps its own icons.
+ */
+html[data-surface="store"] svg.lucide {
+  stroke-width: 1.5;
+}
+
+html[data-surface="store"] svg.lucide :is(path, circle, ellipse, line, polyline, polygon, rect) {
+  vector-effect: non-scaling-stroke;
+}
+
+html[data-surface="store"] .mobile-header-action svg.lucide {
+  width: 1.25rem;
+  height: 1.25rem;
+}

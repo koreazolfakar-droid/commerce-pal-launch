@@ -488,10 +488,11 @@ describe("section banners on the home page", () => {
     const add = card.getByRole("button", { name: /Add .* to bag/ });
     const heart = card.getByRole("button", { name: /^Save / });
     const arrow = alpha.getByRole("link", { name: `Shop ${label("Alpha")}` });
+    // The add disc and the brand arrow disc share one 28px size (src/store-icon-scale.css).
     for (const [control, widest] of [
-      [add, 32],
+      [add, 28],
       [heart, 18],
-      [arrow, 32],
+      [arrow, 28],
     ]) {
       const [box, looks] = [await control.boundingBox(), await visibleWidth(control)];
       assert.ok(looks > 10 && looks <= widest, `looks ${looks}px wide, at most ${widest}px`);
