@@ -461,7 +461,8 @@ describe("section banners on the home page", () => {
       .evaluateAll((nodes) =>
         nodes.map((node) => Number.parseFloat(getComputedStyle(node).fontSize)),
       );
-    assert.ok(titles.length > 3 && titles.every((size) => size >= 18 && size < 19), `${titles}`);
+    // 17px on a phone since the lighter storefront type scale (src/store-type-scale.css).
+    assert.ok(titles.length > 3 && titles.every((size) => size >= 17 && size < 18), `${titles}`);
 
     // An "All ..." link stands on the line of its title.
     const lifts = await page
