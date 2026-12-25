@@ -502,14 +502,15 @@ describe("section banners on the home page", () => {
 
     const add = card.getByRole("button", { name: /Add .* to bag/ });
     const heart = card.getByRole("button", { name: /^Save / });
-    const arrow = alpha.getByRole("link", { name: `Shop ${label("Alpha")}` });
+    const arrow = alpha.getByRole("link", { name: `View all ${label("Alpha")}` });
     // The add disc and the brand arrow disc share one 28px size (src/store-icon-scale.css).
-    for (const [control, widest] of [
+    // The section link also shows "View all", so only its disc is measured.
+    for (const [control, widest, look = control] of [
       [add, 28],
       [heart, 18],
-      [arrow, 28],
+      [arrow, 28, arrow.locator("span.rounded-full")],
     ]) {
-      const [box, looks] = [await control.boundingBox(), await visibleWidth(control)];
+      const [box, looks] = [await control.boundingBox(), await visibleWidth(look)];
       assert.ok(looks > 10 && looks <= widest, `looks ${looks}px wide, at most ${widest}px`);
       assert.ok(box.width >= 44 && box.height >= 44, JSON.stringify(box));
       const edges = await control.evaluate((node) => {
@@ -577,7 +578,7 @@ describe("section banners on the home page", () => {
     assert.equal(await frame(page, "Cables").locator("img").getAttribute("alt"), label("كابلات"));
     const [heading, arrow] = await Promise.all([
       cables.locator("h2").boundingBox(),
-      cables.getByRole("link", { name: `تسوّق ${label("كابلات")}` }).boundingBox(),
+      cables.getByRole("link", { name: `عرض الكل من ${label("كابلات")}` }).boundingBox(),
     ]);
     assert.ok(arrow.x < heading.x, "the arrow sits at the end of the line");
     assert.ok(arrow.width >= 44 && arrow.height >= 44);

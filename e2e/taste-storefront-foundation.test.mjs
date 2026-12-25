@@ -12,7 +12,9 @@ test("deferred homepage product skeleton matches the live horizontal rail", () =
 
   assert.match(skeleton, /className="product-rail min-w-0 overflow-hidden"/);
   assert.match(skeleton, /scroll-rail product-rail-items product-swipe-rail/);
-  assert.match(skeleton, /aspect-square/);
+  // The placeholder photo has the home card's 5:4 stage, so the row does not jump on load.
+  assert.match(skeleton, /aspect-\[5\/4\]/);
+  assert.match(source("src/components/CompactProductCard.tsx"), /aspect-\[5\/4\] !bg-\(--home-card-stage\)/);
   assert.match(rail, /product-rail-items product-swipe-rail/);
 });
 

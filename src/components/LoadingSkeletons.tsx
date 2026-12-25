@@ -6,8 +6,9 @@ export function ProductRailSkeleton() {
       <div className="scroll-rail product-rail-items product-swipe-rail">
         {Array.from({ length: 6 }, (_, index) => (
           <div key={index} className="flex min-w-0 flex-col">
-            <div className="shimmer aspect-square w-full rounded-[12px] bg-surface" />
-            <div className="shimmer mt-3 h-3.5 w-4/5 rounded bg-surface" />
+            {/* Same 5:4 stage and spacing as the home card, so nothing jumps when it loads. */}
+            <div className="shimmer aspect-[5/4] w-full rounded-[12px] bg-surface" />
+            <div className="shimmer mt-2.5 h-3.5 w-4/5 rounded bg-surface" />
             <div className="shimmer mt-6 h-3 w-1/2 rounded bg-surface sm:mt-7" />
             <div className="shimmer mt-2.5 h-4 w-2/5 rounded bg-surface sm:mt-3" />
           </div>
