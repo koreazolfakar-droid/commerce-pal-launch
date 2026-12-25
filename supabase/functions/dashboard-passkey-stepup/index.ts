@@ -187,51 +187,79 @@ Deno.serve(async (req) => {
     },
   });
 
-  const {
-    data: { user: mainUser },
-    error: mainUserError,
-  } = await admin.auth.getUser(mainToken);
-  if (mainUserError || !mainUser?.id) {
-    return json(req, { error: "authentication_required" }, 401);
-  }
-
+  // The function runs near the user (eu-central) but Auth and the database are
+  // in Sydney, so every await below used to cost a ~300 ms round trip. The body
+  // is read locally first; then the session check, the staff-role read and, for
+  // "status", the assurance read run together. Their results are only used
+  // after the session is validated and matches the token's sub and session_id,
+  // and errors are returned in the same order as before.
   const claims = decodeJwtPayload(mainToken);
+  const claimedUserId = claims && uuidLike(claims.sub) ? claims.sub : "";
   const sessionId =
     claims && typeof claims.session_id === "string" && uuidLike(claims.session_id)
       ? claims.session_id
       : "";
-  if (!claims || claims.sub !== mainUser.id || !sessionId) {
-    return json(req, { error: "invalid_session" }, 401);
-  }
-
-  const { data: roleRow, error: roleError } = await admin
-    .from("user_roles")
-    .select("role")
-    .eq("user_id", mainUser.id)
-    .maybeSingle();
-  if (roleError) return json(req, { error: "authorization_unavailable" }, 503);
-  if (roleRow?.role !== "admin" && roleRow?.role !== "editor") {
-    return json(req, { error: "dashboard_access_required" }, 403);
-  }
 
   let body: {
     action?: unknown;
     ticketId?: unknown;
     passkeyAccessToken?: unknown;
     passkeyId?: unknown;
-  };
+  } = {};
+  let bodyError: Response | null = null;
   try {
     const parsed = JSON.parse(await readBoundedText(req, REQUEST_BODY_MAX_BYTES));
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-      return json(req, { error: "invalid_json" }, 400);
+      bodyError = json(req, { error: "invalid_json" }, 400);
+    } else {
+      body = parsed;
     }
-    body = parsed;
   } catch (error) {
-    if (error instanceof RequestBodyTooLargeError) {
-      return json(req, { error: "payload_too_large" }, 413);
-    }
-    return json(req, { error: "invalid_json" }, 400);
+    bodyError =
+      error instanceof RequestBodyTooLargeError
+        ? json(req, { error: "payload_too_large" }, 413)
+        : json(req, { error: "invalid_json" }, 400);
   }
+
+  const requestedAction = !bodyError && typeof body.action === "string" ? body.action : "";
+  const statusNow = Date.now();
+  const [userResult, roleResult, statusAssurance] = await Promise.all([
+    admin.auth.getUser(mainToken),
+    claimedUserId
+      ? admin.from("user_roles").select("role").eq("user_id", claimedUserId).maybeSingle()
+      : Promise.resolve(null),
+    requestedAction === "status" && claimedUserId && sessionId
+      ? admin
+          .from("dashboard_passkey_session_assurance")
+          .select("expires_at")
+          .eq("session_id", sessionId)
+          .eq("user_id", claimedUserId)
+          .gt("expires_at", new Date(statusNow).toISOString())
+          .maybeSingle()
+      : Promise.resolve(null),
+  ]);
+
+  const {
+    data: { user: mainUser },
+    error: mainUserError,
+  } = userResult;
+  if (mainUserError || !mainUser?.id) {
+    return json(req, { error: "authentication_required" }, 401);
+  }
+
+  if (!claims || claims.sub !== mainUser.id || !sessionId) {
+    return json(req, { error: "invalid_session" }, 401);
+  }
+
+  // roleResult was read for claims.sub, which is now proven to be mainUser.id.
+  if (!roleResult) return json(req, { error: "authorization_unavailable" }, 503);
+  const { data: roleRow, error: roleError } = roleResult;
+  if (roleError) return json(req, { error: "authorization_unavailable" }, 503);
+  if (roleRow?.role !== "admin" && roleRow?.role !== "editor") {
+    return json(req, { error: "dashboard_access_required" }, 403);
+  }
+
+  if (bodyError) return bodyError;
 
   const action = typeof body.action === "string" ? body.action : "";
   const now = Date.now();
@@ -313,13 +341,9 @@ Deno.serve(async (req) => {
   }
 
   if (action === "status") {
-    const { data: assurance, error: assuranceError } = await admin
-      .from("dashboard_passkey_session_assurance")
-      .select("expires_at")
-      .eq("session_id", sessionId)
-      .eq("user_id", mainUser.id)
-      .gt("expires_at", new Date(now).toISOString())
-      .maybeSingle();
+    // Read above, in parallel, for the same user and session (now validated).
+    if (!statusAssurance) return json(req, { error: "stepup_unavailable" }, 503);
+    const { data: assurance, error: assuranceError } = statusAssurance;
 
     if (assuranceError) return json(req, { error: "stepup_unavailable" }, 503);
     return json(req, { ok: true, ready: Boolean(assurance?.expires_at) });
