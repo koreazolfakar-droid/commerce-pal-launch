@@ -5,31 +5,27 @@ import { readBoundedText, RequestBodyTooLargeError } from "../_shared/requestBod
 // Counter thresholds and durations live in the transactional database RPC,
 // not in this Edge Function, to avoid non-atomic read/modify/write races.
 
-const allowedOrigins = new Set([
+// Exact origins only. Lovable/GPT-Engineer preview wildcards were removed (SEC-09): anyone can host
+// a site on those domains and the project no longer uses Lovable. Local dev origins are accepted
+// only when ALLOW_NON_PRODUCTION_ORIGINS=true, the same switch create-order uses.
+const PRODUCTION_ORIGINS = new Set([
   "https://spacecallapp.store",
   "https://www.spacecallapp.store",
   "https://app.spacecallapp.store",
+]);
+
+const NON_PRODUCTION_ORIGINS = new Set([
   "http://localhost:3000",
   "http://localhost:5173",
 ]);
 
+function allowNonProductionOrigins() {
+  return Deno.env.get("ALLOW_NON_PRODUCTION_ORIGINS")?.trim().toLowerCase() === "true";
+}
+
 function originAllowed(origin: string) {
-  if (allowedOrigins.has(origin)) return true;
-  try {
-    const url = new URL(origin);
-    return (
-      url.protocol === "https:" &&
-      (
-        url.hostname.endsWith(".lovable.app") ||
-        url.hostname.endsWith(".lovableproject.com") ||
-        url.hostname.endsWith(".lovableproject-dev.com") ||
-        url.hostname.endsWith(".gpt-eng.com") ||
-        url.hostname.endsWith(".gptengineer.run")
-      )
-    );
-  } catch {
-    return false;
-  }
+  if (PRODUCTION_ORIGINS.has(origin)) return true;
+  return allowNonProductionOrigins() && NON_PRODUCTION_ORIGINS.has(origin);
 }
 
 function cors(req: Request) {
