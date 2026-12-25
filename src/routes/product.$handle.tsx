@@ -1,10 +1,10 @@
 import { ProductDeviceSummary } from "@/components/product/ProductDeviceSummary";
-import { useLanguage } from "@/lib/i18n";
+import { categoryLabel, useLanguage } from "@/lib/i18n";
 import { useWishlistToggle } from "@/hooks/useWishlistToggle";
 import { createFileRoute, Link, notFound, useRouter } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
-import { ChevronRight, ChevronDown, Heart, Loader2, Minus, Plus } from "lucide-react";
+import { ChevronRight, ChevronDown, Heart, Loader2, Minus, Plus, Truck } from "lucide-react";
 import { toast } from "sonner";
 
 import { CompareButton } from "@/components/CompareButton";
@@ -32,6 +32,9 @@ import { discountPercent, formatPrice, productPrimaryVariant } from "@/lib/produ
 import type { StoreProduct } from "@/lib/storeTypes";
 import { primaryCategory, resolveBrand } from "@/lib/taxonomy";
 import { cn } from "@/lib/utils";
+import { imageForSelectedColour, imageShowsOtherColour } from "@/lib/variantImage";
+import { productColorName } from "@/lib/productColorPalette";
+import { deliveryEstimate } from "@/lib/storeCopy";
 import { productAvailabilityWhatsAppUrl, productWhatsAppUrl } from "@/lib/whatsapp";
 import {
   absoluteUrl,
@@ -278,7 +281,34 @@ function ProductDetails({ product }: { product: StoreProduct }) {
     }
     return [{ url: packageImage, altText: selectedVariant?.title ?? displayTitle }, ...productGalleryImages];
   }, [servicePackageGroups, selectedVariant, productGalleryImages, displayTitle]);
-  const preferredImage = viewedImage ?? selectedVariant?.image?.url;
+  // A variant without its own picture shows the product picture that names its colour.
+  const preferredImage =
+    viewedImage ??
+    selectedVariant?.image?.url ??
+    imageForSelectedColour(galleryImages, selectedVariant?.selectedOptions)?.url;
+  const configuredDeliveryFee = Number(cms?.settings["delivery_fee"] ?? "2");
+  const deliveryFeeLabel = formatPrice(
+    Number.isFinite(configuredDeliveryFee) && configuredDeliveryFee >= 0 ? configuredDeliveryFee : 2,
+    "USD",
+  );
+  const deliveryFacts =
+    language === "ar"
+      ? [
+          deliveryEstimate(cms?.settings, "ar"),
+          `رسوم التوصيل ${deliveryFeeLabel} لكل لبنان`,
+          "الدفع نقداً عند الاستلام",
+        ]
+      : [
+          deliveryEstimate(cms?.settings, "en"),
+          `Delivery fee ${deliveryFeeLabel} anywhere in Lebanon`,
+          "Pay in cash when it arrives",
+        ];
+  const selectedColourValue = selectedVariant?.selectedOptions?.find(
+    (option) => productOptionKind(option.name) === "color",
+  )?.value;
+  const selectedColourName = selectedColourValue
+    ? productColorName(selectedColourValue, language === "ar" ? "ar" : "en")
+    : "";
   const activeImage = Math.max(
     0,
     galleryImages.findIndex((image) => image.url === preferredImage),
@@ -389,6 +419,7 @@ function ProductDetails({ product }: { product: StoreProduct }) {
     options: selectedVariant?.selectedOptions ?? [],
     whatsappNumber,
     storeName,
+    language: language === "ar" ? "ar" : "en",
   });
 
   const availabilityUrl = productAvailabilityWhatsAppUrl({
@@ -397,6 +428,7 @@ function ProductDetails({ product }: { product: StoreProduct }) {
     options: selectedVariant?.selectedOptions ?? [],
     whatsappNumber,
     storeName,
+    language: language === "ar" ? "ar" : "en",
   });
 
   const content = useMemo(
@@ -524,7 +556,7 @@ function ProductDetails({ product }: { product: StoreProduct }) {
                 params={{ slug: category.slug }}
                 className="min-w-0 truncate transition-colors hover:text-primary"
               >
-                {category.label}
+                {categoryLabel(category, language)}
               </Link>
             </>
           )}
@@ -538,12 +570,25 @@ function ProductDetails({ product }: { product: StoreProduct }) {
           data-testid="product-detail-canvas"
           className="mt-4 grid items-start gap-4 sm:mt-5 sm:gap-6 md:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:grid-cols-[minmax(0,1.12fr)_minmax(0,1fr)] lg:gap-8 xl:gap-12"
         >
-          <ProductGallery
-            images={galleryImages}
-            title={displayTitle}
-            activeIndex={activeImage}
-            onSelect={(index) => setViewedImage(galleryImages[index]?.url)}
-          />
+          <div className="min-w-0">
+            <ProductGallery
+              images={galleryImages}
+              title={displayTitle}
+              activeIndex={activeImage}
+              onSelect={(index) => setViewedImage(galleryImages[index]?.url)}
+            />
+            {!servicePackageGroups &&
+            imageShowsOtherColour(galleryImages[activeImage], selectedVariant?.selectedOptions) ? (
+              <p
+                data-testid="product-image-colour-note"
+                className="mt-2 text-center text-xs text-muted-foreground"
+              >
+                {language === "ar"
+                  ? `الصورة تُظهر لونًا آخر. اللون المختار: ${selectedColourName}`
+                  : `This photo shows another colour. You picked: ${selectedColourName}`}
+              </p>
+            ) : null}
+          </div>
 
           <div
             data-testid="product-buy-box"
@@ -700,6 +745,17 @@ function ProductDetails({ product }: { product: StoreProduct }) {
                     {pending === "buy" && <Loader2 aria-hidden className="h-4 w-4 animate-spin" />}
                     {language === "ar" ? "اشترِ الآن" : "Buy now"}
                   </Button>
+                  {/* Delivery time and payment, where the shopper decides to buy. */}
+                  <p
+                    data-testid="product-delivery-line"
+                    className="col-span-2 flex items-center justify-center gap-1.5 text-center text-xs text-muted-foreground"
+                  >
+                    <Truck aria-hidden className="h-3.5 w-3.5 shrink-0" />
+                    <span>
+                      {deliveryEstimate(cms?.settings, language === "ar" ? "ar" : "en")}
+                      {language === "ar" ? " · الدفع عند الاستلام" : " · Cash on delivery"}
+                    </span>
+                  </p>
                 </>
               ) : (
                 <>
@@ -883,6 +939,7 @@ function ProductDetails({ product }: { product: StoreProduct }) {
           box={displayBox}
           shipping={content.shipping}
           language={language}
+          deliveryFacts={deliveryFacts}
         />
 
         <Suspense fallback={null}>

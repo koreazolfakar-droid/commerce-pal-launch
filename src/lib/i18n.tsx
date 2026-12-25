@@ -73,6 +73,10 @@ const translations = {
     monitors: "Monitors",
     gaming: "Gaming",
     computerAccessories: "Keyboards & Mice",
+    wirelessEarbuds: "Wireless Earbuds",
+    gamingConsoles: "Gaming Consoles",
+    backpacks: "Backpacks",
+    playstationGames: "PlayStation Games",
     close: "Close",
     helpTitle: "Help & Support",
     helpDescription: `Get help with your ${STORE_NAME} order. Contact us on WhatsApp, track your order, or browse our policies.`,
@@ -314,6 +318,10 @@ const translations = {
     monitors: "شاشات كمبيوتر",
     gaming: "ألعاب",
     computerAccessories: "لوحات مفاتيح وماوس",
+    wirelessEarbuds: "سماعات أذن لاسلكية",
+    gamingConsoles: "أجهزة ألعاب",
+    backpacks: "حقائب ظهر",
+    playstationGames: "ألعاب بلايستيشن",
     close: "إغلاق",
     helpTitle: "المساعدة والدعم",
     helpDescription: `احصل على المساعدة بشأن طلبك من ${STORE_NAME}، أو تواصل عبر واتساب، أو تابع طلبك واطّلع على السياسات.`,
@@ -552,9 +560,29 @@ export function translate(language: Language, key: TranslationKey): string {
 }
 
 export function categoryLabel(
-  category: { slug: string; label: string },
+  category: { slug: string; label: string; labelAr?: string | null },
   language: Language,
 ): string {
+  // The Arabic name staff typed for a managed category always wins on the Arabic store.
+  if (language === "ar" && category.labelAr?.trim()) return category.labelAr.trim();
+  // Managed categories use singular slugs; without their Arabic name, the Arabic
+  // store still reads Arabic. English keeps the name staff typed.
+  const arabicFallbacks: Record<string, TranslationKey> = {
+    smartphone: "smartphones",
+    tablet: "tablets",
+    laptop: "laptops",
+    "smart-watch": "smartwatches",
+    "wireless-earbuds": "wirelessEarbuds",
+    charger: "chargers",
+    cable: "cables",
+    "power-bank": "powerBanks",
+    "gaming-console": "gamingConsoles",
+    backpack: "backpacks",
+    "playstation-games": "playstationGames",
+  };
+  if (language === "ar" && arabicFallbacks[category.slug]) {
+    return translate(language, arabicFallbacks[category.slug]);
+  }
   const keys: Record<string, TranslationKey> = {
     smartphones: "smartphones",
     tablets: "tablets",

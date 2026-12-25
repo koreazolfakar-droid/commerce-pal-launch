@@ -256,8 +256,15 @@ const BASE_COLOR_PRESETS: Record<string, string> = {
  */
 export function productColorName(value: string, language: "ar" | "en"): string {
   const stored = value.trim();
-  if (language !== "ar" || !stored || /[\u0600-\u06ff]/.test(stored)) return stored;
+  if (!stored) return stored;
   const preset = findProductColor(stored);
+  // A colour typed in Arabic ("اسود") reads as its preset in either language:
+  // "أسود" on the Arabic store and "Black" on the English one.
+  if (/[\u0600-\u06ff]/.test(stored)) {
+    if (!preset) return stored;
+    return language === "ar" ? preset.ar : preset.name;
+  }
+  if (language !== "ar") return stored;
   if (preset) return preset.ar;
   const words = stored
     .toLowerCase()
