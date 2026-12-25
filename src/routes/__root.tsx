@@ -228,6 +228,24 @@ function DeferredCustomerOverlays() {
   );
 }
 
+function StoreNavigationProgress() {
+  const { language } = useLanguage();
+  const pending = useRouterState({
+    select: (state) => state.status === "pending" && !!state.resolvedLocation &&
+      state.resolvedLocation.pathname !== state.location.pathname,
+  });
+  if (!pending) return null;
+  return (
+    <div
+      role="progressbar"
+      aria-label={language === "ar" ? "جارٍ فتح الصفحة" : "Opening page"}
+      className="pointer-events-none fixed inset-x-0 top-0 z-[150] h-1 bg-primary/20"
+    >
+      <div className="h-full w-2/3 bg-primary motion-safe:animate-pulse" />
+    </div>
+  );
+}
+
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const dashboardRoute = useRouterState({
@@ -249,6 +267,7 @@ function RootComponent() {
           </SupportChatRoot>
         </CustomerAccountProvider>
       </CustomerAuthProvider>
+      {dashboardRoute ? null : <StoreNavigationProgress />}
       {dashboardRoute ? null : <DeferredToaster />}
     </QueryClientProvider>
   );

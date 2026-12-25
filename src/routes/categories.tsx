@@ -1,4 +1,3 @@
-import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 
 import { CategoryGlyph } from "@/components/CategoryGlyph";
@@ -43,14 +42,18 @@ async function fetchManagedStoreCategories(): Promise<ManagedStoreCategory[] | n
 export const Route = createFileRoute("/categories")({
   errorComponent: CatalogLoadError,
   loader: async ({ context }) => {
-    const [, managedCategories] = await Promise.all([
-      context.queryClient.ensureQueryData(catalogQueryOptions()),
-      fetchManagedStoreCategories(),
-    ]);
-
-    // CatalogIndex includes Lucide components; keep it in the query cache rather
-    // than serializing it into loader data sent to the browser.
-    return { managedCategories };
+    const managedCategories = await context.queryClient.fetchQuery({
+      queryKey: ["supabase", "category-directory"],
+      queryFn: fetchManagedStoreCategories,
+      staleTime: 60_000,
+    });
+    // Serialize only plain fallback labels, never the catalogue's React icons.
+    const categories = managedCategories === null
+      ? (await context.queryClient.fetchQuery(catalogQueryOptions())).categories.map(
+          ({ slug, label, count }) => ({ slug, label, count }),
+        )
+      : [];
+    return { managedCategories, categories };
   },
   head: () => ({
     meta: [
@@ -69,8 +72,7 @@ export const Route = createFileRoute("/categories")({
 });
 
 function CategoriesPage() {
-  const { data: catalog } = useSuspenseQuery(catalogQueryOptions());
-  const { managedCategories } = Route.useLoaderData();
+  const { managedCategories, categories } = Route.useLoaderData();
   const { language } = useLanguage();
 
   const items: CategoryDisplayItem[] =
@@ -84,7 +86,7 @@ function CategoriesPage() {
           imageUrl: cdnImage(category.image_url || undefined, 240),
           glyphSlug: category.slug,
         }))
-      : catalog.categories.map((category: CatalogFacet) => ({
+      : categories.map((category: CatalogFacet) => ({
           slug: category.slug,
           label: categoryLabel(category, language),
           imageUrl: undefined,

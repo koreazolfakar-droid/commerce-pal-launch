@@ -74,6 +74,10 @@ export function fetchAllProductsByVendor(vendor: string): Promise<StoreProduct[]
   return nativeStore.fetchAllProductsByVendor(vendor);
 }
 
+export function fetchSectionProducts(ids: string[]) {
+  return nativeStore.fetchSectionProducts(ids);
+}
+
 export function fetchProductsByIds(ids: string[]): Promise<StoreProduct[]> {
   return nativeStore.fetchProductsByIds(ids);
 }
