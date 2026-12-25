@@ -26,7 +26,7 @@ const setBanners = async (...entries) => {
       is_enabled: true,
       sort_order: index,
       ...entry,
-      section_slug: slug(entry.section_slug),
+      section_slug: entry.section_type === "deals" ? "deals" : slug(entry.section_slug),
     })}`;
   }
 };
@@ -426,6 +426,21 @@ describe("section banners on the home page", () => {
     await page.waitForTimeout(500);
     assert.equal(await alpha.getAttribute("data-same-element"), "yes");
     await close(page);
+  });
+
+  test("today’s deals banner opens all offers or the chosen product", async () => {
+    for (const product_id of [null, products["a-phone"].id]) {
+      await setBanners({ section_type: "deals", product_id });
+      const page = await home();
+      const panel = page.getByTestId("deals-section");
+      const link = panel.locator("a:has([data-section-banner-frame])");
+      await link.waitFor();
+      const url = new URL(await link.getAttribute("href"), BASE_URL);
+      assert.equal(url.pathname, product_id ? "/product/" + slug("a-phone") : "/shop");
+      if (!product_id) assert.equal(url.searchParams.get("availability"), "on-sale");
+      await panel.getByTestId("product-card").first().waitFor();
+      await close(page);
+    }
   });
 
   test("sold out products go last without an add button, and only real discounts are struck through", async () => {

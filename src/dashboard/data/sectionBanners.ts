@@ -141,6 +141,7 @@ export async function loadSectionBannersWorkspace(): Promise<SectionBannersWorks
   return {
     banners: (banners.data ?? []).map(mapBanner),
     sections: [
+      { type: "deals", slug: "deals", name: "Today’s deals", nameAr: "عروض اليوم", onStore: true },
       ...(brands.data ?? []).map((row): BannerSection => ({
         type: "brand",
         slug: row.slug,
