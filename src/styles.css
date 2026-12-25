@@ -105,7 +105,7 @@
   --weight-medium: 500;
   --weight-semibold: 600;
   --weight-bold: 700;
-  --weight-price: 750;
+  --weight-price: 700;
 
   --leading-tight: 1.18;
   --leading-title: 1.35;
@@ -1024,7 +1024,6 @@
 .dashboard-theme-scope .dashboard-icon-button svg.lucide {
   width: var(--dashboard-icon-size);
   height: var(--dashboard-icon-size);
-  stroke-width: 1.9;
 }
 
 .dashboard-theme-scope .dashboard-compact-control {
@@ -1390,4 +1389,16 @@
 /* Hide only the Lovable-hosted Edit badge; do not affect storefront or dashboard controls. */
 #lovable-badge {
   display: none !important;
+}
+
+/* Dashboard dialogs are portaled outside the shell. Scope the Lucide icon
+ * stroke and Arabic lettering to the document surface, not only the sidebar. */
+html[data-surface="dashboard"] svg.lucide {
+  stroke-width: 1.5;
+}
+html[data-surface="dashboard"] svg.lucide :is(path, circle, ellipse, line, polyline, polygon, rect) {
+  vector-effect: non-scaling-stroke;
+}
+html[data-surface="dashboard"][dir="rtl"] :is(h1, h2, h3, h4, button, label, input, textarea, select) {
+  letter-spacing: normal;
 }

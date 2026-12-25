@@ -21,7 +21,7 @@ import "../store-type-scale.css";
 import "../store-icon-scale.css";
 
 /** Shared store chrome: desktop header, mobile app bar, footer and bottom nav. */
-export function StoreLayout({ children }: { children: ReactNode }) {
+export function StoreLayout({ children, footer }: { children: ReactNode; footer?: ReactNode }) {
   const { data: cms } = useQuery(cmsQueryOptions());
   const brandColor = cms?.settings["brand_color"];
   useEffect(() => {
@@ -84,6 +84,7 @@ export function StoreLayout({ children }: { children: ReactNode }) {
           {children}
         </main>
         {onHomePage && <DeferredSiteFooter />}
+        {footer}
         <BottomNav />
         <DeferredCartDrawer />
         {/* Mobile opens chat from Account → Chat with us; the floating launcher is desktop-only.

@@ -161,7 +161,7 @@ function ProductStatus({ onRetry }: { onRetry?: () => void }) {
 
   return (
     <StoreLayout>
-      <div className="mx-auto flex max-w-xl flex-col items-center gap-5 px-4 py-16 text-center">
+      <div className="store-page-shell mx-auto flex max-w-xl flex-col items-center gap-5 px-4 py-16 text-center">
         <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
         <div className="flex flex-wrap justify-center gap-3">
           {onRetry && <Button onClick={onRetry}>{ar ? "حاول مجددًا" : "Try again"}</Button>}
@@ -536,7 +536,7 @@ function ProductDetails({ product }: { product: StoreProduct }) {
 
   return (
     <>
-      <div className="mx-auto max-w-7xl px-4 py-4 pb-6 sm:px-5 sm:pb-12 lg:px-8 lg:pt-7">
+      <div className="store-page-shell mx-auto max-w-7xl px-4 py-4 pb-6 sm:px-5 sm:pb-12 lg:px-8 lg:pt-7">
         <nav
           aria-label={language === "ar" ? "مسار التنقل" : "Breadcrumb"}
           className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground sm:text-sm"

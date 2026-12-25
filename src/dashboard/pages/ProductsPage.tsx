@@ -316,20 +316,11 @@ export default function ProductsPage() {
         </button>
         <button
           onClick={() => navigate("/dashboard/products/new")}
-          // Below 1024px the floating "Add product" button covers this.
-          className="dashboard-button dashboard-button-primary max-lg:hidden"
+          className="dashboard-button dashboard-button-primary dashboard-product-create"
         >
           <Plus className="size-4" /> {t("Add product")}
         </button>
       </PageHeader>
-
-      <button
-        onClick={() => navigate("/dashboard/products/new")}
-        aria-label={t("Add product")}
-        className="dashboard-mobile-create fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] end-4 z-40 flex min-h-12 items-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-lg transition-colors hover:bg-primary/90 lg:hidden"
-      >
-        <Plus className="size-4" /> {t("Add product")}
-      </button>
 
       <div className="sc-list-panel is-attached dashboard-filter-panel">
         <ListStatusTabs<StatusFilter>
@@ -742,12 +733,6 @@ export default function ProductsPage() {
                   {t("Clear filters")}
                 </button>
               )}
-              <button
-                onClick={() => navigate("/dashboard/products/new")}
-                className="dashboard-button dashboard-button-primary flex min-h-11 items-center gap-2 rounded-lg px-4 text-sm font-semibold"
-              >
-                <Plus className="size-4" /> {t("Add product")}
-              </button>
             </div>
           ) : null}
         </div>

@@ -80,7 +80,7 @@ function CheckoutPage() {
 
   return (
     <StoreLayout>
-      <div className="mx-auto w-full max-w-[54rem] px-3 pb-12 pt-5 sm:px-5 sm:pb-16 sm:pt-7 lg:max-w-6xl lg:px-6">
+      <div className="store-page-shell mx-auto w-full max-w-[54rem] px-3 pb-12 pt-5 sm:px-5 sm:pb-16 sm:pt-7 lg:max-w-6xl lg:px-6">
         <div className="mb-4 sm:mb-6">
           <Button
             asChild
@@ -95,7 +95,7 @@ function CheckoutPage() {
           </Button>
 
           <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-[1.75rem] font-black tracking-[-0.035em] sm:text-3xl">
+            <h1 className="store-page-title text-[1.75rem] font-black tracking-[-0.035em] sm:text-3xl">
               {copy.title}
             </h1>
             {items.length > 0 ? (

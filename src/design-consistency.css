@@ -8,7 +8,7 @@
 
 :root {
   --sc-shell-max: 80rem;
-  --sc-gutter-mobile: 0.875rem;
+  --sc-gutter-mobile: 1rem;
   --sc-gutter-tablet: 1rem;
   --sc-gutter-desktop: 1.5rem;
   --sc-card-radius: 0.5rem;
@@ -119,9 +119,9 @@
   --sc-text-label: 0.75rem;
   --sc-text-body: 0.875rem;
   --sc-text-product: 0.8125rem;
-  --sc-text-detail: 0.6875rem;
-  /* Section titles: 17px on phones, 20px on wide screens. */
-  --sc-text-title: clamp(1.0625rem, 0.99rem + 0.3vw, 1.25rem);
+  --sc-text-detail: 0.75rem;
+  /* Section titles: 18px on phones, 20px on wide screens. */
+  --sc-text-title: clamp(1.125rem, 1rem + 0.3vw, 1.25rem);
 }
 
 /* The base stylesheet suppresses storefront motion globally. Restore only short,
@@ -173,7 +173,6 @@
 .store-layout .mobile-top-bar svg.lucide {
   width: var(--sc-icon-action);
   height: var(--sc-icon-action);
-  stroke-width: 1.9;
 }
 .store-layout [data-testid="mobile-brand"] > span {
   font-size: 1rem;
@@ -232,13 +231,11 @@
   width: var(--sc-icon-action);
   height: var(--sc-icon-action);
   flex-shrink: 0;
-  stroke-width: 1.9;
 }
 .store-layout .product-action-button svg.lucide {
   width: 1.0625rem;
   height: 1.0625rem;
   flex-shrink: 0;
-  stroke-width: 1.9;
 }
 /* Full-width labels may wrap in Arabic or at increased text sizes. */
 .store-layout .sc-product-card button.w-full {
@@ -261,7 +258,6 @@
   .store-layout > div[class*="lg:block"] header > div:first-child > div:last-child svg.lucide {
     width: var(--sc-icon-action);
     height: var(--sc-icon-action);
-    stroke-width: 1.9;
   }
   .store-layout > div[class*="lg:block"] header nav svg.lucide {
     width: var(--sc-icon-inline);
@@ -355,7 +351,6 @@
 .store-layout :is(.product-card-primary-action, .product-card-secondary-action) svg.lucide {
   display: block;
   margin: 0;
-  stroke-width: 1.9;
 }
 
 .store-layout .product-list-card .product-card-title {
@@ -368,7 +363,8 @@
 
 .store-layout
   :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea):focus-visible {
-  outline: none;
+  outline: 2px solid var(--color-ring);
+  outline-offset: 2px;
 }
 
 /* Protect narrow phones from control collisions without hiding any actions. */
@@ -382,4 +378,120 @@
 .store-layout .product-rail-items {
   min-inline-size: 0;
   max-inline-size: 100%;
+}
+
+/* Shared page frame. Wide catalog and narrow reading/checkout pages keep
+ * their own maximum width; all start/end gutters follow the same grid. */
+.store-layout {
+  --sc-gutter: var(--sc-gutter-mobile);
+}
+@media (min-width: 640px) {
+  .store-layout {
+    --sc-gutter: var(--sc-gutter-tablet);
+  }
+}
+@media (min-width: 768px) {
+  .store-layout {
+    --sc-gutter: var(--sc-gutter-desktop);
+  }
+}
+.store-layout main > :is(.store-page-shell, .home-page, .section-shell, .catalog-page) {
+  min-inline-size: 0;
+  width: 100%;
+  padding-inline: var(--sc-gutter);
+}
+.store-layout :is(.store-utility-bar, .store-header-row, .store-header-navigation) {
+  padding-inline: var(--sc-gutter);
+}
+.store-layout .store-page-title {
+  font-size: var(--type-page-title-mobile);
+  font-weight: var(--weight-bold);
+  line-height: 1.3;
+  letter-spacing: -0.015em;
+}
+@media (min-width: 768px) {
+  .store-layout .store-page-title {
+    font-size: var(--type-page-title-desktop);
+  }
+}
+.store-layout :is(.store-page-title, .home-section-header h2, .home-shelf-header h2):dir(rtl) {
+  letter-spacing: normal;
+  line-height: 1.45;
+}
+
+/* Catalog actions use the same visual height; a narrow row wraps instead of
+ * squeezing a select or losing one of its controls. */
+.store-layout .catalog-action-row {
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.store-layout .catalog-action-row :is(.catalog-filter-button, .catalog-sort-select) {
+  min-height: var(--sc-touch);
+  font-size: var(--sc-text-body);
+  line-height: 1.4;
+}
+.store-layout .catalog-sort-select {
+  min-inline-size: 6rem;
+}
+.store-layout .catalog-action-row .catalog-filter-button {
+  white-space: normal;
+  gap: 0.375rem;
+}
+@media (max-width: 359px) {
+  .store-layout .catalog-action-row :is(.catalog-filter-button, .catalog-sort-select) {
+    font-size: var(--sc-text-label);
+  }
+}
+
+/* Real links/buttons with long translated labels may expand vertically. */
+.store-layout [data-testid="product-purchase-actions"] > :is(a, button) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.store-layout .catalog-card-media {
+  border-radius: var(--sc-card-radius);
+  overflow: clip;
+  isolation: isolate;
+  border: 1px solid var(--color-border);
+}
+.store-layout .catalog-card-title {
+  font-size: var(--type-product-title);
+  line-height: 1.45;
+  min-block-size: 2.9em;
+  font-weight: var(--weight-medium);
+}
+.store-layout .catalog-card-detail {
+  font-size: var(--sc-text-detail);
+  line-height: 1.45;
+}
+.store-layout .catalog-card-footer {
+  min-height: var(--sc-touch);
+}
+.store-layout .catalog-card-footer .catalog-card-status {
+  min-width: 0;
+  font-size: var(--sc-text-detail);
+  line-height: 1.35;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.store-layout .catalog-card-add {
+  position: relative;
+}
+.store-layout .catalog-card-add::after {
+  content: "";
+  position: absolute;
+  inset: -0.25rem;
+}
+@media (max-width: 639px) {
+  .store-layout .catalog-dense-product-card .catalog-card-title {
+    font-size: var(--type-product-title-dense);
+  }
+  .store-layout .catalog-dense-product-card :is(.catalog-card-detail, .catalog-card-status) {
+    font-size: 0.6875rem;
+  }
+  .store-layout .catalog-dense-product-card .catalog-card-footer {
+    flex-wrap: wrap;
+    gap: 0.25rem;
+  }
 }

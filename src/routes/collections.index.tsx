@@ -1,9 +1,9 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
 
-import { BottomNav } from "@/components/BottomNav";
 import { SiteFooter } from "@/components/SiteFooter";
-import { SiteHeader } from "@/components/SiteHeader";
+import { StoreLayout } from "@/components/StoreLayout";
+import { useLanguage } from "@/lib/i18n";
 import { collectionsQueryOptions } from "@/lib/queries";
 import { absoluteUrl, canonicalLink, jsonLd } from "@/lib/seo";
 import { STORE_NAME } from "@/lib/storeConfig";
@@ -54,18 +54,23 @@ export const Route = createFileRoute("/collections/")({
 
 function CollectionsIndex() {
   const { data: collections } = useSuspenseQuery(collectionsQueryOptions());
+  const { language } = useLanguage();
+  const arabic = language === "ar";
 
   return (
-    <div className="min-h-screen bg-background pb-20 lg:pb-0">
-      <SiteHeader />
-      <main className="mx-auto max-w-7xl px-4 py-10">
-        <h1 className="text-3xl font-bold tracking-tight">All collections</h1>
+    <StoreLayout footer={<SiteFooter />}>
+      <section className="store-page-shell mx-auto w-full max-w-7xl px-4 py-6 sm:py-8">
+        <h1 className="store-page-title">{arabic ? "كل المجموعات" : "All collections"}</h1>
         <p className="mt-2 text-muted-foreground">
-          Every active collection published in the Space Call store.
+          {arabic
+            ? "تصفّح مجموعات المنتجات المتوفّرة في متجر Space Call."
+            : "Browse published collections in the Space Call store."}
         </p>
 
         {!collections || collections.length === 0 ? (
-          <p className="py-16 text-muted-foreground">No collections published yet.</p>
+          <p className="py-16 text-muted-foreground">
+            {arabic ? "لا توجد مجموعات حالياً." : "No collections published yet."}
+          </p>
         ) : (
           <div className="mt-8 grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4">
             {collections.map((collection) => (
@@ -95,9 +100,7 @@ function CollectionsIndex() {
             ))}
           </div>
         )}
-      </main>
-      <SiteFooter />
-      <BottomNav />
-    </div>
+      </section>
+    </StoreLayout>
   );
 }

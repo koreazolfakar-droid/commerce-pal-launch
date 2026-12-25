@@ -476,8 +476,10 @@ describe("section banners on the home page", () => {
       .evaluateAll((nodes) =>
         nodes.map((node) => Number.parseFloat(getComputedStyle(node).fontSize)),
       );
-    // 17px on a phone since the lighter storefront type scale (src/store-type-scale.css).
-    assert.ok(titles.length > 3 && titles.every((size) => size >= 17 && size < 18), `${titles}`);
+    // The unified storefront scale sets phone section titles to 18px
+    // (src/design-consistency.css and src/store-type-scale.css).
+    assert.ok(titles.length > 3, `expected several visible section titles: ${titles}`);
+    assert.ok(titles.every((size) => size === 18), `expected 18px phone section titles: ${titles}`);
 
     // An "All ..." link stands on the line of its title.
     const lifts = await page

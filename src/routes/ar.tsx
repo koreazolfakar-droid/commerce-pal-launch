@@ -85,7 +85,7 @@ function ArabicLandingPage() {
 
   return (
     <StoreLayout>
-      <main dir="rtl" lang="ar" className="mx-auto w-full max-w-6xl px-4 py-8 pb-28 sm:py-12">
+      <section dir="rtl" lang="ar" className="store-page-shell mx-auto w-full max-w-6xl px-4 py-8 pb-28 sm:py-12">
         <section className="rounded-xl border border-border bg-card p-5 sm:p-8">
           <p className="text-sm font-medium text-muted-foreground">{storeName} · لبنان</p>
           <h1 className="mt-2 max-w-2xl text-2xl font-bold leading-[1.35] sm:text-4xl">
@@ -184,7 +184,7 @@ function ArabicLandingPage() {
             </Link>
           </article>
         </section>
-      </main>
+      </section>
     </StoreLayout>
   );
 }

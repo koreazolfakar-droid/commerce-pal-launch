@@ -95,9 +95,9 @@
   max-width: 100%;
   overflow: hidden;
   padding-inline: 0.125rem;
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 500;
-  line-height: 1;
+  line-height: 1.25;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -170,7 +170,7 @@
 
 @media (max-width: 359px) {
   .bottom-nav__label {
-    font-size: 0.625rem;
+    font-size: 0.6875rem;
   }
 }
 

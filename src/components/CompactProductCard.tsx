@@ -186,7 +186,7 @@ export const CompactProductCard = memo(function CompactProductCard({
           className,
         )}
       >
-        <div className={cn("relative min-w-0", recommendation && "recommendation-card-media")}>
+        <div className={cn("relative min-w-0", !recommendation && "catalog-card-media", recommendation && "recommendation-card-media")}>
           <Link
             to="/product/$handle"
             params={{ handle: node.handle }}
@@ -210,7 +210,7 @@ export const CompactProductCard = memo(function CompactProductCard({
 
           {!inStock && (
             <div className="pointer-events-none absolute inset-0 grid place-items-center">
-              <span className="rounded-full bg-red-600/95 px-2 py-1 text-[8px] font-bold uppercase tracking-wide text-white">
+              <span className="rounded-full bg-red-600/95 px-2 py-1 text-[11px] font-bold uppercase tracking-wide text-white">
                 {t("soldOut")}
               </span>
             </div>
@@ -219,7 +219,7 @@ export const CompactProductCard = memo(function CompactProductCard({
           {discount !== null && (
             <span
               className={cn(
-                "absolute rounded-md bg-destructive px-1.5 py-0.5 text-[8px] font-bold text-destructive-foreground",
+                "absolute rounded-md bg-destructive px-1.5 py-0.5 text-[11px] font-bold text-destructive-foreground",
                 recommendation ? "start-2 top-2 text-[11px]" : "start-0 top-0",
               )}
             >
@@ -240,13 +240,13 @@ export const CompactProductCard = memo(function CompactProductCard({
               <p
                 className={cn(
                   "truncate font-medium leading-4 text-muted-foreground",
-                  recommendation ? "text-xs" : "text-[10px] sm:text-[11px]",
+                  recommendation ? "text-xs" : "catalog-card-detail",
                 )}
               >
                 {brand.label}
               </p>
             ) : (
-              <span className="invisible text-[10px] leading-4" aria-hidden="true">
+              <span className="invisible catalog-card-detail leading-4" aria-hidden="true">
                 Brand
               </span>
             )}
@@ -259,7 +259,7 @@ export const CompactProductCard = memo(function CompactProductCard({
               </bdi>
               {/* A "-10%" badge always shows the price it is cut from. */}
               {discount !== null && compareAt && (
-                <del className="whitespace-nowrap text-[10px] tabular-nums text-muted-foreground sm:text-xs">
+                <del className="whitespace-nowrap text-[11px] tabular-nums text-muted-foreground sm:text-xs">
                   <bdi>{formatPrice(compareAt, price.currencyCode)}</bdi>
                 </del>
               )}
@@ -274,7 +274,7 @@ export const CompactProductCard = memo(function CompactProductCard({
                 "product-card-title line-clamp-2 break-words text-foreground",
                 recommendation
                   ? "recommendation-card-title"
-                  : "min-h-[2.1rem] text-[0.72rem] font-medium leading-[1.42] sm:min-h-[2.45rem] sm:text-sm",
+                  : "catalog-card-title",
               )}
             >
               {displayTitle}
@@ -284,7 +284,7 @@ export const CompactProductCard = memo(function CompactProductCard({
           <p
             className={cn(
               "mt-0.5 min-h-4 truncate leading-4 text-muted-foreground",
-              recommendation ? "text-xs" : "text-[9px] sm:text-[10px]",
+              recommendation ? "text-xs" : "catalog-card-detail",
               !summary && (recommendation ? "hidden" : "invisible"),
             )}
             aria-hidden={!summary ? "true" : undefined}
@@ -307,13 +307,14 @@ export const CompactProductCard = memo(function CompactProductCard({
 
           <div
             className={cn(
-              "mt-1.5 flex min-h-9 items-center justify-between gap-2",
+              "mt-auto pt-1.5 flex min-h-9 items-center justify-between gap-2",
+              !recommendation && "catalog-card-footer",
               recommendation && "recommendation-card-footer",
             )}
           >
             <span
               className={cn(
-                "inline-flex min-w-0 items-center gap-1.5 truncate text-[10px] font-medium leading-4 sm:text-[11px]",
+                "catalog-card-status inline-flex min-w-0 items-center gap-1.5 text-xs font-medium leading-4",
                 inStock ? "text-success" : "text-destructive",
               )}
             >
@@ -365,7 +366,7 @@ export const CompactProductCard = memo(function CompactProductCard({
                 onClick={handleAdd}
                 disabled={isAdding || !variant || !inStock}
                 aria-label={language === "ar" ? `أضف ${displayTitle} إلى السلة` : `Add ${displayTitle} to bag`}
-                className="press grid h-9 w-9 shrink-0 place-items-center rounded-full border border-border/70 bg-background text-primary shadow-[0_1px_3px_rgba(0,0,0,0.05)] transition-[background-color,color,border-color,transform,box-shadow] hover:border-primary/35 hover:bg-primary/10 hover:shadow-sm active:scale-95 disabled:opacity-40"
+                className="catalog-card-add press grid h-9 w-9 shrink-0 place-items-center rounded-full border border-border/70 bg-background text-primary shadow-[0_1px_3px_rgba(0,0,0,0.05)] transition-[background-color,color,border-color,transform,box-shadow] hover:border-primary/35 hover:bg-primary/10 hover:shadow-sm active:scale-95 disabled:opacity-40"
               >
                 {isAdding ? (
                   <Loader2 aria-hidden className="h-3.5 w-3.5 animate-spin" />

@@ -65,7 +65,7 @@ function RepairDetail({ reference }: { reference: string }) {
   });
 
   return (
-    <div className="mx-auto max-w-2xl px-4 py-8 sm:py-12">
+    <div className="store-page-shell mx-auto max-w-2xl px-4 py-8 sm:py-12">
       <Link
         to="/my-repairs"
         className="inline-flex min-h-11 items-center gap-1.5 text-sm text-muted-foreground hover:text-primary"
@@ -73,7 +73,7 @@ function RepairDetail({ reference }: { reference: string }) {
         <ArrowLeft className="h-4 w-4 rtl:rotate-180" aria-hidden="true" />
         {copy["mine.back"]}
       </Link>
-      <h1 className="sr-only">{copy["mine.title"]}</h1>
+      <h1 className="store-page-title sr-only">{copy["mine.title"]}</h1>
       <div className="mt-4">
         {query.isPending ? (
           <div className="h-64 animate-pulse rounded-xl bg-muted motion-reduce:animate-none" />

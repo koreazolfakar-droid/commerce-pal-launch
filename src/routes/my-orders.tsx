@@ -173,7 +173,7 @@ function MyOrdersPage() {
   if (authLoading) {
     return (
       <StoreLayout>
-        <div className="mx-auto max-w-3xl px-4 py-10">
+        <div className="store-page-shell mx-auto max-w-3xl px-4 py-10">
           <p className="text-sm text-muted-foreground">{t("myOrdersLoading")}</p>
         </div>
       </StoreLayout>
@@ -183,10 +183,10 @@ function MyOrdersPage() {
   if (!user) {
     return (
       <StoreLayout>
-        <div className="mx-auto max-w-3xl px-4 py-10">
+        <div className="store-page-shell mx-auto max-w-3xl px-4 py-10">
           <div className="flex flex-col items-center gap-3 rounded-2xl border bg-surface px-5 py-14 text-center sm:px-6 sm:py-16">
             <Receipt aria-hidden className="h-12 w-12 text-muted-foreground/30" />
-            <h1 className="text-xl font-semibold tracking-tight">{t("myOrdersSignIn")}</h1>
+            <h1 className="store-page-title text-xl font-semibold tracking-tight">{t("myOrdersSignIn")}</h1>
             <p className="max-w-sm text-sm text-muted-foreground">
               {t("myOrdersSignInDescription")}
             </p>
@@ -201,9 +201,9 @@ function MyOrdersPage() {
 
   return (
     <StoreLayout>
-      <div className="mx-auto max-w-3xl px-4 py-7 sm:py-8">
+      <div className="store-page-shell mx-auto max-w-3xl px-4 py-7 sm:py-8">
         <header className="mb-6">
-          <h1 className="text-2xl font-semibold tracking-tight">{t("myOrdersTitle")}</h1>
+          <h1 className="store-page-title text-2xl font-semibold tracking-tight">{t("myOrdersTitle")}</h1>
           <p className="mt-1 text-sm text-muted-foreground">{t("myOrdersSubtitle")}</p>
         </header>
         <OrdersList />
