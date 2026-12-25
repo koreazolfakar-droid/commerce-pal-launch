@@ -1,8 +1,8 @@
 import { Link } from "@tanstack/react-router";
 
-import { HeroScene } from "@/components/HeroScene";
+import { HeroBelowActions, HeroScene } from "@/components/HeroScene";
 import { ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
-import { useMemo, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useMemo, useRef, useState, type CSSProperties } from "react";
 
 import { TrustBenefitsRail } from "@/components/TrustBenefitsRail";
 import { localizeHeroSlide, type CmsHeroState } from "@/lib/cms";
@@ -17,15 +17,35 @@ export function HomeHero({
   showBenefits?: boolean;
 }) {
   const { t, language } = useLanguage();
-  const [failedCmsSlideIds, setFailedCmsSlideIds] = useState<string[]>([]);
+  const [failedImages, setFailedImages] = useState<string[]>([]);
+  const onImageError = useCallback((url: string) => {
+    setFailedImages((current) => (current.includes(url) ? current : [...current, url]));
+  }, []);
   const resolvedHeroState = heroState ?? { status: "loading" as const, slides: [] };
   const cmsHeroSlides = resolvedHeroState.slides;
   const localizedCmsSlides = useMemo(
     () =>
       cmsHeroSlides
-        .filter((slide) => Boolean(slide.image_url) && !failedCmsSlideIds.includes(slide.id))
-        .map((slide) => localizeHeroSlide(slide, language)),
-    [cmsHeroSlides, failedCmsSlideIds, language],
+        .filter((slide) => Boolean(slide.image_url))
+        .flatMap((slide) => {
+          const localized = localizeHeroSlide(slide, language);
+          const mobile = slide.mobile_image_url;
+          if (!failedImages.includes(slide.image_url)) {
+            return mobile && failedImages.includes(mobile)
+              ? [{ ...localized, mobile_image_url: null }]
+              : [localized];
+          }
+          if (!mobile || failedImages.includes(mobile)) return [];
+          return [
+            {
+              ...localized,
+              image_url: mobile,
+              image_alt_en: slide.mobile_image_alt_en || slide.image_alt_en,
+              image_alt_ar: slide.mobile_image_alt_ar || slide.image_alt_ar,
+            },
+          ];
+        }),
+    [cmsHeroSlides, failedImages, language],
   );
 
   const renderedSlides = localizedCmsSlides;
@@ -47,6 +67,7 @@ export function HomeHero({
     show,
     step,
     holdHandlers,
+    finishTransition,
   } = useHeroRotation(renderedSlides.map((slide) => slide.id));
   const rtl = language === "ar";
 
@@ -68,7 +89,15 @@ export function HomeHero({
         {...holdHandlers}
         onTouchStart={(event) => {
           const touch = event.touches[0];
-          if (touch) swipe.current = { x: touch.clientX, y: touch.clientY };
+          swipe.current =
+            touch &&
+            event.touches.length === 1 &&
+            !(event.target as Element).closest(".hero-controls")
+              ? { x: touch.clientX, y: touch.clientY }
+              : null;
+        }}
+        onTouchCancel={() => {
+          swipe.current = null;
         }}
         onTouchEnd={(event) => {
           const start = swipe.current;
@@ -87,7 +116,7 @@ export function HomeHero({
         data-hero-state={heroStatus}
         data-hero-id={cmsSlide?.id}
         data-hero-handle={cmsSlide ? `cms:${cmsSlide.id}` : "none"}
-        className={`${cmsSlide ? "relative isolate w-full min-w-0 max-w-full overflow-hidden" : "relative isolate h-[clamp(15rem,62vw,20rem)] w-full max-w-full min-w-0 overflow-hidden rounded-lg border border-hero-border bg-hero text-hero-foreground sm:h-[22rem] md:h-[24rem] lg:h-[28rem] xl:h-[30rem]"}`}
+        className={`${cmsSlide ? "relative isolate grid w-full min-w-0 max-w-full overflow-hidden" : "relative isolate h-[clamp(15rem,62vw,20rem)] w-full max-w-full min-w-0 overflow-hidden rounded-lg border border-hero-border bg-hero text-hero-foreground sm:h-[22rem] md:h-[24rem] lg:h-[28rem] xl:h-[30rem]"}`}
       >
         {cmsSlide ? (
           <div
@@ -107,6 +136,7 @@ export function HomeHero({
               return (
                 <div
                   key={slide.id}
+                  onAnimationEnd={state === "entering" ? finishTransition : undefined}
                   className="home-hero-layer"
                   data-state={state}
                   data-next={(!active && slide.id === nextId) || undefined}
@@ -116,12 +146,9 @@ export function HomeHero({
                   <HeroScene
                     slide={slide}
                     language={language}
-                    priority={slide.id === renderedSlides[0]?.id}
-                    onImageError={() =>
-                      setFailedCmsSlideIds((current) =>
-                        current.includes(slide.id) ? current : [...current, slide.id],
-                      )
-                    }
+                    separateActions
+                    priority={active}
+                    onImageError={onImageError}
                   />
                 </div>
               );
@@ -136,7 +163,9 @@ export function HomeHero({
           >
             <p
               className="max-w-md text-xl font-semibold leading-snug sm:text-3xl"
-              role={heroStatus === "error" ? "alert" : heroStatus === "loading" ? "status" : undefined}
+              role={
+                heroStatus === "error" ? "alert" : heroStatus === "loading" ? "status" : undefined
+              }
             >
               {t("heroFallbackTitle")}
             </p>
@@ -154,7 +183,7 @@ export function HomeHero({
         {slideCount > 1 && (
           <div
             data-testid="home-hero-dots"
-            className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex justify-center"
+            className="pointer-events-none relative z-20 col-start-1 row-start-1 flex min-w-0 self-end justify-center"
             role="group"
             aria-label={rtl ? "شرائح الهيرو" : "Hero slides"}
           >
@@ -223,6 +252,7 @@ export function HomeHero({
             </button>
           </div>
         )}
+        {cmsSlide && <HeroBelowActions slides={renderedSlides} activeId={cmsSlide.id} />}
       </section>
 
       {showBenefits ? (

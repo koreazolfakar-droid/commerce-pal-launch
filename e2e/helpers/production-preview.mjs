@@ -25,7 +25,7 @@ const types = {
   ".xml": "application/xml",
 };
 const port = Number(process.env.SPACE_CALL_PREVIEW_PORT || 4173);
-createServer(async (req, res) => {
+export const server = createServer(async (req, res) => {
   try {
     const url = new URL(req.url, `http://${req.headers.host}`);
     const path = resolve(publicDir, `.${decodeURIComponent(url.pathname)}`);
@@ -57,4 +57,6 @@ createServer(async (req, res) => {
     res.writeHead(500);
     res.end("Preview request failed");
   }
-}).listen(port, "127.0.0.1", () => console.log(`Production artifact preview listening on ${port}`));
+}).listen(port, "127.0.0.1", () =>
+  console.log(`Production artifact preview listening on ${server.address().port}`),
+);

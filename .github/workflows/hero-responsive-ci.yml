@@ -29,9 +29,15 @@ jobs:
       - name: Install Chromium
         run: ./node_modules/.bin/playwright install --with-deps chromium
 
-      - name: Run four real-browser hero checks
+      - name: Production build
+        run: bun run build
+
+      - name: Test published banners and rotation with SSR fixtures
+        run: node e2e/hero-rotation-check.mjs
+
+      - name: Check responsive fallback layout
         run: |
-          bun run dev:e2e --host 0.0.0.0 --port 4173 > /tmp/hero-vite.log 2>&1 &
+          SPACE_CALL_VISUAL_FIXTURES=1 node --import ./e2e/helpers/storefront-fixture-fetch.mjs e2e/helpers/production-preview.mjs > /tmp/hero-preview.log 2>&1 &
           SERVER_PID=$!
           trap 'kill $SERVER_PID 2>/dev/null || true' EXIT
           for i in {1..60}; do
@@ -41,7 +47,3 @@ jobs:
             sleep 1
           done
           E2E_BASE_URL=http://127.0.0.1:4173 node e2e/hero-responsive-check.mjs
-          E2E_BASE_URL=http://127.0.0.1:4173 node e2e/hero-rotation-check.mjs
-
-      - name: Production build
-        run: bun run build

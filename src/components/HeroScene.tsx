@@ -1,4 +1,12 @@
-import { useRef, type CSSProperties, type PointerEvent, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  type CSSProperties,
+  type PointerEvent,
+  type ReactNode,
+} from "react";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
 import type { CmsHeroSlide } from "@/lib/cms";
 import {
   defaultHeroLayout,
@@ -25,17 +33,99 @@ function href(type: string | undefined, value: string | null | undefined) {
   if (type === "url" && (/^\/(?!\/)/.test(value) || /^https?:\/\//i.test(value))) return value;
   return undefined;
 }
+function heroButtons(slide: CmsHeroSlide) {
+  return [
+    {
+      label: slide.button_label,
+      url: href(slide.target_type, slide.target_value),
+      style: slide.button_style,
+      blank: slide.open_in_new_tab,
+    },
+    {
+      label: slide.secondary_button_label,
+      url: href(slide.secondary_target_type, slide.secondary_target_value),
+      style: slide.secondary_button_style,
+      blank: slide.secondary_open_in_new_tab,
+    },
+  ].filter((button) => button.label && button.url);
+}
+
+function HeroButtons({
+  buttons,
+  nonInteractive,
+}: {
+  buttons: ReturnType<typeof heroButtons>;
+  nonInteractive: boolean;
+}) {
+  return (
+    <div className="hero-scene-buttons-row">
+      {buttons.map((button, i) =>
+        nonInteractive ? (
+          <span key={i} className="hero-scene-button" data-style={button.style}>
+            {button.label}
+          </span>
+        ) : (
+          <a
+            key={i}
+            className="hero-scene-button"
+            data-style={button.style}
+            href={button.url}
+            target={button.blank ? "_blank" : undefined}
+            rel={button.blank ? "noopener noreferrer" : undefined}
+          >
+            {button.label}
+          </a>
+        ),
+      )}
+    </div>
+  );
+}
+
+// Measure all below-image button rows in one grid, without loading any extra artwork.
+export function HeroBelowActions({
+  slides,
+  activeId,
+}: {
+  slides: CmsHeroSlide[];
+  activeId: string;
+}) {
+  return (
+    <div className="grid">
+      {slides.map((slide) => {
+        if (slide.visual_config?.buttonPlacement !== "below") return null;
+        const buttons = heroButtons(slide);
+        if (!buttons.length) return null;
+        const hidden = slide.id !== activeId;
+        return (
+          <div
+            key={slide.id}
+            className="hero-scene hero-scene-below col-start-1 row-start-1"
+            aria-hidden={hidden || undefined}
+            inert={hidden}
+            data-align={slide.content_alignment}
+            data-radius={slide.visual_config.buttonRadius}
+          >
+            <HeroButtons buttons={buttons} nonInteractive={hidden} />
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 export function HeroScene({
   slide,
   language,
   editor,
   onImageError,
+  separateActions = false,
   priority = false,
 }: {
   slide: CmsHeroSlide;
   language: "ar" | "en";
   editor?: Editor;
-  onImageError?: () => void;
+  onImageError?: (url: string) => void;
+  separateActions?: boolean;
   priority?: boolean;
 }) {
   const config = normalizeHeroVisualConfig(slide.visual_config);
@@ -56,6 +146,33 @@ export function HeroScene({
   const placement = config.buttonPlacement ?? "inline";
   const free = placement === "free" || Boolean(config.desktopLayout || config.mobileLayout);
   const mobileImage = slide.mobile_image_url || slide.image_url;
+  const imageRef = useRef<HTMLImageElement>(null);
+  const mobileViewport = useMediaQuery("(max-width: 639px)");
+  const useMobileImage =
+    Boolean(slide.mobile_image_url) && (editor ? editor.mode === "mobile" : mobileViewport);
+  const alt =
+    (useMobileImage &&
+      (language === "ar" ? slide.mobile_image_alt_ar : slide.mobile_image_alt_en)) ||
+    (language === "ar" ? slide.image_alt_ar : slide.image_alt_en) ||
+    slide.title ||
+    "Space Call";
+
+  const reportFailure = useCallback(
+    (image: HTMLImageElement) => {
+      const url =
+        image.currentSrc && image.currentSrc !== image.src ? mobileImage : slide.image_url;
+      onImageError?.(url);
+    },
+    [mobileImage, slide.image_url, onImageError],
+  );
+
+  // An SSR image may already have failed before React attaches event handlers.
+  useEffect(() => {
+    const image = imageRef.current;
+    if (image?.complete && !image.naturalWidth && image.currentSrc) {
+      reportFailure(image);
+    }
+  }, [reportFailure]);
   const desktopFocus = config.focalPoint ?? { x: 50, y: 50 };
   const mobileFocus = config.mobileFocalPoint ?? desktopFocus;
   const ar = language === "ar";
@@ -176,20 +293,7 @@ export function HeroScene({
       </div>
     );
   };
-  const buttons = [
-    {
-      label: slide.button_label,
-      url: href(slide.target_type, slide.target_value),
-      style: slide.button_style,
-      blank: slide.open_in_new_tab,
-    },
-    {
-      label: slide.secondary_button_label,
-      url: href(slide.secondary_target_type, slide.secondary_target_value),
-      style: slide.secondary_button_style,
-      blank: slide.secondary_open_in_new_tab,
-    },
-  ].filter((button) => button.label && button.url);
+  const buttons = heroButtons(slide);
   const hasInlineContent = Boolean(
     slide.eyebrow ||
     slide.title ||
@@ -206,33 +310,14 @@ export function HeroScene({
           ? "/shop"
           : undefined)
       : undefined;
-  const buttonNodes = (
-    <div className="hero-scene-buttons-row">
-      {buttons.map((button, i) =>
-        editor ? (
-          <span key={i} className="hero-scene-button" data-style={button.style}>
-            {button.label}
-          </span>
-        ) : (
-          <a
-            key={i}
-            className="hero-scene-button"
-            data-style={button.style}
-            href={button.url}
-            target={button.blank ? "_blank" : undefined}
-            rel={button.blank ? "noopener noreferrer" : undefined}
-          >
-            {button.label}
-          </a>
-        ),
-      )}
-    </div>
-  );
+  const buttonNodes = <HeroButtons buttons={buttons} nonInteractive={Boolean(editor)} />;
   return (
     <div
       className="hero-scene"
       data-editor={editor ? "true" : undefined}
       data-mode={editor?.mode}
+      data-mobile-crop={Boolean(config.mobileFocalPoint) || undefined}
+      data-artwork-only={(artworkOnly && !config.focalPoint) || undefined}
       data-size={config.titleSize}
       data-width={config.contentWidth}
       data-radius={config.buttonRadius}
@@ -246,7 +331,7 @@ export function HeroScene({
         {artworkHref ? (
           <a
             href={artworkHref}
-            aria-label={ar ? "تصفّح المنتجات" : "Shop products"}
+            aria-label={alt === "Space Call" ? (ar ? "تصفّح المنتجات" : "Shop products") : alt}
             className="absolute inset-0 z-[4] rounded-[inherit] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-primary"
             target={slide.open_in_new_tab ? "_blank" : undefined}
             rel={slide.open_in_new_tab ? "noopener noreferrer" : undefined}
@@ -256,9 +341,10 @@ export function HeroScene({
           {!editor ? <source media="(max-width: 639px)" srcSet={mobileImage} /> : null}
           <img
             src={editor?.mode === "mobile" ? mobileImage : slide.image_url}
-            alt={(ar ? slide.image_alt_ar : slide.image_alt_en) || slide.title || "Space Call"}
+            ref={imageRef}
+            alt={alt}
             draggable={false}
-            onError={onImageError}
+            onError={(event) => reportFailure(event.currentTarget)}
             loading="eager"
             fetchPriority={priority ? "high" : "auto"}
             decoding="async"
@@ -297,7 +383,7 @@ export function HeroScene({
           {placement === "free" && buttons.length > 0 ? positioned("buttons", buttonNodes) : null}
         </div>
       </div>
-      {placement === "below" && buttons.length > 0 ? (
+      {!separateActions && placement === "below" && buttons.length > 0 ? (
         <div className="hero-scene-below">{buttonNodes}</div>
       ) : null}
     </div>

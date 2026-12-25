@@ -32,7 +32,7 @@ export function HeroVisualEditor({
   const latest = useRef(form);
   const host = useRef<HTMLDivElement>(null);
   const scene = useRef<HTMLDivElement>(null);
-  const [dimensions, setDimensions] = useState({ width: 390, height: 320 });
+  const [dimensions, setDimensions] = useState({ width: 390, height: 320, canvasHeight: 320 });
   const previewWidth = mode === "mobile" ? 390 : 960;
   useEffect(() => {
     latest.current = form;
@@ -44,6 +44,8 @@ export function HeroVisualEditor({
       setDimensions({
         width: host.current?.clientWidth ?? 390,
         height: scene.current?.offsetHeight ?? 320,
+        canvasHeight:
+          scene.current?.querySelector<HTMLElement>(".hero-scene-canvas")?.offsetHeight ?? 320,
       }),
     );
     observer.observe(host.current);
@@ -93,6 +95,8 @@ export function HeroVisualEditor({
     mobile_image_url: form.mobileImageUrl || null,
     image_alt_en: form.imageAltEn,
     image_alt_ar: form.imageAltAr,
+    mobile_image_alt_en: form.mobileImageAltEn,
+    mobile_image_alt_ar: form.mobileImageAltAr,
     button_label:
       localizedCmsText(language, form.buttonLabelEn, form.buttonLabelAr, form.buttonLabelEn) ??
       null,
@@ -209,6 +213,7 @@ export function HeroVisualEditor({
         {cropMode && hasPreviewImage ? (
           <div
             className="absolute inset-0 z-20 touch-none cursor-crosshair bg-slate-950/5 outline-none ring-inset focus-visible:ring-2 focus-visible:ring-indigo-500"
+            style={{ height: dimensions.canvasHeight * scale }}
             tabIndex={0}
             role="group"
             aria-label={uiAr ? "حرّك نقطة تركيز صورة الهيرو" : "Move the hero image focal point"}
@@ -452,11 +457,12 @@ export function HeroVisualEditor({
                 <select
                   className="mt-1 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3"
                   value={config.buttonPlacement ?? "inline"}
-                  onChange={(event) =>
-                    updateConfig({
-                      buttonPlacement: event.target.value as HeroVisualConfig["buttonPlacement"],
-                    })
-                  }
+                  onChange={(event) => {
+                    const buttonPlacement = event.target
+                      .value as HeroVisualConfig["buttonPlacement"];
+                    if (buttonPlacement !== "free") setSelected("content");
+                    updateConfig({ buttonPlacement });
+                  }}
                 >
                   <option value="inline">{uiAr ? "مع النص" : "With text"}</option>
                   <option value="free">{uiAr ? "حر داخل الصورة" : "Drag inside hero"}</option>

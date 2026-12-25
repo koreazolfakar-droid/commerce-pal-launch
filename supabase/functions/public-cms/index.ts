@@ -4,7 +4,7 @@ import { createClient } from "npm:@supabase/supabase-js@2.116.0";
 function headers(_req: Request, noStore = false) {
   return {
     "Access-Control-Allow-Origin": "*",
-    "Access-Control-Allow-Headers": "content-type, apikey, authorization",
+    "Access-Control-Allow-Headers": "content-type, apikey, authorization, cache-control",
     "Access-Control-Allow-Methods": "GET, OPTIONS",
     "Content-Type": "application/json; charset=utf-8",
     "Cache-Control": noStore
