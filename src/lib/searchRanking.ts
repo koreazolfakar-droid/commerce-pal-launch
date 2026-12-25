@@ -150,9 +150,13 @@ function tokenMatchScore(
       }
     }
 
-    const compactField = normalized.replace(/\s+/g, "");
+    // Joined words ("16promax") still match "16 Pro Max", but the match has to
+    // start at a word: the tag "xiaomi-phone" must not hide "iphone".
     const compactVariant = variant.replace(/\s+/g, "");
-    if (compactVariant.length >= 4 && compactField.includes(compactVariant)) {
+    if (
+      compactVariant.length >= 4 &&
+      fieldTokens.some((_, index) => fieldTokens.slice(index).join("").startsWith(compactVariant))
+    ) {
       best = Math.max(best, weight + 6);
     }
   }

@@ -273,9 +273,14 @@ test("an iPhone search does not bring other phones through the word phone", () =
     title: "POCO F8 Pro 5G 512GB",
     vendor: "POCO",
     productType: "Smartphone",
-    tags: ["phone"],
+    // Real catalogue tag: without spaces it reads "xiaomiphone", which hides "iphone".
+    tags: ["phone", "xiaomi-phone"],
+    collections: { edges: [{ node: { title: "Xiaomi Phones", handle: "xiaomi-phones" } }] },
   });
   const iphone = product({ title: "Apple iPhone 17 Pro", vendor: "Apple" });
+  const joined = product({ title: "Apple iPhone 16 Pro Max", vendor: "Apple" });
+  // Joined words that start at a word still match ("16promax").
+  assert.ok(productSearchScore(joined, "16promax") > 0);
   assert.equal(productSearchScore(poco, "ايفون"), 0);
   assert.equal(productSearchScore(poco, "iphone"), 0);
   assert.ok(productSearchScore(iphone, "ايفون") > 0);
