@@ -108,9 +108,12 @@ function Header({
       <Link
         to={href as "/shop"}
         aria-label={linkLabel ?? (language === "ar" ? `تسوّق ${title}` : `Shop ${title}`)}
-        className="grid size-11 shrink-0 place-items-center rounded-full bg-secondary text-foreground transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        className="group -my-1.5 -me-1.5 grid size-11 shrink-0 place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       >
-        <ArrowRight aria-hidden className="size-5 rtl:rotate-180" />
+        {/* 32px to look at, 44px to tap. */}
+        <span className="grid size-8 place-items-center rounded-full bg-secondary text-foreground transition-colors group-hover:bg-accent">
+          <ArrowRight aria-hidden className="size-(--sc-icon-size-sm) rtl:rotate-180" />
+        </span>
       </Link>
     </div>
   );
