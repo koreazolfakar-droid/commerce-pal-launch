@@ -27,31 +27,41 @@ function warrantyLabel(item: DashboardOrderItem, ar: boolean) {
     .join(" · ");
 }
 
-export async function downloadDashboardOrderInvoice(
+export async function createDashboardOrderInvoicePdf(
   order: DashboardOrderDetail,
   language: "en" | "ar",
 ) {
   const ar = language === "ar";
   const invoiceItems: InvoiceLineItem[] = order.items.flatMap((item) => {
-    const warranty = warrantyLabel(item, ar);
-    const base = {
-      title: item.title,
-      variant: item.variantTitle ?? undefined,
-      warranty,
-      unitPrice: item.unitPrice,
-    };
     const sold = item.serials.filter((serial) => serial.soldAt);
-    if (!sold.length) return [{ ...base, quantity: item.quantity, lineTotal: item.lineTotal }];
-    return sold.map((serial) => ({
-      ...base,
-      quantity: 1,
-      lineTotal: item.unitPrice,
-      serialNumber: serial.serialNumber ?? undefined,
-      imei: [serial.imei1, serial.imei2].filter(Boolean).join(" / ") || undefined,
-    }));
+    const identifiers = (serial: DashboardOrderSerial | undefined) => ({
+      serialNumber: serial?.serialNumber || undefined,
+      imei: serial ? [serial.imei1, serial.imei2].filter(Boolean).join(" / ") || undefined : undefined,
+    });
+    // Render the recorded quantity and amount once, including partial
+    // assignments/discounts. Extra device rows carry identifiers only.
+    return [
+      {
+        title: item.title,
+        variant: item.variantTitle ?? undefined,
+        warranty: warrantyLabel(item, ar),
+        quantity: item.quantity,
+        unitPrice: item.unitPrice,
+        lineTotal: item.lineTotal,
+        ...identifiers(sold[0]),
+      },
+      ...sold.slice(1).map((serial) => ({
+        title: item.title,
+        quantity: 0,
+        unitPrice: 0,
+        lineTotal: 0,
+        detailsOnly: true,
+        ...identifiers(serial),
+      })),
+    ];
   });
-  const { downloadOrderInvoicePdf } = await import("@/lib/orderInvoice");
-  await downloadOrderInvoicePdf({
+  const { createOrderInvoicePdfBlob } = await import("@/lib/orderInvoice");
+  return createOrderInvoicePdfBlob({
     invoiceNumber: order.publicOrderNumber,
     orderReference: order.publicOrderNumber,
     createdAt: new Date(order.createdAt),

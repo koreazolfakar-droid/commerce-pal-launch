@@ -9,6 +9,7 @@ import {
   printBillingDocument,
   type PrintFormat,
 } from "@/dashboard/components/billing/billingPrint";
+import { InvoicePdfActions } from "@/dashboard/components/billing/PdfFileActions";
 import { ReturnDialog } from "@/dashboard/components/billing/ReturnDialog";
 import { TenderEditor } from "@/dashboard/components/billing/TenderEditor";
 import "@/dashboard/components/billing/billing.css";
@@ -133,6 +134,13 @@ export default function InvoiceDetailPage({ id }: { id: string }) {
             <Ban className="size-3.5" aria-hidden="true" /> {L("Void", "إلغاء")}
           </button>
         ) : null}
+        <InvoicePdfActions
+          invoice={invoice}
+          settings={settings}
+          lang={lang}
+          docLang={docLang}
+          disabled={loading || Boolean(error) || invoice.id !== id}
+        />
         <button
           type="button"
           className="dashboard-button"

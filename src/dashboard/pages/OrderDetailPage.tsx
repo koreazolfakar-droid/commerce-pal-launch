@@ -1,5 +1,6 @@
 import "@/dashboard/styles/order-detail.css";
-import { downloadDashboardOrderInvoice, OrderDeviceDetails } from "@/dashboard/components/orders/OrderDeviceDetails";
+import { createDashboardOrderInvoicePdf, OrderDeviceDetails } from "@/dashboard/components/orders/OrderDeviceDetails";
+import { PdfFileActions, invoicePdfFilename } from "@/dashboard/components/billing/PdfFileActions";
 import { StatusBadge } from "@/dashboard/components/orders/OrderListPresentation";
 import DashboardConfirmDialog from "@/dashboard/components/DashboardConfirmDialog";
 import { dashboardListHref } from "@/dashboard/lib/listContext";
@@ -10,7 +11,6 @@ import {
   AlertTriangle,
   ArrowLeft,
   Check,
-  FileDown,
   Info,
   Loader2,
   Lock,
@@ -475,25 +475,14 @@ export default function OrderDetailPage({ id }: { id: string }) {
             {t("Refresh")}
           </button>
           {canDownloadInvoice ? (
-            <button
-              type="button"
+            <PdfFileActions
+              key={`${order.id}:${order.version}:${order.updatedAt}:${lang}`}
+              filename={invoicePdfFilename(order.publicOrderNumber, "Order")}
+              lang={lang}
+              disabled={loading || saving || Boolean(error) || order.id !== id}
               className="sc-od-btn"
-              onClick={() =>
-                void downloadDashboardOrderInvoice(order, lang === "ar" ? "ar" : "en").catch(
-                  (cause: unknown) =>
-                    toast.error(
-                      cause instanceof Error
-                        ? cause.message
-                        : ar
-                          ? "تعذّر تنزيل الفاتورة."
-                          : "Invoice download failed.",
-                    ),
-                )
-              }
-            >
-              <FileDown aria-hidden="true" />
-              {lang === "ar" ? "تنزيل الفاتورة" : "Download invoice"}
-            </button>
+              createPdf={() => createDashboardOrderInvoicePdf(order, lang)}
+            />
           ) : null}
           {canCancel ? (
             <button
