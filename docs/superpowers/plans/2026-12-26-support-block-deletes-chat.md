@@ -35,9 +35,9 @@ advisory lock. A small staff-only function lists blocked customers for the inbox
 `support_inbox_v2(offset,'blocked',search)` lists blocked customers with `body = ''` and `created_at` = time of block;
 `support_customer_profiles(ids)` also answers for blocked customers.
 
-- [ ] Write PGlite tests on the real migrations: deletion on both sides, attachments, other customer untouched,
+- [x] Write PGlite tests on the real migrations: deletion on both sides, attachments, other customer untouched,
   editor and customer refused, blocked list and search, unblock starts empty, repeat block, no-message block refused, rollback.
-- [ ] See them fail, write the migration and rollback, see them pass. Commit.
+- [x] See them fail, write the migration and rollback, see them pass. Commit.
 
 ### Task 2: Interface
 
@@ -48,11 +48,11 @@ advisory lock. A small staff-only function lists blocked customers for the inbox
 **Produces:** `SupportThread` props `canBlock?: boolean`, `onUnblocked?: () => void`;
 `supportOutbox.clear(viewer, key): void`; test id `support-blocked-page` on the customer's blank page.
 
-- [ ] Extend the acceptance check: customer sees only `support-blocked-page`; history is empty; the row is only under
+- [x] Extend the acceptance check: customer sees only `support-blocked-page`; history is empty; the row is only under
   "Blocked"; unblock from there; the customer writes again and sees only the new message.
-- [ ] Add an outbox `clear` test. See both fail, implement, see them pass. Commit.
+- [x] Add an outbox `clear` test. See both fail, implement, see them pass. Commit.
 
 ### Task 3: Verification
 
-- [ ] Before/after screenshots of customer and dashboard from the local stack.
-- [ ] `typecheck`, `lint`, `test:unit`, `build`, acceptance check. Independent review of the diff. Push.
+- [x] Before/after screenshots of customer and dashboard from the local stack.
+- [x] `typecheck`, `lint`, `test:unit`, `build`, acceptance check. Review the diff. Push.

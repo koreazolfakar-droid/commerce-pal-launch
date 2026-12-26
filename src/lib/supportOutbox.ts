@@ -57,6 +57,9 @@ export function createSupportOutboxStore() {
       notify();
       return true;
     },
+    clear(viewer: string, key: string) {
+      if (account && viewer === account && entries.delete(key)) notify();
+    },
     update(viewer: string, key: string, requestId: string, change: (entry: SupportOutboxEntry) => SupportOutboxEntry | null) {
       if (!account || viewer !== account) return false;
       const queue=entries.get(key);

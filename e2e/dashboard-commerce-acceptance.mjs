@@ -949,16 +949,33 @@ try {
   await page.getByTestId("support-conversation-options").click();
   await page.getByTestId("support-block-toggle").click({ timeout: 15000 });
   await page.getByTestId("support-confirm-action").click();
-  await dialog.getByTestId("support-conversation-blocked").waitFor({ timeout: 15000 });
+  await dialog.getByTestId("support-blocked-page").waitFor({ timeout: 15000 });
+  assert.equal(await dialog.getByRole("log").count(), 0, "a blocked customer sees no chat");
   assert.match((await sendChat(customer, buyer.id, "customer", "blocked chat attempt")).error?.message ?? "", /Support conversation blocked/);
   assert.match((await sendProduct(customer)).error?.message ?? "", /Support conversation blocked/);
   assert.ok((await lifecycle(customer, "unblock")).error, "customer cannot remove block");
-  assert.ok(data(await readChat(customer, buyer.id), "blocked customer retains history").length > 0);
-  await page.getByTestId("support-conversation-options").click();
-  await page.getByTestId("support-block-toggle").click({ timeout: 15000 });
+  assert.equal(data(await readChat(customer, buyer.id), "blocked customer history").length, 0);
+  assert.equal(data(await readChat(staff, buyer.id), "staff history after block").length, 0);
+  assert.equal((await row("store_orders", orderId)).id, orderId, "orders survive the block");
+  // The chat leaves the inbox; only the Blocked filter still names the customer.
+  const buyerRow = page.locator(`[data-support-row="${buyer.id}"]`);
+  await buyerRow.waitFor({ state: "detached", timeout: 15000 });
+  await page.getByTestId("support-inbox-more-filters").selectOption("blocked");
+  await buyerRow.getByText("Chat deleted", { exact: true }).waitFor({ timeout: 15000 });
+  await buyerRow.click();
+  assert.equal(await page.locator("[data-support-message-id]").count(), 0, "staff see no deleted message");
+  await page.getByTestId("support-unblock").click({ timeout: 15000 });
   await page.getByTestId("support-confirm-action").click();
+  await buyerRow.waitFor({ state: "detached", timeout: 15000 });
   await dialog.getByTestId("support-message-input").waitFor({ timeout: 15000 });
   assert.equal(data(await lifecycle(customer), "read unblocked state").blocked, false);
+  const freshStart = prefix + " fresh start";
+  await dialog.getByTestId("support-message-input").fill(freshStart);
+  await dialog.getByTestId("support-message-send").click();
+  await dialog.getByRole("log").getByText(freshStart, { exact: true }).waitFor({ timeout: 15000 });
+  await page.getByRole("button", { name: "All", exact: true }).click();
+  await buyerRow.getByText(freshStart, { exact: true }).waitFor({ timeout: 15000 });
+  assert.deepEqual(data(await readChat(staff, buyer.id), "new conversation").map(item => item.body), [freshStart]);
   await chatContext.close();
   checked("mobile storefront and staff dashboard exchange real chat messages with automatic refresh, closure, rating and chat-only moderation");
 
@@ -1195,6 +1212,9 @@ try {
   assert.ok((await add(customer, "request", {...request,p_expected_price:1})).error);
   assert.ok((await add(customer, "request", {...request,p_expected_total:1})).error);
   assert.ok(data(await add(customer,"orders"),"eligible orders").some(o=>o.order_id===amendId));
+  // The block above deleted the earlier inquiry, so the customer asks again.
+  data(await sendProduct(customer), "product inquiry in the new conversation");
+  const freshInquiry = data(await readProduct(customer), "fresh inquiry").find(item => item.product_context?.variant_id === variantId);
   // Submit from the real mobile customer UI, not an RPC-only shortcut.
   const additionBrowser = await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
   await additionBrowser.addInitScript(session => {
@@ -1216,7 +1236,7 @@ try {
     await customerPage.getByTestId("support-add-item-order").filter({hasText:amendBefore.public_order_number}).waitFor();
     // A historical inquiry card is a second, direct entry point to the same authorized request.
     await customerPage.getByTestId("support-product-draft").getByRole("button",{name:"Remove",exact:true}).click();
-    const source=customerPage.locator(`[data-support-message-id="${typedBrowserInquiry.id}"]`);
+    const source=customerPage.locator(`[data-support-message-id="${freshInquiry.id}"]`);
     await source.getByTestId("support-message-add-item").click();
     await source.getByTestId("support-add-item-order").filter({hasText:amendBefore.public_order_number}).click();
     await source.getByTestId("support-add-item-request").click();
