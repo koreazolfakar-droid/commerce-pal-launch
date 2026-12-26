@@ -46,6 +46,10 @@ backup made after this change must not be able to read what people wrote. Staff 
 - Losing the master key and its backup makes sealed messages unreadable forever.
 - Whoever can change the site code (Cloudflare, GitHub, Lovable) can reach messages: two-step sign-in is needed there.
 - Backups made before sealing still hold the old ciphertext and keys until they expire.
+- An internal note written before sealing is sealed the next time it is saved (none exist in production today).
+- The gateway needs no rate-limit bucket: it does nothing without a signed-in caller's token, and the database limits
+  what one caller can read and send. This also keeps the service-role key out of the chat path.
+- Tabs opened before the release cannot show sealed messages until they are reloaded.
 - Attachments and quick replies stay on the database keys (none exist in production; attachments are switched off).
 - Turning sealing off stops new sealing; sealed messages stay readable through the gateway.
 - Worker Free plan: 100,000 requests per day for site and chat together, 10 ms CPU per request, hence small batches.

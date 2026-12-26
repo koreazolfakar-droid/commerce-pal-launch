@@ -66,9 +66,7 @@ test("a chat key opens only with its master key, customer and id", async () => {
   const key = chatKey();
   const wrapped = await wrapChatKey(master, key, { customer, keyId });
   assert.deepEqual(await unwrapChatKey(master, wrapped, { customer, keyId }), key);
-  await assert.rejects(
-    unwrapChatKey(parseMasterKey(newMasterKey()), wrapped, { customer, keyId }),
-  );
+  await assert.rejects(unwrapChatKey(parseMasterKey(newMasterKey()), wrapped, { customer, keyId }));
   await assert.rejects(unwrapChatKey(master, wrapped, { customer: other, keyId }));
   await assert.rejects(unwrapChatKey(master, wrapped, { customer, keyId: other }));
 });

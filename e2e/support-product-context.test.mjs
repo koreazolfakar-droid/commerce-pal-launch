@@ -29,7 +29,9 @@ test("product selection stays inside chat, draft chips do not send, and both thr
   assert.match(picker, /loadMyOrderItems\(order!\.orderId\)/);
   assert.match(picker, /\["support-my-order-items", viewerId, order\?\.orderId\]/);
   assert.match(picker, /onClick=\{\(\) => onSelect\(/);
-  assert.match(api, /error\.code !== "22023"/);
+  // Only an unavailable product is retried as text, never an unclear failure.
+  assert.match(api, /if \(!productUnavailable\(error[^)]*\)\) throw error/);
+  assert.match(api, /error\?\.code === "22023" && error\.message\.includes\("Product or variant unavailable"\)/);
   const orderApi = await read("supabase/functions/customer-orders/index.ts");
   assert.match(orderApi, /\.eq\("customer_user_id", user\.id\)/);
   const [provider, button, layout] = await Promise.all(["src/components/support/SupportChatContext.tsx", "src/components/support/AskProductButton.tsx", "src/components/StoreLayout.tsx"].map(read));
