@@ -317,7 +317,9 @@ Deno.serve(async (req: Request) => {
       console.error("care-customer attachment: unexpected answer");
       return json(req, 503, { error: "temporarily_unavailable" });
     }
-    // A short-lived link to this one object; the path itself never leaves.
+    // A short-lived link to this one object. The signed URL contains the
+    // object path (the owner's repair id and the file id, both already known
+    // to them); the path is never returned or logged on its own.
     let signed: string | null = null;
     try {
       const result = await db.storage

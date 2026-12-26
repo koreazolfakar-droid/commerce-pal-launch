@@ -100,7 +100,11 @@ if (process.argv.includes("--stop")) {
       ? ["--ignore-health-check"]
       : []),
     "--exclude",
-    "storage-api,imgproxy,mailpit,postgres-meta,studio,edge-runtime,logflare,vector,supavisor",
+    // SPACE_CALL_STACK_WITH_STORAGE=1 keeps the real Storage API for the
+    // Care attachment tests; every other suite runs without it.
+    process.env.SPACE_CALL_STACK_WITH_STORAGE === "1"
+      ? "imgproxy,mailpit,postgres-meta,studio,edge-runtime,logflare,vector,supavisor"
+      : "storage-api,imgproxy,mailpit,postgres-meta,studio,edge-runtime,logflare,vector,supavisor",
   ]);
   const status = JSON.parse(cli(["status", "--output", "json"]));
   let authReady = false;

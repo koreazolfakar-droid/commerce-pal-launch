@@ -134,9 +134,11 @@ test("a draft becomes the server payload; long names keep their ending", () => {
     file_name: "IMG_0001.JPG",
     caption: "Cracked corner",
   });
-  const shared = attachmentPayload(draft({ shareWithCustomer: true, caption: "   " }));
-  assert.equal(shared.visibility, "customer");
-  assert.equal(shared.caption, null);
+  // Nothing starts shared since the virus-scan quarantine (see
+  // e2e/care-attachment-quarantine-ui.test.mjs).
+  const blank = attachmentPayload(draft({ caption: "   " }));
+  assert.equal(blank.visibility, "internal");
+  assert.equal(blank.caption, null);
   const long = attachmentPayload(draft({ file: file({ name: `${"a".repeat(300)}.jpeg` }) }));
   assert.equal(long.file_name.length, 200);
   assert.ok(long.file_name.endsWith(".jpeg"));
@@ -180,9 +182,10 @@ test("every 3B error code reads well in both languages", () => {
 
 test("staff upload only into the reserved name, never overwrite, and sign for minutes", () => {
   const source = read("src/dashboard/data/care.ts");
+  // Confirmation goes through the care-attachments Edge Function, which
+  // checks the stored bytes first.
   for (const name of [
     "care_prepare_attachment",
-    "care_confirm_attachment",
     "care_set_attachment_visibility",
     "care_archive_attachment",
   ]) {

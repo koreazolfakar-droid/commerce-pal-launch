@@ -5,6 +5,7 @@
 // database enforces every permission; this module never decides access.
 // A tracking secret returned by an RPC is handed to the caller once and is
 // never stored or logged here.
+import { FunctionsHttpError } from "@supabase/supabase-js";
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 
 import { DASHBOARD_AUTH_REQUIRED_EVENT } from "@/dashboard/data/catalog";
@@ -42,7 +43,6 @@ type CareRpcName =
   | "care_save_diagnostic"
   | "care_record_quality_check"
   | "care_prepare_attachment"
-  | "care_confirm_attachment"
   | "care_set_attachment_visibility"
   | "care_archive_attachment"
   | "care_rotate_tracking_credential"
@@ -422,7 +422,50 @@ export async function attachCareFile(input: {
     cacheControl: "0",
   });
   if (error) throw new CareError("care_attachment_upload_failed");
-  return careRpc<CareAttachment>("care_confirm_attachment", { p_attachment_id: prepared.id });
+  return verifyCareFile(prepared.id);
+}
+
+/**
+ * The care-attachments Edge Function reads the stored bytes, refuses a file
+ * whose contents do not match its type (and removes it), and confirms the
+ * rest. A confirmed file still waits for a clean virus scan before sharing.
+ */
+async function verifyCareFile(attachmentId: string): Promise<CareAttachment> {
+  let result: { data: unknown; error: unknown };
+  try {
+    result = await db.functions.invoke("care-attachments", {
+      body: { action: "verify", attachment_id: attachmentId },
+    });
+  } catch {
+    throw new CareError("care_attachment_check_failed");
+  }
+  if (result.error) {
+    let payload: Record<string, unknown> | null = null;
+    if (result.error instanceof FunctionsHttpError) {
+      try {
+        payload = (await (result.error.context as Response).json()) as Record<string, unknown>;
+      } catch {
+        // Not JSON: reported generically.
+      }
+    }
+    const reason = typeof payload?.reason === "string" ? payload.reason : null;
+    switch (payload?.error) {
+      case "file_rejected":
+        throw new CareError("care_attachment_rejected", reason);
+      case "not_found":
+        throw new CareError("care_attachment_not_found");
+      case "not_uploaded":
+        throw new CareError("care_attachment_not_uploaded");
+      case "invalid_session":
+      case "authentication_required":
+        throw toCareError(new Error("care_authentication_required"));
+      default:
+        throw new CareError("care_attachment_check_failed");
+    }
+  }
+  const data = result.data as { attachment?: CareAttachment } | null;
+  if (!data?.attachment) throw new CareError("care_attachment_check_failed");
+  return data.attachment;
 }
 
 /** A short-lived link to one file; the storage policy decides who gets one. */
