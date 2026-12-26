@@ -29,8 +29,13 @@ import {
 import { AdCard } from "@/components/AdCard";
 import { SectionBanner } from "@/components/SectionBanner";
 import { useLiveAdCards } from "@/hooks/useLiveAdCards";
-import type { AdCardPlacement } from "@/lib/adCards";
-import { adCardsQueryOptions, fetchAdCardsOnServer, type HomeAdCard } from "@/lib/adCardsQuery";
+import { readySoon, type AdCardPlacement } from "@/lib/adCards";
+import {
+  AD_CARDS_GRACE_MS,
+  adCardsQueryOptions,
+  fetchAdCardsOnServer,
+  type HomeAdCard,
+} from "@/lib/adCardsQuery";
 import { sectionBannerView } from "@/lib/sectionBanners";
 import { sectionBannersQueryOptions } from "@/lib/sectionBannersQuery";
 import type { HomepageProductSource } from "@/lib/storefrontData";
@@ -137,9 +142,12 @@ function takeUniqueProducts<T extends { node: { id: string } }>(
 
 export const Route = createFileRoute("/")({
   loader: async () => {
-    // Read next to the hero, and given up on early, so that the hero does not wait for it.
+    // Read next to the hero. Cards that are not there soon after it come later, in the browser.
     const adCards = fetchAdCardsOnServer();
-    return { heroState: await fetchPublicHeroSlides(), adCards: await adCards };
+    return {
+      heroState: await fetchPublicHeroSlides(),
+      adCards: await readySoon(adCards, AD_CARDS_GRACE_MS),
+    };
   },
   staleTime: 0,
   head: ({ loaderData }) => {

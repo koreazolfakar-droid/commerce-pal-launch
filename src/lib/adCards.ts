@@ -73,3 +73,11 @@ export function pickAdCardProducts<T>(
     return product ? [product] : [];
   });
 }
+
+/** What `read` answers within `graceMs` from now, otherwise null: it is not worth a longer wait. */
+export function readySoon<T>(read: Promise<T>, graceMs: number): Promise<T | null> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(null), graceMs);
+    read.then(resolve, () => resolve(null)).finally(() => clearTimeout(timer));
+  });
+}
