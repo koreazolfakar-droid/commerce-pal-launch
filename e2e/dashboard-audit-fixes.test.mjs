@@ -255,6 +255,8 @@ for (const [handler, args] of [
         setDeliveryFee: (value) => { state.deliveryFee = value; },
         orderStatusLabel: (value) => value,
         paymentStatusLabel: (value) => value,
+        orderMutationErrorMessage: (cause, _lang, fallback) =>
+          cause instanceof Error ? cause.message : fallback,
         toast: { success() {}, error() {} },
         getDashboardOrder: async (id) => { reads.push(id); return id === other.id ? other : saved; },
         updateDashboardOrderStatus: () => pending,

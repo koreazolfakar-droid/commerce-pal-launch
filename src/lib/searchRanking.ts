@@ -141,7 +141,8 @@ function tokenMatchScore(
         continue;
       }
 
-      if (!numeric && variant.length >= 4) {
+      // A typo keeps its first letter ("samsng"), so "iphone" never fuzzes into "phone".
+      if (!numeric && variant.length >= 4 && fieldToken[0] === variant[0]) {
         const allowedDistance = variant.length >= 8 ? 2 : 1;
         if (editDistanceAtMost(fieldToken, variant, allowedDistance)) {
           best = Math.max(best, weight - 8);
@@ -149,9 +150,13 @@ function tokenMatchScore(
       }
     }
 
-    const compactField = normalized.replace(/\s+/g, "");
+    // Joined words ("16promax") still match "16 Pro Max", but the match has to
+    // start at a word: the tag "xiaomi-phone" must not hide "iphone".
     const compactVariant = variant.replace(/\s+/g, "");
-    if (compactVariant.length >= 4 && compactField.includes(compactVariant)) {
+    if (
+      compactVariant.length >= 4 &&
+      fieldTokens.some((_, index) => fieldTokens.slice(index).join("").startsWith(compactVariant))
+    ) {
       best = Math.max(best, weight + 6);
     }
   }

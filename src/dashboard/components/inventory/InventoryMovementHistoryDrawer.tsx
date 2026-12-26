@@ -62,10 +62,18 @@ function referenceName(value: InventoryReferenceType, lang?: string) {
   return ar ? "إلغاء طلب" : "Order cancellation";
 }
 
+// Ledger sources written by the database that have no filter option.
+const EXTRA_REFERENCE_NAMES: Record<string, { ar: string; en: string }> = {
+  product_editor: { ar: "محرر المنتج", en: "Product editor" },
+  inventory_reconciliation: { ar: "تسوية رصيد سابق", en: "Opening balance reconciliation" },
+};
+
 function displayReferenceName(value: string, lang?: string) {
   if (INVENTORY_REFERENCE_TYPES.includes(value as InventoryReferenceType)) {
     return referenceName(value as InventoryReferenceType, lang);
   }
+  const extra = EXTRA_REFERENCE_NAMES[value];
+  if (extra) return lang === "ar" ? extra.ar : extra.en;
   return movementName(value, lang);
 }
 

@@ -317,7 +317,6 @@ export function HeroScene({
       data-editor={editor ? "true" : undefined}
       data-mode={editor?.mode}
       data-mobile-crop={Boolean(config.mobileFocalPoint) || undefined}
-      data-artwork-only={(artworkOnly && !config.focalPoint) || undefined}
       data-size={config.titleSize}
       data-width={config.contentWidth}
       data-radius={config.buttonRadius}

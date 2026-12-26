@@ -1,0 +1,104 @@
+name: Checkout screenshots
+
+# Before and after pictures of the shopping path for a pull request: product
+# page, cart, checkout and an Arabic search; phone and desktop, Arabic and
+# English, read from the live catalogue. No order is placed and nobody signs in.
+# They are uploaded as the "checkout-screenshots" artifact; nothing is asserted.
+on:
+  pull_request:
+    branches:
+      - main
+      - "claude/**"
+    paths:
+      - "src/routes/cart.tsx"
+      - "src/routes/checkout.tsx"
+      - "src/routes/product.$handle.tsx"
+      - "src/components/CartDrawer.tsx"
+      - "src/components/CheckoutDetailsForm.tsx"
+      - "src/components/CheckoutOrderSummary.tsx"
+      - "src/components/product/**"
+      - "src/lib/variantImage.ts"
+      - "src/lib/storeCopy.ts"
+      - "e2e/checkout-screenshots.mjs"
+      - ".github/workflows/pr-checkout-screenshots.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checkout-screenshots-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  screenshots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout pull request
+        uses: actions/checkout@v6.1.0
+        with:
+          path: head
+          persist-credentials: false
+
+      - name: Checkout base branch
+        uses: actions/checkout@v6.1.0
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: base
+          persist-credentials: false
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2.2.0
+        with:
+          bun-version: latest
+
+      - name: Install dependencies
+        run: |
+          (cd head && bun install --frozen-lockfile)
+          (cd base && bun install --frozen-lockfile)
+
+      - name: Install Chromium
+        run: ./head/node_modules/.bin/playwright install --with-deps chromium
+
+      - name: Build both versions
+        run: |
+          (cd head && bun run build)
+          (cd base && bun run build)
+
+      - name: Take pictures
+        run: |
+          (cd base && SPACE_CALL_PREVIEW_PORT=4174 node e2e/helpers/production-preview.mjs > /tmp/base-preview.log 2>&1) &
+          (cd head && SPACE_CALL_PREVIEW_PORT=4173 node e2e/helpers/production-preview.mjs > /tmp/head-preview.log 2>&1) &
+          for port in 4173 4174; do
+            for _ in {1..60}; do
+              curl --fail --silent "http://127.0.0.1:$port/" > /dev/null && break
+              sleep 1
+            done
+          done
+          cd head
+          # The base checkout may not hold the script yet, so the head's copy shoots both.
+          node e2e/checkout-screenshots.mjs http://127.0.0.1:4174 /tmp/checkout-shots/before
+          node e2e/checkout-screenshots.mjs http://127.0.0.1:4173 /tmp/checkout-shots/after
+
+      # The same pictures as text, for readers that can fetch job logs but not artifacts.
+      - name: Print pictures
+        if: always()
+        run: |
+          for file in /tmp/checkout-shots/*/*.jpg; do
+            [ -f "$file" ] || continue
+            echo "::group::$file"
+            echo "SHOT-BEGIN ${file#/tmp/checkout-shots/}"
+            base64 -w0 "$file"
+            echo
+            echo "SHOT-END"
+            echo "::endgroup::"
+          done
+
+      - name: Upload pictures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: checkout-screenshots
+          path: /tmp/checkout-shots
+          retention-days: 7
+          if-no-files-found: warn

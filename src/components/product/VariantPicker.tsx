@@ -1,7 +1,7 @@
 import { Check } from "lucide-react";
 
 import { cn } from "@/lib/utils";
-import { explicitProductColorHex, findProductColor } from "@/lib/productColorPalette";
+import { productColorName, productSwatchColor as swatchColor } from "@/lib/productColorPalette";
 import { useLanguage } from "@/lib/i18n";
 import { productOptionLabel, productOptionValue } from "@/lib/productOptionDisplay";
 
@@ -10,116 +10,6 @@ export interface VariantLike {
   title: string;
   availableForSale: boolean;
   selectedOptions: Array<{ name: string; value: string }>;
-}
-
-/** CSS colours for common product colour option words (presentation only). */
-const COLOR_WORDS: Record<string, string> = {
-  black: "#111214",
-  graphite: "#3a3a3c",
-  grey: "#8e8e93",
-  gray: "#8e8e93",
-  space: "#4a4a4f",
-  titanium: "#8f8a83",
-  silver: "#d8dade",
-  white: "#f7f7f8",
-  cream: "#efe7d8",
-  beige: "#e4d8c6",
-  gold: "#e2c48d",
-  rose: "#e8b4b8",
-  pink: "#f0a7c0",
-  purple: "#a78bfa",
-  violet: "#8b5cf6",
-  lavender: "#c4b5fd",
-  blue: "#2f6fed",
-  navy: "#1e3a8a",
-  teal: "#0f9b8e",
-  mint: "#9fe3cf",
-  green: "#2e9e5b",
-  lime: "#a3e635",
-  yellow: "#f5c518",
-  orange: "#f97316",
-  red: "#e0303a",
-  burgundy: "#7b2233",
-  brown: "#8b5e3c",
-  bronze: "#a97142",
-  copper: "#b87333",
-  sand: "#dfd3b8",
-  ivory: "#f4efe4",
-  charcoal: "#36393f",
-  midnight: "#1c1f2b",
-  starlight: "#f2ece1",
-  natural: "#d8cfc2",
-  desert: "#d8b08c",
-  ocean: "#1f6f8b",
-  sky: "#7dd3fc",
-  coral: "#ff7f6b",
-  jade: "#00a86b",
-  obsidian: "#151517",
-  sage: "#b2c2a4",
-  olive: "#7b8b52",
-  mist: "#c7d6e0",
-  jetblack: "#0d0d0f",
-  jet: "#0d0d0f",
-  apricot: "#f2c39b",
-  oat: "#e6dcc8",
-  pearl: "#f1eeea",
-  velvet: "#141416",
-  clear: "#f4f4f5",
-  aurora: "#eef2f6",
-  phantom: "#17181c",
-  sprout: "#a8d5a2",
-  malachite: "#0f7b5a",
-  fir: "#274d38",
-  cypress: "#2f4f42",
-  nebula: "#8d8b86",
-  luminous: "#ff7a1a",
-  misty: "#b9a7c7",
-  ethereal: "#8ab6dd",
-  moonshadow: "#2a2b30",
-  geek: "#1b1c20",
-  awesome: "#4b4f56",
-  light: "#cfe3f2",
-  cobalt: "#5b4bd0",
-  shadow: "#3a3550",
-  glacier: "#d8e5ee",
-};
-
-const ARABIC_COLORS: Record<string, string> = {
-  أسود: "#111214",
-  اسود: "#111214",
-  أبيض: "#f7f7f8",
-  ابيض: "#f7f7f8",
-  فضي: "#d8dade",
-  ذهبي: "#e2c48d",
-  أزرق: "#2f6fed",
-  ازرق: "#2f6fed",
-  أحمر: "#e0303a",
-  احمر: "#e0303a",
-  أخضر: "#2e9e5b",
-  اخضر: "#2e9e5b",
-  وردي: "#f0a7c0",
-  بنفسجي: "#a78bfa",
-  رمادي: "#8e8e93",
-  بيج: "#e4d8c6",
-};
-
-function swatchColor(value: string) {
-  const sampled = explicitProductColorHex(value);
-  if (sampled) return sampled;
-  const preset = findProductColor(value);
-  if (preset) return preset.hex;
-  const arabic = Object.entries(ARABIC_COLORS).find(([name]) => value.includes(name));
-  if (arabic) return arabic[1];
-  const normalized = value.toLowerCase().replace(/[^a-z]/g, "");
-  if (COLOR_WORDS[normalized]) return COLOR_WORDS[normalized];
-  const words = value
-    .toLowerCase()
-    .split(/[^a-z]+/)
-    .filter(Boolean);
-  for (const word of [...words].reverse()) {
-    if (COLOR_WORDS[word]) return COLOR_WORDS[word];
-  }
-  return null;
 }
 
 function isColorOption(name: string) {
@@ -147,6 +37,11 @@ export function VariantPicker({
   className?: string;
 }) {
   const { language } = useLanguage();
+  // Colours read in the shopper's language; the stored value still picks the variant.
+  const shown = (name: string, value: string) =>
+    isColorOption(name)
+      ? productColorName(value, language === "ar" ? "ar" : "en")
+      : productOptionValue(name, value);
   const real = options.filter(
     (option) =>
       option.values.length > 0 &&
@@ -187,7 +82,7 @@ export function VariantPicker({
                 />
               )}
               <span className="font-medium text-foreground">
-                <bdi>{productOptionValue(option.name, option.values[0])}</bdi>
+                <bdi>{shown(option.name, option.values[0])}</bdi>
               </span>
             </div>
           );
@@ -197,7 +92,7 @@ export function VariantPicker({
               <h2 className="text-[11px] font-medium text-muted-foreground">{label}</h2>
               {selected[option.name] && (
                 <span className="min-w-0 truncate text-xs font-semibold text-foreground">
-                  <bdi>{productOptionValue(option.name, selected[option.name])}</bdi>
+                  <bdi>{shown(option.name, selected[option.name])}</bdi>
                 </span>
               )}
             </div>
@@ -211,8 +106,8 @@ export function VariantPicker({
                     <button
                       key={value}
                       type="button"
-                      title={value}
-                      aria-label={`${label}: ${productOptionValue(option.name, value)}`}
+                      title={shown(option.name, value)}
+                      aria-label={`${label}: ${shown(option.name, value)}`}
                       aria-pressed={active}
                       disabled={!available}
                       onClick={() => onSelect(option.name, value)}
@@ -249,7 +144,7 @@ export function VariantPicker({
                   <button
                     key={value}
                     type="button"
-                    aria-label={`${label}: ${productOptionValue(option.name, value)}`}
+                    aria-label={`${label}: ${shown(option.name, value)}`}
                     aria-pressed={active}
                     disabled={!available}
                     onClick={() => onSelect(option.name, value)}
@@ -261,7 +156,7 @@ export function VariantPicker({
                       !available && "opacity-40 line-through",
                     )}
                   >
-                    <bdi>{productOptionValue(option.name, value)}</bdi>
+                    <bdi>{shown(option.name, value)}</bdi>
                   </button>
                 );
               })}

@@ -12,6 +12,9 @@ on:
         "src/components/HomeSections.tsx",
         "src/components/ProductRail.tsx",
         "src/components/SectionBanner.tsx",
+        "src/components/AdCard*.tsx",
+        "src/components/ad-card.css",
+        "src/lib/adCards*.ts",
         "src/lib/homeMerchandising.ts",
         "src/lib/nativeStore.ts",
         "src/lib/queries.ts",
@@ -35,6 +38,9 @@ on:
         "src/components/HomeSections.tsx",
         "src/components/ProductRail.tsx",
         "src/components/SectionBanner.tsx",
+        "src/components/AdCard*.tsx",
+        "src/components/ad-card.css",
+        "src/lib/adCards*.ts",
         "src/lib/homeMerchandising.ts",
         "src/lib/nativeStore.ts",
         "src/lib/queries.ts",
@@ -76,6 +82,8 @@ jobs:
         run: bun run test:care
       - name: Home section banners (visitor RLS, staff writes, integrity rules)
         run: bun run test:section-banners
+      - name: Home ad cards (visitor RLS, staff writes, integrity rules)
+        run: bun run test:ad-cards
       - name: Remove local test services and data
         if: always()
         run: node e2e/helpers/prepare-commerce-stack.mjs --stop

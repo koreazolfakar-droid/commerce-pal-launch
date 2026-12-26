@@ -58,8 +58,15 @@ if (process.argv.includes("--stop")) {
   const migrationDir = join(stackDir, "supabase/migrations");
   rmSync(migrationDir, { recursive: true, force: true });
   mkdirSync(migrationDir);
-  const originals = readdirSync(join(root, "supabase/migrations")).filter((name) =>
-    name.endsWith(".sql"),
+  // Production-record files (CSC-02) hold support rollouts that the commerce
+  // acceptance test installs itself from docs/ to check the before/after states.
+  const productionRecordOnly = new Set([
+    "20261129213455_support_chat_key_rotation_v2.sql",
+    "20261129213845_deny_service_role_direct_support_message_access.sql",
+    "20261130182631_support_media_schema_disabled.sql",
+  ]);
+  const originals = readdirSync(join(root, "supabase/migrations")).filter(
+    (name) => name.endsWith(".sql") && !productionRecordOnly.has(name),
   );
   const fixtures = {
     "20260914030000_test_only_cms_baseline.sql": "e2e/fixtures/legacy-cms-baseline.sql",

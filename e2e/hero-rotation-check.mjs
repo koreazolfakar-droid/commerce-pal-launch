@@ -134,7 +134,8 @@ try {
       if (width < 640) {
         assert.ok(Math.abs(frame.width / frame.height - 16 / 9) < 0.01);
       } else {
-        assert.equal(await img.evaluate((node) => getComputedStyle(node).objectFit), "contain");
+        // Finished ads fill the frame: "contain" shrank them between dark side bars.
+        assert.equal(await img.evaluate((node) => getComputedStyle(node).objectFit), "cover");
       }
     }
     await page.waitForTimeout(ROTATION_MS + 1500);

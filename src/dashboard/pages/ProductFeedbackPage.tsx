@@ -4,8 +4,9 @@ import { useLanguage } from "@/dashboard/i18n";
 import { formatDateTime } from "@/dashboard/lib/format";
 import { useId, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertCircle, RefreshCw } from "lucide-react";
+import { AlertCircle, Info, RefreshCw } from "lucide-react";
 import { looseSupabase } from "@/integrations/supabase/looseClient";
+import { isFeedbackNotReleasedError } from "@/lib/productFeedbackRelease";
 import { toast } from "sonner";
 import "@/dashboard/styles/settings.css";
 
@@ -93,8 +94,10 @@ export default function ProductFeedbackPage() {
   const client = useQueryClient();
   const query = useQuery({
     queryKey:["dashboard-product-feedback",filter,page],
-    queryFn:async ():Promise<FeedbackRow[]> => {
+    // null = the feedback database functions are not installed yet (PGRST202), not an outage.
+    queryFn:async ():Promise<FeedbackRow[] | null> => {
       const { data,error } = await looseSupabase.rpc("list_product_feedback_admin",{p_state:filter === "all" ? null : filter,p_offset:page * PAGE});
+      if (isFeedbackNotReleasedError(error)) return null;
       if (error) throw new Error("Feedback unavailable");
       return data as FeedbackRow[];
     },
@@ -128,6 +131,20 @@ export default function ProductFeedbackPage() {
               </li>
             ))}
           </ul>
+        </div>
+      ) : query.data === null ? (
+        <div className="sc-set-empty" role="status">
+          <Info className="sc-set-error-icon" aria-hidden="true" />
+          <strong>{ar ? "المراجعات والأسئلة غير مفعّلة بعد" : "Reviews & Q&A aren't switched on yet"}</strong>
+          <p>
+            {ar
+              ? "لا يستطيع العملاء نشر مراجعات أو أسئلة قبل تثبيت تحديث قاعدة بيانات المراجعات. لم يُفقد أي شيء، وستعمل هذه الصفحة بعد تثبيته."
+              : "Customers can't post reviews or questions until the reviews database update is installed. Nothing is lost; this page works once it is."}
+          </p>
+          <button type="button" className="sc-set-btn" onClick={() => void query.refetch()}>
+            <RefreshCw aria-hidden="true" />
+            {ar ? "تحقق مجدداً" : "Check again"}
+          </button>
         </div>
       ) : query.isError ? (
         <div className="sc-set-empty is-error" role="alert">

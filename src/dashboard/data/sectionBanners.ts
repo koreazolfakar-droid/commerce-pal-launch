@@ -79,7 +79,7 @@ function throwIfError(error: { message: string; code?: string } | null, label: s
   throw new Error(known ? known[1] : `${label}: ${error.message}`);
 }
 
-async function requireFreshStaff() {
+export async function requireFreshStaff() {
   if (!(await getDashboardRole())) throw new Error("Dashboard authentication is required.");
   if (!(await getDashboardMfaStatus())?.ready) throw new SectionBannerVerificationRequiredError();
 }

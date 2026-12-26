@@ -515,6 +515,37 @@ export async function updateDashboardOrderDelivery(
   return getDashboardOrder(id);
 }
 
+/**
+ * Messages for the guards that keep order money edits in step with POS sales and invoices
+ * (database codes raised by update_store_order_payment_status / update_store_order_delivery).
+ */
+export const ORDER_MUTATION_ERROR_MESSAGES: Record<string, { en: string; ar: string }> = {
+  pos_order_locked: {
+    en: "This is a POS sale. Refund it with a return on its POS invoice; its payment and delivery can't be changed here.",
+    ar: "هذا الطلب بيع من نقطة البيع. استرجع المبلغ عبر إرجاع على فاتورته في نقطة البيع، ولا يمكن تعديل الدفع أو التوصيل من هنا.",
+  },
+  order_invoice_issued: {
+    en: "This order already has an invoice. Record payments and refunds on the invoice. To change the delivery fee, an admin must void the unpaid invoice first.",
+    ar: "لهذا الطلب فاتورة صادرة. سجّل الدفعات والاسترجاعات على الفاتورة. ولتعديل رسوم التوصيل يجب على المدير إلغاء الفاتورة غير المدفوعة أولًا.",
+  },
+};
+
+export function isPosOrder(order: Pick<DashboardOrderDetail, "source">): boolean {
+  return order.source === "pos";
+}
+
+export function orderMutationErrorMessage(
+  error: unknown,
+  lang: "en" | "ar",
+  fallback: string,
+): string {
+  const raw = error instanceof Error ? error.message : String(error ?? "");
+  for (const [code, message] of Object.entries(ORDER_MUTATION_ERROR_MESSAGES)) {
+    if (raw.includes(code)) return message[lang];
+  }
+  return raw || fallback;
+}
+
 export function nextOrderStatus(status: DashboardOrderStatus): DashboardOrderStatus | null {
   if (status === "new") return "confirmed";
   if (status === "confirmed") return "processing";

@@ -17,7 +17,10 @@ import { Button } from "@/components/ui/button";
 import { cmsQueryOptions } from "@/lib/cmsQuery";
 import { cdnImage } from "@/lib/image";
 import { useLanguage } from "@/lib/i18n";
-import { formatPrice, variantSummary } from "@/lib/productPricing";
+import { formatPrice } from "@/lib/productPricing";
+import { productCardOptions, productCardSummary } from "@/lib/productCardOptions";
+import { deliveryEstimate, productCountLabel } from "@/lib/storeCopy";
+import { cartLineImage } from "@/lib/variantImage";
 import { absoluteUrl, canonicalLink } from "@/lib/seo";
 import { STORE_NAME } from "@/lib/storeConfig";
 import { cartItemMaxQuantity, useCartStore } from "@/stores/cartStore";
@@ -66,17 +69,17 @@ function CartPage() {
   const copy = isArabic
     ? {
         title: "سلة التسوق",
-        item: totalItems === 1 ? "منتج واحد" : `${totalItems} منتجات`,
+        item: productCountLabel(totalItems, "ar"),
         emptyTitle: "سلتك فارغة حالياً",
         emptyDescription: "اكتشف أحدث الهواتف والإكسسوارات وأضف ما يناسبك إلى السلة.",
         yourItems: "منتجاتك",
         summary: "ملخص الطلب",
         subtotal: "مجموع المنتجات",
         delivery: "رسوم التوصيل",
-        deliveryNote: "توصيل سريع إلى مختلف المناطق اللبنانية",
+        deliveryNote: deliveryEstimate(cms?.settings, "ar"),
         freeDelivery: "مجاني",
         finalTotal: "الإجمالي",
-        secure: "يتم التحقق من السعر والمخزون على الخادم قبل تثبيت الطلب.",
+        secure: "نتأكد من السعر وتوفّر الكمية قبل تأكيد طلبك.",
         continueShopping: "متابعة التسوق",
         continueCheckout: "متابعة إلى الدفع",
         lineTotal: "المجموع",
@@ -87,7 +90,7 @@ function CartPage() {
       }
     : {
         title: "Shopping bag",
-        item: totalItems === 1 ? "1 product" : `${totalItems} products`,
+        item: productCountLabel(totalItems, "en"),
         emptyTitle: "Your bag is empty",
         emptyDescription:
           "Explore the latest phones and accessories, then add your favourites here.",
@@ -95,10 +98,10 @@ function CartPage() {
         summary: "Order summary",
         subtotal: "Items subtotal",
         delivery: "Delivery fee",
-        deliveryNote: "Fast delivery across Lebanon",
+        deliveryNote: deliveryEstimate(cms?.settings, "en"),
         freeDelivery: "Free",
         finalTotal: "Total",
-        secure: "Price and stock are verified server-side before the order is confirmed.",
+        secure: "We check the price and stock before your order is confirmed.",
         continueShopping: "Continue shopping",
         continueCheckout: "Continue to checkout",
         lineTotal: "Line total",
@@ -198,7 +201,8 @@ function CartPage() {
                   aria-label={copy.title}
                 >
                   {items.map((item) => {
-                    const image = item.product.node.images?.edges?.[0]?.node;
+                    // The chosen variant's own picture, or one that shows its colour.
+                    const image = cartLineImage(item.product, item.variantId, item.selectedOptions);
                     const lineTotal = Number(item.price.amount) * item.quantity;
                     const maxQuantity = cartItemMaxQuantity(item);
 
@@ -215,7 +219,7 @@ function CartPage() {
                           {image ? (
                             <img
                               src={cdnImage(image.url, 180)}
-                              alt={image.altText ?? item.product.node.title}
+                              alt={item.product.node.title}
                               className="h-full w-full object-contain p-2"
                               loading="lazy"
                               decoding="async"
@@ -233,10 +237,18 @@ function CartPage() {
                                 params={{ handle: item.product.node.handle }}
                                 className="line-clamp-2 text-[13px] font-bold leading-[1.35] transition-colors hover:text-primary sm:text-[15px]"
                               >
-                                {item.product.node.title}
+                                <bdi dir="auto">
+                                  {isArabic && item.product.node.titleAr?.trim()
+                                    ? item.product.node.titleAr
+                                    : item.product.node.title}
+                                </bdi>
                               </Link>
                               <p className="mt-1 truncate text-[11px] text-muted-foreground sm:text-xs">
-                                {variantSummary(item.selectedOptions)}
+                                <bdi>
+                                  {productCardSummary(
+                                    productCardOptions(item.selectedOptions, isArabic ? "ar" : "en"),
+                                  )}
+                                </bdi>
                               </p>
                               <p className="mt-1 text-xs font-bold tabular-nums text-primary sm:text-[13px]">
                                 {formatPrice(item.price.amount, item.price.currencyCode)}
