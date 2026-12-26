@@ -283,12 +283,19 @@ function Setup({
             <h3 className="font-semibold">
               {ar ? "2. حط المفتاح بـ Cloudflare" : "2. Add the key at Cloudflare"}
             </h3>
-            <p className="leading-relaxed text-muted-foreground">
-              {ar ? "افتح الموقع (" : "Open the site's Worker ("}
+            <p className="text-muted-foreground">
+              {ar ? "افتح برنامج الموقع باسم " : "Open the site's Worker, "}
               <code dir="ltr">space-call-staging</code>
+              {ar ? "، وروح على:" : ", and go to:"}
+            </p>
+            {/* Menu names in Cloudflare's own order, also inside Arabic text. */}
+            <p dir="ltr" className="text-start text-xs font-medium">
+              Settings → Variables and Secrets → Add
+            </p>
+            <p className="text-muted-foreground">
               {ar
-                ? ") ← Settings ← Variables and Secrets ← Add. النوع Secret والاسم:"
-                : ") → Settings → Variables and Secrets → Add. Choose type Secret and this name:"}
+                ? "اختار النوع Secret، وحط هالاسم وبعده المفتاح:"
+                : "Choose type Secret, then add this name and the key:"}
             </p>
             <div className="flex items-center gap-2 rounded-lg border border-border bg-muted p-2">
               <code dir="ltr" className="min-w-0 flex-1 break-all text-xs">
