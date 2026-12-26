@@ -4,6 +4,7 @@
 -- Restores the Phase 1 staff and owner repair views, then drops ONLY the
 -- objects 3A created. CASCADE is never used. Run in one transaction.
 -- WARNING: this deletes all diagnostics and quality checks. Take a backup first.
+-- If Phase 3B was applied, run 20261220200000_care_phase3b.down.sql first.
 -- To remove all of Care, run this file first, then
 -- 20261219200000_care_phase1.down.sql.
 -- After running, delete version 20261220190000 from

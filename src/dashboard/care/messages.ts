@@ -4,6 +4,38 @@ type Message = readonly [en: string, ar: string];
 
 const MESSAGES: Record<string, Message> = {
   care_append_only: ["History cannot be changed.", "لا يمكن تعديل السجل."],
+  care_attachment_immutable: [
+    "This file record cannot be changed that way.",
+    "لا يمكن تعديل سجل هذا الملف بهذه الطريقة.",
+  ],
+  care_attachment_invalid: [
+    "Check the file: one of its details is not valid.",
+    "تحقق من الملف: إحدى تفاصيله غير صالحة.",
+  ],
+  care_attachment_limit: [
+    "Too many files for now. Finish the uploads in progress or try again later.",
+    "عدد الملفات كبير حاليًا. أكمل الرفع الجاري أو حاول لاحقًا.",
+  ],
+  care_attachment_link_failed: [
+    "The file could not be opened. Try again.",
+    "تعذّر فتح الملف. حاول مرة أخرى.",
+  ],
+  care_attachment_not_found: [
+    "This file is no longer available on this repair.",
+    "هذا الملف لم يعد متاحًا في طلب الصيانة.",
+  ],
+  care_attachment_not_uploaded: [
+    "The file has not finished uploading. Try attaching it again.",
+    "لم يكتمل رفع الملف. حاول إرفاقه مجددًا.",
+  ],
+  care_attachment_status_invalid: [
+    "Files can be added once the device is received, and not after cancellation.",
+    "يمكن إضافة الملفات بعد استلام الجهاز، ولا يمكن ذلك بعد الإلغاء.",
+  ],
+  care_attachment_upload_failed: [
+    "The upload did not complete. Check the connection and try again.",
+    "لم يكتمل الرفع. تحقق من الاتصال وحاول مجددًا.",
+  ],
   care_attribute_invalid: [
     "A device detail has the wrong format.",
     "إحدى تفاصيل الجهاز بصيغة غير صحيحة.",
