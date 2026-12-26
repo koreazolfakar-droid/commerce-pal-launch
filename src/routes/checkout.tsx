@@ -4,12 +4,14 @@ import { ArrowLeft, ShoppingBag } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { CheckoutDetailsForm } from "@/components/CheckoutDetailsForm";
+import { CheckoutOrderSummary } from "@/components/CheckoutOrderSummary";
 import { StoreLayout } from "@/components/StoreLayout";
 import { Button } from "@/components/ui/button";
 import { cmsQueryOptions } from "@/lib/cmsQuery";
 import { useLanguage } from "@/lib/i18n";
 import { absoluteUrl, canonicalLink } from "@/lib/seo";
 import { STORE_NAME } from "@/lib/storeConfig";
+import { deliveryEstimate, productCountLabel } from "@/lib/storeCopy";
 import { useCartStore } from "@/stores/cartStore";
 
 export const Route = createFileRoute("/checkout")({
@@ -78,7 +80,7 @@ function CheckoutPage() {
 
   return (
     <StoreLayout>
-      <div className="mx-auto w-full max-w-[54rem] px-3 pb-12 pt-5 sm:px-5 sm:pb-16 sm:pt-7 lg:px-6">
+      <div className="mx-auto w-full max-w-[54rem] px-3 pb-12 pt-5 sm:px-5 sm:pb-16 sm:pt-7 lg:max-w-6xl lg:px-6">
         <div className="mb-4 sm:mb-6">
           <Button
             asChild
@@ -98,7 +100,7 @@ function CheckoutPage() {
             </h1>
             {items.length > 0 ? (
               <span className="rounded-full border border-primary/20 bg-primary/[0.07] px-2.5 py-1 text-[11px] font-bold text-primary">
-                {totalItems} {isArabic ? "منتج" : totalItems === 1 ? "product" : "products"}
+                {productCountLabel(totalItems, isArabic ? "ar" : "en")}
               </span>
             ) : null}
           </div>
@@ -125,13 +127,36 @@ function CheckoutPage() {
             </Button>
           </section>
         ) : (
-          <CheckoutDetailsForm
-            items={items}
-            total={subtotal}
-            deliveryFee={deliveryFee}
-            currency={currency}
-            disabled={isLoading}
-          />
+          <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start lg:gap-6">
+            {/* Shoppers see what they are ordering before the delivery form. */}
+            <CheckoutOrderSummary
+              variant="collapsible"
+              className="lg:hidden"
+              items={items}
+              subtotal={subtotal}
+              deliveryFee={deliveryFee}
+              currency={currency}
+              language={isArabic ? "ar" : "en"}
+              deliveryNote={deliveryEstimate(cms?.settings, isArabic ? "ar" : "en")}
+            />
+            <CheckoutDetailsForm
+              items={items}
+              total={subtotal}
+              deliveryFee={deliveryFee}
+              currency={currency}
+              disabled={isLoading}
+            />
+            <CheckoutOrderSummary
+              variant="panel"
+              className="hidden lg:sticky lg:top-24 lg:block"
+              items={items}
+              subtotal={subtotal}
+              deliveryFee={deliveryFee}
+              currency={currency}
+              language={isArabic ? "ar" : "en"}
+              deliveryNote={deliveryEstimate(cms?.settings, isArabic ? "ar" : "en")}
+            />
+          </div>
         )}
       </div>
     </StoreLayout>

@@ -1,8 +1,16 @@
 import { ChevronDown, ImagePlus } from "lucide-react";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { SectionBannerImage } from "@/components/SectionBanner";
+import {
+  Field,
+  fromLocalInput,
+  LAST_DATE,
+  Switch,
+  toLocalInput,
+  useObjectUrl,
+} from "@/dashboard/components/campaignFormFields";
 import DashboardModal from "@/dashboard/components/DashboardModal";
 import ImageOptimizationPreview from "@/dashboard/components/ImageOptimizationPreview";
 import { useSmartImageEditor } from "@/dashboard/components/SmartImageEditor";
@@ -50,75 +58,6 @@ const PREVIEW_FRAME = {
   mobile: "h-auto max-w-[380px] aspect-[380/96]",
   desktop: "h-auto aspect-[1248/160] rounded-[8px]",
 };
-
-/** `datetime-local` works in the editor's own time zone, the database in UTC. */
-function toLocalInput(value: string | null) {
-  if (!value) return "";
-  const date = new Date(value);
-  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
-}
-function fromLocalInput(value: string) {
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? null : date.toISOString();
-}
-/** Without a limit browsers accept six digit years, and the time typed next lands in the year. */
-const LAST_DATE = "9999-12-31T23:59";
-
-function Switch({
-  label,
-  hint,
-  checked,
-  onChange,
-}: {
-  label: string;
-  hint: string;
-  checked: boolean;
-  onChange: (checked: boolean) => void;
-}) {
-  return (
-    <div className="flex items-center justify-between gap-4 rounded-xl border border-border bg-card p-3">
-      <div className="min-w-0">
-        <div className="text-sm font-medium text-foreground">{label}</div>
-        <p className="mt-0.5 text-[13px] leading-relaxed text-muted-foreground">{hint}</p>
-      </div>
-      <button
-        type="button"
-        role="switch"
-        aria-checked={checked}
-        aria-label={label}
-        onClick={() => onChange(!checked)}
-        className="grid size-11 shrink-0 place-items-center"
-      >
-        <span aria-hidden="true" className="sc-sf-switch" data-on={checked} />
-      </button>
-    </div>
-  );
-}
-
-function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
-  return (
-    <div className="min-w-0">
-      <label className="block">
-        <span className="sc-sf-label">{label}</span>
-        {children}
-      </label>
-      {hint ? (
-        <p className="mt-1.5 text-[13px] leading-relaxed text-muted-foreground">{hint}</p>
-      ) : null}
-    </div>
-  );
-}
-
-function useObjectUrl(file: File | null) {
-  const [url, setUrl] = useState("");
-  useEffect(() => {
-    if (!file) return setUrl("");
-    const next = URL.createObjectURL(file);
-    setUrl(next);
-    return () => URL.revokeObjectURL(next);
-  }, [file]);
-  return url;
-}
 
 export default function SectionBannerForm({
   banner,

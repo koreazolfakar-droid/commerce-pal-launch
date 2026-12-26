@@ -34,5 +34,6 @@ test("the add disc and the brand arrow disc share one 28px size", async () => {
   assert.match(brands, /grid size-7 place-items-center rounded-full bg-secondary/);
   // The buttons around the discs stay 44px to tap.
   assert.match(card, /z-20 grid size-11 place-items-center rounded-full/);
-  assert.match(brands, /grid size-11 shrink-0 place-items-center rounded-full/);
+  // The section link keeps a 44px-high tap area around its words and its disc.
+  assert.match(brands, /inline-flex min-h-11 shrink-0 items-center/);
 });

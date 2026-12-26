@@ -175,7 +175,8 @@ export function CheckoutDetailsForm({
     typeof cmsWhatsApp === "string" && cmsWhatsApp.trim() ? cmsWhatsApp : undefined;
   const isArabic = language === "ar";
   const [details, setDetails] = useState<CustomerDetails>(EMPTY_DETAILS);
-  const [shareLocation, setShareLocation] = useState(true);
+  // Location is opt-in: the shopper ticks it when they want a map link sent.
+  const [shareLocation, setShareLocation] = useState(false);
   const [location, setLocation] = useState<SharedLocation | null>(null);
   const [locating, setLocating] = useState(false);
   const [locationError, setLocationError] = useState<LocationErrorReason | null>(null);
@@ -245,6 +246,9 @@ export function CheckoutDetailsForm({
         notesPlaceholder: "لون مفضل، وقت التوصيل، أو أي ملاحظة",
         send: "إنشاء الطلب والمتابعة عبر واتساب",
         signInToOrder: "سجّل الدخول لإتمام الطلب",
+        signInNoticeTitle: "تأكيد الطلب بحاجة لتسجيل الدخول",
+        signInNoticeBody: "سجّل الدخول أو أنشئ حساباً قبل تعبئة البيانات أو بعدها. نحفظ ما تكتبه هنا.",
+        signInNow: "تسجيل الدخول",
         signInRequired:
           "يجب تسجيل الدخول أو إنشاء حساب قبل إنشاء الطلب. تم حفظ بيانات الطلب الحالية.",
         creating: "جارٍ إنشاء الطلب بأمان...",
@@ -322,6 +326,10 @@ export function CheckoutDetailsForm({
         notesPlaceholder: "Preferred colour, delivery time, or any request",
         send: "Create order & continue on WhatsApp",
         signInToOrder: "Sign in to place order",
+        signInNoticeTitle: "Placing an order needs an account",
+        signInNoticeBody:
+          "Sign in or create an account before or after filling in your details. We keep what you type here.",
+        signInNow: "Sign in",
         signInRequired:
           "Sign in or create an account before placing your order. Your current checkout details were saved.",
         creating: "Creating your order securely...",
@@ -354,7 +362,15 @@ export function CheckoutDetailsForm({
       const saved = window.localStorage.getItem(STORAGE_KEY);
       if (!saved) return;
       const parsed = JSON.parse(saved) as Partial<CustomerDetails>;
-      setDetails({ ...EMPTY_DETAILS, ...parsed });
+      setDetails({
+        ...EMPTY_DETAILS,
+        ...parsed,
+        // A payment method the store cannot take right now never comes back preselected.
+        paymentMethod:
+          parsed.paymentMethod === "whish_money" && WHISH_MONEY_ACCOUNT.length > 0
+            ? "whish_money"
+            : "cash_on_delivery",
+      });
     } catch {
       // Keep checkout usable if storage is blocked or malformed.
     }
@@ -750,6 +766,33 @@ export function CheckoutDetailsForm({
       </div>
 
       <form onSubmit={submit} className="space-y-4.5 p-3.5 min-[390px]:p-4 sm:space-y-5 sm:p-5" noValidate>
+        {!authLoading && !user ? (
+          <div
+            data-testid="checkout-sign-in-notice"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/25 bg-primary/[0.05] px-3.5 py-3"
+          >
+            <div className="flex min-w-0 flex-1 basis-56 items-start gap-2.5">
+              <UserRound aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+              <div className="min-w-0">
+                <p className="text-sm font-extrabold">{copy.signInNoticeTitle}</p>
+                <p className="mt-0.5 text-xs leading-5 text-muted-foreground">
+                  {copy.signInNoticeBody}
+                </p>
+              </div>
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                persistDetails();
+                openAuth();
+              }}
+              className="min-h-10 shrink-0 border-primary/30 px-4 text-[13px] font-bold"
+            >
+              {copy.signInNow}
+            </Button>
+          </div>
+        ) : null}
         <section aria-labelledby="delivery-details-title" className="space-y-3 sm:space-y-3.5">
           <div className="flex items-center justify-between gap-3">
             <h3 id="delivery-details-title" className="text-sm font-extrabold tracking-tight">
@@ -1007,7 +1050,7 @@ export function CheckoutDetailsForm({
             <CreditCard className="h-4 w-4 text-muted-foreground" />
             {copy.payment}
           </legend>
-          <div className="grid gap-2 sm:grid-cols-2 sm:gap-2.5">
+          <div className={`grid gap-2 sm:gap-2.5 ${whishConfigured ? "sm:grid-cols-2" : ""}`}>
             <label className={paymentCardClass(details.paymentMethod === "cash_on_delivery")}>
               <input
                 type="radio"
@@ -1027,6 +1070,8 @@ export function CheckoutDetailsForm({
               </span>
             </label>
 
+            {/* Whish Money is offered only once the store's account is set up. */}
+            {whishConfigured ? (
             <label className={paymentCardClass(details.paymentMethod === "whish_money")}>
               <input
                 type="radio"
@@ -1045,6 +1090,7 @@ export function CheckoutDetailsForm({
                 </span>
               </span>
             </label>
+            ) : null}
           </div>
 
           {details.paymentMethod === "whish_money" ? (

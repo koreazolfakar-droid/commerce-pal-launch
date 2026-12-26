@@ -41,13 +41,13 @@ function DescriptionSection({
   return (
     <section className={cn("min-w-0 max-w-4xl", !plain && "rounded-2xl border border-border/70 bg-card p-4 sm:p-5")}>
       {section.title && (
-        <h3 className="mb-3 text-base font-semibold tracking-tight text-foreground">
+        <h3 dir="auto" className="mb-3 text-base font-semibold tracking-tight text-foreground">
           {section.title}
         </h3>
       )}
       <div className={cn("relative min-w-0 overflow-hidden", long && !expanded ? "max-h-52" : "")}>
         {section.paragraphs.map((paragraph, index) => (
-          <p key={index} className="mb-3 break-words text-sm leading-7 text-foreground/80 last:mb-0 sm:text-[15px]">
+          <p key={index} dir="auto" className="mb-3 break-words text-sm leading-7 text-foreground/80 last:mb-0 sm:text-[15px]">
             {paragraph}
           </p>
         ))}
@@ -56,7 +56,7 @@ function DescriptionSection({
             {section.bullets.map((bullet, index) => (
               <li key={index} className="flex min-w-0 gap-2.5 text-sm leading-6">
                 <Check aria-hidden className="mt-1 h-4 w-4 shrink-0 text-primary" />
-                <span className="min-w-0 break-words text-foreground/80">{bullet}</span>
+                <span dir="auto" className="min-w-0 break-words text-foreground/80">{bullet}</span>
               </li>
             ))}
           </ul>

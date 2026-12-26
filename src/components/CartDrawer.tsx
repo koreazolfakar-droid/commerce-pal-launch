@@ -22,6 +22,8 @@ import { cdnImage } from "@/lib/image";
 import { formatPrice } from "@/lib/productPricing";
 import { useCartStore } from "@/stores/cartStore";
 import { useLanguage } from "@/lib/i18n";
+import { productCardOptions, productCardSummary } from "@/lib/productCardOptions";
+import { cartLineImage } from "@/lib/variantImage";
 
 type CartDrawerProps = {
   hideTrigger?: boolean;
@@ -109,12 +111,14 @@ export const CartDrawer = ({
             <>
               <div className="min-h-0 flex-1 overflow-y-auto pr-2">
                 <div className="space-y-4">
-                  {items.map((item) => (
+                  {items.map((item) => {
+                    const lineImage = cartLineImage(item.product, item.variantId, item.selectedOptions);
+                    return (
                     <div key={item.variantId} className="flex gap-4 rounded-2xl border bg-card p-3">
                       <div className="h-16 w-16 flex-shrink-0 overflow-hidden rounded-xl bg-surface">
-                        {item.product.node.images?.edges?.[0]?.node && (
+                        {lineImage && (
                           <img
-                            src={cdnImage(item.product.node.images.edges[0].node.thumbnailUrl ?? item.product.node.images.edges[0].node.url, 128)}
+                            src={cdnImage(lineImage.thumbnailUrl ?? lineImage.url, 128)}
                             alt={item.product.node.title}
                             className="h-full w-full object-cover"
                             loading="lazy"
@@ -124,7 +128,11 @@ export const CartDrawer = ({
                       <div className="min-w-0 flex-1">
                         <h4 className="truncate font-medium">{item.product.node.title}</h4>
                         <p className="text-sm text-muted-foreground">
-                          {item.selectedOptions.map((option) => option.value).join(" • ")}
+                          <bdi>
+                            {productCardSummary(
+                              productCardOptions(item.selectedOptions, language === "ar" ? "ar" : "en"),
+                            )}
+                          </bdi>
                         </p>
                         <p className="font-semibold">
                           {formatPrice(item.price.amount, item.price.currencyCode)}
@@ -163,7 +171,8 @@ export const CartDrawer = ({
                         </div>
                       </div>
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
               <div className="flex-shrink-0 space-y-3 border-t bg-background pt-4 pb-[max(1rem,env(safe-area-inset-bottom))]">

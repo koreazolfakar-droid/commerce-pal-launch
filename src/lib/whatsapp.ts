@@ -9,6 +9,17 @@ interface WhatsAppOrder {
   options?: Array<{ name: string; value: string }>;
   whatsappNumber?: string;
   storeName?: string;
+  /** The shopper's store language; the message is written in it. */
+  language?: "ar" | "en";
+}
+
+function optionLine(options: Array<{ name: string; value: string }>, language: "ar" | "en") {
+  const variant = options
+    .filter((option) => option.value && option.value !== "Default Title")
+    .map((option) => `${option.name}: ${option.value}`)
+    .join(", ");
+  if (!variant) return "";
+  return language === "ar" ? `الخيارات: ${variant}` : `Selected options: ${variant}`;
 }
 
 function resolvedWhatsAppNumber(number?: string) {
@@ -20,6 +31,7 @@ export function whatsappUrl(message: string, whatsappNumber?: string) {
   return `https://wa.me/${resolvedWhatsAppNumber(whatsappNumber)}?text=${encodeURIComponent(message)}`;
 }
 
+/** "Ask us" on a product page: a question about the product, in the shopper's language. */
 export function productWhatsAppUrl({
   title,
   url,
@@ -27,16 +39,14 @@ export function productWhatsAppUrl({
   options = [],
   whatsappNumber,
   storeName = STORE_NAME,
+  language = "en",
 }: WhatsAppOrder) {
-  const variant = options
-    .filter((option) => option.value && option.value !== "Default Title")
-    .map((option) => `${option.name}: ${option.value}`)
-    .join(", ");
+  const ar = language === "ar";
   const lines = [
-    `Hello ${storeName}, I would like to order:`,
+    ar ? `مرحباً ${storeName}، عندي سؤال عن هذا المنتج:` : `Hello ${storeName}, I have a question about this product:`,
     title,
-    variant ? `Selected options: ${variant}` : "",
-    `Quantity: ${quantity}`,
+    optionLine(options, language),
+    ar ? `الكمية: ${quantity}` : `Quantity: ${quantity}`,
     url,
   ].filter(Boolean);
   return whatsappUrl(lines.join("\n"), whatsappNumber);
@@ -49,15 +59,14 @@ export function productAvailabilityWhatsAppUrl({
   options = [],
   whatsappNumber,
   storeName = STORE_NAME,
+  language = "en",
 }: WhatsAppOrder) {
-  const variant = options
-    .filter((option) => option.value && option.value !== "Default Title")
-    .map((option) => `${option.name}: ${option.value}`)
-    .join(", ");
   const lines = [
-    `Hello ${storeName}, is this product available again?`,
+    language === "ar"
+      ? `مرحباً ${storeName}، هل رجع هذا المنتج متوفراً؟`
+      : `Hello ${storeName}, is this product available again?`,
     title,
-    variant ? `Selected options: ${variant}` : "",
+    optionLine(options, language),
     url,
   ].filter(Boolean);
   return whatsappUrl(lines.join("\n"), whatsappNumber);
