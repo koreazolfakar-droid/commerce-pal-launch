@@ -2034,6 +2034,16 @@ export const dashboardUiArabic: Record<string, string> = {
   "Add a picture and a phrase to turn it on": "أضف صورة وعبارة لتقدر تفعّله",
   "The page it opens is not on the store": "الصفحة اللي بيفتحها مش ظاهرة بالموقع",
   "No product in stock": "ما في منتج متوفر",
-  "The home page shows the first two live cards, in this order. The next one takes the place when a card ends or is turned off.": "الصفحة الرئيسية بتعرض أول كرتين فعّالين بهالترتيب. واللي بعدهم بياخد المكان لما يخلص كرت أو ينطفى.",
   "Product not published": "المنتج غير منشور",
+  "To move a card up or down the page, open it and change its place. The home page shows the first two live cards of this list. The next one shows when a card ends or is turned off.":
+    "لتطلّع الكرت أو تنزّله بالصفحة، افتحه وغيّر مكانه. الصفحة الرئيسية بتعرض أول كرتين فعّالين من هاللائحة، واللي بعدهم بيظهر لما يخلص كرت أو ينطفى.",
+  "Place on the home page": "مكان الكرت بالصفحة الرئيسية",
+  "From the top of the page to its end.": "مرتبين من أول الصفحة لآخرها.",
+  "Under the hero": "تحت الهيرو (أول الصفحة)",
+  "Under the categories": "تحت التصنيفات",
+  "Under the brands": "تحت الماركات",
+  "Under the best sellers": "تحت الأكثر مبيعاً",
+  "Under today’s deals": "تحت عروض اليوم",
+  "Under new arrivals": "تحت وصل حديثًا",
+  "At the end, under the brand sections": "آخر الصفحة، تحت أقسام الماركات",
 };

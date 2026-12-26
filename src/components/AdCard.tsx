@@ -1,15 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Loader2, Plus } from "lucide-react";
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { Loader2, Minus, Plus } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 
 import { AdCardHeading } from "@/components/AdCardHeading";
 import { ProductImage } from "@/components/ProductImage";
 import {
   AD_CARD_PRODUCTS,
-  AD_CARDS_ON_PAGE,
-  adCardEnded,
   adCardTitle,
   pickAdCardProducts,
   type AdCardLinkType,
@@ -50,7 +48,9 @@ function AdCardLink({
 function AdCardProduct({ product }: { product: StoreProduct }) {
   const { t, language } = useLanguage();
   const addItem = useCartStore((state) => state.addItem);
-  const [adding, setAdding] = useState(false);
+  const updateQuantity = useCartStore((state) => state.updateQuantity);
+  const [busy, setBusy] = useState(false);
+  const addButton = useRef<HTMLButtonElement>(null);
   const { node } = product;
   const title = (language === "ar" && node.titleAr?.trim()) || node.title;
   const image = node.images.edges[0]?.node;
@@ -58,10 +58,13 @@ function AdCardProduct({ product }: { product: StoreProduct }) {
   const price = variant?.price ?? node.priceRange.minVariantPrice;
   const compareAt = productCompareAt(product);
   const discount = discountPercent(price.amount, compareAt);
+  const quantity = useCartStore(
+    (state) => state.items.find((item) => item.variantId === variant?.id)?.quantity ?? 0,
+  );
 
   const add = async () => {
-    if (!variant || adding) return;
-    setAdding(true);
+    if (!variant || busy) return;
+    setBusy(true);
     try {
       const added = await addItem({
         product,
@@ -74,8 +77,20 @@ function AdCardProduct({ product }: { product: StoreProduct }) {
       if (added) toast.success(`${title}: ${t("addedToCart")}`, { position: "top-center" });
       else toast.error(t("addToCartFailed"), { position: "top-center" });
     } finally {
-      setAdding(false);
+      setBusy(false);
     }
+  };
+
+  const change = async (next: number) => {
+    if (!variant || busy) return;
+    setBusy(true);
+    try {
+      await updateQuantity(variant.id, next);
+    } finally {
+      setBusy(false);
+    }
+    // The minus button is gone now; a keyboard goes on from the add button.
+    if (next === 0) window.requestAnimationFrame(() => addButton.current?.focus());
   };
 
   return (
@@ -102,21 +117,6 @@ function AdCardProduct({ product }: { product: StoreProduct }) {
             <bdi>-{discount}%</bdi>
           </span>
         ) : null}
-        <button
-          type="button"
-          onClick={() => void add()}
-          disabled={adding || !variant}
-          aria-label={language === "ar" ? `أضف ${title} إلى السلة` : `Add ${title} to bag`}
-          className="press absolute bottom-0 end-0 z-10 grid size-11 place-items-center rounded-full"
-        >
-          <span className="grid size-7 place-items-center rounded-full bg-primary text-primary-foreground">
-            {adding ? (
-              <Loader2 aria-hidden className="size-(--sc-icon-size-sm) animate-spin" />
-            ) : (
-              <Plus aria-hidden className="size-(--sc-icon-size-sm)" strokeWidth={2.2} />
-            )}
-          </span>
-        </button>
       </div>
       <p className="ad-card-price">
         <bdi>{formatPrice(price.amount, price.currencyCode)}</bdi>
@@ -132,11 +132,63 @@ function AdCardProduct({ product }: { product: StoreProduct }) {
           {title}
         </h3>
       </Link>
+      {/* Below the picture, so that nothing covers the product. */}
+      {quantity > 0 ? (
+        <div
+          role="group"
+          aria-label={
+            language === "ar" ? `كمية ${title}: ${quantity}` : `${title} quantity ${quantity}`
+          }
+          className="ad-card-quantity"
+        >
+          <button
+            type="button"
+            onClick={() => void change(quantity - 1)}
+            disabled={busy}
+            aria-label={language === "ar" ? `تقليل كمية ${title}` : `Decrease ${title} quantity`}
+            className="press"
+          >
+            <Minus aria-hidden className="size-(--sc-icon-size-sm)" strokeWidth={2.2} />
+          </button>
+          <span>{quantity}</span>
+          <button
+            type="button"
+            onClick={() => void change(quantity + 1)}
+            disabled={busy}
+            aria-label={language === "ar" ? `زيادة كمية ${title}` : `Increase ${title} quantity`}
+            className="press"
+          >
+            {busy ? (
+              <Loader2 aria-hidden className="size-(--sc-icon-size-sm) animate-spin" />
+            ) : (
+              <Plus aria-hidden className="size-(--sc-icon-size-sm)" strokeWidth={2.2} />
+            )}
+          </button>
+        </div>
+      ) : (
+        <button
+          ref={addButton}
+          type="button"
+          onClick={() => void add()}
+          disabled={busy || !variant}
+          aria-label={language === "ar" ? `أضف ${title} إلى السلة` : `Add ${title} to bag`}
+          className="press ad-card-add"
+        >
+          <span>
+            {busy ? (
+              <Loader2 aria-hidden className="size-(--sc-icon-size-sm) animate-spin" />
+            ) : (
+              <Plus aria-hidden className="size-(--sc-icon-size-sm)" strokeWidth={2.2} />
+            )}
+            {language === "ar" ? "أضف" : "Add"}
+          </span>
+        </button>
+      )}
     </li>
   );
 }
 
-function AdCard({ card, onBlocked }: { card: HomeAdCard; onBlocked: (id: string) => void }) {
+export function AdCard({ card, onBlocked }: { card: HomeAdCard; onBlocked: (id: string) => void }) {
   const { language } = useLanguage();
   const [failedUrl, setFailedUrl] = useState("");
   const chosen = useQuery({
@@ -204,6 +256,7 @@ function AdCard({ card, onBlocked }: { card: HomeAdCard; onBlocked: (id: string)
                   <div className="aspect-square animate-pulse rounded-[12px] bg-muted motion-reduce:animate-none" />
                   <p className="ad-card-price invisible">0</p>
                   <p className="ad-card-product-title invisible">0</p>
+                  <div className="ad-card-quantity invisible" />
                 </li>
               ))
             : products.map((product) => <AdCardProduct key={product.node.id} product={product} />)}
@@ -211,36 +264,4 @@ function AdCard({ card, onBlocked }: { card: HomeAdCard; onBlocked: (id: string)
       </div>
     </section>
   );
-}
-
-/** The first two cards a customer can use. One that ends or fails leaves its place to the next. */
-export function AdCards({ cards }: { cards: HomeAdCard[] }) {
-  const [now, setNow] = useState(() => Date.now());
-  // Kept for this answer of the server only: an edited card gets a new chance.
-  const [blocked, setBlocked] = useState({ cards, ids: [] as string[] });
-  const blockedIds = blocked.cards === cards ? blocked.ids : [];
-  const block = useCallback(
-    (id: string) =>
-      setBlocked((current) => ({
-        cards,
-        ids: [...(current.cards === cards ? current.ids : []), id],
-      })),
-    [cards],
-  );
-  const live = cards
-    .filter((card) => !adCardEnded(card, now) && !blockedIds.includes(card.id))
-    .slice(0, AD_CARDS_ON_PAGE);
-  const nextEnd = Math.min(
-    ...live.flatMap((card) => (card.endsAt ? [Date.parse(card.endsAt)] : [])),
-  );
-
-  useEffect(() => {
-    if (!Number.isFinite(nextEnd)) return;
-    // Browsers fire at once for a delay above 24.8 days.
-    const delay = Math.min(Math.max(nextEnd - Date.now(), 0), 2 ** 31 - 1);
-    const timer = window.setTimeout(() => setNow(Date.now()), delay);
-    return () => window.clearTimeout(timer);
-  }, [nextEnd, now]);
-
-  return live.map((card) => <AdCard key={card.id} card={card} onBlocked={block} />);
 }

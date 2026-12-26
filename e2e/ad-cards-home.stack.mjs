@@ -7,6 +7,7 @@ import sharp from "sharp";
 
 import { BASE_URL, customerPage, snap, startCareUi } from "./care/ui-harness.mjs";
 import { prefix, sql } from "./care/stack.mjs";
+import { AD_CARD_PLACEMENTS } from "../src/lib/adCards.ts";
 
 const ui = {};
 const slug = (name) => `${prefix}-${name}`.toLowerCase();
@@ -170,8 +171,36 @@ describe("the ad card on the home page", () => {
     const add = card(page).getByRole("button", { name: `Add ${label("a-phone")} to bag` });
     const box = await add.boundingBox();
     assert.ok(box.width >= 44 && box.height >= 44, "the button is easy to tap");
+    const image = await card(page)
+      .getByTestId("ad-card-product")
+      .nth(1)
+      .locator("a")
+      .first()
+      .boundingBox();
+    assert.ok(box.y >= image.y + image.height, "the button does not cover the product");
+    const height = (await card(page).boundingBox()).height;
     await add.click();
+    // The button becomes a quantity, so the customer sees what is in the bag.
+    const quantity = card(page).getByRole("group", { name: `${label("a-phone")} quantity 1` });
+    await quantity.waitFor();
+    const tile = await card(page).getByTestId("ad-card-product").nth(1).boundingBox();
+    const pill = await quantity.boundingBox();
+    assert.ok(
+      pill.x >= tile.x && pill.x + pill.width <= tile.x + tile.width + 0.5,
+      "the quantity stays on its product",
+    );
+    assert.equal(await card(page).getByRole("group").count(), 1, "the other products keep their +");
+    assert.equal((await card(page).boundingBox()).height, height, "the card keeps its height");
+    await snap(page, "ad-card-quantity");
+    const step = (name) =>
+      card(page).getByRole("button", { name: `${name} ${label("a-phone")} quantity` });
+    await step("Decrease").click();
+    await add.waitFor();
     await add.click();
+    await step("Increase").click();
+    await card(page)
+      .getByRole("group", { name: `${label("a-phone")} quantity 2` })
+      .waitFor();
     await page.waitForFunction(
       (id) =>
         Object.values(localStorage).some((value) => {
@@ -294,6 +323,76 @@ describe("the ad card on the home page", () => {
     }
   });
 
+  test("each place of the dashboard puts the card where its name says", async () => {
+    const landmarks = {
+      after_hero: '[data-testid="home-hero"]',
+      after_categories: '[data-testid="category-section"]',
+      after_brands: '[data-testid="top-brands"]',
+      after_featured: '[data-testid="best-sellers"]',
+      after_deals: '[data-testid="deals-section"]',
+      after_new_items: '[data-testid="new-items"]',
+      after_brand_sections: '[data-testid="brand-showcases"]',
+    };
+    assert.deepEqual(Object.keys(landmarks), [...AD_CARD_PLACEMENTS]);
+    for (const [index, placement] of AD_CARD_PLACEMENTS.entries()) {
+      await setCards({ placement });
+      const page = await home();
+      await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
+      await names(page);
+      const found = await page.evaluate((selectors) => {
+        const cardNode = document.querySelector("[data-ad-card]");
+        const box = cardNode.getBoundingClientRect();
+        return selectors.map((selector) => {
+          const node = document.querySelector(selector);
+          return node && (node.getBoundingClientRect().top < box.top ? "above" : "below");
+        });
+      }, Object.values(landmarks));
+      for (const [place, side] of found.entries()) {
+        // A shelf without products is not on the page.
+        if (side) assert.equal(side, place <= index ? "above" : "below", `${placement} ${place}`);
+      }
+      assert.equal(await page.locator("[data-ad-card]").count(), 1);
+      await close(page);
+    }
+  });
+
+  test("a card under the hero arrives with the page, so nothing jumps", async () => {
+    await setCards({ placement: "after_hero" });
+    const html = await (await fetch(BASE_URL)).text();
+    assert.match(html, /data-ad-card=/);
+    assert.match(html, /data-ad-card-picture/);
+
+    // The page is sent in English and turns to Arabic in the browser. The card
+    // must stay on it all the while.
+    const page = await home({
+      lang: "ar",
+      before: (next) =>
+        next.addInitScript(() => {
+          let seen = false;
+          window.cardLeft = false;
+          new MutationObserver(() => {
+            const node = document.querySelector("[data-ad-card]");
+            const shown = Boolean(node && node.getClientRects().length);
+            if (seen && !shown) window.cardLeft = true;
+            seen ||= shown;
+          }).observe(document, { subtree: true, childList: true, attributes: true });
+        }),
+    });
+    await names(page);
+    assert.equal(await page.evaluate(() => window.cardLeft), false);
+    await close(page);
+  });
+
+  test("two cards can stand in different places", async () => {
+    await setCards({ placement: "after_new_items" }, { placement: "after_hero" }, {});
+    const page = await home();
+    assert.deepEqual(await page.locator("[data-ad-card] h2").allTextContents(), [
+      "Shop the collection 1",
+      "Shop the collection 0",
+    ]);
+    await close(page);
+  });
+
   test("a card that ends while the page is open disappears", async () => {
     await setCards({ ends_at: new Date(Date.now() + 60_000) });
     const page = await home({ before: (next) => next.clock.install() });
@@ -303,15 +402,17 @@ describe("the ad card on the home page", () => {
     await close(page);
   });
 
-  test("the home page works when the table does not exist yet", async () => {
-    const page = await home({
-      before: (next) =>
-        next.route("**/rest/v1/cms_ad_cards**", (route) =>
-          route.fulfill({ status: 404, json: { code: "PGRST205", message: "not found" } }),
-        ),
-    });
-    assert.equal(await page.locator("[data-ad-card]").count(), 0);
-    await close(page);
+  test("the home page works when the cards cannot be read", async () => {
+    await setCards({});
+    await sql`revoke select on public.cms_ad_cards from anon`;
+    try {
+      const page = await home();
+      assert.equal(await page.locator("[data-ad-card]").count(), 0);
+      await close(page);
+    } finally {
+      await sql`grant select (id, link_type, link_slug, title_ar, title_en, logo_url, image_url,
+        product_ids, sort_order, ends_at, placement) on public.cms_ad_cards to anon`;
+    }
   });
 
   test("every width and both languages keep the card inside the page", async () => {

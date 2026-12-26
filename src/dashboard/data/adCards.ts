@@ -4,7 +4,7 @@ import { uploadDashboardMediaImage } from "@/dashboard/data/media";
 import { requireFreshStaff } from "@/dashboard/data/sectionBanners";
 import { loadAllRows } from "@/dashboard/lib/loadAllRows";
 import { rpcArgs } from "@/dashboard/lib/rpcArgs";
-import type { AdCardLinkType } from "@/lib/adCards";
+import type { AdCardLinkType, AdCardPlacement } from "@/lib/adCards";
 import { isMerchandisingCollection } from "@/lib/homeMerchandising";
 import { broadcastStorefrontRefresh } from "@/lib/nativeStore";
 import {
@@ -24,6 +24,7 @@ export type AdCardInput = {
   isEnabled: boolean;
   startsAt: string | null;
   endsAt: string | null;
+  placement: AdCardPlacement;
 };
 
 export type DashboardAdCard = AdCardInput & { id: string };
@@ -50,6 +51,17 @@ export type AdCardsWorkspace = {
   cards: DashboardAdCard[];
   pages: AdCardPage[];
   products: AdCardProductOption[];
+};
+
+/** Named after what stands above the card, in the words of the store. The page translates them. */
+export const AD_CARD_PLACE: Record<AdCardPlacement, string> = {
+  after_hero: "Under the hero",
+  after_categories: "Under the categories",
+  after_brands: "Under the brands",
+  after_featured: "Under the best sellers",
+  after_deals: "Under today’s deals",
+  after_new_items: "Under new arrivals",
+  after_brand_sections: "At the end, under the brand sections",
 };
 
 // Database errors that staff can act on, in words they know. The page translates them.
@@ -89,6 +101,7 @@ function mapCard(row: Tables<"cms_ad_cards">): DashboardAdCard {
     isEnabled: row.is_enabled,
     startsAt: row.starts_at,
     endsAt: row.ends_at,
+    placement: row.placement as AdCardPlacement,
   };
 }
 
@@ -169,6 +182,7 @@ export async function saveAdCard(id: string | null, input: AdCardInput) {
       p_is_enabled: input.isEnabled,
       p_starts_at: input.startsAt,
       p_ends_at: input.endsAt,
+      p_placement: input.placement,
     }),
   );
   throwIfError(error, "Saving the ad card failed");

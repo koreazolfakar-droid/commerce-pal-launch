@@ -15,6 +15,7 @@ import DashboardModal from "@/dashboard/components/DashboardModal";
 import ImageOptimizationPreview from "@/dashboard/components/ImageOptimizationPreview";
 import { useSmartImageEditor } from "@/dashboard/components/SmartImageEditor";
 import {
+  AD_CARD_PLACE,
   AD_CARD_RESOLUTION,
   saveAdCard,
   uploadAdCardImage,
@@ -27,7 +28,13 @@ import { SectionBannerVerificationRequiredError } from "@/dashboard/data/section
 import { useDashboardUnsavedChanges } from "@/dashboard/hooks/useDashboardUnsavedChanges";
 import { useLanguage } from "@/dashboard/i18n";
 import { confirmDashboardDiscard } from "@/dashboard/lib/unsavedChanges";
-import { AD_CARD_PRODUCTS, adCardTitle, type AdCardLinkType } from "@/lib/adCards";
+import {
+  AD_CARD_PLACEMENTS,
+  AD_CARD_PRODUCTS,
+  adCardTitle,
+  type AdCardLinkType,
+  type AdCardPlacement,
+} from "@/lib/adCards";
 
 type ImageField = "imageUrl" | "logoUrl";
 
@@ -42,6 +49,7 @@ const NEW_CARD: AdCardInput = {
   isEnabled: false,
   startsAt: null,
   endsAt: null,
+  placement: "after_deals",
 };
 
 export default function AdCardForm({
@@ -218,6 +226,23 @@ export default function AdCardForm({
             checked={form.isEnabled}
             onChange={(isEnabled) => change({ isEnabled })}
           />
+
+          <Field
+            label={t("Place on the home page")}
+            hint={t("From the top of the page to its end.")}
+          >
+            <select
+              className="sc-sf-input min-h-11"
+              value={form.placement}
+              onChange={(event) => change({ placement: event.target.value as AdCardPlacement })}
+            >
+              {AD_CARD_PLACEMENTS.map((placement) => (
+                <option key={placement} value={placement}>
+                  {t(AD_CARD_PLACE[placement])}
+                </option>
+              ))}
+            </select>
+          </Field>
 
           <div className="space-y-3">
             <div className="sc-sf-label">{t("This is how it will look")}</div>
