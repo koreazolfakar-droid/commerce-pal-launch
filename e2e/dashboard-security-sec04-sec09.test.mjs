@@ -17,6 +17,12 @@ const [throttleSource, passkeySource, bodySource, catalog] = await Promise.all([
   read("supabase/functions/_shared/requestBody.ts"),
   read("src/dashboard/data/catalog.ts"),
 ]);
+// N-01: the same exact-origin rules for the three other dashboard edge functions.
+const [updatePasswordSource, syncHeroSource, aiAssistSource] = await Promise.all([
+  read("supabase/functions/dashboard-update-password/index.ts"),
+  read("supabase/functions/sync-current-hero/index.ts"),
+  read("supabase/functions/dashboard-ai-assist/index.ts"),
+]);
 
 function compile(source, require, extra = {}) {
   const exports = {};
@@ -222,4 +228,102 @@ test("SEC-04 every user_roles lookup with .maybeSingle() orders by role and limi
   for (const chain of single) {
     assert.match(chain, /\.order\("role", \{ ascending: true \}\)\s*\.limit\(1\)\s*\.maybeSingle\(\)/);
   }
+});
+
+// N-01 harnesses: no SUPABASE_URL, so a request that passes the origin gate stops at the
+// "server not configured" / missing-bearer step before any client, database or network call.
+function n01Harness(source, { env = {} } = {}) {
+  let handler;
+  compile(source, (specifier) => {
+    if (specifier.startsWith("jsr:")) return {};
+    if (specifier.startsWith("npm:@supabase/supabase-js")) {
+      return { createClient: () => { throw new Error("must not create a client in this test"); } };
+    }
+    if (specifier === "../_shared/requestBody.ts") return bodyModule;
+    if (specifier === "../_shared/trustedHeroSource.ts") {
+      return { fetchTrustedHeroImage: async () => { throw new Error("must not fetch in this test"); } };
+    }
+    if (specifier.startsWith("./")) {
+      // dashboard-ai-assist helpers: never reached before the origin gate / config check.
+      return new Proxy({}, { get: (_target, name) => name === "DEFAULT_CLOUDFLARE_MODEL"
+        ? "fixture-model"
+        : () => { throw new Error("must not call " + String(name) + " in this test"); } });
+    }
+    throw new Error("unexpected edge dependency " + specifier);
+  }, {
+    Deno: { env: { get: (key) => env[key] }, serve(fn) { handler = fn; } },
+    fetch: () => { throw new Error("must not fetch in this test"); },
+  });
+  return { handler };
+}
+
+const N01_FUNCTIONS = [
+  ["dashboard-update-password", updatePasswordSource],
+  ["sync-current-hero", syncHeroSource],
+  ["dashboard-ai-assist", aiAssistSource],
+];
+
+test("N-01 three dashboard edge functions refuse preview wildcard and unknown origins", async () => {
+  for (const [name, source] of N01_FUNCTIONS) {
+    const url = "https://fixture.supabase.co/functions/v1/" + name;
+    for (const origin of [...PREVIEW_ORIGINS, "https://attacker.test"]) {
+      for (const method of ["POST", "OPTIONS"]) {
+        const request = method === "POST"
+          ? post(url, origin)
+          : new Request(url, { method, headers: { origin } });
+        const response = await n01Harness(source, { env: { ALLOW_NON_PRODUCTION_ORIGINS: "true" } })
+          .handler(request);
+        assert.equal(response.status, 403, name + " " + method + " " + origin);
+        assert.equal((await response.json()).error, "origin_not_allowed", name + " " + origin);
+        assert.equal(response.headers.has("access-control-allow-origin"), false, name + " " + origin);
+      }
+    }
+  }
+});
+
+test("N-01 three dashboard edge functions allow production origins and no-Origin calls", async () => {
+  for (const [name, source] of N01_FUNCTIONS) {
+    const url = "https://fixture.supabase.co/functions/v1/" + name;
+    for (const origin of PRODUCTION) {
+      const preflight = await n01Harness(source)
+        .handler(new Request(url, { method: "OPTIONS", headers: { origin } }));
+      assert.equal(preflight.status, 204, name + " " + origin);
+      assert.equal(preflight.headers.get("access-control-allow-origin"), origin, name + " " + origin);
+      assert.match(preflight.headers.get("vary") ?? "", /Origin/, name);
+      const response = await n01Harness(source).handler(post(url, origin));
+      assert.notEqual(response.status, 403, name + " " + origin);
+      assert.equal(response.headers.get("access-control-allow-origin"), origin, name + " " + origin);
+    }
+    // Server-to-server or curl call without an Origin header is not refused by the gate.
+    const noOrigin = await n01Harness(source).handler(post(url, null));
+    assert.notEqual(noOrigin.status, 403, name + " no Origin");
+    assert.equal(noOrigin.headers.has("access-control-allow-origin"), false, name + " no Origin");
+  }
+});
+
+test("N-01 three dashboard edge functions allow localhost only with ALLOW_NON_PRODUCTION_ORIGINS=true", async () => {
+  for (const [name, source] of N01_FUNCTIONS) {
+    const url = "https://fixture.supabase.co/functions/v1/" + name;
+    for (const origin of LOCAL) {
+      const closed = await n01Harness(source).handler(post(url, origin));
+      assert.equal(closed.status, 403, name + " " + origin);
+      const open = await n01Harness(source, { env: { ALLOW_NON_PRODUCTION_ORIGINS: " TRUE " } })
+        .handler(post(url, origin));
+      assert.notEqual(open.status, 403, name + " " + origin);
+      assert.equal(open.headers.get("access-control-allow-origin"), origin, name + " " + origin);
+    }
+  }
+});
+
+test("N-01 no preview wildcard remains in the three dashboard edge functions", () => {
+  for (const [name, source] of N01_FUNCTIONS) {
+    assert.doesNotMatch(source, /\.lovable\.app|\.lovableproject|\.gpt-eng\.com|\.gptengineer\.run|TRUSTED_PREVIEW_SUFFIXES|previewSuffixes/, name);
+    assert.match(source, /ALLOW_NON_PRODUCTION_ORIGINS/, name);
+    assert.match(source, /const PRODUCTION_ORIGINS = new Set\(\[/, name);
+  }
+  // ai-assist gates the origin before answering a preflight.
+  const serve = aiAssistSource.slice(aiAssistSource.indexOf("Deno.serve("));
+  assert.ok(serve.indexOf("origin_not_allowed") > 0, "ai-assist has an origin gate");
+  assert.ok(serve.indexOf("origin_not_allowed") < serve.indexOf('req.method === "OPTIONS"'),
+    "ai-assist origin gate comes before OPTIONS");
 });

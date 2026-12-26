@@ -58,6 +58,16 @@ test("unsafe or absent destinations never render actionable buttons", () => {
   assert.doesNotMatch(render({ target_value: "//untrusted.example" }), /href=/);
   assert.doesNotMatch(render({ target_type: "none" }), /href=/);
 });
+test("custom URLs use the shared safe-link check (backslash and encoded backslash rejected)", () => {
+  assert.doesNotMatch(render({ target_value: "/\\evil.example" }), /href=/);
+  assert.doesNotMatch(render({ target_value: "/a%5Cb" }), /href=/);
+  assert.doesNotMatch(
+    render({ target_type: "none", secondary_button_label: "More", secondary_target_type: "url", secondary_target_value: "/\\evil.example" }),
+    /href=/,
+  );
+  assert.match(render({ target_value: "https://x.test/a?b#c" }), /href="https:\/\/x\.test\/a\?b#c"/);
+  assert.match(render({ target_value: "/collections/هواتف?sort=new#top" }), /href="\/collections\/هواتف\?sort=new#top"/);
+});
 test.after(async () => {
   await server.close();
 });

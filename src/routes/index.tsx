@@ -1,4 +1,5 @@
 import { useLanguage } from "@/lib/i18n";
+import { safeStoreHref } from "@/lib/safeUrl";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -371,8 +372,9 @@ function cmsSectionDeviceClass(section?: CmsSection) {
 }
 
 function safeCmsHref(value: unknown) {
-  if (typeof value !== "string") return undefined;
-  const href = value.trim();
+  // safeStoreHref rejects "//host", "/\\host", control characters and encoded
+  // separators; the home section buttons stay limited to paths, anchors and https.
+  const href = safeStoreHref(value);
   if (!href) return undefined;
   if (href.startsWith("/") || href.startsWith("#") || href.startsWith("https://")) return href;
   return undefined;
