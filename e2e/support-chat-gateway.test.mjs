@@ -275,6 +275,22 @@ test("once sealing is on, pages cannot store readable text", async () => {
   await as(admin, "select public.support_inbox_action($1,'pin','true')", [customer]);
 });
 
+test("sealing refuses to start when a reader was restored from an older file", async () => {
+  const [{ definition }] = (
+    await db.query(
+      "select pg_get_functiondef('private.support_inbox_v2_impl(integer,text,text)'::regprocedure) as definition",
+    )
+  ).rows;
+  await db.exec(
+    definition.replaceAll("private.support_message_text(", "extensions.pgp_sym_decrypt("),
+  );
+  const refused = await enable();
+  assert.match(refused.message, /readers are outdated/);
+  assert.equal((await gateway(admin, { action: "status" })).enabled, false);
+  await db.exec(definition);
+  assert.equal((await enable()).status, 200);
+});
+
 test("a repeated request returns the first message and never replaces it", async () => {
   await enable();
   const request = crypto.randomUUID();

@@ -20,6 +20,11 @@ new one. Chats keep working. Confirm the new backup in **Chat security** and kee
 secret only when `select count(*) from private.support_chat_keys k, private.support_sealed_settings s where
 k.master_id <> s.master_id` returns 0.
 
+## Later database changes
+
+Do not apply an older file that re-creates the chat reading functions (for example the candidates in `docs/`): they
+cannot read sealed messages, and the inbox stops loading. Turning protection on checks for this and refuses.
+
 ## When something is wrong
 
 - **Messages show a lock:** the Worker is unreachable or its key is missing or different. **Chat security** says which.

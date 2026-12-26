@@ -374,6 +374,13 @@ as $$
 begin
   perform private.support_require_admin();
   if p_enabled and (p_master_id is null or p_master_id !~ '^[0-9a-f]{16}$') then raise exception 'Invalid master key fingerprint' using errcode = '22023'; end if;
+  -- A reader restored from an older file would fail on the first sealed message.
+  if p_enabled and exists (select 1 from unnest(array['read_store_support_messages_impl','read_store_support_messages_v2_impl',
+      'read_store_support_thread_impl','list_store_support_inbox_impl','support_inbox_v2_impl','support_inbox_blocked_impl','support_inbox_action_impl']) reader(name)
+    where not exists (select 1 from pg_proc p where p.pronamespace = 'private'::regnamespace and p.proname = reader.name
+      and p.prosrc like '%private.support_message_text(%' and p.prosrc not like '%extensions.pgp_sym_decrypt(%')) then
+    raise exception 'Support chat readers are outdated' using errcode = '55000';
+  end if;
   update private.support_sealed_settings set enabled = p_enabled, master_id = case when p_enabled then p_master_id else master_id end,
     changed_at = now(), changed_by = auth.uid() where singleton;
 end;

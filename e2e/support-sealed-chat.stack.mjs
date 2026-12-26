@@ -25,7 +25,7 @@ const unsealed = async () =>
 
 /** Everything a page exchanged with the database, and how often it called the Worker. */
 function watch(page) {
-  const seen = { database: [], worker: 0, errors: [] };
+  const seen = { database: [], worker: 0, errors: [], failed: [] };
   page.on("pageerror", (error) => seen.errors.push(error.message));
   page.on("request", (request) => {
     if (request.url().includes("/api/support-chat")) seen.worker++;
@@ -33,6 +33,10 @@ function watch(page) {
       seen.database.push(request.postData() ?? "");
   });
   page.on("response", async (response) => {
+    // Attachments are not installed on the local stack: the page asks and gets a 404.
+    const chat = /support(?!_media)/.test(response.url());
+    if (chat && response.status() >= 400)
+      seen.failed.push(`${response.status()} ${response.url()}`);
     if (response.url().includes("/__test-supabase/rest/"))
       seen.database.push(await response.text().catch(() => ""));
   });
@@ -130,6 +134,17 @@ test("a conversation works as before and the database never carries its text", a
   await customer.waitForTimeout(1500);
   await snap(customer, "seal-4-customer");
   await snap(staff, "seal-4-staff");
+
+  // The inbox shows both chats with their opened last messages.
+  for (const [user, last] of [
+    [buyer, answer],
+    [second, "شكراً، وصل الطلب"],
+  ])
+    await staff
+      .locator(`[data-support-row="${user.user.id}"]`)
+      .getByText(last)
+      .waitFor({ timeout: 15_000 });
+  assert.deepEqual([...customerSeen.failed, ...staffSeen.failed], []);
 
   assert.equal(await unsealed(), 0);
   for (const seen of [customerSeen, staffSeen]) {
