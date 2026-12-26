@@ -22,6 +22,7 @@ import {
   X,
 } from "lucide-react";
 import { heroIsArtworkOnly } from "@/lib/heroDesign";
+import { safeStoreHref } from "@/lib/safeUrl";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import ImageOptimizationPreview from "@/dashboard/components/ImageOptimizationPreview";
@@ -168,8 +169,8 @@ function secondaryTargetHref(form: DashboardHeroInput) {
 }
 
 function isSafeHeroCustomUrl(value: string) {
-  const trimmed = value.trim();
-  return /^\/(?!\/)/.test(trimmed) || /^https?:\/\//i.test(trimmed);
+  const href = safeStoreHref(value);
+  return href !== null && !href.startsWith("#");
 }
 
 function formatBytes(bytes: number) {

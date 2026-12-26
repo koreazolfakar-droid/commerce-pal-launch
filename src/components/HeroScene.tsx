@@ -8,6 +8,7 @@ import {
 } from "react";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import type { CmsHeroSlide } from "@/lib/cms";
+import { safeStoreHref } from "@/lib/safeUrl";
 import {
   defaultHeroLayout,
   moveHeroPoint,
@@ -30,7 +31,7 @@ function href(type: string | undefined, value: string | null | undefined) {
   if (!value) return undefined;
   if (type === "product") return `/product/${encodeURIComponent(value)}`;
   if (type === "collection") return `/collections/${encodeURIComponent(value)}`;
-  if (type === "url" && (/^\/(?!\/)/.test(value) || /^https?:\/\//i.test(value))) return value;
+  if (type === "url") return safeStoreHref(value) ?? undefined;
   return undefined;
 }
 function heroButtons(slide: CmsHeroSlide) {
