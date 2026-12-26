@@ -56,3 +56,8 @@ advisory lock. A small staff-only function lists blocked customers for the inbox
 
 - [x] Before/after screenshots of customer and dashboard from the local stack.
 - [x] `typecheck`, `lint`, `test:unit`, `build`, acceptance check. Review the diff. Push.
+
+## Amendment (2026-12-26): two choices
+
+The owner asked for block with and without deletion. `block` keeps the messages and hides them from the customer in
+the database; `block_delete` is the deletion that this plan describes under `block`. The spec is up to date.

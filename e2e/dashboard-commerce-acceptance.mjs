@@ -946,8 +946,28 @@ try {
   assert.ok((await lifecycle(customer, "rate", closed.closure_id, 1)).error, "rating cannot be overwritten");
   await dialog.getByTestId("support-reopen-chat").click();
   await dialog.getByTestId("support-message-input").waitFor({ timeout: 15000 });
+  // Block without deleting: hidden from the customer, kept for staff, back after unblocking.
+  const buyerRow = page.locator(`[data-support-row="${buyer.id}"]`);
+  const keptMessages = data(await readChat(staff, buyer.id), "history before block").length;
+  assert.ok(keptMessages > 0);
   await page.getByTestId("support-conversation-options").click();
   await page.getByTestId("support-block-toggle").click({ timeout: 15000 });
+  await page.getByTestId("support-confirm-action").click();
+  await dialog.getByTestId("support-blocked-page").waitFor({ timeout: 15000 });
+  await page.getByText("This customer is blocked and cannot see the chat.").waitFor({ timeout: 15000 });
+  assert.equal(data(await readChat(customer, buyer.id), "hidden history").length, 0);
+  assert.equal(data(await readProduct(customer), "hidden product history").length, 0);
+  assert.equal(data(await customer.rpc("support_customer_unread"), "hidden unread count"), 0);
+  assert.equal(data(await readChat(staff, buyer.id), "kept history").length, keptMessages);
+  assert.ok(await page.locator("[data-support-message-id]").count() > 0, "staff keep the messages on screen");
+  await page.getByTestId("support-unblock").click();
+  await page.getByTestId("support-confirm-action").click();
+  await dialog.locator("[data-support-message-id]").first().waitFor({ timeout: 15000 });
+  assert.equal(data(await readChat(customer, buyer.id), "restored history").length, keptMessages);
+  await buyerRow.click({ timeout: 15000 });
+  // Block and delete.
+  await page.getByTestId("support-conversation-options").click();
+  await page.getByTestId("support-block-delete").click({ timeout: 15000 });
   await page.getByTestId("support-confirm-action").click();
   await dialog.getByTestId("support-blocked-page").waitFor({ timeout: 15000 });
   assert.equal(await dialog.getByRole("log").count(), 0, "a blocked customer sees no chat");
@@ -958,7 +978,6 @@ try {
   assert.equal(data(await readChat(staff, buyer.id), "staff history after block").length, 0);
   assert.equal((await row("store_orders", orderId)).id, orderId, "orders survive the block");
   // The chat leaves the inbox; only the Blocked filter still names the customer.
-  const buyerRow = page.locator(`[data-support-row="${buyer.id}"]`);
   await buyerRow.waitFor({ state: "detached", timeout: 15000 });
   await page.getByTestId("support-inbox-more-filters").selectOption("blocked");
   await buyerRow.getByText("Chat deleted", { exact: true }).waitFor({ timeout: 15000 });

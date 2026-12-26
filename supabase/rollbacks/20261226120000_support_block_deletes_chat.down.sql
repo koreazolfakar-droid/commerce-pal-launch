@@ -1,7 +1,8 @@
 -- Rolls back 20261226120000_support_block_deletes_chat.sql.
--- Blocking stops deleting the conversation. Chats that were deleted stay deleted,
--- and customers blocked meanwhile stay blocked: with no messages left, the earlier
--- inbox does not list them, so unblock them BEFORE running this.
+-- Only blocking without deletion remains, and blocked customers can read their kept chat
+-- again, as before. Deleted chats stay deleted, and customers blocked with deletion stay
+-- blocked: with no messages left, the earlier inbox does not list them, so unblock them
+-- BEFORE running this.
 begin;
 
 create or replace function public.support_inbox_v2(p_offset integer default 0,p_filter text default 'all',p_search text default '')
@@ -106,5 +107,41 @@ end;
 $$;
 
 drop function if exists private.delete_support_conversation(uuid);
+
+create or replace function public.read_store_support_messages(p_customer_id uuid, p_offset integer default 0)
+returns table(id uuid, customer_id uuid, sender text, body text, created_at timestamptz)
+language sql stable security invoker set search_path = pg_catalog, pg_temp
+as $$ select * from private.read_store_support_messages_impl(p_customer_id, p_offset); $$;
+
+create or replace function public.read_store_support_messages_v2(p_customer_id uuid, p_offset integer default 0)
+returns table(id uuid, customer_id uuid, sender text, body text, created_at timestamptz, product_context jsonb)
+language sql stable security invoker set search_path = pg_catalog, pg_temp
+as $$ select * from private.read_store_support_messages_v2_impl(p_customer_id, p_offset); $$;
+
+create or replace function public.read_store_support_thread(p_customer_id uuid, p_direction text default 'latest', p_anchor_id uuid default null)
+returns jsonb language sql stable security invoker set search_path = pg_catalog, pg_temp as $$
+  select private.read_store_support_thread_impl(p_customer_id,p_direction,p_anchor_id);
+$$;
+
+create or replace function public.support_customer_unread() returns integer
+language sql stable security invoker set search_path = pg_catalog, pg_temp
+as $$ select private.support_customer_unread(); $$;
+
+do $media$
+begin
+  if to_regprocedure('private.support_media_allowed(uuid,text)') is not null then
+    execute $definition$
+create or replace function private.support_media_allowed(p_customer_id uuid,p_sender text) returns boolean
+language sql stable security invoker set search_path = pg_catalog, pg_temp as $$
+select auth.uid() is not null and p_customer_id is not null and (
+ (p_sender = 'customer' and auth.uid() = p_customer_id and coalesce(auth.jwt()->>'is_anonymous','false') <> 'true')
+ or (p_sender = 'support' and private.is_dashboard_staff())
+); $$;
+$definition$;
+  end if;
+end;
+$media$;
+
+drop function if exists private.support_chat_hidden(uuid);
 
 commit;

@@ -1,4 +1,6 @@
--- Blocking a support chat permanently deletes it for the customer and for staff.
+-- Two ways to block a support chat:
+--   'block'         keeps the messages for staff and hides them from the customer;
+--   'block_delete'  permanently deletes the chat for both (admin only).
 -- Orders, order additions and the account stay. This migration deletes nothing by itself.
 
 -- Called only by the lifecycle function, which holds the lock that every message
@@ -26,7 +28,7 @@ end;
 $$;
 revoke all on function private.delete_support_conversation(uuid) from public, anon, authenticated, service_role;
 
--- Unchanged except for 'block' (admin only, deletes) and blocked chats without messages.
+-- Unchanged except for 'block_delete' and for blocked chats without messages.
 create or replace function private.support_conversation_lifecycle_impl(p_customer_id uuid, p_action text, p_closure_id uuid, p_rating integer)
 returns jsonb language plpgsql volatile security definer set search_path = pg_catalog, pg_temp
 as $$
@@ -41,14 +43,14 @@ begin
   if actor is null or p_customer_id is null or not coalesce(staff or owner_access, false) then
     raise exception 'Support conversation access denied' using errcode = '42501';
   end if;
-  if p_action is null or p_action not in ('read','close','reopen','rate','block','unblock') then
+  if p_action is null or p_action not in ('read','close','reopen','rate','block','block_delete','unblock') then
     raise exception 'Invalid support action' using errcode = '22023';
   end if;
-  if p_action in ('block','unblock') and not staff then
+  if p_action in ('block','block_delete','unblock') and not staff then
     raise exception 'Support staff required' using errcode = '42501';
   end if;
-  -- Blocking destroys the conversation, so it takes more than an editor.
-  if p_action = 'block' and not coalesce(private.is_dashboard_admin(), false) then
+  -- Deleting cannot be undone, so it takes more than an editor.
+  if p_action = 'block_delete' and not coalesce(private.is_dashboard_admin(), false) then
     raise exception 'Dashboard admin required' using errcode = '42501';
   end if;
   if p_action = 'rate' and not coalesce(owner_access, false) then
@@ -57,13 +59,15 @@ begin
   if p_action <> 'read' then
     perform pg_advisory_xact_lock(hashtextextended(p_customer_id::text, 61030));
     if not exists (select 1 from public.store_support_messages where customer_id = p_customer_id and sender = 'customer')
-      -- A blocked conversation has no messages left, but must stay manageable.
+      -- A blocked conversation may have no messages left, but must stay manageable.
       and not exists (select 1 from private.support_conversation_state where customer_id = p_customer_id and blocked_at is not null) then
       raise exception 'Customer conversation not found' using errcode = '22023';
     end if;
     insert into private.support_conversation_state(customer_id) values (p_customer_id) on conflict do nothing;
     select * into state_row from private.support_conversation_state where customer_id = p_customer_id;
     if p_action = 'block' then
+      update private.support_conversation_state set blocked_at = coalesce(blocked_at, now()), blocked_by = coalesce(blocked_by, actor) where customer_id = p_customer_id;
+    elsif p_action = 'block_delete' then
       update private.support_conversation_state set blocked_at = coalesce(blocked_at, now()), blocked_by = coalesce(blocked_by, actor), closure_id = null where customer_id = p_customer_id;
       perform private.delete_support_conversation(p_customer_id);
     elsif p_action = 'unblock' then
@@ -130,7 +134,8 @@ begin
 end;
 $$;
 
--- The inbox is built from messages; blocked customers have none, so they get their own list.
+-- The inbox is built from messages, and a deleted chat has none, so the Blocked filter
+-- starts from the blocked customers. An empty body means that the chat was deleted.
 create function private.support_inbox_blocked_impl(p_offset integer,p_search text)
 returns table(customer_id uuid,sender text,body text,created_at timestamptz,pinned boolean,archived boolean,category text,closed boolean,blocked boolean,unread_count bigint,product_inquiry boolean)
 language plpgsql stable security definer set search_path = pg_catalog, pg_temp
@@ -140,12 +145,27 @@ begin
   if auth.uid() is null or not private.is_dashboard_staff() then raise exception 'dashboard staff required' using errcode = '42501'; end if;
   if char_length(term)>100 then raise exception 'Invalid inbox filter' using errcode = '22023'; end if;
   return query
-  select s.customer_id,'support'::text,''::text,s.blocked_at,false,false,''::text,false,true,0::bigint,false
+  select s.customer_id,coalesce(l.sender,'support'),
+    case when l.key_version is null then '' else extensions.pgp_sym_decrypt(l.body_ciphertext,private.support_thread_key(l.key_version)) end,
+    coalesce(l.created_at,s.blocked_at),coalesce(p.pinned,false),coalesce(p.archived,false),coalesce(p.category,''),
+    s.closure_id is not null,true,
+    (select count(*) from public.store_support_messages m where m.customer_id=s.customer_id and m.sender='customer' and (p.read_at is null or (m.created_at,m.id)>(p.read_at,p.read_id))),
+    l.context_ciphertext is not null
   from private.support_conversation_state s
+  left join private.support_inbox_preferences p on p.customer_id=s.customer_id
+  left join lateral (
+    select m.sender,m.body_ciphertext,m.context_ciphertext,m.key_version,m.created_at from public.store_support_messages m
+    where m.customer_id=s.customer_id order by m.created_at desc,m.id desc limit 1
+  ) l on true
   where s.blocked_at is not null
-    and (char_length(term)<2
+    and (char_length(term)<2 or strpos(lower(coalesce(p.category,'')),term)>0
       or exists(select 1 from auth.users u left join public.store_customer_profiles cp on cp.user_id=u.id where u.id=s.customer_id and strpos(lower(concat_ws(' ',cp.full_name,cp.phone,u.email,u.raw_user_meta_data->>'full_name',u.raw_user_meta_data->>'name')),term)>0)
-      or exists(select 1 from public.store_orders o where o.customer_user_id=s.customer_id and strpos(lower(o.public_order_number),term)>0))
+      or exists(select 1 from public.store_orders o where o.customer_user_id=s.customer_id and strpos(lower(o.public_order_number),term)>0)
+      or exists(select 1 from (
+          select m.body_ciphertext,m.context_ciphertext,m.key_version from public.store_support_messages m
+          where m.customer_id=s.customer_id order by m.created_at desc,m.id desc limit 200) m
+        where strpos(lower(extensions.pgp_sym_decrypt(m.body_ciphertext,private.support_thread_key(m.key_version))),term)>0
+          or (m.context_ciphertext is not null and strpos(lower(extensions.pgp_sym_decrypt(m.context_ciphertext,private.support_thread_key(m.key_version))),term)>0)))
   order by s.blocked_at desc,s.customer_id
   limit 51 offset greatest(0,least(coalesce(p_offset,0),100000));
 end;
@@ -165,3 +185,52 @@ begin
   end if;
 end;
 $$;
+
+-- A blocked customer must not reach the kept messages, whatever app or request they use.
+-- Everybody else falls through to the unchanged functions and their own access checks.
+create function private.support_chat_hidden(p_customer_id uuid) returns boolean
+language sql stable security definer set search_path = pg_catalog, pg_temp as $$
+  select coalesce(auth.uid() = p_customer_id
+    and exists (select 1 from private.support_conversation_state s where s.customer_id = p_customer_id and s.blocked_at is not null)
+    and not coalesce(private.is_dashboard_staff(), false), false);
+$$;
+revoke all on function private.support_chat_hidden(uuid) from public, anon, authenticated, service_role;
+grant execute on function private.support_chat_hidden(uuid) to authenticated;
+
+create or replace function public.read_store_support_messages(p_customer_id uuid, p_offset integer default 0)
+returns table(id uuid, customer_id uuid, sender text, body text, created_at timestamptz)
+language sql stable security invoker set search_path = pg_catalog, pg_temp
+as $$ select * from private.read_store_support_messages_impl(p_customer_id, p_offset) where not private.support_chat_hidden(p_customer_id); $$;
+
+create or replace function public.read_store_support_messages_v2(p_customer_id uuid, p_offset integer default 0)
+returns table(id uuid, customer_id uuid, sender text, body text, created_at timestamptz, product_context jsonb)
+language sql stable security invoker set search_path = pg_catalog, pg_temp
+as $$ select * from private.read_store_support_messages_v2_impl(p_customer_id, p_offset) where not private.support_chat_hidden(p_customer_id); $$;
+
+create or replace function public.read_store_support_thread(p_customer_id uuid, p_direction text default 'latest', p_anchor_id uuid default null)
+returns jsonb language sql stable security invoker set search_path = pg_catalog, pg_temp as $$
+  select case when private.support_chat_hidden(p_customer_id)
+    then jsonb_build_object('messages','[]'::jsonb,'media_available',false,'has_older',false,'has_newer',false)
+    else private.read_store_support_thread_impl(p_customer_id,p_direction,p_anchor_id) end;
+$$;
+
+create or replace function public.support_customer_unread() returns integer
+language sql stable security invoker set search_path = pg_catalog, pg_temp
+as $$ select case when private.support_chat_hidden(auth.uid()) then 0 else private.support_customer_unread() end; $$;
+
+-- Every attachment request goes through this check. It exists only where media is installed.
+do $media$
+begin
+  if to_regprocedure('private.support_media_allowed(uuid,text)') is not null then
+    execute $definition$
+create or replace function private.support_media_allowed(p_customer_id uuid,p_sender text) returns boolean
+language sql stable security invoker set search_path = pg_catalog, pg_temp as $$
+select auth.uid() is not null and p_customer_id is not null and (
+ (p_sender = 'customer' and auth.uid() = p_customer_id and coalesce(auth.jwt()->>'is_anonymous','false') <> 'true'
+   and not private.support_chat_hidden(p_customer_id))
+ or (p_sender = 'support' and private.is_dashboard_staff())
+); $$;
+$definition$;
+  end if;
+end;
+$media$;

@@ -1,4 +1,4 @@
-// Blocking a support chat deletes it for both sides. Runs the real migrations on PGlite.
+// Blocking a support chat, with or without deleting it. Runs the real migrations on PGlite.
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { after, before, beforeEach, test } from "node:test";
@@ -75,9 +75,16 @@ before(async () => {
     "20261129190200_support_conversation_lifecycle",
     "20261129220000_support_inbox_workspace",
     "20261130090701_support_chat_v2_thread",
+    "20261213190000_support_customer_unread",
   ])
     await db.exec(await file(`migrations/${name}.sql`));
   await db.exec("update private.support_thread_settings set enabled = true");
+  // Support media is installed in production only; its access check is replaced there.
+  await db.exec(
+    (await file("migrations/20261130182631_support_media_schema_disabled.sql")).match(
+      /create function private\.support_media_allowed[\s\S]*?; \$\$;/,
+    )[0],
+  );
   await db.exec(await file("migrations/20261226120000_support_block_deletes_chat.sql"));
 });
 after(() => db.close());
@@ -106,7 +113,7 @@ test("blocking deletes the chat for the customer and for staff, and nobody else'
   await as(admin, "select public.support_inbox_action($1,'note','Private note')", [customer]);
   await as(admin, "select public.support_inbox_action($1,'note','Kept note')", [other]);
 
-  const state = await lifecycle(admin, "block");
+  const state = await lifecycle(admin, "block_delete");
   assert.deepEqual(state, {
     blocked: true,
     closure_id: null,
@@ -138,7 +145,7 @@ test("read receipts and published and pending attachments are deleted too", asyn
   );
   await db.exec(`insert into private.support_message_receipts(message_id,delivered_at)
     select id, now() from public.store_support_messages`);
-  await lifecycle(admin, "block");
+  await lifecycle(admin, "block_delete");
   assert.equal(await count("private.store_support_media"), 0);
   assert.equal(await count("private.store_support_media", "customer_id", other), 2);
   assert.equal((await db.query("select * from private.support_message_receipts")).rows.length, 1);
@@ -158,7 +165,7 @@ test("an open chat is told to refresh, and its typing and read markers are clear
   ]);
   const earlier = await signal();
   assert.ok(earlier.customer_read_id && earlier.customer_typing_until);
-  await lifecycle(admin, "block");
+  await lifecycle(admin, "block_delete");
   const later = await signal();
   assert.ok(Number(later.revision) > Number(earlier.revision));
   assert.equal(later.customer_read_id, null);
@@ -166,15 +173,17 @@ test("an open chat is told to refresh, and its typing and read markers are clear
   assert.equal(later.customer_typing_until, null);
 });
 
-test("only an admin can block; customers and editors change nothing", async () => {
+test("only an admin can block and delete; customers cannot block at all", async () => {
   for (const user of [customer, other, editor])
+    await assert.rejects(lifecycle(user, "block_delete"), { code: "42501" });
+  for (const user of [customer, other])
     await assert.rejects(lifecycle(user, "block"), { code: "42501" });
   assert.equal((await history(customer)).length, 2);
   assert.equal(await count("private.support_conversation_state"), 0);
 });
 
 test("a blocked customer cannot write, reopen or unblock", async () => {
-  await lifecycle(admin, "block");
+  await lifecycle(admin, "block_delete");
   await assert.rejects(say(customer, "Hello?"), /Support conversation blocked/);
   await assert.rejects(lifecycle(customer, "unblock"), { code: "42501" });
   await assert.rejects(lifecycle(customer, "close"), /Support conversation blocked/);
@@ -182,7 +191,7 @@ test("a blocked customer cannot write, reopen or unblock", async () => {
 });
 
 test("the blocked customer is listed under Blocked only, by name, and can be searched", async () => {
-  await lifecycle(admin, "block");
+  await lifecycle(admin, "block_delete");
   assert.deepEqual(
     (await inbox()).map((row) => row.customer_id),
     [other],
@@ -208,7 +217,7 @@ test("the blocked customer is listed under Blocked only, by name, and can be sea
 });
 
 test("unblocking restores nothing and the next message starts a new chat", async () => {
-  await lifecycle(admin, "block");
+  await lifecycle(admin, "block_delete");
   assert.equal((await lifecycle(editor, "unblock")).blocked, false);
   assert.deepEqual(await inbox("blocked"), []);
   assert.deepEqual(await history(customer), []);
@@ -220,23 +229,99 @@ test("unblocking restores nothing and the next message starts a new chat", async
 });
 
 test("blocking twice is harmless and a customer who never wrote cannot be blocked", async () => {
-  await lifecycle(admin, "block");
+  await lifecycle(admin, "block_delete");
   const first = (await db.query("select blocked_at from private.support_conversation_state"))
     .rows[0];
-  assert.equal((await lifecycle(admin, "block")).blocked, true);
+  assert.equal((await lifecycle(admin, "block_delete")).blocked, true);
   assert.deepEqual(
     (await db.query("select blocked_at from private.support_conversation_state")).rows[0],
     first,
   );
-  for (const action of ["block", "unblock"])
+  for (const action of ["block", "block_delete", "unblock"])
     await assert.rejects(lifecycle(admin, action, silent), /Customer conversation not found/);
   assert.equal(await count("private.support_conversation_state", "customer_id", silent), 0);
 });
 
+const thread = async (user, target = customer, direction = "latest", anchor = null) =>
+  (
+    await as(user, "select public.read_store_support_thread($1,$2,$3) as page", [
+      target,
+      direction,
+      anchor,
+    ])
+  )[0].page;
+const mediaAllowed = async (user, sender) => {
+  const { rows } = await db.query(
+    `select private.support_media_allowed($1,$2) as allowed
+     from (select set_config('request.jwt.claims', $3, false)) claims`,
+    [customer, sender, JSON.stringify({ sub: user })],
+  );
+  return rows[0].allowed;
+};
+
+test("blocking without deleting keeps every message for staff and hides them from the customer", async () => {
+  const [first] = (await thread(customer)).messages;
+  assert.equal(await mediaAllowed(customer, "customer"), true);
+  assert.equal((await as(customer, "select public.support_customer_unread() n"))[0].n, 1);
+  await as(admin, "select public.support_inbox_action($1,'note','Private note')", [customer]);
+
+  assert.equal((await lifecycle(editor, "block")).blocked, true);
+  assert.equal((await history(admin)).length, 2);
+  assert.equal((await thread(admin)).messages.length, 2);
+  assert.equal(await count("private.support_inbox_preferences"), 1);
+
+  assert.deepEqual(await history(customer), []);
+  assert.deepEqual(
+    await as(customer, "select body from public.read_store_support_messages($1)", [customer]),
+    [],
+  );
+  for (const page of [await thread(customer), await thread(customer, customer, "around", first.id)])
+    assert.deepEqual(page, {
+      messages: [],
+      media_available: false,
+      has_older: false,
+      has_newer: false,
+    });
+  assert.equal((await as(customer, "select public.support_customer_unread() n"))[0].n, 0);
+  assert.equal(await mediaAllowed(customer, "customer"), false);
+  assert.equal(await mediaAllowed(admin, "support"), true);
+  await assert.rejects(say(customer, "Hello?"), /Support conversation blocked/);
+  // Nobody gains access to somebody else's chat, and other customers are not affected.
+  await assert.rejects(history(other), { code: "42501" });
+  await assert.rejects(thread(other), { code: "42501" });
+  assert.equal((await history(other, other)).length, 1);
+});
+
+test("a chat blocked without deleting stays in the inbox and comes back after unblocking", async () => {
+  await lifecycle(admin, "block");
+  const everywhere = (await inbox()).find((row) => row.customer_id === customer);
+  assert.equal(everywhere.blocked, true);
+  const [row, ...rest] = await inbox("blocked");
+  assert.equal(rest.length, 0);
+  assert.equal(row.body, "Support answer");
+  assert.equal(row.sender, "support");
+  assert.equal(Number(row.unread_count), 1);
+  assert.equal((await inbox("blocked", "secret")).length, 1, "found by an earlier message");
+  await lifecycle(admin, "unblock");
+  assert.deepEqual((await history(customer)).map((item) => item.body).sort(), [
+    "Customer secret",
+    "Support answer",
+  ]);
+});
+
+test("a chat that is already blocked can still be deleted", async () => {
+  await lifecycle(admin, "block");
+  assert.equal((await lifecycle(admin, "block_delete")).blocked, true);
+  assert.deepEqual(await history(admin), []);
+  assert.equal((await inbox("blocked"))[0].body, "");
+});
+
 test("the rollback restores blocking without deletion", async () => {
   await db.exec(await file("rollbacks/20261226120000_support_block_deletes_chat.down.sql"));
+  await assert.rejects(lifecycle(admin, "block_delete"), { code: "22023" });
   await lifecycle(admin, "block");
   assert.equal((await history(customer)).length, 2);
+  assert.equal(await mediaAllowed(customer, "customer"), true);
   assert.equal((await inbox("blocked"))[0].body, "Support answer");
   await db.exec(await file("migrations/20261226120000_support_block_deletes_chat.sql"));
 });

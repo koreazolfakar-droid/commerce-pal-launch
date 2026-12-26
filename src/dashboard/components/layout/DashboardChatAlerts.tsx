@@ -45,7 +45,7 @@ function ChatAlerts({ viewerId }: { viewerId: string }) {
         <button className="grid size-11 place-items-center" aria-label={closeLabel} onClick={() => setSelected("")}><X size={18} /></button>
       </header>
       <Suspense fallback={<p role="status" className="p-3">{ar ? "جارٍ التحميل…" : "Loading…"}</p>}>
-        <Thread key={selected} viewerId={viewerId} customerId={selected} sender="support" ar={ar} canBlock={role === "admin"} onUnblocked={() => setSelected("")} />
+        <Thread key={selected} viewerId={viewerId} customerId={selected} sender="support" ar={ar} canDelete={role === "admin"} onUnblocked={() => setSelected("")} />
       </Suspense>
     </section>
   );

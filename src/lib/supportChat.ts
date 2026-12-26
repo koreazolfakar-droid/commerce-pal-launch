@@ -209,7 +209,7 @@ export async function sendSupportPurchasedInquiry(customerId: string, message: s
 }
 
 export type SupportLifecycle = { blocked: boolean; closure_id: string | null; closed_at: string | null; closed_by: "customer" | "support" | null; rating: number | null };
-export type SupportLifecycleAction = "read" | "close" | "reopen" | "rate" | "block" | "unblock";
+export type SupportLifecycleAction = "read" | "close" | "reopen" | "rate" | "block" | "block_delete" | "unblock";
 export async function supportLifecycle(customerId: string, action: SupportLifecycleAction = "read", closureId: string | null = null, rating: number | null = null): Promise<SupportLifecycle> {
   const { data, error } = await looseSupabase.rpc("support_conversation_lifecycle", { p_customer_id: customerId, p_action: action, p_closure_id: closureId, p_rating: rating });
   if (error) throw new Error(error.message);
