@@ -171,23 +171,36 @@ describe("the ad card on the home page", () => {
     const add = card(page).getByRole("button", { name: `Add ${label("a-phone")} to bag` });
     const box = await add.boundingBox();
     assert.ok(box.width >= 44 && box.height >= 44, "the button is easy to tap");
-    const image = await card(page)
+    // A small + in the corner of the picture: no row of its own, and the product stays in view.
+    const stage = card(page).getByTestId("ad-card-product").nth(1).locator("a").first();
+    const image = await stage.boundingBox();
+    const mark = await add.locator("span").boundingBox();
+    assert.ok(mark.width <= 32 && mark.height <= 32, "the + is small");
+    // The room to tap may reach a little past the picture; what the customer sees may not.
+    const inside = (inner, outer, reach = 0.5) =>
+      inner.x >= outer.x - reach &&
+      inner.y >= outer.y - reach &&
+      inner.x + inner.width <= outer.x + outer.width + reach &&
+      inner.y + inner.height <= outer.y + outer.height + reach;
+    assert.ok(inside(mark, image), "the + is on the picture");
+    assert.ok(mark.x > image.x + image.width / 2, "the + is at the end side");
+    assert.ok(mark.y > image.y + image.height / 2, "the + is at the bottom");
+    const roomUnderNames = await card(page)
       .getByTestId("ad-card-product")
-      .nth(1)
-      .locator("a")
-      .first()
-      .boundingBox();
-    assert.ok(box.y >= image.y + image.height, "the button does not cover the product");
+      .evaluateAll((tiles) => {
+        const bottom = (node) => node.getBoundingClientRect().bottom;
+        const names = tiles.map((tile) => bottom(tile.querySelector("h3")));
+        return Math.max(...tiles.map(bottom)) - Math.max(...names);
+      });
+    assert.ok(roomUnderNames < 1, "nothing takes room under the names");
     const height = (await card(page).boundingBox()).height;
     await add.click();
     // The button becomes a quantity, so the customer sees what is in the bag.
     const quantity = card(page).getByRole("group", { name: `${label("a-phone")} quantity 1` });
     await quantity.waitFor();
-    const tile = await card(page).getByTestId("ad-card-product").nth(1).boundingBox();
-    const pill = await quantity.boundingBox();
     assert.ok(
-      pill.x >= tile.x && pill.x + pill.width <= tile.x + tile.width + 0.5,
-      "the quantity stays on its product",
+      inside(await quantity.boundingBox(), await stage.boundingBox(), 3.5),
+      "the quantity stays on its picture",
     );
     assert.equal(await card(page).getByRole("group").count(), 1, "the other products keep their +");
     assert.equal((await card(page).boundingBox()).height, height, "the card keeps its height");
@@ -441,12 +454,21 @@ describe("the ad card on the home page", () => {
           }),
           tops: new Set(tiles.map((tile) => Math.round(tile.getBoundingClientRect().top))).size,
           beside: box("[data-ad-card-picture]").bottom > tiles[0].getBoundingClientRect().top,
+          addAtEnd: tiles.every((tile) => {
+            const middle = (item) => {
+              const { left, right } = item.getBoundingClientRect();
+              return (left + right) / 2;
+            };
+            const gap = middle(tile.querySelector("button")) - middle(tile);
+            return document.documentElement.dir === "rtl" ? gap < 0 : gap > 0;
+          }),
           ratio: box("[data-ad-card-picture]").width / box("[data-ad-card-picture]").height,
         };
       });
       assert.equal(layout.overflow, 0, where);
       assert.ok(layout.inside, where);
       assert.equal(layout.tops, 1, `${where}: the products share one row`);
+      assert.ok(layout.addAtEnd, `${where}: the + is at the end side of each picture`);
       assert.equal(layout.beside, width >= 1024, `${where}: the picture is beside the products`);
       if (width < 1024) assert.ok(Math.abs(layout.ratio - 2) < 0.02, where);
       await card(page).scrollIntoViewIfNeeded();

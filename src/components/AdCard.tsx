@@ -109,7 +109,7 @@ function AdCardProduct({ product }: { product: StoreProduct }) {
             size={320}
             sizes="(min-width: 1024px) 180px, 31vw"
             className="!bg-(--home-card-stage)"
-            imageClassName="bg-transparent p-[9%] [mix-blend-mode:var(--home-card-blend)] sm:p-[9%]"
+            imageClassName="bg-transparent p-[2%] [mix-blend-mode:var(--home-card-blend)] sm:p-[2%]"
           />
         </Link>
         {discount ? (
@@ -117,6 +117,57 @@ function AdCardProduct({ product }: { product: StoreProduct }) {
             <bdi>-{discount}%</bdi>
           </span>
         ) : null}
+        {/* In the corner of the picture, like the other home cards, so it takes no row of its own. */}
+        {quantity > 0 ? (
+          <div
+            role="group"
+            aria-label={
+              language === "ar" ? `كمية ${title}: ${quantity}` : `${title} quantity ${quantity}`
+            }
+            className="ad-card-quantity"
+          >
+            <button
+              type="button"
+              onClick={() => void change(quantity - 1)}
+              disabled={busy}
+              aria-label={language === "ar" ? `تقليل كمية ${title}` : `Decrease ${title} quantity`}
+              className="press"
+            >
+              <Minus aria-hidden className="size-(--sc-icon-size-sm)" strokeWidth={2.2} />
+            </button>
+            <span>{quantity}</span>
+            <button
+              type="button"
+              onClick={() => void change(quantity + 1)}
+              disabled={busy}
+              aria-label={language === "ar" ? `زيادة كمية ${title}` : `Increase ${title} quantity`}
+              className="press"
+            >
+              {busy ? (
+                <Loader2 aria-hidden className="size-(--sc-icon-size-sm) animate-spin" />
+              ) : (
+                <Plus aria-hidden className="size-(--sc-icon-size-sm)" strokeWidth={2.2} />
+              )}
+            </button>
+          </div>
+        ) : (
+          <button
+            ref={addButton}
+            type="button"
+            onClick={() => void add()}
+            disabled={busy || !variant}
+            aria-label={language === "ar" ? `أضف ${title} إلى السلة` : `Add ${title} to bag`}
+            className="press ad-card-add"
+          >
+            <span>
+              {busy ? (
+                <Loader2 aria-hidden className="size-(--sc-icon-size-sm) animate-spin" />
+              ) : (
+                <Plus aria-hidden className="size-(--sc-icon-size-sm)" strokeWidth={2.2} />
+              )}
+            </span>
+          </button>
+        )}
       </div>
       <p className="ad-card-price">
         <bdi>{formatPrice(price.amount, price.currencyCode)}</bdi>
@@ -132,58 +183,6 @@ function AdCardProduct({ product }: { product: StoreProduct }) {
           {title}
         </h3>
       </Link>
-      {/* Below the picture, so that nothing covers the product. */}
-      {quantity > 0 ? (
-        <div
-          role="group"
-          aria-label={
-            language === "ar" ? `كمية ${title}: ${quantity}` : `${title} quantity ${quantity}`
-          }
-          className="ad-card-quantity"
-        >
-          <button
-            type="button"
-            onClick={() => void change(quantity - 1)}
-            disabled={busy}
-            aria-label={language === "ar" ? `تقليل كمية ${title}` : `Decrease ${title} quantity`}
-            className="press"
-          >
-            <Minus aria-hidden className="size-(--sc-icon-size-sm)" strokeWidth={2.2} />
-          </button>
-          <span>{quantity}</span>
-          <button
-            type="button"
-            onClick={() => void change(quantity + 1)}
-            disabled={busy}
-            aria-label={language === "ar" ? `زيادة كمية ${title}` : `Increase ${title} quantity`}
-            className="press"
-          >
-            {busy ? (
-              <Loader2 aria-hidden className="size-(--sc-icon-size-sm) animate-spin" />
-            ) : (
-              <Plus aria-hidden className="size-(--sc-icon-size-sm)" strokeWidth={2.2} />
-            )}
-          </button>
-        </div>
-      ) : (
-        <button
-          ref={addButton}
-          type="button"
-          onClick={() => void add()}
-          disabled={busy || !variant}
-          aria-label={language === "ar" ? `أضف ${title} إلى السلة` : `Add ${title} to bag`}
-          className="press ad-card-add"
-        >
-          <span>
-            {busy ? (
-              <Loader2 aria-hidden className="size-(--sc-icon-size-sm) animate-spin" />
-            ) : (
-              <Plus aria-hidden className="size-(--sc-icon-size-sm)" strokeWidth={2.2} />
-            )}
-            {language === "ar" ? "أضف" : "Add"}
-          </span>
-        </button>
-      )}
     </li>
   );
 }
@@ -256,7 +255,6 @@ export function AdCard({ card, onBlocked }: { card: HomeAdCard; onBlocked: (id: 
                   <div className="aspect-square animate-pulse rounded-[12px] bg-muted motion-reduce:animate-none" />
                   <p className="ad-card-price invisible">0</p>
                   <p className="ad-card-product-title invisible">0</p>
-                  <div className="ad-card-quantity invisible" />
                 </li>
               ))
             : products.map((product) => <AdCardProduct key={product.node.id} product={product} />)}

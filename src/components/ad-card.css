@@ -80,12 +80,12 @@
 
 /* Fewer than three products keep their size and stand in the middle. */
 .ad-card-products {
-  --ad-card-gap: 10px;
+  --ad-card-gap: 8px;
   display: flex;
   justify-content: center;
   gap: var(--ad-card-gap);
   margin: 0;
-  padding: 14px 14px 8px;
+  padding: 10px 10px 14px;
   list-style: none;
 }
 
@@ -112,42 +112,49 @@
   pointer-events: none;
 }
 
-/* The button and the quantity that replaces it take the same place, so the card
- * keeps its height. They look 32px high and answer a tap on 44px. */
+/* The button and the quantity that replaces it stand on the bottom of the
+ * picture. They look 28px high and answer a tap on 44px, which reaches 3px past
+ * the picture so that the mark sits close to its corner, clear of the product. */
 .ad-card-add,
 .ad-card-quantity {
-  position: relative;
-  z-index: 0;
-  display: flex;
-  align-items: center;
-  width: 100%;
+  position: absolute;
+  z-index: 20;
+  inset-block-end: -3px;
+  inset-inline-end: -3px;
   height: 44px;
-  margin-top: auto;
-  font-size: var(--sc-text-product);
-  font-weight: 600;
+}
+
+.ad-card-add {
+  display: grid;
+  place-items: center;
+  width: 44px;
 }
 
 .ad-card-add > span {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  height: 32px;
-  border-radius: 999px;
-  background: var(--secondary);
-  color: var(--secondary-foreground);
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--primary);
+  color: var(--primary-foreground);
 }
 
 .ad-card-quantity {
+  display: flex;
+  align-items: center;
+  width: calc(100% + 6px);
+  max-width: 120px;
   color: var(--primary-foreground);
+  font-size: var(--sc-text-product);
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
 .ad-card-quantity::before {
   position: absolute;
   z-index: -1;
-  inset: 6px 0;
+  inset: 8px;
   border-radius: 999px;
   background: var(--primary);
   content: "";
@@ -225,7 +232,7 @@
 
   .ad-card-products {
     --ad-card-gap: 16px;
-    padding: 20px 20px 14px;
+    padding: 20px;
   }
 
   .ad-card-price {
