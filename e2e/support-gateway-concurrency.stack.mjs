@@ -46,7 +46,16 @@ const say = (user, body, more = {}, options) =>
     },
     options,
   );
-const enable = () => gateway(admin, { action: "enable", enabled: true, fingerprint, lost: true });
+async function enable() {
+  const { status: code, message } = await gateway(admin, {
+    action: "enable",
+    enabled: true,
+    fingerprint,
+    lost: true,
+  });
+  // "Readers are outdated": the acceptance test restored older functions. Set the stack up again.
+  assert.equal(code, 200, message);
+}
 const messages = () =>
   sql`select id, chat_key_id, created_at from public.store_support_messages where customer_id = ${buyer.user.id}`;
 const keys = () =>

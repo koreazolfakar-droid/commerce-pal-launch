@@ -23,12 +23,26 @@ backup made after this change must not be able to read what people wrote. Staff 
   always starts with `0xc3`, so the first byte tells the formats apart. Additional data binds each value to the
   customer, sender, message reference (`client_request_id`, else `id`), field and key, so rows cannot be swapped.
 - **Gateway** `POST /api/support-chat` in the Worker. It calls the database with the caller's own token; the database
-  keeps deciding who may read, write, or is blocked. The gateway never uses the service role for chat data.
+  keeps deciding who may read, write, or is blocked. The service key is used only for the proof below and the address
+  limits, never to read or write chat data.
+- **Proof of the server** (added after the security review): the sealed operations were public database functions, so a
+  signed-in account could call them without the Worker, add an unusable chat key, or change the master key's name.
+  They are now reachable only through `support_gateway`, which requires an HMAC-SHA256 over the action, the caller's
+  account, the time, a one-time number and the exact content. It is valid once, for two minutes, for that account only.
+  The HMAC key is derived one way from the service key, which the Worker already has; the Worker registers it itself
+  and the database keeps it in Vault. It says nothing about the service key or the master key. A proof shows that the
+  Worker asks; what the account may do is still checked by every operation.
 - **Reading:** the page polls the database as today; sealed bodies arrive as `null`. Only ids that the page has not
   opened yet go to the gateway, so polling costs no Worker requests. Opened text is kept in memory only.
-- **Sending:** page → gateway → sealed row. Once sealing is on, the database refuses plaintext from pages.
-- **Automatic notices** (order status, product additions) are still written by the database, whose own tables already
-  hold that data; upkeep seals them too.
+- **Sending:** every message, note, order status notice and item request goes page → gateway, whether sealing is on or
+  off. The gateway asks the database for the mode and seals or passes the text on; if the mode changes in between, it
+  asks again. Once sealing is on, the database refuses plaintext from pages.
+- **Item requests** change an order and write a message in one transaction, so the database writes that message first and
+  the gateway seals it in the same request. If that fails, the order change stands and upkeep seals the message.
+- **Limits:** the gateway counts per address (300 reads, 120 writes, 240 admin requests a minute) before any other
+  database call; the database counts per account (120 reads, 60 writes, 60 status checks a minute).
+- **A chat key that does not open** is replaced for new messages, but only by a Worker that holds the confirmed master
+  key. A missing or wrong master key replaces nothing and stores nothing.
 - **Search:** the staff page opens the newest 1000 messages in batches of 100, matches in memory, and passes the
   matching customers to the inbox query.
 - **Rotation:** a chat gets a new key for new messages after 90 days. A new master key re-wraps all chat keys; the
@@ -47,13 +61,17 @@ backup made after this change must not be able to read what people wrote. Staff 
 - Whoever can change the site code (Cloudflare, GitHub, Lovable) can reach messages: two-step sign-in is needed there.
 - Backups made before sealing still hold the old ciphertext and keys until they expire.
 - An internal note written before sealing is sealed the next time it is saved (none exist in production today).
-- The gateway needs no rate-limit bucket: it does nothing without a signed-in caller's token, and the database limits
-  what one caller can read and send. This also keeps the service-role key out of the chat path.
-- Tabs opened before the release cannot show sealed messages until they are reloaded.
+- The Worker holds the database's service key, as it did before this change (address limits, public pages). So whoever
+  controls the Worker controls the data as well; the separate key protects a stolen database or backup, not this.
+- Tabs opened before the release cannot show sealed messages, and once sealing is on cannot send, until reloaded.
+- A plain message whose saving overlaps the moment of turning on can still be stored in the database's own
+  encryption; upkeep seals it. Labels of attachments are written the same way (attachments are switched off).
+- The words of an inbox search go to the database, which matches customer names and unsealed text with them.
 - Attachments and quick replies stay on the database keys (none exist in production; attachments are switched off).
 - Turning sealing off stops new sealing; sealed messages stay readable through the gateway.
 - Worker Free plan: 100,000 requests per day for site and chat together, 10 ms CPU per request, hence small batches.
 
 ## Release order (each needs approval)
 
-Blocking migration → this migration (sealing off, nothing changes) → merge → owner adds the secret → admin panel on.
+Blocking migration → sealing migration → proof migration (sealing off, nothing changes) → merge → tabs reloaded → owner
+adds the secret → admin panel on.

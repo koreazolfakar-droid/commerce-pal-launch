@@ -93,6 +93,8 @@ before(async () => {
 });
 after(async () => {
   await ui?.close();
+  // Other tests of this stack send to the database directly, which protection refuses.
+  await sql`update private.support_sealed_settings set enabled = false`;
   await sql.end();
 });
 
