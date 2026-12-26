@@ -10,8 +10,9 @@ try {
   await context.route("**/rpc/support_inbox_v2", route => route.fulfill({ json: [row] }));
   await context.route("**/rpc/read_store_support_thread", route => route.fulfill({ json: { messages, has_older: false, has_newer: false } }));
   await context.route("**/rpc/support_conversation_lifecycle", route => route.fulfill({ json: { blocked: false, closure_id: null, rating: null } }));
-  await context.route("**/rpc/send_store_support_thread_message", route => {
+  await context.route("**/api/support-chat", route => {
     sent = route.request().postDataJSON();
+    if (sent.action !== "send") return route.fulfill({ status: 403, json: { code: "42501" } });
     return route.fulfill({ json: { id: "00000000-0000-4000-8000-000000000079", created_at: new Date().toISOString() } });
   });
   const page = await context.newPage();
@@ -20,12 +21,12 @@ try {
   const panel = page.getByRole("dialog", { name: "Quick reply" });
   await panel.getByTestId("support-message-input").fill("Fixture reply");
   await Promise.all([
-    page.waitForResponse(response => response.url().includes("send_store_support_thread_message")),
+    page.waitForResponse(response => response.url().includes("/api/support-chat") && response.request().postDataJSON().action === "send"),
     panel.getByTestId("support-message-send").click(),
   ]);
-  assert.equal(sent.p_customer_id, customer);
-  assert.equal(sent.p_sender, "support");
-  assert.equal(sent.p_body, "Fixture reply");
+  assert.equal(sent.customer, customer);
+  assert.equal(sent.sender, "support");
+  assert.equal(sent.body, "Fixture reply");
   await panel.getByRole("button", { name: "Close", exact: true }).click();
   assert.equal(new URL(page.url()).pathname, "/dashboard/products");
   row.created_at = new Date().toISOString();

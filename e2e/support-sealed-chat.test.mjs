@@ -1,17 +1,18 @@
 // The page's side of sealed chats: few Worker requests, no lost chat when the Worker is down,
 // and nothing carried from one account to the next.
 import assert from "node:assert/strict";
+import { readdir, readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { createSealedChat } from "../src/lib/supportSealedChat.ts";
+import { supportRetryDelay } from "../src/lib/supportOutbox.ts";
 
 function setup() {
-  const state = { user: "u1", time: 0, down: false, sealed: true, requests: [], rpcs: [] };
+  const state = { user: "u1", time: 0, down: false, requests: [], rpcs: [] };
   const chat = createSealedChat({
     now: () => state.time,
     session: async () => (state.user ? { userId: state.user, token: `t-${state.user}` } : null),
     rpc: async (name) => {
       state.rpcs.push(name);
-      if (name === "support_sealed_mode") return { data: state.sealed, error: null };
       return {
         data: Array.from({ length: 250 }, (_, i) => ({ id: `m${i}`, customer_id: `c${i % 5}` })),
         error: null,
@@ -21,7 +22,6 @@ function setup() {
       const input = JSON.parse(init.body);
       state.requests.push({ ...input, authorization: init.headers.authorization });
       if (state.down) throw new TypeError("Failed to fetch");
-      if (input.action !== "open") return Response.json({ code: "SEAL_OFF" }, { status: 409 });
       return Response.json({
         messages: [
           ...(input.messages ?? []).map((id) => ({
@@ -83,7 +83,7 @@ test("text that arrives after the account changed is dropped", async () => {
   const late = chat.open(["a"]);
   await Promise.resolve();
   state.user = "u2";
-  await chat.sealed();
+  await chat.open(["b"]);
   await late.catch(() => undefined);
   state.down = true;
   assert.equal((await chat.open(["a"])).get("a"), undefined);
@@ -116,14 +116,63 @@ test("search opens each message once, in batches, and finds text and product nam
   assert.equal(state.requests.length, 3);
 });
 
-test("the sealing mode is remembered and corrected by the servers", async () => {
-  const { state, chat } = setup();
-  state.sealed = false;
-  assert.equal(await chat.sealed(), false);
-  await chat.sealed();
-  assert.equal(state.rpcs.length, 1);
-  chat.noteSealed();
-  assert.equal(await chat.sealed(), true);
-  await assert.rejects(chat.call({ action: "send" }), (error) => error.code === "SEAL_OFF");
-  assert.equal(await chat.sealed(), false);
+test("a refusal keeps its code and how long to wait", async () => {
+  const refuse = (status, body) =>
+    createSealedChat({
+      session: async () => ({ userId: "u1", token: "t" }),
+      rpc: async () => ({ data: [], error: null }),
+      send: async () => Response.json(body, { status }),
+    }).call({ action: "send" });
+  await assert.rejects(
+    refuse(429, { code: "SEAL_LIMIT", message: "Too many requests", retry_after: 17 }),
+    (error) => error.status === 429 && error.code === "SEAL_LIMIT" && error.retryAfter === 17,
+  );
+  await assert.rejects(
+    refuse(502, null),
+    (error) => error.status === 502 && error.retryAfter === 0,
+  );
+});
+
+test("a limited message waits as long as the server asks, up to a minute", () => {
+  assert.equal(supportRetryDelay(1), 1000);
+  assert.equal(supportRetryDelay(1, 17), 17_000);
+  assert.equal(supportRetryDelay(3, 1), 4000);
+  assert.equal(supportRetryDelay(2, 9999), 60_000);
+  assert.equal(supportRetryDelay(4, 17), null);
+});
+
+test("no page sends a message, a note or an order notice to the database itself", async () => {
+  const root = new URL("../src/", import.meta.url);
+  const files = (await readdir(root, { recursive: true })).filter(
+    (name) => /\.tsx?$/.test(name) && !name.startsWith("security/") && !name.endsWith("types.ts"),
+  );
+  assert.ok(files.length > 200);
+  for (const name of files) {
+    const source = await readFile(new URL(name, root), "utf8");
+    assert.doesNotMatch(source, /["'`]send_store_support/, name);
+    assert.doesNotMatch(
+      source,
+      /["'`]support_sealed_(send|key|note|enable|upkeep|open|status)/,
+      name,
+    );
+    assert.doesNotMatch(source, /["'`]support_gateway/, name);
+    if (source.includes('rpc("support_order_additions"'))
+      assert.match(source, /p_action: action \}/, `${name} reads requests only`);
+  }
+  const api = await readFile(new URL("lib/supportChat.ts", root), "utf8");
+  for (const action of ["send", "order_status", "addition", "note"])
+    assert.match(api, new RegExp(`action: "${action}"`), action);
+});
+
+test("the site's server limits every chat request, by address and kind", async () => {
+  const [server, limiter] = await Promise.all(
+    ["server.ts", "security/mutation-rate-limit.server.ts"].map((name) =>
+      readFile(new URL(`../src/${name}`, import.meta.url), "utf8"),
+    ),
+  );
+  assert.match(
+    server,
+    /handleSupportChatGateway\(request, settings, \{\s*limit: \(scope, limit\) =>\s*consumeSharedMutationRateLimit\(request, env, \{ scope, limit, windowSeconds: 60 \}\)/,
+  );
+  assert.match(limiter, /`\$\{options\.scope \?\? "server-mutation"\}:\$\{addressHash\}`/);
 });

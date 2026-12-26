@@ -160,8 +160,8 @@ export async function guardIncomingRequest(request: Request, env: unknown): Prom
     return securityError(403, "Cross-site mutation blocked");
   }
 
-  // A chat sends more often than the shared limit allows. Its gateway does nothing without a
-  // signed-in caller, and the database limits what each caller can read and send.
+  // A chat sends more often than the shared limit allows. Its gateway counts every request in
+  // limits of its own, per address and kind, and the database limits each account.
   const rate = isSupportChatGateway(request)
     ? { allowed: true, retryAfter: 0 }
     : await consumeMutationRateLimit(request, env);
@@ -232,7 +232,12 @@ export default {
       };
       return withSensitiveResponseNoStore(
         request,
-        withSecurityHeaders(await handleSupportChatGateway(request, settings)),
+        withSecurityHeaders(
+          await handleSupportChatGateway(request, settings, {
+            limit: (scope, limit) =>
+              consumeSharedMutationRateLimit(request, env, { scope, limit, windowSeconds: 60 }),
+          }),
+        ),
       );
     }
 

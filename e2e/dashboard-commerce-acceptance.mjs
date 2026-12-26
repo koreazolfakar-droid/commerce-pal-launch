@@ -532,6 +532,9 @@ try {
       VITE_SUPABASE_URL: "http://localhost:5173/__test-supabase",
       SPACE_CALL_LOCAL_API_URL: api.href.replace(/\/$/, ""),
       VITE_SUPABASE_PUBLISHABLE_KEY: status.ANON_KEY,
+      // Support chats go through the site's own server, which has these in production.
+      SUPABASE_URL: api.href.replace(/\/$/, ""),
+      SUPABASE_SERVICE_ROLE_KEY: status.SERVICE_ROLE_KEY,
     },
     "frontend",
   );

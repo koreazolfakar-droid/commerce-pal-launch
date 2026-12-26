@@ -43,8 +43,7 @@ test("product selection stays inside chat, draft chips do not send, and both thr
   assert.doesNotMatch(api, /dispatchEvent\(/);
   assert.match(thread, /onClick=\{\(\) => insertText\(question\)\}/);
   assert.match(thread, /message\.product_context/);
-  assert.match(api, /p_product_id: product\.product_id, p_variant_id: product\.variant_id/);
-  assert.match(api, /rpc\("send_store_support_message"/);
+  assert.match(api, /action: "send"[^\n]+product: product\?\.product_id \?\? null, variant: product\?\.variant_id \?\? null/);
   assert.match(inbox, /support-current-product/);
 });
 

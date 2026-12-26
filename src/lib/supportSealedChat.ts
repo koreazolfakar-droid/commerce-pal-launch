@@ -1,8 +1,9 @@
 /**
- * The page's side of sealed support chats. The database returns `null` for sealed text; this
- * asks the site's Worker (`/api/support-chat`) for exactly the messages that this tab has not
- * opened yet, so polling costs no Worker requests. Opened text stays in memory only and is
- * dropped when the account changes.
+ * The page's side of support chats. Everything that a page writes goes to the site's Worker
+ * (`/api/support-chat`), which seals it or, while protection is off, passes it on; the page does
+ * not need to know which. The database returns `null` for sealed text; this asks the Worker for
+ * exactly the messages that this tab has not opened yet, so polling costs no Worker requests.
+ * Opened text stays in memory only and is dropped when the account changes.
  */
 export type SealedContent<Context> = { body: string; context: Context | null };
 type Session = { userId: string; token: string } | null;
@@ -16,16 +17,18 @@ type OpenedRow = Row & { body?: string; context?: unknown; failed?: boolean };
 export class SealedChatError extends Error {
   readonly status: number;
   readonly code: string;
-  constructor(status: number, code: string, message: string) {
+  /** Seconds to wait before trying again; 0 when the server did not say. */
+  readonly retryAfter: number;
+  constructor(status: number, code: string, message: string, retryAfter = 0) {
     super(message);
     this.status = status;
     this.code = code;
+    this.retryAfter = retryAfter;
   }
 }
 
 const BATCH = 100;
 const CACHE_LIMIT = 6000;
-const MODE_MS = 60_000;
 const SEARCH_IDS_MS = 15_000;
 const RETRY_MS = 10_000;
 
@@ -47,7 +50,6 @@ export function createSealedChat<Context extends { title?: string; title_ar?: st
   now?: () => number;
 }) {
   let account = "";
-  let mode: { sealed: boolean; until: number } | null = null;
   let searchIds: { rows: { id: string; customer_id: string }[]; until: number } | null = null;
   const opened = new Map<string, SealedContent<Context>>();
   const retryAt = new Map<string, number>();
@@ -57,7 +59,6 @@ export function createSealedChat<Context extends { title?: string; title_ar?: st
     const current = await session();
     if ((current?.userId ?? "") !== account) {
       account = current?.userId ?? "";
-      mode = null;
       searchIds = null;
       opened.clear();
       retryAt.clear();
@@ -83,12 +84,12 @@ export function createSealedChat<Context extends { title?: string; title_ar?: st
       throw new SealedChatError(0, "", "Support chat is unavailable");
     }
     if (!response.ok || data === null) {
-      const { code = "", message = "Support chat is unavailable" } = (data ?? {}) as {
-        code?: string;
-        message?: string;
-      };
-      if (code === "SEAL_OFF") mode = { sealed: false, until: now() + MODE_MS };
-      throw new SealedChatError(response.ok ? 502 : response.status, code, message);
+      const {
+        code = "",
+        message = "Support chat is unavailable",
+        retry_after = 0,
+      } = (data ?? {}) as { code?: string; message?: string; retry_after?: number };
+      throw new SealedChatError(response.ok ? 502 : response.status, code, message, retry_after);
     }
     return data as T;
   }
@@ -137,20 +138,6 @@ export function createSealedChat<Context extends { title?: string; title_ar?: st
   }
 
   return {
-    /** Whether new content must go through the Worker. */
-    async sealed(): Promise<boolean> {
-      await signedIn();
-      if (mode && mode.until > now()) return mode.sealed;
-      const { data, error } = await rpc("support_sealed_mode");
-      // PGRST202: the database has no sealed chats yet.
-      if (error && error.code !== "PGRST202") throw new SealedChatError(503, "", error.message);
-      mode = { sealed: !error && data === true, until: now() + MODE_MS };
-      return mode.sealed;
-    },
-    /** The database refused readable text: sealing was turned on after the last check. */
-    noteSealed() {
-      mode = { sealed: true, until: now() + MODE_MS };
-    },
     call,
     async open(ids: string[]): Promise<Map<string, SealedContent<Context>>> {
       if (ids.length) await openKeys(ids, "open");

@@ -1,9 +1,10 @@
 /**
- * The only place that opens and seals support chat content.
+ * Every support chat message is sent through here, and only this opens and seals chat content.
  *
  * The master key is a secret of this Worker; the database holds only sealed values and wrapped
  * chat keys. Every database call uses the caller's own token, so the database decides who may
- * read or write. Never log message text, tokens or keys here.
+ * read or write, and carries this Worker's proof (support-gateway-proof.server.ts), so the same
+ * account cannot make that call without the Worker. Never log message text, tokens or keys here.
  */
 import {
   fromBase64,
@@ -16,11 +17,14 @@ import {
   wrapChatKey,
   type SealPlace,
 } from "../lib/supportSeal.ts";
+import { deriveProofKey, signProof } from "./support-gateway-proof.server.ts";
 
 export const SUPPORT_CHAT_GATEWAY_PATH = "/api/support-chat";
 const MAX_TEXT = 2000;
 const MAX_NOTE = 1000;
 const MAX_OPEN = 200;
+/** Requests per address and minute: many customers of one mobile network share an address. */
+const LIMITS = { read: 300, write: 120, admin: 240 };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 type Json = Record<string, unknown>;
@@ -36,15 +40,46 @@ type SealedMessage = {
   context: string | null;
 };
 type Keyring = { current: string; keys: Map<string, Uint8Array> };
-type Database = <T>(name: string, args: Json) => Promise<T>;
+type Database = {
+  /** A public function, as the page itself could call it. */
+  rpc: <T>(name: string, args: Json) => Promise<T>;
+  /** An operation that the database accepts only with this Worker's proof. */
+  run: <T>(action: string, payload: Json) => Promise<T>;
+};
+type ChatKey = { id: string; raw: Uint8Array };
+type Unsealed = {
+  id: string;
+  customer: string;
+  sender: string;
+  ref: string;
+  body: string;
+  context: string | null;
+};
+type Message = {
+  customer: string;
+  sender: "customer" | "support";
+  viewer: string;
+  request: string | null;
+  reply: string | null;
+  product: string | null;
+  variant: string | null;
+  body: string;
+};
+type Sent = { id: string | null; created_at: string | null };
+export type SupportChatLimiter = (
+  scope: string,
+  limit: number,
+) => Promise<{ allowed: boolean; retryAfter: number; unavailable?: boolean }>;
 
 class GatewayError extends Error {
   readonly status: number;
   readonly code: string;
-  constructor(status: number, code: string, message: string) {
+  readonly retryAfter?: number;
+  constructor(status: number, code: string, message: string, retryAfter?: number) {
     super(message);
     this.status = status;
     this.code = code;
+    this.retryAfter = retryAfter;
   }
 }
 
@@ -57,38 +92,61 @@ function setting(env: unknown, name: string): string {
   return (typeof process !== "undefined" ? process.env[name]?.trim() : "") || "";
 }
 
+/** Null when the Worker has no usable key: turning protection off must work then as well. */
 async function loadKeyring(env: unknown): Promise<Keyring | null> {
-  const current = setting(env, "SUPPORT_CHAT_MASTER_KEY");
-  if (!current) return null;
   const keys = new Map<string, Uint8Array>();
-  const master = parseMasterKey(current);
-  const id = await masterKeyId(master);
-  keys.set(id, master);
-  const previous = setting(env, "SUPPORT_CHAT_MASTER_KEY_PREVIOUS");
-  if (previous) {
-    const old = parseMasterKey(previous);
-    keys.set(await masterKeyId(old), old);
+  let current = "";
+  for (const name of ["SUPPORT_CHAT_MASTER_KEY", "SUPPORT_CHAT_MASTER_KEY_PREVIOUS"]) {
+    try {
+      const master = parseMasterKey(setting(env, name));
+      const id = await masterKeyId(master);
+      keys.set(id, master);
+      if (name === "SUPPORT_CHAT_MASTER_KEY") current = id;
+    } catch {
+      // Missing or not a key.
+    }
   }
-  return { current: id, keys };
+  return current ? { current, keys } : null;
 }
 
-function database(env: unknown, authorization: string, send: typeof fetch): Database {
-  const url = setting(env, "SUPABASE_URL");
+/** The account in the token. The database verifies the signature; this only refuses early. */
+function caller(authorization: string): string {
+  try {
+    const part = authorization.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+    const claims = JSON.parse(atob(part)) as Json;
+    if (
+      claims.role === "authenticated" &&
+      claims.is_anonymous !== true &&
+      typeof claims.exp === "number" &&
+      claims.exp * 1000 > Date.now()
+    )
+      return uuid(claims.sub);
+  } catch {
+    // Refused below.
+  }
+  throw new GatewayError(401, "42501", "Sign-in required");
+}
+
+function database(env: unknown, authorization: string, user: string, send: typeof fetch): Database {
+  const url = setting(env, "SUPABASE_URL").replace(/\/$/, "");
   const key = setting(env, "SUPABASE_PUBLISHABLE_KEY") || setting(env, "SUPABASE_ANON_KEY");
+  const serviceKey = setting(env, "SUPABASE_SERVICE_ROLE_KEY");
   if (!url || !key) throw new GatewayError(503, "SEAL_CONFIG", "Support chat is not configured");
-  return async <T>(name: string, args: Json) => {
+
+  async function post<T>(name: string, args: Json, headers: Record<string, string>): Promise<T> {
     let response: Response;
+    let text: string;
     try {
-      response = await send(`${url.replace(/\/$/, "")}/rest/v1/rpc/${name}`, {
+      response = await send(`${url}/rest/v1/rpc/${name}`, {
         method: "POST",
-        headers: { apikey: key, authorization, "content-type": "application/json" },
+        headers: { ...headers, "content-type": "application/json" },
         body: JSON.stringify(args),
         signal: AbortSignal.timeout(10_000),
       });
+      text = await response.text();
     } catch {
       throw new GatewayError(503, "SEAL_DATABASE", "Support chat database is unavailable");
     }
-    const text = await response.text();
     let data: unknown = null;
     try {
       data = text ? JSON.parse(text) : null;
@@ -104,7 +162,46 @@ function database(env: unknown, authorization: string, send: typeof fetch): Data
       );
     }
     return data as T;
-  };
+  }
+
+  const rpc = <T>(name: string, args: Json) => post<T>(name, args, { apikey: key, authorization });
+  const untrusted = () =>
+    new GatewayError(503, "SEAL_PROOF", "The database does not accept this server");
+
+  async function run<T>(action: string, payload: Json): Promise<T> {
+    if (!serviceKey) throw untrusted();
+    const proofKey = await deriveProofKey(serviceKey);
+    const attempt = async () =>
+      rpc<T>("support_gateway", await signProof(proofKey, user, action, JSON.stringify(payload)));
+    const refused = (error: unknown) => error instanceof GatewayError && error.code === "28000";
+    try {
+      return await attempt();
+    } catch (error) {
+      if (!refused(error)) throw error;
+    }
+    // First use, or the service key was changed: register this Worker's key, then try once more.
+    try {
+      await post(
+        "support_gateway_register",
+        { p_key: proofKey },
+        {
+          apikey: serviceKey,
+          // Keys of the newer kind are not tokens.
+          ...(serviceKey.startsWith("sb_") ? {} : { authorization: `Bearer ${serviceKey}` }),
+        },
+      );
+    } catch (error) {
+      // A wrong service key: the caller did nothing wrong and must not be asked to sign in.
+      if (error instanceof GatewayError && [401, 403].includes(error.status)) throw untrusted();
+      throw error;
+    }
+    try {
+      return await attempt();
+    } catch (error) {
+      throw refused(error) ? untrusted() : error;
+    }
+  }
+  return { rpc, run };
 }
 
 function uuid(value: unknown): string {
@@ -130,31 +227,85 @@ async function unwrap(keyring: Keyring, key: WrappedKey, customer: string) {
   return unwrapChatKey(master, fromBase64(key.wrapped), { customer, keyId: key.id });
 }
 
-/** The chat's key for new content; adds one when there is none or it is 90 days old. */
-async function writingKey(db: Database, keyring: Keyring | null, customer: string, sender: string) {
-  const state = await db<{ enabled: boolean; master_id: string | null; key: WrappedKey | null }>(
-    "support_sealed_key",
-    { p_customer_id: customer, p_sender: sender },
-  );
-  if (!state.enabled) throw new GatewayError(409, "SEAL_OFF", "Sealed support chat is off");
+/**
+ * The chat's key for new content, or null while protection is off. A new one is added when there
+ * is none, when it is 90 days old, or when it does not open here. The last case is only for a
+ * Worker that has the confirmed master key: a missing or wrong master key replaces nothing.
+ */
+async function writingKey(
+  db: Database,
+  keyring: Keyring | null,
+  customer: string,
+  sender: string,
+  upkeep = false,
+): Promise<ChatKey | null> {
+  const state = await db.run<{
+    enabled: boolean;
+    master_id: string | null;
+    key: WrappedKey | null;
+  }>("key", { customer, sender, upkeep });
+  if (!state.enabled) return null;
   const ring = needKeys(keyring);
-  let key = state.key;
-  if (!key || key.old) {
-    const master = ring.keys.get(state.master_id ?? "");
-    if (!master) needKeys(null);
-    const id = crypto.randomUUID();
-    const fresh = crypto.getRandomValues(new Uint8Array(32));
-    const wrapped = await wrapChatKey(master!, fresh, { customer, keyId: id });
-    // Someone else may have added one first: use whichever key the database kept.
-    key = await db<WrappedKey>("support_sealed_key_add", {
-      p_customer_id: customer,
-      p_sender: sender,
-      p_id: id,
-      p_wrapped: toBase64(wrapped),
-      p_master_id: state.master_id,
-    });
+  const latest = state.key;
+  if (latest && !latest.old) {
+    const raw = await unwrap(ring, latest, customer).catch(() => null);
+    if (raw) return { id: latest.id, raw };
   }
-  return { id: key.id, raw: await unwrap(ring, key, customer) };
+  const master = ring.keys.get(state.master_id ?? "");
+  if (!master) throw new GatewayError(503, "SEAL_NO_KEY", "Support chat key is not configured");
+  const id = crypto.randomUUID();
+  const fresh = crypto.getRandomValues(new Uint8Array(32));
+  // Someone else may have added one first: use whichever key the database kept.
+  const kept = await db.run<WrappedKey>("key_add", {
+    customer,
+    sender,
+    id,
+    wrapped: toBase64(await wrapChatKey(master, fresh, { customer, keyId: id })),
+    master_id: state.master_id,
+    replaces: latest?.id ?? null,
+  });
+  return { id: kept.id, raw: await unwrap(ring, kept, customer) };
+}
+
+/** Protection can be switched between asking for the key and saving: then ask again. */
+async function withWritingKey<T>(
+  db: Database,
+  keyring: Keyring | null,
+  customer: string,
+  sender: string,
+  write: (key: ChatKey | null) => Promise<T>,
+): Promise<T> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await write(await writingKey(db, keyring, customer, sender));
+    } catch (error) {
+      const switched =
+        error instanceof GatewayError &&
+        error.code === "55000" &&
+        /^(Sealed support chat (required|is off)|Support chat master key mismatch)/.test(
+          error.message,
+        );
+      if (!switched || attempt === 3) throw error;
+    }
+  }
+}
+
+/** The sealed form of a message that the database holds in its own encryption. */
+async function sealStored(key: ChatKey, message: Unsealed) {
+  const seal = async (text: string, field: SealPlace["field"]) => {
+    const { customer, sender, ref } = message;
+    const place = { customer, sender, ref, field, keyId: key.id };
+    const value = await sealText(key.raw, text, place);
+    // The old copy is replaced next, so prove first that the new one opens.
+    if ((await openText(key.raw, value, place)) !== text) throw new Error("Seal mismatch");
+    return toBase64(value);
+  };
+  return {
+    id: message.id,
+    key: key.id,
+    body: await seal(message.body, "body"),
+    context: message.context === null ? null : await seal(message.context, "context"),
+  };
 }
 
 async function openMessages(db: Database, keyring: Keyring | null, input: Json) {
@@ -164,10 +315,10 @@ async function openMessages(db: Database, keyring: Keyring | null, input: Json) 
   const total = messages.length + latest.length;
   if (total < 1 || total > MAX_OPEN) throw invalid();
   const ring = needKeys(keyring);
-  const found = await db<{ messages: SealedMessage[]; keys: WrappedKey[] }>("support_sealed_open", {
-    p_message_ids: messages,
-    p_latest_for: latest,
-    p_purpose: purpose,
+  const found = await db.run<{ messages: SealedMessage[]; keys: WrappedKey[] }>("open", {
+    messages,
+    latest,
+    purpose,
   });
   const wrapped = new Map(found.keys.map((key) => [key.id, key]));
   const opened = new Map<string, Promise<Uint8Array>>();
@@ -207,37 +358,111 @@ async function openMessages(db: Database, keyring: Keyring | null, input: Json) 
   };
 }
 
-async function sendMessage(db: Database, keyring: Keyring | null, input: Json) {
-  const customer = uuid(input.customer);
-  const sender = input.sender;
-  if (sender !== "customer" && sender !== "support") throw invalid();
-  const viewer = uuid(input.viewer);
-  const request = uuid(input.request);
-  const reply = optionalUuid(input.reply);
-  const product = optionalUuid(input.product);
-  const variant = optionalUuid(input.variant);
-  const body = typeof input.body === "string" ? input.body.trim() : "";
-  if (!body || [...body].length > MAX_TEXT) throw invalid("Invalid support message length");
-  if (variant && !product) throw invalid("Product or variant unavailable");
-
-  const key = await writingKey(db, keyring, customer, sender);
-  // Prices and stock come from the catalog, never from the page.
-  const context = product
-    ? await db<Json>("support_sealed_product", { p_product_id: product, p_variant_id: variant })
-    : null;
-  const place = { customer, sender, ref: request, keyId: key.id };
-  return db<{ id: string; created_at: string }>("support_sealed_send", {
-    p_customer_id: customer,
-    p_sender: sender,
-    p_viewer_id: viewer,
-    p_request_id: request,
-    p_reply_to_id: reply,
-    p_key_id: key.id,
-    p_body: toBase64(await sealText(key.raw, body, { ...place, field: "body" })),
-    p_context: context
-      ? toBase64(await sealText(key.raw, JSON.stringify(context), { ...place, field: "context" }))
-      : null,
+async function deliver(db: Database, keyring: Keyring | null, message: Message): Promise<Sent> {
+  const { customer, sender, viewer, reply, product, variant, body } = message;
+  const request = message.request ?? crypto.randomUUID();
+  return withWritingKey(db, keyring, customer, sender, async (key) => {
+    if (!key) {
+      const text = { p_customer_id: customer, p_sender: sender, p_body: body };
+      const item = { p_product_id: product, p_variant_id: variant };
+      if (message.request)
+        return db.rpc<Sent>("send_store_support_thread_message", {
+          ...text,
+          ...item,
+          p_viewer_id: viewer,
+          p_request_id: request,
+          p_reply_to_id: reply,
+        });
+      if (product) await db.rpc("send_store_support_product", { ...text, ...item });
+      else await db.rpc("send_store_support_message", text);
+      return { id: null, created_at: null };
+    }
+    // Prices and stock come from the catalog, never from the page.
+    const context = product ? await db.run<Json>("product", { product, variant }) : null;
+    const place = { customer, sender, ref: request, keyId: key.id };
+    return db.run<Sent>("send", {
+      customer,
+      sender,
+      viewer,
+      request,
+      reply,
+      key: key.id,
+      body: toBase64(await sealText(key.raw, body, { ...place, field: "body" })),
+      context: context
+        ? toBase64(await sealText(key.raw, JSON.stringify(context), { ...place, field: "context" }))
+        : null,
+    });
   });
+}
+
+function sendMessage(db: Database, keyring: Keyring | null, input: Json) {
+  const { sender } = input;
+  if (sender !== "customer" && sender !== "support") throw invalid();
+  const message: Message = {
+    customer: uuid(input.customer),
+    sender,
+    viewer: uuid(input.viewer),
+    request: optionalUuid(input.request),
+    reply: optionalUuid(input.reply),
+    product: optionalUuid(input.product),
+    variant: optionalUuid(input.variant),
+    body: typeof input.body === "string" ? input.body.trim() : "",
+  };
+  if (!message.body || [...message.body].length > MAX_TEXT)
+    throw invalid("Invalid support message length");
+  if (message.variant && !message.product) throw invalid("Product or variant unavailable");
+  return deliver(db, keyring, message);
+}
+
+async function sendOrderStatus(db: Database, keyring: Keyring | null, user: string, input: Json) {
+  const customer = uuid(input.customer);
+  const body = await db.run<string>("order_text", {
+    customer,
+    number: typeof input.number === "string" ? input.number : "",
+    ar: input.ar === true,
+  });
+  return deliver(db, keyring, {
+    customer,
+    sender: "support",
+    viewer: user,
+    request: null,
+    reply: null,
+    product: null,
+    variant: null,
+    body,
+  });
+}
+
+/** An item request or a decision about one: an order change with a message about it. */
+async function orderAddition(db: Database, keyring: Keyring | null, input: Json) {
+  const { operation } = input;
+  if (operation !== "request" && operation !== "approve" && operation !== "reject")
+    throw invalid("Invalid addition action");
+  const customer = uuid(input.customer);
+  const sender = operation === "request" ? "customer" : "support";
+  // Without a usable key this stops here, before the order is touched.
+  let key = await writingKey(db, keyring, customer, sender);
+  const { result, notice } = await db.run<{ result: Json; notice: Unsealed | null }>("addition", {
+    customer,
+    operation,
+    id: uuid(input.id),
+    order: optionalUuid(input.order),
+    variant: optionalUuid(input.variant),
+    quantity: input.quantity ?? null,
+    price: input.price ?? null,
+    total: input.total ?? null,
+  });
+  if (notice) {
+    try {
+      key ??= await writingKey(db, keyring, customer, sender);
+      if (key)
+        await db.run("notice_save", { customer, sender, message: await sealStored(key, notice) });
+    } catch (error) {
+      // The order has changed, so the page must hear that. The upkeep seals the notice later.
+      console.error("[support-chat] notice left", error instanceof Error ? error.name : "unknown");
+    }
+  }
+  return { result };
 }
 
 async function chatNote(db: Database, keyring: Keyring | null, input: Json) {
@@ -253,88 +478,76 @@ async function chatNote(db: Database, keyring: Keyring | null, input: Json) {
     if (typeof input.note !== "string" || [...input.note].length > MAX_NOTE)
       throw invalid("Invalid note");
     const text = input.note.trim() ? input.note : "";
-    const key = await writingKey(db, keyring, customer, "support");
-    await db("support_sealed_note", {
-      p_customer_id: customer,
-      p_write: true,
-      p_note: text ? toBase64(await sealText(key.raw, text, place(key.id))) : null,
-      p_key_id: text ? key.id : null,
-    });
+    await withWritingKey(db, keyring, customer, "support", async (key) =>
+      key
+        ? db.run("note_write", {
+            customer,
+            note: text ? toBase64(await sealText(key.raw, text, place(key.id))) : null,
+            key: text ? key.id : null,
+          })
+        : db.rpc("support_inbox_action", {
+            p_customer_id: customer,
+            p_action: "note",
+            p_value: text,
+          }),
+    );
     return { note: text };
   }
-  const saved = await db<{ note: string; key: WrappedKey } | null>("support_sealed_note", {
-    p_customer_id: customer,
-    p_write: false,
-    p_note: null,
-    p_key_id: null,
-  });
+  const saved = await db.run<{ note: string; key: WrappedKey } | null>("note_read", { customer });
   if (!saved) return { note: "" };
   const raw = await unwrap(needKeys(keyring), saved.key, customer);
   return { note: await openText(raw, fromBase64(saved.note), place(saved.key.id)) };
 }
 
+/** The database's state, and how many chat keys need a master key that is not here. */
+async function chatStatus(db: Database, keyring: Keyring | null) {
+  const { masters, ...status } = await db.run<Json & { masters: Record<string, number> }>(
+    "status",
+    {},
+  );
+  const missing = Object.entries(masters).filter(([master]) => !keyring?.keys.has(master));
+  return {
+    ...status,
+    worker_key: keyring?.current ?? null,
+    missing_keys: missing.reduce((sum, [, count]) => sum + count, 0),
+  };
+}
+
 async function enable(db: Database, keyring: Keyring | null, input: Json) {
   if (input.enabled === false) {
-    await db("support_sealed_enable", { p_enabled: false, p_master_id: null });
-  } else {
-    const ring = needKeys(keyring);
-    // The page computed this from the owner's backup copy: it must be the key in use here.
-    if (input.fingerprint !== ring.current)
-      throw new GatewayError(409, "SEAL_BACKUP", "The backup copy does not match the key");
-    await db("support_sealed_enable", { p_enabled: true, p_master_id: ring.current });
+    await db.run("enable", { enabled: false, master_id: null });
+    return { ok: true };
   }
+  const ring = needKeys(keyring);
+  // The page computed this from the owner's backup copy: it must be the key in use here.
+  if (input.fingerprint !== ring.current)
+    throw new GatewayError(409, "SEAL_BACKUP", "The backup copy does not match the key");
+  // Without the earlier key its messages stay closed, so that must be a decision.
+  if (input.lost !== true && (await chatStatus(db, ring)).missing_keys)
+    throw new GatewayError(409, "SEAL_PREVIOUS", "Protected messages need the previous key");
+  await db.run("enable", { enabled: true, master_id: ring.current });
   return { ok: true };
 }
 
 /** Seals one small batch of older messages, and moves keys to the current master key. */
 async function upkeep(db: Database, keyring: Keyring | null, input: Json) {
   const ring = needKeys(keyring);
-  const skip = uuids(input.skip);
-  const work = await db<{
-    messages: {
-      id: string;
-      customer: string;
-      sender: string;
-      ref: string;
-      body: string;
-      context: string | null;
-    }[];
+  const work = await db.run<{
+    messages: Unsealed[];
     keys: (WrappedKey & { customer: string })[];
-  }>("support_sealed_upkeep", { p_skip: skip });
+  }>("upkeep", { skip: uuids(input.skip), masters: [...ring.keys.keys()] });
   const skipped = new Set<string>();
   const messages: Json[] = [];
   const keys: Json[] = [];
 
-  const byCustomer = new Map<string, typeof work.messages>();
+  const byCustomer = new Map<string, Unsealed[]>();
   for (const message of work.messages)
     byCustomer.set(message.customer, [...(byCustomer.get(message.customer) ?? []), message]);
   for (const [customer, list] of byCustomer) {
     try {
-      const key = await writingKey(db, ring, customer, "support");
-      const sealed = await Promise.all(
-        list.map(async (message) => {
-          const seal = async (text: string, field: SealPlace["field"]) => {
-            const place = {
-              customer,
-              sender: message.sender,
-              ref: message.ref,
-              field,
-              keyId: key.id,
-            };
-            const value = await sealText(key.raw, text, place);
-            // The old copy is replaced next, so prove first that the new one opens.
-            if ((await openText(key.raw, value, place)) !== text) throw new Error("Seal mismatch");
-            return toBase64(value);
-          };
-          return {
-            id: message.id,
-            key: key.id,
-            body: await seal(message.body, "body"),
-            context: message.context === null ? null : await seal(message.context, "context"),
-          };
-        }),
-      );
-      messages.push(...sealed);
+      const key = await writingKey(db, ring, customer, "support", true);
+      if (!key) throw new GatewayError(409, "SEAL_OFF", "Sealed support chat is off");
+      messages.push(...(await Promise.all(list.map((message) => sealStored(key, message)))));
     } catch (error) {
       if (error instanceof GatewayError && error.status >= 500) throw error;
       skipped.add(customer);
@@ -357,29 +570,40 @@ async function upkeep(db: Database, keyring: Keyring | null, input: Json) {
     }
   }
   const saved =
-    messages.length || keys.length
-      ? await db<number>("support_sealed_upkeep_save", { p_messages: messages, p_keys: keys })
-      : 0;
+    messages.length || keys.length ? await db.run<number>("upkeep_save", { messages, keys }) : 0;
   return { saved, skipped: [...skipped] };
 }
 
-function reply(status: number, body: unknown) {
+function reply(status: number, body: unknown, retryAfter?: number) {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
+    headers: {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store",
+      ...(retryAfter ? { "retry-after": String(retryAfter) } : {}),
+    },
   });
+}
+
+function kindOf(input: Json): keyof typeof LIMITS {
+  if (input.action === "open" || (input.action === "note" && input.note === undefined))
+    return "read";
+  return ["send", "note", "order_status", "addition"].includes(String(input.action))
+    ? "write"
+    : "admin";
 }
 
 export async function handleSupportChatGateway(
   request: Request,
   env: unknown,
-  send: typeof fetch = fetch,
+  { limit, send = fetch }: { limit: SupportChatLimiter; send?: typeof fetch },
 ): Promise<Response> {
   try {
     if (request.method !== "POST") throw new GatewayError(405, "SEAL_METHOD", "Method not allowed");
     const authorization = request.headers.get("authorization") ?? "";
     if (!/^Bearer [\w-]+\.[\w-]+\.[\w-]+$/.test(authorization))
       throw new GatewayError(401, "42501", "Sign-in required");
+    const user = caller(authorization);
     let input: Json;
     try {
       const parsed: unknown = await request.json();
@@ -388,22 +612,28 @@ export async function handleSupportChatGateway(
     } catch {
       throw invalid();
     }
-    const db = database(env, authorization, send);
-    const keyring = await loadKeyring(env).catch(() => {
-      throw new GatewayError(503, "SEAL_NO_KEY", "Support chat key is not valid");
-    });
+    const kind = kindOf(input);
+    const rate = await limit(`support-chat-${kind}`, LIMITS[kind]);
+    if (rate.unavailable)
+      throw new GatewayError(503, "SEAL_DATABASE", "Support chat is unavailable", rate.retryAfter);
+    if (!rate.allowed)
+      throw new GatewayError(429, "SEAL_LIMIT", "Too many requests", rate.retryAfter);
+
+    const db = database(env, authorization, user, send);
+    const keyring = await loadKeyring(env);
     switch (input.action) {
       case "open":
         return reply(200, await openMessages(db, keyring, input));
       case "send":
         return reply(200, await sendMessage(db, keyring, input));
+      case "order_status":
+        return reply(200, await sendOrderStatus(db, keyring, user, input));
+      case "addition":
+        return reply(200, await orderAddition(db, keyring, input));
       case "note":
         return reply(200, await chatNote(db, keyring, input));
       case "status":
-        return reply(200, {
-          ...(await db<Json>("support_sealed_status", {})),
-          worker_key: keyring?.current ?? null,
-        });
+        return reply(200, await chatStatus(db, keyring));
       case "enable":
         return reply(200, await enable(db, keyring, input));
       case "upkeep":
@@ -412,8 +642,10 @@ export async function handleSupportChatGateway(
         throw invalid();
     }
   } catch (error) {
-    if (error instanceof GatewayError)
-      return reply(error.status, { code: error.code, message: error.message });
+    if (error instanceof GatewayError) {
+      const { status, code, message, retryAfter } = error;
+      return reply(status, { code, message, retry_after: retryAfter }, retryAfter);
+    }
     // Only the kind of error: its message could contain sealed or opened content.
     console.error("[support-chat] request failed", error instanceof Error ? error.name : "unknown");
     return reply(500, { code: "SEAL_FAILED", message: "Support chat request failed" });

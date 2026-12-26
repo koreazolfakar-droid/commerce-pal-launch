@@ -15,31 +15,46 @@ type SealStatus = {
   messages: number;
   waiting: number;
   old_keys: number;
+  /** Chat keys that need a master key which is not at Cloudflare. */
+  missing_keys: number;
 };
 const SECRET_NAME = "SUPPORT_CHAT_MASTER_KEY";
 const REFRESH_MS = 5 * 60_000;
+const RETRY_MS = 15_000;
 
 /** Admin only. The button stays hidden until the database has sealed chats. */
 export function SupportChatSecurity({ viewerId, ar }: { viewerId: string; ar: boolean }) {
   const [open, setOpen] = useState(false);
   const queryClient = useQueryClient();
   const queryKey = ["support-seal-status", viewerId];
-  const { data: status } = useQuery({
+  const {
+    data: status,
+    dataUpdatedAt,
+    error,
+  } = useQuery({
     queryKey,
     queryFn: () => sealedChat.call<SealStatus>({ action: "status" }),
     staleTime: 60_000,
-    refetchInterval: REFRESH_MS,
+    refetchInterval: ({ state }) => (state.status === "error" ? RETRY_MS : REFRESH_MS),
     retry: false,
   });
   const healthy = Boolean(status?.enabled && status.worker_key === status.master_id);
-  const work = healthy ? (status?.waiting ?? 0) + (status?.old_keys ?? 0) : 0;
+  const work =
+    status && healthy ? status.waiting + Math.max(0, status.old_keys - status.missing_keys) : 0;
 
   // Older messages, and notices written by the database, are sealed while this page is open.
+  // One run per refresh of the status: progress asks for a new status, and a failure for one a
+  // little later, so an interruption never needs a reload.
   useEffect(() => {
     if (!work) return;
     let stopped = false;
+    let timer: number | undefined;
+    const again = () =>
+      void queryClient.invalidateQueries({ queryKey: ["support-seal-status", viewerId] });
     void (async () => {
       const skip = new Set<string>();
+      let progress = false;
+      let failed = false;
       try {
         while (!stopped) {
           const { saved, skipped } = await sealedChat.call<{ saved: number; skipped: string[] }>({
@@ -47,24 +62,28 @@ export function SupportChatSecurity({ viewerId, ar }: { viewerId: string; ar: bo
             skip: [...skip].slice(0, 200),
           });
           skipped.forEach((id) => skip.add(id));
+          if (saved) progress = true;
           if (!saved && !skipped.length) break;
           await new Promise((resolve) => setTimeout(resolve, 500));
         }
       } catch {
-        // The next refresh of the status starts again.
+        failed = true;
       }
-      if (!stopped)
-        void queryClient.invalidateQueries({ queryKey: ["support-seal-status", viewerId] });
+      if (stopped) return;
+      if (failed) timer = window.setTimeout(again, RETRY_MS);
+      else if (progress) again();
     })();
     return () => {
       stopped = true;
+      window.clearTimeout(timer);
     };
-    // One run per refresh of the status, not per message sealed.
-  }, [work, viewerId, queryClient]);
+  }, [work, dataUpdatedAt, viewerId, queryClient]);
 
-  if (!status) return null;
+  // The site's own refusals start with SEAL_; without sealed chats in the database there are none.
+  const unreachable = error instanceof SealedChatError && error.code.startsWith("SEAL_");
+  if (!status && !unreachable) return null;
   const refresh = () => queryClient.invalidateQueries({ queryKey });
-  const alarm = status.enabled && !healthy;
+  const alarm = unreachable || Boolean(status?.enabled && !healthy);
   const Icon = alarm ? ShieldAlert : healthy ? ShieldCheck : LockKeyhole;
   return (
     <>
@@ -90,7 +109,9 @@ export function SupportChatSecurity({ viewerId, ar }: { viewerId: string; ar: bo
           }
           onClose={() => setOpen(false)}
         >
-          {healthy ? (
+          {unreachable || !status ? (
+            <Unreachable ar={ar} onRetry={refresh} />
+          ) : healthy ? (
             <Enabled status={status} ar={ar} onChanged={refresh} />
           ) : (
             <Setup status={status} ar={ar} onChanged={refresh} />
@@ -115,11 +136,6 @@ function Enabled({
   ar: boolean;
   onChanged: () => unknown;
 }) {
-  const [confirming, setConfirming] = useState(false);
-  const off = useMutation({
-    mutationFn: () => sealedChat.call({ action: "enable", enabled: false }),
-    onSuccess: onChanged,
-  });
   const sealed = status.messages - status.waiting;
   return (
     <div className="space-y-4 text-sm" data-testid="support-seal-enabled">
@@ -149,6 +165,16 @@ function Enabled({
           </p>
         )}
       </div>
+      {status.missing_keys > 0 && (
+        <p
+          data-testid="support-seal-missing"
+          className="rounded-lg border border-border p-3 text-xs leading-relaxed"
+        >
+          {ar
+            ? "في رسائل قديمة محمية بمفتاح مش موجود بـ Cloudflare، فما بتفتح. إذا لقيته، حطه باسم SUPPORT_CHAT_MASTER_KEY_PREVIOUS وبترجع تفتح."
+            : "Some older messages need a key that is not at Cloudflare, so they do not open. If you find it, add it as SUPPORT_CHAT_MASTER_KEY_PREVIOUS and they open again."}
+        </p>
+      )}
       <p className="text-xs text-muted-foreground">
         {ar ? "بصمة المفتاح: " : "Key fingerprint: "}
         <code dir="ltr">{status.master_id}</code>
@@ -158,12 +184,26 @@ function Enabled({
           ? "احتفظ بالنسخة الاحتياطية من المفتاح بمكان آمن. إذا ضاعت وانحذف المفتاح من Cloudflare، ما حدا بيقدر يفتح الرسائل."
           : "Keep the backup copy of the key safe. If it is lost and the key is removed from Cloudflare, nobody can open the messages."}
       </p>
+      <TurnOff ar={ar} onChanged={onChanged} />
+    </div>
+  );
+}
+
+/** Also offered when the key is missing or different: chats must be able to go on. */
+function TurnOff({ ar, onChanged }: { ar: boolean; onChanged: () => unknown }) {
+  const [confirming, setConfirming] = useState(false);
+  const off = useMutation({
+    mutationFn: () => sealedChat.call({ action: "enable", enabled: false }),
+    onSuccess: onChanged,
+  });
+  return (
+    <div className="space-y-2">
       {confirming ? (
         <div className="space-y-3 rounded-lg border border-border p-3">
           <p>
             {ar
-              ? "الرسائل الجديدة رح ترجع تنحفظ بمفتاح قاعدة البيانات. الرسائل المحمية بتضل محمية ومقروءة."
-              : "New messages will use the database's own key again. Protected messages stay protected and readable."}
+              ? "الرسائل الجديدة رح ترجع تنحفظ بمفتاح قاعدة البيانات. الرسائل المحمية بتضل محمية، وبتفتح طول ما المفتاح موجود بـ Cloudflare."
+              : "New messages will use the database's own key again. Protected messages stay protected, and open as long as the key is at Cloudflare."}
           </p>
           <div className="flex gap-2">
             <button
@@ -193,6 +233,24 @@ function Enabled({
   );
 }
 
+function Unreachable({ ar, onRetry }: { ar: boolean; onRetry: () => unknown }) {
+  return (
+    <div className="space-y-4 text-sm" data-testid="support-seal-unreachable">
+      <p
+        role="alert"
+        className="rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-destructive"
+      >
+        {ar
+          ? "ما قدرنا نفحص الحماية هلق. الرسائل ما بتنبعت لحد ما يرجع الاتصال، ومنضل نجرّب لحالنا."
+          : "Protection could not be checked. Messages are not sent until the connection is back; this page keeps trying."}
+      </p>
+      <button type="button" className={secondary} onClick={() => void onRetry()}>
+        {ar ? "جرّب مرة تانية" : "Try again"}
+      </button>
+    </div>
+  );
+}
+
 function Setup({
   status,
   ar,
@@ -207,6 +265,7 @@ function Setup({
   const [copied, setCopied] = useState("");
   const [backup, setBackup] = useState("");
   const [checking, setChecking] = useState(false);
+  const [lost, setLost] = useState(false);
   const enable = useMutation({
     mutationFn: async () => {
       // Only the fingerprint of the pasted copy leaves this page.
@@ -216,17 +275,17 @@ function Setup({
       } catch {
         throw new SealedChatError(400, "SEAL_BACKUP", "Not a key");
       }
-      await sealedChat.call({ action: "enable", enabled: true, fingerprint });
+      await sealedChat.call({ action: "enable", enabled: true, fingerprint, lost });
     },
     onSuccess: async () => {
-      sealedChat.noteSealed();
       setBackup("");
       setKey("");
       await onChanged();
     },
   });
-  const wrongBackup =
-    enable.error instanceof SealedChatError && enable.error.code === "SEAL_BACKUP";
+  const refusal = enable.error instanceof SealedChatError ? enable.error.code : "";
+  const wrongBackup = refusal === "SEAL_BACKUP";
+  const needsPrevious = refusal === "SEAL_PREVIOUS" || lost;
   const copy = (name: string, text: string) =>
     void navigator.clipboard.writeText(text).then(
       () => setCopied(name),
@@ -353,6 +412,27 @@ function Setup({
               className="block min-h-11 w-full rounded-lg border border-input bg-card px-3"
             />
           </label>
+          {needsPrevious && (
+            <div className="space-y-2 rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-xs leading-relaxed">
+              <p role="alert">
+                {ar
+                  ? "في رسائل محمية بالمفتاح القديم. إذا عندك نسخة منه، حطه بـ Cloudflare باسم SUPPORT_CHAT_MASTER_KEY_PREVIOUS وجرّب مرة تانية، وبيضل كل شي يفتح."
+                  : "Some messages are protected by the previous key. If you have a copy, add it at Cloudflare as SUPPORT_CHAT_MASTER_KEY_PREVIOUS and try again, and everything keeps opening."}
+              </p>
+              <label className="flex min-h-10 items-center gap-2 font-medium">
+                <input
+                  type="checkbox"
+                  data-testid="support-seal-lost"
+                  checked={lost}
+                  onChange={(event) => setLost(event.target.checked)}
+                  className="size-4"
+                />
+                {ar
+                  ? "المفتاح القديم ضاع. كمّل بالجديد، والرسائل القديمة المحمية ما رح تفتح."
+                  : "The previous key is lost. Continue with the new one; older protected messages will not open."}
+              </label>
+            </div>
+          )}
           <button
             type="submit"
             className={primary}
@@ -369,10 +449,11 @@ function Setup({
                 : "This copy is not the key at Cloudflare. Nothing was changed."}
             </p>
           ) : (
-            enable.isError && <Failed ar={ar} />
+            enable.isError && refusal !== "SEAL_PREVIOUS" && <Failed ar={ar} />
           )}
         </form>
       )}
+      {status.enabled && <TurnOff ar={ar} onChanged={onChanged} />}
     </div>
   );
 }

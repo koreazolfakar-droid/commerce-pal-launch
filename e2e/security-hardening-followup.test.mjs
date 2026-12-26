@@ -37,7 +37,7 @@ test("privileged dashboard RPC implementations live in private schema", () => {
 
 test("server mutation limiting uses shared Supabase storage without raw IP persistence", () => {
   assert.match(serverLimiter, /consume_edge_rate_limit/);
-  assert.match(serverLimiter, /server-mutation:/);
+  assert.match(serverLimiter, /options\.scope \?\? "server-mutation"/);
   assert.match(serverLimiter, /sha256/);
   assert.doesNotMatch(serverLimiter, /edge_rate_limits.*insert|from\("edge_rate_limits"\)/s);
 });

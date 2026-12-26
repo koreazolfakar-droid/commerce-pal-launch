@@ -90,22 +90,6 @@ async function openSupportMessages(messages: SupportMessage[]): Promise<SupportM
   });
 }
 
-/** Sends through the Worker, or returns null when sealing is off and the database takes the text. */
-async function sendSealed(input: {
-  customer: string; sender: SupportMessage["sender"]; body: string; viewer?: string; request?: string;
-  reply?: string | null; product?: string | null; variant?: string | null;
-}, signal?: AbortSignal): Promise<{ id: string; created_at: string } | null> {
-  if (!(await sealedChat.sealed())) return null;
-  const viewer = input.viewer ?? (await supabase.auth.getSession()).data.session?.user.id;
-  try {
-    return await sealedChat.call({ action: "send", ...input, viewer, request: input.request ?? crypto.randomUUID() }, signal);
-  } catch (error) {
-    if (error instanceof SealedChatError && error.code === "SEAL_OFF") return null;
-    throw error;
-  }
-}
-const sealingRequired = (error: { code?: string; message: string } | null | undefined) =>
-  error?.code === "55000" && error.message.includes("Sealed support chat required");
 const productUnavailable = (error: { code?: string; message: string } | null | undefined) =>
   error?.code === "22023" && error.message.includes("Product or variant unavailable");
 
@@ -152,7 +136,7 @@ export async function loadSupportThread(customerId: string, page: number, cursor
 }
 
 export class SupportOutboxError extends Error {
-  constructor(readonly retryable: boolean) { super("Support message could not be sent"); }
+  constructor(readonly retryable: boolean, readonly retryAfter = 0) { super("Support message could not be sent"); }
 }
 
 export async function sendSupportThreadMessage(customerId: string, sender: SupportMessage["sender"], viewerId: string, entry: SupportOutboxEntry): Promise<{ id: string; created_at: string }> {
@@ -160,42 +144,22 @@ export async function sendSupportThreadMessage(customerId: string, sender: Suppo
   if (!body || body.length > SUPPORT_MAX_LENGTH) throw new SupportOutboxError(false);
   const abort = new AbortController();
   const timeout = setTimeout(() => abort.abort(), 15_000);
-  const sendReadable = (productId: string | null, variantId: string | null) => looseSupabase.rpc("send_store_support_thread_message", {
-    p_customer_id: customerId,
-    p_sender: sender,
-    p_body: body,
-    p_viewer_id: viewerId,
-    p_request_id: entry.requestId,
-    p_reply_to_id: entry.replyId,
-    p_product_id: productId,
-    p_variant_id: variantId,
-  }).abortSignal(abort.signal);
-  type Result = { data: { id: string; created_at: string } | null; error: { code?: string; message: string } | null; status: number };
-  const send = async (productId: string | null, variantId: string | null): Promise<Result> => {
-    const input = { customer: customerId, sender, viewer: viewerId, request: entry.requestId, reply: entry.replyId, product: productId, variant: variantId, body };
-    try {
-      let ack = await sendSealed(input, abort.signal);
-      if (!ack) {
-        const result: Result = await sendReadable(productId, variantId);
-        if (!sealingRequired(result.error)) return result;
-        sealedChat.noteSealed();
-        ack = await sendSealed(input, abort.signal);
-      }
-      return { data: ack, error: null, status: ack ? 200 : 503 };
-    } catch (error) {
-      if (error instanceof SealedChatError) return { data: null, error, status: error.status };
-      throw error;
-    }
-  };
+  const send = (product: string | null, variant: string | null) => sealedChat.call<{ id: string; created_at: string }>({
+    action: "send", customer: customerId, sender, viewer: viewerId, request: entry.requestId, reply: entry.replyId, product, variant, body,
+  }, abort.signal);
   try {
-    let result = await send(entry.productId, entry.variantId);
-    // Purchased items can be discussed after the product has left the catalog.
-    if (entry.productId && entry.allowTextFallback && productUnavailable(result.error)) {
-      result = await send(null, null);
-    }
-    if (!result.error && result.data?.id && result.data?.created_at) return result.data;
+    const ack = await send(entry.productId, entry.variantId).catch((error: SealedChatError) => {
+      // Purchased items can be discussed after the product has left the catalog.
+      if (entry.productId && entry.allowTextFallback && productUnavailable(error)) return send(null, null);
+      throw error;
+    });
+    if (ack.id && ack.created_at) return ack;
+    throw new SupportOutboxError(false);
+  } catch (error) {
+    if (!(error instanceof SealedChatError)) throw error;
     throw new SupportOutboxError(
-      [0, 408, 502, 503, 504].includes(result.status) || ["40001", "40P01", "55P03"].includes(result.error?.code ?? "")
+      [0, 408, 429, 502, 503, 504].includes(error.status) || ["40001", "40P01", "55P03"].includes(error.code),
+      error.retryAfter,
     );
   } finally {
     clearTimeout(timeout);
@@ -205,16 +169,15 @@ export async function sendSupportThreadMessage(customerId: string, sender: Suppo
 export async function sendSupportMessage(customerId: string, sender: SupportMessage["sender"], message: string, product?: Pick<SupportProductContext, "product_id" | "variant_id"> | null): Promise<void> {
   const body = message.trim();
   if (!body || body.length > SUPPORT_MAX_LENGTH) throw new Error("Invalid message length.");
-  const input = { customer: customerId, sender, body, product: product?.product_id ?? null, variant: product?.variant_id ?? null };
-  if (await sendSealed(input)) return;
-  const { error } = product
-    ? await looseSupabase.rpc("send_store_support_product", { p_customer_id: customerId, p_sender: sender, p_body: body, p_product_id: product.product_id, p_variant_id: product.variant_id })
-    : await looseSupabase.rpc("send_store_support_message", { p_customer_id: customerId, p_sender: sender, p_body: body });
-  if (sealingRequired(error)) {
-    sealedChat.noteSealed();
-    if (await sendSealed(input)) return;
-  }
-  if (error) throw Object.assign(new Error(error.message), { code: error.code });
+  const viewer = (await supabase.auth.getSession()).data.session?.user.id;
+  await sealedChat.call({ action: "send", customer: customerId, sender, viewer, body, product: product?.product_id ?? null, variant: product?.variant_id ?? null });
+}
+
+/** An item request or a decision about one: the order and its message change together. */
+export async function changeSupportOrderAddition<T>(customerId: string, operation: "request" | "approve" | "reject", details: {
+  id: string; order?: string; variant?: string; quantity?: number; price?: number; total?: number;
+}): Promise<T> {
+  return (await sealedChat.call<{ result: T }>({ action: "addition", customer: customerId, operation, ...details })).result;
 }
 
 export type SupportInboxFilter = "all" | "needs_reply" | "unread" | "open" | "closed" | "archived" | "blocked" | "pinned" | "vip";
@@ -255,17 +218,14 @@ export async function loadSupportInbox(page = 0, filter: SupportInboxFilter = "a
 }
 
 export async function supportInboxAction(customerId: string, action: "read" | "pin" | "archive" | "category" | "note" | "mark_read" | "mark_all_read" | "mark_unread", value: string | null = null): Promise<SupportInboxPreferences | null> {
-  if (action === "note" && await sealedChat.sealed()) {
+  if (action === "note") {
     const { note } = await sealedChat.call<{ note: string }>({ action: "note", customer: customerId, note: value ?? "" });
     const saved = await supportInboxAction(customerId, "read");
     return saved && { ...saved, note };
   }
   const { data, error } = await looseSupabase.rpc("support_inbox_action", { p_customer_id: customerId, p_action: action, p_value: value });
   if (error?.code === "PGRST202") return null;
-  if (error) {
-    if (sealingRequired(error)) sealedChat.noteSealed();
-    throw new Error(error.message);
-  }
+  if (error) throw new Error(error.message);
   const preferences = data as SupportInboxPreferences;
   // Only a sealed note is null. An unopened note must fail, or saving would overwrite it.
   if (preferences.note === null)
@@ -291,8 +251,7 @@ export async function loadSupportCustomerProfiles(ids: string[]): Promise<Suppor
 export async function sendSupportOrderStatus(customerId: string, orderNumber: string, ar: boolean): Promise<void> {
   const number = orderNumber.trim();
   if (!/^\d{5}-\d{5}$/.test(number)) throw new Error("Invalid order number.");
-  const { error } = await looseSupabase.rpc("send_store_support_order_status", { p_customer_id: customerId, p_order_number: number, p_ar: ar });
-  if (error) throw new Error(error.message);
+  await sealedChat.call({ action: "order_status", customer: customerId, number, ar });
 }
 
 /** The selected order reference is message text, not an authorization claim.

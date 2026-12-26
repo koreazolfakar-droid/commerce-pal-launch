@@ -1,176 +1,32 @@
 // The chat gateway against the real migrations on PGlite: the database must never hold readable
 // text or an openable key, and every access rule must survive the detour through the Worker.
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
-import { after, before, beforeEach, test } from "node:test";
-import { PGlite } from "@electric-sql/pglite";
-import { pgcrypto } from "@electric-sql/pglite/contrib/pgcrypto";
+import { after, beforeEach, test } from "node:test";
 import { handleSupportChatGateway } from "../src/security/support-chat-gateway.server.ts";
 import { masterKeyId, newMasterKey, parseMasterKey } from "../src/lib/supportSeal.ts";
+import {
+  admin,
+  createSupportChatDb,
+  customer,
+  editor,
+  file,
+  GATEWAY_MIGRATION,
+  id,
+  other,
+  product,
+  token,
+} from "./helpers/support-chat-db.mjs";
 
-const file = (path) => readFile(new URL("../supabase/" + path, import.meta.url), "utf8");
-const id = (n) => `00000000-0000-4000-8000-00000000000${n}`;
-const [customer, other, admin, editor] = [id(1), id(2), id(3), id(4)];
-const product = id(9);
-const db = new PGlite({ extensions: { pgcrypto } });
-const master = newMasterKey();
-const fingerprint = await masterKeyId(parseMasterKey(master));
-let env;
-
-const token = (user) =>
-  `Bearer h.${Buffer.from(JSON.stringify({ sub: user })).toString("base64url")}.s`;
-
-async function as(user, query, params = []) {
-  return db.transaction(async (tx) => {
-    await tx.exec("set local role authenticated");
-    await tx.query("select set_config('request.jwt.claims', $1, true)", [
-      JSON.stringify({ sub: user }),
-    ]);
-    return (await tx.query(query, params)).rows;
-  });
-}
-
-// PostgREST, reduced to what the gateway uses.
-const calls = [];
-async function postgrest(url, init) {
-  const name = new URL(url).pathname.split("/").pop();
-  const args = JSON.parse(init.body);
-  calls.push({ name, args });
-  const user = JSON.parse(Buffer.from(init.headers.authorization.split(".")[1], "base64url")).sub;
-  const names = Object.keys(args);
-  const values = names.map((key) =>
-    args[key] !== null && typeof args[key] === "object" && !/_ids$|_for$|_skip$/.test(key)
-      ? JSON.stringify(args[key])
-      : args[key],
-  );
-  try {
-    const rows = await as(
-      user,
-      `select to_jsonb(public.${name}(${names.map((key, i) => `${key} => $${i + 1}`)})) as result`,
-      values,
-    );
-    return Response.json(rows[0]?.result ?? null);
-  } catch (error) {
-    return Response.json(
-      { code: error.code, message: error.message },
-      { status: error.code === "42501" ? 403 : 400 },
-    );
-  }
-}
-
-async function gateway(user, input, settings = env, headers = {}) {
-  const response = await handleSupportChatGateway(
-    new Request("https://shop.test/api/support-chat", {
-      method: "POST",
-      headers: { ...(user ? { authorization: token(user) } : {}), ...headers },
-      body: JSON.stringify(input),
-    }),
-    settings,
-    postgrest,
-  );
-  return { status: response.status, ...(await response.json()) };
-}
-const send = (user, body, more = {}, settings) =>
-  gateway(
-    user,
-    {
-      action: "send",
-      customer,
-      sender: user === customer || user === other ? "customer" : "support",
-      viewer: user,
-      request: crypto.randomUUID(),
-      body,
-      ...more,
-    },
-    settings,
-  );
-const open = (user, messages, more = {}, settings) =>
-  gateway(user, { action: "open", messages, ...more }, settings);
-const thread = async (user, target = customer) =>
-  (await as(user, "select public.read_store_support_thread($1) as page", [target]))[0].page
-    .messages;
-const rows = async (table) => (await db.query(`select * from ${table}`)).rows;
-const enable = () => gateway(admin, { action: "enable", enabled: true, fingerprint });
-
-before(async () => {
-  await db.exec(`
-    create role anon; create role authenticated; create role service_role bypassrls;
-    create schema auth; create schema private; create schema extensions; create schema vault;
-    create table auth.users(id uuid primary key, email text, phone text, phone_confirmed_at timestamptz,
-      raw_user_meta_data jsonb default '{}', created_at timestamptz default now());
-    create table auth.identities(user_id uuid, provider text, identity_data jsonb, created_at timestamptz default now());
-    create table public.store_customer_profiles(user_id uuid primary key, full_name text, phone text);
-    create table public.store_orders(id uuid primary key, customer_user_id uuid, public_order_number text);
-    create table public.cms_brands(id uuid, name text, is_visible boolean);
-    create table public.store_categories(id uuid, name text, is_active boolean);
-    create table public.store_products(id uuid primary key, handle text, title text, title_ar text, base_price numeric,
-      compare_at_price numeric, currency text, track_inventory boolean, allow_backorder boolean, stock_quantity integer,
-      brand_id uuid, category_id uuid, status text, published_at timestamptz);
-    create table public.store_product_variants(id uuid, product_id uuid, title text, image_url text, price numeric,
-      compare_at_price numeric, options jsonb, track_inventory boolean, allow_backorder boolean, stock_quantity integer,
-      is_active boolean, sort_order integer);
-    create table public.store_product_images(id uuid, product_id uuid, url text, is_primary boolean, sort_order integer);
-    insert into public.store_products values ('${product}','phone','Secret phone','هاتف',499,null,'USD',false,false,0,null,null,'active',null);
-    create function auth.jwt() returns jsonb language sql stable as
-      $$ select nullif(current_setting('request.jwt.claims', true), '')::jsonb $$;
-    create function auth.uid() returns uuid language sql stable as $$ select (auth.jwt()->>'sub')::uuid $$;
-    create function private.is_dashboard_staff() returns boolean language sql stable as
-      $$ select coalesce(auth.uid() in ('${admin}','${editor}'), false) $$;
-    create function private.is_dashboard_admin() returns boolean language sql stable as
-      $$ select coalesce(auth.uid() = '${admin}', false) $$;
-    grant usage on schema auth, private to authenticated;
-    create table vault.secrets(decrypted_secret text, name text primary key);
-    create view vault.decrypted_secrets as select * from vault.secrets;
-    create function vault.create_secret(secret text, secret_name text, description text, key_id uuid)
-      returns uuid language sql as $$
-        insert into vault.secrets values(secret,secret_name) returning gen_random_uuid() $$;
-    insert into auth.users(id,email) values ('${customer}','customer@example.test'),('${other}','other@example.test'),
-      ('${admin}','admin@example.test'),('${editor}','editor@example.test');
-    create publication supabase_realtime;
-  `);
-  await db.exec(
-    (await file("migrations/20261129140000_store_support_chat.sql")).replace(
-      "create extension if not exists supabase_vault with schema vault;",
-      "",
-    ),
-  );
-  for (const name of [
-    "20261129150000_support_customer_profiles",
-    "20261129160000_support_product_context",
-    "20261129190200_support_conversation_lifecycle",
-    "20261129220000_support_inbox_workspace",
-    "20261130090701_support_chat_v2_thread",
-    "20261213190000_support_customer_unread",
-    "20261226120000_support_block_deletes_chat",
-  ])
-    await db.exec(await file(`migrations/${name}.sql`));
-  await db.exec("update private.support_thread_settings set enabled = true");
-  await db.exec(
-    "begin;" + (await file("migrations/20261226150000_support_chat_sealed.sql")) + "commit;",
-  );
-});
+const chat = await createSupportChatDb();
+const { db, master, fingerprint, env, calls, as, gateway, send, open, thread, rows, enable } = chat;
 after(() => db.close());
-
-beforeEach(async () => {
-  calls.length = 0;
-  env = {
-    SUPABASE_URL: "https://db.test",
-    SUPABASE_PUBLISHABLE_KEY: "public",
-    SUPPORT_CHAT_MASTER_KEY: master,
-  };
-  await db.exec(`
-    delete from public.store_support_messages; delete from private.support_conversation_state;
-    delete from private.support_conversation_closures; delete from private.support_inbox_preferences;
-    delete from private.support_chat_keys; delete from private.support_access_log;
-    delete from public.store_support_signals;
-    update private.support_sealed_settings set enabled = false, master_id = null;
-  `);
-});
+beforeEach(chat.reset);
 
 test("nothing changes until an admin turns sealing on with a matching backup", async () => {
   await as(customer, "select public.send_store_support_message($1,'customer','Plain')", [customer]);
   assert.equal((await thread(admin))[0].body, "Plain");
-  assert.equal((await send(customer, "x")).code, "SEAL_OFF");
+  assert.equal((await send(customer, "Also plain")).status, 200);
+  assert.equal((await rows("private.support_chat_keys")).length, 0);
   assert.equal((await gateway(editor, { action: "status" })).status, 403);
   assert.equal(
     (await gateway(customer, { action: "enable", enabled: true, fingerprint })).status,
@@ -191,7 +47,7 @@ test("nothing changes until an admin turns sealing on with a matching backup", a
   assert.equal((await enable()).status, 200);
   const status = await gateway(admin, { action: "status" });
   assert.equal(status.enabled, true);
-  assert.equal(status.waiting, 1);
+  assert.equal(status.waiting, 2);
   assert.equal(status.worker_key, fingerprint);
 });
 
@@ -247,10 +103,6 @@ test("a customer opens only their own chat, and a blocked one opens nothing", as
   assert.equal((await send(other, "Forged", { customer })).status, 403);
   assert.equal((await send(customer, "Forged", { sender: "support" })).status, 403);
   assert.equal((await send(customer, "Forged", { viewer: other })).status, 403);
-  await assert.rejects(
-    as(other, "select public.support_sealed_key($1,'customer')", [customer]),
-    /denied/,
-  );
   await assert.rejects(as(other, "select * from private.support_chat_keys"), /permission denied/);
 
   await as(admin, "select public.support_conversation_lifecycle($1,'block')", [customer]);
@@ -343,18 +195,14 @@ test("older messages are sealed in batches, unchanged, and a broken chat does no
   await as(other, "select public.send_store_support_message($1,'customer','Other old')", [other]);
   const before = await thread(admin);
   await enable();
-  // A customer can only spoil their own chat key.
-  await as(other, "select public.support_sealed_key_add($1,'customer',gen_random_uuid(),$2,$3)", [
-    other,
-    Buffer.alloc(61, 1).toString("base64"),
-    fingerprint,
-  ]);
+  // A chat whose key was damaged gets a new one.
+  await send(other, "New", { customer: other });
+  await db.exec("update private.support_chat_keys set wrapped = decode(repeat('01',61),'hex')");
   assert.equal((await gateway(editor, { action: "upkeep" })).status, 403);
   const run = await gateway(admin, { action: "upkeep" });
-  assert.equal(run.saved, 3);
-  assert.deepEqual(run.skipped, [other]);
-  assert.equal((await gateway(admin, { action: "upkeep", skip: run.skipped })).saved, 0);
-  assert.equal((await gateway(admin, { action: "status" })).waiting, 1);
+  assert.deepEqual([run.saved, run.skipped], [4, []]);
+  assert.equal((await gateway(admin, { action: "upkeep" })).saved, 0);
+  assert.equal((await gateway(admin, { action: "status" })).waiting, 0);
 
   const page = await thread(admin);
   assert.ok(page.every((m) => m.body === null));
@@ -504,7 +352,7 @@ test("the gateway refuses malformed requests and never explains internal failure
   const get = await handleSupportChatGateway(
     new Request("https://shop.test/api/support-chat"),
     env,
-    postgrest,
+    { send: chat.postgrest, limit: async () => ({ allowed: true, retryAfter: 0 }) },
   );
   assert.equal(get.status, 405);
   const down = await handleSupportChatGateway(
@@ -514,8 +362,11 @@ test("the gateway refuses malformed requests and never explains internal failure
       body: JSON.stringify({ action: "open", messages: [customer] }),
     }),
     env,
-    async () => {
-      throw new Error("connect ECONNREFUSED secret-host");
+    {
+      limit: async () => ({ allowed: true, retryAfter: 0 }),
+      send: async () => {
+        throw new Error("connect ECONNREFUSED secret-host");
+      },
     },
   );
   assert.equal(down.status, 503);
@@ -529,6 +380,8 @@ test("the migration rolls back while nothing is sealed, and refuses afterwards",
   await assert.rejects(db.exec(down), /Sealed messages exist/);
   await db.exec("rollback");
   await db.exec("delete from public.store_support_messages");
+  await gateway(admin, { action: "enable", enabled: false });
+  await db.exec(await file(`rollbacks/${GATEWAY_MIGRATION}.down.sql`));
   await db.exec(down);
   const left = await db.query(
     "select proname from pg_proc where proname like '%sealed%' or prosrc like '%support_message_text%' or prosrc like '%support_chat_keys%' or prosrc like '%chat_key_id%'",
@@ -536,8 +389,7 @@ test("the migration rolls back while nothing is sealed, and refuses afterwards",
   assert.deepEqual(left.rows, []);
   await as(customer, "select public.send_store_support_message($1,'customer','Plain')", [customer]);
   assert.equal((await thread(admin))[0].body, "Plain");
-  await db.exec(
-    "begin;" + (await file("migrations/20261226150000_support_chat_sealed.sql")) + "commit;",
-  );
+  for (const name of ["20261226150000_support_chat_sealed", GATEWAY_MIGRATION])
+    await db.exec("begin;" + (await file(`migrations/${name}.sql`)) + "commit;");
   assert.equal((await thread(admin))[0].body, "Plain");
 });
