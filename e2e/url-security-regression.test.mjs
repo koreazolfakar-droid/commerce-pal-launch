@@ -15,6 +15,14 @@ const brandData = await readFile(
   new URL("../src/dashboard/data/brands.ts", import.meta.url),
   "utf8",
 );
+const heroScene = await readFile(
+  new URL("../src/components/HeroScene.tsx", import.meta.url),
+  "utf8",
+);
+const heroBannersPage = await readFile(
+  new URL("../src/dashboard/pages/HeroBannersPage.tsx", import.meta.url),
+  "utf8",
+);
 const navigationData = await readFile(
   new URL("../src/dashboard/data/navigation.ts", import.meta.url),
   "utf8",
@@ -37,4 +45,15 @@ test("dashboard saves reject unsafe navigation and brand destinations", () => {
   assert.match(navigationData, /const safe = safeStoreHref\(href\)/);
   assert.match(brandData, /const safeWebsite = rawWebsite \? safeStoreHref\(rawWebsite\) : null/);
   assert.match(brandData, /Brand website must be a site path/);
+});
+
+test("hero custom URLs use safeStoreHref on the storefront and in the dashboard (N-02)", () => {
+  assert.match(heroScene, /import \{ safeStoreHref \} from "@\/lib\/safeUrl"/);
+  assert.match(heroScene, /if \(type === "url"\) return safeStoreHref\(value\) \?\? undefined;/);
+  assert.doesNotMatch(heroScene, /\/\^\\\/\(\?!\\\/\)\//, "HeroScene must not keep its own leading-slash regex");
+  assert.match(heroBannersPage, /import \{ safeStoreHref \} from "@\/lib\/safeUrl"/);
+  const validator = heroBannersPage.match(/function isSafeHeroCustomUrl\(value: string\) \{[\s\S]*?\n\}/)?.[0] ?? "";
+  assert.match(validator, /const href = safeStoreHref\(value\);/);
+  assert.match(validator, /return href !== null && !href\.startsWith\("#"\);/);
+  assert.doesNotMatch(validator, /\/\^\\\/\(\?!\\\/\)\//);
 });
