@@ -19,55 +19,46 @@ export type HomeAdCard = {
 };
 
 const READ_TIMEOUT_MS = 5_000;
-/** The page itself waits for this read, so it gives up early and leaves it to the browser. */
-const SERVER_READ_TIMEOUT_MS = 800;
+/** How long the page the server sends waits for the cards once its hero is there. */
+export const AD_CARDS_GRACE_MS = 120;
 
 /**
  * Reads the cards a visitor may see. Row level security already drops the ones
  * that are off or outside their dates. A card of a brand or collection that is
  * hidden is dropped here, because its page would not open.
  */
-async function fetchAdCards(timeout = READ_TIMEOUT_MS): Promise<HomeAdCard[]> {
-  const signal = AbortSignal.timeout(timeout);
-  const cards = await publicSupabase
-    .from("cms_ad_cards")
-    .select(
-      "id,link_type,link_slug,title_ar,title_en,logo_url,image_url,product_ids,ends_at,placement",
-    )
-    .order("sort_order", { ascending: true })
-    .abortSignal(signal);
-  if (cards.error) throw cards.error;
-
-  const slugs = (type: AdCardLinkType) =>
-    cards.data.filter((row) => row.link_type === type).map((row) => row.link_slug);
-  const brandSlugs = slugs("brand");
-  const collectionSlugs = slugs("collection");
-  const [brands, collections] = await Promise.all([
-    brandSlugs.length
-      ? publicSupabase
-          .from("cms_brands")
-          .select("slug,name,logo_url")
-          .eq("is_visible", true)
-          .in("slug", brandSlugs)
-          .abortSignal(signal)
-      : null,
-    collectionSlugs.length
-      ? publicSupabase
-          .from("store_collections")
-          .select("handle,title")
-          .eq("is_active", true)
-          .in("handle", collectionSlugs)
-          .abortSignal(signal)
-      : null,
+async function fetchAdCards(): Promise<HomeAdCard[]> {
+  const signal = AbortSignal.timeout(READ_TIMEOUT_MS);
+  // All at once: asking for the brand of each card after the cards would take
+  // twice as long, and the page the server sends waits for this. Both lists are short.
+  const [cards, brands, collections] = await Promise.all([
+    publicSupabase
+      .from("cms_ad_cards")
+      .select(
+        "id,link_type,link_slug,title_ar,title_en,logo_url,image_url,product_ids,ends_at,placement",
+      )
+      .order("sort_order", { ascending: true })
+      .abortSignal(signal),
+    publicSupabase
+      .from("cms_brands")
+      .select("slug,name,logo_url")
+      .eq("is_visible", true)
+      .abortSignal(signal),
+    publicSupabase
+      .from("store_collections")
+      .select("handle,title")
+      .eq("is_active", true)
+      .abortSignal(signal),
   ]);
-  if (brands?.error) throw brands.error;
-  if (collections?.error) throw collections.error;
+  if (cards.error) throw cards.error;
+  if (brands.error) throw brands.error;
+  if (collections.error) throw collections.error;
 
   const pages = new Map<string, { name: string; logoUrl: string }>([
-    ...(brands?.data ?? []).map(
+    ...brands.data.map(
       (row) => [`brand:${row.slug}`, { name: row.name, logoUrl: row.logo_url ?? "" }] as const,
     ),
-    ...(collections?.data ?? []).map(
+    ...collections.data.map(
       (row) => [`collection:${row.handle}`, { name: row.title, logoUrl: "" }] as const,
     ),
   ]);
@@ -99,13 +90,13 @@ async function fetchAdCards(timeout = READ_TIMEOUT_MS): Promise<HomeAdCard[]> {
  */
 export async function fetchAdCardsOnServer(): Promise<HomeAdCard[] | null> {
   if (typeof window !== "undefined") return null;
-  return fetchAdCards(SERVER_READ_TIMEOUT_MS).catch(() => null);
+  return fetchAdCards().catch(() => null);
 }
 
 export const adCardsQueryOptions = () =>
   queryOptions({
     queryKey: ["storefront", "ad-cards"],
-    queryFn: () => fetchAdCards(),
+    queryFn: fetchAdCards,
     staleTime: 60_000,
     // Like the hero: an open page catches up when the customer comes back to it.
     refetchOnWindowFocus: true,
