@@ -26,6 +26,8 @@ import { homepageConfiguredProductsQueryOptions } from "@/lib/queries";
 import type { StoreProduct } from "@/lib/storeTypes";
 import { useCartStore } from "@/stores/cartStore";
 
+const STEPPER_IDLE_MS = 3000;
+
 type LinkTarget = { linkType: AdCardLinkType; linkSlug: string };
 
 function AdCardLink({
@@ -50,7 +52,9 @@ function AdCardProduct({ product }: { product: StoreProduct }) {
   const addItem = useCartStore((state) => state.addItem);
   const updateQuantity = useCartStore((state) => state.updateQuantity);
   const [busy, setBusy] = useState(false);
-  const addButton = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState(false);
+  const cornerButton = useRef<HTMLButtonElement>(null);
+  const stepper = useRef<HTMLDivElement>(null);
   const { node } = product;
   const title = (language === "ar" && node.titleAr?.trim()) || node.title;
   const image = node.images.edges[0]?.node;
@@ -64,6 +68,7 @@ function AdCardProduct({ product }: { product: StoreProduct }) {
 
   const add = async () => {
     if (!variant || busy) return;
+    setOpen(false);
     setBusy(true);
     try {
       const added = await addItem({
@@ -81,6 +86,12 @@ function AdCardProduct({ product }: { product: StoreProduct }) {
     }
   };
 
+  /** Back to the small mark in the corner; a keyboard goes on from there. */
+  const close = (focused = stepper.current?.contains(document.activeElement)) => {
+    setOpen(false);
+    if (focused) window.requestAnimationFrame(() => cornerButton.current?.focus());
+  };
+
   const change = async (next: number) => {
     if (!variant || busy) return;
     setBusy(true);
@@ -89,9 +100,17 @@ function AdCardProduct({ product }: { product: StoreProduct }) {
     } finally {
       setBusy(false);
     }
-    // The minus button is gone now; a keyboard goes on from the add button.
-    if (next === 0) window.requestAnimationFrame(() => addButton.current?.focus());
+    if (next === 0) close(true);
   };
+
+  // The quantity covers a part of the picture, so it leaves when it is not used.
+  useEffect(() => {
+    if (!open || busy) return;
+    const timer = window.setTimeout(() => {
+      if (!stepper.current?.querySelector(":focus-visible")) close();
+    }, STEPPER_IDLE_MS);
+    return () => window.clearTimeout(timer);
+  }, [open, busy, quantity]);
 
   return (
     <li className="ad-card-product" data-testid="ad-card-product">
@@ -117,10 +136,18 @@ function AdCardProduct({ product }: { product: StoreProduct }) {
             <bdi>-{discount}%</bdi>
           </span>
         ) : null}
-        {/* In the corner of the picture, like the other home cards, so it takes no row of its own. */}
-        {quantity > 0 ? (
+        {/* A small mark in the corner of the picture: a +, then the number in the bag, which opens the quantity. */}
+        {open && quantity > 0 ? (
           <div
+            ref={stepper}
             role="group"
+            onKeyDown={(event) => {
+              if (event.key === "Escape") close();
+            }}
+            onBlur={(event) => {
+              const next = event.relatedTarget;
+              if (next && !event.currentTarget.contains(next)) setOpen(false);
+            }}
             aria-label={
               language === "ar" ? `كمية ${title}: ${quantity}` : `${title} quantity ${quantity}`
             }
@@ -137,6 +164,7 @@ function AdCardProduct({ product }: { product: StoreProduct }) {
             </button>
             <span>{quantity}</span>
             <button
+              autoFocus
               type="button"
               onClick={() => void change(quantity + 1)}
               disabled={busy}
@@ -152,18 +180,28 @@ function AdCardProduct({ product }: { product: StoreProduct }) {
           </div>
         ) : (
           <button
-            ref={addButton}
+            ref={cornerButton}
             type="button"
-            onClick={() => void add()}
+            onClick={() => (quantity > 0 ? setOpen(true) : void add())}
             disabled={busy || !variant}
-            aria-label={language === "ar" ? `أضف ${title} إلى السلة` : `Add ${title} to bag`}
+            aria-label={
+              quantity > 0
+                ? language === "ar"
+                  ? `تعديل كمية ${title}: ${quantity}`
+                  : `Change ${title} quantity: ${quantity}`
+                : language === "ar"
+                  ? `أضف ${title} إلى السلة`
+                  : `Add ${title} to bag`
+            }
             className="press ad-card-add"
           >
             <span>
               {busy ? (
-                <Loader2 aria-hidden className="size-(--sc-icon-size-sm) animate-spin" />
+                <Loader2 aria-hidden className="size-3.5 animate-spin" />
+              ) : quantity > 0 ? (
+                quantity
               ) : (
-                <Plus aria-hidden className="size-(--sc-icon-size-sm)" strokeWidth={2.2} />
+                <Plus aria-hidden className="size-3.5" strokeWidth={2.2} />
               )}
             </span>
           </button>

@@ -175,7 +175,7 @@ describe("the ad card on the home page", () => {
     const stage = card(page).getByTestId("ad-card-product").nth(1).locator("a").first();
     const image = await stage.boundingBox();
     const mark = await add.locator("span").boundingBox();
-    assert.ok(mark.width <= 32 && mark.height <= 32, "the + is small");
+    assert.ok(mark.width <= 24 && mark.height <= 24, "the + is small");
     // The room to tap may reach a little past the picture; what the customer sees may not.
     const inside = (inner, outer, reach = 0.5) =>
       inner.x >= outer.x - reach &&
@@ -195,21 +195,41 @@ describe("the ad card on the home page", () => {
     assert.ok(roomUnderNames < 1, "nothing takes room under the names");
     const height = (await card(page).boundingBox()).height;
     await add.click();
-    // The button becomes a quantity, so the customer sees what is in the bag.
+    // The + becomes the number in the bag, and stays as small.
+    const inBag = (count) =>
+      card(page).getByRole("button", { name: `Change ${label("a-phone")} quantity: ${count}` });
+    await inBag(1).waitFor();
+    const number = await inBag(1).locator("span").boundingBox();
+    assert.ok(number.width <= 24 && number.height <= 24, "the number is as small as the +");
+    assert.equal(await card(page).getByRole("group").count(), 0, "the picture stays free");
+    await snap(page, "ad-card-in-bag");
+    // A tap on the number opens the quantity, and it leaves by itself.
     const quantity = card(page).getByRole("group", { name: `${label("a-phone")} quantity 1` });
+    await inBag(1).click();
     await quantity.waitFor();
     assert.ok(
-      inside(await quantity.boundingBox(), await stage.boundingBox(), 3.5),
+      inside(await quantity.boundingBox(), await stage.boundingBox(), 5.5),
       "the quantity stays on its picture",
     );
-    assert.equal(await card(page).getByRole("group").count(), 1, "the other products keep their +");
     assert.equal((await card(page).boundingBox()).height, height, "the card keeps its height");
     await snap(page, "ad-card-quantity");
+    await quantity.waitFor({ state: "detached", timeout: 10_000 });
     const step = (name) =>
-      card(page).getByRole("button", { name: `${name} ${label("a-phone")} quantity` });
+      card(page).getByRole("button", { name: `${name} ${label("a-phone")} quantity`, exact: true });
+    // A keyboard keeps it open, leaves with Escape, and is never lost.
+    const focused = (name) =>
+      page.waitForFunction((label) => document.activeElement?.ariaLabel === label, name);
+    await inBag(1).focus();
+    await page.keyboard.press("Enter");
+    await focused(`Increase ${label("a-phone")} quantity`);
+    await page.keyboard.press("Escape");
+    await focused(`Change ${label("a-phone")} quantity: 1`);
+    await inBag(1).click();
     await step("Decrease").click();
     await add.waitFor();
+    await focused(`Add ${label("a-phone")} to bag`);
     await add.click();
+    await inBag(1).click();
     await step("Increase").click();
     await card(page)
       .getByRole("group", { name: `${label("a-phone")} quantity 2` })
