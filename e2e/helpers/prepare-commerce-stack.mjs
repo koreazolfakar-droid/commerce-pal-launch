@@ -75,6 +75,23 @@ if (process.argv.includes("--stop")) {
     // definition. Bootstrap the real, idempotent definition, never a mock.
     "20260927090000_test_specification_prerequisite.sql":
       "supabase/migrations/20260928060000_product_specifications_end_to_end.sql",
+    // SEC-13: superseded files that must never reach a real database live in
+    // supabase/migrations_archive/. The local stack still replays them under
+    // their original names, so its order and content stay the same.
+    "20260914025402_638b1b0b-44c0-4f90-82e7-68cedf08cc7a.sql":
+      "supabase/migrations_archive/20260914025402_638b1b0b-44c0-4f90-82e7-68cedf08cc7a.sql",
+    "20260914025419_a48f3676-ba5b-40cf-8bfe-94379bf33beb.sql":
+      "supabase/migrations_archive/20260914025419_a48f3676-ba5b-40cf-8bfe-94379bf33beb.sql",
+    "20260914025459_bf008291-531f-42a8-b8e8-fbe7de044a99.sql":
+      "supabase/migrations_archive/20260914025459_bf008291-531f-42a8-b8e8-fbe7de044a99.sql",
+    "20260914034000_security_scan_hardening.sql":
+      "supabase/migrations_archive/20260914034000_security_scan_hardening.sql",
+    "20260914040500_disable_admin_self_promotion.sql":
+      "supabase/migrations_archive/20260914040500_disable_admin_self_promotion.sql",
+    "20260923221858_69bb4a02-53a1-4a64-8c01-6446cc744c58.sql":
+      "supabase/migrations_archive/20260923221858_69bb4a02-53a1-4a64-8c01-6446cc744c58.sql",
+    "20260924014746_a25421de-e73a-4d12-ae05-2af37ca06c5b.sql":
+      "supabase/migrations_archive/20260924014746_a25421de-e73a-4d12-ae05-2af37ca06c5b.sql",
   };
   const files = [...originals, ...Object.keys(fixtures)].sort();
   // Two historical files share a version. Use unique local versions, keeping

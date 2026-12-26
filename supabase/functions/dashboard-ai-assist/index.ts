@@ -10,13 +10,28 @@ const DEFAULT_MODEL = "gemini-3.5-flash-lite";
 const MAX_BODY_BYTES = 64 * 1024;
 const GEMINI_TIMEOUT_MS = 25_000;
 
-const allowedOrigins = new Set([
+// Exact origins only. Lovable/GPT-Engineer preview wildcards were removed (SEC-09): anyone can host
+// a site on those domains and the project no longer uses Lovable. Local dev origins are accepted
+// only when ALLOW_NON_PRODUCTION_ORIGINS=true, the same switch create-order uses.
+const PRODUCTION_ORIGINS = new Set([
   "https://spacecallapp.store",
   "https://www.spacecallapp.store",
   "https://app.spacecallapp.store",
+]);
+
+const NON_PRODUCTION_ORIGINS = new Set([
   "http://localhost:3000",
   "http://localhost:5173",
 ]);
+
+function allowNonProductionOrigins() {
+  return Deno.env.get("ALLOW_NON_PRODUCTION_ORIGINS")?.trim().toLowerCase() === "true";
+}
+
+function originAllowed(origin: string) {
+  if (PRODUCTION_ORIGINS.has(origin)) return true;
+  return allowNonProductionOrigins() && NON_PRODUCTION_ORIGINS.has(origin);
+}
 
 const allowedEntities = new Set(["product", "category", "brand", "collection", "seo_page"]);
 const allowedActions = new Set(["research_fill", "seo", "validate"]);
@@ -221,27 +236,6 @@ async function readJsonBody(req: Request): Promise<AiBody> {
   }
 
   return JSON.parse(text) as AiBody;
-}
-
-const TRUSTED_PREVIEW_SUFFIXES = [
-  ".lovable.app",
-  ".lovableproject.com",
-  ".lovableproject-dev.com",
-  ".gpt-eng.com",
-  ".gptengineer.run",
-];
-
-function originAllowed(origin: string) {
-  if (allowedOrigins.has(origin)) return true;
-  try {
-    const u = new URL(origin);
-    return (
-      u.protocol === "https:" &&
-      TRUSTED_PREVIEW_SUFFIXES.some((suffix) => u.hostname.endsWith(suffix))
-    );
-  } catch {
-    return false;
-  }
 }
 
 function cors(req: Request) {
@@ -1398,6 +1392,12 @@ async function verifySuggestions(args: {
 }
 
 Deno.serve(async (req) => {
+  // Reject an untrusted browser Origin before any work (CORS headers alone do not stop a POST).
+  // Requests without an Origin header (server-to-server) are not affected.
+  const requestOrigin = req.headers.get("origin")?.trim();
+  if (requestOrigin && !originAllowed(requestOrigin)) {
+    return json(req, { error: "origin_not_allowed" }, 403);
+  }
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors(req) });
   if (req.method !== "POST") return json(req, { error: "method_not_allowed" }, 405);
 
