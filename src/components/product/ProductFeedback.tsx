@@ -5,6 +5,7 @@ import { useCustomerAuth } from "@/components/customer-auth/CustomerAuthProvider
 import { looseSupabase } from "@/integrations/supabase/looseClient";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
+import { isStorefrontFeedbackKnownUnreleased, rememberStorefrontFeedbackUnreleased } from "@/lib/productFeedbackRelease";
 
 type Kind = "review" | "question";
 type Item = { id: string; rating: number | null; body: string; reply: string | null; created_at: string; helpful: number; voted: boolean };
@@ -28,9 +29,14 @@ export default function ProductFeedback({ productId, language }: { productId: st
   const query = useQuery({
     queryKey: key, enabled: !loading,
     queryFn: async (): Promise<Feedback | null> => {
+      // Already learned in this page session that feedback is not released: skip the request.
+      if (isStorefrontFeedbackKnownUnreleased()) return null;
       const { data, error } = await looseSupabase.rpc("read_product_feedback", { p_product_id: productId, p_kind: kind, p_rating: kind === "review" ? filter : null, p_offset: page * PAGE });
       // PGRST202: the reviews database functions are not released yet (supabase/drafts/product_feedback.sql), so the section stays hidden.
-      if (error?.code === FEEDBACK_NOT_RELEASED) return null;
+      if (error?.code === FEEDBACK_NOT_RELEASED) {
+        rememberStorefrontFeedbackUnreleased();
+        return null;
+      }
       if (error) throw new Error("Feedback unavailable");
       return data as Feedback;
     },
@@ -60,7 +66,8 @@ export default function ProductFeedback({ productId, language }: { productId: st
   const canWrite = kind === "question" || data?.eligible;
   const switchKind = (next: Kind) => { setKind(next); setFilter(null); setPage(0); setBody(""); setEditing(false); setNotice(""); };
   const loginOr = (action: () => void) => user ? action() : openAuth();
-  if (data === null) return null;
+  // Hidden while unreleased; also skips the brief "Loading feedback…" on later product views.
+  if (data === null || isStorefrontFeedbackKnownUnreleased()) return null;
   return (
     <section id="product-feedback" aria-labelledby="feedback-heading" className="space-y-5 rounded-2xl border border-border bg-card p-4 sm:p-6">
       <h2 id="feedback-heading" className="text-xl font-semibold">{t("Customer reviews & questions", "مراجعات العملاء والأسئلة")}</h2>

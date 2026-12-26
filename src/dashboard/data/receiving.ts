@@ -1,4 +1,8 @@
 import { loadAllRows, loadRowsByIds } from "@/dashboard/lib/loadAllRows";
+import {
+  PROCUREMENT_ATTACHMENT_TYPE_ERROR,
+  procurementAttachmentMimeType,
+} from "@/dashboard/lib/procurementAttachments";
 import { paidAmount, reorderQuantity } from "@/dashboard/lib/receivingTerms";
 import { rpcArgs } from "@/dashboard/lib/rpcArgs";
 import { getDashboardRole, type DashboardRole } from "@/dashboard/data/catalog";
@@ -1916,6 +1920,8 @@ export async function uploadProcurementAttachment(input: {
   if (input.file.size <= 0) throw new Error("The selected file is empty.");
   if (input.file.size > MAX_PROCUREMENT_FILE_BYTES)
     throw new Error("Attachment must be 20 MB or smaller.");
+  const mimeType = procurementAttachmentMimeType(input.file);
+  if (!mimeType) throw new Error(PROCUREMENT_ATTACHMENT_TYPE_ERROR);
 
   const unique =
     typeof crypto !== "undefined" && "randomUUID" in crypto
@@ -1931,7 +1937,7 @@ export async function uploadProcurementAttachment(input: {
     .from(PROCUREMENT_MEDIA_BUCKET)
     .upload(objectPath, input.file, {
       upsert: false,
-      contentType: input.file.type || "application/octet-stream",
+      contentType: mimeType,
     });
   throwIfError(uploadError, "Uploading procurement attachment failed");
 
@@ -1943,7 +1949,7 @@ export async function uploadProcurementAttachment(input: {
         receiving_id: input.receivingId ?? null,
         file_name: input.file.name,
         storage_path: objectPath,
-        mime_type: input.file.type || null,
+        mime_type: mimeType,
         size_bytes: input.file.size,
         attachment_type: input.attachmentType,
       })

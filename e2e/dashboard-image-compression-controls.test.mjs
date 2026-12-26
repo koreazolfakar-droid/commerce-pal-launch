@@ -74,6 +74,7 @@ test("all dashboard image upload surfaces preview compression before convertible
     "src/dashboard/pages/SettingsPage.tsx",
     "src/dashboard/pages/HeroBannersPage.tsx",
     "src/dashboard/components/SectionBannerForm.tsx",
+    "src/dashboard/components/AdCardForm.tsx",
   ];
 
   for (const path of files) {
@@ -131,6 +132,7 @@ test("global legacy optimizer covers all old dashboard image sources", async () 
     "store_categories",
     "cms_hero_slides",
     "cms_section_banners",
+    "cms_ad_cards",
   ]) {
     assert.match(globalData, new RegExp(table));
   }

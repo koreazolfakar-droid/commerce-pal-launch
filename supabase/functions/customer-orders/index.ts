@@ -2,10 +2,16 @@ import { readBoundedText, RequestBodyTooLargeError } from "../_shared/requestBod
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.116.0";
 
-const ALLOWED_ORIGINS = new Set([
+const PRODUCTION_ORIGINS = new Set([
   "https://spacecallapp.store",
   "https://www.spacecallapp.store",
   "https://app.spacecallapp.store",
+]);
+
+// Local and preview origins are accepted only when the function is started with
+// ALLOW_NON_PRODUCTION_ORIGINS=true (local stacks and tests). Production keeps
+// the default and accepts the three store origins only, like create-order.
+const NON_PRODUCTION_ORIGINS = new Set([
   "http://localhost:3000",
   "http://localhost:5173",
 ]);
@@ -18,9 +24,15 @@ const TRUSTED_PREVIEW_SUFFIXES = [
   ".gptengineer.run",
 ];
 
+function allowNonProductionOrigins() {
+  return Deno.env.get("ALLOW_NON_PRODUCTION_ORIGINS")?.trim().toLowerCase() === "true";
+}
+
 function isAllowedOrigin(origin: string) {
   if (!origin) return true;
-  if (ALLOWED_ORIGINS.has(origin)) return true;
+  if (PRODUCTION_ORIGINS.has(origin)) return true;
+  if (!allowNonProductionOrigins()) return false;
+  if (NON_PRODUCTION_ORIGINS.has(origin)) return true;
 
   try {
     const url = new URL(origin);

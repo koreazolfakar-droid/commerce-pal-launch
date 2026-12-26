@@ -4,11 +4,13 @@ import test from "node:test";
 import ts from "typescript";
 
 const read = (path) => readFile(new URL(path, import.meta.url), "utf8");
-const [source, picker, storefront] = await Promise.all([
+const [source, picker, variantPicker] = await Promise.all([
   read("../src/lib/productColorPalette.ts"),
   read("../src/dashboard/components/products/ProductColorPicker.tsx"),
   read("../src/components/product/VariantPicker.tsx"),
 ]);
+// The storefront swatch mapping lives beside the presets, shared by the product page and the cards.
+const storefront = source;
 const { outputText } = ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
 });
@@ -52,6 +54,7 @@ test("editor preserves custom text, exposes clear and search controls, and avoid
 });
 
 test("storefront uses the same exact swatch mapping before legacy heuristic fallback", () => {
+  assert.match(variantPicker, /productSwatchColor as swatchColor/);
   assert.match(storefront, /const preset = findProductColor\(value\);\s*if \(preset\) return preset\.hex;/);
   assert.match(storefront, /COLOR_WORDS\[normalized\]/);
 });

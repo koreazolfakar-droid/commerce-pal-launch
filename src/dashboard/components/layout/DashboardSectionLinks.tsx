@@ -17,6 +17,7 @@ const workflows = [
     "homepage",
     "homepage/hero",
     "homepage/section-banners",
+    "homepage/ad-cards",
     "navigation",
     "media",
     "seo",

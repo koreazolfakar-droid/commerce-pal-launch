@@ -54,6 +54,12 @@ function load({ validatedUserId = "u1", sessionUserId = "u1", roleRow = { role: 
           filters[column] = value;
           return builder;
         },
+        order() {
+          return builder;
+        },
+        limit() {
+          return builder;
+        },
         async maybeSingle() {
           calls.push({ name: `from:${table}`, at: Date.now(), userId: filters.user_id });
           await wait();

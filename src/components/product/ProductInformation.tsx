@@ -10,12 +10,15 @@ export function ProductInformation({
   box,
   shipping,
   language,
+  deliveryFacts = [],
 }: {
   overview: ContentSection[];
   specifications: SpecGroup[];
   box: ContentSection[];
   shipping: ContentSection[];
   language: "ar" | "en";
+  /** Plain delivery facts (time, fee, payment) shown before the policy links. */
+  deliveryFacts?: string[];
 }) {
   const ar = language === "ar";
   const sections = [
@@ -43,6 +46,16 @@ export function ProductInformation({
       label: ar ? "التوصيل والضمان والإرجاع" : "Delivery, warranty & returns",
       content: (
         <div className="grid gap-4">
+          {deliveryFacts.length ? (
+            <ul data-testid="product-delivery-facts" className="grid gap-1.5 text-sm leading-6 text-foreground/80">
+              {deliveryFacts.map((fact) => (
+                <li key={fact} className="flex gap-2">
+                  <span aria-hidden className="mt-2.5 h-1.5 w-1.5 shrink-0 rounded-full bg-primary" />
+                  <span>{fact}</span>
+                </li>
+              ))}
+            </ul>
+          ) : null}
           <ProseSections sections={shipping} plain language={language} />
           <p className="text-sm leading-6 text-muted-foreground">
             {ar

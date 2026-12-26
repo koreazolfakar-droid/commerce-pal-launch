@@ -61,6 +61,8 @@ function harness(options = {}) {
             ? { role: "editor" } : { role: options.role }, error: null });
         },
         lt() { return Promise.resolve({ error: null }); },
+        order() { return query; },
+        limit() { return query; },
       };
       return query;
     },

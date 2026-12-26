@@ -26,7 +26,11 @@ import {
   navigationCatalogQueryOptions,
   collectionsQueryOptions,
 } from "@/lib/queries";
+import { AdCard } from "@/components/AdCard";
 import { SectionBanner } from "@/components/SectionBanner";
+import { useLiveAdCards } from "@/hooks/useLiveAdCards";
+import type { AdCardPlacement } from "@/lib/adCards";
+import { adCardsQueryOptions, fetchAdCardsOnServer, type HomeAdCard } from "@/lib/adCardsQuery";
 import { sectionBannerView } from "@/lib/sectionBanners";
 import { sectionBannersQueryOptions } from "@/lib/sectionBannersQuery";
 import type { HomepageProductSource } from "@/lib/storefrontData";
@@ -132,7 +136,11 @@ function takeUniqueProducts<T extends { node: { id: string } }>(
 }
 
 export const Route = createFileRoute("/")({
-  loader: async () => ({ heroState: await fetchPublicHeroSlides() }),
+  loader: async () => {
+    // Read next to the hero, and given up on early, so that the hero does not wait for it.
+    const adCards = fetchAdCardsOnServer();
+    return { heroState: await fetchPublicHeroSlides(), adCards: await adCards };
+  },
   staleTime: 0,
   head: ({ loaderData }) => {
     const title = `${SITE_NAME} Lebanon | Official Online Electronics Store`;
@@ -540,9 +548,11 @@ function CmsBuilderSection({ section }: { section: CmsSection }) {
   );
 }
 
+const NO_AD_CARDS: HomeAdCard[] = [];
+
 function Index() {
   const { t, language } = useLanguage();
-  const { heroState } = Route.useLoaderData();
+  const { heroState, adCards: sentAdCards } = Route.useLoaderData();
   const deferredWorkReady = useDeferredHomepageWork();
   const { data: cms = EMPTY_CMS } = useQuery(cmsQueryOptions());
   const homeSections = cms.sections.filter((section) => section.page_slug === "home");
@@ -577,6 +587,22 @@ function Index() {
     ...sectionBannersQueryOptions(),
     enabled: typeof window !== "undefined",
   });
+  const { data: adCards = NO_AD_CARDS } = useQuery({
+    ...adCardsQueryOptions(),
+    enabled: typeof window !== "undefined",
+    initialData: sentAdCards ?? undefined,
+  });
+  const { live: liveAdCards, block: blockAdCard } = useLiveAdCards(adCards);
+  // Not loaded lazily: React would take a card that came with the page away for a
+  // moment when the language changes to the stored one, and the page would jump.
+  const adCardsAt = (...placements: AdCardPlacement[]) => {
+    const cards = placements.flatMap((placement) =>
+      liveAdCards.filter((card) => card.placement === placement),
+    );
+    return cards.length
+      ? cards.map((card) => <AdCard key={card.id} card={card} onBlocked={blockAdCard} />)
+      : null;
+  };
   const dealsBanner = sectionBanners.find(
     (banner) => banner.sectionType === "deals" && banner.sectionSlug === "deals",
   );
@@ -726,6 +752,8 @@ function Index() {
             </section>
           ) : null}
 
+          {adCardsAt("after_featured")}
+
           {deals.length > 0 ? (
             <section id="deals" className="sc-deals-panel scroll-mt-24" data-testid="deals-section">
               <SectionHeader
@@ -764,6 +792,8 @@ function Index() {
             </section>
           ) : null}
 
+          {adCardsAt("after_deals")}
+
           {latest.length > 0 ? (
             <section data-testid="new-items">
               <SectionHeader
@@ -785,6 +815,8 @@ function Index() {
             </section>
           ) : null}
 
+          {adCardsAt("after_new_items")}
+
           {deferredWorkReady ? (
             <Suspense fallback={<SectionFallback />}>
               <LazyBundleSection collections={collections} />
@@ -799,6 +831,7 @@ function Index() {
               ) : (
                 <SectionFallback />
               )}
+              {adCardsAt("after_brand_sections")}
             </Suspense>
           ) : null}
         </>
@@ -841,6 +874,22 @@ function Index() {
         node: <CmsBuilderSection section={section} />,
       })),
   ];
+
+  // A card keeps its place even when the section above it is hidden.
+  for (const [key, order, node] of [
+    ["ad_cards_hero", orderOf("hero", 10), adCardsAt("after_hero")],
+    ["ad_cards_categories", orderOf("categories", 15), adCardsAt("after_categories")],
+    ["ad_cards_brands", orderOf("brands", 20), adCardsAt("after_brands")],
+    [
+      "ad_cards_products",
+      orderOf("featured_products", 30),
+      isLive(featuredSection)
+        ? null
+        : adCardsAt("after_featured", "after_deals", "after_new_items", "after_brand_sections"),
+    ],
+  ] as const) {
+    blocks.push({ key, order: order + 0.5, visible: node !== null, node });
+  }
 
   const orderedBlocks = blocks
     .filter((block) => block.visible)

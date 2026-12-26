@@ -107,11 +107,14 @@ function Header({
       </div>
       <Link
         to={href as "/shop"}
-        aria-label={linkLabel ?? (language === "ar" ? `تسوّق ${title}` : `Shop ${title}`)}
-        className="group -my-1.5 -me-1.5 grid size-11 shrink-0 place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        aria-label={linkLabel ?? (language === "ar" ? `عرض الكل من ${title}` : `View all ${title}`)}
+        className="group -my-1.5 -me-1.5 inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full ps-2 text-(length:--sc-text-product) font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       >
-        {/* 32px to look at, 44px to tap. */}
-        <span className="grid size-7 place-items-center rounded-full bg-secondary text-foreground transition-colors group-hover:bg-accent">
+        {/* The words say what the circle does; the circle stays 28px, the tap area 44px high. */}
+        <span aria-hidden className="whitespace-nowrap">
+          {linkLabel ?? (language === "ar" ? "عرض الكل" : "View all")}
+        </span>
+        <span className="me-2 grid size-7 place-items-center rounded-full bg-secondary text-foreground transition-colors group-hover:bg-accent">
           <ArrowRight aria-hidden className="size-(--sc-icon-size-sm) rtl:rotate-180" />
         </span>
       </Link>

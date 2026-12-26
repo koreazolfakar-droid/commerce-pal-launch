@@ -370,6 +370,77 @@ const ERROR_MESSAGES: Record<string, { en: string; ar: string }> = {
     ar: "هذا السحب يتجاوز حد الكاشير لهذه الوردية. اطلب من المدير.",
   },
   order_cancelled: { en: "The order is cancelled.", ar: "الطلب ملغي." },
+  "order not found": { en: "Order not found.", ar: "الطلب غير موجود." },
+  invoice_not_found: { en: "Invoice not found.", ar: "الفاتورة غير موجودة." },
+  invoice_line_not_found: {
+    en: "That line is not on this invoice. Reload the invoice and try again.",
+    ar: "هذا السطر غير موجود في الفاتورة. أعد تحميل الفاتورة وحاول مجددًا.",
+  },
+  refund_exceeds_invoice: {
+    en: "The refund is more than what is left on this invoice.",
+    ar: "المبلغ المسترد أكبر من المتبقي على هذه الفاتورة.",
+  },
+  void_reason_required: {
+    en: "Write a reason for voiding the invoice.",
+    ar: "اكتب سبب إلغاء الفاتورة.",
+  },
+  idempotency_key_required: {
+    en: "The request could not be sent safely. Reload the page and try again.",
+    ar: "تعذّر إرسال الطلب بأمان. أعد تحميل الصفحة وحاول مجددًا.",
+  },
+  invalid_payload: {
+    en: "The request is not valid. Reload the page and try again.",
+    ar: "الطلب غير صالح. أعد تحميل الصفحة وحاول مجددًا.",
+  },
+  invalid_items: { en: "Add at least one valid item.", ar: "أضف صنفًا صالحًا واحدًا على الأقل." },
+  invalid_item: { en: "One of the items is not valid.", ar: "أحد الأصناف غير صالح." },
+  invalid_quantity: { en: "Enter a valid quantity.", ar: "أدخل كمية صحيحة." },
+  duplicate_variant: {
+    en: "The same product appears twice. Combine it into one line.",
+    ar: "المنتج نفسه مكرر. اجمعه في سطر واحد.",
+  },
+  invalid_pricing: {
+    en: "The price of one of the items is not valid.",
+    ar: "سعر أحد الأصناف غير صالح.",
+  },
+  mixed_currency_order: {
+    en: "All items must be in the same currency.",
+    ar: "يجب أن تكون كل الأصناف بالعملة نفسها.",
+  },
+  invalid_serials: {
+    en: "The serial/IMEI list is not valid for this item.",
+    ar: "قائمة الأرقام التسلسلية/IMEI غير صالحة لهذا الصنف.",
+  },
+  serials_not_tracked: {
+    en: "This product does not use serial numbers. Remove the serials.",
+    ar: "هذا المنتج لا يستخدم أرقامًا تسلسلية. احذف الأرقام التسلسلية.",
+  },
+  invalid_payments: { en: "The payments are not valid.", ar: "الدفعات غير صالحة." },
+  invalid_payment_method: {
+    en: "That payment method is not accepted.",
+    ar: "طريقة الدفع هذه غير مقبولة.",
+  },
+  invalid_payment_reference: {
+    en: "The payment reference is too long or not valid.",
+    ar: "مرجع الدفع طويل جدًا أو غير صالح.",
+  },
+  invalid_register: { en: "Enter a valid register name.", ar: "أدخل اسم صندوق صحيحًا." },
+  invalid_opening_cash: {
+    en: "Enter a valid opening cash amount.",
+    ar: "أدخل مبلغ افتتاح صحيحًا للصندوق.",
+  },
+  invalid_counted_cash: {
+    en: "Enter a valid counted cash amount.",
+    ar: "أدخل مبلغ النقد المعدود بشكل صحيح.",
+  },
+  invalid_cash_movement: {
+    en: "The cash movement is not valid.",
+    ar: "حركة النقد غير صالحة.",
+  },
+  "authentication required": {
+    en: "Your session has ended. Sign in to continue.",
+    ar: "انتهت جلستك. سجّل الدخول للمتابعة.",
+  },
   "dashboard staff required": {
     en: "Your session needs verification again. Sign in to continue.",
     ar: "تحتاج جلستك إلى تحقق جديد. سجّل الدخول للمتابعة.",
@@ -384,12 +455,31 @@ export class BillingError extends Error {
   }
 }
 
+export function billingErrorCodes(): string[] {
+  return Object.keys(ERROR_MESSAGES);
+}
+
+/**
+ * Finds the known code in a database error message. An exact match wins; otherwise the
+ * longest code contained in the message, so "invalid_items" never resolves to "invalid_item".
+ */
+export function billingErrorCode(message: string): string | null {
+  const text = message.trim();
+  if (Object.prototype.hasOwnProperty.call(ERROR_MESSAGES, text)) return text;
+  let best: string | null = null;
+  for (const key of Object.keys(ERROR_MESSAGES)) {
+    if (text.includes(key) && (!best || key.length > best.length)) best = key;
+  }
+  return best;
+}
+
 export function billingErrorMessage(error: unknown, lang: "en" | "ar"): string {
   const raw = error instanceof Error ? error.message : String(error ?? "");
-  const code = error instanceof BillingError ? error.code : raw;
-  for (const [key, message] of Object.entries(ERROR_MESSAGES)) {
-    if (code === key || raw.includes(key)) return message[lang];
-  }
+  const known =
+    error instanceof BillingError && Object.prototype.hasOwnProperty.call(ERROR_MESSAGES, error.code)
+      ? error.code
+      : billingErrorCode(raw);
+  if (known) return ERROR_MESSAGES[known][lang];
   if (/failed to fetch|network/i.test(raw)) {
     return lang === "ar"
       ? "انقطع الاتصال. لم يُسجَّل شيء مرتين: أعد المحاولة بأمان."
@@ -402,7 +492,7 @@ async function call<T>(fn: string, args: Record<string, unknown> = {}): Promise<
   const { data, error } = await looseSupabase.rpc(fn, args);
   if (error) {
     const message = String(error.message ?? error);
-    const code = Object.keys(ERROR_MESSAGES).find((key) => message.includes(key)) ?? "unknown";
+    const code = billingErrorCode(message) ?? "unknown";
     throw new BillingError(code, message);
   }
   return data as T;
