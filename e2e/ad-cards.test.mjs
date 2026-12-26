@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 
-import { adCardStatus, adCardTitle, pickAdCardProducts } from "../src/lib/adCards.ts";
+import { adCardStatus, adCardTitle, pickAdCardProducts, readySoon } from "../src/lib/adCards.ts";
 
 const NOW = Date.parse("2026-06-15T12:00:00Z");
 const PAST = "2026-06-14T12:00:00Z";
@@ -77,4 +77,14 @@ test("the dashboard status follows the switch, the dates and the two places on t
     "waiting",
   ]);
   assert.deepEqual(status(card({ blocked: true, isEnabled: false })), ["off"]);
+});
+
+test("the page does not wait for cards that are late or cannot be read", async () => {
+  const later = (ms) => new Promise((resolve) => setTimeout(() => resolve("cards"), ms));
+  assert.equal(await readySoon(Promise.resolve("cards"), 0), "cards");
+  assert.equal(await readySoon(later(5), 2_000), "cards");
+  assert.equal(await readySoon(Promise.reject(new Error("offline")), 2_000), null);
+  const started = Date.now();
+  assert.equal(await readySoon(later(1_500), 20), null);
+  assert.ok(Date.now() - started < 1_000);
 });
