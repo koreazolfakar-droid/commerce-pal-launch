@@ -260,6 +260,7 @@ try {
 
   // Stock levels: set on the inventory page, used by the reorder list and the scan screen.
   await page.goto(`${origin}/dashboard/inventory`);
+  await page.getByRole("button", { name: /^Phone/, expanded: false }).first().click();
   await page.getByRole("button", { name: /Stock levels: Phone/ }).click();
   await page.getByRole("spinbutton", { name: "Minimum" }).fill("20");
   await page.getByRole("spinbutton", { name: "Maximum" }).fill("5");
@@ -268,7 +269,7 @@ try {
   await page.getByRole("spinbutton", { name: "Maximum" }).fill("30");
   await page.getByRole("button", { name: "Save levels" }).click();
   await page.getByText("Min 20 · Max 30").waitFor();
-  await page.getByText("Below minimum").waitFor();
+  await page.getByText("Below min 20").waitFor();
   await layouts("inventory");
   await page.goto(`${origin}/dashboard/procurement`);
   const suggestion = page.getByRole("row").filter({ hasText: "Phone" });

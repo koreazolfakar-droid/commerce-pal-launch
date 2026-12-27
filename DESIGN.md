@@ -77,6 +77,15 @@ Design inspiration: Linear's restrained focus and Shopify's transactional inform
 - Production publish depends on successful PR merge and separate Cloudflare build verification. Do not claim visual review or published status without evidence.
 
 
+## Inventory control layout — implemented 2026-12-27
+Styles live in `src/dashboard/styles/inventory.css` (`sc-inv-*`), rows in `src/dashboard/components/inventory/InventoryGroupedList.tsx`.
+
+- Every product is folded to one row: picture, name, brand/category, state, stock. A product with one variant is edited in that row, so its quantity and state appear once; more variants open under the product.
+- The state names its reason: the item's own minimum when it has one; the page limit is written once above the list. Only low and out of stock are coloured: do not add badges, borders or hints that repeat on every row. Out of stock adds a side bar and a light tint to the written state.
+- The stepper is − quantity +. ±5, stock levels, movements and product editing are in the row's menu; a Save button takes the menu's place while a typed quantity is not saved.
+- Controls are 44px below 1024px and on every coarse pointer. The search toolbar sticks under the top bar.
+- The stock tabs are the only stock filter; do not repeat them as preset views.
+
 ## Overview dashboard layout — implemented 2026-12-11
 Styles live in `src/dashboard/overview.css` (`sc-ov-*`), markup in `src/dashboard/pages/DashboardHomePage.tsx`.
 

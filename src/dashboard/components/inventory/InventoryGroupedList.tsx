@@ -1,12 +1,31 @@
 import { Link } from "wouter";
-import { ChevronDown, Copy, History, Loader2, Minus, Package, Pencil, Plus } from "lucide-react";
+import {
+  Check,
+  ChevronDown,
+  Copy,
+  History,
+  Loader2,
+  Minus,
+  MoreHorizontal,
+  Package,
+  Pencil,
+  Plus,
+  SlidersHorizontal,
+} from "lucide-react";
 import { useMemo, useState } from "react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { useLanguage } from "@/dashboard/i18n";
 import { toast } from "sonner";
 import type { InventoryRow } from "@/dashboard/data/inventory";
 import type { StockLevel } from "@/dashboard/data/receivingTerms";
 import { stockLevelWarning } from "@/dashboard/lib/receivingTerms";
-import { formatDateTime } from "@/dashboard/lib/format";
+import { formatDateTime, formatShortTime } from "@/dashboard/lib/format";
 import { groupInventoryRows } from "./groupInventoryRows";
 
 type Props = {
@@ -26,243 +45,283 @@ type Props = {
   onLevel: (row: InventoryRow) => void;
 };
 
-function formatMovement(row: InventoryRow, loading: boolean, lang: string) {
-  if (!row.lastMovementAt || row.lastMovementDelta === null) return null;
-  const sign = row.lastMovementDelta > 0 ? "+" : "";
-  return {
-    delta: `${sign}${row.lastMovementDelta}`,
-    direction: row.lastMovementDelta > 0 ? "up" : row.lastMovementDelta < 0 ? "down" : "flat",
-    date: formatDateTime(row.lastMovementAt, lang),
-    loading,
-  };
+type RowProps = Omit<Props, "rows" | "completeGroups"> & { row: InventoryRow };
+
+const TONES = {
+  out: "bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-200",
+  low: "bg-amber-50 text-amber-800 dark:bg-amber-950/40 dark:text-amber-200",
+  // Nothing to do here, so no colour: only the rows that need work stand out.
+  in: "is-quiet",
+  none: "is-quiet",
+};
+
+/** Imported single-variant products carry a placeholder title and option. */
+function isPlaceholderTitle(title: string) {
+  return !title || /^default( title)?$/i.test(title.trim());
+}
+function visibleOptions(row: InventoryRow) {
+  return /^title: default title$/i.test(row.optionsLabel) ? "" : row.optionsLabel;
+}
+function variantLabel(row: InventoryRow, fallback: string) {
+  return `${row.productName} — ${row.variantTitle || fallback}`;
 }
 
-function VariantStatus({ row, threshold }: { row: InventoryRow; threshold: number }) {
+/** The stock state, with the item's own minimum. The page limit is written once above the list. */
+function StockState({ row, threshold, levels }: Pick<RowProps, "row" | "threshold" | "levels">) {
   const { t, lang } = useLanguage();
-  const status = !row.trackInventory
-    ? "Not tracked"
-    : row.stock <= 0
-      ? "Out of stock"
-      : row.stock <= threshold
-        ? "Low stock"
-        : "In stock";
-  const classes =
-    status === "Out of stock"
-      ? "bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-200"
-      : status === "Low stock"
-        ? "bg-amber-50 text-amber-800 dark:bg-amber-950/40 dark:text-amber-200"
-        : status === "In stock"
-          ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-200"
-          : "bg-muted text-muted-foreground";
-  const text = status === "Not tracked" && lang === "ar" ? "غير متتبَّع" : t(status);
-  return <span className={`sc-inv-status ${classes}`}>{text}</span>;
-}
-
-function LevelButton({
-  row,
-  level,
-  onLevel,
-}: {
-  row: InventoryRow;
-  level: StockLevel | undefined;
-  onLevel: Props["onLevel"];
-}) {
-  const { lang } = useLanguage();
   const ar = lang === "ar";
-  const warning =
-    level && row.trackInventory
-      ? stockLevelWarning({ stock: row.stock, incoming: 0, min: level.min, max: level.max })
-      : null;
+  if (!row.trackInventory)
+    return (
+      <span className="sc-inv-state">
+        <span className={`sc-inv-status ${TONES.none}`}>{ar ? "غير متتبَّع" : "Not tracked"}</span>
+      </span>
+    );
+  const status = row.stock <= 0 ? "out" : row.stock <= threshold ? "low" : "in";
+  const text = { out: "Out of stock", low: "Low stock", in: "In stock" }[status];
+  const min = levels?.get(row.variantId)?.min ?? null;
+  const belowMin = min !== null && row.stock < min;
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <button
-        type="button"
-        onClick={() => onLevel(row)}
-        aria-label={`${ar ? "حدود المخزون" : "Stock levels"}: ${row.productName} — ${row.variantTitle}`}
-        className="min-h-10 rounded-md border border-dashed sm:min-h-8 border-border px-2 text-xs font-medium text-muted-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-blue-600"
-      >
-        {level
-          ? `${ar ? "أدنى" : "Min"} ${level.min ?? "—"} · ${ar ? "أعلى" : "Max"} ${level.max ?? "—"}`
-          : ar
-            ? "تحديد حد أدنى/أعلى"
-            : "Set min / max"}
-      </button>
-      {warning && (
-        <span className="text-xs font-semibold text-amber-700 dark:text-amber-300">
-          {warning === "below_min"
-            ? ar
-              ? "تحت الحد الأدنى"
-              : "Below minimum"
-            : ar
-              ? "فوق الحد الأعلى"
-              : "Above maximum"}
+    <span className="sc-inv-state">
+      <span className={`sc-inv-status ${TONES[status]}`}>{t(text)}</span>
+      {min !== null && (
+        <span className={`sc-inv-limit${belowMin ? " is-below" : ""}`}>
+          {belowMin ? (ar ? "تحت الأدنى" : "Below min") : ar ? "الأدنى" : "Min"} {min}
         </span>
       )}
-    </div>
+    </span>
   );
 }
 
-function VariantEditor({
+function StockControls({
   row,
-  levels,
-  onLevel,
   savingId,
   draftStocks,
   onDraftChange,
   onCommit,
   onChangeBy,
   onHistory,
-  movementLoading,
-  threshold,
-}: Omit<Props, "rows" | "completeGroups"> & { row: InventoryRow }) {
+  levels,
+  onLevel,
+  withEdit,
+}: RowProps & { withEdit?: boolean }) {
   const { t, lang } = useLanguage();
+  const ar = lang === "ar";
   const saving = savingId === row.variantId;
   const blocked = Boolean(savingId) || !row.trackInventory;
   const pendingDraft =
     draftStocks[row.variantId] !== undefined && draftStocks[row.variantId] !== String(row.stock);
   const quickBlocked = blocked || pendingDraft;
-  const label = `${row.productName} — ${row.variantTitle || t("Default")}`;
-  const variantName = row.variantTitle || (lang === "ar" ? "افتراضي" : t("Default"));
-  const movement = formatMovement(row, movementLoading, lang);
+  const label = variantLabel(row, t("Default"));
 
   return (
-    <div className={`sc-inv-variant${pendingDraft ? " is-dirty" : ""}`}>
-      <div className="sc-inv-variant-info">
-        <div className="sc-inv-variant-title">
-          <span className="sc-inv-variant-name">{variantName}</span>
-          <VariantStatus row={row} threshold={threshold} />
-        </div>
-        {row.optionsLabel && <p className="sc-inv-variant-options">{row.optionsLabel}</p>}
-        <div className="sc-inv-variant-codes">
-          <span className="sc-inv-code">
-            <span className="sc-inv-code-label">{t("SKU")}</span>
-            <bdi dir="ltr" className="sc-inv-code-value">
-              {row.sku || "—"}
-            </bdi>
-            {row.sku && (
-              <button
-                type="button"
-                title={t("Copy SKU")}
-                aria-label={`${t("Copy SKU")}: ${row.sku}`}
-                className="sc-inv-icon-button sc-inv-copy"
-                onClick={() => {
-                  const copy = navigator.clipboard.writeText(row.sku);
-                  void copy
-                    .then(() => toast.success(t("SKU copied")))
-                    .catch(() => toast.error(t("Unable to copy SKU")));
-                }}
-              >
-                <Copy className="size-3.5" />
-              </button>
-            )}
-          </span>
-          {row.barcode && (
-            <span className="sc-inv-code">
-              <span className="sc-inv-code-label">{t("Barcode")}</span>
-              <bdi dir="ltr" className="sc-inv-code-value">
-                {row.barcode}
-              </bdi>
-            </span>
-          )}
-        </div>
-        {levels && <LevelButton row={row} level={levels.get(row.variantId)} onLevel={onLevel} />}
-      </div>
-
-      <div className="sc-inv-stock">
-        <span className="sc-inv-stock-label">{t("On hand")}</span>
-        <div
-          className="sc-inv-stepper"
-          role="group"
-          aria-label={`${t("On hand")}: ${label}`}
-          dir="ltr"
-        >
-          <button
-            type="button"
-            onClick={() => onChangeBy(row, -5)}
-            disabled={quickBlocked || row.stock < 5}
-            title={t("Decrease stock by five")}
-            aria-label={`${t("Decrease stock by five")}: ${label}`}
-            className="sc-inv-step is-five"
-          >
-            −5
-          </button>
-          <button
-            type="button"
-            onClick={() => onChangeBy(row, -1)}
-            disabled={quickBlocked || row.stock <= 0}
-            aria-label={`Decrease stock for ${label}`}
-            className="sc-inv-step"
-          >
-            <Minus className="size-3.5" />
-          </button>
-          <input
-            value={draftStocks[row.variantId] ?? String(row.stock)}
-            onChange={(event) => onDraftChange(row.variantId, event.target.value)}
-            onBlur={() => onCommit(row)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") event.currentTarget.blur();
-            }}
-            disabled={blocked}
-            aria-label={`Set stock for ${label}`}
-            type="number"
-            min={0}
-            step={1}
-            inputMode="numeric"
-            className="sc-inv-qty"
-          />
-          <button
-            type="button"
-            onClick={() => onChangeBy(row, 1)}
-            disabled={quickBlocked}
-            aria-label={`Increase stock for ${label}`}
-            className="sc-inv-step"
-          >
-            {saving ? <Loader2 className="size-3.5 animate-spin" /> : <Plus className="size-3.5" />}
-          </button>
-          <button
-            type="button"
-            onClick={() => onChangeBy(row, 5)}
-            disabled={quickBlocked}
-            title={t("Increase stock by five")}
-            aria-label={`${t("Increase stock by five")}: ${label}`}
-            className="sc-inv-step is-five"
-          >
-            +5
-          </button>
-        </div>
-      </div>
-
-      <button
-        type="button"
-        onClick={() => onHistory(row)}
-        aria-label={`View inventory history for ${label}`}
-        className="sc-inv-history"
+    <div className={`sc-inv-controls${pendingDraft ? " is-dirty" : ""}`}>
+      <div
+        className="sc-inv-stepper"
+        role="group"
+        aria-label={`${t("On hand")}: ${label}`}
+        dir="ltr"
       >
-        <History className="size-4 shrink-0" aria-hidden="true" />
-        <span className="sc-inv-history-text">
-          <span className="sc-inv-history-title">{t("History")}</span>
-          <span className="sc-inv-history-last">
-            {movement ? (
-              <>
-                <span className={`sc-inv-delta is-${movement.direction}`} dir="ltr">
-                  {movement.delta}
-                </span>
-                <span>{movement.date}</span>
-              </>
-            ) : movementLoading ? (
-              t("Loading…")
-            ) : (
-              "—"
+        <button
+          type="button"
+          onClick={() => onChangeBy(row, -1)}
+          disabled={quickBlocked || row.stock <= 0}
+          aria-label={`Decrease stock for ${label}`}
+          className="sc-inv-step"
+        >
+          <Minus className="size-4" />
+        </button>
+        <input
+          value={draftStocks[row.variantId] ?? String(row.stock)}
+          onChange={(event) => onDraftChange(row.variantId, event.target.value)}
+          onBlur={() => onCommit(row)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") event.currentTarget.blur();
+          }}
+          disabled={blocked}
+          aria-label={`Set stock for ${label}`}
+          type="number"
+          min={0}
+          step={1}
+          inputMode="numeric"
+          className="sc-inv-qty"
+        />
+        <button
+          type="button"
+          onClick={() => onChangeBy(row, 1)}
+          disabled={quickBlocked}
+          aria-label={`Increase stock for ${label}`}
+          className="sc-inv-step"
+        >
+          {saving ? <Loader2 className="size-4 animate-spin" /> : <Plus className="size-4" />}
+        </button>
+      </div>
+      {pendingDraft ? (
+        <button
+          type="button"
+          // Keep the focus in the field, so this click is the only save.
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={() => onCommit(row)}
+          disabled={blocked}
+          title={ar ? "حفظ الكمية" : "Save quantity"}
+          aria-label={`${ar ? "حفظ الكمية" : "Save quantity"}: ${label}`}
+          className="sc-inv-icon-button sc-inv-save"
+        >
+          <Check className="size-4" />
+        </button>
+      ) : (
+        <DropdownMenu modal={false} dir={ar ? "rtl" : "ltr"}>
+          <DropdownMenuTrigger asChild>
+            <button
+              type="button"
+              title={ar ? "خيارات أكثر" : "More actions"}
+              aria-label={`${ar ? "خيارات أكثر" : "More actions"}: ${label}`}
+              className="sc-inv-icon-button sc-inv-more"
+            >
+              <MoreHorizontal className="size-4" />
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="sc-inv-menu">
+            <DropdownMenuItem
+              onSelect={() => onChangeBy(row, 5)}
+              disabled={quickBlocked}
+              aria-label={`${t("Increase stock by five")}: ${label}`}
+            >
+              <Plus aria-hidden="true" />
+              {t("Increase stock by five")}
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              onSelect={() => onChangeBy(row, -5)}
+              disabled={quickBlocked || row.stock < 5}
+              aria-label={`${t("Decrease stock by five")}: ${label}`}
+            >
+              <Minus aria-hidden="true" />
+              {t("Decrease stock by five")}
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            {levels && (
+              <DropdownMenuItem onSelect={() => onLevel(row)}>
+                <SlidersHorizontal aria-hidden="true" />
+                {ar ? "تحديد حد أدنى/أعلى" : "Set min / max"}
+              </DropdownMenuItem>
             )}
-          </span>
-        </span>
-      </button>
+            <DropdownMenuItem onSelect={() => onHistory(row)}>
+              <History aria-hidden="true" />
+              {ar ? "كل حركات المخزون" : "View all movements"}
+            </DropdownMenuItem>
+            {withEdit && (
+              <DropdownMenuItem asChild>
+                <Link href={`/dashboard/products/${row.productId}`}>
+                  <Pencil aria-hidden="true" />
+                  {t("Edit product")}
+                </Link>
+              </DropdownMenuItem>
+            )}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
     </div>
   );
 }
 
-/** Grouped presentation only; stock writes remain scoped to the original variant ID. */
-/** "1 variant" / "3 variants"; Arabic uses a label: count form that needs no plural rules. */
+/** Codes, stock levels and the last movement: read when a row is opened. */
+function VariantDetails({ row, levels, onLevel, onHistory, movementLoading }: RowProps) {
+  const { t, lang } = useLanguage();
+  const ar = lang === "ar";
+  const label = variantLabel(row, t("Default"));
+  const level = levels?.get(row.variantId);
+  const aboveMax =
+    level &&
+    row.trackInventory &&
+    stockLevelWarning({ stock: row.stock, incoming: 0, min: level.min, max: level.max }) ===
+      "above_max";
+  const delta = row.lastMovementDelta;
+
+  return (
+    <div className="sc-inv-details">
+      {row.sku ? (
+        <span className="sc-inv-code">
+          <span>{t("SKU")}</span>
+          <bdi dir="ltr" className="sc-inv-code-value">
+            {row.sku}
+          </bdi>
+          <button
+            type="button"
+            title={t("Copy SKU")}
+            aria-label={`${t("Copy SKU")}: ${row.sku}`}
+            className="sc-inv-icon-button sc-inv-copy"
+            onClick={() => {
+              const copy = navigator.clipboard.writeText(row.sku);
+              void copy
+                .then(() => toast.success(t("SKU copied")))
+                .catch(() => toast.error(t("Unable to copy SKU")));
+            }}
+          >
+            <Copy className="size-3.5" />
+          </button>
+        </span>
+      ) : (
+        <span className="sc-inv-code">{ar ? "بلا SKU" : "No SKU"}</span>
+      )}
+      {row.barcode && (
+        <span className="sc-inv-code">
+          <span>{t("Barcode")}</span>
+          <bdi dir="ltr" className="sc-inv-code-value">
+            {row.barcode}
+          </bdi>
+        </span>
+      )}
+      {levels && (
+        <button
+          type="button"
+          onClick={() => onLevel(row)}
+          aria-label={`${ar ? "حدود المخزون" : "Stock levels"}: ${label}`}
+          className="sc-inv-level"
+        >
+          {level
+            ? `${ar ? "أدنى" : "Min"} ${level.min ?? "—"} · ${ar ? "أعلى" : "Max"} ${level.max ?? "—"}`
+            : ar
+              ? "تحديد حد أدنى/أعلى"
+              : "Set min / max"}
+        </button>
+      )}
+      {aboveMax && (
+        <span className="sc-inv-limit is-below">{ar ? "فوق الحد الأعلى" : "Above maximum"}</span>
+      )}
+      <span className="sc-inv-movement">
+        {row.lastMovementAt && delta !== null ? (
+          <>
+            <span>{ar ? "آخر حركة" : "Last movement"}</span>
+            <span
+              className={`sc-inv-delta is-${delta > 0 ? "up" : delta < 0 ? "down" : "flat"}`}
+              dir="ltr"
+            >
+              {delta > 0 ? `+${delta}` : delta}
+            </span>
+            <time dateTime={row.lastMovementAt} title={formatDateTime(row.lastMovementAt, lang)}>
+              {formatShortTime(row.lastMovementAt, lang)}
+            </time>
+          </>
+        ) : movementLoading ? (
+          t("Loading…")
+        ) : ar ? (
+          "لا حركات بعد"
+        ) : (
+          "No movements yet"
+        )}
+        <button
+          type="button"
+          onClick={() => onHistory(row)}
+          aria-label={`View inventory history for ${label}`}
+          className="sc-inv-history"
+        >
+          {ar ? "كل الحركات" : "View all movements"}
+        </button>
+      </span>
+    </div>
+  );
+}
+
+/** "3 variants"; Arabic uses a label: count form that needs no plural rules. */
 function variantCountLabel(
   count: number,
   completeGroups: boolean,
@@ -274,28 +333,43 @@ function variantCountLabel(
   return `${count} ${count === 1 ? "variant" : "variants"}`;
 }
 
+/** Grouped presentation only; stock writes remain scoped to the original variant ID. */
 export default function InventoryGroupedList(props: Props) {
+  const { rows, ...actions } = props;
   const { t, lang } = useLanguage();
-  const groups = useMemo(
-    () => groupInventoryRows(props.rows, props.threshold),
-    [props.rows, props.threshold],
-  );
+  const ar = lang === "ar";
+  const { threshold, levels } = actions;
+  const groups = useMemo(() => groupInventoryRows(rows, threshold), [rows, threshold]);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
 
   return (
     <div className="sc-inv-list">
       {groups.map((group) => {
-        const isOpen = expanded[group.productId] ?? group.variants.length === 1;
+        const isOpen = expanded[group.productId] ?? false;
         const sectionId = `inventory-product-${group.productId}`;
-        const meta =
+        // One variant: the product row is the variant row, so its stock is shown once.
+        const single =
+          props.completeGroups && group.variants.length === 1 ? group.variants[0] : null;
+        const kind =
           [group.brand, group.category].filter(Boolean).join(" · ") || t("Uncategorized");
+        const allOut = group.trackedCount > 0 && group.outCount === group.trackedCount;
+        const facts = single
+          ? [
+              isPlaceholderTitle(single.variantTitle) ? "" : single.variantTitle,
+              visibleOptions(single),
+              single.sku,
+            ].filter(Boolean)
+          : [variantCountLabel(group.variants.length, props.completeGroups, lang, t)];
         return (
-          <section key={group.productId} className={`sc-inv-group${isOpen ? " is-open" : ""}`}>
+          <section
+            key={group.productId}
+            className={`sc-inv-group${isOpen ? " is-open" : ""}${allOut ? " is-out" : ""}`}
+          >
             <div className="sc-inv-group-head">
               <button
                 type="button"
                 aria-expanded={isOpen}
-                aria-controls={sectionId}
+                aria-controls={isOpen ? sectionId : undefined}
                 onClick={() =>
                   setExpanded((current) => ({ ...current, [group.productId]: !isOpen }))
                 }
@@ -310,44 +384,56 @@ export default function InventoryGroupedList(props: Props) {
                   )}
                 </span>
                 <span className="sc-inv-group-main">
-                  <span className="sc-inv-group-name">{group.productName}</span>
+                  <span className="sc-inv-group-name">
+                    <bdi>{group.productName}</bdi>
+                  </span>
                   <span className="sc-inv-group-meta">
-                    <span>
-                      <bdi>{meta}</bdi>
-                      {" · "}
-                      <bdi>
-                        {variantCountLabel(group.variants.length, props.completeGroups, lang, t)}
-                      </bdi>
-                    </span>
-                    {group.outCount > 0 && (
-                      <span className="sc-inv-chip bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-200">
-                        {group.outCount} {t("Out of stock")}
-                      </span>
-                    )}
-                    {group.lowCount > 0 && (
-                      <span className="sc-inv-chip bg-amber-50 text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
-                        {group.lowCount} {t("Low stock")}
-                      </span>
-                    )}
-                  </span>
-                </span>
-                <span className="sc-inv-group-total">
-                  <span className="sc-inv-group-total-label">
-                    {t(props.completeGroups ? "On hand" : "On hand · this page")}
-                  </span>
-                  <span className="sc-inv-group-total-value">
-                    {group.trackedCount ? group.visibleTrackedUnits : "—"}
+                    <bdi className="sc-inv-kind">{kind}</bdi>
+                    {facts.map((fact) => (
+                      <bdi key={fact}>{fact}</bdi>
+                    ))}
                   </span>
                 </span>
               </button>
-              <Link
-                href={`/dashboard/products/${group.productId}`}
-                className="sc-inv-icon-button sc-inv-edit"
-                aria-label={`${t("Edit product")}: ${group.productName}`}
-                title={t("Edit product")}
-              >
-                <Pencil className="size-3.5" />
-              </Link>
+              {single ? (
+                <>
+                  <StockState row={single} threshold={threshold} levels={levels} />
+                  <StockControls {...actions} row={single} withEdit />
+                </>
+              ) : (
+                <>
+                  <span className="sc-inv-state">
+                    {group.outCount > 0 && (
+                      <span className={`sc-inv-status ${TONES.out}`}>
+                        {ar ? `نافد: ${group.outCount}` : `${group.outCount} out of stock`}
+                      </span>
+                    )}
+                    {group.lowCount > 0 && (
+                      <span className={`sc-inv-status ${TONES.low}`}>
+                        {ar ? `منخفض: ${group.lowCount}` : `${group.lowCount} low`}
+                      </span>
+                    )}
+                  </span>
+                  <div className="sc-inv-controls">
+                    <span className="sc-inv-group-total">
+                      <span className="sc-inv-group-total-value">
+                        {group.trackedCount ? group.visibleTrackedUnits : "—"}
+                      </span>
+                      <span className="sc-inv-group-total-label">
+                        {t(props.completeGroups ? "On hand" : "On hand · this page")}
+                      </span>
+                    </span>
+                    <Link
+                      href={`/dashboard/products/${group.productId}`}
+                      className="sc-inv-icon-button sc-inv-more"
+                      aria-label={`${t("Edit product")}: ${group.productName}`}
+                      title={t("Edit product")}
+                    >
+                      <Pencil className="size-4" />
+                    </Link>
+                  </div>
+                </>
+              )}
             </div>
             {isOpen && (
               <div
@@ -356,22 +442,34 @@ export default function InventoryGroupedList(props: Props) {
                 aria-label={`${group.productName} · ${t("Variants")}`}
                 className="sc-inv-variants"
               >
-                {group.variants.map((row) => (
-                  <VariantEditor
-                    key={row.variantId}
-                    row={row}
-                    threshold={props.threshold}
-                    savingId={props.savingId}
-                    draftStocks={props.draftStocks}
-                    onDraftChange={props.onDraftChange}
-                    onCommit={props.onCommit}
-                    onChangeBy={props.onChangeBy}
-                    onHistory={props.onHistory}
-                    levels={props.levels}
-                    onLevel={props.onLevel}
-                    movementLoading={props.movementLoading}
-                  />
-                ))}
+                {single ? (
+                  <VariantDetails {...actions} row={single} />
+                ) : (
+                  group.variants.map((row) => (
+                    <div
+                      key={row.variantId}
+                      className={`sc-inv-variant${row.trackInventory && row.stock <= 0 ? " is-out" : ""}`}
+                    >
+                      <div className="sc-inv-variant-info">
+                        <span className="sc-inv-variant-name">
+                          <bdi>
+                            {isPlaceholderTitle(row.variantTitle)
+                              ? ar
+                                ? "افتراضي"
+                                : t("Default")
+                              : row.variantTitle}
+                          </bdi>
+                        </span>
+                        {visibleOptions(row) && (
+                          <span className="sc-inv-variant-options">{visibleOptions(row)}</span>
+                        )}
+                      </div>
+                      <StockState row={row} threshold={threshold} levels={levels} />
+                      <StockControls {...actions} row={row} />
+                      <VariantDetails {...actions} row={row} />
+                    </div>
+                  ))
+                )}
               </div>
             )}
           </section>

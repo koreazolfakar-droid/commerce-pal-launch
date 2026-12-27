@@ -86,5 +86,6 @@ jobs:
           node e2e/dashboard-pos-browser.mjs
           node e2e/dashboard-receiving-scan-browser.mjs
           node e2e/dashboard-receiving-terms-browser.mjs
+          node e2e/dashboard-inventory-browser.mjs
           node e2e/dashboard-image-editor-browser.mjs
           node e2e/dashboard-password-recovery-browser.mjs
