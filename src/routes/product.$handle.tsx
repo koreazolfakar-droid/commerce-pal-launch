@@ -811,12 +811,18 @@ function ProductDetails({ product }: { product: StoreProduct }) {
                     ) : (
                       <p
                         data-testid="product-delivery-line"
-                        className="flex items-center justify-center gap-1.5 text-balance text-center text-[13px] leading-6 text-muted-foreground"
+                        className="flex items-center justify-center gap-1.5 text-pretty text-center text-[13px] leading-6 text-muted-foreground"
                       >
                         <Truck aria-hidden className="h-4 w-4 shrink-0" />
                         <span>
-                          {deliveryEstimate(cms?.settings, language === "ar" ? "ar" : "en")}
-                          {language === "ar" ? " · الدفع عند الاستلام" : " · Cash on delivery"}
+                          {/* Keep "2–5" on one line; a narrow phone breaks at the dot instead. */}
+                          {deliveryEstimate(cms?.settings, language === "ar" ? "ar" : "en").replace(
+                            /(\d)\s*([–-])\s*(\d)/g,
+                            "$1\u2060$2\u2060$3",
+                          )}{" "}
+                          <span className="whitespace-nowrap">
+                            {language === "ar" ? "· الدفع عند الاستلام" : "· Cash on delivery"}
+                          </span>
                         </span>
                       </p>
                     )}
