@@ -64,7 +64,7 @@ try {
   await page.getByRole('button', {name:'Try again'}).click();
   await expect(page.getByRole('heading', {name:'Samsung Fixture Phone 4'})).toBeVisible();
   await page.getByTestId('product-buy-box').getByRole('button', {name:'Buy now'}).click();
-  await expect(page).toHaveURL(/\/cart$/);
+  await expect(page).toHaveURL(/\/checkout$/);
   const unavailable = await page.goto(base+'/product/nonexistent-fixture-product');
   assert.equal(unavailable?.status(), 404);
   await expect(page.getByRole('heading', {name:'This product is unavailable'})).toBeVisible();

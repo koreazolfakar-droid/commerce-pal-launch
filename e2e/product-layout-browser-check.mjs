@@ -59,8 +59,8 @@ export async function runProductLayoutChecks({ language = 'en', fixture = false 
   check(visible(add) && visible(buy) && !add.disabled && !buy.disabled, 'both inline purchase actions are available');
   const addBox = add.getBoundingClientRect();
   const buyBoxRect = buy.getBoundingClientRect();
-  check(addBox.top === buyBoxRect.top && addBox.height === buyBoxRect.height && addBox.height >= 44, 'purchase buttons align with accessible touch targets');
-  check(language === 'ar' ? addBox.left >= buyBoxRect.right : addBox.right <= buyBoxRect.left, 'purchase buttons sit side by side in reading order');
+  check(addBox.height >= 48 && buyBoxRect.height >= 44, 'purchase buttons keep accessible touch targets');
+  check(addBox.bottom <= buyBoxRect.top, 'add to cart leads, buy now sits under it');
   add.click();
   await wait(() => JSON.parse(localStorage.getItem('space-call-cart') || '{}').state?.items?.some(item => item.quantity === 2), 'persisted cart');
   const cart = JSON.parse(localStorage.getItem('space-call-cart')).state;
