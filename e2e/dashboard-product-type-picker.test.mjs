@@ -247,12 +247,16 @@ test("picking a type prepares fields before they can be saved", () => {
   assert.match(page, /changeCategory\(category\.id, template\)/);
   // An existing category template is never replaced from the product page.
   assert.match(categoriesData, /if \(current\.specTemplate\.sections\.length\) return current;/);
-  // One labelled list; services sit in their own group and every type is offered.
+  // One labelled field opens a popup of icon tiles; services sit in their own
+  // group and every type is offered.
   assert.match(picker, /<label htmlFor=\{selectId\}>/);
+  assert.match(picker, /data-testid="product-type-select"\s+aria-haspopup="dialog"/);
   assert.match(picker, /const SERVICE_TYPES = PRODUCT_TYPES\.filter\(\(type\) => isServiceType\(type\)\)/);
   assert.match(picker, /const HARDWARE_TYPES = PRODUCT_TYPES\.filter\(\(type\) => !isServiceType\(type\)\)/);
-  assert.match(picker, /<optgroup label=\{ar \? "منتجات" : "Products"\}>\{HARDWARE_TYPES\.map\(option\)\}<\/optgroup>/);
-  assert.match(picker, /<optgroup label=\{ar \? "خدمات رقمية" : "Digital services"\}>\{SERVICE_TYPES\.map\(option\)\}<\/optgroup>/);
+  assert.match(picker, /aria-label=\{ar \? "منتجات" : "Products"\} className="dashboard-type-grid">\s+\{HARDWARE_TYPES\.map\(tile\)\}/);
+  assert.match(picker, /aria-label=\{ar \? "خدمات رقمية" : "Digital services"\} className="dashboard-type-grid">\s+\{SERVICE_TYPES\.map\(tile\)\}/);
+  assert.match(picker, /<ProductTypeIcon name=\{type\.icon\} className="dashboard-type-tile-icon" \/>/);
+  assert.match(picker, /role="radio"\s+aria-checked=\{selected\}/);
   // The service hint is shown only for services, never for a hardware type without fields.
   assert.match(picker, /selectedType && selectedCategory && selectedService && !locked \?/);
   assert.match(setup, /data-state="service"/);

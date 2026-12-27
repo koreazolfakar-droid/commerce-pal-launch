@@ -1,7 +1,10 @@
-import { useId } from "react";
+import { useId, useState } from "react";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import {
   Backpack,
   BatteryCharging,
+  Check,
+  ChevronDown,
   Cable,
   Camera,
   Disc3,
@@ -124,12 +127,32 @@ export function ProductTypePicker({
   const selectedType = productTypeForProduct(selectedCategory, selectedProductType);
   const selectedService = isServiceType(selectedType);
   const name = (type: ProductTypeProfile) => (ar ? type.labelAr : type.label);
-  const option = (type: ProductTypeProfile) => (
-    <option key={type.id} value={type.id}>
-      {name(type)}
-      {categoryForProductType(type.id, categories) ? "" : ar ? " (فئة جديدة)" : " (new category)"}
-    </option>
-  );
+  const [open, setOpen] = useState(false);
+  const isNew = (type: ProductTypeProfile) => !categoryForProductType(type.id, categories);
+  const tile = (type: ProductTypeProfile) => {
+    const selected = selectedType?.id === type.id;
+    return (
+      <button
+        key={type.id}
+        type="button"
+        role="radio"
+        aria-checked={selected}
+        data-type-id={type.id}
+        className={`dashboard-type-tile${selected ? " is-selected" : ""}`}
+        onClick={() => {
+          setOpen(false);
+          if (!selected) onPick(type);
+        }}
+      >
+        <ProductTypeIcon name={type.icon} className="dashboard-type-tile-icon" />
+        <span className="line-clamp-2">{name(type)}</span>
+        {isNew(type) ? (
+          <span className="pf-type-tile-new">{ar ? "فئة جديدة" : "New category"}</span>
+        ) : null}
+        {selected ? <Check className="dashboard-type-tile-check" aria-hidden="true" /> : null}
+      </button>
+    );
+  };
   const hidden = selectedCategory?.active === false;
 
   return (
@@ -142,26 +165,58 @@ export function ProductTypePicker({
           ) : (
             <ProductTypeIcon name={selectedType?.icon ?? "Package"} className="size-4" />
           )}
-          <select
+          <button
+            type="button"
             id={selectId}
             data-testid="product-type-select"
-            value={busyTypeId ?? selectedType?.id ?? ""}
+            aria-haspopup="dialog"
+            aria-expanded={open}
             disabled={disabled || locked || Boolean(busyTypeId)}
             aria-busy={Boolean(busyTypeId)}
             title={locked ? (ar ? "بيتغيّر من خانة الفئة." : "Change it from the category field.") : undefined}
-            onChange={(event) => {
-              const type = PRODUCT_TYPES.find((entry) => entry.id === event.target.value);
-              if (type) onPick(type);
-            }}
+            onClick={() => setOpen(true)}
           >
-            <option value="" disabled={Boolean(selectedType)}>
-              {selectedCategory ? (ar ? "منتج عام" : "General") : ar ? "اختار النوع" : "Choose a type"}
-            </option>
-            <optgroup label={ar ? "منتجات" : "Products"}>{HARDWARE_TYPES.map(option)}</optgroup>
-            <optgroup label={ar ? "خدمات رقمية" : "Digital services"}>{SERVICE_TYPES.map(option)}</optgroup>
-          </select>
+            <span className="truncate">
+              {selectedType
+                ? name(selectedType)
+                : selectedCategory
+                  ? ar ? "منتج عام" : "General"
+                  : ar ? "اختار النوع" : "Choose a type"}
+            </span>
+            <ChevronDown className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+          </button>
         </div>
       </div>
+
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent
+          dir={ar ? "rtl" : "ltr"}
+          className="dashboard-theme-scope pf-type-dialog"
+          data-testid="product-type-dialog"
+        >
+          <DialogTitle className="pf-type-dialog-title">{ar ? "شو عم تضيف؟" : "What are you adding?"}</DialogTitle>
+          <DialogDescription className="pf-type-dialog-hint">
+            {ar
+              ? "اختار النوع، والصفحة بتجهّزلك الحقول اللي بتناسبه بس."
+              : "Pick a type and the editor shows only the fields that fit it."}
+          </DialogDescription>
+          <div className="pf-type-dialog-body">
+            <h3 className="pf-type-dialog-group">{ar ? "منتجات" : "Products"}</h3>
+            <div role="radiogroup" aria-label={ar ? "منتجات" : "Products"} className="dashboard-type-grid">
+              {HARDWARE_TYPES.map(tile)}
+            </div>
+            <h3 className="pf-type-dialog-group">{ar ? "خدمات رقمية" : "Digital services"}</h3>
+            <p className="pf-type-dialog-hint">
+              {ar
+                ? "رصيد، باقات، اشتراكات وبطاقات هدايا. ما بتحتاج مواصفات ولا IMEI."
+                : "Credit, bundles, subscriptions and gift cards. No specifications or IMEI needed."}
+            </p>
+            <div role="radiogroup" aria-label={ar ? "خدمات رقمية" : "Digital services"} className="dashboard-type-grid">
+              {SERVICE_TYPES.map(tile)}
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       {selectedType && selectedCategory && selectedService && !locked ? (
         <p role="status" className="pf-type-note" data-testid="product-type-service-hint">

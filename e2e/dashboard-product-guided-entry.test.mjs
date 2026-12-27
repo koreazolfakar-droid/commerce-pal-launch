@@ -54,7 +54,10 @@ test("name, price, stock and the save buttons fill the details card, before ever
   assert.ok(form.indexOf('data-testid="store-payment-methods"') > form.indexOf('id="product-inventory"'), "payment follows inventory");
   assert.equal(form.split("{commercePanels}").length - 1, 1, "price and stock render once, on every screen size");
   const commerce = form.slice(form.indexOf("const commercePanels = "), form.indexOf('data-testid="store-payment-methods"'));
-  assert.match(commerce, /\{typeField\}\s+<div className="pf-readout" data-testid="product-stock-status">/, "type sits beside stock status");
+  assert.doesNotMatch(commerce, /\{typeField\}/, "the type is not repeated beside stock");
+  const information = form.slice(form.indexOf('id="product-information"'), form.indexOf("{commercePanels}", form.indexOf('id="product-information"')));
+  inOrder(information, ['label={t("Title")}', "{typeField}", 'label={t("Brand")}', 'label={t("Category")}']);
+  assert.equal(form.split("{typeField}").length - 1, 1, "one type field, right after the name");
 });
 
 test("photos, measurements and description fill the photos card", () => {
