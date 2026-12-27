@@ -416,7 +416,7 @@ function ProductDetails({ product }: { product: StoreProduct }) {
   const whatsappOrderUrl = productWhatsAppUrl({
     title: displayTitle,
     url: absoluteUrl(`/product/${node.handle}`),
-    quantity,
+    quantity: inCartQuantity || quantity,
     options: selectedVariant?.selectedOptions ?? [],
     whatsappNumber,
     storeName,
