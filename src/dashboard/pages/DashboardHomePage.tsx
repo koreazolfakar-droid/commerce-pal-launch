@@ -573,12 +573,7 @@ export function DashboardReport({ analyticsView = false }: { analyticsView?: boo
             onClick={() =>
               downloadCsv(`space-call-report-${snapshotPeriod}d.csv`, [
                 ["Metric", "Value", "Period start", "Period end"],
-                [
-                  "Gross sales (USD)",
-                  snapshot.totalSales,
-                  snapshot.periodStart,
-                  snapshot.periodEnd,
-                ],
+                ["Paid sales (USD)", snapshot.totalSales, snapshot.periodStart, snapshot.periodEnd],
                 [
                   "Orders in period",
                   snapshot.ordersLast30Days,
@@ -634,9 +629,9 @@ export function DashboardReport({ analyticsView = false }: { analyticsView?: boo
       <div className="sc-ov-kpis dashboard-overview-metrics dashboard-home-primary-metrics">
         <KpiCard
           icon={BarChart3}
-          label="Gross sales"
+          label="Paid sales"
           value={money(snapshot.totalSales)}
-          detail="Completed paid sales · full refunds excluded"
+          detail="Total paid after discounts · full refunds excluded"
           trend={snapshot.trend.map((point) => point.revenue)}
           sparkId="sc-ov-spark-revenue"
           featured
@@ -928,7 +923,9 @@ export function DashboardReport({ analyticsView = false }: { analyticsView?: boo
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="sc-ov-rank-line">
-                        <span className="sc-ov-row-title truncate">{product.title}</span>
+                        <span dir="auto" className="sc-ov-row-title truncate rtl:text-right">
+                          {product.title}
+                        </span>
                         <span className="sc-ov-rank-value">{money(product.revenue)}</span>
                       </span>
                       <span className="sc-ov-meter" aria-hidden="true">

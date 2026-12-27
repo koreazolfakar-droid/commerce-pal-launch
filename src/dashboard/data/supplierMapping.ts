@@ -21,6 +21,10 @@ export type MappingProductOption = {
   productId: string;
   variantId: string | null;
   title: string;
+  /** Product name alone, for the row's first line. */
+  productTitle?: string;
+  /** Option name (colour, size) when the product has several, for the row's second line. */
+  variantTitle?: string | null;
   sku: string;
   price: number | null;
   averageCost: number | null;
@@ -101,6 +105,8 @@ export async function loadMappingProductOptions(): Promise<MappingProductOption[
           productId: product.id,
           variantId: variant.id,
           title: `${product.title} · ${variant.title}`,
+          productTitle: product.title,
+          variantTitle: variant.title,
           sku: variant.sku ?? product.sku ?? "",
           price: toNumber(variant.price),
           averageCost: toNumber(variant.average_cost),
@@ -114,6 +120,8 @@ export async function loadMappingProductOptions(): Promise<MappingProductOption[
         productId: product.id,
         variantId: null,
         title: product.title,
+        productTitle: product.title,
+        variantTitle: null,
         sku: product.sku ?? productVariants[0]?.sku ?? "",
         price: toNumber(product.base_price),
         averageCost: toNumber(product.average_cost),
