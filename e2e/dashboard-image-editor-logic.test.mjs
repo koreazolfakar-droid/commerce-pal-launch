@@ -14,6 +14,7 @@ import {
   NEUTRAL_EDIT,
   redo,
   removeFlatBackground,
+  resize,
   rotate,
   snap,
   startHistory,
@@ -37,7 +38,9 @@ function picture(width, height, paint) {
     }
   return { data, width, height };
 }
-const pixel = ({ data, width }, x, y) => [...data.slice((y * width + x) * 4, (y * width + x) * 4 + 4)];
+const pixel = ({ data, width }, x, y) => [
+  ...data.slice((y * width + x) * 4, (y * width + x) * 4 + 4),
+];
 const WHITE = [255, 255, 255];
 const BLUE = [20, 60, 180];
 const inside = (x, y, l, t, r, b) => x >= l && x < r && y >= t && y < b;
@@ -123,8 +126,18 @@ test("auto arrange centres the subject and respects the padding, also when turne
     const a = (box.angle * Math.PI) / 180;
     const sx = (500 - 800) * box.scale * (state.flipX ? -1 : 1);
     const sy = (450 - 500) * box.scale * (state.flipY ? -1 : 1);
-    near(box.centerX + sx * Math.cos(a) - sy * Math.sin(a), 600, `centre x ${JSON.stringify(patch)}`, 0.5);
-    near(box.centerY + sx * Math.sin(a) + sy * Math.cos(a), 600, `centre y ${JSON.stringify(patch)}`, 0.5);
+    near(
+      box.centerX + sx * Math.cos(a) - sy * Math.sin(a),
+      600,
+      `centre x ${JSON.stringify(patch)}`,
+      0.5,
+    );
+    near(
+      box.centerY + sx * Math.sin(a) + sy * Math.cos(a),
+      600,
+      `centre y ${JSON.stringify(patch)}`,
+      0.5,
+    );
     near(400 * box.scale, 960, "the subject's long side fills the padded frame", 0.5);
   }
 });
@@ -136,12 +149,17 @@ test("rotating turns the view around the frame's centre and four turns change no
   near(once.x, 5);
   near(once.y, 20);
   let state = start;
-  for (let i = 0; i < 4; i += 1) state = rotate(state, wide, frameFor, { quarter: state.quarter + 1 });
+  for (let i = 0; i < 4; i += 1)
+    state = rotate(state, wide, frameFor, { quarter: state.quarter + 1 });
   near(state.x, start.x);
   near(state.y, start.y);
   assert.equal(state.quarter, 0);
   assert.equal(rotate(start, wide, frameFor, { quarter: -1 }).quarter, 3);
-  assert.equal(rotate(start, wide, frameFor, { straighten: 80 }).straighten, 30, "straighten stays in range");
+  assert.equal(
+    rotate(start, wide, frameFor, { straighten: 80 }).straighten,
+    30,
+    "straighten stays in range",
+  );
 });
 
 test("mirroring flips what is on screen, even after a turn, and undoes itself", () => {
@@ -165,7 +183,25 @@ test("zooming keeps the point under the fingers in place", () => {
   near(point.y - next.y, 2 * (point.y - start.y));
   assert.equal(zoomAt(start, 99, point).zoom, 5);
   assert.equal(zoomAt(start, 0.01, point).zoom, 0.5);
-  assert.equal(zoomAt(start, 0.01, point, 1).zoom, 1, "a filling picture never shrinks below its frame");
+  assert.equal(
+    zoomAt(start, 0.01, point, 1).zoom,
+    1,
+    "a filling picture never shrinks below its frame",
+  );
+});
+
+test("changing the size or the fit keeps what is in the middle in the middle", () => {
+  // The point of the picture that sits in the frame's centre, in picture pixels.
+  const middle = (state) => {
+    const box = layout(state, wide, square);
+    return [(600 - box.centerX) / box.scale, (600 - box.centerY) / box.scale];
+  };
+  const start = edit({ zoom: 1.4, x: 12, y: -7 });
+  for (const patch of [{ zoom: 3 }, { fit: "cover" }, { padding: 20 }]) {
+    const next = resize(start, patch, wide, square);
+    near(middle(next)[0], middle(start)[0], JSON.stringify(patch));
+    near(middle(next)[1], middle(start)[1], JSON.stringify(patch));
+  }
 });
 
 test("dragging snaps to a nearby centre and to nothing else", () => {
@@ -181,7 +217,9 @@ test("a plain background is recognised, also with noise and a subject touching a
   const found = flatBackground(noisy);
   assert.equal(found.kind, "flat");
   assert.ok(found.color.every((value) => value >= 248));
-  const green = flatBackground(picture(60, 60, (x, y) => (inside(x, y, 20, 20, 40, 40) ? BLUE : [30, 160, 70])));
+  const green = flatBackground(
+    picture(60, 60, (x, y) => (inside(x, y, 20, 20, 40, 40) ? BLUE : [30, 160, 70])),
+  );
   assert.deepEqual(green, { kind: "flat", color: [30, 160, 70] });
 });
 
@@ -208,10 +246,25 @@ test("removing the background keeps enclosed white unless gaps are cleared too",
   assert.deepEqual(pixel(cleared, 15, 15), [...BLUE, 255]);
 });
 
+test("small gaps such as the inside of an e are cleared, stray specks are not", () => {
+  const letter = picture(1000, 1000, (x, y) =>
+    inside(x, y, 100, 100, 900, 900) && !inside(x, y, 300, 300, 306, 306) && !inside(x, y, 500, 500, 502, 502)
+      ? BLUE
+      : WHITE,
+  );
+  removeFlatBackground(letter, WHITE, 36, true);
+  assert.equal(pixel(letter, 303, 303)[3], 0, "36 pixels are a gap");
+  assert.equal(pixel(letter, 500, 500)[3], 255, "4 pixels are a highlight");
+});
+
 test("any single colour can be removed, and strength decides how much goes with it", () => {
   const make = () =>
     picture(60, 60, (x, y) =>
-      inside(x, y, 20, 20, 40, 40) ? [200, 30, 40] : inside(x, y, 0, 0, 60, 10) ? [60, 180, 100] : [30, 160, 70],
+      inside(x, y, 20, 20, 40, 40)
+        ? [200, 30, 40]
+        : inside(x, y, 0, 0, 60, 10)
+          ? [60, 180, 100]
+          : [30, 160, 70],
     );
   const gentle = make();
   removeFlatBackground(gentle, [30, 160, 70], 20, false);

@@ -105,7 +105,7 @@ export function DashboardMediaPicker({
               if (!file) return;
               void imageEditor
                 .editFile(file, {
-                  title: `Adjust ${label.toLowerCase()}`,
+                  title: `${t("Adjust image")}: ${label}`,
                   preset: "free",
                   transparent: true,
                   defaultFit: "contain",
@@ -135,7 +135,7 @@ export function DashboardMediaPicker({
                 onClick={() => {
                   void imageEditor
                     .editUrl(value, {
-                      title: `Adjust ${label.toLowerCase()}`,
+                      title: `${t("Adjust image")}: ${label}`,
                       preset: "free",
                       transparent: true,
                       defaultFit: "contain",

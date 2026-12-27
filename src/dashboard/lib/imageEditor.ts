@@ -142,6 +142,26 @@ export function clampOffset(
   return { ...state, x: (next.x / frame.width) * 100, y: (next.y / frame.height) * 100 };
 }
 
+/** Moves the picture so the visible subject sits in the middle, at the current zoom. */
+export function centreSubject(
+  state: EditState,
+  image: Size,
+  frame: Size,
+  bounds: Bounds,
+): EditState {
+  const { scale, angle } = layout(state, image, frame);
+  const centre = turn(
+    ((bounds.left + bounds.right) / 2 - image.width / 2) * scale * (state.flipX ? -1 : 1),
+    ((bounds.top + bounds.bottom) / 2 - image.height / 2) * scale * (state.flipY ? -1 : 1),
+    angle,
+  );
+  return {
+    ...state,
+    x: (-centre.x / frame.width) * 100,
+    y: (-centre.y / frame.height) * 100,
+  };
+}
+
 /** Sizes and centres the visible subject, keeping the current turn and mirror. */
 export function autoArrange(
   state: EditState,
@@ -154,26 +174,10 @@ export function autoArrange(
     width: Math.max(1, bounds.right - bounds.left),
     height: Math.max(1, bounds.bottom - bounds.top),
   };
-  const base = baseScale(state, image, frame);
-  const wanted = baseScale(state, subject, frame);
-  const zoom = clamp(wanted / base, fillsFrame ? 1 : ZOOM_MIN, ZOOM_MAX);
-  const scale = base * zoom;
-  const centre = turn(
-    ((bounds.left + bounds.right) / 2 - image.width / 2) * scale * (state.flipX ? -1 : 1),
-    ((bounds.top + bounds.bottom) / 2 - image.height / 2) * scale * (state.flipY ? -1 : 1),
-    angleOf(state),
-  );
-  return clampOffset(
-    {
-      ...state,
-      zoom,
-      x: (-centre.x / frame.width) * 100,
-      y: (-centre.y / frame.height) * 100,
-    },
-    image,
-    frame,
-    fillsFrame,
-  );
+  const wanted = baseScale(state, subject, frame) / baseScale(state, image, frame);
+  const zoom = clamp(wanted, fillsFrame ? 1 : ZOOM_MIN, ZOOM_MAX);
+  const centred = centreSubject({ ...state, zoom }, image, frame, bounds);
+  return clampOffset(centred, image, frame, fillsFrame);
 }
 
 /**
@@ -230,6 +234,18 @@ export function zoomAt(
   };
 }
 
+/** Changes the zoom, fit or padding while the middle of the view stays the middle. */
+export function resize(
+  state: EditState,
+  patch: Partial<Pick<EditState, "zoom" | "fit" | "padding">>,
+  image: Size,
+  frame: Size,
+): EditState {
+  const next = { ...state, ...patch };
+  const ratio = layout(next, image, frame).scale / layout(state, image, frame).scale;
+  return { ...next, x: state.x * ratio, y: state.y * ratio };
+}
+
 /** Pulls `value` onto the closest target within `threshold`. */
 export function snap(value: number, targets: number[], threshold: number) {
   for (const target of targets) {
@@ -241,9 +257,7 @@ export function snap(value: number, targets: number[], threshold: number) {
 /* -------------------------------------------------------------- background */
 
 export type FlatBackground =
-  | { kind: "flat"; color: Rgb }
-  | { kind: "transparent" }
-  | { kind: "mixed" };
+  { kind: "flat"; color: Rgb } | { kind: "transparent" } | { kind: "mixed" };
 
 function median(values: number[]) {
   values.sort((a, b) => a - b);
@@ -355,7 +369,7 @@ export function removeFlatBackground(
 
   if (clearGaps) {
     // Skip specks: a few matching pixels are a highlight, not a gap.
-    const smallest = Math.max(16, count * 0.00005);
+    const smallest = Math.max(12, count * 0.00001);
     for (let index = 0; index < count; index += 1) {
       if (mark[index] || !matches(index)) continue;
       const from = tail;
