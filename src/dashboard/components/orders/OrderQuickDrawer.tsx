@@ -247,7 +247,10 @@ export default function OrderQuickDrawer({
                           <div className="sc-od-item-price">
                             <div className="sc-od-item-total">{money(order, item.lineTotal)}</div>
                             <div className="sc-od-item-unit">
-                              <bdi dir="ltr">× {item.quantity}</bdi>
+                              {/* Unit price × quantity, so the line total above never reads as the unit price. */}
+                              <bdi dir="ltr">
+                                {money(order, item.unitPrice)} × {item.quantity}
+                              </bdi>
                             </div>
                           </div>
                         </div>

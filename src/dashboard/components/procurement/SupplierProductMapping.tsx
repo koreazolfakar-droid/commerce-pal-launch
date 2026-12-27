@@ -45,6 +45,12 @@ import {
 const FILTERS = ["all", "unmapped", "no-preferred", "mapped"] as const;
 type Filter = (typeof FILTERS)[number];
 const PAGE_SIZE = 40;
+/**
+ * One column template for the header and every row. The last column is a fixed
+ * width: as "auto" it was 0 in the empty header and button-wide in the rows, so
+ * the header labels sat over the wrong values.
+ */
+const MAPPING_COLUMNS = "md:grid-cols-[1.6fr_.5fr_1.2fr_.6fr_.5fr_6.5rem]";
 
 function formatMoney(value: number | null, currency = "USD") {
   if (value === null) return "—";
@@ -305,7 +311,7 @@ export default function SupplierProductMapping({ suppliers }: { suppliers: Recei
 
       <div className="mb-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {stat(
-          L("Products", "المنتجات"),
+          L("Products and options", "المنتجات وخياراتها"),
           coverage.total,
           "text-[#14203a]",
           () => setFilter("all"),
@@ -794,7 +800,9 @@ export default function SupplierProductMapping({ suppliers }: { suppliers: Recei
           </div>
           <span className="text-[10px] font-bold text-slate-400">{rows.length}</span>
         </div>
-        <div className="hidden grid-cols-[1.6fr_.5fr_1.2fr_.6fr_.5fr_auto] gap-3 border-b border-slate-100 px-4 py-2 text-[9px] font-bold uppercase tracking-[.08em] text-slate-400 md:grid">
+        <div
+          className={`hidden gap-3 border-b border-slate-100 px-4 py-2 text-[9px] font-bold uppercase tracking-[.08em] text-slate-400 md:grid ${MAPPING_COLUMNS}`}
+        >
           <span>{L("Product", "المنتج")}</span>
           <span>{L("Stock", "المخزون")}</span>
           <span>{L("Preferred supplier", "المورّد المفضّل")}</span>
@@ -823,12 +831,21 @@ export default function SupplierProductMapping({ suppliers }: { suppliers: Recei
               <div
                 key={product.key}
                 data-testid="mapping-row"
-                className={`grid gap-3 p-4 md:grid-cols-[1.6fr_.5fr_1.2fr_.6fr_.5fr_auto] md:items-center ${isSelected ? "bg-indigo-50/40" : ""}`}
+                className={`grid gap-3 p-4 md:items-center ${MAPPING_COLUMNS} ${isSelected ? "bg-indigo-50/40" : ""}`}
               >
                 <div className="min-w-0">
-                  <div className="truncate text-[12px] font-bold text-slate-800">
-                    {product.title}
+                  <div
+                    dir="auto"
+                    className="truncate text-[12px] font-bold text-slate-800 rtl:text-right"
+                  >
+                    {product.productTitle ?? product.title}
                   </div>
+                  {/* Options of one product share its name; the option tells the rows apart. */}
+                  {product.variantTitle ? (
+                    <div dir="auto" className="truncate text-[11px] text-slate-600 rtl:text-right">
+                      {product.variantTitle}
+                    </div>
+                  ) : null}
                   <div className="mt-0.5 font-mono text-[9px] text-slate-400">
                     {product.sku || L("No SKU", "بلا SKU")}
                   </div>
