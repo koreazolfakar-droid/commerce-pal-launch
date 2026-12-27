@@ -28,7 +28,8 @@ export function VariantOptionInput({
         <span className="mb-1.5 block text-[11px] font-bold text-slate-600">{label}</span>
         <input
           value={value}
-          dir="auto"
+          // An empty field follows the page, so the Arabic example reads right to left.
+          dir={value ? "auto" : undefined}
           maxLength={160}
           autoComplete="off"
           placeholder={

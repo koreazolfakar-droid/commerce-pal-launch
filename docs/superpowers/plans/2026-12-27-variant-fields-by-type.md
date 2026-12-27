@@ -1,6 +1,6 @@
 # Variant fields by product type: implementation plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans. Steps use checkbox (`- [ ]`) syntax.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans. Steps use checkbox (`- [x]`) syntax.
 
 **Goal:** the variant window shows the option fields of the product's type instead of the phone's.
 
@@ -28,20 +28,20 @@ draws whatever the list says. Names shoppers see live in `src/lib/productOptionD
 `variantStorageSuggestions(typeId)`, `readVariantOption(options, key)`, `writeVariantOption(options, key, value)`,
 `otherVariantOptionNames(sources, shownKeys)`, `cleanVariantOptions(options)`, `variantTitleFromOptions(options, fields)`,
 `variantGeneratorExample(typeId)`
-- [ ] Failing tests: every hardware type has the approved fields, services and unknown types return null, the Review Focus cases
-- [ ] Implement, run, commit
+- [x] Failing tests: every hardware type has the approved fields, services and unknown types return null, the Review Focus cases
+- [x] Implement, run, commit
 
 ### Task 2: Names and words in the shop
 **Files:** Modify `src/lib/productOptionDisplay.ts`, `src/lib/productCardOptions.ts`, `src/lib/productDetailDisplay.ts`,
 `src/components/product/VariantPicker.tsx`; test `e2e/product-option-display.test.mjs`, `e2e/product-specification-experience.test.mjs`
-- [ ] Failing tests: Arabic names, "Band color" is not "Color", suggested words in Arabic, a matching specification row is replaced and not repeated
-- [ ] Implement, run, commit
+- [x] Failing tests: Arabic names, "Band color" is not "Color", suggested words in Arabic, a matching specification row is replaced and not repeated
+- [x] Implement, run, commit
 
 ### Task 3: The window
 **Files:** Create `src/dashboard/components/products/VariantOptionInput.tsx`; modify `ProductVariantManager.tsx`, `ProductFormPage.tsx`;
 browser check `e2e/dashboard-variant-fields-browser.mjs`
-- [ ] Failing browser check: headphones, laptop, phone, unknown type, saved RAM on headphones, save payload
-- [ ] Implement, run, commit
+- [x] Failing browser check: headphones, laptop, phone, unknown type, saved RAM on headphones, save payload
+- [x] Implement, run, commit
 
 ### Task 4: Verify
-- [ ] Unit suite, typecheck, lint, build, product editor browser check, before/after pictures, push
+- [x] Unit suite, typecheck, lint, build, product editor browser check, before/after pictures, push

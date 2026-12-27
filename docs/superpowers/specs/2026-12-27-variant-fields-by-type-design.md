@@ -16,7 +16,7 @@ About two thirds of the live products are not phones.
 | Phone | storage, RAM, region, SIM type, network type |
 | Laptop | storage, RAM, processor, graphics, screen size, keyboard layout |
 | Tablet | storage, RAM, connectivity |
-| Headphones | connection, noise cancellation, charging port |
+| Headphones | connection type, noise cancellation, charging port |
 | Smartwatch | case size, band color, band size, connectivity |
 | Charger | power, plug type, cable included |
 | Cable | length, power, connector |
