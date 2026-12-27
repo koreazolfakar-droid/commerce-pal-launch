@@ -6,11 +6,10 @@ file of this repository, or in a screenshot.
 ## Release (each step needs the owner's approval)
 
 1. Database, in this order: `20261226120000_support_block_deletes_chat.sql`, `20261226150000_support_chat_sealed.sql`,
-   `20261226190000_support_chat_gateway_proof.sql`. The first two are applied in production; the third is not yet.
-   Dry-run each exact file first and raise at the end. Sealing stays off, so chats work as before.
-2. Merge to `main`, **only after the third file**: the new site sends every message through a database function that
-   this file adds, and has no way around it. Wait until the site is updated, then send one message each way. Reload
-   open dashboard tabs.
+   `20261226190000_support_chat_gateway_proof.sql`. Done: all three were applied in production on 2026-12-26, each after
+   a dry run of the exact file. Sealing is still off, and the site before this change keeps working with them.
+2. Merge to `main`. The new site sends every message through a database function that the third file adds, and has no
+   way around it. Wait until the site is updated, then send one message each way. Reload open dashboard tabs.
 3. Owner: turn on two-step sign-in for Cloudflare, GitHub, Lovable and Supabase.
 4. Owner: Dashboard → Messages → **Chat security** → create the key → save it in a password manager → add it to the
    Worker `space-call-staging` as the Secret `SUPPORT_CHAT_MASTER_KEY` → check → paste the backup → turn on.
