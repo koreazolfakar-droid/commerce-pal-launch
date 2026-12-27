@@ -80,6 +80,21 @@ try {
             type: "jpeg",
             quality: 70,
           });
+          // Where minus at one removes the item: the buttons after it, then add it back.
+          const remove = page.locator(
+            '[data-testid="product-quantity"] button[aria-label="Remove item"], [data-testid="product-quantity"] button[aria-label="إزالة المنتج"]',
+          );
+          if (await remove.count()) {
+            await remove.first().click();
+            await page.waitForTimeout(1_200);
+            await buyBox.screenshot({
+              path: join(outDir, `${item.name}-product-${product.key}-buybox-removed.jpg`),
+              type: "jpeg",
+              quality: 70,
+            });
+            await named.click();
+            await page.waitForTimeout(1_200);
+          }
         }
         if (item.mobile) {
           // Scrolled past the buttons: the quick-buy bar, where the page has one.
