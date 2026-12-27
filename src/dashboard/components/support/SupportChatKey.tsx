@@ -160,16 +160,14 @@ export function ChangeKey({
             <Code>{old.name}</Code>
             <p className="text-xs leading-relaxed text-muted-foreground">
               {ar
-                ? "إذا الاسم مقصوص على الموبايل، اضغط القلم لتشوفه كامل قبل الحذف. لا تحذف "
-                : "If the name is cut short on a phone, press the pencil to see all of it before deleting. Do not delete "}
-              <code dir="ltr">SUPABASE_SERVICE_ROLE_KEY</code>
+                ? "احذف هالاسم بس، واترك كل الأسطر التانية متل ما هي. في أسماء بتشبه بعضها وبتبلّش بـ SU: إذا الاسم مقصوص على الموبايل، اضغط القلم لتشوفه كامل قبل الحذف."
+                : "Delete only this name and leave every other line as it is. Several names look alike and start with SU: if one is cut short on a phone, press the pencil to see all of it before deleting."}
               {inUse && (
                 <>
-                  {ar ? " ولا " : " or "}
-                  <code dir="ltr">{inUse.name}</code>
+                  {ar ? " المفتاح الشغّال اسمه " : " The key in use is called "}
+                  <code dir="ltr">{inUse.name}</code>.
                 </>
               )}
-              .
             </p>
             <div className="flex flex-wrap gap-2">
               <CloudflareLink ar={ar} />
