@@ -19,16 +19,44 @@ file of this repository, or in a screenshot.
 
 ## Changing the key
 
-Add the current key as the Secret `SUPPORT_CHAT_MASTER_KEY_PREVIOUS`, then replace `SUPPORT_CHAT_MASTER_KEY` with the
-new one. Chats keep working. Confirm the new backup in **Chat security** and keep Messages open. Remove the previous secret only
-when `select count(*) from private.support_chat_keys k, private.support_sealed_settings s where k.master_id <>
-s.master_id` returns 0.
+Only when someone may have seen it. Dashboard → Messages → **Chat security** → **Advanced options** → **Change the key**:
+
+1. Create the new key and save it.
+2. Add it at Cloudflare as a new Secret, with the name that the window shows (`A_CHAT_KEY` or `B_CHAT_KEY`). Leave the
+   old one. Nothing changes yet: the database decides which key is in use.
+3. Paste the copy of the new key. Chats move to it at once; what is left moves while Messages is open.
+4. The window names the old Secret when no chat needs it any more. Delete exactly that one. Cloudflare cuts names short
+   on a phone: press the pencil to read the whole name.
+
+Keep the copy of the old key as long as database backups from before the change exist: chats restored from such a backup
+need it. Changing the key does not help against someone who has both the old key and an old copy of the database.
+
+Chat keys are separate from this key and need nothing: a chat gets a new one with its first message after 30 days, and
+earlier keys stay for reading older messages.
+
+## Alerts and the security record
+
+A number on the **Chat security** button means that something needs a look: protection was turned off, the master key was
+changed (also when that was done directly in the database), or one account made three or more attempts within a day to
+open someone else's chat or to do something it may not. Those attempts were refused. **I have seen this** ends the alert
+for that admin; the record keeps the line.
+
+Not in the record: dashboard accounts that ask without the right (their pages do that before the second sign-in step),
+requests without a valid sign-in, and direct calls to the database that carry no proof from the site. The database
+refuses those, and they appear only in the Supabase and Cloudflare logs.
 
 ## Changing the Supabase service key
 
 Nothing to do for chats beyond replacing `SUPABASE_SERVICE_ROLE_KEY` at the Worker. The Worker proves itself with a key
 derived from it, registers the new one at the first message, and the old proofs stop working. Only one Worker with
 one service key can be the site's server: two with different keys would keep replacing each other's registration.
+
+## Release of 20261227120000_support_chat_key_care.sql
+
+Apply it first, with the owner's approval; sealing may stay on. The site before this change keeps working with it. Then
+merge. The new site also works without it, but shows no record and no alerts, so the order is not critical. The rollback
+file is safe while sealing is on and deletes the record. Do not go back to an older site while the key in use is stored
+as `A_CHAT_KEY` or `B_CHAT_KEY`: it reads only `SUPPORT_CHAT_MASTER_KEY`. Store the key under that name first.
 
 ## Later database changes
 

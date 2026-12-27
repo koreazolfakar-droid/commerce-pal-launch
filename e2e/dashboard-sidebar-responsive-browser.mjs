@@ -5,12 +5,39 @@ const origin = process.env.SPACE_CALL_DASHBOARD_ORIGIN || "http://127.0.0.1:4173
 const { browser, context } = await createDashboardBrowser();
 const page = await context.newPage();
 
+const firstLogo = origin + "/__dashboard-brand-fixture/first.svg";
+const secondLogo = origin + "/__dashboard-brand-fixture/second.svg";
+let configuredLogo = firstLogo;
+await page.route("**/functions/v1/public-cms*", (route) =>
+  route.fulfill({ json: { settings: { logo_url: configuredLogo } } }),
+);
+await page.route("**/__dashboard-brand-fixture/*.svg", (route) =>
+  route.fulfill({
+    contentType: "image/svg+xml",
+    body: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><circle cx="16" cy="16" r="12" fill="#2563eb"/></svg>',
+  }),
+);
+
+async function assertLogo(src) {
+  const logo = page.locator("#dashboard-sidebar-navigation .dashboard-brand-image");
+  await logo.waitFor({ state: "visible" });
+  await page.waitForFunction(
+    (expected) => {
+      const image = document.querySelector("#dashboard-sidebar-navigation .dashboard-brand-image");
+      return image?.getAttribute("src") === expected && image.complete && image.naturalWidth > 0;
+    },
+    src,
+  );
+  assert.equal(await logo.evaluate((image) => getComputedStyle(image).objectFit), "contain");
+}
+
 try {
   for (const width of [1024, 1280, 1440, 1920]) {
     await page.setViewportSize({ width, height: 740 });
     await page.goto(origin + "/dashboard");
     const sidebar = page.locator("#dashboard-sidebar-navigation.sidebar-polished");
     await sidebar.waitFor({ state: "visible" });
+    await assertLogo(firstLogo);
     const metrics = await page.evaluate(() => {
       const shell = document.querySelector(".dashboard-theme-scope");
       const nav = document.querySelector(".dashboard-sidebar.sidebar-polished");
@@ -91,6 +118,7 @@ try {
     const sidebar = page.locator("#dashboard-sidebar-navigation.sidebar-polished");
     await page.getByRole("button", { name: "More", exact: true }).click();
     assert.equal(await sidebar.getAttribute("role"), "dialog");
+    await assertLogo(firstLogo);
     const metrics = await sidebar.evaluate(el => ({
       width: el.getBoundingClientRect().width,
       left: el.getBoundingClientRect().left,
@@ -115,7 +143,24 @@ try {
     await page.waitForURL(url => url.pathname === "/dashboard/products");
     assert.equal(await sidebar.getAttribute("role"), null, "drawer should close");
   }
+  // The same refresh event is dispatched when the settings page saves branding.
+  await page.setViewportSize({ width: 390, height: 740 });
+  await page.goto(origin + "/dashboard");
+  await page.getByRole("button", { name: "More", exact: true }).click();
+  await assertLogo(firstLogo);
+  configuredLogo = secondLogo;
+  await page.evaluate(() => window.dispatchEvent(new Event("space-call:storefront-refresh")));
+  await assertLogo(secondLogo);
+  configuredLogo = origin + "/__dashboard-brand-broken.svg";
+  await page.route("**/__dashboard-brand-broken.svg", (route) => route.abort());
+  await page.evaluate(() => window.dispatchEvent(new Event("space-call:storefront-refresh")));
+  await assertLogo("/logo.svg");
+  configuredLogo = "";
+  await page.evaluate(() => window.dispatchEvent(new Event("space-call:storefront-refresh")));
+  await assertLogo("/logo.svg");
+
   console.log(JSON.stringify({ passed: [
+    "configured logo on desktop and mobile, refreshed logo, broken logo fallback",
     "compact desktop sidebar", "drawer navigation at 320, 390, 820 and 980",
     "navigation groups", "products route", "active route", "persistent compact desktop rail", "full-height sticky navigation during long-page scrolling",
   ] }));
