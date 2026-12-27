@@ -3,57 +3,79 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 
 const read = (path) => readFile(new URL(path, import.meta.url), "utf8");
-const [form, review, preview] = await Promise.all([
+const [form, review, strip, descriptions, preview] = await Promise.all([
   read("../src/dashboard/pages/ProductFormPage.tsx"),
   read("../src/dashboard/components/products/ProductPublishReview.tsx"),
+  read("../src/dashboard/components/products/ProductReviewStrip.tsx"),
+  read("../src/dashboard/components/products/ProductDescriptionFields.tsx"),
   read("../src/dashboard/components/products/ProductCreatePreview.tsx"),
 ]);
 
-test("collapsed publish review offers a direct route to the first real blocker", () => {
-  assert.match(review, /!expanded && result\.blockers\.length > 0/);
+test("the closed review strip offers a direct route to the first real blocker", () => {
+  assert.match(strip, /const next = result\.blockers\[0\];/);
+  assert.match(strip, /onClick=\{\(\) => onJumpToIssue\(next\)\}/);
   assert.match(review, /onClick=\{\(\) => onJump\(result\.blockers\[0\]\)\}/);
-  assert.match(review, /!expanded && result\.canPublish/);
   assert.match(review, /disabled=\{busy \|\| !result\.canPublish\}/);
 });
 
-test("field navigation opens nested translations and supports the Arabic description", () => {
+test("field navigation opens the right description tab and supports the Arabic description", () => {
   assert.match(form, /querySelector<HTMLInputElement \| HTMLTextAreaElement>/);
   assert.match(form, /ancestor instanceof HTMLDetailsElement\) ancestor\.open = true/);
   assert.match(form, /field && !field\.disabled \? field : target/);
-  assert.match(form, /data-product-field="descriptionAr"/);
-  assert.match(form, /id="product-descriptionAr-error"/);
+  assert.match(form, /showFieldTab\(issue\.fieldKey\)/);
+  assert.match(form, /showFieldTab\(firstField\)/);
+  assert.match(descriptions, /data-product-field="descriptionAr"/);
+  assert.match(descriptions, /id="product-descriptionAr-error"/);
 });
 
-test("price and stock sit in the essentials card, beside the photos, before every optional section", () => {
-  const commerce = form.slice(form.indexOf("const commercePanels = ("), form.indexOf("  return (\n    <div className={`dashboard-product-editor"));
-  assert.ok(commerce.indexOf('id="product-pricing"') > 0, "pricing lives in the shared commerce block");
-  assert.ok(commerce.indexOf('id="product-inventory"') > commerce.indexOf('id="product-pricing"'), "inventory follows pricing");
-  const essentials = form.slice(form.indexOf('<section className="pf-essentials"'), form.indexOf("</section>", form.indexOf('<section className="pf-essentials"')));
-  const order = ['id="product-information"', "{commercePanels}", 'id="product-media"', 't("Description")'];
+const between = (from, to) => {
+  const start = form.indexOf(`className="${from}"`);
+  const end = to.startsWith("<") ? form.indexOf(to, start) : form.indexOf(`className="${to}"`);
+  assert.ok(start > 0 && end > start, from);
+  return form.slice(start, end);
+};
+const photosCard = between("pf-pane pf-card pf-card-start", "pf-pane pf-card pf-card-end");
+const detailsCard = between("pf-pane pf-card pf-card-end", "pf-pane pf-sections pf-sections-start");
+const startSections = between("pf-pane pf-sections pf-sections-start", "pf-pane pf-sections pf-sections-end");
+const endSections = between("pf-pane pf-sections pf-sections-end", "</fieldset>");
+const inOrder = (source, ids) => {
   let previous = -1;
-  for (const id of order) {
-    const position = essentials.indexOf(id);
+  for (const id of ids) {
+    const position = source.indexOf(id);
     assert.ok(position > previous, id);
     previous = position;
   }
+};
+
+test("name, price, stock and the save buttons fill the details card, before every folded section", () => {
+  assert.ok(form.indexOf('id="product-pricing"') > 0);
+  assert.ok(form.indexOf('id="product-inventory"') > form.indexOf('id="product-pricing"'), "inventory follows pricing");
+  inOrder(detailsCard, ['id="product-information"', "{commercePanels}", "<ProductSaveBar>", "{renderCreateActions()}"]);
+  assert.ok(form.indexOf('data-testid="store-payment-methods"') > form.indexOf('id="product-inventory"'), "payment follows inventory");
   assert.equal(form.split("{commercePanels}").length - 1, 1, "price and stock render once, on every screen size");
-  const aside = form.slice(form.indexOf('<aside className="dashboard-product-aside'));
-  assert.ok(aside.indexOf("{publishReview}") < aside.indexOf("<ProductCreatePreview"), "readiness leads the rail");
-  assert.equal(aside.indexOf('id="product-organization"'), -1, "organization moved to the sections column");
+  const commerce = form.slice(form.indexOf("const commercePanels = "), form.indexOf('data-testid="store-payment-methods"'));
+  assert.match(commerce, /\{typeField\}\s+<div className="pf-readout" data-testid="product-stock-status">/, "type sits beside stock status");
 });
 
-test("optional sections follow the essentials card, with SEO and settings last", () => {
-  assert.match(form, /const stackedLayout = useMediaQuery\("\(max-width: 1279px\)"\);/);
-  const essentialsEnd = form.indexOf("</section>", form.indexOf('<section className="pf-essentials"'));
-  const main = form.indexOf('<div className="dashboard-product-main');
-  assert.ok(main > essentialsEnd, "the sections column starts after the card");
-  const ids = ['id="product-kind"', 'id="product-specifications"', 'id="product-organization"', 'id="product-seo"', 'id="product-publishing"'];
-  let previous = main;
-  for (const id of ids) {
-    const position = form.indexOf(id, main);
-    assert.ok(position > previous, id);
-    previous = position;
-  }
+test("photos, measurements and description fill the photos card", () => {
+  inOrder(photosCard, ['id="product-media"', "<ProductMeasurementsRow", "<ProductDescriptionFields"]);
+});
+
+test("every other section is kept under the two cards", () => {
+  inOrder(startSections, [
+    'id="product-kind"', 'id="product-specifications"', 'id="product-variants"', 'id="product-condition"', 'id="product-warranty"',
+  ]);
+  inOrder(endSections, [
+    'id="product-collections"', 'id="product-organization"', 'id="product-seo"', 'id="product-publishing"',
+    'id="product-shipping"', 'id="product-advanced"',
+  ]);
+});
+
+test("a save error inside a folded section opens it first", () => {
+  assert.match(form, /const section = field\?\.closest\("details"\);\s+if \(section\) section\.open = true;\s+field\?\.focus\(\)/);
+  assert.match(form, /if \(target instanceof HTMLDetailsElement\) target\.open = true;\s+return target;/);
+  assert.equal(form.split('revealSection("product-variants")').length - 1, 2);
+  assert.match(form, /revealSection\("product-kind"\)/);
 });
 
 test("review and settings sections appear only once the product exists", () => {

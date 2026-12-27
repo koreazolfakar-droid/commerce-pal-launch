@@ -14,10 +14,13 @@ export function ProductCustomSpecifications({
   ar,
   catalogDetails,
   setCatalogDetails,
+  hiddenIndexes = [],
 }: {
   ar: boolean;
   catalogDetails: CatalogDetails;
   setCatalogDetails: Dispatch<SetStateAction<CatalogDetails>>;
+  /** Rows edited elsewhere on the page (dimensions and weight). */
+  hiddenIndexes?: readonly number[];
 }) {
   const rows = catalogDetails.customSpecs;
   const update = (index: number, patch: Partial<{ name: string; value: string }>) =>
@@ -35,9 +38,9 @@ export function ProductCustomSpecifications({
             : "Add anything the fields above don't cover, with any name and value. It shows in the store with the other specifications."}
         </p>
       </div>
-      {rows.length ? (
+      {rows.length > hiddenIndexes.length ? (
         <div className="space-y-2">
-          {rows.map((spec, index) => (
+          {rows.map((spec, index) => hiddenIndexes.includes(index) ? null : (
             <div key={index} className="dashboard-custom-spec-row">
               <input
                 aria-label={(ar ? "اسم المواصفة " : "Specification name ") + (index + 1)}

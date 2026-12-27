@@ -114,6 +114,7 @@ export default function ProductColorPicker({
       {sampling ? <ProductImageColorSampler imageSources={imageSources} imageFile={imageFile}
         onApply={(color) => { onChange(color); setSampling(false); }} onCancel={() => setSampling(false)} /> : null}
 
+      <div className="dashboard-color-name-row">
       <div>
         <label htmlFor={nameId} className="mb-1 block text-xs font-semibold text-foreground">
           {ar ? "اسم اللون الرسمي" : "Custom color name"}
@@ -149,6 +150,7 @@ export default function ProductColorPicker({
         </div>
         {rgb ? <p className="mt-2 text-xs text-muted-foreground" dir="ltr">RGB {rgb}</p> : null}
       </details>
+      </div>
     </div>
   );
 }

@@ -495,14 +495,14 @@ export default function ProductVariantManager({
   }
 
   return (
-    <div className="px-5 py-5">
+    <div className="pf-variants px-5 py-5">
       {imageEditor.dialog}
       <div className="mb-4 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
         <div>
           <div className="text-[12px] font-bold text-slate-700">
             {variants.length} {t("variant")} {variants.length === 1 ? "" : "s"}
           </div>
-          <div className="mt-1 text-[10px] text-slate-400">
+          <div className="mt-1 text-[10px] text-muted-foreground">
             {t("Stock changes are recorded in inventory history automatically.")}
           </div>
         </div>
@@ -516,8 +516,8 @@ export default function ProductVariantManager({
         </button>
       </div>
 
-      <details className="mb-4 rounded-lg border border-border p-3">
-        <summary className="cursor-pointer text-xs font-semibold">{ar ? "توليد مجموعات المتغيرات" : "Generate variant combinations"}</summary>
+      <details className="mb-3 rounded-lg border border-border px-3 py-2">
+        <summary className="min-h-6 cursor-pointer text-xs leading-6 font-semibold">{ar ? "توليد مجموعات المتغيرات" : "Generate variant combinations"}</summary>
         <label className="mt-3 grid gap-1 text-xs">
           {ar ? "خيار في كل سطر، وافصل القيم بفواصل" : "One option per line, with comma-separated values"}
           <textarea className="rounded-lg border border-input bg-background p-2" value={dimensionText} maxLength={4000}
@@ -548,7 +548,7 @@ export default function ProductVariantManager({
               key={variant.id}
               className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-3 sm:grid-cols-[56px_minmax(0,1fr)_auto] sm:items-center"
             >
-              <label className="mb-2 inline-flex items-center gap-2 text-xs text-muted-foreground">
+              <label className="inline-flex items-center gap-2 text-xs text-muted-foreground sm:col-span-full">
                 <input type="checkbox" checked={selectedVariants.includes(variant.id)}
                   onChange={(event) => setSelectedVariants((current) => event.target.checked
                     ? [...current, variant.id] : current.filter((value) => value !== variant.id))} />
@@ -569,14 +569,14 @@ export default function ProductVariantManager({
                   <span
                     className={`rounded-full px-2 py-0.5 text-[9px] font-bold ${
                       variant.isActive
-                        ? "bg-emerald-50 text-emerald-700"
+                        ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300"
                         : "bg-slate-100 text-slate-500"
                     }`}
                   >
                     {variant.isActive ? t("Active") : t("Inactive")}
                   </span>
                 </div>
-                <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-[10px] text-slate-400">
+                <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-[10px] text-muted-foreground">
                   {color ? (
                     <span>
                       {t("Color:")} {color}
@@ -640,7 +640,7 @@ export default function ProductVariantManager({
           );
         })}
         {!variants.length ? (
-          <div className="rounded-2xl border border-dashed border-slate-200 py-10 text-center text-[11px] text-slate-400">
+          <div className="rounded-2xl border border-dashed border-slate-200 py-10 text-center text-[11px] text-muted-foreground">
             {t(
               "No variants yet. Add one or save the product pricing fields to create a default variant.",
             )}
@@ -670,7 +670,7 @@ export default function ProductVariantManager({
                 <div className="text-lg font-bold text-slate-800">
                   {editing ? t("Edit variant") : t("Add variant")}
                 </div>
-                <div className="mt-1 text-[11px] text-slate-400">
+                <div className="mt-1 text-[11px] text-muted-foreground">
                   {t(
                     "Color, storage, identifiers, price, stock and image are stored on the real variant row.",
                   )}

@@ -123,9 +123,10 @@ test("review is pure and never modifies product inputs or fake saved values", ()
 });
 
 test("publish buttons route to a separate explicit review and confirmation", async () => {
-  const [form, review, editor, map, browserTest] = await Promise.all([
+  const [form, review, strip, editor, map, browserTest] = await Promise.all([
     read("../src/dashboard/pages/ProductFormPage.tsx"),
     read("../src/dashboard/components/products/ProductPublishReview.tsx"),
+    read("../src/dashboard/components/products/ProductReviewStrip.tsx"),
     read("../src/dashboard/components/products/ProductSpecificationEditor.tsx"),
     read("../src/dashboard/components/products/ProductFormMap.tsx"),
     read("../e2e/dashboard-product-editor-browser.mjs"),
@@ -135,11 +136,13 @@ test("publish buttons route to a separate explicit review and confirmation", asy
   assert.match(form, /onConfirm=\{\(\) => submitProduct\("Active", true\)\}/);
   assert.match(form, /const saveLockRef = useRef\(false\)/);
   assert.match(form, /setPublishReviewExpanded\(true\)/);
-  assert.match(form, /<ProductPublishReview/);
+  assert.match(form, /<ProductReviewStrip/);
+  assert.match(strip, /<ProductPublishReview/);
   assert.match(form, /onClick=\{\(\) => submitProduct\("Draft"\)\}/);
   assert.match(review, /disabled=\{busy \|\| !result\.canPublish\}/);
-  assert.match(review, /aria-expanded=\{expanded\}/);
-  assert.match(review, /aria-controls="product-publish-review-content"/);
+  assert.match(strip, /aria-haspopup="dialog"\s+aria-expanded=\{open\}/);
+  assert.match(strip, /role="dialog"\s+aria-modal="true"/);
+  assert.match(strip, /useDashboardModal\(\(\) => onOpenChange\(false\), open\)/);
   assert.match(review, /aria-live="polite"/);
   assert.match(editor, /reviewFocusRequest/);
   assert.match(editor, /setOpenSections\(\(current\) => new Set\(\[\.\.\.current, sectionKey\]\)\)/);

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { readFile } from "node:fs/promises";
 
-const [form, sections, css, catalog, variants, media, ai, aiFill, sql, storefront] =
+const [form, sections, css, catalog, variants, media, ai, aiFill, sql, storefront, pendingGallery] =
   await Promise.all([
     readFile(new URL("../src/dashboard/pages/ProductFormPage.tsx", import.meta.url), "utf8"),
     readFile(new URL("../src/dashboard/components/products/ProductFormMap.tsx", import.meta.url), "utf8"),
@@ -14,6 +14,7 @@ const [form, sections, css, catalog, variants, media, ai, aiFill, sql, storefron
     readFile(new URL("../src/dashboard/ai/formFill.ts", import.meta.url), "utf8"),
     readFile(new URL("../supabase/migrations/20261005000000_product_editor_stock_concurrency.sql", import.meta.url), "utf8"),
     readFile(new URL("../e2e/product-add-edit-supabase.test.mjs", import.meta.url), "utf8"),
+    readFile(new URL("../src/dashboard/components/products/ProductPendingGallery.tsx", import.meta.url), "utf8"),
   ]);
 
 test("phase-one editor exposes nine real section destinations with preserved catalog managers", () => {
@@ -23,10 +24,11 @@ test("phase-one editor exposes nine real section destinations with preserved cat
     "product-advanced",
   ]) {
     assert.ok(form.includes(`id="${id}"`), `missing section ${id}`);
-    assert.match(sections, /document\.getElementById\(section\.id\)/);
+    assert.match(sections, /onClick=\{\(\) => onJump\(section\.id\)\}/);
   }
-  assert.match(form, /dashboard-product-main/);
-  assert.match(form, /dashboard-product-aside/);
+  assert.match(form, /onJumpToSection=\{jumpToSection\}/);
+  assert.match(form, /className="pf-pane pf-card pf-card-start"/);
+  assert.match(form, /className="pf-pane pf-card pf-card-end"/);
   assert.match(form, /<ProductVariantManager/);
   assert.match(form, /<ProductMediaManager/);
   assert.match(form, /<ProductSpecificationEditor/);
@@ -38,16 +40,16 @@ test("phase-one editor exposes nine real section destinations with preserved cat
   assert.match(form, /Publish Product/);
 });
 
-test("extracted SEO section retains the actual navigation target and edit-mode open state", async () => {
+test("extracted SEO section starts folded and retains the actual navigation target", async () => {
   const [seo, fields] = await Promise.all([
     readFile(new URL("../src/dashboard/components/products/ProductSeoPanel.tsx", import.meta.url), "utf8"),
     readFile(new URL("../src/dashboard/components/products/ProductEditorFields.tsx", import.meta.url), "utf8"),
   ]);
-  assert.match(form, /<ProductSeoPanel\s+id="product-seo"\s+defaultOpen=\{Boolean\(id\)\}/);
+  assert.match(form, /<ProductSeoPanel\s+id="product-seo"\s+defaultOpen=\{false\}/);
   assert.match(seo, /<OptionalPanel\s+id=\{id\}[\s\S]*?defaultOpen=\{defaultOpen\}/);
   assert.match(fields, /<details\s+id=\{id\}\s+data-product-section=\{id\}[\s\S]*?open=\{defaultOpen\}/);
-  assert.match(sections, /document\.getElementById\(section\.id\)/);
-  assert.match(sections, /target instanceof HTMLDetailsElement\) target\.open = true/);
+  assert.match(sections, /onJump\(section\.id\)/);
+  assert.match(form, /const jumpToSection = \(sectionId: string\) => \{\s+const target = document\.getElementById\(sectionId\);[\s\S]*?target instanceof HTMLDetailsElement\) target\.open = true/);
 });
 
 test("create, edit, save draft and publish retain guarded atomic RPC flow", () => {
@@ -82,8 +84,12 @@ test("partial create failure keeps files in the editor and prevents duplicate re
 });
 
 test("media and variant edits stay on existing persistence and stock ledgers", () => {
-  assert.match(form, /reorderPendingImage\(index, -1\)/);
-  assert.match(form, /reorderPendingImage\(index, 1\)/);
+  assert.match(form, /onMove=\{movePendingImage\}/);
+  assert.match(pendingGallery, /onMove\(index, index - 1\)/);
+  assert.match(pendingGallery, /onMove\(index, index \+ 1\)/);
+  assert.match(pendingGallery, /onMove\(index, 0\)/);
+  assert.match(pendingGallery, /onRemove\(index\)/);
+  assert.match(pendingGallery, /onAltText\(image\.preview, event\.target\.value\)/);
   assert.match(form, /position === 0/);
   for (const fn of [
     "uploadDashboardProductImage", "setDashboardPrimaryProductImage",

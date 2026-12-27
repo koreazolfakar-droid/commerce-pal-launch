@@ -22,14 +22,18 @@ test("product setup map organizes fourteen existing and new jump targets into fo
   assert.match(source, /aria-controls=\{/);
   assert.match(source, /aria-expanded=\{isOpen\}/);
   assert.match(source, /data-complete=\{section.complete\}/);
-  assert.match(source, /target\.scrollIntoView\(/);
-  assert.match(source, /target\.focus\(\{ preventScroll: true \}\)/);
+  assert.match(source, /onClick=\{\(\) => onJump\(section\.id\)\}/);
+  // The map sits in a drawer; the page moves to the section after it closes.
+  const form = await read("../src/dashboard/pages/ProductFormPage.tsx");
+  const jump = form.slice(form.indexOf("const jumpToSection = "), form.indexOf("const refreshLists = "));
+  assert.match(jump, /target\.scrollIntoView\(/);
+  assert.match(jump, /target\.focus\(\{ preventScroll: true \}\)/);
 });
 
 test("product map progress is transparent and not treated as a publishing gate", async () => {
   const source = await read("../src/dashboard/components/products/ProductFormMap.tsx");
   assert.match(source, /role="progressbar"/);
-  assert.match(source, /aria-valuemax=\{progressSections.length\}/);
+  assert.match(source, /aria-valuemax=\{total\}/);
   assert.match(source, /NAVIGATION_ONLY/);
   assert.match(source, /Section content progress, not publishing readiness/);
   assert.match(source, /aria-valuenow=\{prepared\}/);

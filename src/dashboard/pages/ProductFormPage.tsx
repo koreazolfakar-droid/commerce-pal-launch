@@ -7,18 +7,22 @@ import {
 } from "@/dashboard/components/products/AdvancedProductFields";
 import { canonicalProductPath, EMPTY_CATALOG_DETAILS, optionalNumber, type CatalogDetails } from "@/lib/advancedProduct";
 import { dashboardListHref } from "@/dashboard/lib/listContext";
-import ProductFormMap from "@/dashboard/components/products/ProductFormMap";
-import ProductPublishReview from "@/dashboard/components/products/ProductPublishReview";
 import {
   buildProductPublishReadiness,
   type ProductReviewIssue,
 } from "@/dashboard/lib/productPublishReadiness";
 import { useLanguage } from "@/dashboard/i18n";
 import { useDashboardUnsavedChanges } from "@/dashboard/hooks/useDashboardUnsavedChanges";
-import { useMediaQuery } from "@/hooks/useMediaQuery";
-import { Archive, Check, Copy, Loader2, Save, Sparkles, Trash2, UploadCloud } from "lucide-react";
+import { Archive, ArrowLeft, Banknote, Check, Copy, Eye, Loader2, Plus, Save, RefreshCw, Sparkles, Trash2, Wallet } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import ProductSaveBar from "@/dashboard/components/products/ProductSaveBar";
 import ProductCreatePreview from "@/dashboard/components/products/ProductCreatePreview";
+import ProductDescriptionFields, { type DescriptionLanguage } from "@/dashboard/components/products/ProductDescriptionFields";
+import ProductMeasurementsRow from "@/dashboard/components/products/ProductMeasurementsRow";
+import ProductPendingGallery from "@/dashboard/components/products/ProductPendingGallery";
+import ProductReviewStrip from "@/dashboard/components/products/ProductReviewStrip";
+import ProductStatusLinks from "@/dashboard/components/products/ProductStatusLinks";
+import { readMeasurement } from "@/dashboard/lib/productMeasurements";
 import ProductColorPicker from "@/dashboard/components/products/ProductColorPicker";
 import { toast } from "sonner";
 import { useLocation } from "wouter";
@@ -279,6 +283,10 @@ export default function ProductFormPage({ id }: { id?: string }) {
   const [productSlug, setProductSlug] = useState("");
   const [canonicalUrl, setCanonicalUrl] = useState("");
   const [previewOpen, setPreviewOpen] = useState(false);
+  const [descriptionTab, setDescriptionTab] = useState<DescriptionLanguage>("en");
+  const [lastSavedAt, setLastSavedAt] = useState<string | null>(null);
+  const [listRevision, setListRevision] = useState(0);
+  const [refreshingLists, setRefreshingLists] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [aiOpenSignal, setAiOpenSignal] = useState(0);
   const [autosaveStatus, setAutosaveStatus] = useState<"saved" | "error" | "">("");
@@ -325,17 +333,17 @@ export default function ProductFormPage({ id }: { id?: string }) {
     }
   };
 
-  const reorderPendingImage = (index: number, direction: -1 | 1) => {
+  const movePendingImage = (from: number, to: number) => {
     if (uploadedPreviewsRef.current.size) {
       toast.info(t("Finish saving the product before rearranging uploaded images."));
       return;
     }
     setSaved(false);
     setPendingImages((current) => {
-      const destination = index + direction;
-      if (destination < 0 || destination >= current.length) return current;
+      if (to < 0 || to >= current.length || !current[from]) return current;
       const reordered = [...current];
-      [reordered[index], reordered[destination]] = [reordered[destination], reordered[index]];
+      const [moved] = reordered.splice(from, 1);
+      reordered.splice(to, 0, moved);
       return reordered;
     });
   };
@@ -385,6 +393,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
         ]) => {
           if (cancelled) return;
           setExisting(product);
+          setLastSavedAt(product?.updatedAt ?? null);
           setCatalogDetails(product?.catalogDetails ?? EMPTY_CATALOG_DETAILS);
           setExpectedCost(product?.expectedCost == null ? "" : String(product.expectedCost));
 
@@ -1396,11 +1405,8 @@ export default function ProductFormPage({ id }: { id?: string }) {
       statusOverride === "Active" || !id || existing?.status !== "Active"
     );
     if (isPublishRequest && (!reviewConfirmed || !publishReadiness.canPublish)) {
+      // The review opens in the side drawer, which takes focus.
       setPublishReviewExpanded(true);
-      requestAnimationFrame(() => document.getElementById("product-publish-review")?.scrollIntoView({
-        block: "center",
-        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
-      }));
       return;
     }
     saveLockRef.current = true;
@@ -1409,9 +1415,56 @@ export default function ProductFormPage({ id }: { id?: string }) {
     });
   };
 
+  /** Arabic fields sit behind their own tab; open it before focusing one. */
+  const showFieldTab = (fieldKey?: string) => {
+    if (fieldKey === "titleAr" || fieldKey === "descriptionAr") setDescriptionTab("ar");
+    else if (fieldKey === "description") setDescriptionTab("en");
+  };
+
+  /** Unfolds a section before the page moves to it. */
+  const revealSection = (sectionId: string) => {
+    const target = document.getElementById(sectionId);
+    if (target instanceof HTMLDetailsElement) target.open = true;
+    return target;
+  };
+
+  const jumpToSection = (sectionId: string) => {
+    const target = document.getElementById(sectionId);
+    if (!target) return;
+    if (target instanceof HTMLDetailsElement) target.open = true;
+    target.scrollIntoView({
+      block: "start",
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
+    });
+    target.focus({ preventScroll: true });
+  };
+
+  // Reloads the lists the form picks from. It never touches what was typed.
+  const refreshLists = async () => {
+    if (refreshingLists) return;
+    setRefreshingLists(true);
+    try {
+      const [brandRows, categoryRows, collectionRows] = await Promise.all([
+        listDashboardBrands(),
+        listDashboardCategories(),
+        listDashboardCollections(),
+      ]);
+      setBrands(brandRows);
+      setCategories(categoryRows);
+      setCollections(collectionRows);
+      setListRevision((value) => value + 1);
+      toast.success(ar ? "تحدّثت القوائم. اللي كتبته ما تغيّر." : "Lists refreshed. What you typed is unchanged.");
+    } catch (cause) {
+      toast.error(cause instanceof Error ? cause.message : t("Unable to refresh this section"));
+    } finally {
+      setRefreshingLists(false);
+    }
+  };
+
   const jumpToPublishIssue = (issue: ProductReviewIssue) => {
     const target = document.getElementById(issue.sectionId);
     if (target instanceof HTMLDetailsElement) target.open = true;
+    showFieldTab(issue.fieldKey);
     if (issue.specKey) {
       setReviewSpecFocusRequest((current) => ({
         key: issue.specKey!,
@@ -1462,7 +1515,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
       if (!packageCheck.valid) {
         if (!automatic) {
           toast.error(ar ? "صحّح الباقات قبل الحفظ." : "Fix the packages before saving.");
-          document.getElementById("product-variants")?.scrollIntoView({ block: "start" });
+          revealSection("product-variants")?.scrollIntoView({ block: "start" });
         }
         return;
       }
@@ -1470,8 +1523,13 @@ export default function ProductFormPage({ id }: { id?: string }) {
     setFieldErrors(validation.errors);
     if (!validation.valid) {
       const firstField = Object.keys(validation.errors)[0];
+      showFieldTab(firstField);
       requestAnimationFrame(() => {
-        document.querySelector<HTMLInputElement>(`[data-product-field="${firstField}"]`)?.focus();
+        const field = document.querySelector<HTMLInputElement>(`[data-product-field="${firstField}"]`);
+        // The field may be inside a folded section.
+        const section = field?.closest("details");
+        if (section) section.open = true;
+        field?.focus();
       });
       return;
     }
@@ -1479,7 +1537,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
       setPublishError(ar
         ? "أضف صورة لباقة واحدة على الأقل قبل النشر. أول صورة باقة بتصير صورة الخدمة."
         : "Add an image to at least one package before publishing. The first package image becomes the service image.");
-      document.getElementById("product-variants")?.scrollIntoView({ block: "center" });
+      revealSection("product-variants")?.scrollIntoView({ block: "center" });
       return;
     }
     if (!servicePackagesMode && status === "Active" && existing?.status !== "Active" && !form.imageUrl && pendingImages.length === 0) {
@@ -1495,7 +1553,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
       setShowAttributeErrors(true);
       const firstError = attributeCheck.errors[0];
       toast.error(ar ? firstError.ar : firstError.en);
-      document.getElementById("product-kind")?.scrollIntoView({ block: "start" });
+      revealSection("product-kind")?.scrollIntoView({ block: "start" });
       requestAnimationFrame(() => {
         document
           .querySelector<HTMLElement>(`[data-product-field="attribute:${firstError.key}"]`)
@@ -1821,6 +1879,8 @@ export default function ProductFormPage({ id }: { id?: string }) {
       setAiSpecificationKeys(new Set());
       if (!automatic) setCatalogDetails((current) => current === catalogDetails ? productInput.advanced.details : current);
       setSaved(true);
+      setLastSavedAt(new Date().toISOString());
+      setListRevision((value) => value + 1);
       setPublishReviewExpanded(false);
       if (shouldRefreshVariantManager) {
         setVariantRevision((value) => value + 1);
@@ -1968,19 +2028,48 @@ export default function ProductFormPage({ id }: { id?: string }) {
     return ar ? `${collectionIds.length} مجموعات مختارة` : `${collectionIds.length} collections selected`;
   }, [ar, collectionIds, collections]);
 
-  // Matches the CSS breakpoint where the editor grid becomes one column.
-  const stackedLayout = useMediaQuery("(max-width: 1279px)");
-
   // Keep create actions inside the page flow. A fixed mobile action bar at
   // bottom: 0 competed with Dashboard's fixed bottom navigation (both z-40),
   // hiding the buttons on narrow screens. They render once, in the sticky
   // footer, so the header stays calm and they stay within reach.
+  // Secondary actions stay beside the save state, so the bar keeps two clear buttons.
+  const renderQuietActions = () => (
+    <div className="pf-savebar-quiet">
+      <button
+        type="button"
+        aria-expanded={previewOpen}
+        aria-controls="product-preview"
+        onClick={() => {
+          setPreviewOpen(!previewOpen);
+          if (!previewOpen) requestAnimationFrame(() => document.getElementById("product-preview")?.scrollIntoView({ block: "nearest" }));
+        }}
+        className="pf-quiet"
+      >
+        <Eye aria-hidden="true" className="size-3.5" />
+        {ar ? "معاينة" : "Preview"}
+      </button>
+      {id ? (
+      <button
+        type="button"
+        onClick={() => submitProduct("Draft")}
+        disabled={saving || pendingAction !== null || mediaBusy || variantsBusy || creatingReference}
+        aria-busy={saving}
+        className="pf-quiet"
+      >
+        {saving ? <Loader2 className="size-3.5 animate-spin" /> : <Save className="size-3.5" />}
+        {t("Save as Draft")}
+      </button>
+      ) : null}
+    </div>
+  );
+
   const renderCreateActions = () => (
     <div
       role="group"
       aria-label={t("Product save actions")}
       className="flex w-full min-w-0 flex-wrap gap-2"
     >
+      {id ? null : (
       <button
         type="button"
         onClick={() => submitProduct("Draft")}
@@ -1993,18 +2082,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
         {saving ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}
         {t("Save as Draft")}
       </button>
-      <button
-        type="button"
-        aria-expanded={previewOpen}
-        aria-controls="product-preview"
-        onClick={() => {
-          setPreviewOpen(!previewOpen);
-          if (!previewOpen) requestAnimationFrame(() => document.getElementById("product-preview")?.scrollIntoView({ block: "nearest" }));
-        }}
-        className="dashboard-button min-h-11 flex-1 rounded-lg border border-border bg-card px-4 py-2 text-sm font-semibold sm:flex-none"
-      >
-        {ar ? "معاينة" : "Preview"}
-      </button>
+      )}
       {id ? (
         <button
           type="button"
@@ -2185,9 +2263,47 @@ export default function ProductFormPage({ id }: { id?: string }) {
   ];
   const aiFillableCount = aiFields.filter((field) => !(aiCurrentData[field.key] ?? "").trim()).length;
 
-  // Price and stock sit in the sidebar on wide screens. When the layout stacks
-  // into one column, they move right after General information so the
-  // essentials stay together instead of landing below SEO.
+  // Price and stock follow the name in the end panel, on every screen size.
+  const supplierField = supplierChoice?.available ? (
+          <div>
+            <label htmlFor="product-supplier" className="mb-1.5 flex items-center gap-2 text-sm font-semibold text-foreground">
+              {ar ? "المورد" : "Supplier"}
+              <span className="pf-optional text-[11px] font-normal text-muted-foreground">{ar ? "اختياري" : "Optional"}</span>
+            </label>
+            <select
+              id="product-supplier"
+              data-product-field="supplier"
+              value={supplierId}
+              onChange={(event) => {
+                setSaved(false);
+                setSupplierId(event.target.value);
+              }}
+              className="h-11 w-full rounded-lg border border-border bg-card px-3 text-base text-foreground outline-none focus:border-primary"
+            >
+              <option value="">{ar ? "بدون مورد" : "No supplier"}</option>
+              {supplierChoice.suppliers.map((supplier) => (
+                <option key={supplier.id} value={supplier.id}>{supplier.name}</option>
+              ))}
+            </select>
+          </div>
+  ) : null;
+
+  const editorBusy = saving || pendingAction !== null || mediaBusy || variantsBusy || creatingReference;
+  const typeField = (
+    <ProductTypePicker
+      ar={ar}
+      categories={categories}
+      selectedCategoryId={form.categoryId}
+      selectedProductType={form.productType}
+      busyTypeId={typeBusy}
+      locked={Boolean(id && form.categoryId)}
+      disabled={loading || editorBusy}
+      onPick={(type) => void pickProductType(type)}
+      onShowCategory={() => void showSelectedCategoryInStore()}
+      showingCategory={showingCategory}
+    />
+  );
+
   const commercePanels = (
     <>
       <div
@@ -2212,7 +2328,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
           </p>
         ) : (
         <>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-3">
           <Field
             label={t("Price")}
             type="number"
@@ -2235,9 +2351,6 @@ export default function ProductFormPage({ id }: { id?: string }) {
             error={fieldErrors.compareAt}
           />
         </div>
-        <p className="text-xs text-muted-foreground">
-          {ar ? "يستخدم هذا المنتج إعدادات الضرائب الحالية للمتجر." : "This product uses the store’s current tax settings."}
-        </p>
         <div className="pf-profit">
         <ProfitDetails
           price={variantLocked ? "" : form.price}
@@ -2245,33 +2358,12 @@ export default function ProductFormPage({ id }: { id?: string }) {
           expectedCost={expectedCost}
           actualCost={existing?.averageCost}
           onChange={setExpectedCost}
+          beside={supplierField}
         />
         </div>
         </>
         )}
-        {supplierChoice?.available ? (
-          <div>
-            <label htmlFor="product-supplier" className="mb-1.5 flex items-center gap-2 text-sm font-semibold text-foreground">
-              {ar ? "المورد" : "Supplier"}
-              <span className="text-[11px] font-normal text-muted-foreground">{ar ? "اختياري" : "Optional"}</span>
-            </label>
-            <select
-              id="product-supplier"
-              data-product-field="supplier"
-              value={supplierId}
-              onChange={(event) => {
-                setSaved(false);
-                setSupplierId(event.target.value);
-              }}
-              className="h-11 w-full rounded-lg border border-border bg-card px-3 text-base text-foreground outline-none focus:border-primary"
-            >
-              <option value="">{ar ? "بدون مورد" : "No supplier"}</option>
-              {supplierChoice.suppliers.map((supplier) => (
-                <option key={supplier.id} value={supplier.id}>{supplier.name}</option>
-              ))}
-            </select>
-          </div>
-        ) : null}
+        {servicePackagesMode ? <div className="grid gap-3">{typeField}{supplierField}</div> : null}
       </div>
       {servicePackagesMode ? null : (
       <div
@@ -2284,7 +2376,14 @@ export default function ProductFormPage({ id }: { id?: string }) {
           {ar ? "المخزون" : "Inventory"}
           {variantLocked ? <span className="pf-block-note">{t("Managed per variant")}</span> : null}
         </h3>
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid gap-3">
+          {typeField}
+          <div className="pf-readout" data-testid="product-stock-status">
+            <span>{ar ? "حالة المخزون" : "Stock status"}</span>
+            <output data-in-stock={Number(form.stock) > 0}>
+              {Number(form.stock) > 0 ? (ar ? "متوفر" : "In stock") : (ar ? "غير متوفر" : "Out of stock")}
+            </output>
+          </div>
           <Field
             label={t("SKU")}
             exampleKey="sku"
@@ -2293,6 +2392,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
             onChange={(value) => update("sku", value)}
             disabled={variantLocked}
             fieldKey="sku"
+            dir="ltr"
             error={fieldErrors.sku}
           />
           <Field
@@ -2301,6 +2401,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
             value={form.barcode}
             onChange={(value) => update("barcode", value)}
             disabled={variantLocked}
+            dir="ltr"
           />
           <Field
             label={t("Stock")}
@@ -2311,6 +2412,15 @@ export default function ProductFormPage({ id }: { id?: string }) {
             fieldKey="stock"
             error={fieldErrors.stock}
           />
+          {showSerialTracking ? (
+            <label className="pf-check" data-testid="product-serial-tracking">
+              <input type="checkbox" checked={serialTracking} onChange={(event) => {
+                setSerialTracking(event.target.checked);
+                if (event.target.checked && !id) update("stock", "0");
+              }} />
+              {ar ? "تتبّع IMEI والأرقام التسلسلية" : "Track IMEI and serial numbers"}
+            </label>
+          ) : null}
         </div>
         {variantLocked ? (
           <div className="rounded-xl border border-primary/20 bg-primary/5 p-3 text-xs leading-5 text-foreground">
@@ -2321,17 +2431,8 @@ export default function ProductFormPage({ id }: { id?: string }) {
           </div>
         ) : null}
 
-        {showSerialTracking ? (
-        <div className="grid gap-2" data-testid="product-serial-tracking">
-          <label className="flex items-center gap-2 text-sm font-semibold">
-            <input type="checkbox" checked={serialTracking} onChange={(event) => {
-              setSerialTracking(event.target.checked);
-              if (event.target.checked && !id) update("stock", "0");
-            }} />
-            {ar ? "تتبّع IMEI والأرقام التسلسلية" : "Track IMEI and serial numbers"}
-          </label>
-          {serialTracking ? (
-            <>
+        {showSerialTracking && serialTracking ? (
+        <div className="grid gap-2">
               <p className="text-xs leading-5 text-muted-foreground">
                 {ar ? "أدخل IMEI 1 أو IMEI 2 أو الرقم التسلسلي لكل وحدة في سند الاستلام. قارئ الباركود يعمل كلوحة مفاتيح."
                   : "Enter IMEI 1, IMEI 2, or a serial number for each device on its receiving record. Barcode scanners can enter these values as keyboard input."}
@@ -2339,108 +2440,104 @@ export default function ProductFormPage({ id }: { id?: string }) {
               <a href="/dashboard/receiving" className="w-fit text-sm font-semibold text-primary hover:underline">
                 {ar ? "فتح الاستلام" : "Open Receiving"}
               </a>
-            </>
-          ) : null}
         </div>
         ) : null}
       </div>
       )}
+      {/* What checkout accepts today. Shown for reference, so it cannot be edited here. */}
+      <div className="pf-block pf-payment" data-testid="store-payment-methods">
+        <span>{ar ? "طرق الدفع" : "Payment methods"}</span>
+        <ul>
+          <li><Banknote aria-hidden="true" className="size-5" />{ar ? "كاش عند التسليم" : "Cash on delivery"}<Check aria-hidden="true" className="pf-payment-check" /></li>
+          <li><Wallet aria-hidden="true" className="size-5" /><bdi dir="ltr">Whish Money</bdi><Check aria-hidden="true" className="pf-payment-check" /></li>
+        </ul>
+        <p>{ar ? "الدفع والضرائب بحسب إعدادات المتجر." : "Payment and taxes follow the store’s settings."}</p>
+      </div>
     </>
   );
 
-  // Publish readiness and the setup guide. On stacked layouts both stay above
-  // the fields. On wide screens the review leads the side column and the guide
-  // closes it, sticky, so the form itself starts at the top of the page.
-  const publishReview = (
-      <ProductPublishReview
-        result={publishReadiness}
-        expanded={publishReviewExpanded}
-        busy={saving || pendingAction !== null || mediaBusy || variantsBusy || creatingReference}
-        onToggle={() => setPublishReviewExpanded((current) => !current)}
-        onJump={jumpToPublishIssue}
-        onConfirm={() => submitProduct("Active", true)}
-      />
-  );
-  const setupGuide = (
-      <ProductFormMap
-        compact={stackedLayout}
-        sections={[
-          ...(showKindPanel
-            ? [{ id: "product-kind", label: ar ? `تفاصيل ${kind.labelAr}` : `${kind.label} details`, complete: attributeCheck.valid }]
-            : []),
-          { id: "product-information", label: "General", complete: Boolean(effectiveTitle.trim()) },
-          ...(showSection("condition")
-            ? [{ id: "product-condition", label: ar ? "الحالة" : "Condition", complete: Boolean(catalogDetails.condition) }]
-            : []),
-          ...(showSection("warranty")
-            ? [{ id: "product-warranty", label: ar ? "الكفالة" : "Warranty", complete: catalogDetails.warranty.type === "none" || Boolean(catalogDetails.warranty.duration) }]
-            : []),
-          {
-            id: "product-variants",
-            label: servicePackagesMode ? (ar ? "الباقات" : "Packages") : "Variants",
-            complete: servicePackagesMode
-              ? validateServicePackages(servicePackages).valid
-              : Boolean(variantCount || variantColorValue || variantStorageValue),
-          },
-          ...(servicePackagesMode
-            ? []
-            : [{
-                id: "product-inventory",
-                label: "Inventory",
-                complete: variantLocked || (form.stock.trim() !== "" && !validateProductDraft(form).errors.stock),
-              }]),
-          ...(showSection("media") ? [{
-            id: "product-media",
-            label: "Media",
-            complete: Boolean(form.imageUrl || pendingImages.length || existing?.image),
-          }] : []),
-          { id: "product-collections", label: "Collections", complete: collectionIds.length > 0 },
-          {
-            id: "product-organization",
-            label: "Product organization",
-            complete: Boolean(form.productType || form.tags),
-          },
-          ...(id ? [{ id: "product-publishing", label: "Publishing", complete: true }] : []),
-          ...(showSection("specifications")
-            ? [{
-                id: "product-specifications",
-                label: "Specifications",
-                complete: specificationKeys(specificationTemplate).some((key) => Boolean(specifications[key]?.trim())),
-              }]
-            : []),
-          {
-            id: "product-seo",
-            label: "SEO",
-            complete: Boolean(form.seoTitle.trim() && form.seoDescription.trim()),
-          },
-          ...(id && showSection("shipping") ? [{ id: "product-shipping", label: "Shipping", complete: true }] : []),
-          {
-            id: "product-pricing",
-            label: "Pricing",
-            complete: variantLocked || servicePackagesMode || (!validateProductDraft(form).errors.price && !validateProductDraft(form).errors.compareAt),
-          },
-          ...(id ? [{ id: "product-advanced", label: "Advanced", complete: true }] : []),
-        ]}
-      />
-  );
+  // Dimensions and weight have their own fields, so their rows are not listed twice.
+  const measurementRows = (["dimensions", "weight"] as const)
+    .map((key) => readMeasurement(key, allowedSpecificationKeys, specifications, catalogDetails.customSpecs).customIndex)
+    .filter((index) => index >= 0);
+
+  const formSections = [
+      ...(showKindPanel
+        ? [{ id: "product-kind", label: ar ? `تفاصيل ${kind.labelAr}` : `${kind.label} details`, complete: attributeCheck.valid }]
+        : []),
+      { id: "product-information", label: "General", complete: Boolean(effectiveTitle.trim()) },
+      ...(showSection("condition")
+        ? [{ id: "product-condition", label: ar ? "الحالة" : "Condition", complete: Boolean(catalogDetails.condition) }]
+        : []),
+      ...(showSection("warranty")
+        ? [{ id: "product-warranty", label: ar ? "الكفالة" : "Warranty", complete: catalogDetails.warranty.type === "none" || Boolean(catalogDetails.warranty.duration) }]
+        : []),
+      {
+        id: "product-variants",
+        label: servicePackagesMode ? (ar ? "الباقات" : "Packages") : "Variants",
+        complete: servicePackagesMode
+          ? validateServicePackages(servicePackages).valid
+          : Boolean(variantCount || variantColorValue || variantStorageValue),
+      },
+      ...(servicePackagesMode
+        ? []
+        : [{
+            id: "product-inventory",
+            label: "Inventory",
+            complete: variantLocked || (form.stock.trim() !== "" && !validateProductDraft(form).errors.stock),
+          }]),
+      ...(showSection("media") ? [{
+        id: "product-media",
+        label: "Media",
+        complete: Boolean(form.imageUrl || pendingImages.length || existing?.image),
+      }] : []),
+      { id: "product-collections", label: "Collections", complete: collectionIds.length > 0 },
+      {
+        id: "product-organization",
+        label: "Product organization",
+        complete: Boolean(form.productType || form.tags),
+      },
+      ...(id ? [{ id: "product-publishing", label: "Publishing", complete: true }] : []),
+      ...(showSection("specifications")
+        ? [{
+            id: "product-specifications",
+            label: "Specifications",
+            complete: specificationKeys(specificationTemplate).some((key) => Boolean(specifications[key]?.trim())),
+          }]
+        : []),
+      {
+        id: "product-seo",
+        label: "SEO",
+        complete: Boolean(form.seoTitle.trim() && form.seoDescription.trim()),
+      },
+      ...(id && showSection("shipping") ? [{ id: "product-shipping", label: "Shipping", complete: true }] : []),
+      {
+        id: "product-pricing",
+        label: "Pricing",
+        complete: variantLocked || servicePackagesMode || (!validateProductDraft(form).errors.price && !validateProductDraft(form).errors.compareAt),
+      },
+      ...(id ? [{ id: "product-advanced", label: "Advanced", complete: true }] : []),
+  ];
 
   return (
-    <div className={`dashboard-product-editor pf-editor ${id ? "" : "pb-24 lg:pb-0"}`}>
-      <button
-        onClick={() => navigate(dashboardListHref("/dashboard/products"))}
-        className="pf-back mb-4 inline-flex min-h-10 items-center rounded-lg text-sm font-semibold text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-      >
-        {t("← Back to products")}
-      </button>
-
-      <div className="dashboard-editor-header pf-header mb-5 flex flex-col justify-between gap-5 xl:flex-row xl:items-end">
-        <div>
+    <div className="dashboard-product-editor pf-editor">
+      <div className="dashboard-editor-header pf-header">
+        <div className="pf-title-row">
           {id ? (
             <div className="dashboard-page-eyebrow mb-2">
               {t("Catalog /")} {t("Edit product")}
             </div>
           ) : null}
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <button
+              type="button"
+              onClick={() => navigate(dashboardListHref("/dashboard/products"))}
+              className="pf-back"
+              aria-label={ar ? "العودة إلى المنتجات" : "Back to products"}
+              title={ar ? "العودة إلى المنتجات" : "Back to products"}
+            >
+              <ArrowLeft aria-hidden="true" className="size-4 rtl:rotate-180" />
+            </button>
             <h1 className="dashboard-page-title min-w-0 break-words text-foreground">
               {id ? form.title || t("Edit product") : t("Add a product")}
             </h1>
@@ -2468,17 +2565,26 @@ export default function ProductFormPage({ id }: { id?: string }) {
               </span>
             ) : null}
           </div>
-          <p className="dashboard-page-description mt-2 max-w-2xl">
-            {id
-              ? ar
-                ? "عدّل التفاصيل ثم احفظ. التعديلات ما بتظهر بالمتجر قبل الحفظ."
-                : "Edit the details, then save. Nothing changes in the store until you save."
-              : t(
-                  "Pick what you are adding, fill the essentials, and save. Everything else is optional.",
-                )}
-          </p>
+          <div className="pf-title-meta">
+            <span data-testid="product-last-saved">
+              {lastSavedAt ? (
+                <>
+                  {ar ? "آخر حفظ:" : "Last saved:"}{" "}
+                  <time dateTime={lastSavedAt}>
+                    {new Intl.DateTimeFormat(ar ? "ar-LB" : "en", { dateStyle: "medium", timeStyle: "short" }).format(new Date(lastSavedAt))}
+                  </time>
+                </>
+              ) : ar ? "لسا ما انحفظ" : "Not saved yet"}
+            </span>
+            <button type="button" className="pf-quiet" disabled={refreshingLists} aria-busy={refreshingLists} onClick={() => void refreshLists()}>
+              <RefreshCw aria-hidden="true" className={`size-3.5 ${refreshingLists ? "animate-spin" : ""}`} />
+              {ar ? "تحديث البيانات" : "Refresh data"}
+            </button>
+          </div>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="pf-toolbar">
+        <ProductStatusLinks ar={ar} revision={listRevision} />
+        <div className="pf-actions">
           {id ? (
             <details className="dashboard-product-more">
               <summary
@@ -2548,7 +2654,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
               <div className="flex flex-wrap gap-2" data-testid="product-new-secondary-actions">
                 <button
                   type="button"
-                  className="dashboard-button min-h-11 rounded-lg border border-border bg-card px-4 text-sm font-semibold text-foreground"
+                  className="pf-pill"
                   aria-expanded={importOpen}
                   aria-controls="product-csv-import"
                   onClick={() => setImportOpen(!importOpen)}
@@ -2557,7 +2663,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
                 </button>
                 <a
                   href="/dashboard/products?status=Draft"
-                  className="dashboard-button inline-flex min-h-11 items-center rounded-lg border border-border bg-card px-4 text-sm font-semibold text-foreground"
+                  className="pf-pill"
                 >
                   {ar ? "متابعة المسودات" : "Resume drafts"}
                 </a>
@@ -2606,6 +2712,18 @@ export default function ProductFormPage({ id }: { id?: string }) {
             }}
             onApply={applyAiPatch}
           />
+          <button
+            type="button"
+            className="pf-pill"
+            data-testid="product-ai-start"
+            title={ar ? `${aiFillableCount} خانة فاضية فيه يعبّيها` : `${aiFillableCount} empty fields it can fill`}
+            onClick={() => setAiOpenSignal((value) => value + 1)}
+            disabled={loading || editorBusy}
+          >
+            <Sparkles className="size-3.5" aria-hidden="true" />
+            {ar ? "عبّي من اسم الموديل" : "Fill from model name"}
+          </button>
+        </div>
         </div>
       </div>
 
@@ -2617,69 +2735,119 @@ export default function ProductFormPage({ id }: { id?: string }) {
         </div>
       ) : null}
 
-      {!id || !form.categoryId ? (
-        <ProductTypePicker
-          ar={ar}
-          categories={categories}
-          selectedCategoryId={form.categoryId}
-          selectedProductType={form.productType}
-          busyTypeId={typeBusy}
-          disabled={loading || saving || pendingAction !== null || mediaBusy || variantsBusy || creatingReference}
-          onPick={(type) => void pickProductType(type)}
-          onFillWithAi={() => setAiOpenSignal((value) => value + 1)}
-          onShowCategory={() => void showSelectedCategoryInStore()}
-          showingCategory={showingCategory}
+      <div className="pf-heading">
+        <h2 id="product-settings-title">{ar ? "إعدادات المنتج" : "Product settings"}</h2>
+        <ProductReviewStrip
+          result={publishReadiness}
+          sections={formSections}
+          open={publishReviewExpanded}
+          busy={editorBusy}
+          onOpenChange={setPublishReviewExpanded}
+          onJumpToIssue={jumpToPublishIssue}
+          onJumpToSection={jumpToSection}
+          onConfirm={() => submitProduct("Active", true)}
         />
-      ) : null}
-      {id ? (
-      <section
-        className="dashboard-product-ai-start"
-        aria-labelledby="product-ai-start-title"
-        data-testid="product-ai-start"
-      >
-        <span className="dashboard-product-ai-start-icon" aria-hidden="true">
-          <Sparkles className="size-5" />
-        </span>
-        <div className="min-w-0 flex-1">
-          <h2 id="product-ai-start-title" className="text-sm font-semibold text-foreground">
-            {id
-              ? ar ? "حسّن المنتج بالذكاء الاصطناعي" : "Improve this product with AI"
-              : ar ? "عبّي المنتج بالذكاء الاصطناعي" : "Fill this product with AI"}
-          </h2>
-          <p className="mt-1 text-xs leading-5 text-muted-foreground">
-            {ar
-              ? "اكتب اسم الموديل بالضبط، والمساعد بيبحث وبيجهّز الوصف والماركة والفئة والمواصفات والـ SEO والترجمة العربية. بتراجع كل اقتراح قبل ما يتغيّر شي، والسعر والمخزون ما بينلمسوا."
-              : "Type the exact model and the assistant researches and drafts the description, brand, category, specifications, SEO and Arabic copy. You review every suggestion first; price and stock are never touched."}
-          </p>
-          <p role="note" className="mt-1 text-[11px] leading-5 text-muted-foreground">
-            {ar
-              ? "الأمثلة داخل الخانات توضيحية فقط وما بتنحفظ تلقائياً."
-              : "Field examples are illustrative only and never save automatically."}
-          </p>
-        </div>
-        <div className="dashboard-product-ai-start-actions">
-          <span className="dashboard-product-ai-start-count" role="status">
-            <bdi dir="ltr">{aiFillableCount}</bdi>{" "}
-            {ar ? "خانة فاضية فيه يعبّيها" : "empty fields it can fill"}
-          </span>
-          <button
-            type="button"
-            className="dashboard-product-ai-start-button"
-            disabled={loading || saving || pendingAction !== null || mediaBusy || variantsBusy || creatingReference}
-            onClick={() => setAiOpenSignal((value) => value + 1)}
-          >
-            <Sparkles className="size-4" aria-hidden="true" />
-            {ar ? "عبّي بالذكاء الاصطناعي" : "Fill with AI"}
-          </button>
-        </div>
-      </section>
-      ) : null}
+      </div>
       <fieldset
         disabled={saving || pendingAction !== null || creatingReference}
         className="pf-layout min-w-0"
       >
-          <section className="pf-essentials" aria-label={ar ? "أساسيات المنتج" : "Product essentials"} data-testid="product-essentials">
-            <div className="pf-essentials-details">
+          <section className="pf-essentials" aria-labelledby="product-settings-title" data-testid="product-essentials">
+            <div className="pf-pane pf-card pf-card-start">
+              {showSection("media") ? (
+                <div id="product-media" data-product-section="product-media" tabIndex={-1} className="pf-block">
+                  <h3 className="pf-block-title">
+                    {ar ? "صور المنتج" : "Product images"}
+                  </h3>
+            {id ? (
+              <Suspense fallback={<div role="status" className="p-5 text-xs text-muted-foreground">{t("Loading…")}</div>}>
+              <ProductMediaManager
+                productId={id}
+                productTitle={form.title}
+                onBusyChange={setMediaBusy}
+                onPrimaryChange={(url) => {
+                  // Media Manager already persists primary-image changes independently.
+                  // Keep the baseline in sync so the unsaved-changes guard does not
+                  // mistakenly mark the product dirty after a successful media save.
+                  setForm((current) =>
+                    current.imageUrl === url ? current : { ...current, imageUrl: url },
+                  );
+                  setExisting((current) =>
+                    current && current.image !== url ? { ...current, image: url } : current,
+                  );
+                }}
+              />
+              </Suspense>
+            ) : (
+              <>
+                <input
+                  ref={pendingImageInputRef}
+                  type="file"
+                  multiple
+                  accept="image/jpeg,image/png,image/webp,image/avif"
+                  className="hidden"
+                  onChange={(event) => {
+                    if (!saving && !creatingReference)
+                      stageProductImages(Array.from(event.target.files ?? []));
+                    event.target.value = "";
+                  }}
+                />
+                <ProductPendingGallery
+                  images={pendingImages}
+                  max={12}
+                  disabled={saving || creatingReference}
+                  isUploaded={(preview) => uploadedPreviewsRef.current.has(preview)}
+                  orderLocked={uploadedPreviewsRef.current.size > 0}
+                  onBrowse={() => pendingImageInputRef.current?.click()}
+                  onFiles={stageProductImages}
+                  onMove={movePendingImage}
+                  onRemove={removePendingImage}
+                  onAltText={(preview, altText) =>
+                    setPendingImages((current) =>
+                      current.map((item) => (item.preview === preview ? { ...item, altText } : item)),
+                    )
+                  }
+                />
+                {saving && pendingImages.length ? (
+                  <p role="status" className="text-xs font-semibold text-primary">
+                    {t("Uploading images")} {uploadedImageCount}/{pendingImages.length}
+                  </p>
+                ) : null}
+                {publishError ? (
+                  <p role="alert" className="text-xs text-rose-700 dark:text-rose-300">
+                    {publishError}
+                  </p>
+                ) : null}
+              </>
+            )}
+                </div>
+              ) : null}
+              {showSection("specifications") ? (
+                <div className="pf-block">
+                  <ProductMeasurementsRow
+                    ar={ar}
+                    variantCount={variantCount}
+                    template={specificationTemplate}
+                    templateKeys={allowedSpecificationKeys}
+                    specifications={specifications}
+                    customSpecs={catalogDetails.customSpecs}
+                    onSpecificationChange={changeSpecification}
+                    setCatalogDetails={setCatalogDetails}
+                  />
+                </div>
+              ) : null}
+              <ProductDescriptionFields
+                tab={descriptionTab}
+                onTabChange={setDescriptionTab}
+                description={form.description}
+                titleAr={form.titleAr}
+                descriptionAr={form.descriptionAr}
+                onChange={update}
+                example={typeExample}
+                errors={{ titleAr: fieldErrors.titleAr, descriptionAr: fieldErrors.descriptionAr }}
+              />
+            </div>
+            <div className="pf-pane pf-card pf-card-end">
               <div
                 id="product-information"
                 data-product-section="product-information"
@@ -2704,6 +2872,18 @@ export default function ProductFormPage({ id }: { id?: string }) {
                     example={typeExample("brandId")}
                     value={form.brandId}
                     onChange={(value) => update("brandId", value)}
+                    actions={role === "admin" ? (
+                      <button
+                        type="button"
+                        className="pf-label-action"
+                        aria-expanded={showBrandCreate}
+                        aria-label={t("Create brand")}
+                        title={t("Create brand")}
+                        onClick={() => setShowBrandCreate((value) => !value)}
+                      >
+                        <Plus aria-hidden="true" className="size-3.5" />
+                      </button>
+                    ) : null}
                     filter={
                       <input
                         type="search"
@@ -2724,14 +2904,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
                     ))}
                   </SelectField>
                   {role === "admin" ? (
-                    <div className="space-y-2">
-                      <button
-                        type="button"
-                        onClick={() => setShowBrandCreate((value) => !value)}
-                        className="text-[11px] font-bold text-indigo-600"
-                      >
-                        {t("Create brand")}
-                      </button>
+                    <>
                       {showBrandCreate ? (
                         <div className="space-y-2 rounded-xl border border-indigo-100 bg-indigo-50/40 p-3">
                           <input
@@ -2752,7 +2925,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
                           </button>
                         </div>
                       ) : null}
-                    </div>
+                    </>
                   ) : null}
                 </div>
                 ) : null}
@@ -2786,225 +2959,30 @@ export default function ProductFormPage({ id }: { id?: string }) {
               </div>
               </div>
               {commercePanels}
+              <ProductSaveBar>
+        {/* Save state sits beside the buttons that change it. */}
+        <div className="pf-savebar-state">
+          <span role="status" className="pf-savebar-dirty" data-dirty={dirty}>
+            {t(dirty ? "Unsaved changes" : "No unsaved changes")}
+          </span>
+          {autosaveStatus ? <p className="pf-savebar-autosave text-xs text-muted-foreground" role="status">
+            {autosaveStatus === "saved" && !dirty
+              ? (ar ? "تم حفظ المسودة تلقائياً" : "Draft auto-saved")
+              : autosaveStatus === "error" ? (ar ? "تعذّر الحفظ التلقائي. احفظ المسودة يدوياً." : "Auto-save failed. Save your draft manually.") : ""}
+          </p> : null}
+          {renderQuietActions()}
+        </div>
+        {renderCreateActions()}
+              </ProductSaveBar>
             </div>
-            <div className="pf-essentials-media">
-              {showSection("media") ? (
-                <div id="product-media" data-product-section="product-media" tabIndex={-1} className="pf-block">
-                  <h3 className="pf-block-title">
-                    {ar ? "صور المنتج" : "Product images"}
-                    <span className="pf-block-note">
-                      {id ? t("Saved product gallery") : t("Images upload after save")}
-                    </span>
-                  </h3>
-            {id ? (
-              <Suspense fallback={<div role="status" className="p-5 text-xs text-muted-foreground">{t("Loading…")}</div>}>
-              <ProductMediaManager
-                productId={id}
-                productTitle={form.title}
-                onBusyChange={setMediaBusy}
-                onPrimaryChange={(url) => {
-                  // Media Manager already persists primary-image changes independently.
-                  // Keep the baseline in sync so the unsaved-changes guard does not
-                  // mistakenly mark the product dirty after a successful media save.
-                  setForm((current) =>
-                    current.imageUrl === url ? current : { ...current, imageUrl: url },
-                  );
-                  setExisting((current) =>
-                    current && current.image !== url ? { ...current, image: url } : current,
-                  );
-                }}
-              />
-              </Suspense>
-            ) : (
-              <div className="space-y-3">
-                <input
-                  ref={pendingImageInputRef}
-                  type="file"
-                  multiple
-                  accept="image/jpeg,image/png,image/webp,image/avif"
-                  className="hidden"
-                  onChange={(event) => {
-                    if (!saving && !creatingReference)
-                      stageProductImages(Array.from(event.target.files ?? []));
-                    event.target.value = "";
-                  }}
-                />
-                <button
-                  type="button"
-                  onClick={() => pendingImageInputRef.current?.click()}
-                  className="dashboard-editor-upload grid min-h-36 w-full place-items-center rounded-xl border-2 border-dashed border-border bg-muted/35 text-center transition-colors hover:border-primary"
-                >
-                  <span>
-                    <UploadCloud className="mx-auto size-5 text-indigo-400" />
-                    <span className="mt-2 block text-[11px] font-bold text-slate-600">
-                      {t("Select product images")}
-                    </span>
-                    <span className="mt-1 block text-xs leading-5 text-muted-foreground">
-                      {ar ? "مثال: صورة واضحة للواجهة الأمامية، ثم صور الخلف والجوانب" : "Example: clear front image, then back and side views"}
-                    </span>
-                  </span>
-                </button>
-                {pendingImages.length ? (
-                  <>
-                    <div className="text-[11px] font-semibold text-slate-600">
-                      {t("Images to upload")} ({pendingImages.length}/12)
-                    </div>
-                    <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
-                      {pendingImages.map((pending, index) => (
-                        <div key={pending.preview} className="min-w-0 space-y-2">
-                        <div
-                          className="relative aspect-square overflow-hidden rounded-xl border border-slate-200 bg-white"
-                        >
-                          <img
-                            src={pending.preview}
-                            alt={pending.file.name}
-                            className="size-full object-contain"
-                          />
-                          <button
-                            type="button"
-                            onClick={() => removePendingImage(index)}
-                            disabled={saving || uploadedPreviewsRef.current.has(pending.preview)}
-                            aria-label={t("Remove image")}
-                            className="absolute end-1 top-1 grid size-6 place-items-center rounded-full bg-rose-600 text-white disabled:opacity-50"
-                          >
-                            <Trash2 className="size-3" />
-                          </button>
-                          <div className="absolute bottom-1 end-1 flex gap-1">
-                            <button
-                              type="button"
-                              disabled={saving || uploadedPreviewsRef.current.size > 0 || index === 0}
-                              aria-label={t("Move image earlier")}
-                              onClick={() => reorderPendingImage(index, -1)}
-                              className="rounded bg-white/95 px-2 py-1 text-xs font-bold text-foreground shadow-sm disabled:opacity-40"
-                            >
-                              ←
-                            </button>
-                            <button
-                              type="button"
-                              disabled={
-                                saving ||
-                                uploadedPreviewsRef.current.size > 0 ||
-                                index === pendingImages.length - 1
-                              }
-                              aria-label={t("Move image later")}
-                              onClick={() => reorderPendingImage(index, 1)}
-                              className="rounded bg-white/95 px-2 py-1 text-xs font-bold text-foreground shadow-sm disabled:opacity-40"
-                            >
-                              →
-                            </button>
-                          </div>
-                          {index === 0 ? (
-                            <span className="absolute bottom-1 start-1 rounded bg-indigo-600 px-1.5 py-0.5 text-[9px] font-semibold text-white">
-                              {t("Primary")}
-                            </span>
-                          ) : null}
-                        </div>
-                        <input
-                          aria-label={`${ar ? "النص البديل للصورة" : "Image alternative text"} ${index + 1}`}
-                          placeholder={ar ? "النص البديل" : "Alt text"}
-                          maxLength={500}
-                          className="w-full rounded-md border border-input bg-card px-2 py-1 text-xs"
-                          value={pending.altText}
-                          disabled={uploadedPreviewsRef.current.has(pending.preview)}
-                          onChange={(event) => {
-                            const altText = event.target.value;
-                            setPendingImages((current) => current.map((item) => item.preview === pending.preview ? { ...item, altText } : item));
-                          }}
-                        />
-                        </div>
-                      ))}
-                    </div>
-                  </>
-                ) : null}
-                {saving && pendingImages.length ? (
-                  <p role="status" className="text-xs font-semibold text-indigo-700">
-                    {t("Uploading images")} {uploadedImageCount}/{pendingImages.length}
-                  </p>
-                ) : null}
-                {publishError ? (
-                  <p role="alert" className="text-xs text-rose-700">
-                    {publishError}
-                  </p>
-                ) : null}
-              </div>
-            )}
-                </div>
-              ) : null}
-              <div className="pf-block">
-              <label className="block">
-                <span className="mb-1.5 block text-sm font-semibold text-foreground">
-                  {t("Description")}
-                </span>
-                <textarea
-                  aria-label={t("Description")}
-                  value={form.description}
-                  onChange={(event) => update("description", event.target.value)}
-                  rows={6}
-                  placeholder={typeExample("description")}
-                  className="w-full resize-y rounded-xl border border-border bg-card p-3 text-sm leading-6 text-foreground outline-none focus:border-primary placeholder:text-muted-foreground"
-                />
-                <span className="dashboard-field-hint mt-1 block text-xs leading-5 text-muted-foreground">
-                  {ar ? "مثال توضيحي: " : "Illustrative example: "}{typeExample("description")}
-                </span>
-              </label>
-              <details className="rounded-lg border border-border p-3">
-                <summary className="min-h-8 cursor-pointer text-sm font-semibold">
-                  {t("Arabic translation")}
-                </summary>
-                <div className="mt-3 space-y-4" dir="rtl">
-                  <Field
-                    label={t("Arabic title")}
-                    value={form.titleAr}
-                    onChange={(value) => update("titleAr", value)}
-                    fieldKey="titleAr"
-                    example={typeExample("titleAr")}
-                    error={fieldErrors.titleAr}
-                  />
-                  <label className="block text-sm font-semibold">
-                    {t("Arabic description")}
-                    <textarea
-                      aria-label={t("Arabic description")}
-                      data-product-field="descriptionAr"
-                      aria-invalid={Boolean(fieldErrors.descriptionAr)}
-                      aria-describedby={fieldErrors.descriptionAr ? "product-descriptionAr-error" : undefined}
-                      value={form.descriptionAr}
-                      rows={4}
-                      maxLength={5000}
-                      placeholder={typeExample("descriptionAr")}
-                      onChange={(event) => update("descriptionAr", event.target.value)}
-                      className="mt-2 w-full resize-y rounded-lg border border-border bg-card p-3 text-sm leading-6 font-normal text-foreground placeholder:text-muted-foreground"
-                    />
-                    <span className="dashboard-field-hint mt-1 block text-xs font-normal leading-5 text-muted-foreground">
-                      مثال: {typeExample("descriptionAr")}
-                    </span>
-                    {fieldErrors.descriptionAr ? (
-                      <span id="product-descriptionAr-error" className="mt-1 block text-xs font-semibold text-rose-700 dark:text-rose-300">
-                        {t(fieldErrors.descriptionAr)}
-                      </span>
-                    ) : null}
-                  </label>
-                </div>
-              </details>
-              </div>
-            </div>
-          </section>
-        {stackedLayout ? (
-          <div className="dashboard-product-overview">
-            {publishReview}
-            {setupGuide}
-          </div>
-        ) : null}
-        <div className="dashboard-editor-grid pf-body grid min-w-0 items-start gap-5">
-        <div className="dashboard-product-main space-y-3">
-
-
-
-          {/* The type's own fields (model, storage, colour) follow the name and price. */}
+            <div className="pf-pane pf-sections pf-sections-start">
+          {/* What this kind of product adds. Folded, so the two cards stay the page. */}
           {showKindPanel ? (
           <Panel
             id="product-kind"
             title={ar ? `تفاصيل ${kind.labelAr}` : `${kind.label} details`}
             subtitle={ar ? kind.hintAr : kind.hint}
+            defaultOpen={!id}
           >
             <div className="p-5">
               <ProductKindFields
@@ -3030,7 +3008,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
                 ? `${selectedCategory.name} · ${specificationKeys(specificationTemplate).filter((key) => specifications[key]?.trim()).length}/${specificationKeys(specificationTemplate).length}`
                 : t("Select a category")
             }
-            defaultOpen
+            defaultOpen={false}
           >
             <div className="p-5">
               {specificationKeys(specificationTemplate).length ? (
@@ -3076,7 +3054,12 @@ export default function ProductFormPage({ id }: { id?: string }) {
                 />
               )}
             </div>
-            <ProductCustomSpecifications ar={ar} catalogDetails={catalogDetails} setCatalogDetails={setCatalogDetails} />
+            <ProductCustomSpecifications
+              ar={ar}
+              catalogDetails={catalogDetails}
+              setCatalogDetails={setCatalogDetails}
+              hiddenIndexes={measurementRows}
+            />
           </OptionalPanel>
           ) : null}
 
@@ -3111,6 +3094,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
           ) : (
           <Panel
             id="product-variants"
+            defaultOpen={false}
             title={ar ? "المتغيرات والخيارات" : "Variants & Options"}
             subtitle={t("Color · storage · identifiers · price · stock · image")}
           >
@@ -3123,13 +3107,10 @@ export default function ProductFormPage({ id }: { id?: string }) {
                 </p>
               ) : null}
               {!id && !kindReplacesQuickOptions ? (
-                <div className="space-y-4 border-t border-slate-100 pt-4 sm:col-span-2">
-                  <div>
-                    <div className="text-sm font-bold text-slate-700">{t("Variant options")}</div>
-                    <p className="mt-1 text-xs text-slate-500">
-                      {t("Optional. Color and storage are saved on the product variant.")}
-                    </p>
-                  </div>
+                <div className="space-y-3 sm:col-span-2">
+                  <p className="text-xs text-muted-foreground">
+                    {t("Optional. Color and storage are saved on the product variant.")}
+                  </p>
                   <ProductColorPicker
                     value={newVariantColor}
                     imageSources={[...pendingImages.map((image) => image.preview), form.imageUrl]}
@@ -3171,9 +3152,9 @@ export default function ProductFormPage({ id }: { id?: string }) {
               />
               </Suspense>
             ) : (
-              <div className="p-8 text-center text-[11px] text-slate-400">
+              <p className="px-5 pb-4 text-xs text-muted-foreground">
                 {t("Save the product first, then add or edit variants.")}
-              </div>
+              </p>
             )}
           </Panel>
           )}
@@ -3182,7 +3163,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
           <OptionalPanel
             id="product-condition"
             title={ar ? "حالة المنتج" : "Product Condition"}
-            defaultOpen={Boolean(catalogDetails.condition)}
+            defaultOpen={false}
           >
             <ConditionFields value={catalogDetails} onChange={setCatalogDetails} />
           </OptionalPanel>
@@ -3193,12 +3174,28 @@ export default function ProductFormPage({ id }: { id?: string }) {
             <WarrantyFields value={catalogDetails.warranty} onChange={(warranty) => setCatalogDetails((current) => ({ ...current, warranty }))} />
           </OptionalPanel>
           ) : null}
-
+            </div>
+            <div className="pf-pane pf-sections pf-sections-end">
+          {previewOpen ? (
+            <div id="product-preview" tabIndex={-1}>
+            <ProductCreatePreview
+              title={form.title}
+              brand={brands.find((brand) => brand.id === form.brandId)?.name ?? ""}
+              price={servicePackagesMode ? String(packageStartingPrice ?? "") : form.price}
+              compareAt={servicePackagesMode ? "" : form.compareAt}
+              stock={servicePackagesMode ? "1" : form.stock}
+              imageUrl={pendingImages[0]?.preview ?? form.imageUrl}
+              color={variantColorValue}
+              storage={variantStorageValue}
+              status={form.status}
+            />
+            </div>
+          ) : null}
           <OptionalPanel
             id="product-collections"
             title={t("Collections")}
             subtitle={collectionSummary}
-            defaultOpen={Boolean(id)}
+            defaultOpen={false}
           >
             <div className="p-5">
               <div className="mb-3 text-xs leading-5 text-muted-foreground">
@@ -3303,7 +3300,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
               {/* A service's type is the tile picked above; it is saved without a second field. */}
               {servicePackagesMode ? null : (
                 <Field
-                  label={t("Product type")}
+                  label={t("Type label")}
                   value={form.productType}
                   onChange={(value) => update("productType", value)}
                   fieldKey="productType"
@@ -3326,7 +3323,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
           </OptionalPanel>
           <ProductSeoPanel
             id="product-seo"
-            defaultOpen={Boolean(id)}
+            defaultOpen={false}
             ar={ar}
             form={form}
             update={update}
@@ -3343,6 +3340,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
           {id ? (
           <Panel
             id="product-publishing"
+            defaultOpen={false}
             title={ar ? "النشر" : t("Publishing")}
             subtitle={ar ? "الظهور في المتجر" : t("Storefront visibility")}
           >
@@ -3420,43 +3418,14 @@ export default function ProductFormPage({ id }: { id?: string }) {
               </dl>
             </OptionalPanel>
           ) : null}
-        </div>
-        <aside className="dashboard-product-aside pf-rail space-y-4">
-          {stackedLayout ? null : <div className="pf-aside-overview">{publishReview}</div>}
-          {previewOpen ? (
-            <div id="product-preview" tabIndex={-1}>
-            <ProductCreatePreview
-              title={form.title}
-              brand={brands.find((brand) => brand.id === form.brandId)?.name ?? ""}
-              price={servicePackagesMode ? String(packageStartingPrice ?? "") : form.price}
-              compareAt={servicePackagesMode ? "" : form.compareAt}
-              stock={servicePackagesMode ? "1" : form.stock}
-              imageUrl={pendingImages[0]?.preview ?? form.imageUrl}
-              color={variantColorValue}
-              storage={variantStorageValue}
-              status={form.status}
-            />
             </div>
-          ) : null}
-          {stackedLayout ? null : <div className="pf-aside-overview pf-aside-guide">{setupGuide}</div>}
-        </aside>
-        </div>
+          </section>
       </fieldset>
-
-      <div className="dashboard-product-footer sticky bottom-[calc(3.75rem+env(safe-area-inset-bottom))] z-20 mt-6 rounded-xl border border-border bg-card/95 p-2 shadow-sm backdrop-blur md:bottom-3 pf-savebar">
-        {/* Save state sits beside the buttons that change it. */}
-        <div className="pf-savebar-state">
-          <span role="status" className="pf-savebar-dirty" data-dirty={dirty}>
-            {t(dirty ? "Unsaved changes" : "No unsaved changes")}
-          </span>
-          {autosaveStatus ? <p className="pf-savebar-autosave text-xs text-muted-foreground" role="status">
-            {autosaveStatus === "saved" && !dirty
-              ? (ar ? "تم حفظ المسودة تلقائياً" : "Draft auto-saved")
-              : autosaveStatus === "error" ? (ar ? "تعذّر الحفظ التلقائي. احفظ المسودة يدوياً." : "Auto-save failed. Save your draft manually.") : ""}
-          </p> : null}
-        </div>
-        {renderCreateActions()}
-      </div>
+      <p role="note" className="pf-note">
+        {ar
+          ? "الأمثلة داخل الخانات توضيحية فقط وما بتنحفظ تلقائياً."
+          : "Field examples are illustrative only and never save automatically."}
+      </p>
 
       <DashboardConfirmDialog
         open={confirmAction === "archive"}

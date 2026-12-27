@@ -193,6 +193,9 @@ function editor({
     // Unknown failures keep their message; the friendly mapping has its own test.
     friendlyProductSaveError: (message) => ({ message }),
     setStockBaseline: (value) => calls.baseline.push(value),
+    setLastSavedAt: () => {},
+    setListRevision: () => {},
+    revealSection: () => null,
     setForm: (updater) => {
       // This harness tracks inventory reconciliation, not the independent
       // status-only form sync performed after a successful save.
@@ -311,6 +314,8 @@ test("variant-manager snapshots update the expected-stock baseline", () => {
       useCallback: (fn) => fn,
       setStockBaseline: (value) => baseline.push(value),
       setExisting: () => {},
+      setLastSavedAt: () => {},
+      setListRevision: () => {},
       setForm: () => {},
     },
     "handleSingleVariantChange",

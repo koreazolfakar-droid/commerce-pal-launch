@@ -246,14 +246,17 @@ try {
     );
     assert.ok(measured.editor > 0, `product editor is hidden at ${width}px`);
   }
-  await page.getByRole("button", { name: "Pricing", exact: true }).click();
-  // Only "Start here" opens by default; open "Product details" to reach variants and specifications.
-  const productDetailsGroup = page.locator('.dashboard-form-map-group-toggle[aria-controls="product-form-group-presentation"]');
-  if (await productDetailsGroup.getAttribute("aria-expanded") === "false") await productDetailsGroup.click();
-  await page.getByRole("button", { name: "Variants", exact: true }).click();
-  assert.equal(await page.evaluate(() => document.activeElement?.id), "product-variants");
-  await page.getByRole("button", { name: "Pricing", exact: true }).click();
-  assert.equal(await page.evaluate(() => document.activeElement?.id), "product-pricing");
+  // The setup guide opens in the checklist drawer; only "Start here" is unfolded there.
+  const jumpTo = async (group, name, id) => {
+    await page.getByTestId("product-review-open").click();
+    const toggle = page.locator(`.dashboard-form-map-group-toggle[aria-controls="product-form-group-${group}"]`);
+    if (await toggle.getAttribute("aria-expanded") === "false") await toggle.click();
+    await page.getByTestId("product-review-drawer").getByRole("button", { name, exact: true }).click();
+    await page.waitForFunction((target) => document.activeElement?.id === target, id);
+  };
+  await jumpTo("essentials", "Pricing", "product-pricing");
+  await jumpTo("presentation", "Variants", "product-variants");
+  await jumpTo("essentials", "Pricing", "product-pricing");
   await page.getByRole("button", { name: "Color: Graphite" }).click();
   assert.equal(
     await page.getByRole("button", { name: "Color: Graphite" }).getAttribute("aria-pressed"),
@@ -264,7 +267,7 @@ try {
     await page.getByRole("button", { name: "Color: Graphite" }).getAttribute("aria-pressed"),
     "false",
   );
-  await page.getByRole("button", { name: "Specifications", exact: true }).click();
+  await jumpTo("presentation", "Specifications", "product-specifications");
   assert.equal(await page.locator("#product-specifications").getAttribute("open"), "");
   await page.getByRole("button", { name: "Save as Draft", exact: true }).first().click();
   await page.getByText("Product title is required", { exact: true }).waitFor();

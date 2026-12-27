@@ -63,15 +63,17 @@ test("technical examples adapt to units and do not infer product facts", () => {
 });
 
 test("add/edit product displays examples as non-persisted placeholder and accessible hint", async () => {
-  const [form, fields, seo] = await Promise.all([
+  const [form, fields, seo, descriptions] = await Promise.all([
     read("../src/dashboard/pages/ProductFormPage.tsx"),
     read("../src/dashboard/components/products/ProductEditorFields.tsx"),
     read("../src/dashboard/components/products/ProductSeoPanel.tsx"),
+    read("../src/dashboard/components/products/ProductDescriptionFields.tsx"),
   ]);
   // The product type's own example first, the general one otherwise.
   assert.match(form, /productTypeExample\(selectedProductType, key, ar \? "ar" : "en"\) \?\?\s+productFormExample\(key,/);
-  assert.match(form, /placeholder=\{typeExample\("description"\)\}/);
-  assert.match(form, /placeholder=\{typeExample\("descriptionAr"\)\}/);
+  assert.match(form, /<ProductDescriptionFields[\s\S]*?example=\{typeExample\}/);
+  assert.match(descriptions, /placeholder=\{example\("description"\)\}/);
+  assert.match(descriptions, /placeholder=\{example\("descriptionAr"\)\}/);
   assert.match(form, /example=\{typeExample\("title"\)\}/);
   assert.match(seo, /productFormExample\("seoDescription", ar \? "ar" : "en", productTypeId\)/);
   assert.match(seo, /exampleKey="seoTitle"/);
@@ -86,7 +88,7 @@ test("add/edit product displays examples as non-persisted placeholder and access
   assert.match(fields, /placeholder=\{example \?/);
   assert.match(fields, /id=\{hintId\}/);
   assert.match(form, /never save automatically/);
-  for (const source of [form, fields, seo]) assert.doesNotMatch(source, /update\([^)]*productFormExample\(/);
+  for (const source of [form, fields, seo, descriptions]) assert.doesNotMatch(source, /update\([^)]*productFormExample\(/);
 });
 
 test("specification field examples have accessible descriptions and retain merchant save boundaries", async () => {
