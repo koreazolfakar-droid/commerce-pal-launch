@@ -1,5 +1,6 @@
 import { type WarrantyPolicy } from "@/lib/advancedProduct";
 import { rpcArgs } from "@/dashboard/lib/rpcArgs";
+import { orderSearchFilter } from "@/dashboard/lib/orderSearch";
 import { supabase } from "@/integrations/supabase/client";
 import { looseSupabase } from "@/integrations/supabase/looseClient";
 import type { Tables } from "@/integrations/supabase/types";
@@ -227,19 +228,26 @@ export async function listDashboardOrders(input?: {
   if (status !== "all") query = query.eq("status", status);
   if (paymentStatus !== "all") query = query.eq("payment_status", paymentStatus);
 
-  if (search) {
-    if (/^\d+$/.test(search)) {
-      query = query.eq("order_number", Number(search));
-    } else if (/^\d{5}-\d{5}$/.test(search)) {
-      query = query.eq("public_order_number", search);
-    } else {
-      const safe = search.replace(/[%_,()]/g, " ").trim();
-      if (safe) {
-        query = query.or(
-          `public_order_number.ilike.%${safe}%,customer_name.ilike.%${safe}%,customer_phone.ilike.%${safe}%,customer_email.ilike.%${safe}%`,
-        );
-      }
-    }
+  const filter = orderSearchFilter(search);
+  if (filter.kind === "orderNumber") {
+    query = query.eq("order_number", filter.value);
+  } else if (filter.kind === "publicNumber") {
+    query = query.eq("public_order_number", filter.value);
+  } else if (filter.kind === "orderNumberOrPhone") {
+    // A long number is usually a phone typed without +961; still allow an order number.
+    query = query.or(
+      [
+        filter.orderNumber === null ? null : `order_number.eq.${filter.orderNumber}`,
+        `customer_phone.ilike.%${filter.phoneDigits}%`,
+      ]
+        .filter(Boolean)
+        .join(","),
+    );
+  } else if (filter.kind === "text") {
+    const safe = filter.value;
+    query = query.or(
+      `public_order_number.ilike.%${safe}%,customer_name.ilike.%${safe}%,customer_phone.ilike.%${safe}%,customer_email.ilike.%${safe}%`,
+    );
   }
 
   if (sort === "oldest") {

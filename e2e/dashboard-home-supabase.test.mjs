@@ -11,13 +11,13 @@ const page = await readFile(
   new URL("../src/dashboard/pages/DashboardHomePage.tsx", import.meta.url),
   "utf8",
 );
-const data = await readFile(
-  new URL("../src/dashboard/data/home.ts", import.meta.url),
-  "utf8",
-);
+const data = await readFile(new URL("../src/dashboard/data/home.ts", import.meta.url), "utf8");
 
 test("dashboard root uses the lazy Supabase-backed home page", () => {
-  assert.match(routes, /const homePage = lazyPage\(\(\) => import\("@\/dashboard\/pages\/DashboardHomePage"\)\)/);
+  assert.match(
+    routes,
+    /const homePage = lazyPage\(\(\) => import\("@\/dashboard\/pages\/DashboardHomePage"\)\)/,
+  );
   assert.match(routes, /id: "home"[\s\S]*path: "\/dashboard"[\s\S]*page: homePage/);
   assert.match(app, /resolveDashboardRoute\(route\)/);
   assert.doesNotMatch(app, /import DashboardHomePage from/);
@@ -37,9 +37,10 @@ test("dashboard home reads one server-side aggregate snapshot", () => {
   assert.doesNotMatch(data, /from\("store_product_variants"\)/);
 });
 
-test("dashboard home labels gross completed sales accurately", () => {
-  assert.match(page, /Gross sales/);
-  assert.match(page, /Completed paid sales · full refunds excluded/);
+test("dashboard home labels paid sales after discounts accurately", () => {
+  // The snapshot's totalSales is what customers paid after discounts, so it is not gross sales.
+  assert.match(page, /label="Paid sales"/);
+  assert.match(page, /Total paid after discounts · full refunds excluded/);
 });
 
 test("dashboard home has truthful empty states", () => {

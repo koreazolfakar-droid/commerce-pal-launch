@@ -59,7 +59,7 @@ async function expectSelectedStorage(page: Page, storage: string) {
   }
 }
 
-test("mobile purchase actions sit side by side and keep normal navigation", async ({ page }) => {
+test("mobile purchase actions lead with add to cart and keep normal navigation", async ({ page }) => {
   for (const viewport of [
     { width: 320, height: 720 },
     { width: 390, height: 844 },
@@ -71,14 +71,23 @@ test("mobile purchase actions sit side by side and keep normal navigation", asyn
     const canvas = page.getByTestId("product-detail-canvas");
     const actions = page.getByTestId("product-purchase-actions");
     const bottomNav = page.getByTestId("bottom-nav");
+    const quickBuy = page.getByTestId("product-quick-buy");
     const add = actions.getByRole("button", { name: "Add to cart", exact: true });
     const buy = actions.getByRole("button", { name: "Buy now", exact: true });
 
     await expect(canvas).toBeVisible();
     await expect(bottomNav.locator('a[href="/cart"]')).toBeVisible();
     await expect(page.getByTestId("product-purchase-bar")).toHaveCount(0);
+
+    // Below the first screen the quick-buy bar offers the same action.
+    await page.evaluate(() => window.scrollTo(0, 0));
+    const addTop = await add.evaluate((element) => element.getBoundingClientRect().top);
+    if (addTop > viewport.height - 128) await expect(quickBuy).toBeVisible();
+
+    await add.scrollIntoViewIfNeeded();
     await expect(add).toBeVisible();
     await expect(buy).toBeVisible();
+    await expect(quickBuy).toBeHidden();
 
     const [canvasBox, addBox, buyBox] = await Promise.all([
       canvas.boundingBox(),
@@ -90,9 +99,16 @@ test("mobile purchase actions sit side by side and keep normal navigation", asyn
     expect(buyBox).not.toBeNull();
     expect(canvasBox!.x).toBeGreaterThanOrEqual(0);
     expect(canvasBox!.x + canvasBox!.width).toBeLessThanOrEqual(viewport.width + 1);
-    expect(addBox!.y).toBe(buyBox!.y);
-    expect(addBox!.x + addBox!.width).toBeLessThanOrEqual(buyBox!.x);
-    expect(addBox!.height).toBeGreaterThanOrEqual(44);
+    expect(addBox!.y + addBox!.height).toBeLessThanOrEqual(buyBox!.y);
+    expect(addBox!.height).toBeGreaterThanOrEqual(48);
+    expect(buyBox!.height).toBeGreaterThanOrEqual(44);
+
+    // Scrolled past the buttons, the bar sits above the bottom navigation.
+    await page.getByTestId("product-information").scrollIntoViewIfNeeded();
+    await page.evaluate(() => window.scrollBy(0, 400));
+    await expect(quickBuy).toBeVisible();
+    const [barBox, navBox] = await Promise.all([quickBuy.boundingBox(), bottomNav.boundingBox()]);
+    expect(barBox!.y + barBox!.height).toBeLessThanOrEqual(navBox!.y + 1);
   }
 });
 

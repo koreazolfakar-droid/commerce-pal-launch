@@ -135,6 +135,8 @@ export type DashboardBrand = {
 export type DashboardCategory = {
   id: string;
   name: string;
+  /** Arabic name, shown on the Arabic dashboard when it is set. */
+  nameAr?: string;
   slug: string;
   active: boolean;
   specTemplate: ProductSpecificationTemplate;
@@ -162,6 +164,8 @@ export type DashboardProduct = {
   brand: string;
   brandId: string | null;
   category: string;
+  /** Arabic category name, when the category has one. */
+  categoryAr?: string;
   categoryId: string | null;
   price: number;
   compareAt: number | null;
@@ -1355,7 +1359,7 @@ export async function listDashboardCategories(): Promise<DashboardCategory[]> {
   const { data, error } = await loadAllRows(
     supabase
       .from("store_categories")
-      .select("id,name,slug,is_active,spec_template")
+      .select("id,name,name_ar,slug,is_active,spec_template")
       .order("sort_order", { ascending: true })
       .order("name", { ascending: true }),
   );
@@ -1363,6 +1367,7 @@ export async function listDashboardCategories(): Promise<DashboardCategory[]> {
   return (data ?? []).map((row) => ({
     id: row.id,
     name: row.name,
+    nameAr: row.name_ar ?? "",
     slug: row.slug,
     active: row.is_active,
     specTemplate: normalizeSpecificationTemplate(row.spec_template),
@@ -1418,7 +1423,7 @@ export async function listDashboardProducts(): Promise<DashboardProduct[]> {
           .order("sort_order", { ascending: true }),
       ),
       loadAllRows(supabase.from("cms_brands").select("id,name")),
-      loadAllRows(supabase.from("store_categories").select("id,name")),
+      loadAllRows(supabase.from("store_categories").select("id,name,name_ar")),
     ]);
   throwIfError(productResult.error, "Loading products failed");
   throwIfError(variantResult.error, "Loading variants failed");
@@ -1442,6 +1447,9 @@ export async function listDashboardProducts(): Promise<DashboardProduct[]> {
   }
   const brands = new Map((brandResult.data ?? []).map((row) => [row.id, row.name]));
   const categories = new Map((categoryResult.data ?? []).map((row) => [row.id, row.name]));
+  const categoriesAr = new Map(
+    (categoryResult.data ?? []).map((row) => [row.id, row.name_ar ?? ""]),
+  );
 
   return ((productResult.data ?? []) as ProductListRow[]).map((row) => {
     const productVariants = variantsByProduct.get(row.id) ?? [];
@@ -1457,6 +1465,7 @@ export async function listDashboardProducts(): Promise<DashboardProduct[]> {
       category: row.category_id
         ? (categories.get(row.category_id) ?? row.product_type ?? "")
         : (row.product_type ?? ""),
+      categoryAr: row.category_id ? (categoriesAr.get(row.category_id) ?? "") : "",
       categoryId: row.category_id,
       price: primary ? Number(primary.price) : Number(row.base_price),
       compareAt:

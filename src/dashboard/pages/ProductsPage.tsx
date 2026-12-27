@@ -56,6 +56,9 @@ function StatusPill({ status }: { status: DashboardProduct["status"] }) {
 export default function ProductsPage() {
   const { t, lang } = useLanguage();
   const [, navigate] = useLocation();
+  // Categories keep an Arabic name in the store; show it on the Arabic screen.
+  const categoryLabel = (product: DashboardProduct) =>
+    lang === "ar" && product.categoryAr ? product.categoryAr : product.category;
   const money = (value: number) =>
     new Intl.NumberFormat(MONEY_LOCALE, {
       style: "currency",
@@ -368,7 +371,7 @@ export default function ProductsPage() {
               <option value="">{t("All categories")}</option>
               {categories.map((category) => (
                 <option key={category.id} value={category.id}>
-                  {category.name}
+                  {lang === "ar" && category.nameAr ? category.nameAr : category.name}
                 </option>
               ))}
             </Select>
@@ -544,10 +547,16 @@ export default function ProductsPage() {
                           )}
                         </div>
                         <div className="min-w-0">
-                          <div className="truncate text-sm font-semibold text-foreground">
+                          <div
+                            dir="auto"
+                            className="truncate text-sm font-semibold text-foreground rtl:text-right"
+                          >
                             {product.name}
                           </div>
-                          <div className="mt-0.5 truncate text-xs text-muted-foreground">
+                          <div
+                            dir="auto"
+                            className="mt-0.5 truncate text-xs text-muted-foreground rtl:text-right"
+                          >
                             {product.brand || t("No brand")} · {product.handle}
                           </div>
                         </div>
@@ -557,7 +566,7 @@ export default function ProductsPage() {
                       {product.sku || "—"}
                     </td>
                     <td className="px-3 py-3.5 text-[11px] text-slate-500">
-                      {product.category || "—"}
+                      {categoryLabel(product) || "—"}
                     </td>
                     <td className="px-3 py-3.5 text-[11px] font-bold text-slate-600">
                       {product.variantCount}
@@ -652,11 +661,15 @@ export default function ProductsPage() {
                       )}
                     </div>
                     <div className="min-w-0 flex-1">
-                      <div className="truncate text-sm font-semibold text-foreground">
+                      <div
+                        dir="auto"
+                        className="truncate text-sm font-semibold text-foreground rtl:text-right"
+                      >
                         {product.name}
                       </div>
                       <div className="mt-1 truncate text-[10px] text-slate-400">
-                        {product.brand || t("No brand")} · {product.category || t("Uncategorized")}
+                        {product.brand || t("No brand")} ·{" "}
+                        {categoryLabel(product) || t("Uncategorized")}
                       </div>
                       <div className="mt-2 flex flex-wrap items-center gap-2 text-[10px]">
                         <StatusPill status={product.status} />

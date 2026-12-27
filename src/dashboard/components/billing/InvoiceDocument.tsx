@@ -56,6 +56,11 @@ export function InvoiceDocument({
   lang: Lang;
 }) {
   const t = (key: keyof typeof copy) => copy[key][lang];
+  // "الإجمالي LL" read as half English; Arabic names the currency in words.
+  const totalSecondary = (currency: string) =>
+    lang === "ar" && currency === "LBP"
+      ? "الإجمالي بالليرة اللبنانية"
+      : `${t("total")} ${currencyLabel(currency)}`;
   const isCredit = invoice.kind === "credit_note";
   const title = isCredit
     ? t("creditNote")
@@ -171,21 +176,25 @@ export function InvoiceDocument({
                 {line.variantTitle && line.variantTitle !== "Default" ? (
                   <div className="billing-doc__muted">{line.variantTitle}</div>
                 ) : null}
+                {/* The row keeps the document's direction so it sits under the item name;
+                    only the Latin text inside is isolated as left-to-right. */}
                 {format === "receipt" ? (
-                  <div className="billing-doc__muted" dir="ltr">
-                    {line.quantity} × {formatMoney(line.unitPrice, invoice.currency)}
-                    {line.discountTotal > 0
-                      ? ` − ${formatMoney(line.discountTotal, invoice.currency)}`
-                      : ""}
+                  <div className="billing-doc__muted">
+                    <bdi dir="ltr">
+                      {line.quantity} × {formatMoney(line.unitPrice, invoice.currency)}
+                      {line.discountTotal > 0
+                        ? ` − ${formatMoney(line.discountTotal, invoice.currency)}`
+                        : ""}
+                    </bdi>
                   </div>
                 ) : line.sku ? (
-                  <div className="billing-doc__muted" dir="ltr">
-                    {line.sku}
+                  <div className="billing-doc__muted">
+                    <bdi dir="ltr">{line.sku}</bdi>
                   </div>
                 ) : null}
                 {line.serials.length ? (
-                  <div className="billing-doc__muted" dir="ltr">
-                    {t("serial")}: {line.serials.join(", ")}
+                  <div className="billing-doc__muted">
+                    {t("serial")}: <bdi dir="ltr">{line.serials.join(", ")}</bdi>
                   </div>
                 ) : null}
                 {line.returnedQuantity > 0 && !isCredit ? (
@@ -221,7 +230,9 @@ export function InvoiceDocument({
             {invoice.discountTotal > 0 ? (
               <div>
                 <dt>{t("discount")}</dt>
-                <dd>−{formatMoney(invoice.discountTotal, invoice.currency)}</dd>
+                <dd>
+                  <bdi dir="ltr">−{formatMoney(invoice.discountTotal, invoice.currency)}</bdi>
+                </dd>
               </div>
             ) : null}
             {invoice.shippingTotal > 0 ? (
@@ -248,9 +259,7 @@ export function InvoiceDocument({
         </div>
         {rate > 0 ? (
           <div className="billing-doc__secondary">
-            <dt>
-              {t("total")} {currencyLabel(secondary)}
-            </dt>
+            <dt>{totalSecondary(secondary)}</dt>
             <dd>{formatMoney(fromUsd(invoice.total, rate, step), secondary)}</dd>
           </div>
         ) : null}

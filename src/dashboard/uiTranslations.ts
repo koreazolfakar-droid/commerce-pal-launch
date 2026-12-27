@@ -1855,6 +1855,10 @@ export const dashboardUiArabic: Record<string, string> = {
   "Partially refunded": "مسترد جزئيًا",
   "Completed paid sales · full refunds excluded":
     "مبيعات مدفوعة مكتملة · باستثناء الاسترداد الكامل",
+  "Paid sales": "المبيعات المدفوعة",
+  "Total paid after discounts · full refunds excluded":
+    "المدفوع بعد الحسومات · باستثناء الاسترداد الكامل",
+  "Paid sales (USD)": "المبيعات المدفوعة (دولار)",
   "Tracked variants with 1–10 units": "متغيرات متتبعة لديها 1–10 وحدات",
   "Run again": "إعادة البحث",
   "Product title": "اسم المنتج",

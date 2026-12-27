@@ -14,10 +14,12 @@ const cases = [
   { name: "phone-en", width: 390, height: 844, lang: "en", mobile: true },
   { name: "desktop-ar", width: 1440, height: 1000, lang: "ar", mobile: false },
   { name: "desktop-en", width: 1440, height: 1000, lang: "en", mobile: false },
+  { name: "phone-en-dark", width: 390, height: 844, lang: "en", mobile: true, theme: "dark" },
 ];
 const products = [
   { key: "cable", handle: "anker-322-usb-c-to-usb-c-nylon-cable-60w-6ft" },
   { key: "iphone", handle: "apple-iphone-18-pro-max" },
+  { key: "iphone16e", handle: "apple-iphone-16e" },
 ];
 
 await mkdir(outDir, { recursive: true });
@@ -40,10 +42,13 @@ try {
       isMobile: item.mobile,
       hasTouch: item.mobile,
     });
-    await context.addInitScript((language) => {
-      localStorage.setItem("space-cell-language", language);
-      localStorage.setItem("space-cell:theme", "light");
-    }, item.lang);
+    await context.addInitScript(
+      ([language, theme]) => {
+        localStorage.setItem("space-cell-language", language);
+        localStorage.setItem("space-cell:theme", theme);
+      },
+      [item.lang, item.theme ?? "light"],
+    );
     const page = await context.newPage();
 
     for (const product of products) {
@@ -61,10 +66,27 @@ try {
           type: "jpeg",
           quality: 70,
         });
-        const add = page.locator('[data-testid="product-purchase-actions"] button').first();
+        // The new layout names the button; the old one had it first in the row.
+        const named = page.locator('[data-testid="product-add-to-cart"]');
+        const add = (await named.count())
+          ? named
+          : page.locator('[data-testid="product-purchase-actions"] button').first();
         if (await add.isEnabled().catch(() => false)) {
           await add.click();
           await page.waitForTimeout(1_200);
+          // The buttons once the item is in the cart.
+          await buyBox.screenshot({
+            path: join(outDir, `${item.name}-product-${product.key}-buybox-added.jpg`),
+            type: "jpeg",
+            quality: 70,
+          });
+        }
+        if (item.mobile) {
+          // Scrolled past the buttons: the quick-buy bar, where the page has one.
+          await page.locator('[data-testid="product-information"]').scrollIntoViewIfNeeded();
+          await page.mouse.wheel(0, 400);
+          await page.waitForTimeout(600);
+          await shot(page, `${item.name}-product-${product.key}-scrolled`);
         }
       } catch (error) {
         console.warn(`${item.name} ${product.key}: ${error.message}`);
