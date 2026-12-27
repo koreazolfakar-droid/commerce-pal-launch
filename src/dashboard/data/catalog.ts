@@ -9,7 +9,11 @@ import {
 import { loadAllRows } from "@/dashboard/lib/loadAllRows";
 import { removeProductImageFileIfUnused } from "@/dashboard/lib/productImageFiles";
 import { rpcArgs } from "@/dashboard/lib/rpcArgs";
-import { createEphemeralPasskeyClient, supabase } from "@/integrations/supabase/client";
+import {
+  createEphemeralPasskeyClient,
+  createPasswordRecoveryClient,
+  supabase,
+} from "@/integrations/supabase/client";
 import { looseSupabase } from "@/integrations/supabase/looseClient";
 import { assertDashboardPasswordNotPwned } from "@/dashboard/security/pwnedPassword";
 import { parseDashboardThrottleDecision, type DashboardThrottleDecision } from "@/dashboard/security/loginThrottleDecision";
@@ -1239,11 +1243,37 @@ export async function requestDashboardPasswordReset(email: string, captchaToken?
       ? `${window.location.origin}/dashboard/login?mode=recovery`
       : undefined;
 
-  const { error } = await supabase.auth.resetPasswordForEmail(normalizedEmail, {
-    ...(redirectTo ? { redirectTo } : {}),
-    ...(captchaToken ? { captchaToken } : {}),
-  });
+  const { error } = await createPasswordRecoveryClient().auth.resetPasswordForEmail(
+    normalizedEmail,
+    {
+      ...(redirectTo ? { redirectTo } : {}),
+      ...(captchaToken ? { captchaToken } : {}),
+    },
+  );
   throwIfError(error, "Password reset request failed");
+}
+
+let dashboardRecoveryRequest: { code: string; promise: Promise<void> } | null = null;
+
+/** Turns the code of an emailed recovery link into this tab's session. MFA still follows. */
+export function openDashboardRecoveryLink(code: string): Promise<void> {
+  // The code works once, so a repeated call shares the first request.
+  if (dashboardRecoveryRequest?.code === code) return dashboardRecoveryRequest.promise;
+
+  const promise = (async () => {
+    const { data, error } = await createPasswordRecoveryClient().auth.exchangeCodeForSession(code);
+    throwIfError(error, "Password recovery link failed");
+    if (!data.session) throw new Error("Password recovery link failed.");
+
+    clearDashboardAuthCaches();
+    const { error: sessionError } = await supabase.auth.setSession({
+      access_token: data.session.access_token,
+      refresh_token: data.session.refresh_token,
+    });
+    throwIfError(sessionError, "Password recovery session failed");
+  })();
+  dashboardRecoveryRequest = { code, promise };
+  return promise;
 }
 
 export async function updateDashboardPassword(password: string) {
