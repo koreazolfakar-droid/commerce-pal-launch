@@ -31,8 +31,16 @@ export type VariantOptionField = {
 type OptionValue = string | number | boolean;
 type Options = Record<string, OptionValue>;
 
-const field = (key: string, labelAr: string, suggestions: readonly string[], label = key): VariantOptionField => ({
-  key, label, labelAr, suggestions,
+const field = (
+  key: string,
+  labelAr: string,
+  suggestions: readonly string[],
+  label = key,
+): VariantOptionField => ({
+  key,
+  label,
+  labelAr,
+  suggestions,
 });
 
 const ram = (...suggestions: string[]) => field("RAM", "الذاكرة RAM", suggestions);
@@ -41,7 +49,11 @@ const screenSize = (...suggestions: string[]) => field("Screen size", "حجم ا
 const resolution = (...suggestions: string[]) => field("Resolution", "الدقة", suggestions);
 const power = (...suggestions: string[]) => field("Power", "القوة", suggestions);
 const region = (...suggestions: string[]) => field("Region", "المنطقة", suggestions);
-const KEYBOARD_LAYOUT = field("Keyboard layout", "توزيع لوحة المفاتيح", ["English", "English / Arabic", "French (AZERTY)"]);
+const KEYBOARD_LAYOUT = field("Keyboard layout", "توزيع لوحة المفاتيح", [
+  "English",
+  "English / Arabic",
+  "French (AZERTY)",
+]);
 
 /** What the window showed for everything before it knew the type: the phone's options. */
 export const GENERAL_VARIANT_OPTION_FIELDS: readonly VariantOptionField[] = [
@@ -83,11 +95,21 @@ const FIELDS_BY_TYPE: Readonly<Record<string, readonly VariantOptionField[]>> = 
   cables: [
     field("Length", "الطول", ["1m", "2m", "3m"]),
     power("20W", "60W", "100W", "240W"),
-    field("Connector", "نوع الوصلة", ["USB-C to USB-C", "USB-C to Lightning", "USB-A to USB-C", "USB-A to Lightning"]),
+    field("Connector", "نوع الوصلة", [
+      "USB-C to USB-C",
+      "USB-C to Lightning",
+      "USB-A to USB-C",
+      "USB-A to Lightning",
+    ]),
   ],
   "power-banks": [power("20W", "22.5W", "45W", "65W", "100W")],
   accessories: [
-    field("Model", "موديل الجهاز", ["iPhone 18 Pro", "iPhone 18 Pro Max", "Galaxy S26 Ultra"], "Device model"),
+    field(
+      "Model",
+      "موديل الجهاز",
+      ["iPhone 18 Pro", "iPhone 18 Pro Max", "Galaxy S26 Ultra"],
+      "Device model",
+    ),
     field("Material", "الخامة", ["Silicone", "Leather", "Clear", "Tempered glass"]),
   ],
   tvs: [screenSize('43"', '50"', '55"', '65"', '75"'), resolution("Full HD", "4K", "8K")],
@@ -99,11 +121,18 @@ const FIELDS_BY_TYPE: Readonly<Record<string, readonly VariantOptionField[]>> = 
     edition("Standard", "Deluxe"),
     region("Region free", "Middle East", "Europe", "USA"),
   ],
-  "storage-media": [field("Interface", "نوع المنفذ", ["USB-A", "USB-C", "USB-A + USB-C", "microSD"])],
+  "storage-media": [
+    field("Interface", "نوع المنفذ", ["USB-A", "USB-C", "USB-A + USB-C", "microSD"]),
+  ],
   bags: [field("Size", "المقاس", ["Small", "Medium", "Large", '15.6"', '17"'])],
   peripherals: [
     KEYBOARD_LAYOUT,
-    field("Switch type", "نوع الأزرار", ["Membrane", "Mechanical (red)", "Mechanical (blue)", "Mechanical (brown)"]),
+    field("Switch type", "نوع الأزرار", [
+      "Membrane",
+      "Mechanical (red)",
+      "Mechanical (blue)",
+      "Mechanical (brown)",
+    ]),
   ],
   cameras: [edition("Body only", "With lens")],
   routers: [edition("1-pack", "2-pack", "3-pack")],
@@ -126,12 +155,21 @@ const STORAGE_BY_TYPE: Readonly<Record<string, readonly string[]>> = {
 const TYPES_WITHOUT_COLOR: readonly string[] = ["games", "storage-media"];
 
 /** Names the window or the database handles on its own, so never a free option. */
-const OWN_FIELD_NAMES: readonly string[] = ["color", "colour", "storage", "capacity", "condition", "model number"];
+const OWN_FIELD_NAMES: readonly string[] = [
+  "color",
+  "colour",
+  "storage",
+  "capacity",
+  "condition",
+  "model number",
+];
 
 const optionKey = (name: string) => name.trim().replace(/\s+/g, " ").toLowerCase();
 
 /** The fields of a type, or null when the product has no known hardware type. */
-export function variantOptionFields(typeId: string | null | undefined): readonly VariantOptionField[] | null {
+export function variantOptionFields(
+  typeId: string | null | undefined,
+): readonly VariantOptionField[] | null {
   return typeId && Object.hasOwn(FIELDS_BY_TYPE, typeId) ? FIELDS_BY_TYPE[typeId] : null;
 }
 
@@ -150,7 +188,9 @@ export function readVariantOption(options: Options, key: string): string {
 
 /** Replaces the option whatever its spelling, so "length" and "Length" never both stay. */
 export function writeVariantOption(options: Options, key: string, value: string): Options {
-  const next = Object.fromEntries(Object.entries(options).filter(([name]) => optionKey(name) !== optionKey(key)));
+  const next = Object.fromEntries(
+    Object.entries(options).filter(([name]) => optionKey(name) !== optionKey(key)),
+  );
   if (value) next[key] = value;
   return next;
 }
@@ -159,7 +199,10 @@ export function writeVariantOption(options: Options, key: string, value: string)
  * Saved options that have no field of their own in the window. Pass both the
  * saved options and the draft, so a field does not vanish while it is emptied.
  */
-export function otherVariantOptionNames(sources: readonly Options[], shownKeys: readonly string[]): string[] {
+export function otherVariantOptionNames(
+  sources: readonly Options[],
+  shownKeys: readonly string[],
+): string[] {
   const taken = new Set([...OWN_FIELD_NAMES, ...shownKeys].map(optionKey));
   const names: string[] = [];
   for (const name of sources.flatMap((options) => Object.keys(options))) {
@@ -180,7 +223,10 @@ export function cleanVariantOptions(options: Options): Options {
 }
 
 /** "Black / 2m / 60W": the title of a version staff left without a name. */
-export function variantTitleFromOptions(options: Options, fields: readonly VariantOptionField[]): string {
+export function variantTitleFromOptions(
+  options: Options,
+  fields: readonly VariantOptionField[],
+): string {
   return ["color", "storage", ...fields.map((entry) => entry.key)]
     .map((key) => readVariantOption(options, key).trim())
     .filter(Boolean)

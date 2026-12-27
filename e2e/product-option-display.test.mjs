@@ -38,7 +38,7 @@ test('the specification table gets named options, with colour, storage and memor
 });
 test('every field of the variant window has an Arabic name in the shop',()=>{
  const list=readFileSync(new URL('../src/dashboard/lib/variantOptionFields.ts',import.meta.url),'utf8');
- const keys=[...list.matchAll(/field\("([^"]+)"/g)].map((match)=>match[1]);
+ const keys=[...list.matchAll(/field\(\s*"([^"]+)"/g)].map((match)=>match[1]);
  assert.ok(keys.length>=20);
  for(const key of keys)assert.match(productOptionLabel(key,'ar'),/[\u0600-\u06ff]/,key);
 });

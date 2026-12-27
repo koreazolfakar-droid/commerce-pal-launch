@@ -83,7 +83,11 @@ export function productOptionKind(name: string) {
 }
 
 /** `values` tells the capacity of a power bank from the storage of a phone: both are stored as "storage". */
-export function productOptionLabel(name: string, language: OptionLanguage, values: readonly string[] = []) {
+export function productOptionLabel(
+  name: string,
+  language: OptionLanguage,
+  values: readonly string[] = [],
+) {
   const named = optionNames(name);
   if (named) return named[language];
   const labels = {
@@ -116,7 +120,10 @@ export function localizedVariantOptions(
 ) {
   return options.map(({ name, value }) =>
     optionNames(name)
-      ? { name: productOptionLabel(name, language), value: productOptionValue(name, value, language) }
+      ? {
+          name: productOptionLabel(name, language),
+          value: productOptionValue(name, value, language),
+        }
       : { name, value },
   );
 }

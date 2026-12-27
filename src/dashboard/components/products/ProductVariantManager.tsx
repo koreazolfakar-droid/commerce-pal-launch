@@ -19,6 +19,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { toast } from "sonner";
 import DashboardConfirmDialog from "@/dashboard/components/DashboardConfirmDialog";
 import ProductColorPicker from "@/dashboard/components/products/ProductColorPicker";
+import { VariantOptionInput } from "@/dashboard/components/products/VariantOptionInput";
 import ImageOptimizationPreview from "@/dashboard/components/ImageOptimizationPreview";
 import { useSmartImageEditor } from "@/dashboard/components/SmartImageEditor";
 import {
@@ -26,6 +27,21 @@ import {
   setProductImageResolution,
   type ProductImageResolution,
 } from "@/dashboard/lib/imageProcessing";
+import type { ProductTypeProfile } from "@/dashboard/lib/productTypes";
+import {
+  GENERAL_VARIANT_OPTION_FIELDS,
+  cleanVariantOptions,
+  otherVariantOptionNames,
+  readVariantOption,
+  variantGeneratorExample,
+  variantOptionFields,
+  variantStorageSuggestions,
+  variantTitleFromOptions,
+  variantTypeHasColor,
+  writeVariantOption,
+  type VariantOptionField,
+} from "@/dashboard/lib/variantOptionFields";
+import { localizedVariantOptions } from "@/lib/productOptionDisplay";
 
 import {
   clearDashboardVariantImage,
@@ -113,8 +129,21 @@ function draftFromVariant(variant: DashboardProductVariant): VariantDraft {
   };
 }
 
-function buildInput(draft: VariantDraft): DashboardProductVariantInput {
-  const options = { ...draft.baseOptions };
+/** Saved options without a field of their own. "Title: Default Title" only says that there is no option. */
+function otherOptionNames(
+  sources: Array<Record<string, DashboardVariantOptionValue>>,
+  shownKeys: readonly string[],
+) {
+  return otherVariantOptionNames(sources, shownKeys).filter(
+    (name) => !(/^title$/i.test(name) && sources.every((options) => /^(?:default(?:\s+title)?)?$/i.test(readVariantOption(options, name)))),
+  );
+}
+
+function buildInput(
+  draft: VariantDraft,
+  fields: readonly VariantOptionField[] = [],
+): DashboardProductVariantInput {
+  let options = { ...draft.baseOptions };
   for (const key of ["color", "Color", "colour"]) delete options[key];
   for (const key of ["storage", "Storage", "capacity", "Capacity"]) delete options[key];
   if (draft.color.trim()) options.color = draft.color.trim();
@@ -123,6 +152,7 @@ function buildInput(draft: VariantDraft): DashboardProductVariantInput {
   if (draft.details.condition) options.condition = draft.details.condition;
   if (draft.details.modelNumber.trim()) options["Model Number"] = draft.details.modelNumber.trim();
   else delete options["Model Number"];
+  options = cleanVariantOptions(options);
 
   const price = Number(draft.price);
   const compareAt = draft.compareAt.trim() ? Number(draft.compareAt) : null;
@@ -142,8 +172,7 @@ function buildInput(draft: VariantDraft): DashboardProductVariantInput {
   return {
     details: draft.warrantyOverride || draft.details.condition || draft.details.modelNumber ? details : null,
     expectedCost: optionalNumber(draft.expectedCost),
-    title:
-      draft.title.trim() || [draft.color, draft.storage].filter(Boolean).join(" / ") || "Default",
+    title: draft.title.trim() || variantTitleFromOptions(options, fields) || "Default",
     sku: draft.sku,
     barcode: draft.barcode,
     price,
@@ -164,12 +193,15 @@ function formatMoney(value: number) {
 
 export default function ProductVariantManager({
   productId,
+  productType = null,
   productImageSources = [],
   onCountChange,
   onSingleVariantChange,
   onBusyChange,
 }: {
   productId: string;
+  /** Decides which option fields the window shows. Null keeps the general ones. */
+  productType?: ProductTypeProfile | null;
   productImageSources?: string[];
   onCountChange?: (count: number) => void;
   onSingleVariantChange?: (variant: DashboardProductVariant | null) => void;
@@ -206,6 +238,20 @@ export default function ProductVariantManager({
   const [editing, setEditing] = useState<DashboardProductVariant | null>(null);
   const [draft, setDraft] = useState<VariantDraft>(EMPTY_DRAFT);
   const [open, setOpen] = useState(false);
+  // Fields outside the type that this version needs because it has a value there.
+  const [extraFields, setExtraFields] = useState({ color: false, storage: false });
+  const [moreOptionsOpen, setMoreOptionsOpen] = useState(false);
+  const [activeOption, setActiveOption] = useState<string | null>(null);
+  const typeFields = variantOptionFields(productType?.id);
+  const typeOptionKeys = (typeFields ?? []).map((field) => field.key);
+  const showColor = variantTypeHasColor(productType?.id) || extraFields.color;
+  const showStorage = !typeFields || Boolean(productType?.variantOption) || extraFields.storage;
+  // A product without a known type keeps the general fields in the folded section.
+  const foldedFields = typeFields ? [] : GENERAL_VARIANT_OPTION_FIELDS;
+  const shownOptionKeys = [...typeOptionKeys, ...foldedFields.map((field) => field.key)];
+  const otherOptions = otherOptionNames([editing?.options ?? {}, draft.baseOptions], shownOptionKeys);
+  const setOption = (key: string, value: string) =>
+    setDraft((current) => ({ ...current, baseOptions: writeVariantOption(current.baseOptions, key, value) }));
   const dirtyVariant = open && (
     JSON.stringify(draft) !== JSON.stringify(savedDraftRef.current) || pendingImageFile !== null
   );
@@ -258,6 +304,9 @@ export default function ProductVariantManager({
     setPendingImageFile(null);
     setCustomOptionName("");
     setCustomOptionValue("");
+    setExtraFields({ color: false, storage: false });
+    setMoreOptionsOpen(false);
+    setActiveOption(null);
     setEditing(null);
     setDraft(next);
     setOpen(true);
@@ -271,9 +320,37 @@ export default function ProductVariantManager({
     setPendingImageFile(null);
     setCustomOptionName("");
     setCustomOptionValue("");
+    setExtraFields({ color: Boolean(next.color), storage: Boolean(next.storage) });
+    // A saved value must be seen, so the folded section starts open when it holds one.
+    setMoreOptionsOpen(otherOptionNames([variant.options], typeOptionKeys).length > 0);
+    setActiveOption(null);
     setEditing(variant);
     setDraft(next);
     setOpen(true);
+  };
+
+  const addCustomOption = () => {
+    const name = customOptionName.trim().replace(/\s+/g, " ");
+    const value = customOptionValue.trim();
+    if (!name || !value) return;
+    if (/^(?:__proto__|prototype|constructor)$/i.test(name)) {
+      toast.error(ar ? "اختر اسماً آخر لهذا الخيار." : "Choose another name for this option.");
+      return;
+    }
+    if (/^colou?r$/i.test(name) && !showColor) {
+      setExtraFields((current) => ({ ...current, color: true }));
+      setDraft((current) => ({ ...current, color: value }));
+    } else if (/^(?:storage|capacity)$/i.test(name) && !showStorage) {
+      setExtraFields((current) => ({ ...current, storage: true }));
+      setDraft((current) => ({ ...current, storage: value }));
+    } else if (!otherVariantOptionNames([{ [name]: value }], [...shownOptionKeys, ...otherOptions]).length) {
+      toast.error(ar ? "لهذا الخيار خانة خاصة به فوق." : "This option already has its own field above.");
+      return;
+    } else {
+      setOption(name, value);
+    }
+    setCustomOptionName("");
+    setCustomOptionValue("");
   };
 
   const requestCloseVariant = () => {
@@ -293,7 +370,7 @@ export default function ProductVariantManager({
     if (saving || mutationLockRef.current || uploading || imageBusy || reordering || deletingVariantId) return;
     let input: DashboardProductVariantInput;
     try {
-      input = buildInput(draft);
+      input = buildInput(draft, typeFields ?? []);
     } catch (cause) {
       toast.error(cause instanceof Error ? cause.message : "Invalid variant.");
       return;
@@ -521,7 +598,7 @@ export default function ProductVariantManager({
         <label className="mt-3 grid gap-1 text-xs">
           {ar ? "خيار في كل سطر، وافصل القيم بفواصل" : "One option per line, with comma-separated values"}
           <textarea className="rounded-lg border border-input bg-background p-2" value={dimensionText} maxLength={4000}
-            onChange={(event) => setDimensionText(event.target.value)} placeholder={"color: Black, Silver\nstorage: 128 GB, 256 GB"} />
+            onChange={(event) => setDimensionText(event.target.value)} placeholder={variantGeneratorExample(productType?.id)} />
         </label>
         <div className="mt-2 flex flex-wrap items-end gap-2">
           <EditorInput label={ar ? "سعر البيع" : "Selling price"} value={generationPrice} min={0.01} step={0.01} onChange={setGenerationPrice} />
@@ -587,6 +664,14 @@ export default function ProductVariantManager({
                       {t("Storage:")} {storage}
                     </span>
                   ) : null}
+                  {localizedVariantOptions(
+                    otherOptionNames([variant.options], []).map((name) => ({
+                      name, value: readVariantOption(variant.options, name),
+                    })),
+                    lang,
+                  ).map((option) => (
+                    <span key={option.name}>{`${option.name}: ${option.value}`}</span>
+                  ))}
                   <span>
                     {t("SKU:")} {variant.sku || "—"}
                   </span>
@@ -671,9 +756,13 @@ export default function ProductVariantManager({
                   {editing ? t("Edit variant") : t("Add variant")}
                 </div>
                 <div className="mt-1 text-[11px] text-muted-foreground">
-                  {t(
-                    "Color, storage, identifiers, price, stock and image are stored on the real variant row.",
-                  )}
+                  {typeFields && productType
+                    ? ar
+                      ? `الخانات حسب نوع المنتج: ${productType.labelAr}`
+                      : `Fields for this product type: ${productType.label}`
+                    : t(
+                        "Color, storage, identifiers, price, stock and image are stored on the real variant row.",
+                      )}
                 </div>
               </div>
               <button
@@ -694,20 +783,46 @@ export default function ProductVariantManager({
                 value={draft.title}
                 onChange={(value) => setDraft((current) => ({ ...current, title: value }))}
               />
-              <div className="sm:col-span-2">
-                <ProductColorPicker
-                  value={draft.color}
-                  imageSources={[draft.imageUrl, ...productImageSources]}
-                  imageFile={pendingImageFile}
-                  onChange={(value) => setDraft((current) => ({ ...current, color: value }))}
+              {showColor ? (
+                <div className="sm:col-span-2">
+                  <ProductColorPicker
+                    value={draft.color}
+                    imageSources={[draft.imageUrl, ...productImageSources]}
+                    imageFile={pendingImageFile}
+                    onChange={(value) => setDraft((current) => ({ ...current, color: value }))}
+                  />
+                </div>
+              ) : null}
+              {showStorage ? (
+                productType?.variantOption ? (
+                  <VariantOptionInput
+                    label={ar ? productType.variantOption.labelAr : productType.variantOption.label}
+                    value={draft.storage}
+                    suggestions={variantStorageSuggestions(productType.id)}
+                    active={activeOption === "storage"}
+                    onActivate={() => setActiveOption("storage")}
+                    onChange={(value) => setDraft((current) => ({ ...current, storage: value }))}
+                  />
+                ) : (
+                  <Field
+                    label={t("Storage / capacity")}
+                    value={draft.storage}
+                    onChange={(value) => setDraft((current) => ({ ...current, storage: value }))}
+                    placeholder={t("e.g. 256GB")}
+                  />
+                )
+              ) : null}
+              {(typeFields ?? []).map((field) => (
+                <VariantOptionInput
+                  key={field.key}
+                  label={ar ? field.labelAr : field.label}
+                  value={readVariantOption(draft.baseOptions, field.key)}
+                  suggestions={field.suggestions}
+                  active={activeOption === field.key}
+                  onActivate={() => setActiveOption(field.key)}
+                  onChange={(value) => setOption(field.key, value)}
                 />
-              </div>
-              <Field
-                label={t("Storage / capacity")}
-                value={draft.storage}
-                onChange={(value) => setDraft((current) => ({ ...current, storage: value }))}
-                placeholder={t("e.g. 256GB")}
-              />
+              ))}
               <Field
                 label={t("SKU")}
                 value={draft.sku}
@@ -739,38 +854,23 @@ export default function ProductVariantManager({
               />
             </div>
 
-            <details className="mt-4 rounded-lg border border-border">
+            <details
+              className="mt-4 rounded-lg border border-border"
+              open={moreOptionsOpen}
+              onToggle={(event) => setMoreOptionsOpen(event.currentTarget.open)}
+            >
               <summary className="cursor-pointer p-3 text-sm font-semibold">{ar ? "الحالة والخيارات الإضافية" : "Condition and additional options"}</summary>
               <ConditionFields value={draft.details} onChange={(details) => setDraft((current) => ({ ...current, details }))} />
               <div className="grid gap-3 px-5 pb-5 sm:grid-cols-2">
-                {([["RAM", "الذاكرة RAM"], ["Region", "المنطقة"], ["SIM Type", "نوع SIM"], ["Network Type", "نوع الشبكة"]] as const).map(([key, arabic]) => (
-                  <EditorInput key={key} label={ar ? arabic : key} value={optionText(draft.baseOptions, Object.keys(draft.baseOptions).filter((name) => name.toLowerCase() === key.toLowerCase()))} maxLength={160} onChange={(value) => setDraft((current) => {
-                    const baseOptions = { ...current.baseOptions };
-                    for (const name of Object.keys(baseOptions)) {
-                      if (name.toLowerCase() === key.toLowerCase()) delete baseOptions[name];
-                    }
-                    if (value) baseOptions[key] = value;
-                    else delete baseOptions[key];
-                    return { ...current, baseOptions };
-                  })} />
+                {foldedFields.map((field) => (
+                  <EditorInput key={field.key} label={ar ? field.labelAr : field.label} value={readVariantOption(draft.baseOptions, field.key)} maxLength={160} onChange={(value) => setOption(field.key, value)} />
                 ))}
-                {Object.entries(draft.baseOptions).filter(([key]) => !/^(color|colour|storage|capacity|condition|model number|ram|region|sim type|network type)$/i.test(key)).map(([key, value]) => (
-                  <EditorInput key={key} label={key} value={String(value)} maxLength={160} onChange={(next) => setDraft((current) => {
-                    const baseOptions = { ...current.baseOptions };
-                    if (next) baseOptions[key] = next;
-                    else delete baseOptions[key];
-                    return { ...current, baseOptions };
-                  })} />
+                {otherOptions.map((name) => (
+                  <EditorInput key={name} label={localizedVariantOptions([{ name, value: "" }], lang)[0].name} value={readVariantOption(draft.baseOptions, name)} maxLength={160} onChange={(value) => setOption(name, value)} />
                 ))}
                 <EditorInput label={ar ? "اسم الخيار المخصص" : "Custom option name"} value={customOptionName} maxLength={64} onChange={setCustomOptionName} />
                 <EditorInput label={ar ? "قيمة الخيار المخصص" : "Custom option value"} value={customOptionValue} maxLength={160} onChange={setCustomOptionValue} />
-                <button type="button" disabled={!customOptionName.trim() || !customOptionValue.trim()} className="dashboard-button min-h-10 rounded-lg border border-border text-xs" onClick={() => {
-                  const name = customOptionName.trim();
-                  if (/^(?:__proto__|prototype|constructor|color|colour|storage|capacity|condition|model number|ram|region|sim type|network type)$/i.test(name)) return;
-                  setDraft((current) => ({ ...current, baseOptions: { ...current.baseOptions, [name]: customOptionValue.trim() } }));
-                  setCustomOptionName("");
-                  setCustomOptionValue("");
-                }}>{ar ? "إضافة خيار" : "Add option"}</button>
+                <button type="button" disabled={!customOptionName.trim() || !customOptionValue.trim()} className="dashboard-button min-h-10 rounded-lg border border-border text-xs" onClick={addCustomOption}>{ar ? "إضافة خيار" : "Add option"}</button>
               </div>
             </details>
             <details className="mt-4 rounded-lg border border-border p-3">
