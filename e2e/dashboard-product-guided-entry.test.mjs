@@ -24,28 +24,36 @@ test("field navigation opens nested translations and supports the Arabic descrip
   assert.match(form, /id="product-descriptionAr-error"/);
 });
 
-test("pricing and inventory precede the preview and optional organization in the sidebar", () => {
+test("price and stock sit in the essentials card, beside the photos, before every optional section", () => {
   const commerce = form.slice(form.indexOf("const commercePanels = ("), form.indexOf("  return (\n    <div className={`dashboard-product-editor"));
-  assert.ok(commerce.indexOf('id="product-pricing"') > 0, "pricing lives in the shared commerce panels");
+  assert.ok(commerce.indexOf('id="product-pricing"') > 0, "pricing lives in the shared commerce block");
   assert.ok(commerce.indexOf('id="product-inventory"') > commerce.indexOf('id="product-pricing"'), "inventory follows pricing");
-  const aside = form.slice(form.indexOf('<aside className="dashboard-product-aside'));
-  const ids = ["{stackedLayout ? null : commercePanels}", "<ProductCreatePreview", 'id="product-organization"', 'id="product-publishing"'];
+  const essentials = form.slice(form.indexOf('<section className="pf-essentials"'), form.indexOf("</section>", form.indexOf('<section className="pf-essentials"')));
+  const order = ['id="product-information"', "{commercePanels}", 'id="product-media"', 't("Description")'];
   let previous = -1;
-  for (const id of ids) {
-    const position = aside.indexOf(id);
+  for (const id of order) {
+    const position = essentials.indexOf(id);
     assert.ok(position > previous, id);
     previous = position;
   }
+  assert.equal(form.split("{commercePanels}").length - 1, 1, "price and stock render once, on every screen size");
+  const aside = form.slice(form.indexOf('<aside className="dashboard-product-aside'));
+  assert.ok(aside.indexOf("{publishReview}") < aside.indexOf("<ProductCreatePreview"), "readiness leads the rail");
+  assert.equal(aside.indexOf('id="product-organization"'), -1, "organization moved to the sections column");
 });
 
-test("on stacked layouts, price and stock follow General information instead of SEO", () => {
+test("optional sections follow the essentials card, with SEO and settings last", () => {
   assert.match(form, /const stackedLayout = useMediaQuery\("\(max-width: 1279px\)"\);/);
-  const info = form.indexOf('id="product-information"');
-  const stacked = form.indexOf("{stackedLayout ? commercePanels : null}");
-  const nextPanel = form.indexOf("{showSection(\"condition\")", info);
-  assert.ok(info > 0 && stacked > info && stacked < nextPanel, "commerce panels render right after General information");
-  const seo = form.indexOf('<ProductSeoPanel\n            id="product-seo"');
-  assert.ok(seo > stacked, "price and stock come before SEO on stacked layouts");
+  const essentialsEnd = form.indexOf("</section>", form.indexOf('<section className="pf-essentials"'));
+  const main = form.indexOf('<div className="dashboard-product-main');
+  assert.ok(main > essentialsEnd, "the sections column starts after the card");
+  const ids = ['id="product-kind"', 'id="product-specifications"', 'id="product-organization"', 'id="product-seo"', 'id="product-publishing"'];
+  let previous = main;
+  for (const id of ids) {
+    const position = form.indexOf(id, main);
+    assert.ok(position > previous, id);
+    previous = position;
+  }
 });
 
 test("review and settings sections appear only once the product exists", () => {

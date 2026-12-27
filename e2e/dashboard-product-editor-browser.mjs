@@ -2,6 +2,11 @@ import assert from "node:assert/strict";
 import { mkdir, writeFile } from "node:fs/promises";
 import { createDashboardBrowser } from "./helpers/dashboard-browser.mjs";
 
+// Product organization is folded until opened, as a person would open it.
+async function openOrganization(page){
+  await page.locator("#product-organization").evaluate((el)=>{ if(el instanceof HTMLDetailsElement) el.open=true; });
+}
+
 const { browser, context, id: userId } = await createDashboardBrowser();
 const origin = process.env.SPACE_CALL_DASHBOARD_ORIGIN || "http://127.0.0.1:5173";
 const productId = "00000000-0000-4000-8000-000000000020";
@@ -120,6 +125,7 @@ try{
   await page.setViewportSize({width:1440,height:1000});
   await page.goto(`${origin}/dashboard/products/new`);
   await page.getByLabel("Title",{exact:true}).waitFor();
+  await openOrganization(page);
   await page.getByLabel("Product type",{exact:true}).fill("Smartphone");
   await page.waitForTimeout(300);
   assert.equal(await page.locator("#product-kind").count(),0,"no Kind panel before the kind migration");
@@ -155,6 +161,7 @@ try{
   await page.getByLabel("Barcode",{exact:true}).fill("12345");
   await page.getByLabel("Brand",{exact:true}).selectOption(brandId);
   await page.getByLabel("Category",{exact:true}).selectOption(categoryId);
+  await openOrganization(page);
   await page.getByLabel("Product type",{exact:true}).fill("Smartphone");
   await page.getByLabel("Tags",{exact:true}).fill("Phone, Android, Phone");
   await page.getByText("Arabic translation",{exact:true}).click();

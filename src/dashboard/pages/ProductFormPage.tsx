@@ -2190,24 +2190,29 @@ export default function ProductFormPage({ id }: { id?: string }) {
   // essentials stay together instead of landing below SEO.
   const commercePanels = (
     <>
-      <Panel
+      <div
         id="product-pricing"
-        title={ar ? "التسعير والربح" : "Pricing & Profit"}
-        subtitle={
-          servicePackagesMode
-            ? ar ? "من الباقات" : "From the packages"
-            : variantLocked ? t("Managed per variant") : t("Default / single variant")
-        }
+        data-product-section="product-pricing"
+        tabIndex={-1}
+        className="pf-block"
       >
+        <h3 className="pf-block-title">
+          {ar ? "السعر" : "Pricing"}
+          <span className="pf-block-note">
+            {servicePackagesMode
+              ? ar ? "من الباقات" : "From the packages"
+              : variantLocked ? t("Managed per variant") : null}
+          </span>
+        </h3>
         {servicePackagesMode ? (
-          <p className="p-5 text-sm leading-6 text-muted-foreground" data-testid="service-pricing-note">
+          <p className="text-sm leading-6 text-muted-foreground" data-testid="service-pricing-note">
             {ar
               ? `كل باقة إلها سعرها بقسم «الباقات والأسعار». المتجر بيعرض الخدمة «بتبدأ من» أرخص باقة متوفرة${packageStartingPrice != null ? `: $${packageStartingPrice}` : ""}.`
               : `Each package has its own price under Packages & prices. The store lists the service from its cheapest available package${packageStartingPrice != null ? `: $${packageStartingPrice}` : ""}.`}
           </p>
         ) : (
         <>
-        <div className="grid gap-4 p-5 sm:grid-cols-2">
+        <div className="grid gap-4 sm:grid-cols-2">
           <Field
             label={t("Price")}
             type="number"
@@ -2230,9 +2235,10 @@ export default function ProductFormPage({ id }: { id?: string }) {
             error={fieldErrors.compareAt}
           />
         </div>
-        <p className="px-5 pb-3 text-xs text-muted-foreground">
+        <p className="text-xs text-muted-foreground">
           {ar ? "يستخدم هذا المنتج إعدادات الضرائب الحالية للمتجر." : "This product uses the store’s current tax settings."}
         </p>
+        <div className="pf-profit">
         <ProfitDetails
           price={variantLocked ? "" : form.price}
           compareAt={variantLocked ? "" : form.compareAt}
@@ -2240,10 +2246,11 @@ export default function ProductFormPage({ id }: { id?: string }) {
           actualCost={existing?.averageCost}
           onChange={setExpectedCost}
         />
+        </div>
         </>
         )}
         {supplierChoice?.available ? (
-          <div className="border-t border-border px-5 py-4">
+          <div>
             <label htmlFor="product-supplier" className="mb-1.5 flex items-center gap-2 text-sm font-semibold text-foreground">
               {ar ? "المورد" : "Supplier"}
               <span className="text-[11px] font-normal text-muted-foreground">{ar ? "اختياري" : "Optional"}</span>
@@ -2265,14 +2272,19 @@ export default function ProductFormPage({ id }: { id?: string }) {
             </select>
           </div>
         ) : null}
-      </Panel>
+      </div>
       {servicePackagesMode ? null : (
-      <Panel
+      <div
         id="product-inventory"
-        title={ar ? "المخزون والأرقام التسلسلية" : "Inventory & Serial Numbers"}
-        subtitle={variantLocked ? t("Managed per variant") : ar ? "الرمز · الباركود · المخزون" : t("SKU · barcode · stock")}
+        data-product-section="product-inventory"
+        tabIndex={-1}
+        className="pf-block"
       >
-        <div className="grid gap-4 p-5 sm:grid-cols-2">
+        <h3 className="pf-block-title">
+          {ar ? "المخزون" : "Inventory"}
+          {variantLocked ? <span className="pf-block-note">{t("Managed per variant")}</span> : null}
+        </h3>
+        <div className="grid gap-4 sm:grid-cols-3">
           <Field
             label={t("SKU")}
             exampleKey="sku"
@@ -2301,7 +2313,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
           />
         </div>
         {variantLocked ? (
-          <div className="mx-5 mb-5 rounded-xl border border-primary/20 bg-primary/5 p-3 text-xs leading-5 text-foreground">
+          <div className="rounded-xl border border-primary/20 bg-primary/5 p-3 text-xs leading-5 text-foreground">
             {t("This product has")} {variantCount}{" "}
             {t(
               "variants. Price, SKU, barcode and stock are controlled from Variant Manager below so one product-level save cannot overwrite them.",
@@ -2310,7 +2322,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
         ) : null}
 
         {showSerialTracking ? (
-        <div className="grid gap-2 border-t border-border p-5" data-testid="product-serial-tracking">
+        <div className="grid gap-2" data-testid="product-serial-tracking">
           <label className="flex items-center gap-2 text-sm font-semibold">
             <input type="checkbox" checked={serialTracking} onChange={(event) => {
               setSerialTracking(event.target.checked);
@@ -2331,7 +2343,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
           ) : null}
         </div>
         ) : null}
-      </Panel>
+      </div>
       )}
     </>
   );
@@ -2662,24 +2674,18 @@ export default function ProductFormPage({ id }: { id?: string }) {
         </div>
       </section>
       ) : null}
-      {stackedLayout ? (
-        <div className="dashboard-product-overview">
-          {publishReview}
-          {setupGuide}
-        </div>
-      ) : null}
-
       <fieldset
         disabled={saving || pendingAction !== null || creatingReference}
-        className="dashboard-editor-grid grid min-w-0 items-start gap-5 xl:grid-cols-[minmax(0,1.5fr)_minmax(300px,1fr)]"
+        className="pf-layout min-w-0"
       >
-        <div className="dashboard-product-main space-y-4">
-          <Panel
-            id="product-information"
-            title={ar ? "المعلومات العامة" : "General Information"}
-            subtitle={ar ? "الاسم، الوصف، الماركة والفئة" : "Name, description, brand and category"}
-          >
-            <div className="space-y-4 p-5">
+          <section className="pf-essentials" aria-label={ar ? "أساسيات المنتج" : "Product essentials"} data-testid="product-essentials">
+            <div className="pf-essentials-details">
+              <div
+                id="product-information"
+                data-product-section="product-information"
+                tabIndex={-1}
+                className="pf-block"
+              >
               <Field
                 label={t("Title")}
                 value={form.title}
@@ -2689,60 +2695,6 @@ export default function ProductFormPage({ id }: { id?: string }) {
                 error={fieldErrors.title}
                 required={!servicePackagesMode}
               />
-              <label className="block">
-                <span className="mb-1.5 block text-sm font-semibold text-foreground">
-                  {t("Description")}
-                </span>
-                <textarea
-                  aria-label={t("Description")}
-                  value={form.description}
-                  onChange={(event) => update("description", event.target.value)}
-                  rows={6}
-                  placeholder={typeExample("description")}
-                  className="w-full resize-y rounded-xl border border-border bg-card p-3 text-sm leading-6 text-foreground outline-none focus:border-primary placeholder:text-muted-foreground"
-                />
-                <span className="dashboard-field-hint mt-1 block text-xs leading-5 text-muted-foreground">
-                  {ar ? "مثال توضيحي: " : "Illustrative example: "}{typeExample("description")}
-                </span>
-              </label>
-              <details className="rounded-lg border border-border p-3">
-                <summary className="min-h-8 cursor-pointer text-sm font-semibold">
-                  {t("Arabic translation")}
-                </summary>
-                <div className="mt-3 space-y-4" dir="rtl">
-                  <Field
-                    label={t("Arabic title")}
-                    value={form.titleAr}
-                    onChange={(value) => update("titleAr", value)}
-                    fieldKey="titleAr"
-                    example={typeExample("titleAr")}
-                    error={fieldErrors.titleAr}
-                  />
-                  <label className="block text-sm font-semibold">
-                    {t("Arabic description")}
-                    <textarea
-                      aria-label={t("Arabic description")}
-                      data-product-field="descriptionAr"
-                      aria-invalid={Boolean(fieldErrors.descriptionAr)}
-                      aria-describedby={fieldErrors.descriptionAr ? "product-descriptionAr-error" : undefined}
-                      value={form.descriptionAr}
-                      rows={4}
-                      maxLength={5000}
-                      placeholder={typeExample("descriptionAr")}
-                      onChange={(event) => update("descriptionAr", event.target.value)}
-                      className="mt-2 w-full resize-y rounded-lg border border-border bg-card p-3 text-sm leading-6 font-normal text-foreground placeholder:text-muted-foreground"
-                    />
-                    <span className="dashboard-field-hint mt-1 block text-xs font-normal leading-5 text-muted-foreground">
-                      مثال: {typeExample("descriptionAr")}
-                    </span>
-                    {fieldErrors.descriptionAr ? (
-                      <span id="product-descriptionAr-error" className="mt-1 block text-xs font-semibold text-rose-700 dark:text-rose-300">
-                        {t(fieldErrors.descriptionAr)}
-                      </span>
-                    ) : null}
-                  </label>
-                </div>
-              </details>
               <div className="grid gap-4 sm:grid-cols-2">
                 {showSection("brand") ? (
                 <div className="space-y-1.5">
@@ -2832,15 +2784,18 @@ export default function ProductFormPage({ id }: { id?: string }) {
                   </SelectField>
                 </div>
               </div>
+              </div>
+              {commercePanels}
             </div>
-          </Panel>
-          {stackedLayout ? commercePanels : null}
-          {/* Desktop and phone share one order: name, photos, the type's own fields, specs, then the rest. */}
-          {showSection("media") ? <Panel
-            id="product-media"
-            title={ar ? "صور المنتج" : "Product Media"}
-            subtitle={id ? t("Saved product gallery") : t("Images upload after save")}
-          >
+            <div className="pf-essentials-media">
+              {showSection("media") ? (
+                <div id="product-media" data-product-section="product-media" tabIndex={-1} className="pf-block">
+                  <h3 className="pf-block-title">
+                    {ar ? "صور المنتج" : "Product images"}
+                    <span className="pf-block-note">
+                      {id ? t("Saved product gallery") : t("Images upload after save")}
+                    </span>
+                  </h3>
             {id ? (
               <Suspense fallback={<div role="status" className="p-5 text-xs text-muted-foreground">{t("Loading…")}</div>}>
               <ProductMediaManager
@@ -2861,7 +2816,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
               />
               </Suspense>
             ) : (
-              <div className="space-y-3 p-5">
+              <div className="space-y-3">
                 <input
                   ref={pendingImageInputRef}
                   type="file"
@@ -2973,7 +2928,76 @@ export default function ProductFormPage({ id }: { id?: string }) {
                 ) : null}
               </div>
             )}
-          </Panel> : null}
+                </div>
+              ) : null}
+              <div className="pf-block">
+              <label className="block">
+                <span className="mb-1.5 block text-sm font-semibold text-foreground">
+                  {t("Description")}
+                </span>
+                <textarea
+                  aria-label={t("Description")}
+                  value={form.description}
+                  onChange={(event) => update("description", event.target.value)}
+                  rows={6}
+                  placeholder={typeExample("description")}
+                  className="w-full resize-y rounded-xl border border-border bg-card p-3 text-sm leading-6 text-foreground outline-none focus:border-primary placeholder:text-muted-foreground"
+                />
+                <span className="dashboard-field-hint mt-1 block text-xs leading-5 text-muted-foreground">
+                  {ar ? "مثال توضيحي: " : "Illustrative example: "}{typeExample("description")}
+                </span>
+              </label>
+              <details className="rounded-lg border border-border p-3">
+                <summary className="min-h-8 cursor-pointer text-sm font-semibold">
+                  {t("Arabic translation")}
+                </summary>
+                <div className="mt-3 space-y-4" dir="rtl">
+                  <Field
+                    label={t("Arabic title")}
+                    value={form.titleAr}
+                    onChange={(value) => update("titleAr", value)}
+                    fieldKey="titleAr"
+                    example={typeExample("titleAr")}
+                    error={fieldErrors.titleAr}
+                  />
+                  <label className="block text-sm font-semibold">
+                    {t("Arabic description")}
+                    <textarea
+                      aria-label={t("Arabic description")}
+                      data-product-field="descriptionAr"
+                      aria-invalid={Boolean(fieldErrors.descriptionAr)}
+                      aria-describedby={fieldErrors.descriptionAr ? "product-descriptionAr-error" : undefined}
+                      value={form.descriptionAr}
+                      rows={4}
+                      maxLength={5000}
+                      placeholder={typeExample("descriptionAr")}
+                      onChange={(event) => update("descriptionAr", event.target.value)}
+                      className="mt-2 w-full resize-y rounded-lg border border-border bg-card p-3 text-sm leading-6 font-normal text-foreground placeholder:text-muted-foreground"
+                    />
+                    <span className="dashboard-field-hint mt-1 block text-xs font-normal leading-5 text-muted-foreground">
+                      مثال: {typeExample("descriptionAr")}
+                    </span>
+                    {fieldErrors.descriptionAr ? (
+                      <span id="product-descriptionAr-error" className="mt-1 block text-xs font-semibold text-rose-700 dark:text-rose-300">
+                        {t(fieldErrors.descriptionAr)}
+                      </span>
+                    ) : null}
+                  </label>
+                </div>
+              </details>
+              </div>
+            </div>
+          </section>
+        {stackedLayout ? (
+          <div className="dashboard-product-overview">
+            {publishReview}
+            {setupGuide}
+          </div>
+        ) : null}
+        <div className="dashboard-editor-grid pf-body grid min-w-0 items-start gap-5">
+        <div className="dashboard-product-main space-y-3">
+
+
 
           {/* The type's own fields (model, storage, colour) follow the name and price. */}
           {showKindPanel ? (
@@ -3274,42 +3298,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
             </div>
           </OptionalPanel>
 
-          <ProductSeoPanel
-            id="product-seo"
-            defaultOpen={Boolean(id)}
-            ar={ar}
-            form={form}
-            update={update}
-            productSlug={productSlug}
-            setProductSlug={setProductSlug}
-            canonicalUrl={canonicalUrl}
-            setCanonicalUrl={setCanonicalUrl}
-            catalogDetails={catalogDetails}
-            setCatalogDetails={setCatalogDetails}
-            existing={existing}
-            pendingImages={pendingImages}
-            productTypeId={selectedProductType?.id}
-          />
-        </div>
-        <aside className="dashboard-product-aside space-y-4">
-          {stackedLayout ? null : <div className="pf-aside-overview">{publishReview}</div>}
-          {stackedLayout ? null : commercePanels}
-          {previewOpen ? (
-            <div id="product-preview" tabIndex={-1}>
-            <ProductCreatePreview
-              title={form.title}
-              brand={brands.find((brand) => brand.id === form.brandId)?.name ?? ""}
-              price={servicePackagesMode ? String(packageStartingPrice ?? "") : form.price}
-              compareAt={servicePackagesMode ? "" : form.compareAt}
-              stock={servicePackagesMode ? "1" : form.stock}
-              imageUrl={pendingImages[0]?.preview ?? form.imageUrl}
-              color={variantColorValue}
-              storage={variantStorageValue}
-              status={form.status}
-            />
-            </div>
-          ) : null}
-          <Panel id="product-organization" title={t("Product organization")}>
+          <OptionalPanel id="product-organization" defaultOpen={false} title={t("Product organization")}>
             <div className="space-y-4 p-5">
               {/* A service's type is the tile picked above; it is saved without a second field. */}
               {servicePackagesMode ? null : (
@@ -3334,7 +3323,23 @@ export default function ProductFormPage({ id }: { id?: string }) {
                 {t("Separate tags with commas. Tags are used by storefront search.")}
               </p>
             </div>
-          </Panel>
+          </OptionalPanel>
+          <ProductSeoPanel
+            id="product-seo"
+            defaultOpen={Boolean(id)}
+            ar={ar}
+            form={form}
+            update={update}
+            productSlug={productSlug}
+            setProductSlug={setProductSlug}
+            canonicalUrl={canonicalUrl}
+            setCanonicalUrl={setCanonicalUrl}
+            catalogDetails={catalogDetails}
+            setCatalogDetails={setCatalogDetails}
+            existing={existing}
+            pendingImages={pendingImages}
+            productTypeId={selectedProductType?.id}
+          />
           {id ? (
           <Panel
             id="product-publishing"
@@ -3374,8 +3379,9 @@ export default function ProductFormPage({ id }: { id?: string }) {
           </Panel>
           ) : null}
           {id && showSection("shipping") ? (
-          <Panel
+          <OptionalPanel
             id="product-shipping"
+            defaultOpen={false}
             title={ar ? "التوصيل" : t("Shipping")}
             subtitle={ar ? "إعدادات توصيل على مستوى المتجر" : t("Store-wide delivery configuration")}
           >
@@ -3390,10 +3396,10 @@ export default function ProductFormPage({ id }: { id?: string }) {
                 {ar ? "إدارة إعدادات التوصيل" : t("Manage delivery settings")}
               </a>
             </div>
-          </Panel>
+          </OptionalPanel>
           ) : null}
           {existing ? (
-            <Panel id="product-advanced" title={ar ? "إعدادات المنتج" : t("Product settings")}>
+            <OptionalPanel id="product-advanced" defaultOpen={false} title={ar ? "إعدادات المنتج" : t("Product settings")}>
               <dl className="space-y-2 p-5 text-sm text-muted-foreground">
                 <div className="flex justify-between gap-4">
                   <dt>{t("Handle")}</dt>
@@ -3412,10 +3418,29 @@ export default function ProductFormPage({ id }: { id?: string }) {
                   <dd className="font-semibold tabular-nums text-foreground">{existing.stock}</dd>
                 </div>
               </dl>
-            </Panel>
+            </OptionalPanel>
+          ) : null}
+        </div>
+        <aside className="dashboard-product-aside pf-rail space-y-4">
+          {stackedLayout ? null : <div className="pf-aside-overview">{publishReview}</div>}
+          {previewOpen ? (
+            <div id="product-preview" tabIndex={-1}>
+            <ProductCreatePreview
+              title={form.title}
+              brand={brands.find((brand) => brand.id === form.brandId)?.name ?? ""}
+              price={servicePackagesMode ? String(packageStartingPrice ?? "") : form.price}
+              compareAt={servicePackagesMode ? "" : form.compareAt}
+              stock={servicePackagesMode ? "1" : form.stock}
+              imageUrl={pendingImages[0]?.preview ?? form.imageUrl}
+              color={variantColorValue}
+              storage={variantStorageValue}
+              status={form.status}
+            />
+            </div>
           ) : null}
           {stackedLayout ? null : <div className="pf-aside-overview pf-aside-guide">{setupGuide}</div>}
         </aside>
+        </div>
       </fieldset>
 
       <div className="dashboard-product-footer sticky bottom-[calc(3.75rem+env(safe-area-inset-bottom))] z-20 mt-6 rounded-xl border border-border bg-card/95 p-2 shadow-sm backdrop-blur md:bottom-3 pf-savebar">
