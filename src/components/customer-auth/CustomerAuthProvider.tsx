@@ -13,6 +13,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { setSupportDraftAccount } from "@/lib/supportDrafts";
 import { keepOnlyCareDraftFor } from "@/lib/care/request";
 import { clearStoredCareTrack } from "@/lib/care/trackingLink";
+import { isDashboardRecoveryPage } from "@/lib/dashboardRecoveryLink";
 import { supportOutbox } from "@/lib/supportOutbox";
 import { useSupportOutboxWorker } from "@/components/support/useSupportOutboxWorker";
 
@@ -100,7 +101,8 @@ export function CustomerAuthProvider({ children }: { children: ReactNode }) {
     const bootstrap = async () => {
       let nextSession: Session | null = null;
 
-      if (typeof window !== "undefined") {
+      // The dashboard redeems its own password recovery links.
+      if (typeof window !== "undefined" && !isDashboardRecoveryPage()) {
         const params = new URLSearchParams(window.location.search);
         const oauthFailure = params.get("error");
         const oauthDescription = params.get("error_description");

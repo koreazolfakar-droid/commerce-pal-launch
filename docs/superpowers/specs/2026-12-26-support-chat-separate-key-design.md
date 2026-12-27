@@ -45,7 +45,7 @@ backup made after this change must not be able to read what people wrote. Staff 
   key. A missing or wrong master key replaces nothing and stores nothing.
 - **Search:** the staff page opens the newest 1000 messages in batches of 100, matches in memory, and passes the
   matching customers to the inbox query.
-- **Rotation:** a chat gets a new key for new messages after 90 days. A new master key re-wraps all chat keys; the
+- **Rotation:** a chat gets a new key for new messages after 30 days. A new master key re-wraps all chat keys; the
   previous one stays configured as `SUPPORT_CHAT_MASTER_KEY_PREVIOUS` until none use it.
 - **Upkeep:** while an admin has Messages open, remaining old messages are sealed in batches of 20. Each is opened
   again and compared before the old copy is replaced.
@@ -75,3 +75,14 @@ backup made after this change must not be able to read what people wrote. Staff 
 
 Blocking migration → sealing migration → proof migration (sealing off, nothing changes) → merge → tabs reloaded → owner
 adds the secret → admin panel on.
+
+## Addition of 2026-12-27: key care and alerts
+
+- A chat key lives 30 days instead of 90. Per-message keys were not chosen: every chat key is wrapped by the same master
+  key, so they would add work without protecting against its loss.
+- The database, not the name of the secret, decides which master key is in use. A new key therefore waits next to the old
+  one until its copy is confirmed, and the owner never pastes the old key anywhere.
+- The master key is not renewed automatically: something would need permission to change this Worker's secrets, which is a
+  larger risk than an unchanged key.
+- Attempts and changes are recorded in `private.support_security_events` without content. A refused call undoes its own
+  traces, so the Worker reports the refusal with a second call.

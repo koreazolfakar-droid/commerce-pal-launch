@@ -6,6 +6,7 @@ const read = (path) => readFile(new URL(`../${path}`, import.meta.url), "utf8");
 
 const [
   editor,
+  stage,
   brands,
   categories,
   settings,
@@ -19,6 +20,7 @@ const [
   storefrontProductGallery,
 ] = await Promise.all([
   read("src/dashboard/components/SmartImageEditor.tsx"),
+  read("src/dashboard/components/image-editor/ImageStage.tsx"),
   read("src/dashboard/components/brands/BrandForm.tsx"),
   read("src/dashboard/components/categories/CategoryForm.tsx"),
   read("src/dashboard/pages/SettingsPage.tsx"),
@@ -32,19 +34,13 @@ const [
   read("src/components/product/ProductGallery.tsx"),
 ]);
 
-test("smart image editor detects visible content and exposes precise positioning controls", () => {
-  assert.match(editor, /detectContentBounds/);
-  assert.match(editor, /smartTransform/);
-  assert.match(editor, /Auto Center/);
-  assert.match(editor, /label=\{t\("Zoom"\)\}/);
-  assert.match(editor, /label=\{t\("Horizontal"\)\}/);
-  assert.match(editor, /label=\{t\("Vertical"\)\}/);
-  assert.match(editor, /Extra image padding/);
-  assert.match(editor, /"Padding"/);
-  assert.match(editor, /Fit mode/);
-  assert.match(editor, /editFile/);
-  assert.match(editor, /editUrl/);
-  assert.match(editor, /image\/webp/);
+// What the editor does is covered by dashboard-image-editor-logic.test.mjs
+// (geometry, background, colours, undo) and dashboard-image-editor-browser.mjs.
+test("the shared editor keeps the interface every form relies on", () => {
+  assert.match(editor, /editFile: \(file: File, options\?: EditorOptions\)/);
+  assert.match(editor, /editUrl: \(url: string, options\?: EditorOptions\)/);
+  assert.match(editor, /outputFormat === "webp" \? "image\/webp" : "image\/png"/);
+  assert.match(editor, /-adjusted\.\$\{outputFormat\}/);
 });
 
 test("editor has storefront-aware presets for logos, cards and responsive hero media", () => {
@@ -52,7 +48,6 @@ test("editor has storefront-aware presets for logos, cards and responsive hero m
   assert.match(editor, /square: \[1400, 1400\]/);
   assert.match(editor, /"hero-desktop": \[1920, 1080\]/);
   assert.match(editor, /"hero-mobile": \[1080, 608\]/);
-  assert.doesNotMatch(editor, /h-\[46dvh\]/);
   assert.match(editor, /preset === "logo"/);
 });
 
@@ -83,13 +78,10 @@ test("product editor mirrors the live storefront media geometry without double p
   assert.match(storefrontProductGallery, /lg:p-7/);
 
   assert.match(editor, /previewContext\?: "product"/);
-  assert.match(editor, /id: "card"[\s\S]*padding: "5%"/);
-  assert.match(editor, /id: "mobile"[\s\S]*aspectRatio: "1 \/ 0\.82"[\s\S]*padding: "8px"/);
-  assert.match(editor, /id: "desktop"[\s\S]*padding: "28px"/);
-  assert.match(editor, /request\.options\.previewContext === "product"\s*\? 0/);
-  assert.match(editor, /Website preview/);
-  assert.match(editor, /Exact CSS/);
-  assert.match(editor, /Product files are saved with 0% default baked-in padding/);
+  assert.match(stage, /id: "card"[\s\S]*padding: "5%"/);
+  assert.match(stage, /id: "mobile"[\s\S]*height: 0\.82[\s\S]*padding: "8px"/);
+  assert.match(stage, /id: "desktop"[\s\S]*padding: "28px"/);
+  assert.match(editor, /preset === "square" && !isProduct \? 5 : 0/);
 
   assert.match(products, /previewContext: "product"/);
   assert.match(variants, /previewContext: "product"/);
@@ -104,15 +96,11 @@ test("hero images have separate desktop and mobile smart crops and can be re-edi
   assert.match(hero, /setPreviewMode\(target\)/);
 });
 
-test("hero smart editor cannot shrink artwork inside the frame", () => {
+test("hero, section banner and ad card pictures are treated as frame-filling", () => {
   assert.match(editor, /const isHeroPreset = preset === "hero-desktop" \|\| preset === "hero-mobile"/);
-  assert.match(editor, /Hero safety lock: Fill mode · 0% padding · minimum 100% zoom/);
-  // Section banners follow the same rule as the hero.
+  assert.match(editor, /const isSectionBanner = preset\.startsWith\("section-banner-"\) \|\| preset === "ad-card"/);
   assert.match(editor, /const fillsFrame = isHeroPreset \|\| isSectionBanner/);
-  assert.match(editor, /min=\{fillsFrame \? 1 : 0\.55\}/);
-  assert.match(editor, /setZoom\(fillsFrame \? Math\.max\(1, value\) : value\)/);
-  assert.match(editor, /setPadding\(fillsFrame \? 0 : initialPadding\)/);
-  assert.match(editor, /setFit\(fillsFrame \? "cover" : initialFit\)/);
+  assert.match(editor, /const minZoom = fillsFrame \? 1 : ZOOM_MIN/);
   assert.match(editor, /fillsFrame \? t\("Use this crop"\) : t\("Save adjustment"\)/);
 });
 

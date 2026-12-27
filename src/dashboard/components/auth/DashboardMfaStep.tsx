@@ -106,11 +106,14 @@ export default function DashboardMfaStep({
   onSuccess,
   onCancel,
   initialStatus = null,
+  requireAuthenticator = false,
   theme = "dark",
 }: {
   onSuccess: () => void;
   onCancel: () => void;
   initialStatus?: DashboardMfaStatus | null;
+  /** Changing the password needs the authenticator code; the server refuses a passkey for it. */
+  requireAuthenticator?: boolean;
   theme?: LoginTheme;
 }) {
   const { lang, t } = useLanguage();
@@ -131,7 +134,10 @@ export default function DashboardMfaStep({
     Math.ceil(MFA_CHALLENGE_WINDOW_MS / 1000),
   );
   const [challengeExpired, setChallengeExpired] = useState(false);
-  const passkeySupported = useMemo(() => isDashboardPasskeySupported(), []);
+  const passkeySupported = useMemo(
+    () => !requireAuthenticator && isDashboardPasskeySupported(),
+    [requireAuthenticator],
+  );
 
   const initialize = useCallback(async () => {
     setError("");
@@ -145,6 +151,10 @@ export default function DashboardMfaStep({
         onCancel();
         return;
       }
+
+      const verified = requireAuthenticator
+        ? status.ready && status.currentLevel === "aal2"
+        : status.ready;
 
       if (!status.ready) {
         const authenticatedAt = status.authenticatedAt
@@ -164,7 +174,7 @@ export default function DashboardMfaStep({
         setChallengeExpiresAt(deadline);
       }
 
-      if (status.ready) {
+      if (verified) {
         onSuccess();
         return;
       }
@@ -190,7 +200,7 @@ export default function DashboardMfaStep({
       setError(copy.notReady);
       setMode("challenge");
     }
-  }, [copy.notReady, onCancel, onSuccess, passkeySupported]);
+  }, [copy.notReady, onCancel, onSuccess, passkeySupported, requireAuthenticator]);
 
   useEffect(() => {
     void initialize();
