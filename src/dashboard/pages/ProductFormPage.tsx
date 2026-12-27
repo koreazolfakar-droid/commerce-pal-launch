@@ -2677,7 +2677,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
           <Panel
             id="product-information"
             title={ar ? "المعلومات العامة" : "General Information"}
-            subtitle={t("Live catalog fields")}
+            subtitle={ar ? "الاسم، الوصف، الماركة والفئة" : "Name, description, brand and category"}
           >
             <div className="space-y-4 p-5">
               <Field
@@ -2835,38 +2835,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
             </div>
           </Panel>
           {stackedLayout ? commercePanels : null}
-          {/* The type's own fields (model, storage, colour) follow the name and price. */}
-          {showKindPanel ? (
-          <Panel
-            id="product-kind"
-            title={ar ? `تفاصيل ${kind.labelAr}` : `${kind.label} details`}
-            subtitle={ar ? kind.hintAr : kind.hint}
-          >
-            <div className="p-5">
-              <ProductKindFields
-                kindId={kind.id}
-                values={attributes}
-                onValueChange={changeAttribute}
-                errors={showAttributeErrors ? attributeCheck.errors : []}
-                multiVariant={variantLocked}
-                ar={ar}
-                colorImageSources={[...pendingImages.map((image) => image.preview), form.imageUrl]}
-                hiddenFields={hiddenKindFields}
-              />
-            </div>
-          </Panel>
-          ) : null}
-
-          {showSection("condition") ? (
-          <OptionalPanel
-            id="product-condition"
-            title={ar ? "حالة المنتج" : "Product Condition"}
-            defaultOpen={Boolean(catalogDetails.condition)}
-          >
-            <ConditionFields value={catalogDetails} onChange={setCatalogDetails} />
-          </OptionalPanel>
-          ) : null}
-
+          {/* Desktop and phone share one order: name, photos, the type's own fields, specs, then the rest. */}
           {showSection("media") ? <Panel
             id="product-media"
             title={ar ? "صور المنتج" : "Product Media"}
@@ -3006,6 +2975,201 @@ export default function ProductFormPage({ id }: { id?: string }) {
             )}
           </Panel> : null}
 
+          {/* The type's own fields (model, storage, colour) follow the name and price. */}
+          {showKindPanel ? (
+          <Panel
+            id="product-kind"
+            title={ar ? `تفاصيل ${kind.labelAr}` : `${kind.label} details`}
+            subtitle={ar ? kind.hintAr : kind.hint}
+          >
+            <div className="p-5">
+              <ProductKindFields
+                kindId={kind.id}
+                values={attributes}
+                onValueChange={changeAttribute}
+                errors={showAttributeErrors ? attributeCheck.errors : []}
+                multiVariant={variantLocked}
+                ar={ar}
+                colorImageSources={[...pendingImages.map((image) => image.preview), form.imageUrl]}
+                hiddenFields={hiddenKindFields}
+              />
+            </div>
+          </Panel>
+          ) : null}
+
+          {showSection("specifications") ? (
+          <OptionalPanel
+            id="product-specifications"
+            title={ar ? "المواصفات التقنية" : "Technical Specifications"}
+            subtitle={
+              selectedCategory
+                ? `${selectedCategory.name} · ${specificationKeys(specificationTemplate).filter((key) => specifications[key]?.trim()).length}/${specificationKeys(specificationTemplate).length}`
+                : t("Select a category")
+            }
+            defaultOpen
+          >
+            <div className="p-5">
+              {specificationKeys(specificationTemplate).length ? (
+              <ProductSpecificationEditor
+                key={form.categoryId || "uncategorized"}
+                template={specificationTemplate}
+                values={specifications}
+                query={form.title}
+                aiContext={{
+                  market: "Lebanon",
+                  store: "Space Call",
+                  entityId: id ?? existing?.id ?? "",
+                  officialDomains: [
+                    brands.find((brand) => brand.id === form.brandId)?.website ?? "",
+                  ].filter(Boolean),
+                }}
+                aiGeneratedKeys={aiSpecificationKeys}
+                reviewFocusRequest={reviewSpecFocusRequest}
+                onChange={changeSpecification}
+                onAiApply={applyAiPatch}
+                productTypeId={selectedProductType?.id}
+                onAddCustom={addCustomSpecifications}
+                moreFields={
+                  moreSpecificationFields
+                    ? {
+                        count: moreSpecificationFields.count,
+                        preview: moreSpecificationFields.preview,
+                        busy: addingMoreFields,
+                        disabled: loading || saving || pendingAction !== null || creatingReference,
+                        onAdd: () => void addMoreSpecificationFields(),
+                      }
+                    : null
+                }
+              />
+              ) : (
+                <ProductSpecificationSetup
+                  ar={ar}
+                  categoryName={selectedCategory?.name ?? null}
+                  productType={selectedProductType}
+                  busy={Boolean(typeBusy)}
+                  disabled={loading || saving || pendingAction !== null || creatingReference}
+                  onPrepare={(type) => void prepareSelectedCategoryFields(type)}
+                />
+              )}
+            </div>
+            <ProductCustomSpecifications ar={ar} catalogDetails={catalogDetails} setCatalogDetails={setCatalogDetails} />
+          </OptionalPanel>
+          ) : null}
+
+          {servicePackagesMode && selectedProductType ? (
+            <Panel
+              id="product-variants"
+              title={ar ? "الباقات والأسعار" : "Packages & prices"}
+              subtitle={
+                ar
+                  ? `${servicePackages.length} باقة${packageStartingPrice != null ? ` · بتبدأ من $${packageStartingPrice}` : ""}`
+                  : `${servicePackages.length} packages${packageStartingPrice != null ? ` · from $${packageStartingPrice}` : ""}`
+              }
+            >
+              <ServicePackagesEditor
+                ar={ar}
+                serviceLabel={ar ? selectedProductType.labelAr : selectedProductType.label}
+                examples={{
+                  label: typeExample("packageLabel"),
+                  group: typeExample("packageGroup"),
+                  price: typeExample("packagePrice"),
+                  compareAt: typeExample("packageCompareAt"),
+                }}
+                packages={servicePackages}
+                pendingImages={packageImages}
+                validation={packageValidation}
+                disabled={saving || pendingAction !== null || (Boolean(id) && packagesLoadedFor !== id)}
+                onChange={changeServicePackages}
+                onPickImage={pickPackageImage}
+                onClearImage={clearPackageImage}
+              />
+            </Panel>
+          ) : (
+          <Panel
+            id="product-variants"
+            title={ar ? "المتغيرات والخيارات" : "Variants & Options"}
+            subtitle={t("Color · storage · identifiers · price · stock · image")}
+          >
+            <div className="grid gap-4 p-5 sm:grid-cols-2">
+              {!id && kindReplacesQuickOptions ? (
+                <p className="text-xs leading-5 text-muted-foreground sm:col-span-2" data-testid="variant-options-from-kind">
+                  {ar
+                    ? "اللون والسعة (إذا النوع بيطلبهم) بينكتبوا بقسم النوع فوق، وبينحفظوا على النسخة الأولى."
+                    : "Color and storage (when the kind has them) are entered in Kind above and saved on the first variant."}
+                </p>
+              ) : null}
+              {!id && !kindReplacesQuickOptions ? (
+                <div className="space-y-4 border-t border-slate-100 pt-4 sm:col-span-2">
+                  <div>
+                    <div className="text-sm font-bold text-slate-700">{t("Variant options")}</div>
+                    <p className="mt-1 text-xs text-slate-500">
+                      {t("Optional. Color and storage are saved on the product variant.")}
+                    </p>
+                  </div>
+                  <ProductColorPicker
+                    value={newVariantColor}
+                    imageSources={[...pendingImages.map((image) => image.preview), form.imageUrl]}
+                    onChange={(value) => {
+                      setSaved(false);
+                      setNewVariantColor(value);
+                    }}
+                  />
+                  {showVariantStorage ? (
+                    <Field
+                      label={
+                        selectedProductType?.variantOption
+                          ? ar
+                            ? selectedProductType.variantOption.labelAr
+                            : selectedProductType.variantOption.label
+                          : t("Storage / capacity")
+                      }
+                      exampleKey="variantStorage"
+                      example={typeExample("variantStorage")}
+                      value={newVariantStorage}
+                      onChange={(value) => {
+                        setSaved(false);
+                        setNewVariantStorage(value);
+                      }}
+                    />
+                  ) : null}
+                </div>
+              ) : null}
+            </div>
+            {id ? (
+              <Suspense fallback={<div role="status" className="p-5 text-xs text-muted-foreground">{t("Loading…")}</div>}>
+              <ProductVariantManager
+                key={variantRevision}
+                productId={id}
+                productImageSources={[form.imageUrl, existing?.image ?? ""]}
+                onCountChange={setVariantCount}
+                onSingleVariantChange={handleSingleVariantChange}
+                onBusyChange={setVariantsBusy}
+              />
+              </Suspense>
+            ) : (
+              <div className="p-8 text-center text-[11px] text-slate-400">
+                {t("Save the product first, then add or edit variants.")}
+              </div>
+            )}
+          </Panel>
+          )}
+
+          {showSection("condition") ? (
+          <OptionalPanel
+            id="product-condition"
+            title={ar ? "حالة المنتج" : "Product Condition"}
+            defaultOpen={Boolean(catalogDetails.condition)}
+          >
+            <ConditionFields value={catalogDetails} onChange={setCatalogDetails} />
+          </OptionalPanel>
+          ) : null}
+
+          {showSection("warranty") ? (
+          <OptionalPanel id="product-warranty" defaultOpen={false} title={ar ? "الكفالة" : "Warranty"}>
+            <WarrantyFields value={catalogDetails.warranty} onChange={(warranty) => setCatalogDetails((current) => ({ ...current, warranty }))} />
+          </OptionalPanel>
+          ) : null}
+
           <OptionalPanel
             id="product-collections"
             title={t("Collections")}
@@ -3109,169 +3273,6 @@ export default function ProductFormPage({ id }: { id?: string }) {
               ) : null}
             </div>
           </OptionalPanel>
-
-          {servicePackagesMode && selectedProductType ? (
-            <Panel
-              id="product-variants"
-              title={ar ? "الباقات والأسعار" : "Packages & prices"}
-              subtitle={
-                ar
-                  ? `${servicePackages.length} باقة${packageStartingPrice != null ? ` · بتبدأ من $${packageStartingPrice}` : ""}`
-                  : `${servicePackages.length} packages${packageStartingPrice != null ? ` · from $${packageStartingPrice}` : ""}`
-              }
-            >
-              <ServicePackagesEditor
-                ar={ar}
-                serviceLabel={ar ? selectedProductType.labelAr : selectedProductType.label}
-                examples={{
-                  label: typeExample("packageLabel"),
-                  group: typeExample("packageGroup"),
-                  price: typeExample("packagePrice"),
-                  compareAt: typeExample("packageCompareAt"),
-                }}
-                packages={servicePackages}
-                pendingImages={packageImages}
-                validation={packageValidation}
-                disabled={saving || pendingAction !== null || (Boolean(id) && packagesLoadedFor !== id)}
-                onChange={changeServicePackages}
-                onPickImage={pickPackageImage}
-                onClearImage={clearPackageImage}
-              />
-            </Panel>
-          ) : (
-          <Panel
-            id="product-variants"
-            title={ar ? "المتغيرات والخيارات" : "Variants & Options"}
-            subtitle={t("Color · storage · identifiers · price · stock · image")}
-          >
-            <div className="grid gap-4 p-5 sm:grid-cols-2">
-              {!id && kindReplacesQuickOptions ? (
-                <p className="text-xs leading-5 text-muted-foreground sm:col-span-2" data-testid="variant-options-from-kind">
-                  {ar
-                    ? "اللون والسعة (إذا النوع بيطلبهم) بينكتبوا بقسم النوع فوق، وبينحفظوا على النسخة الأولى."
-                    : "Color and storage (when the kind has them) are entered in Kind above and saved on the first variant."}
-                </p>
-              ) : null}
-              {!id && !kindReplacesQuickOptions ? (
-                <div className="space-y-4 border-t border-slate-100 pt-4 sm:col-span-2">
-                  <div>
-                    <div className="text-sm font-bold text-slate-700">{t("Variant options")}</div>
-                    <p className="mt-1 text-xs text-slate-500">
-                      {t("Optional. Color and storage are saved on the product variant.")}
-                    </p>
-                  </div>
-                  <ProductColorPicker
-                    value={newVariantColor}
-                    imageSources={[...pendingImages.map((image) => image.preview), form.imageUrl]}
-                    onChange={(value) => {
-                      setSaved(false);
-                      setNewVariantColor(value);
-                    }}
-                  />
-                  {showVariantStorage ? (
-                    <Field
-                      label={
-                        selectedProductType?.variantOption
-                          ? ar
-                            ? selectedProductType.variantOption.labelAr
-                            : selectedProductType.variantOption.label
-                          : t("Storage / capacity")
-                      }
-                      exampleKey="variantStorage"
-                      example={typeExample("variantStorage")}
-                      value={newVariantStorage}
-                      onChange={(value) => {
-                        setSaved(false);
-                        setNewVariantStorage(value);
-                      }}
-                    />
-                  ) : null}
-                </div>
-              ) : null}
-            </div>
-            {id ? (
-              <Suspense fallback={<div role="status" className="p-5 text-xs text-muted-foreground">{t("Loading…")}</div>}>
-              <ProductVariantManager
-                key={variantRevision}
-                productId={id}
-                productImageSources={[form.imageUrl, existing?.image ?? ""]}
-                onCountChange={setVariantCount}
-                onSingleVariantChange={handleSingleVariantChange}
-                onBusyChange={setVariantsBusy}
-              />
-              </Suspense>
-            ) : (
-              <div className="p-8 text-center text-[11px] text-slate-400">
-                {t("Save the product first, then add or edit variants.")}
-              </div>
-            )}
-          </Panel>
-          )}
-
-          {showSection("warranty") ? (
-          <OptionalPanel id="product-warranty" defaultOpen={false} title={ar ? "الكفالة" : "Warranty"}>
-            <WarrantyFields value={catalogDetails.warranty} onChange={(warranty) => setCatalogDetails((current) => ({ ...current, warranty }))} />
-          </OptionalPanel>
-          ) : null}
-
-          {showSection("specifications") ? (
-          <OptionalPanel
-            id="product-specifications"
-            title={ar ? "المواصفات التقنية" : "Technical Specifications"}
-            subtitle={
-              selectedCategory
-                ? `${selectedCategory.name} · ${specificationKeys(specificationTemplate).filter((key) => specifications[key]?.trim()).length}/${specificationKeys(specificationTemplate).length}`
-                : t("Select a category")
-            }
-            defaultOpen
-          >
-            <div className="p-5">
-              {specificationKeys(specificationTemplate).length ? (
-              <ProductSpecificationEditor
-                key={form.categoryId || "uncategorized"}
-                template={specificationTemplate}
-                values={specifications}
-                query={form.title}
-                aiContext={{
-                  market: "Lebanon",
-                  store: "Space Call",
-                  entityId: id ?? existing?.id ?? "",
-                  officialDomains: [
-                    brands.find((brand) => brand.id === form.brandId)?.website ?? "",
-                  ].filter(Boolean),
-                }}
-                aiGeneratedKeys={aiSpecificationKeys}
-                reviewFocusRequest={reviewSpecFocusRequest}
-                onChange={changeSpecification}
-                onAiApply={applyAiPatch}
-                productTypeId={selectedProductType?.id}
-                onAddCustom={addCustomSpecifications}
-                moreFields={
-                  moreSpecificationFields
-                    ? {
-                        count: moreSpecificationFields.count,
-                        preview: moreSpecificationFields.preview,
-                        busy: addingMoreFields,
-                        disabled: loading || saving || pendingAction !== null || creatingReference,
-                        onAdd: () => void addMoreSpecificationFields(),
-                      }
-                    : null
-                }
-              />
-              ) : (
-                <ProductSpecificationSetup
-                  ar={ar}
-                  categoryName={selectedCategory?.name ?? null}
-                  productType={selectedProductType}
-                  busy={Boolean(typeBusy)}
-                  disabled={loading || saving || pendingAction !== null || creatingReference}
-                  onPrepare={(type) => void prepareSelectedCategoryFields(type)}
-                />
-              )}
-            </div>
-            <ProductCustomSpecifications ar={ar} catalogDetails={catalogDetails} setCatalogDetails={setCatalogDetails} />
-          </OptionalPanel>
-          ) : null}
 
           <ProductSeoPanel
             id="product-seo"

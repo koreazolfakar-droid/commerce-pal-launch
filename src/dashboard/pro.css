@@ -705,3 +705,59 @@ html:not(.dark) .dashboard-theme-scope :is(
     border-block-start: 1px solid var(--color-border);
   }
 }
+
+/* Colour picker: round swatches instead of labelled tiles. */
+.dashboard-theme-scope .dashboard-color-chosen {
+  display: inline-flex;
+  min-width: 0;
+  max-width: 100%;
+  align-items: center;
+  gap: 6px;
+  padding-block: 2px;
+  padding-inline: 10px 2px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-card);
+  color: var(--color-foreground);
+  font-size: 12px;
+  font-weight: 600;
+}
+.dashboard-theme-scope .dashboard-color-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.dashboard-theme-scope .dashboard-color-swatch {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border-radius: 999px;
+}
+.dashboard-theme-scope .dashboard-color-swatch:focus-visible {
+  outline: 2px solid var(--color-ring);
+  outline-offset: 1px;
+}
+.dashboard-theme-scope .dashboard-color-swatch-dot {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  border-radius: 999px;
+  border: 1px solid color-mix(in oklab, var(--color-foreground) 22%, transparent);
+  color: #fff;
+  transition: transform 120ms ease, box-shadow 120ms ease;
+}
+.dashboard-theme-scope .dashboard-color-swatch:hover .dashboard-color-swatch-dot {
+  transform: scale(1.06);
+}
+.dashboard-theme-scope .dashboard-color-swatch[aria-pressed="true"] .dashboard-color-swatch-dot {
+  box-shadow: 0 0 0 2px var(--color-card), 0 0 0 4px var(--color-primary);
+}
+/* A check on a light swatch needs dark ink to show. */
+.dashboard-theme-scope .dashboard-color-swatch-dot svg {
+  filter: drop-shadow(0 0 1px rgb(0 0 0 / 0.8));
+}
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-theme-scope .dashboard-color-swatch-dot { transition: none; }
+}
