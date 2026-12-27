@@ -113,21 +113,33 @@ test("mobile purchase actions lead with add to cart and keep normal navigation",
 });
 
 
-test("product confirms the exact cart variant and keeps feedback after reload", async ({ page }) => {
+test("product stepper changes the cart and minus at one removes the item", async ({ page }) => {
   await addFixtureProduct(page);
   const actions = page.getByTestId("product-purchase-actions");
-  const confirmation = page.getByTestId("product-in-cart");
-  await expect(confirmation).toContainText("Added to cart (1)");
-  await expect(actions.getByRole("button", { name: "Add more", exact: true })).toBeVisible();
-  await actions.getByRole("button", { name: "Add more", exact: true }).click();
-  await expect(confirmation).toContainText("Added to cart (2)");
+  const amount = actions.getByTestId("product-quantity").locator("[aria-live]");
+  // Once added, the stepper shows what is in the cart, beside the way to the cart.
+  await expect(amount).toHaveText("1");
+  await expect(actions.getByTestId("product-view-cart")).toHaveAttribute("href", "/cart");
+  await expect(actions.getByTestId("product-add-to-cart")).toHaveCount(0);
+  await actions.getByRole("button", { name: "Increase quantity", exact: true }).click();
+  await expect(amount).toHaveText("2");
   await expectCartCount(page, 2);
   await page.reload();
-  await expect(confirmation).toContainText("Added to cart (2)");
+  await expect(amount).toHaveText("2");
+  // Another variant is not in the cart, so it offers "Add to cart" again.
   await page.getByRole("button", { name: "Storage: 512GB", exact: true }).click();
-  await expect(confirmation).toHaveCount(0);
+  await expect(actions.getByTestId("product-quantity")).toHaveCount(0);
   await expect(actions.getByRole("button", { name: "Add to cart", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Storage: 256GB", exact: true }).click();
-  await expect(confirmation).toContainText("Added to cart (2)");
-  await expect(confirmation.getByRole("link", { name: "View cart" })).toHaveAttribute("href", "/cart");
+  await actions.getByRole("button", { name: "Decrease quantity", exact: true }).click();
+  await expect(amount).toHaveText("1");
+  // Minus at one takes the product out of the cart and brings "Add to cart" back.
+  await actions.getByRole("button", { name: "Remove item", exact: true }).click();
+  await expect(actions.getByTestId("product-quantity")).toHaveCount(0);
+  await expect(actions.getByRole("button", { name: "Add to cart", exact: true })).toBeVisible();
+  await expect
+    .poll(() =>
+      page.evaluate(() => JSON.parse(localStorage.getItem("space-call-cart") || "{}").state?.items?.length ?? 0),
+    )
+    .toBe(0);
 });
