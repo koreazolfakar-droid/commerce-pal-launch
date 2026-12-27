@@ -78,7 +78,10 @@ export async function runProductLayoutChecks({ language = 'en', fixture = false 
   check(!document.querySelector('[data-testid="product-quantity"]'), 'Add to Cart state returns after removal');
   add.click();
   await wait(() => Boolean(quantity()) && quantity().textContent.trim() === '1', 're-adding restores quantity controls');
-  increase.click(); await wait(() => quantity().textContent.trim() === '2', 're-added cart quantity increments');
+  // Removing the final unit unmounts the stepper; reacquire its DOM node after re-add.
+  const readdedIncrease = quantityButton(language === 'ar' ? 'زيادة الكمية' : 'Increase quantity');
+  await wait(() => Boolean(readdedIncrease) && !readdedIncrease.disabled, 're-added increment control ready');
+  readdedIncrease.click(); await wait(() => quantity().textContent.trim() === '2', 're-added cart quantity increments');
   await wait(() => JSON.parse(localStorage.getItem('space-call-cart') || '{}').state?.items?.some(item => item.quantity === 2), 'persisted cart quantity');
   const cart = JSON.parse(localStorage.getItem('space-call-cart')).state;
   check(cart.items.length === 1 && cart.items[0].quantity === 2, 'cart stores exact requested quantity');
