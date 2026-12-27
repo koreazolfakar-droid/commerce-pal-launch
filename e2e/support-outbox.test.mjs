@@ -63,3 +63,16 @@ test("global work selection is account-scoped, preserves each conversation head,
  box.update("staff","support:a","a1",()=>null);assert.deepEqual(box.work("staff").map(item=>item.entry.requestId),["a2","b1"]);
  box.setAccount(null);assert.deepEqual(box.work("staff"),[]);
 });
+
+test("clearing a conversation drops its unsent messages and nobody else's",()=>{
+ const box=createSupportOutboxStore();box.setAccount("staff");
+ const entry=(requestId)=>({requestId,body:"text",createdAt:"2026-01-01T00:00:00Z",replyId:null,productId:null,variantId:null,allowTextFallback:false,status:"queued",attempts:0,retryAt:0});
+ box.enqueue("staff","support:a",entry("1"));box.enqueue("staff","support:b",entry("2"));
+ let changes=0;box.subscribe(()=>changes++);
+ box.clear("intruder","support:a");
+ assert.equal(box.readAll("staff","support:a").length,1);
+ box.clear("staff","support:a");box.clear("staff","support:a");
+ assert.equal(box.readAll("staff","support:a").length,0);
+ assert.equal(box.readAll("staff","support:b").length,1);
+ assert.equal(changes,1);
+});

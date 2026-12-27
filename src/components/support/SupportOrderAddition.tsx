@@ -4,7 +4,7 @@ import { Plus, ShoppingBag } from "lucide-react";
 import { looseSupabase } from "@/integrations/supabase/looseClient";
 import { formatPrice } from "@/lib/productPricing";
 import { fetchProductByHandle } from "@/lib/storefrontData";
-import { supportProductPreview, type SupportProductContext } from "@/lib/supportChat";
+import { changeSupportOrderAddition, supportProductPreview, type SupportProductContext } from "@/lib/supportChat";
 
 export type SupportOrderAddition = {
   id: string; order_id: string; public_order_number: string; title: string; variant_id: string;
@@ -15,8 +15,9 @@ export type SupportOrderAddition = {
 type EligibleOrder = {order_id:string;public_order_number:string;currency:string;total:number;created_at:string;status?:"new"|"confirmed"};
 const price = (value: number, currency: string) => formatPrice(String(value), currency);
 const additionKey = (viewerId: string, customerId: string) => ["support-order-additions", viewerId, customerId];
-async function additionRpc(customerId: string, action: "list" | "orders" | "request" | "approve" | "reject", params: Record<string, unknown> = {}) {
-  const { data, error } = await looseSupabase.rpc("support_order_additions", { p_customer_id: customerId, p_action: action, ...params });
+/** Reading only. Requests and decisions write a message, so they go through the site's Worker. */
+async function additionRpc(customerId: string, action: "list" | "orders") {
+  const { data, error } = await looseSupabase.rpc("support_order_additions", { p_customer_id: customerId, p_action: action });
   if (error) throw new Error(error.message);
   return data;
 }
@@ -75,7 +76,7 @@ export function SupportAddItemComposer({ product, viewerId, ar, disabled, onDone
     lock.current = true; setBusy(true); setError("");
     requestId.current ??= crypto.randomUUID();
     try {
-      const result = await additionRpc(viewerId, "request", {p_id: requestId.current, p_order_id: selected.order_id, p_variant_id: product.variant_id, p_quantity: qty, p_expected_price: product.price, p_expected_total: selected.total}) as {id:string;status:SupportOrderAddition["status"]};
+      const result = await changeSupportOrderAddition<{id:string;status:SupportOrderAddition["status"]}>(viewerId, "request", {id: requestId.current, order: selected.order_id, variant: product.variant_id, quantity: qty, price: product.price, total: selected.total});
       if (result.id !== requestId.current || !["pending","approved","rejected"].includes(result.status)) throw new Error("Unconfirmed addition request");
       // Only display a pending card after the server has acknowledged this request.
       // Do not turn a successful commit into a failed send if a refetch fails.
@@ -147,7 +148,7 @@ export function SupportOrderAdditionCards({customerId,viewerId,staff,ar,canSend,
     if (!activeConfirm || !pending.some(row => row.id === activeConfirm.id) || lock.current || !staff || !canSend) return;
     lock.current=true;setBusy(true);setError("");
     try {
-      const result = await additionRpc(customerId,activeConfirm.action,{p_id:activeConfirm.id}) as {id:string;status:SupportOrderAddition["status"];new_total?:number};
+      const result = await changeSupportOrderAddition<{id:string;status:SupportOrderAddition["status"];new_total?:number}>(customerId,activeConfirm.action,{id:activeConfirm.id});
       if (result.id !== activeConfirm.id || !["approved","rejected"].includes(result.status)) throw new Error("Addition not resolved");
       await client.cancelQueries({queryKey:additionKey(viewerId,customerId),exact:true});
       client.setQueryData<SupportOrderAddition[]>(additionKey(viewerId,customerId), rows => rows?.map(row => row.id===result.id ? {...row,status:result.status,new_total:result.new_total ?? row.new_total} : row));

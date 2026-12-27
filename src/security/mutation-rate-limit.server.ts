@@ -7,6 +7,8 @@ export type MutationRateLimitDecision = {
 };
 
 type RateLimitOptions = {
+  /** A separate count per address, for requests that the shared limit does not fit. */
+  scope?: string;
   limit: number;
   windowSeconds: number;
 };
@@ -54,7 +56,7 @@ export async function consumeSharedMutationRateLimit(
   syncServerSupabaseEnv(env);
 
   const addressHash = await sha256(`mutation|${trustedClientAddress(request)}`);
-  const key = `server-mutation:${addressHash}`;
+  const key = `${options.scope ?? "server-mutation"}:${addressHash}`;
 
   try {
     const { data, error } = await supabaseAdmin.rpc("consume_edge_rate_limit", {
