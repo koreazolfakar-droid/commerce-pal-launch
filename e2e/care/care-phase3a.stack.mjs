@@ -960,6 +960,8 @@ describe("rollback", () => {
   test("3A rolls back cleanly, then all of Care does, and nothing else changes", async () => {
     const [repair] = await sql`select id from public.repair_requests limit 1`;
     await inAbortedTransaction(async (tx) => {
+      // Later phases roll back first (3B keeps a foreign key to repairs).
+      await tx.unsafe(await rollbackFile("20261220200000_care_phase3b.down.sql"));
       await tx.unsafe(await rollbackFile("20261220190000_care_phase3a.down.sql"));
       const [left] = await tx`
         select

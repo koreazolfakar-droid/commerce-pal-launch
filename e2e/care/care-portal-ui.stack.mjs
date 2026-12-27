@@ -15,9 +15,11 @@ import {
   BASE_URL,
   customerPage,
   routeCareFunctions,
+  routeCareStorage,
   snap,
   staffPage,
   startCareUi,
+  withEmulatedStorage,
 } from "./ui-harness.mjs";
 import { CARE_COPY } from "../../src/lib/care/copy.ts";
 import { buildCareTrackingLink } from "../../src/lib/care/trackingLink.ts";
@@ -817,6 +819,108 @@ test("the owner sees only the findings the technician shared; tracking shows non
   const tracked = await page.locator("body").innerText();
   for (const value of [shared, ...hidden]) assert.equal(tracked.includes(value), false, value);
   await page.context().close();
+});
+
+test("the owner opens only the files the shop shared; tracking shows none", async () => {
+  await flags(true, false, true);
+  const repair = await staffRepair();
+  const owner = await signedInUser("mine-files");
+  await rpc(service, "care_claim_repair_internal", {
+    p_user_id: owner.user.id,
+    p_reference: repair.reference,
+    p_secret: repair.code,
+  });
+  // Staff attach two photos; the Storage API's insert is done as postgres here.
+  const attach = async (caption, visibility) => {
+    const prepared = await rpc(admin.client, "care_prepare_attachment", {
+      p_repair_id: repair.id,
+      p_payload: {
+        kind: "damage",
+        visibility,
+        mime_type: "image/png",
+        size_bytes: 2048,
+        file_name: `${visibility}-secret-name.png`,
+        caption,
+      },
+    });
+    await sql`insert into storage.objects (bucket_id, name, owner_id, metadata)
+      values ('repair-private', ${prepared.storage_path}, ${admin.user.id},
+        ${sql.json({ size: 2048, mimetype: "image/png" })})`;
+    return rpc(admin.client, "care_confirm_attachment", { p_attachment_id: prepared.id });
+  };
+  const shared = await attach("Your screen before the repair", "customer");
+  const internal = await attach("Internal: serial sticker", "internal");
+  const routes = {
+    ...handlers,
+    customer: loadHandler(careCustomerSource, {
+      createClient: withEmulatedStorage(createClient),
+      env,
+    }),
+  };
+
+  for (const lang of ["en", "ar"]) {
+    const page = await customerPage(ui.browser, owner.client, { lang });
+    const requests = await routeCareFunctions(page, routes);
+    await routeCareStorage(page);
+    await page.goto(`${BASE_URL}/my-repairs/${repair.reference}`, { waitUntil: "networkidle" });
+    const section = page.getByTestId("care-owner-files");
+    await section.getByRole("heading", { name: CARE_COPY[lang]["mine.files"] }).waitFor();
+    assert.equal(await section.getByTestId("care-owner-file").count(), 1);
+    await section.getByText("Your screen before the repair").waitFor();
+    await section.getByRole("button", { name: CARE_COPY[lang]["mine.file.show"] }).click();
+    const image = section.getByRole("img", { name: "Your screen before the repair" });
+    await image.waitFor();
+    assert.equal(await image.getAttribute("referrerpolicy"), "no-referrer");
+    assert.ok((await image.getAttribute("src")).includes("/object/sign/repair-private/"));
+    const asked = requests.filter((r) => r.body.includes('"attachment"'));
+    assert.equal(asked.length, 1);
+    assert.deepEqual(JSON.parse(asked[0].body), {
+      action: "attachment",
+      reference: repair.reference,
+      attachment_id: shared.id,
+    });
+    const text = await page.locator("body").innerText();
+    for (const secret of [
+      "Internal: serial sticker",
+      "secret-name",
+      shared.storage_path,
+      internal.id,
+    ]) {
+      assert.equal(text.includes(secret), false, `${secret} leaked`);
+    }
+    await snap(page, `mine-files-${lang}-1440`);
+    await page.context().close();
+  }
+
+  // Asking for the internal file by id answers like a missing one.
+  const page = await customerPage(ui.browser, owner.client);
+  await routeCareFunctions(page, routes);
+  await page.goto(`${BASE_URL}/my-repairs/${repair.reference}`, { waitUntil: "networkidle" });
+  const status = await page.evaluate(
+    async ([reference, id]) => {
+      const session = JSON.parse(sessionStorage.getItem("sb-localhost-auth-token"));
+      const response = await fetch("/__test-supabase/functions/v1/care-customer", {
+        method: "POST",
+        headers: {
+          authorization: `Bearer ${session.access_token}`,
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({ action: "attachment", reference, attachment_id: id }),
+      });
+      return response.status;
+    },
+    [repair.reference, internal.id],
+  );
+  assert.equal(status, 404);
+  await page.context().close();
+
+  const { page: tracking } = await openStore({});
+  await tracking.goto(buildCareTrackingLink(BASE_URL, repair.reference, repair.code));
+  await tracking.getByTestId("care-track-result").waitFor();
+  assert.equal(await tracking.getByTestId("care-owner-files").count(), 0);
+  const tracked = await tracking.locator("body").innerText();
+  assert.equal(tracked.includes("Your screen before the repair"), false);
+  await tracking.context().close();
 });
 
 test("filters count from the database and load more pages of 20", async () => {

@@ -29,6 +29,8 @@ import { createClient } from "npm:@supabase/supabase-js@2.116.0";
 // - another customer's repair looks exactly like one that does not exist;
 // - contact details and device identifiers are masked before they leave;
 // - the tracking code is never returned, and nothing secret is logged.
+// - files the shop shared come back as a 5-minute signed link to that one
+//   object; the storage path and the link are never logged.
 
 const EXTRA_ORIGINS = careExtraOrigins(Deno.env.get("CARE_PUBLIC_ALLOWED_ORIGINS"));
 
@@ -44,10 +46,21 @@ const CLAIM_PER_IP = 30;
 const PAGE_SIZE = 20;
 const MAX_PAGE = 500;
 const IDEMPOTENCY_KEY = /^[A-Za-z0-9_-]{32,128}$/;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const FILES_BUCKET = "repair-private";
+const SIGNED_URL_SECONDS = 300;
 const FILTERS = new Set(["all", "active", "awaiting_approval", "ready_for_pickup", "completed"]);
 
 type AuthUser = { id: string; is_anonymous?: boolean };
 type Db = CareRpcDb & {
+  storage: {
+    from(bucket: string): {
+      createSignedUrl(
+        path: string,
+        expiresIn: number,
+      ): PromiseLike<{ data: { signedUrl: string } | null; error: { message: string } | null }>;
+    };
+  };
   auth: {
     getUser(token: string): PromiseLike<{
       data: { user: AuthUser | null };
@@ -280,6 +293,49 @@ Deno.serve(async (req: Request) => {
       reference: data.reference,
       claimed: data.claimed === true,
       already_owned: data.already_owned === true,
+    });
+  }
+
+  if (body.action === "attachment") {
+    const attachmentId = body.attachment_id;
+    if (
+      !boundedText(body.reference, 32) ||
+      typeof attachmentId !== "string" ||
+      !UUID.test(attachmentId)
+    ) {
+      return json(req, 400, { error: "invalid_request" });
+    }
+    const { data, error } = await db.rpc("care_customer_attachment_internal", {
+      p_user_id: user.id,
+      p_reference: body.reference,
+      p_attachment_id: attachmentId,
+    });
+    if (error) return commonError(req, "attachment", error);
+    // Not yours, not shared, archived and missing all look the same.
+    if (data === null || data === undefined) return json(req, 404, { error: "not_found" });
+    if (!isPlainObject(data) || typeof data.storage_path !== "string" || !data.storage_path) {
+      console.error("care-customer attachment: unexpected answer");
+      return json(req, 503, { error: "temporarily_unavailable" });
+    }
+    // A short-lived link to this one object; the path itself never leaves.
+    let signed: string | null = null;
+    try {
+      const result = await db.storage
+        .from(FILES_BUCKET)
+        .createSignedUrl(data.storage_path, SIGNED_URL_SECONDS);
+      signed = result.error ? null : (result.data?.signedUrl ?? null);
+    } catch {
+      signed = null;
+    }
+    if (!signed) {
+      console.error("care-customer attachment: signing failed");
+      return json(req, 503, { error: "temporarily_unavailable" });
+    }
+    return json(req, 200, {
+      ok: true,
+      url: signed,
+      expires_in: SIGNED_URL_SECONDS,
+      mime_type: typeof data.mime_type === "string" ? data.mime_type : null,
     });
   }
 
