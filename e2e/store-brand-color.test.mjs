@@ -34,3 +34,13 @@ test("custom colors remain readable on light and dark surfaces", () => {
     assert.ok(ratio(p.dark, p.darkText) >= 4.5);
   }
 });
+
+test("black and grey brands turn white on dark surfaces instead of a flat grey", () => {
+  for (const color of ["#000000", "#111111", "#6b6b6b"]) {
+    const p = brandPalette(color);
+    assert.equal(p.dark, "#ffffff");
+    assert.equal(p.darkText, "#000000");
+  }
+  // A coloured brand keeps its own hue on dark surfaces.
+  assert.notEqual(brandPalette("#2563eb").dark, "#ffffff");
+});
