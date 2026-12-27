@@ -12,13 +12,15 @@ import {
   getDashboardMfaStatus,
   type DashboardMfaStatus,
   isDashboardTurnstileConfigured,
+  openDashboardRecoveryLink,
   requestDashboardPasswordReset,
   signInDashboard,
   updateDashboardPassword,
 } from "@/dashboard/data/catalog";
 import { preloadDashboardRoute } from "@/dashboard/config/routes";
+import { clearDashboardRecoveryLink, readDashboardRecoveryLink } from "@/lib/dashboardRecoveryLink";
 
-type LoginView = "signin" | "forgot" | "recovery" | "mfa";
+type LoginView = "signin" | "forgot" | "recovery" | "mfa" | "opening";
 type SignInStep = "email" | "password";
 // Older versions could remember the email here. It is only ever cleared now.
 const LEGACY_EMAIL_STORAGE_KEY = "spacecall-dashboard-email";
@@ -31,6 +33,9 @@ const loginCopy = {
     changeEmail: "Use a different email",
     forgotTitle: "Reset your password",
     forgotDescription: "Enter your account email to request a recovery link.",
+    recoveryOpening: "Opening your recovery link…",
+    recoveryLinkInvalid:
+      "This link has expired, was already used, or was opened in a different browser. Request a new one and open it in this browser.",
     recoveryTitle: "Create a new password",
     recoveryDescription: "Choose a strong, unique password for your account.",
     email: "Email",
@@ -50,7 +55,7 @@ const loginCopy = {
     backToSignIn: "Back to sign in",
     recoveryReceived: "Recovery request received",
     recoveryBody:
-      "If this email belongs to an authorized account, a recovery link will arrive shortly.",
+      "If this email belongs to an authorized account, a recovery link will arrive shortly. Open it in this browser; it works once.",
     passwordHint: "Use at least 10 characters and avoid passwords you use on other services.",
     antiPhishing:
       "Never share your password or verification code. Space Call support will never ask for them.",
@@ -84,6 +89,9 @@ const loginCopy = {
     changeEmail: "استخدام بريد آخر",
     forgotTitle: "استعادة كلمة المرور",
     forgotDescription: "أدخل بريد حسابك لطلب رابط الاستعادة.",
+    recoveryOpening: "جارٍ فتح رابط الاستعادة…",
+    recoveryLinkInvalid:
+      "انتهت صلاحية هذا الرابط أو استُخدم من قبل أو فُتح في متصفح آخر. اطلب رابطًا جديدًا وافتحه في هذا المتصفح.",
     recoveryTitle: "إنشاء كلمة مرور جديدة",
     recoveryDescription: "اختر كلمة مرور قوية وفريدة لحسابك.",
     email: "البريد الإلكتروني",
@@ -102,7 +110,8 @@ const loginCopy = {
     updatePassword: "تحديث كلمة المرور",
     backToSignIn: "العودة لتسجيل الدخول",
     recoveryReceived: "تم استلام طلب الاستعادة",
-    recoveryBody: "إذا كان البريد مرتبطًا بحساب مصرح له، سيصل رابط الاستعادة قريبًا.",
+    recoveryBody:
+      "إذا كان البريد مرتبطًا بحساب مصرح له، سيصل رابط الاستعادة قريبًا. افتحه في هذا المتصفح، وهو يعمل مرة واحدة.",
     passwordHint: "استخدم 10 أحرف على الأقل وتجنب كلمات المرور المستخدمة في خدمات أخرى.",
     antiPhishing: "لا تشارك كلمة المرور أو رمز التحقق. دعم Space Call لن يطلبهما منك.",
     capsLock: "زر الأحرف الكبيرة مفعّل. تحقق من كلمة المرور قبل المتابعة.",
@@ -299,7 +308,12 @@ export default function LoginPage() {
   const recoveryMode = requestedMode === "recovery";
   const mfaMode = requestedMode === "mfa";
 
-  const [view, setView] = useState<LoginView>(recoveryMode || mfaMode ? "mfa" : "signin");
+  const [recoveryLink] = useState(readDashboardRecoveryLink);
+  const [recoveryLinkFailed, setRecoveryLinkFailed] = useState(recoveryLink?.code === null);
+  const [view, setView] = useState<LoginView>(() => {
+    if (recoveryLink) return recoveryLink.code ? "opening" : "forgot";
+    return recoveryMode || mfaMode ? "mfa" : "signin";
+  });
   const [step, setStep] = useState<SignInStep>("email");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -324,6 +338,27 @@ export default function LoginPage() {
       // Storage can be blocked by the browser; sign-in does not depend on it.
     }
   }, []);
+
+  useEffect(() => {
+    if (!recoveryLink) return;
+    clearDashboardRecoveryLink();
+    if (!recoveryLink.code) return;
+
+    let cancelled = false;
+    void openDashboardRecoveryLink(recoveryLink.code)
+      .then(
+        () => true,
+        () => false,
+      )
+      .then((opened) => {
+        if (cancelled) return;
+        setRecoveryLinkFailed(!opened);
+        setView(opened ? "mfa" : "forgot");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [recoveryLink]);
 
   useEffect(() => {
     // Download the home page while the person confirms the second factor.
@@ -375,7 +410,13 @@ export default function LoginPage() {
       if (normalized.includes("security verification") || normalized.includes("captcha")) {
         return copy.verificationRequired;
       }
-      if (normalized.includes("too many")) return copy.tooMany;
+      if (
+        normalized.includes("too many") ||
+        normalized.includes("rate limit") ||
+        normalized.includes("for security purposes")
+      ) {
+        return copy.tooMany;
+      }
       if (normalized.includes("temporarily unavailable")) return copy.unavailable;
       if (normalized.includes("passkey")) {
         if (
@@ -412,12 +453,13 @@ export default function LoginPage() {
   );
 
   const title = useMemo(() => {
-    if (view === "forgot") return copy.forgotTitle;
+    if (view === "forgot" || view === "opening") return copy.forgotTitle;
     if (view === "recovery") return copy.recoveryTitle;
     return step === "password" ? copy.passwordTitle : copy.signIn;
   }, [copy, step, view]);
 
   const description = useMemo(() => {
+    if (view === "opening") return copy.recoveryOpening;
     if (view === "forgot") return copy.forgotDescription;
     if (view === "recovery") return copy.recoveryDescription;
     return copy.brandSubtitle;
@@ -480,6 +522,7 @@ export default function LoginPage() {
 
   const sendReset = async () => {
     setInlineError("");
+    setRecoveryLinkFailed(false);
     if (!email.trim()) {
       setInlineError(copy.emailRequired);
       return;
@@ -533,6 +576,7 @@ export default function LoginPage() {
 
   const backToSignIn = () => {
     setInlineError("");
+    setRecoveryLinkFailed(false);
     setResetSent(false);
     setPassword("");
     setNewPassword("");
@@ -575,10 +619,12 @@ export default function LoginPage() {
   }, []);
 
   const captchaPending = isDashboardTurnstileConfigured && !captchaToken;
-  const hasError = Boolean(inlineError);
+  const shownError =
+    inlineError || (view === "forgot" && recoveryLinkFailed ? copy.recoveryLinkInvalid : "");
+  const hasError = Boolean(shownError);
   const errorMessage = hasError ? (
     <div role="alert" className="login-message login-error">
-      {inlineError}
+      {shownError}
     </div>
   ) : null;
 
@@ -599,6 +645,7 @@ export default function LoginPage() {
         {view === "mfa" ? (
           <DashboardMfaStep
             initialStatus={mfaInitialStatus}
+            requireAuthenticator={recoveryMode}
             onSuccess={handleMfaSuccess}
             onCancel={handleMfaCancel}
             theme={theme}
