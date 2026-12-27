@@ -126,11 +126,14 @@ test("new-product save and publish actions remain visible on mobile and desktop"
   const footerEnd = form.indexOf("</ProductSaveBar>", footer);
   assert.ok(footer > 0 && footerEnd > footer, "save bar is found");
   assert.ok(form.slice(footer, footerEnd).includes("{renderCreateActions()}"), "actions live inside the save bar");
-  // The bar floats in view whenever its place in the card is off screen.
-  assert.match(saveBar, /className="dashboard-product-footer z-20 pf-savebar"/);
-  assert.match(saveBar, /new IntersectionObserver\(/);
-  assert.match(saveBar, /data-floating=\{Boolean\(floating\)\}/);
-  assert.match(editorCss, /\[data-floating="true"\] \{\s+position: fixed;/);
+  // The bar ends the form and sticks in view above the bottom navigation. It has
+  // its own place in the page, so it never covers the last field.
+  assert.match(saveBar, /className="dashboard-product-footer pf-savebar"/);
+  assert.doesNotMatch(saveBar, /IntersectionObserver|ResizeObserver/);
+  assert.match(editorCss, /\.pf-savebar \{\s+position: sticky;/);
+  assert.match(editorCss, /--pf-nav: calc\(4\.5rem \+ env\(safe-area-inset-bottom, 0px\)\)/);
+  assert.match(editorCss, /inset-block-end: calc\(var\(--pf-nav\) \+ 0\.375rem\);/);
+  assert.doesNotMatch(editorCss, /\.pf-savebar[^{]*\{[^}]*position: fixed/);
   assert.ok(!form.includes('renderCreateActions("header")'), "no second save bar in the header");
 
   // Dashboard already owns the mobile bottom nav, so avoid a competing fixed action overlay.

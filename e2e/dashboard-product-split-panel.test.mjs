@@ -65,8 +65,21 @@ test("fields the store cannot save are not shown", () => {
   assert.doesNotMatch(form, /Schedule publish|scheduledAt|Publish date|unitOfMeasure/i);
 });
 
-test("the two cards start at 900px and status counts are counted without loading products", () => {
-  assert.match(css, /@media \(min-width: 900px\)/);
-  assert.match(css, /@media \(max-width: 899px\)/);
+test("two columns start at 900px; below that the columns dissolve into one ordered list", () => {
+  assert.match(css, /\.pf-column \{\s+display: contents;/);
+  assert.match(css, /@media \(min-width: 900px\) \{\s+\.dashboard-theme-scope \.pf-editor \.pf-essentials \{\s+display: grid;/);
+  assert.match(css, /\.pf-column > \.pf-group-details \{\s+order: 2;/);
+  assert.match(css, /\.pf-column > \.pf-group-listing \{\s+order: 3;/);
+});
+
+test("fields share a row only above 600px", () => {
+  const pairs = css.indexOf("One field on each row by default");
+  const wide = css.indexOf("@media (min-width: 601px)", pairs);
+  assert.ok(pairs > 0 && wide > pairs);
+  assert.match(css.slice(pairs, wide), /grid-template-columns: minmax\(0, 1fr\);/);
+  assert.doesNotMatch(css.slice(pairs, wide), /auto-fit|repeat\(/);
+});
+
+test("status counts are counted without loading products", () => {
   assert.match(catalog, /loadDashboardProductStatusCounts[\s\S]*?\{ count: "exact", head: true \}/);
 });

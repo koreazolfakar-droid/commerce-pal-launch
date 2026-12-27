@@ -13,7 +13,38 @@ import {
 } from "@/dashboard/lib/productPublishReadiness";
 import { useLanguage } from "@/dashboard/i18n";
 import { useDashboardUnsavedChanges } from "@/dashboard/hooks/useDashboardUnsavedChanges";
-import { Archive, ArrowLeft, Banknote, Check, Copy, Eye, Loader2, Plus, Save, RefreshCw, Sparkles, Trash2, Wallet } from "lucide-react";
+import {
+  Archive,
+  ArrowLeft,
+  Banknote,
+  BadgeCheck,
+  BadgeDollarSign,
+  Boxes,
+  Check,
+  Copy,
+  CreditCard,
+  Eye,
+  FilePenLine,
+  Globe,
+  Images,
+  Layers,
+  LayoutGrid,
+  ListChecks,
+  Loader2,
+  Package,
+  Plus,
+  RefreshCw,
+  Ruler,
+  Save,
+  Settings2,
+  ShieldCheck,
+  SlidersHorizontal,
+  Sparkles,
+  Tags,
+  Trash2,
+  Truck,
+  Wallet,
+} from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import ProductSaveBar from "@/dashboard/components/products/ProductSaveBar";
 import ProductCreatePreview from "@/dashboard/components/products/ProductCreatePreview";
@@ -81,7 +112,7 @@ import { validateProductDraft } from "@/dashboard/lib/validation";
 import { reconcileSavedFields } from "@/dashboard/lib/productSave";
 import { SITE_URL } from "@/lib/storeConfig";
 import { productFormExample } from "@/lib/productFormExamples";
-import { Field, OptionalPanel, Panel, SelectField } from "@/dashboard/components/products/ProductEditorFields";
+import { Field, OptionalPanel, Panel, SectionHead, SelectField } from "@/dashboard/components/products/ProductEditorFields";
 import { ProductSeoPanel } from "@/dashboard/components/products/ProductSeoPanel";
 import { ProductCustomSpecifications } from "@/dashboard/components/products/ProductCustomSpecifications";
 import { createDashboardBrand, normalizeBrandSlug } from "@/dashboard/data/brands";
@@ -683,7 +714,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
         setPackagesLoadedFor(target);
       })
       .catch((cause) => {
-        if (!cancelled) toast.error(cause instanceof Error ? cause.message : "Loading packages failed.");
+        if (!cancelled) toast.error(cause instanceof Error ? cause.message : t("Loading packages failed."));
       });
     return () => {
       cancelled = true;
@@ -1977,10 +2008,10 @@ export default function ProductFormPage({ id }: { id?: string }) {
     setPendingAction("duplicate");
     try {
       const newId = await duplicateDashboardProduct(id);
-      toast.success("Draft copy created with zero stock and blank SKU/barcode.");
+      toast.success(t("Draft copy created with zero stock and blank SKU/barcode."));
       navigate(`/dashboard/products/${newId}`);
     } catch (cause) {
-      toast.error(cause instanceof Error ? cause.message : "Product duplicate failed.");
+      toast.error(cause instanceof Error ? cause.message : t("Product duplicate failed."));
     } finally {
       setPendingAction(null);
     }
@@ -1994,9 +2025,9 @@ export default function ProductFormPage({ id }: { id?: string }) {
       setForm((current) => ({ ...current, status: "Archived" }));
       setExisting((current) => (current ? { ...current, status: "Archived" } : current));
       setConfirmAction(null);
-      toast.success("Product archived safely.");
+      toast.success(t("Product archived safely."));
     } catch (cause) {
-      toast.error(cause instanceof Error ? cause.message : "Product archive failed.");
+      toast.error(cause instanceof Error ? cause.message : t("Product archive failed."));
     } finally {
       setPendingAction(null);
     }
@@ -2008,10 +2039,10 @@ export default function ProductFormPage({ id }: { id?: string }) {
     try {
       await deleteDashboardProductSafe(id);
       setConfirmAction(null);
-      toast.success("Product permanently deleted.");
+      toast.success(t("Product permanently deleted."));
       navigate(dashboardListHref("/dashboard/products"));
     } catch (cause) {
-      toast.error(cause instanceof Error ? cause.message : "Product delete failed.");
+      toast.error(cause instanceof Error ? cause.message : t("Product delete failed."));
     } finally {
       setPendingAction(null);
     }
@@ -2028,11 +2059,9 @@ export default function ProductFormPage({ id }: { id?: string }) {
     return ar ? `${collectionIds.length} مجموعات مختارة` : `${collectionIds.length} collections selected`;
   }, [ar, collectionIds, collections]);
 
-  // Keep create actions inside the page flow. A fixed mobile action bar at
-  // bottom: 0 competed with Dashboard's fixed bottom navigation (both z-40),
-  // hiding the buttons on narrow screens. They render once, in the sticky
-  // footer, so the header stays calm and they stay within reach.
-  // Secondary actions stay beside the save state, so the bar keeps two clear buttons.
+  // Save actions render once, in the sticky bar that ends the form. The bar sits
+  // above the dashboard's own bottom navigation, so the two never compete.
+  // Secondary actions stay quiet, so the bar keeps two clear buttons.
   const renderQuietActions = () => (
     <div className="pf-savebar-quiet">
       <button
@@ -2045,7 +2074,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
         }}
         className="pf-quiet"
       >
-        <Eye aria-hidden="true" className="size-3.5" />
+        <Eye aria-hidden="true" className="size-4" />
         {ar ? "معاينة" : "Preview"}
       </button>
       {id ? (
@@ -2056,8 +2085,10 @@ export default function ProductFormPage({ id }: { id?: string }) {
         aria-busy={saving}
         className="pf-quiet"
       >
-        {saving ? <Loader2 className="size-3.5 animate-spin" /> : <Save className="size-3.5" />}
-        {t("Save as Draft")}
+        {saving ? <Loader2 className="size-4 animate-spin" /> : <FilePenLine aria-hidden="true" className="size-4" />}
+        <span className="pf-quiet-label">{t("Save as Draft")}</span>
+        {/* Phones have room for one word; the full name stays for screen readers. */}
+        <span aria-hidden="true" className="pf-quiet-short">{t("Draft")}</span>
       </button>
       ) : null}
     </div>
@@ -2067,7 +2098,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
     <div
       role="group"
       aria-label={t("Product save actions")}
-      className="flex w-full min-w-0 flex-wrap gap-2"
+      className="pf-savebar-actions"
     >
       {id ? null : (
       <button
@@ -2077,7 +2108,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
         aria-busy={saving}
         aria-keyshortcuts={id ? undefined : "Control+S Meta+S"}
         title={id ? undefined : "Ctrl / ⌘ + S"}
-        className="dashboard-button inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-sm font-semibold text-foreground disabled:cursor-wait disabled:opacity-60 sm:flex-none"
+        className="dashboard-button inline-flex min-h-11 items-center justify-center gap-2 text-sm font-semibold disabled:cursor-wait disabled:opacity-60"
       >
         {saving ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}
         {t("Save as Draft")}
@@ -2091,7 +2122,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
           aria-busy={saving}
           aria-keyshortcuts="Control+S Meta+S"
           title="Ctrl / ⌘ + S"
-          className="dashboard-button inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-sm font-semibold text-foreground disabled:opacity-60 sm:flex-none"
+          className="dashboard-button inline-flex min-h-11 items-center justify-center gap-2 text-sm font-semibold disabled:cursor-wait disabled:opacity-60"
         >
           {saving ? (
             <Loader2 className="size-4 animate-spin" />
@@ -2108,7 +2139,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
         onClick={() => submitProduct("Active")}
         disabled={saving || pendingAction !== null || mediaBusy || variantsBusy || creatingReference}
         aria-busy={saving}
-        className="dashboard-button dashboard-button-primary inline-flex min-h-11 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-semibold disabled:cursor-wait disabled:opacity-60 sm:flex-none sm:px-4"
+        className="dashboard-button dashboard-button-primary inline-flex min-h-11 items-center justify-center gap-2 text-sm font-semibold disabled:cursor-wait disabled:opacity-60"
       >
         {saving ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />}
         {t("Publish Product")}
@@ -2263,7 +2294,6 @@ export default function ProductFormPage({ id }: { id?: string }) {
   ];
   const aiFillableCount = aiFields.filter((field) => !(aiCurrentData[field.key] ?? "").trim()).length;
 
-  // Price and stock follow the name in the end panel, on every screen size.
   const supplierField = supplierChoice?.available ? (
           <div>
             <label htmlFor="product-supplier" className="mb-1.5 flex items-center gap-2 text-sm font-semibold text-foreground">
@@ -2304,22 +2334,23 @@ export default function ProductFormPage({ id }: { id?: string }) {
     />
   );
 
+  // Price, stock and payment: the side column on desktop, right after the basic
+  // information on every smaller screen.
   const commercePanels = (
     <>
       <div
         id="product-pricing"
         data-product-section="product-pricing"
         tabIndex={-1}
-        className="pf-block"
+        className="pf-card"
       >
-        <h3 className="pf-block-title">
-          {ar ? "السعر" : "Pricing"}
-          <span className="pf-block-note">
-            {servicePackagesMode
-              ? ar ? "من الباقات" : "From the packages"
-              : variantLocked ? t("Managed per variant") : null}
-          </span>
-        </h3>
+        <SectionHead
+          icon={BadgeDollarSign}
+          title={ar ? "السعر" : "Pricing"}
+          note={servicePackagesMode
+            ? ar ? "من الباقات" : "From the packages"
+            : variantLocked ? t("Managed per variant") : null}
+        />
         {servicePackagesMode ? (
           <p className="text-sm leading-6 text-muted-foreground" data-testid="service-pricing-note">
             {ar
@@ -2370,19 +2401,31 @@ export default function ProductFormPage({ id }: { id?: string }) {
         id="product-inventory"
         data-product-section="product-inventory"
         tabIndex={-1}
-        className="pf-block"
+        className="pf-card"
       >
-        <h3 className="pf-block-title">
-          {ar ? "المخزون" : "Inventory"}
-          {variantLocked ? <span className="pf-block-note">{t("Managed per variant")}</span> : null}
-        </h3>
+        <SectionHead
+          icon={Boxes}
+          title={ar ? "المخزون" : "Inventory"}
+          note={variantLocked ? t("Managed per variant") : null}
+        />
         <div className="grid gap-3">
+          <Field
+            label={t("Stock")}
+            type="number"
+            value={form.stock}
+            onChange={(value) => update("stock", value)}
+            disabled={variantLocked || serialTracking}
+            fieldKey="stock"
+            error={fieldErrors.stock}
+          />
           <div className="pf-readout" data-testid="product-stock-status">
             <span>{ar ? "حالة المخزون" : "Stock status"}</span>
             <output data-in-stock={Number(form.stock) > 0}>
               {Number(form.stock) > 0 ? (ar ? "متوفر" : "In stock") : (ar ? "غير متوفر" : "Out of stock")}
             </output>
           </div>
+        </div>
+        <div className="pf-stack">
           <Field
             label={t("SKU")}
             exampleKey="sku"
@@ -2401,15 +2444,6 @@ export default function ProductFormPage({ id }: { id?: string }) {
             onChange={(value) => update("barcode", value)}
             disabled={variantLocked}
             dir="ltr"
-          />
-          <Field
-            label={t("Stock")}
-            type="number"
-            value={form.stock}
-            onChange={(value) => update("stock", value)}
-            disabled={variantLocked || serialTracking}
-            fieldKey="stock"
-            error={fieldErrors.stock}
           />
           {showSerialTracking ? (
             <label className="pf-check" data-testid="product-serial-tracking">
@@ -2431,7 +2465,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
         ) : null}
 
         {showSerialTracking && serialTracking ? (
-        <div className="grid gap-2">
+        <div className="pf-block">
               <p className="text-xs leading-5 text-muted-foreground">
                 {ar ? "أدخل IMEI 1 أو IMEI 2 أو الرقم التسلسلي لكل وحدة في سند الاستلام. قارئ الباركود يعمل كلوحة مفاتيح."
                   : "Enter IMEI 1, IMEI 2, or a serial number for each device on its receiving record. Barcode scanners can enter these values as keyboard input."}
@@ -2444,8 +2478,8 @@ export default function ProductFormPage({ id }: { id?: string }) {
       </div>
       )}
       {/* What checkout accepts today. Shown for reference, so it cannot be edited here. */}
-      <div className="pf-block pf-payment" data-testid="store-payment-methods">
-        <span>{ar ? "طرق الدفع" : "Payment methods"}</span>
+      <div className="pf-card pf-payment" data-testid="store-payment-methods">
+        <SectionHead icon={CreditCard} title={ar ? "طرق الدفع" : "Payment methods"} />
         <ul>
           <li><Banknote aria-hidden="true" className="size-5" />{ar ? "كاش عند التسليم" : "Cash on delivery"}<Check aria-hidden="true" className="pf-payment-check" /></li>
           <li><Wallet aria-hidden="true" className="size-5" /><bdi dir="ltr">Whish Money</bdi><Check aria-hidden="true" className="pf-payment-check" /></li>
@@ -2459,6 +2493,11 @@ export default function ProductFormPage({ id }: { id?: string }) {
   const measurementRows = (["dimensions", "weight"] as const)
     .map((key) => readMeasurement(key, allowedSpecificationKeys, specifications, catalogDetails.customSpecs).customIndex)
     .filter((index) => index >= 0);
+
+  const measurementSummary = (["dimensions", "weight"] as const)
+    .map((key) => readMeasurement(key, allowedSpecificationKeys, specifications, catalogDetails.customSpecs).value.trim())
+    .filter(Boolean)
+    .join(" · ") || (ar ? "الطول والعرض والسماكة" : "Length, width, height");
 
   const formSections = [
       ...(showKindPanel
@@ -2527,7 +2566,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
               {t("Catalog /")} {t("Edit product")}
             </div>
           ) : null}
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <div className="pf-title">
             <button
               type="button"
               onClick={() => navigate(dashboardListHref("/dashboard/products"))}
@@ -2537,6 +2576,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
             >
               <ArrowLeft aria-hidden="true" className="size-4 rtl:rotate-180" />
             </button>
+            <div>
             <h1 className="dashboard-page-title min-w-0 break-words text-foreground">
               {id ? form.title || t("Edit product") : t("Add a product")}
             </h1>
@@ -2563,6 +2603,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
                 {t(existing.status)}
               </span>
             ) : null}
+            </div>
           </div>
           <div className="pf-title-meta">
             <span data-testid="product-last-saved">
@@ -2735,7 +2776,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
       ) : null}
 
       <div className="pf-heading">
-        <h2 id="product-settings-title">{ar ? "إعدادات المنتج" : "Product settings"}</h2>
+        <h2 id="product-settings-title" className="sr-only">{ar ? "إعدادات المنتج" : "Product settings"}</h2>
         <ProductReviewStrip
           result={publishReadiness}
           sections={formSections}
@@ -2751,13 +2792,13 @@ export default function ProductFormPage({ id }: { id?: string }) {
         disabled={saving || pendingAction !== null || creatingReference}
         className="pf-layout min-w-0"
       >
+          {/* Two independent columns from 900px, so a long section never leaves a
+              hole beside it. Below that the columns dissolve into one ordered list. */}
           <section className="pf-essentials" aria-labelledby="product-settings-title" data-testid="product-essentials">
-            <div className="pf-pane pf-card pf-card-start">
+            <div className="pf-column pf-column-main">
               {showSection("media") ? (
-                <div id="product-media" data-product-section="product-media" tabIndex={-1} className="pf-block">
-                  <h3 className="pf-block-title">
-                    {ar ? "صور المنتج" : "Product images"}
-                  </h3>
+                <div id="product-media" data-product-section="product-media" tabIndex={-1} className="pf-card">
+                  <SectionHead icon={Images} title={ar ? "صور المنتج" : "Product images"} />
             {id ? (
               <Suspense fallback={<div role="status" className="p-5 text-xs text-muted-foreground">{t("Loading…")}</div>}>
               <ProductMediaManager
@@ -2821,32 +2862,8 @@ export default function ProductFormPage({ id }: { id?: string }) {
             )}
                 </div>
               ) : null}
-              {showSection("specifications") ? (
-                <div className="pf-block">
-                  <ProductMeasurementsRow
-                    ar={ar}
-                    variantCount={variantCount}
-                    template={specificationTemplate}
-                    templateKeys={allowedSpecificationKeys}
-                    specifications={specifications}
-                    customSpecs={catalogDetails.customSpecs}
-                    onSpecificationChange={changeSpecification}
-                    setCatalogDetails={setCatalogDetails}
-                  />
-                </div>
-              ) : null}
-              <ProductDescriptionFields
-                tab={descriptionTab}
-                onTabChange={setDescriptionTab}
-                description={form.description}
-                titleAr={form.titleAr}
-                descriptionAr={form.descriptionAr}
-                onChange={update}
-                example={typeExample}
-                errors={{ titleAr: fieldErrors.titleAr, descriptionAr: fieldErrors.descriptionAr }}
-              />
-            </div>
-            <div className="pf-pane pf-card pf-card-end">
+              <div className="pf-card">
+                <SectionHead icon={Package} title={ar ? "المعلومات الأساسية" : "Basic information"} />
               <div
                 id="product-information"
                 data-product-section="product-information"
@@ -2908,20 +2925,19 @@ export default function ProductFormPage({ id }: { id?: string }) {
                   {role === "admin" ? (
                     <>
                       {showBrandCreate ? (
-                        <div className="space-y-2 rounded-xl border border-indigo-100 bg-indigo-50/40 p-3">
+                        <div className="pf-inline-create">
                           <input
                             value={newBrandName}
                             onChange={(event) => setNewBrandName(event.target.value)}
                             aria-label={t("New brand name")}
                             placeholder={ar ? "مثال: Anker" : "e.g. Anker"}
                             maxLength={120}
-                            className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-[12px]"
                           />
                           <button
                             type="button"
                             disabled={creatingReference}
                             onClick={() => void createBrandInline()}
-                            className="rounded-lg bg-indigo-600 px-3 py-2 text-[11px] font-bold text-white disabled:opacity-60"
+                            className="pf-confirm-button is-primary"
                           >
                             {creatingReference ? t("Saving…") : t("Create and select")}
                           </button>
@@ -2960,28 +2976,24 @@ export default function ProductFormPage({ id }: { id?: string }) {
                 </div>
               </div>
               </div>
-              {commercePanels}
-              <ProductSaveBar>
-        {/* Save state sits beside the buttons that change it. */}
-        <div className="pf-savebar-state">
-          <span role="status" className="pf-savebar-dirty" data-dirty={dirty}>
-            {t(dirty ? "Unsaved changes" : "No unsaved changes")}
-          </span>
-          {autosaveStatus ? <p className="pf-savebar-autosave text-xs text-muted-foreground" role="status">
-            {autosaveStatus === "saved" && !dirty
-              ? (ar ? "تم حفظ المسودة تلقائياً" : "Draft auto-saved")
-              : autosaveStatus === "error" ? (ar ? "تعذّر الحفظ التلقائي. احفظ المسودة يدوياً." : "Auto-save failed. Save your draft manually.") : ""}
-          </p> : null}
-          {renderQuietActions()}
-        </div>
-        {renderCreateActions()}
-              </ProductSaveBar>
-            </div>
-            <div className="pf-pane pf-sections pf-sections-start">
-          {/* What this kind of product adds. Folded, so the two cards stay the page. */}
+              <ProductDescriptionFields
+                tab={descriptionTab}
+                onTabChange={setDescriptionTab}
+                description={form.description}
+                titleAr={form.titleAr}
+                descriptionAr={form.descriptionAr}
+                onChange={update}
+                example={typeExample}
+                errors={{ titleAr: fieldErrors.titleAr, descriptionAr: fieldErrors.descriptionAr }}
+              />
+              </div>
+              <div className="pf-card pf-group pf-group-details">
+                <h3 className="pf-group-title">{ar ? "معلومات متقدمة" : "Advanced product information"}</h3>
+          {/* What this kind of product adds. */}
           {showKindPanel ? (
           <Panel
             id="product-kind"
+            icon={SlidersHorizontal}
             title={ar ? `تفاصيل ${kind.labelAr}` : `${kind.label} details`}
             subtitle={ar ? kind.hintAr : kind.hint}
             defaultOpen={!id}
@@ -3004,6 +3016,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
           {showSection("specifications") ? (
           <OptionalPanel
             id="product-specifications"
+            icon={ListChecks}
             title={ar ? "المواصفات التقنية" : "Technical Specifications"}
             subtitle={
               selectedCategory
@@ -3065,9 +3078,33 @@ export default function ProductFormPage({ id }: { id?: string }) {
           </OptionalPanel>
           ) : null}
 
+          {showSection("specifications") ? (
+          <OptionalPanel
+            id="product-measurements"
+            icon={Ruler}
+            title={ar ? "القياسات والوزن" : "Dimensions & weight"}
+            subtitle={measurementSummary}
+            defaultOpen={false}
+          >
+            <div className="p-5">
+              <ProductMeasurementsRow
+                ar={ar}
+                variantCount={variantCount}
+                template={specificationTemplate}
+                templateKeys={allowedSpecificationKeys}
+                specifications={specifications}
+                customSpecs={catalogDetails.customSpecs}
+                onSpecificationChange={changeSpecification}
+                setCatalogDetails={setCatalogDetails}
+              />
+            </div>
+          </OptionalPanel>
+          ) : null}
+
           {servicePackagesMode && selectedProductType ? (
             <Panel
               id="product-variants"
+              icon={Layers}
               title={ar ? "الباقات والأسعار" : "Packages & prices"}
               subtitle={
                 ar
@@ -3096,6 +3133,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
           ) : (
           <Panel
             id="product-variants"
+            icon={Layers}
             defaultOpen={false}
             title={ar ? "المتغيرات والخيارات" : "Variants & Options"}
             subtitle={t("Color · storage · identifiers · price · stock · image")}
@@ -3165,6 +3203,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
           {showSection("condition") ? (
           <OptionalPanel
             id="product-condition"
+            icon={BadgeCheck}
             title={ar ? "حالة المنتج" : "Product Condition"}
             defaultOpen={false}
           >
@@ -3173,12 +3212,13 @@ export default function ProductFormPage({ id }: { id?: string }) {
           ) : null}
 
           {showSection("warranty") ? (
-          <OptionalPanel id="product-warranty" defaultOpen={false} title={ar ? "الكفالة" : "Warranty"}>
+          <OptionalPanel id="product-warranty" icon={ShieldCheck} defaultOpen={false} title={ar ? "الكفالة" : "Warranty"}>
             <WarrantyFields value={catalogDetails.warranty} onChange={(warranty) => setCatalogDetails((current) => ({ ...current, warranty }))} />
           </OptionalPanel>
           ) : null}
+              </div>
             </div>
-            <div className="pf-pane pf-sections pf-sections-end">
+            <div className="pf-column pf-column-side">
           {previewOpen ? (
             <div id="product-preview" tabIndex={-1}>
             <ProductCreatePreview
@@ -3194,8 +3234,53 @@ export default function ProductFormPage({ id }: { id?: string }) {
             />
             </div>
           ) : null}
+              {commercePanels}
+              {id ? (
+              <div className="pf-card pf-group">
+          <Panel
+            id="product-publishing"
+            icon={Globe}
+            title={ar ? "النشر" : t("Publishing")}
+            subtitle={ar ? "الظهور في المتجر" : t("Storefront visibility")}
+          >
+            <div className="space-y-4 p-5">
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-sm text-muted-foreground">{ar ? "الحالة الحالية" : t("Current status")}</span>
+                <span
+                  role="status"
+                  className="rounded-full border border-border bg-muted px-3 py-1 text-xs font-semibold text-foreground"
+                >
+                  {t(existing?.status ?? "Draft")}
+                </span>
+              </div>
+              {id ? (
+                <SelectField
+                  label={t("Status")}
+                  exampleKey="status"
+                  value={form.status}
+                  onChange={(value) => update("status", value as ProductStatus)}
+                >
+                  <option value="Active">{t("Active")}</option>
+                  <option value="Draft">{t("Draft")}</option>
+                  <option value="Archived">{t("Archived")}</option>
+                </SelectField>
+              ) : null}
+              <p className="text-xs leading-5 text-muted-foreground">
+                {ar
+                  ? "المنتجات المنشورة بس بتظهر بالمتجر. حفظه كمسودة بيخلّيه مخفي."
+                  : t(
+                      "Only published products appear in the public catalog. Saving a draft keeps it hidden.",
+                    )}
+              </p>
+            </div>
+          </Panel>
+              </div>
+              ) : null}
+              <div className="pf-card pf-group pf-group-listing">
+                <h3 className="pf-group-title">{ar ? "التنظيم والظهور" : "Organization & visibility"}</h3>
           <OptionalPanel
             id="product-collections"
+            icon={LayoutGrid}
             title={t("Collections")}
             subtitle={collectionSummary}
             defaultOpen={false}
@@ -3298,7 +3383,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
             </div>
           </OptionalPanel>
 
-          <OptionalPanel id="product-organization" defaultOpen={false} title={t("Product organization")}>
+          <OptionalPanel id="product-organization" icon={Tags} defaultOpen={false} title={t("Product organization")}>
             <div className="space-y-4 p-5">
               {/* A service's type is the tile picked above; it is saved without a second field. */}
               {servicePackagesMode ? null : (
@@ -3340,48 +3425,10 @@ export default function ProductFormPage({ id }: { id?: string }) {
             pendingImages={pendingImages}
             productTypeId={selectedProductType?.id}
           />
-          {id ? (
-          <Panel
-            id="product-publishing"
-            defaultOpen={false}
-            title={ar ? "النشر" : t("Publishing")}
-            subtitle={ar ? "الظهور في المتجر" : t("Storefront visibility")}
-          >
-            <div className="space-y-4 p-5">
-              <div className="flex items-center justify-between gap-3">
-                <span className="text-sm text-muted-foreground">{ar ? "الحالة الحالية" : t("Current status")}</span>
-                <span
-                  role="status"
-                  className="rounded-full border border-border bg-muted px-3 py-1 text-xs font-semibold text-foreground"
-                >
-                  {t(existing?.status ?? "Draft")}
-                </span>
-              </div>
-              {id ? (
-                <SelectField
-                  label={t("Status")}
-                  exampleKey="status"
-                  value={form.status}
-                  onChange={(value) => update("status", value as ProductStatus)}
-                >
-                  <option value="Active">{t("Active")}</option>
-                  <option value="Draft">{t("Draft")}</option>
-                  <option value="Archived">{t("Archived")}</option>
-                </SelectField>
-              ) : null}
-              <p className="text-xs leading-5 text-muted-foreground">
-                {ar
-                  ? "المنتجات المنشورة بس بتظهر بالمتجر. حفظه كمسودة بيخلّيه مخفي."
-                  : t(
-                      "Only published products appear in the public catalog. Saving a draft keeps it hidden.",
-                    )}
-              </p>
-            </div>
-          </Panel>
-          ) : null}
           {id && showSection("shipping") ? (
           <OptionalPanel
             id="product-shipping"
+            icon={Truck}
             defaultOpen={false}
             title={ar ? "التوصيل" : t("Shipping")}
             subtitle={ar ? "إعدادات توصيل على مستوى المتجر" : t("Store-wide delivery configuration")}
@@ -3400,7 +3447,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
           </OptionalPanel>
           ) : null}
           {existing ? (
-            <OptionalPanel id="product-advanced" defaultOpen={false} title={ar ? "إعدادات المنتج" : t("Product settings")}>
+            <OptionalPanel id="product-advanced" icon={Settings2} defaultOpen={false} title={ar ? "إعدادات المنتج" : t("Product settings")}>
               <dl className="space-y-2 p-5 text-sm text-muted-foreground">
                 <div className="flex justify-between gap-4">
                   <dt>{t("Handle")}</dt>
@@ -3421,6 +3468,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
               </dl>
             </OptionalPanel>
           ) : null}
+              </div>
             </div>
           </section>
       </fieldset>
@@ -3429,6 +3477,21 @@ export default function ProductFormPage({ id }: { id?: string }) {
           ? "الأمثلة داخل الخانات توضيحية فقط وما بتنحفظ تلقائياً."
           : "Field examples are illustrative only and never save automatically."}
       </p>
+      <ProductSaveBar>
+        {/* The save state sits beside the buttons that change it. */}
+        <div className="pf-savebar-state" data-quiet={!dirty && !saving && !autosaveStatus}>
+          <span role="status" className="pf-savebar-dirty" data-dirty={dirty} data-saving={saving}>
+            {saving ? t("Saving…") : t(dirty ? "Unsaved changes" : "No unsaved changes")}
+          </span>
+          {autosaveStatus ? <p className="pf-savebar-autosave" role="status">
+            {autosaveStatus === "saved" && !dirty
+              ? (ar ? "تم حفظ المسودة تلقائياً" : "Draft auto-saved")
+              : autosaveStatus === "error" ? (ar ? "تعذّر الحفظ التلقائي. احفظ المسودة يدوياً." : "Auto-save failed. Save your draft manually.") : ""}
+          </p> : null}
+        </div>
+        {renderQuietActions()}
+        {renderCreateActions()}
+      </ProductSaveBar>
 
       <DashboardConfirmDialog
         open={confirmAction === "archive"}
