@@ -87,6 +87,15 @@ function watch(page) {
 
 before(async () => {
   await sql`update private.support_thread_settings set enabled = true`;
+  // An earlier run left chats under a master key that no longer exists, and this run would
+  // rightly be refused without it.
+  await sql`update private.support_sealed_settings set enabled = false`;
+  await sql`delete from public.store_support_messages`;
+  await sql`delete from private.support_inbox_preferences where note_key_id is not null`;
+  await sql`delete from private.support_chat_keys`;
+  await sql`update private.support_sealed_settings set master_id = null`;
+  await sql`update private.support_sealed_settings set previous_id = null`;
+  await sql`delete from private.support_security_events`;
   admin = await signedInUser("seal-admin");
   await dashboardRole(admin.user.id, "admin");
   await elevateToAal2(admin.client);
