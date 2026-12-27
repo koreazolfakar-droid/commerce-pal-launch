@@ -21,7 +21,7 @@ test("add item is explicit, order-specific and does not use the ordinary send bu
   const [ui,thread] = await Promise.all([read("src/components/support/SupportOrderAddition.tsx"),read("src/components/support/SupportThread.tsx")]);
   assert.match(ui,/support-add-item-toggle/);
   assert.match(ui,/support-add-item-order/);
-  assert.match(ui,/p_expected_total: selected\.total/);
+  assert.match(ui,/price: product\.price, total: selected\.total/);
   assert.match(ui,/requestId\.current \?\?= crypto\.randomUUID/);
   assert.match(ui,/staff && canSend && row\.status==="pending"/);
   assert.match(ui,/support-add-item-confirm/);
@@ -81,7 +81,7 @@ test("historical product cards expose explicit customer consent and staff invita
  assert.match(thread,/prepareAdditionInvitation/);
  assert.match(ui,/fetchProductByHandle\(product.handle\)/);
  assert.match(ui,/edge.node.id===product.variant_id/);
- assert.match(ui,/additionRpc\(viewerId, "request"/);
+ assert.match(ui,/changeSupportOrderAddition<[^>]+>\(viewerId, "request"/);
 });
 
 test("confirmed unpaid amendments reserve only added units after consent and approval",async()=>{

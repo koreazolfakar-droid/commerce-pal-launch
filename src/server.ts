@@ -6,6 +6,11 @@ import { renderErrorPage } from "./lib/error-page";
 import { buildContentSecurityPolicy } from "./lib/contentSecurityPolicy";
 import { consumeSharedMutationRateLimit } from "./security/mutation-rate-limit.server";
 import { exceedsMutationBodyLimit } from "./security/request-body-limit.server";
+import {
+  handleSupportChatGateway,
+  SUPPORT_CHAT_GATEWAY_PATH,
+} from "./security/support-chat-gateway.server";
+import { getPublicSupabaseConfig } from "./integrations/supabase/publicClient";
 
 type ServerEntry = {
   fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
@@ -141,6 +146,10 @@ async function consumeMutationRateLimit(request: Request, env: unknown) {
   });
 }
 
+function isSupportChatGateway(request: Request) {
+  return new URL(request.url).pathname === SUPPORT_CHAT_GATEWAY_PATH;
+}
+
 export async function guardIncomingRequest(request: Request, env: unknown): Promise<Response | null> {
   const length = requestContentLength(request);
   if (length !== null && length > MAX_REQUEST_BYTES) {
@@ -151,8 +160,12 @@ export async function guardIncomingRequest(request: Request, env: unknown): Prom
     return securityError(403, "Cross-site mutation blocked");
   }
 
-  const rate = await consumeMutationRateLimit(request, env);
-  if (rate.unavailable) {
+  // A chat sends more often than the shared limit allows. Its gateway counts every request in
+  // limits of its own, per address and kind, and the database limits each account.
+  const rate = isSupportChatGateway(request)
+    ? { allowed: true, retryAfter: 0 }
+    : await consumeMutationRateLimit(request, env);
+  if ("unavailable" in rate && rate.unavailable) {
     return securityError(503, "Request protection is temporarily unavailable", {
       "retry-after": String(rate.retryAfter),
     });
@@ -208,6 +221,25 @@ export default {
     // functions in this app read server-only secrets from process.env. Mirror only
     // the known server-side Supabase bindings needed by SSR.
     syncRuntimeEnv(env);
+
+    if (isSupportChatGateway(request)) {
+      const { url, key } = getPublicSupabaseConfig();
+      const settings = {
+        ...(env && typeof env === "object" ? env : {}),
+        // The same project and public key that the pages use.
+        SUPABASE_URL: url,
+        SUPABASE_PUBLISHABLE_KEY: key,
+      };
+      return withSensitiveResponseNoStore(
+        request,
+        withSecurityHeaders(
+          await handleSupportChatGateway(request, settings, {
+            limit: (scope, limit) =>
+              consumeSharedMutationRateLimit(request, env, { scope, limit, windowSeconds: 60 }),
+          }),
+        ),
+      );
+    }
 
     try {
       const handler = await getServerEntry();

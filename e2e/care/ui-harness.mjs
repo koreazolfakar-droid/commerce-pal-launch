@@ -36,6 +36,9 @@ export async function startCareUi({ env = {} } = {}) {
     env: {
       ...process.env,
       VITE_CARE_PORTAL_ENABLED: "false",
+      // The site's own server needs these, as in production: support chats go through it.
+      SUPABASE_URL: status.API_URL,
+      SUPABASE_SERVICE_ROLE_KEY: status.SERVICE_ROLE_KEY,
       ...env,
       VITE_SUPABASE_URL: `${BASE_URL}/__test-supabase`,
       SPACE_CALL_LOCAL_API_URL: status.API_URL.replace(/\/$/, ""),
@@ -93,7 +96,7 @@ export async function snap(page, name) {
 }
 
 /** A store page signed in as the given stack customer (AAL1), or signed out with `client` null. */
-export async function customerPage(browser, client, { lang = "en", mobile = false } = {}) {
+export async function customerPage(browser, client, { lang = "en", mobile = false, device } = {}) {
   let session = null;
   if (client) {
     const { data, error } = await client.auth.getSession();
@@ -101,9 +104,10 @@ export async function customerPage(browser, client, { lang = "en", mobile = fals
     session = data.session;
   }
   const context = await browser.newContext(
-    mobile
-      ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }
-      : { viewport: { width: 1440, height: 1000 } },
+    device ??
+      (mobile
+        ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }
+        : { viewport: { width: 1440, height: 1000 } }),
   );
   await context.addInitScript(
     ({ session, lang }) => {
