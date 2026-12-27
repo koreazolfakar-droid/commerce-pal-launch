@@ -10,6 +10,7 @@ import {
   customer,
   editor,
   file,
+  CARE_MIGRATION,
   GATEWAY_MIGRATION,
   id,
   other,
@@ -18,7 +19,8 @@ import {
 } from "./helpers/support-chat-db.mjs";
 
 const chat = await createSupportChatDb();
-const { db, master, fingerprint, env, calls, as, gateway, send, open, thread, rows, enable } = chat;
+const { db, master, fingerprint, env, calls, as, gateway, send, open, thread, rows } = chat;
+const { enable, enableOnly } = chat;
 after(() => db.close());
 beforeEach(chat.reset);
 
@@ -47,7 +49,8 @@ test("nothing changes until an admin turns sealing on with a matching backup", a
   assert.equal((await enable()).status, 200);
   const status = await gateway(admin, { action: "status" });
   assert.equal(status.enabled, true);
-  assert.equal(status.waiting, 2);
+  // Turning on seals the older messages at once.
+  assert.equal(status.waiting, 0);
   assert.equal(status.worker_key, fingerprint);
 });
 
@@ -194,7 +197,7 @@ test("older messages are sealed in batches, unchanged, and a broken chat does no
   );
   await as(other, "select public.send_store_support_message($1,'customer','Other old')", [other]);
   const before = await thread(admin);
-  await enable();
+  await enableOnly();
   // A chat whose key was damaged gets a new one.
   await send(other, "New", { customer: other });
   await db.exec("update private.support_chat_keys set wrapped = decode(repeat('01',61),'hex')");
@@ -238,8 +241,7 @@ test("a new master key takes over the chats, and the old one can then be removed
     both,
   );
   assert.equal(status.status, 200);
-  assert.equal((await gateway(admin, { action: "status" }, both)).old_keys, 1);
-  assert.equal((await gateway(admin, { action: "upkeep" }, both)).saved, 1);
+  // Confirming the new key moves the chats at once.
   assert.equal((await gateway(admin, { action: "status" }, both)).old_keys, 0);
   const only = { ...env, SUPPORT_CHAT_MASTER_KEY: next };
   assert.equal((await open(admin, [message], {}, only)).messages[0].body, "Before");
@@ -249,10 +251,13 @@ test("a new master key takes over the chats, and the old one can then be removed
   assert.equal((await send(customer, "Lost", {}, lost)).code, "SEAL_NO_KEY");
 });
 
-test("a chat gets a new key after 90 days and older messages stay readable", async () => {
+test("a chat gets a new key after 30 days, not sooner, and older messages stay readable", async () => {
   await enable();
   const a = await send(customer, "Old key");
-  await db.exec("update private.support_chat_keys set created_at = now() - interval '91 days'");
+  await db.exec("update private.support_chat_keys set created_at = now() - interval '29 days'");
+  await send(customer, "Same key");
+  assert.equal((await rows("private.support_chat_keys")).length, 1);
+  await db.exec("update private.support_chat_keys set created_at = now() - interval '31 days'");
   const b = await send(admin, "New key");
   assert.deepEqual((await rows("private.support_chat_keys")).map((k) => k.version).sort(), [1, 2]);
   assert.deepEqual((await open(customer, [a.id, b.id])).messages.map((m) => m.body).sort(), [
@@ -381,7 +386,8 @@ test("the migration rolls back while nothing is sealed, and refuses afterwards",
   await db.exec("rollback");
   await db.exec("delete from public.store_support_messages");
   await gateway(admin, { action: "enable", enabled: false });
-  await db.exec(await file(`rollbacks/${GATEWAY_MIGRATION}.down.sql`));
+  for (const name of [CARE_MIGRATION, GATEWAY_MIGRATION])
+    await db.exec(await file(`rollbacks/${name}.down.sql`));
   await db.exec(down);
   const left = await db.query(
     "select proname from pg_proc where proname like '%sealed%' or prosrc like '%support_message_text%' or prosrc like '%support_chat_keys%' or prosrc like '%chat_key_id%'",
@@ -389,7 +395,7 @@ test("the migration rolls back while nothing is sealed, and refuses afterwards",
   assert.deepEqual(left.rows, []);
   await as(customer, "select public.send_store_support_message($1,'customer','Plain')", [customer]);
   assert.equal((await thread(admin))[0].body, "Plain");
-  for (const name of ["20261226150000_support_chat_sealed", GATEWAY_MIGRATION])
+  for (const name of ["20261226150000_support_chat_sealed", GATEWAY_MIGRATION, CARE_MIGRATION])
     await db.exec("begin;" + (await file(`migrations/${name}.sql`)) + "commit;");
   assert.equal((await thread(admin))[0].body, "Plain");
 });

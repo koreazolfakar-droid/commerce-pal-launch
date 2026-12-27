@@ -11,6 +11,7 @@ export const id = (n) => `00000000-0000-4000-8000-00000000000${n}`;
 export const [customer, other, admin, editor] = [id(1), id(2), id(3), id(4)];
 export const [variant, order, product] = [id(5), id(6), id(9)];
 export const GATEWAY_MIGRATION = "20261226190000_support_chat_gateway_proof";
+export const CARE_MIGRATION = "20261227120000_support_chat_key_care";
 export const SERVICE_KEY = "sb_secret_only-the-worker-has-this";
 
 export const token = (user) =>
@@ -106,8 +107,16 @@ export async function createSupportChatDb() {
     (await as(user, "select public.read_store_support_thread($1) as page", [target]))[0].page
       .messages;
   const rows = async (table) => (await db.query(`select * from ${table}`)).rows;
-  const enable = (settings = env, more = {}) =>
-    gateway(admin, { action: "enable", enabled: true, fingerprint, ...more }, settings);
+  const enable = (settings = env, more = {}, options) =>
+    gateway(admin, { action: "enable", enabled: true, fingerprint, ...more }, settings, options);
+  /** Turning on, or changing the key, while moving older content fails. */
+  const enableOnly = (settings, more) =>
+    enable(settings, more, {
+      send: async (url, init) =>
+        JSON.parse(init.body).p_action === "upkeep"
+          ? Response.json({ message: "down" }, { status: 500 })
+          : postgrest(url, init),
+    });
 
   await db.exec(`
     create role anon; create role authenticated; create role service_role bypassrls;
@@ -137,6 +146,8 @@ export async function createSupportChatDb() {
     create function auth.jwt() returns jsonb language sql stable as
       $$ select nullif(current_setting('request.jwt.claims', true), '')::jsonb $$;
     create function auth.uid() returns uuid language sql stable as $$ select (auth.jwt()->>'sub')::uuid $$;
+    create table public.user_roles(user_id uuid, role text);
+    insert into public.user_roles values ('${admin}','admin'),('${editor}','editor');
     create function private.is_dashboard_staff() returns boolean language sql stable as
       $$ select coalesce(auth.uid() in ('${admin}','${editor}'), false) $$;
     create function private.is_dashboard_admin() returns boolean language sql stable as
@@ -179,7 +190,7 @@ export async function createSupportChatDb() {
   ])
     await db.exec(await file(`migrations/${name}.sql`));
   await db.exec("update private.support_thread_settings set enabled = true");
-  for (const name of ["20261226150000_support_chat_sealed", GATEWAY_MIGRATION])
+  for (const name of ["20261226150000_support_chat_sealed", GATEWAY_MIGRATION, CARE_MIGRATION])
     await db.exec("begin;" + (await file(`migrations/${name}.sql`)) + "commit;");
 
   async function reset() {
@@ -193,6 +204,8 @@ export async function createSupportChatDb() {
       delete from public.store_support_signals; delete from public.edge_rate_limits;
       delete from private.support_gateway_used; delete from vault.secrets where name = 'space_call_support_gateway';
       update private.support_sealed_settings set enabled = false, master_id = null;
+      update private.support_sealed_settings set previous_id = null;
+      delete from private.support_security_events; delete from private.support_security_seen;
       insert into public.store_orders(id,customer_user_id,public_order_number,subtotal,total) values ('${order}','${customer}','12345-67890',100,100);
     `);
   }
@@ -212,6 +225,7 @@ export async function createSupportChatDb() {
     thread,
     rows,
     enable,
+    enableOnly,
     reset,
   };
 }

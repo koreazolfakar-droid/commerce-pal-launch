@@ -11,6 +11,7 @@ import { navSections } from "@/dashboard/config/navigation";
 import { useLanguage } from "@/dashboard/i18n";
 import { preloadDashboardRoute } from "@/dashboard/config/routes";
 import { SITE_URL } from "@/lib/storeConfig";
+import DashboardBrandMark from "@/dashboard/components/layout/DashboardBrandMark";
 import {
   BarChart3,
   Boxes,
@@ -119,9 +120,7 @@ const mobileSections = [
 function Logo() {
   return (
     <div className="dashboard-brand flex min-w-0 items-center gap-2.5">
-      <div className="dashboard-brand-mark grid shrink-0 place-items-center" aria-hidden="true">
-        <span>SC</span>
-      </div>
+      <DashboardBrandMark />
       <div className="dashboard-sidebar-brand-copy min-w-0">
         <div className="dashboard-brand-name truncate">Space Call</div>
       </div>

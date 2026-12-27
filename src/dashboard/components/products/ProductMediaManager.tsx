@@ -299,7 +299,7 @@ export default function ProductMediaManager({
               const edited = await imageEditor.editFile(file, {
                 title:
                   files.length > 1
-                    ? `Adjust product image ${adjusted.length + 1} of ${files.length}`
+                    ? `${t("Adjust product image")} (${files.indexOf(file) + 1}/${files.length})`
                     : "Adjust product image",
                 preset: "square",
                 transparent: true,

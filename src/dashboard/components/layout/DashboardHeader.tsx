@@ -1,4 +1,5 @@
 import DashboardCommandCenter from "@/dashboard/components/layout/DashboardCommandCenter";
+import DashboardBrandMark from "@/dashboard/components/layout/DashboardBrandMark";
 import { useDashboardIdentity } from "@/dashboard/contexts/DashboardIdentityContext";
 import { navSections } from "@/dashboard/config/navigation";
 import { signOutDashboard } from "@/dashboard/data/catalog";
@@ -64,6 +65,9 @@ export default function Header({ onMenu }: { onMenu: () => void }) {
   return (
     <header className="dashboard-header dashboard-commandbar sticky top-0 z-30 flex min-h-[68px] items-center justify-between gap-3 border-b border-border/80 bg-background/95 px-3 py-2 backdrop-blur-md sm:h-[74px] sm:px-6 sm:py-0 lg:px-8">
       <div className="flex min-w-0 flex-1 items-center gap-1 sm:gap-3">
+        <div className="dashboard-header-brand-icon shrink-0">
+          <DashboardBrandMark />
+        </div>
         <button
           type="button"
           onClick={onMenu}
