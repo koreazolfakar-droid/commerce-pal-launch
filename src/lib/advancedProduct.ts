@@ -82,6 +82,26 @@ export function readCatalogDetails(value: unknown): CatalogDetails {
   };
 }
 
+/**
+ * Rows ready to save: trimmed, without half-filled rows, one per name. The
+ * database refuses a blank name or value and a repeated name, so a row the
+ * merchant left empty must not stop the whole product from saving.
+ */
+export function customSpecificationsForSave(rows: readonly { name: string; value: string }[]) {
+  const seen = new Set<string>();
+  const result: CatalogDetails["customSpecs"] = [];
+  for (const row of rows) {
+    const name = row.name.normalize("NFKC").trim().slice(0, 100);
+    const value = row.value.normalize("NFKC").trim().slice(0, 500);
+    const identity = name.toLocaleLowerCase();
+    if (!name || !value || seen.has(identity)) continue;
+    seen.add(identity);
+    result.push({ name, value });
+    if (result.length >= 24) break;
+  }
+  return result;
+}
+
 export function optionalNumber(value: string) {
   return value.trim() === "" ? null : Number(value);
 }

@@ -36,19 +36,21 @@ export const SPECIFICATION_PRESETS: Preset[] = [
     id: "smartphones", label: "Smartphones", labelAr: "الهواتف",
     aliases: ["smartphone", "smartphones", "mobile-phones", "mobile-phone", "phones", "phone", "iphone", "used-phones", "used-phone", "foldable-smartphone", "هواتف", "هاتف"],
     template: { sections: [
-      section("Display", "الشاشة", [["display_size", "Screen size", "حجم الشاشة", "inches"], ["display_type", "Panel technology", "تقنية الشاشة"], ["refresh_rate", "Refresh rate", "معدل التحديث", "Hz"], ["display_resolution", "Resolution", "الدقة"]]),
-      section("Performance", "الأداء", [["chipset", "Chipset", "المعالج"], ["ram", "RAM", "الذاكرة العشوائية", "GB"], ["storage", "Built-in storage", "التخزين", "GB"], ["operating_system", "Operating system", "نظام التشغيل"]]),
-      section("Cameras", "الكاميرات", [["rear_camera", "Rear cameras", "الكاميرات الخلفية"], ["front_camera", "Front camera", "الكاميرا الأمامية"], ["video_recording", "Video recording", "تصوير الفيديو"]]),
-      section("Battery & connectivity", "البطارية والاتصال", [["battery_capacity", "Battery capacity", "سعة البطارية", "mAh"], ["charging_power", "Wired charging", "قدرة الشحن السلكي", "W"], ["network", "Mobile network", "شبكة الاتصال"], ["sim_type", "SIM type", "نوع الشريحة"], ["water_resistance", "Water resistance", "مقاومة الماء"]]),
+      section("Display", "الشاشة", [["display_size", "Screen size", "حجم الشاشة", "inches"], ["display_type", "Panel technology", "تقنية الشاشة"], ["refresh_rate", "Refresh rate", "معدل التحديث", "Hz"], ["display_resolution", "Resolution", "الدقة"], ["display_protection", "Screen protection", "حماية الشاشة"], ["display_brightness", "Peak brightness", "أقصى سطوع"]]),
+      section("Performance", "الأداء", [["chipset", "Chipset", "المعالج"], ["ram", "RAM", "الذاكرة العشوائية", "GB"], ["storage", "Built-in storage", "التخزين", "GB"], ["graphics", "Graphics (GPU)", "معالج الرسوميات"], ["operating_system", "Operating system", "نظام التشغيل"], ["expandable_storage", "Memory card slot", "منفذ بطاقة الذاكرة"]]),
+      section("Cameras", "الكاميرات", [["rear_camera", "Rear cameras", "الكاميرات الخلفية"], ["front_camera", "Front camera", "الكاميرا الأمامية"], ["video_recording", "Video recording", "تصوير الفيديو"], ["camera_features", "Camera technology", "تقنيات الكاميرا"]]),
+      section("Battery & connectivity", "البطارية والاتصال", [["battery_capacity", "Battery capacity", "سعة البطارية", "mAh"], ["charging_power", "Wired charging", "قدرة الشحن السلكي", "W"], ["wireless_charging", "Wireless charging", "الشحن اللاسلكي"], ["network", "Mobile network", "شبكة الاتصال"], ["sim_type", "SIM type", "نوع الشريحة"], ["wifi", "Wi-Fi", "الواي فاي"], ["bluetooth_version", "Bluetooth", "البلوتوث"], ["nfc", "NFC", "NFC"], ["ports", "Ports", "المنافذ"], ["water_resistance", "Water resistance", "مقاومة الماء"]]),
+      section("Design & box", "التصميم والعلبة", [["dimensions", "Dimensions", "الأبعاد"], ["weight", "Weight", "الوزن", "g"], ["build_materials", "Build materials", "مواد التصنيع"], ["biometrics", "Unlocking (fingerprint, face)", "الحماية (بصمة، وجه)"], ["included_accessories", "In the box", "محتويات العلبة"]]),
     ] },
   },
   {
     id: "tablets", label: "Tablets", labelAr: "الأجهزة اللوحية",
     aliases: ["tablets", "tablet", "gaming-tablet", "ipad", "أجهزة-لوحية", "تابلت"],
     template: { sections: [
-      section("Display", "الشاشة", [["display_size", "Screen size", "حجم الشاشة", "inches"], ["display_type", "Display technology", "تقنية الشاشة"], ["display_resolution", "Resolution", "الدقة"], ["refresh_rate", "Refresh rate", "معدل التحديث", "Hz"]]),
-      section("Hardware", "العتاد", [["chipset", "Processor", "المعالج"], ["ram", "RAM", "الذاكرة العشوائية", "GB"], ["storage", "Storage", "التخزين", "GB"], ["operating_system", "Operating system", "نظام التشغيل"]]),
-      section("Power & features", "الطاقة والمزايا", [["battery_capacity", "Battery", "البطارية", "mAh"], ["charging_power", "Charging", "قدرة الشحن", "W"], ["stylus_support", "Stylus support", "دعم القلم"], ["connectivity", "Connectivity", "الاتصال"], ["rear_camera", "Rear camera", "الكاميرا الخلفية"]]),
+      section("Display", "الشاشة", [["display_size", "Screen size", "حجم الشاشة", "inches"], ["display_type", "Display technology", "تقنية الشاشة"], ["display_resolution", "Resolution", "الدقة"], ["refresh_rate", "Refresh rate", "معدل التحديث", "Hz"], ["display_protection", "Screen protection", "حماية الشاشة"]]),
+      section("Hardware", "العتاد", [["chipset", "Processor", "المعالج"], ["ram", "RAM", "الذاكرة العشوائية", "GB"], ["storage", "Storage", "التخزين", "GB"], ["graphics", "Graphics (GPU)", "معالج الرسوميات"], ["operating_system", "Operating system", "نظام التشغيل"], ["expandable_storage", "Memory card slot", "منفذ بطاقة الذاكرة"]]),
+      section("Power & features", "الطاقة والمزايا", [["battery_capacity", "Battery", "البطارية", "mAh"], ["charging_power", "Charging", "قدرة الشحن", "W"], ["stylus_support", "Stylus support", "دعم القلم"], ["connectivity", "Connectivity", "الاتصال"], ["rear_camera", "Rear camera", "الكاميرا الخلفية"], ["front_camera", "Front camera", "الكاميرا الأمامية"], ["network", "Mobile network", "شبكة الاتصال"], ["wifi", "Wi-Fi", "الواي فاي"], ["bluetooth_version", "Bluetooth", "البلوتوث"], ["ports", "Ports", "المنافذ"], ["speakers", "Speakers", "مكبرات الصوت"]]),
+      section("Design & box", "التصميم والعلبة", [["dimensions", "Dimensions", "الأبعاد"], ["weight", "Weight", "الوزن", "g"], ["included_accessories", "In the box", "محتويات العلبة"]]),
     ] },
   },
   {
@@ -56,8 +58,8 @@ export const SPECIFICATION_PRESETS: Preset[] = [
     aliases: ["laptops", "laptop", "notebook", "notebooks", "macbook", "computers", "لابتوب"],
     template: { sections: [
       section("Processor & memory", "المعالج والذاكرة", [["processor", "Processor", "المعالج"], ["ram", "RAM", "الذاكرة العشوائية", "GB"], ["storage", "SSD / storage", "سعة التخزين", "GB"], ["graphics", "Graphics", "بطاقة الرسوميات"]]),
-      section("Screen", "الشاشة", [["display_size", "Screen size", "حجم الشاشة", "inches"], ["display_resolution", "Resolution", "الدقة"], ["display_type", "Panel technology", "تقنية الشاشة"], ["refresh_rate", "Refresh rate", "معدل التحديث", "Hz"]]),
-      section("Other details", "تفاصيل أخرى", [["operating_system", "Operating system", "نظام التشغيل"], ["battery_capacity", "Battery capacity", "سعة البطارية", "Wh"], ["ports", "Ports", "المنافذ"], ["weight", "Weight", "الوزن", "kg"], ["keyboard_layout", "Keyboard layout", "توزيع لوحة المفاتيح"]]),
+      section("Screen", "الشاشة", [["display_size", "Screen size", "حجم الشاشة", "inches"], ["display_resolution", "Resolution", "الدقة"], ["display_type", "Panel technology", "تقنية الشاشة"], ["refresh_rate", "Refresh rate", "معدل التحديث", "Hz"], ["display_brightness", "Brightness", "السطوع"], ["touchscreen", "Touchscreen", "شاشة لمس"]]),
+      section("Other details", "تفاصيل أخرى", [["operating_system", "Operating system", "نظام التشغيل"], ["battery_capacity", "Battery capacity", "سعة البطارية", "Wh"], ["charging_power", "Charger", "الشاحن", "W"], ["ports", "Ports", "المنافذ"], ["wifi", "Wi-Fi", "الواي فاي"], ["bluetooth_version", "Bluetooth", "البلوتوث"], ["webcam", "Webcam", "كاميرا الويب"], ["keyboard_layout", "Keyboard layout", "توزيع لوحة المفاتيح"], ["keyboard_backlight", "Keyboard backlight", "إضاءة لوحة المفاتيح"], ["dimensions", "Dimensions", "الأبعاد"], ["weight", "Weight", "الوزن", "kg"], ["included_accessories", "In the box", "محتويات العلبة"]]),
     ] },
   },
   {
@@ -74,9 +76,9 @@ export const SPECIFICATION_PRESETS: Preset[] = [
     id: "smartwatches", label: "Smartwatches", labelAr: "الساعات الذكية",
     aliases: ["smartwatches", "smartwatch", "smart-watch", "smart-watches", "watches", "fitness-bands", "smart-band", "ساعات-ذكية"],
     template: { sections: [
-      section("Display & design", "الشاشة والتصميم", [["display_size", "Display size", "حجم الشاشة", "inches"], ["display_type", "Display type", "نوع الشاشة"], ["case_size", "Case size", "حجم الهيكل", "mm"], ["water_resistance", "Water rating", "مقاومة الماء"]]),
+      section("Display & design", "الشاشة والتصميم", [["display_size", "Display size", "حجم الشاشة", "inches"], ["display_type", "Display type", "نوع الشاشة"], ["case_size", "Case size", "حجم الهيكل", "mm"], ["build_materials", "Case & strap materials", "مواد الهيكل والسوار"], ["water_resistance", "Water rating", "مقاومة الماء"], ["weight", "Weight", "الوزن", "g"]]),
       section("Health & activity", "الصحة والنشاط", [["health_sensors", "Health sensors", "حساسات الصحة"], ["gps", "GPS", "تحديد الموقع"], ["sports_modes", "Sports modes", "أنماط الرياضة"]]),
-      section("Connectivity & power", "الاتصال والبطارية", [["compatibility", "Phone compatibility", "التوافق"], ["connectivity", "Connectivity", "الاتصال"], ["battery_life", "Battery life", "عمر البطارية", "days"], ["charging_type", "Charging type", "نوع الشحن"]]),
+      section("Connectivity & power", "الاتصال والبطارية", [["compatibility", "Phone compatibility", "التوافق"], ["connectivity", "Connectivity", "الاتصال"], ["bluetooth_version", "Bluetooth", "البلوتوث"], ["calls", "Calls", "المكالمات"], ["nfc_payments", "NFC payments", "الدفع عبر NFC"], ["battery_life", "Battery life", "عمر البطارية", "days"], ["charging_type", "Charging type", "نوع الشحن"], ["operating_system", "Operating system", "نظام التشغيل"], ["storage", "Storage", "التخزين", "GB"]]),
     ] },
   },
   {

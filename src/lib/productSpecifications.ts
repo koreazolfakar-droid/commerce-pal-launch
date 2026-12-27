@@ -140,13 +140,13 @@ function hasUnit(value: string, unit: string) {
 export function displaySpecificationValue(value: string, unit?: string) {
   const trimmed = value.trim();
   if (!trimmed || !unit || hasUnit(trimmed, unit)) return trimmed;
+  // Free text ("Not supported", "Up to 8K at 30fps") is shown as written. Only
+  // a bare number gets the field's unit, so "6.7" still reads "6.7 in".
+  if (!/^\d+(?:[.,]\d+)?$/u.test(trimmed)) return trimmed;
 
   const normalizedUnit = unit.toLowerCase();
   if (normalizedUnit === "bluetooth") return `Bluetooth ${trimmed}`;
-  if (normalizedUnit === "inches" || normalizedUnit === "inch") {
-    if (/["″]$/.test(trimmed) || /\b(?:in|inch|inches)\b/i.test(trimmed)) return trimmed;
-    return `${trimmed} in`;
-  }
+  if (normalizedUnit === "inches" || normalizedUnit === "inch") return `${trimmed} in`;
   return `${trimmed} ${unit}`;
 }
 
@@ -192,21 +192,16 @@ export function specificationKeyFromAiField(field: string) {
   return normalizeSpecificationKey(field.slice("spec__".length));
 }
 
-export function validateSpecificationValue(field: ProductSpecificationField, value: string) {
-  const trimmed = value.trim();
-  if (!trimmed) return "";
-
-  const unit = field.unit?.trim().toLowerCase();
-  if (!unit) return "";
-
-  const numberLikeUnits = new Set(["gb", "tb", "mb", "mah", "w", "hz", "inches", "inch"]);
-  if (numberLikeUnits.has(unit) && !/\d/.test(trimmed)) {
-    return `${field.label} should include a numeric value for ${field.unit}.`;
-  }
-
-  if (unit === "bluetooth" && !/\d/.test(trimmed)) {
-    return `${field.label} should include a Bluetooth version number.`;
-  }
-
-  return "";
+/**
+ * Specification values are free text. A unit on a field is only a hint for the
+ * example and for how the store shows a bare number ("6.7" -> "6.7 in"); it
+ * never rejects what the merchant writes, such as "12 GB LPDDR5X" or
+ * "100W wired, 50W wireless". The database check matches this (migration
+ * 20261227180000_free_text_product_specifications). Kept so callers and saved
+ * imports keep one place to ask; it returns an empty message for any value.
+ */
+export function validateSpecificationValue(_field: ProductSpecificationField, value: string) {
+  return value.length > MAX_SPEC_VALUE_LENGTH
+    ? `Keep specifications under ${MAX_SPEC_VALUE_LENGTH} characters.`
+    : "";
 }

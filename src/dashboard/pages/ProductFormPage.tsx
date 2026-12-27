@@ -84,6 +84,7 @@ import { createDashboardBrand, normalizeBrandSlug } from "@/dashboard/data/brand
 import { createDashboardCollection } from "@/dashboard/data/collections";
 import {
   attachDashboardCategorySpecTemplate,
+  extendDashboardCategorySpecTemplate,
   showDashboardCategoryInStore,
   createDashboardCategory,
 } from "@/dashboard/data/categories";
@@ -119,6 +120,7 @@ import {
   type ProductTypeProfile,
 } from "@/dashboard/lib/productTypes";
 import { specificationPresetById } from "@/lib/specificationPresets";
+import { expandSpecificationTemplate } from "@/lib/specificationTemplateMerge";
 import { valuesForHiddenSections } from "@/dashboard/lib/productFormSections";
 import { getProductImageResolution } from "@/dashboard/lib/imageProcessing";
 import {
@@ -853,6 +855,66 @@ export default function ProductFormPage({ id }: { id?: string }) {
     } finally {
       setTypeBusy(null);
     }
+  };
+
+  // Ready-made fields the selected category lacks (e.g. screen protection,
+  // graphics and weight for a phone category made with fewer fields).
+  const moreSpecificationFields = useMemo(() => {
+    if (!selectedCategory || !selectedProductType || isServiceType(selectedProductType)) return null;
+    const ready = productTypeTemplate(selectedProductType.id);
+    if (!ready) return null;
+    const merged = expandSpecificationTemplate(selectedCategory.specTemplate, ready);
+    if (!merged.added) return null;
+    const present = new Set(specificationKeys(selectedCategory.specTemplate));
+    const preview = merged.template.sections
+      .flatMap((section) => section.fields)
+      .filter((field) => !present.has(field.key))
+      .slice(0, 6)
+      .map((field) => (ar ? field.labelAr || field.label : field.label));
+    return { count: merged.added, preview, template: ready };
+  }, [selectedCategory, selectedProductType, ar]);
+  const [addingMoreFields, setAddingMoreFields] = useState(false);
+  const addMoreSpecificationFields = async () => {
+    if (!selectedCategory || !moreSpecificationFields || addingMoreFields) return;
+    setAddingMoreFields(true);
+    try {
+      const { category, added } = await extendDashboardCategorySpecTemplate(
+        selectedCategory.id,
+        moreSpecificationFields.template,
+      );
+      setCategories((current) =>
+        current.map((item) => (item.id === category.id ? { ...item, specTemplate: category.specTemplate } : item)),
+      );
+      toast.success(
+        ar
+          ? `انضاف ${added} حقل لفئة «${category.name}». قيم المنتجات التانية ما تغيّرت.`
+          : `Added ${added} fields to “${category.name}”. Other products keep their values.`,
+      );
+    } catch (cause) {
+      toast.error(
+        cause instanceof Error
+          ? cause.message
+          : ar
+            ? "ما قدرنا نضيف الحقول. جرّب مرة تانية."
+            : "The fields could not be added. Try again.",
+      );
+    } finally {
+      setAddingMoreFields(false);
+    }
+  };
+  const addCustomSpecifications = (rows: Array<{ name: string; value: string }>) => {
+    setCatalogDetails((current) => {
+      const taken = new Set(current.customSpecs.map((row) => row.name.trim().toLowerCase()));
+      const next = [...current.customSpecs];
+      for (const row of rows) {
+        const name = row.name.trim().slice(0, 100);
+        const value = row.value.trim().slice(0, 500);
+        if (!name || !value || taken.has(name.toLowerCase()) || next.length >= 24) continue;
+        taken.add(name.toLowerCase());
+        next.push({ name, value });
+      }
+      return { ...current, customSpecs: next };
+    });
   };
 
   const [showingCategory, setShowingCategory] = useState(false);
@@ -2289,6 +2351,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
   );
   const setupGuide = (
       <ProductFormMap
+        compact={stackedLayout}
         sections={[
           ...(showKindPanel
             ? [{ id: "product-kind", label: ar ? `تفاصيل ${kind.labelAr}` : `${kind.label} details`, complete: attributeCheck.valid }]
@@ -2358,11 +2421,13 @@ export default function ProductFormPage({ id }: { id?: string }) {
         {t("← Back to products")}
       </button>
 
-      <div className="dashboard-editor-header pf-header mb-7 flex flex-col justify-between gap-5 xl:flex-row xl:items-end">
+      <div className="dashboard-editor-header pf-header mb-5 flex flex-col justify-between gap-5 xl:flex-row xl:items-end">
         <div>
-          <div className="dashboard-page-eyebrow mb-2">
-            {t("Catalog /")} {id ? t("Edit product") : t("New product")}
-          </div>
+          {id ? (
+            <div className="dashboard-page-eyebrow mb-2">
+              {t("Catalog /")} {t("Edit product")}
+            </div>
+          ) : null}
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <h1 className="dashboard-page-title min-w-0 break-words text-foreground">
               {id ? form.title || t("Edit product") : t("Add a product")}
@@ -2609,26 +2674,6 @@ export default function ProductFormPage({ id }: { id?: string }) {
         className="dashboard-editor-grid grid min-w-0 items-start gap-5 xl:grid-cols-[minmax(0,1.5fr)_minmax(300px,1fr)]"
       >
         <div className="dashboard-product-main space-y-4">
-          {showKindPanel ? (
-          <Panel
-            id="product-kind"
-            title={ar ? `تفاصيل ${kind.labelAr}` : `${kind.label} details`}
-            subtitle={ar ? kind.hintAr : kind.hint}
-          >
-            <div className="p-5">
-              <ProductKindFields
-                kindId={kind.id}
-                values={attributes}
-                onValueChange={changeAttribute}
-                errors={showAttributeErrors ? attributeCheck.errors : []}
-                multiVariant={variantLocked}
-                ar={ar}
-                colorImageSources={[...pendingImages.map((image) => image.preview), form.imageUrl]}
-                hiddenFields={hiddenKindFields}
-              />
-            </div>
-          </Panel>
-          ) : null}
           <Panel
             id="product-information"
             title={ar ? "المعلومات العامة" : "General Information"}
@@ -2790,6 +2835,27 @@ export default function ProductFormPage({ id }: { id?: string }) {
             </div>
           </Panel>
           {stackedLayout ? commercePanels : null}
+          {/* The type's own fields (model, storage, colour) follow the name and price. */}
+          {showKindPanel ? (
+          <Panel
+            id="product-kind"
+            title={ar ? `تفاصيل ${kind.labelAr}` : `${kind.label} details`}
+            subtitle={ar ? kind.hintAr : kind.hint}
+          >
+            <div className="p-5">
+              <ProductKindFields
+                kindId={kind.id}
+                values={attributes}
+                onValueChange={changeAttribute}
+                errors={showAttributeErrors ? attributeCheck.errors : []}
+                multiVariant={variantLocked}
+                ar={ar}
+                colorImageSources={[...pendingImages.map((image) => image.preview), form.imageUrl]}
+                hiddenFields={hiddenKindFields}
+              />
+            </div>
+          </Panel>
+          ) : null}
 
           {showSection("condition") ? (
           <OptionalPanel
@@ -3179,6 +3245,18 @@ export default function ProductFormPage({ id }: { id?: string }) {
                 onChange={changeSpecification}
                 onAiApply={applyAiPatch}
                 productTypeId={selectedProductType?.id}
+                onAddCustom={addCustomSpecifications}
+                moreFields={
+                  moreSpecificationFields
+                    ? {
+                        count: moreSpecificationFields.count,
+                        preview: moreSpecificationFields.preview,
+                        busy: addingMoreFields,
+                        disabled: loading || saving || pendingAction !== null || creatingReference,
+                        onAdd: () => void addMoreSpecificationFields(),
+                      }
+                    : null
+                }
               />
               ) : (
                 <ProductSpecificationSetup
