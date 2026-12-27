@@ -4,6 +4,7 @@ import { MessageCircle, X } from "lucide-react";
 import { useLocation } from "wouter";
 import { useCustomerAuth } from "@/components/customer-auth/CustomerAuthProvider";
 import { useSupportInboxSignals } from "@/components/support/useSupportInboxSignals";
+import { useDashboardIdentity } from "@/dashboard/contexts/DashboardIdentityContext";
 import { useLanguage } from "@/dashboard/i18n";
 import { loadSupportInbox, SUPPORT_ERROR_REFRESH_MS } from "@/lib/supportChat";
 
@@ -17,6 +18,7 @@ export default function DashboardChatAlerts() {
 function ChatAlerts({ viewerId }: { viewerId: string }) {
   const { lang } = useLanguage();
   const ar = lang === "ar";
+  const { role } = useDashboardIdentity();
   const [, navigate] = useLocation();
   const [selected, setSelected] = useState("");
   const [dismissed, setDismissed] = useState<Record<string, string>>({});
@@ -43,7 +45,7 @@ function ChatAlerts({ viewerId }: { viewerId: string }) {
         <button className="grid size-11 place-items-center" aria-label={closeLabel} onClick={() => setSelected("")}><X size={18} /></button>
       </header>
       <Suspense fallback={<p role="status" className="p-3">{ar ? "جارٍ التحميل…" : "Loading…"}</p>}>
-        <Thread key={selected} viewerId={viewerId} customerId={selected} sender="support" ar={ar} />
+        <Thread key={selected} viewerId={viewerId} customerId={selected} sender="support" ar={ar} canDelete={role === "admin"} onUnblocked={() => setSelected("")} />
       </Suspense>
     </section>
   );
