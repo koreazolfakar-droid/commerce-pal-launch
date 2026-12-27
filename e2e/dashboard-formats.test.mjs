@@ -46,3 +46,17 @@ test("dashboard pages share one formatter instead of per-page Arabic locales", a
   assert.match(orders, /lang === "ar" \? "ar-u-nu-latn" : "en-US"/);
   assert.doesNotMatch(orders, /toLocaleString\(\[\]/);
 });
+
+test("recent movements read as relative time, older ones as a short date", async () => {
+  const { formatShortTime } = await import("../src/dashboard/lib/format.ts");
+  const now = Date.parse("2026-12-27T12:00:00Z");
+  const at = (value) => formatShortTime(value, "en", now);
+  assert.equal(at("2026-12-27T10:00:00Z"), "2h ago");
+  assert.equal(at("2026-12-24T12:00:00Z"), "3d ago");
+  assert.equal(at("2026-11-28T12:00:00Z"), "Nov 28");
+  assert.equal(at("2025-11-28T12:00:00Z"), "Nov 28, 2025");
+  // A device clock slightly behind the server never shows a future time.
+  assert.equal(at("2026-12-27T12:01:00Z"), "now");
+  assert.doesNotMatch(formatShortTime("2026-11-28T12:00:00Z", "ar", now), /[\u0660-\u0669]/);
+  assert.equal(at("not a date"), "not a date");
+});

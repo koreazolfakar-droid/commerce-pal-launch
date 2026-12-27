@@ -47,3 +47,29 @@ export function formatDateTime(value: string | number | Date, lang: DashboardLan
     minute: "2-digit",
   });
 }
+
+/** Recent times as "2h ago"; older ones as "Nov 28", with the year when it is not this year. */
+export function formatShortTime(
+  value: string | number | Date,
+  lang: DashboardLanguage | string,
+  now = Date.now(),
+) {
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return String(value);
+  const minutes = Math.max(0, Math.floor((now - date.getTime()) / 60_000));
+  if (minutes < 7 * 1440) {
+    const relative = new Intl.RelativeTimeFormat(dashboardLocale(lang), {
+      numeric: "auto",
+      style: "narrow",
+    });
+    if (minutes < 1) return relative.format(0, "second");
+    if (minutes < 60) return relative.format(-minutes, "minute");
+    if (minutes < 1440) return relative.format(-Math.floor(minutes / 60), "hour");
+    return relative.format(-Math.floor(minutes / 1440), "day");
+  }
+  return date.toLocaleDateString(dashboardLocale(lang), {
+    month: "short",
+    day: "numeric",
+    ...(date.getFullYear() === new Date(now).getFullYear() ? {} : { year: "numeric" }),
+  });
+}

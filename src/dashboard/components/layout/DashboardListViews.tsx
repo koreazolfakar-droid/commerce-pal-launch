@@ -8,11 +8,12 @@ type View = { name: string; query: string };
 export default function DashboardListViews({
   scope,
   keys,
-  presets,
+  presets = [],
 }: {
   scope: string;
   keys: readonly string[];
-  presets: View[];
+  /** Leave out when the page already offers these filters, for example as tabs. */
+  presets?: View[];
 }) {
   const { t } = useLanguage();
   const [path, navigate] = useLocation();
@@ -63,9 +64,13 @@ export default function DashboardListViews({
     const candidate = new URLSearchParams(view.query);
     return keys.every((key) => (candidate.get(key) || "") === (params.get(key) || ""));
   };
+  const hasViews = presets.length + saved.length > 0;
+  if (!hasViews && !filterQuery) return null;
   return (
     <section className="dashboard-list-views" aria-label={t("List views")}>
-      <span className="text-xs font-semibold text-muted-foreground">{t("Views")}</span>
+      {hasViews && (
+        <span className="text-xs font-semibold text-muted-foreground">{t("Views")}</span>
+      )}
       {[...presets, ...saved].map((view, index) => (
         <div
           key={`${index}-${view.name}`}
