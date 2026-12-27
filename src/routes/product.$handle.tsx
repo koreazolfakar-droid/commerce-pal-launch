@@ -755,6 +755,7 @@ function ProductDetails({ product }: { product: StoreProduct }) {
                     ) : (
                       <Button
                         size="lg"
+                        data-testid="product-add-to-cart"
                         onClick={() => handleAddToCart()}
                         disabled={busy}
                         className="press h-auto min-h-12 min-w-0 flex-1 justify-between gap-3 rounded-xl px-4 py-2 text-[15px] font-semibold"
@@ -779,6 +780,7 @@ function ProductDetails({ product }: { product: StoreProduct }) {
                   <Button
                     size="lg"
                     variant="outline"
+                    data-testid="product-buy-now"
                     onClick={() => handleAddToCart(true)}
                     disabled={busy}
                     className="press h-auto min-h-11 gap-1.5 rounded-xl border-border bg-card px-3 py-2 text-sm font-semibold"

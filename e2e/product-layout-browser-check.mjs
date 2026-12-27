@@ -55,7 +55,9 @@ export async function runProductLayoutChecks({ language = 'en', fixture = false 
   check(visible(bottomNav) === (innerWidth < 1024), 'standard responsive navigation');
   check(document.documentElement.scrollWidth <= innerWidth + 1, 'no horizontal overflow');
   check(document.documentElement.dir === (language === 'ar' ? 'rtl' : 'ltr'), 'correct writing direction');
-  const [add, buy] = buyBox.querySelectorAll('[data-testid="product-purchase-actions"] button');
+  // The quantity stepper sits in the same row, so pick the two actions by name.
+  const add = buyBox.querySelector('[data-testid="product-add-to-cart"]');
+  const buy = buyBox.querySelector('[data-testid="product-buy-now"]');
   check(visible(add) && visible(buy) && !add.disabled && !buy.disabled, 'both inline purchase actions are available');
   const addBox = add.getBoundingClientRect();
   const buyBoxRect = buy.getBoundingClientRect();

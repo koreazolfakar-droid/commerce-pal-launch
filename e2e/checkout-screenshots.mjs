@@ -66,7 +66,11 @@ try {
           type: "jpeg",
           quality: 70,
         });
-        const add = page.locator('[data-testid="product-purchase-actions"] button').first();
+        // The new layout names the button; the old one had it first in the row.
+        const named = page.locator('[data-testid="product-add-to-cart"]');
+        const add = (await named.count())
+          ? named
+          : page.locator('[data-testid="product-purchase-actions"] button').first();
         if (await add.isEnabled().catch(() => false)) {
           await add.click();
           await page.waitForTimeout(1_200);
