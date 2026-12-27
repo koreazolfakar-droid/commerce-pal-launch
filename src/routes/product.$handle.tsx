@@ -5,7 +5,6 @@ import { createFileRoute, Link, notFound, useRouter } from "@tanstack/react-rout
 import { useQuery } from "@tanstack/react-query";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import {
-  Check,
   ChevronDown,
   ChevronRight,
   Heart,
@@ -272,7 +271,6 @@ function ProductDetails({ product }: { product: StoreProduct }) {
     () => productPrimaryVariant(product)?.id,
   );
   const [viewedImage, setViewedImage] = useState<string>();
-  const [quantity, setQuantity] = useState(1);
   const [pending, setPending] = useState<"cart" | "buy" | null>(null);
 
   const selectedVariant = useMemo(
@@ -324,6 +322,7 @@ function ProductDetails({ product }: { product: StoreProduct }) {
   );
 
   const addItem = useCartStore((state) => state.addItem);
+  const updateCartQuantity = useCartStore((state) => state.updateQuantity);
   const cartLoading = useCartStore((state) => state.isLoading);
   const inCartQuantity = useCartStore(
     (state) => state.items.find((item) => item.variantId === selectedVariant?.id)?.quantity ?? 0,
@@ -351,13 +350,11 @@ function ProductDetails({ product }: { product: StoreProduct }) {
     if (!next) return;
     setSelectedVariantId(next.id);
     setViewedImage(undefined);
-    setQuantity(1);
   };
 
   const handlePackageSelect = (variantId: string) => {
     setSelectedVariantId(variantId);
     setViewedImage(undefined);
-    setQuantity(1);
   };
 
   const handleShare = async () => {
@@ -378,7 +375,8 @@ function ProductDetails({ product }: { product: StoreProduct }) {
     if (!selectedVariant || pending !== null || cartLoading || !inStock) return;
     const variantId = selectedVariant.id;
     const before = useCartStore.getState().items.find((item) => item.variantId === variantId)?.quantity ?? 0;
-    if (before >= maxQuantity) {
+    if (before > 0) {
+      // Already in the cart: the stepper changes the amount, "Buy now" goes to pay.
       if (checkout) await router.navigate({ to: "/checkout" });
       return;
     }
@@ -389,7 +387,7 @@ function ProductDetails({ product }: { product: StoreProduct }) {
         variantId: selectedVariant.id,
         variantTitle: selectedVariant.title,
         price: selectedVariant.price,
-        quantity,
+        quantity: 1,
         selectedOptions: selectedVariant.selectedOptions ?? [],
       });
       if (!success) {
@@ -411,6 +409,21 @@ function ProductDetails({ product }: { product: StoreProduct }) {
     }
   };
 
+  // Once the product is in the cart, − and + change the cart itself;
+  // − at 1 takes it out and the button goes back to "Add to cart".
+  const changeCartQuantity = async (next: number) => {
+    if (!selectedVariant || pending !== null || cartLoading) return;
+    const success = await updateCartQuantity(selectedVariant.id, Math.min(next, maxQuantity));
+    if (!success) {
+      toast.error(t("addToCartFailed"), { position: "top-center" });
+    } else if (next <= 0) {
+      toast.success(
+        language === "ar" ? `${displayTitle}: انشالت من السلة` : `${displayTitle}: removed from cart`,
+        { position: "top-center" },
+      );
+    }
+  };
+
   const price = selectedVariant?.price ?? node.priceRange.minVariantPrice;
   const priceLabel = formatPrice(price.amount, price.currencyCode);
   const compareAt = selectedVariant
@@ -425,7 +438,7 @@ function ProductDetails({ product }: { product: StoreProduct }) {
   const whatsappOrderUrl = productWhatsAppUrl({
     title: displayTitle,
     url: absoluteUrl(`/product/${node.handle}`),
-    quantity,
+    quantity: Math.max(1, inCartQuantity),
     options: selectedVariant?.selectedOptions ?? [],
     whatsappNumber,
     storeName,
@@ -534,9 +547,6 @@ function ProductDetails({ product }: { product: StoreProduct }) {
       ? Math.max(0, Math.min(99, Math.trunc(selectedVariant.stockQuantity ?? 0)))
       : 99;
 
-  useEffect(() => {
-    setQuantity((current) => Math.max(1, Math.min(current, Math.max(1, maxQuantity))));
-  }, [maxQuantity, selectedVariant?.id]);
   const lowStock =
     inStock &&
     Boolean(selectedVariant?.trackInventory) &&
@@ -703,21 +713,22 @@ function ProductDetails({ product }: { product: StoreProduct }) {
             <div ref={purchaseActionsRef} data-testid="product-purchase-actions" className="grid gap-2.5">
               {inStock ? (
                 <>
-                  <div className="flex min-w-0 items-stretch gap-2.5">
-                    {maxQuantity > 1 && (
+                  {inCartQuantity > 0 ? (
+                    // In the cart: the stepper is the cart amount, next to the way to the cart.
+                    <div className="flex min-w-0 items-stretch gap-2.5">
                       <div
                         data-testid="product-quantity"
                         role="group"
                         className="flex h-12 shrink-0 items-center rounded-xl border border-border/70 bg-surface/50"
-                        aria-label={language === "ar" ? "الكمية" : "Quantity"}
+                        aria-label={language === "ar" ? "الكمية في السلة" : "Quantity in cart"}
                       >
                         <Button
                           variant="ghost"
                           size="icon"
                           className="size-11 rounded-xl"
-                          onClick={() => setQuantity((value) => Math.max(1, value - 1))}
-                          disabled={busy || quantity <= 1}
-                          aria-label={t("decreaseQuantity")}
+                          onClick={() => changeCartQuantity(inCartQuantity - 1)}
+                          disabled={busy}
+                          aria-label={inCartQuantity <= 1 ? t("removeItem") : t("decreaseQuantity")}
                         >
                           <Minus className="h-4 w-4" />
                         </Button>
@@ -725,58 +736,42 @@ function ProductDetails({ product }: { product: StoreProduct }) {
                           className="w-6 text-center text-sm font-semibold tabular-nums"
                           aria-live="polite"
                         >
-                          {quantity}
+                          {inCartQuantity}
                         </span>
                         <Button
                           variant="ghost"
                           size="icon"
                           className="size-11 rounded-xl"
-                          onClick={() => setQuantity((value) => Math.min(maxQuantity, value + 1))}
-                          disabled={busy || quantity >= maxQuantity}
+                          onClick={() => changeCartQuantity(inCartQuantity + 1)}
+                          disabled={busy || inCartQuantity >= maxQuantity}
                           aria-label={t("increaseQuantity")}
                         >
                           <Plus className="h-4 w-4" />
                         </Button>
                       </div>
-                    )}
-                    {inCartQuantity >= maxQuantity ? (
-                      // Everything in stock is already in the cart: the main action opens it.
                       <Button
                         asChild
                         size="lg"
                         className="press h-auto min-h-12 min-w-0 flex-1 gap-2 rounded-xl px-4 py-2 text-[15px] font-semibold"
                       >
                         <Link to="/cart" data-testid="product-view-cart">
-                          <span className="truncate">
-                            {language === "ar" ? "في سلتك · عرض السلة" : "In your cart · View cart"}
-                          </span>
+                          <span className="truncate">{language === "ar" ? "عرض السلة" : "View cart"}</span>
                         </Link>
                       </Button>
-                    ) : (
-                      <Button
-                        size="lg"
-                        data-testid="product-add-to-cart"
-                        onClick={() => handleAddToCart()}
-                        disabled={busy}
-                        className="press h-auto min-h-12 min-w-0 flex-1 justify-between gap-3 rounded-xl px-4 py-2 text-[15px] font-semibold"
-                      >
-                        <span className="flex min-w-0 items-center gap-2">
-                          {pending === "cart" && (
-                            <Loader2 aria-hidden className="h-4 w-4 shrink-0 animate-spin" />
-                          )}
-                          <span className="truncate">
-                            {inCartQuantity > 0
-                              ? language === "ar" ? "أضف المزيد" : "Add more"
-                              : t("addToCart")}
-                          </span>
-                        </span>
-                        {/* The price is read out once, next to the title; here it only helps the eye. */}
-                        <bdi aria-hidden className="shrink-0 tabular-nums opacity-90">
-                          {formatPrice(Number(price.amount) * quantity, price.currencyCode)}
-                        </bdi>
-                      </Button>
-                    )}
-                  </div>
+                    </div>
+                  ) : (
+                    // The price already sits under the title, so the button carries only the action.
+                    <Button
+                      size="lg"
+                      data-testid="product-add-to-cart"
+                      onClick={() => handleAddToCart()}
+                      disabled={busy}
+                      className="press h-auto min-h-12 w-full min-w-0 gap-2 rounded-xl px-4 py-2 text-[15px] font-semibold"
+                    >
+                      {pending === "cart" && <Loader2 aria-hidden className="h-4 w-4 shrink-0 animate-spin" />}
+                      {t("addToCart")}
+                    </Button>
+                  )}
                   <Button
                     size="lg"
                     variant="outline"
@@ -788,27 +783,8 @@ function ProductDetails({ product }: { product: StoreProduct }) {
                     {pending === "buy" && <Loader2 aria-hidden className="h-4 w-4 animate-spin" />}
                     {language === "ar" ? "اشترِ الآن" : "Buy now"}
                   </Button>
-                  {/* One line under the buttons: the delivery promise, or what is already in the cart. */}
-                  <div role="status" aria-live="polite" aria-atomic="true" className="min-h-6">
-                    {inCartQuantity > 0 ? (
-                      <p
-                        data-testid="product-in-cart"
-                        className="flex flex-wrap items-center justify-center gap-x-2 text-center text-[13px] leading-6"
-                      >
-                        <span className="inline-flex items-center gap-1 font-semibold text-success">
-                          <Check aria-hidden className="h-3.5 w-3.5 shrink-0" />
-                          {language === "ar"
-                            ? `تمت الإضافة إلى السلة (${inCartQuantity})`
-                            : `Added to cart (${inCartQuantity})`}
-                        </span>
-                        <Link
-                          to="/cart"
-                          className="font-semibold text-foreground underline underline-offset-4"
-                        >
-                          {language === "ar" ? "عرض السلة" : "View cart"}
-                        </Link>
-                      </p>
-                    ) : (
+                  {/* One line under the buttons: the delivery promise. */}
+                  <div className="min-h-6">
                       <p
                         data-testid="product-delivery-line"
                         className="flex items-center justify-center gap-1.5 text-pretty text-center text-[13px] leading-6 text-muted-foreground"
@@ -825,7 +801,6 @@ function ProductDetails({ product }: { product: StoreProduct }) {
                           </span>
                         </span>
                       </p>
-                    )}
                   </div>
                 </>
               ) : (
@@ -1016,7 +991,7 @@ function ProductDetails({ product }: { product: StoreProduct }) {
                 <bdi>{priceLabel}</bdi>
               </p>
             </div>
-            {inCartQuantity >= maxQuantity ? (
+            {inCartQuantity > 0 ? (
               <Button asChild className="press min-h-12 shrink-0 gap-2 rounded-xl px-4 text-sm font-semibold">
                 <Link to="/cart">
                   {language === "ar" ? "عرض السلة" : "View cart"}
@@ -1029,9 +1004,7 @@ function ProductDetails({ product }: { product: StoreProduct }) {
                 className="press min-h-12 shrink-0 gap-2 rounded-xl px-4 text-sm font-semibold"
               >
                 {pending === "cart" && <Loader2 aria-hidden className="h-4 w-4 animate-spin" />}
-                {inCartQuantity > 0
-                  ? language === "ar" ? "أضف المزيد" : "Add more"
-                  : t("addToCart")}
+                {t("addToCart")}
               </Button>
             )}
           </div>
