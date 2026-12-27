@@ -11,28 +11,19 @@ export async function runProductLayoutChecks({ language = 'en', fixture = false 
   check(Boolean(buyBox), 'purchase panel rendered');
   await wait(() => document.body.dataset.language === language, 'locale hydration');
   const quantity = () => document.querySelector('[data-testid="product-quantity"] [aria-live]');
-  const increase = buyBox.querySelector('button[aria-label="' + (language === 'ar' ? 'زيادة الكمية' : 'Increase quantity') + '"]');
-  const decrease = buyBox.querySelector('button[aria-label="' + (language === 'ar' ? 'تقليل الكمية' : 'Decrease quantity') + '"]');
-  check(Boolean(increase && decrease), 'quantity controls have accessible names');
-  increase.click();
-  await wait(() => quantity().textContent.trim() === '2', 'React quantity interaction');
-  check(!decrease.disabled, 'quantity updates after hydration');
-  decrease.click(); await wait(() => quantity().textContent.trim() === '1', 'quantity decrement');
-  check(decrease.disabled, 'quantity cannot fall below one');
+  const quantityButton = (name) => buyBox.querySelector('button[aria-label="' + name + '"]');
+  check(!document.querySelector('[data-testid="product-quantity"]'), 'quantity controls stay hidden before adding to cart');
   if (fixture) {
     const storage = buyBox.querySelector('button[aria-label="' + (language === 'ar' ? 'التخزين' : 'Storage') + ': 512GB"]');
     check(Boolean(storage && !storage.disabled), 'second variant is selectable');
     storage.click(); await wait(() => storage.getAttribute('aria-pressed') === 'true', 'variant selection');
     check(buyBox.querySelector('[data-testid="product-price"]').textContent.includes('599.00'), 'variant price follows actual selected variant');
-    check(quantity().textContent.trim() === '1', 'variant selection resets quantity');
-    for (let i = 1; i < 20; i++) { increase.click(); await wait(() => Number(quantity().textContent) === i + 1, 'stock bound increment'); }
-    check(increase.disabled, 'quantity stops at the real stock limit');
-    for (let i = 20; i > 2; i--) { decrease.click(); await wait(() => Number(quantity().textContent) === i - 1, 'stock bound decrement'); }
+    check(!document.querySelector('[data-testid="product-quantity"]'), 'unadded variant has no quantity controls');
   } else {
     check(buyBox.querySelectorAll('[data-testid="product-fixed-option"]').length === 2, 'single color and storage are facts instead of redundant buttons');
     check(buyBox.textContent.includes('128GB'), 'storage has a readable unit');
     check(!document.querySelector('[data-testid="product-key-features"]'), 'selected storage is not repeated as a feature');
-    increase.click(); await wait(() => quantity().textContent.trim() === '2', 'quantity increment');
+    check(!document.querySelector('[data-testid="product-quantity"]'), 'quantity controls remain hidden before first add');
   }
   const info = document.querySelector('[data-testid="product-information"]');
   const specs = info.querySelector('[data-product-detail="specifications"]');
@@ -62,7 +53,21 @@ export async function runProductLayoutChecks({ language = 'en', fixture = false 
   check(addBox.top === buyBoxRect.top && addBox.height === buyBoxRect.height && addBox.height >= 44, 'purchase buttons align with accessible touch targets');
   check(language === 'ar' ? addBox.left >= buyBoxRect.right : addBox.right <= buyBoxRect.left, 'purchase buttons sit side by side in reading order');
   add.click();
-  await wait(() => JSON.parse(localStorage.getItem('space-call-cart') || '{}').state?.items?.some(item => item.quantity === 2), 'persisted cart');
+  await wait(() => JSON.parse(localStorage.getItem('space-call-cart') || '{}').state?.items?.some(item => item.quantity === 1), 'first item added to cart');
+  await wait(() => Boolean(quantity()) && quantity().textContent.trim() === '1', 'quantity controls appear after adding');
+  const increase = quantityButton(language === 'ar' ? 'زيادة الكمية' : 'Increase quantity');
+  const decrease = quantityButton(language === 'ar' ? 'تقليل الكمية' : 'Decrease quantity');
+  check(Boolean(increase && decrease), 'quantity controls have accessible names after adding');
+  if (fixture) {
+    for (let i = 1; i < 20; i++) { increase.click(); await wait(() => Number(quantity().textContent) === i + 1, 'stock bound increment'); }
+    check(increase.disabled, 'quantity stops at the real stock limit');
+    for (let i = 20; i > 2; i--) { decrease.click(); await wait(() => Number(quantity().textContent) === i - 1, 'stock bound decrement'); }
+  } else {
+    increase.click(); await wait(() => quantity().textContent.trim() === '2', 'cart quantity increment');
+    decrease.click(); await wait(() => quantity().textContent.trim() === '1', 'cart quantity decrement');
+    increase.click(); await wait(() => quantity().textContent.trim() === '2', 'cart quantity restored');
+  }
+  await wait(() => JSON.parse(localStorage.getItem('space-call-cart') || '{}').state?.items?.some(item => item.quantity === 2), 'persisted cart quantity');
   const cart = JSON.parse(localStorage.getItem('space-call-cart')).state;
   check(cart.items.length === 1 && cart.items[0].quantity === 2, 'cart stores exact requested quantity');
   const cartTotal = (Number(cart.items[0].price.amount) * 2).toFixed(2);
