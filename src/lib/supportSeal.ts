@@ -31,6 +31,17 @@ export function fromBase64(text: string): Uint8Array<ArrayBuffer> {
   return Uint8Array.from(atob(text), (char) => char.charCodeAt(0));
 }
 
+/**
+ * The Worker's secrets that can hold a master key. A new key goes into a free one next to the key in
+ * use. The last two start differently because Cloudflare cuts names short on a phone.
+ */
+export const MASTER_KEY_SECRETS = [
+  "SUPPORT_CHAT_MASTER_KEY",
+  "SUPPORT_CHAT_MASTER_KEY_PREVIOUS",
+  "A_CHAT_KEY",
+  "B_CHAT_KEY",
+] as const;
+
 export function newMasterKey(): string {
   return toBase64(crypto.getRandomValues(new Uint8Array(32)));
 }

@@ -8,6 +8,7 @@
  */
 import {
   fromBase64,
+  MASTER_KEY_SECRETS,
   masterKeyId,
   openText,
   parseMasterKey,
@@ -25,6 +26,10 @@ const MAX_NOTE = 1000;
 const MAX_OPEN = 200;
 /** Requests per address and minute: many customers of one mobile network share an address. */
 const LIMITS = { read: 300, write: 120, admin: 240 };
+/** Batches of older content that turning on, or changing the key, moves by itself. */
+const ENABLE_ROUNDS = 3;
+/** The database's words for an account without the right, not for a blocked customer. */
+const NO_RIGHT = /access denied|(admin|staff) required/i;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 type Json = Record<string, unknown>;
@@ -39,7 +44,8 @@ type SealedMessage = {
   body: string;
   context: string | null;
 };
-type Keyring = { current: string; keys: Map<string, Uint8Array> };
+/** The master keys at this Worker by fingerprint, and the secrets that hold them. */
+type Keyring = { keys: Map<string, Uint8Array>; slots: { name: string; id: string }[] };
 type Database = {
   /** A public function, as the page itself could call it. */
   rpc: <T>(name: string, args: Json) => Promise<T>;
@@ -92,21 +98,24 @@ function setting(env: unknown, name: string): string {
   return (typeof process !== "undefined" ? process.env[name]?.trim() : "") || "";
 }
 
-/** Null when the Worker has no usable key: turning protection off must work then as well. */
+/**
+ * Null when the Worker has no usable key: turning protection off must work then as well.
+ * Which key is in use is the database's decision, so a new key can wait next to the old one.
+ */
 async function loadKeyring(env: unknown): Promise<Keyring | null> {
   const keys = new Map<string, Uint8Array>();
-  let current = "";
-  for (const name of ["SUPPORT_CHAT_MASTER_KEY", "SUPPORT_CHAT_MASTER_KEY_PREVIOUS"]) {
+  const slots: Keyring["slots"] = [];
+  for (const name of MASTER_KEY_SECRETS) {
     try {
       const master = parseMasterKey(setting(env, name));
       const id = await masterKeyId(master);
       keys.set(id, master);
-      if (name === "SUPPORT_CHAT_MASTER_KEY") current = id;
+      slots.push({ name, id });
     } catch {
       // Missing or not a key.
     }
   }
-  return current ? { current, keys } : null;
+  return slots.length ? { keys, slots } : null;
 }
 
 /** The account in the token. The database verifies the signature; this only refuses early. */
@@ -229,7 +238,7 @@ async function unwrap(keyring: Keyring, key: WrappedKey, customer: string) {
 
 /**
  * The chat's key for new content, or null while protection is off. A new one is added when there
- * is none, when it is 90 days old, or when it does not open here. The last case is only for a
+ * is none, when it is 30 days old, or when it does not open here. The last case is only for a
  * Worker that has the confirmed master key: a missing or wrong master key replaces nothing.
  */
 async function writingKey(
@@ -501,15 +510,16 @@ async function chatNote(db: Database, keyring: Keyring | null, input: Json) {
 
 /** The database's state, and how many chat keys need a master key that is not here. */
 async function chatStatus(db: Database, keyring: Keyring | null) {
-  const { masters, ...status } = await db.run<Json & { masters: Record<string, number> }>(
-    "status",
-    {},
-  );
+  const { masters, ...status } = await db.run<
+    Json & { master_id: string | null; masters: Record<string, number> }
+  >("status", {});
   const missing = Object.entries(masters).filter(([master]) => !keyring?.keys.has(master));
+  const inUse = status.master_id && keyring?.keys.has(status.master_id) ? status.master_id : null;
   return {
     ...status,
-    worker_key: keyring?.current ?? null,
+    worker_key: inUse ?? keyring?.slots[0].id ?? null,
     missing_keys: missing.reduce((sum, [, count]) => sum + count, 0),
+    slots: (keyring?.slots ?? []).map((slot) => ({ ...slot, chats: masters[slot.id] ?? 0 })),
   };
 }
 
@@ -519,13 +529,20 @@ async function enable(db: Database, keyring: Keyring | null, input: Json) {
     return { ok: true };
   }
   const ring = needKeys(keyring);
-  // The page computed this from the owner's backup copy: it must be the key in use here.
-  if (input.fingerprint !== ring.current)
+  // The page computed this from the owner's backup copy: it must be a key that is here.
+  if (typeof input.fingerprint !== "string" || !ring.keys.has(input.fingerprint))
     throw new GatewayError(409, "SEAL_BACKUP", "The backup copy does not match the key");
   // Without the earlier key its messages stay closed, so that must be a decision.
   if (input.lost !== true && (await chatStatus(db, ring)).missing_keys)
     throw new GatewayError(409, "SEAL_PREVIOUS", "Protected messages need the previous key");
-  await db.run("enable", { enabled: true, master_id: ring.current });
+  await db.run("enable", { enabled: true, master_id: input.fingerprint });
+  // Chats move to the confirmed key now. What is left, or fails, continues in the open page.
+  try {
+    for (let round = 0; round < ENABLE_ROUNDS; round++)
+      if (!(await upkeep(db, ring, {})).saved) break;
+  } catch {
+    // Turning on has succeeded.
+  }
   return { ok: true };
 }
 
@@ -533,6 +550,7 @@ async function enable(db: Database, keyring: Keyring | null, input: Json) {
 async function upkeep(db: Database, keyring: Keyring | null, input: Json) {
   const ring = needKeys(keyring);
   const work = await db.run<{
+    master?: string;
     messages: Unsealed[];
     keys: (WrappedKey & { customer: string })[];
   }>("upkeep", { skip: uuids(input.skip), masters: [...ring.keys.keys()] });
@@ -554,15 +572,19 @@ async function upkeep(db: Database, keyring: Keyring | null, input: Json) {
     }
   }
 
-  const target = ring.keys.get(ring.current)!;
-  for (const key of work.keys) {
+  // Databases before 20261227120000 do not name it; then there is only the first key.
+  const current = work.master ?? ring.slots[0].id;
+  const target = ring.keys.get(current);
+  if (work.keys.length && !target)
+    throw new GatewayError(503, "SEAL_NO_KEY", "Support chat key is not configured");
+  for (const key of target ? work.keys : []) {
     try {
       const place = { customer: key.customer, keyId: key.id };
-      const wrapped = await wrapChatKey(target, await unwrap(ring, key, key.customer), place);
+      const wrapped = await wrapChatKey(target!, await unwrap(ring, key, key.customer), place);
       keys.push({
         id: key.id,
         from: key.master_id,
-        to: ring.current,
+        to: current,
         wrapped: toBase64(wrapped),
       });
     } catch {
@@ -598,6 +620,8 @@ export async function handleSupportChatGateway(
   env: unknown,
   { limit, send = fetch }: { limit: SupportChatLimiter; send?: typeof fetch },
 ): Promise<Response> {
+  let report: ((action: string) => Promise<unknown>) | undefined;
+  let action = "";
   try {
     if (request.method !== "POST") throw new GatewayError(405, "SEAL_METHOD", "Method not allowed");
     const authorization = request.headers.get("authorization") ?? "";
@@ -620,6 +644,8 @@ export async function handleSupportChatGateway(
       throw new GatewayError(429, "SEAL_LIMIT", "Too many requests", rate.retryAfter);
 
     const db = database(env, authorization, user, send);
+    report = (name) => db.run("refused", { action: name });
+    action = String(input.action);
     const keyring = await loadKeyring(env);
     switch (input.action) {
       case "open":
@@ -644,6 +670,8 @@ export async function handleSupportChatGateway(
   } catch (error) {
     if (error instanceof GatewayError) {
       const { status, code, message, retryAfter } = error;
+      // The database undid the refused call, so the attempt is recorded by a second one.
+      if (code === "42501" && NO_RIGHT.test(message)) await report?.(action).catch(() => null);
       return reply(status, { code, message, retry_after: retryAfter }, retryAfter);
     }
     // Only the kind of error: its message could contain sealed or opened content.
