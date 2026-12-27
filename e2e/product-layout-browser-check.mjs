@@ -59,7 +59,11 @@ export async function runProductLayoutChecks({ language = 'en', fixture = false 
   const decrease = quantityButton(language === 'ar' ? 'تقليل الكمية' : 'Decrease quantity');
   check(Boolean(increase && decrease), 'quantity controls have accessible names after adding');
   if (fixture) {
-    for (let i = 1; i < 20; i++) { increase.click(); await wait(() => Number(quantity().textContent) === i + 1, 'stock bound increment'); }
+    for (let i = 1; i < 20; i++) {
+      await wait(() => !increase.disabled, 'increment control ready');
+      increase.click();
+      await wait(() => Number(quantity().textContent) === i + 1, 'stock bound increment');
+    }
     check(increase.disabled, 'quantity stops at the real stock limit');
     for (let i = 20; i > 2; i--) { decrease.click(); await wait(() => Number(quantity().textContent) === i - 1, 'stock bound decrement'); }
   } else {
