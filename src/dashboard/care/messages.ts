@@ -28,6 +28,22 @@ const MESSAGES: Record<string, Message> = {
     "The file has not finished uploading. Try attaching it again.",
     "لم يكتمل رفع الملف. حاول إرفاقه مجددًا.",
   ],
+  care_attachment_not_scanned: [
+    "This file can be shared once a virus scan marks it clean.",
+    "يمكن مشاركة هذا الملف بعد أن يُظهر فحص الفيروسات أنه سليم.",
+  ],
+  care_attachment_not_verified: [
+    "The file has not been checked yet. Try attaching it again.",
+    "لم يتم فحص الملف بعد. حاول إرفاقه مجددًا.",
+  ],
+  care_attachment_rejected: [
+    "The file was refused because its contents don't match its type. Nothing was kept.",
+    "تم رفض الملف لأن محتواه لا يطابق نوعه. لم يُحفظ شيء.",
+  ],
+  care_attachment_check_failed: [
+    "The file could not be checked. Try attaching it again.",
+    "تعذّر فحص الملف. حاول إرفاقه مجددًا.",
+  ],
   care_attachment_status_invalid: [
     "Files can be added once the device is received, and not after cancellation.",
     "يمكن إضافة الملفات بعد استلام الجهاز، ولا يمكن ذلك بعد الإلغاء.",
@@ -255,6 +271,40 @@ const GENERIC: Message = ["Something went wrong. Try again.", "حدث خطأ. ح
 
 export function careErrorMessage(code: string, lang: "en" | "ar"): string {
   const message = MESSAGES[code] ?? GENERIC;
+  return lang === "ar" ? message[1] : message[0];
+}
+
+const REJECTED_FILE: Record<string, Message> = {
+  signature_mismatch: [
+    "The file was refused: its contents are not the type it claims to be. Nothing was kept.",
+    "تم رفض الملف: محتواه ليس من النوع الذي يدّعيه. لم يُحفظ شيء.",
+  ],
+  truncated: [
+    "The file was refused because it is incomplete. Upload it again.",
+    "تم رفض الملف لأنه غير مكتمل. ارفعه مجددًا.",
+  ],
+  too_large: ["The file was refused because it is too large.", "تم رفض الملف لأن حجمه كبير جدًا."],
+  empty: ["The file was refused because it is empty.", "تم رفض الملف لأنه فارغ."],
+  unsupported_type: [
+    "The file was refused because this type is not allowed.",
+    "تم رفض الملف لأن هذا النوع غير مسموح.",
+  ],
+  active_content: [
+    "The PDF was refused because it contains scripts, actions or embedded files.",
+    "تم رفض ملف PDF لأنه يحتوي على نصوص برمجية أو إجراءات أو ملفات مضمّنة.",
+  ],
+  size_mismatch: [
+    "The file was refused because its size changed during the upload. Upload it again.",
+    "تم رفض الملف لأن حجمه تغيّر أثناء الرفع. ارفعه مجددًا.",
+  ],
+};
+
+/** Why the byte check refused a file; unknown reasons fall back to the general text. */
+export function careRejectedFileMessage(
+  reason: string | null | undefined,
+  lang: "en" | "ar",
+): string {
+  const message = (reason && REJECTED_FILE[reason]) || MESSAGES.care_attachment_rejected;
   return lang === "ar" ? message[1] : message[0];
 }
 

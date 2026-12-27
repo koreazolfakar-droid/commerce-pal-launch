@@ -10,10 +10,12 @@ import {
   CARE_ATTACHMENT_KIND_LABELS,
   CARE_ATTACHMENT_KINDS,
   attachmentPayload,
+  attachmentScanState,
   attachmentsOpenFor,
   canArchiveAttachment,
   canAttachFiles,
   canShareAttachment,
+  canShareWithCustomerNow,
   emptyAttachmentDraft,
   formatAttachmentSize,
   isPreviewableImage,
@@ -22,7 +24,7 @@ import {
   type CareAttachmentDraft,
   type CareAttachmentKind,
 } from "@/dashboard/care/attachments";
-import { careErrorMessage } from "@/dashboard/care/messages";
+import { careErrorMessage, careRejectedFileMessage } from "@/dashboard/care/messages";
 import { useCareText } from "@/dashboard/care/useCareText";
 import {
   CareError,
@@ -96,7 +98,9 @@ export function CareAttachmentsCard({
       setError(
         code === "care_attachment_invalid" && cause instanceof CareError
           ? fieldMessage(cause.detail)
-          : careErrorMessage(code, lang),
+          : code === "care_attachment_rejected" && cause instanceof CareError
+            ? careRejectedFileMessage(cause.detail, lang)
+            : careErrorMessage(code, lang),
       );
     } finally {
       lock.current = false;
@@ -177,16 +181,6 @@ export function CareAttachmentsCard({
               />
             </label>
           </div>
-          <label className="flex items-center gap-2 text-[12px]">
-            <input
-              type="checkbox"
-              checked={draft.shareWithCustomer}
-              onChange={(event) =>
-                setDraft((current) => ({ ...current, shareWithCustomer: event.target.checked }))
-              }
-            />
-            {t("Share this file with the customer")}
-          </label>
           {error ? (
             <p role="alert" className="text-[12px] font-semibold text-rose-700 dark:text-rose-300">
               {error}
@@ -238,6 +232,8 @@ function AttachmentRow({
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const shared = attachment.visibility === "customer";
+  const scan = attachmentScanState(attachment.scan_status);
+  const shareAllowed = canShareWithCustomerNow(attachment);
   const image = isPreviewableImage(attachment.mime_type);
   const label = t(CARE_ATTACHMENT_KIND_LABELS[attachment.kind] ?? "Document");
 
@@ -310,6 +306,18 @@ function AttachmentRow({
         >
           {shared ? t("Shared with the customer") : t("Staff only")}
         </span>
+        <span
+          data-testid="care-attachment-scan"
+          className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+            scan.tone === "clean"
+              ? "bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200"
+              : scan.tone === "warning"
+                ? "bg-amber-50 text-amber-800 dark:bg-amber-950/40 dark:text-amber-200"
+                : "bg-muted text-muted-foreground"
+          }`}
+        >
+          {t(scan.label)}
+        </span>
         <span>
           {staffName(attachment.uploaded_by)} · {formatDate(attachment.created_at)}
         </span>
@@ -322,6 +330,9 @@ function AttachmentRow({
       <p dir="auto" className="mt-0.5 break-all text-[11px] text-muted-foreground">
         {attachment.file_name} · {formatAttachmentSize(attachment.size_bytes)}
       </p>
+      {scan.hint ? (
+        <p className="mt-0.5 text-[11px] text-muted-foreground">{t(scan.hint)}</p>
+      ) : null}
 
       <div className="mt-2 flex flex-wrap gap-2">
         <button
@@ -336,7 +347,8 @@ function AttachmentRow({
           <button
             type="button"
             onClick={toggleSharing}
-            disabled={busy}
+            disabled={busy || !shareAllowed}
+            title={shareAllowed ? undefined : t(scan.hint ?? "")}
             className="rounded-lg border border-border px-3 py-1 text-[11px] font-semibold disabled:opacity-60"
           >
             {shared ? t("Stop sharing") : t("Share with the customer")}

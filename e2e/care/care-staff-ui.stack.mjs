@@ -816,6 +816,22 @@ describe("attachments", () => {
     const preview = row.getByRole("img", { name: "Back glass cracked in two places" });
     await preview.waitFor();
     assert.equal(await preview.getAttribute("referrerpolicy"), "no-referrer");
+    // Quarantine: no sharing until a virus scan marks the file clean.
+    await row.getByText("Waiting for a virus scan").waitFor();
+    await row
+      .getByText("Customers can't see this file until a virus scan marks it clean.")
+      .waitFor();
+    assert.equal(
+      await row.getByRole("button", { name: "Share with the customer" }).isDisabled(),
+      true,
+    );
+    await rpc(service, "care_record_attachment_scan", {
+      p_attachment_id: saved.id,
+      p_result: "clean",
+      p_engine: "test-scanner",
+    });
+    await page.reload();
+    await row.getByText("Virus scan: clean").waitFor();
     await row.getByRole("button", { name: "Share with the customer" }).click();
     await row.getByText("Shared with the customer").waitFor();
     [saved] = await files(repair);
@@ -849,6 +865,36 @@ describe("attachments", () => {
     await financePage.context().close();
   });
 
+  test("a file whose bytes are not its type is refused and removed", async () => {
+    const repair = await receivedRepair("Files Spoof", "Camera blurry");
+    await assignTo(repair, actors.techOne);
+    const page = await openRepair(actors.techOne, repair);
+    await routeCareStorage(page);
+    const card = page.getByTestId("care-attachments");
+    await card.getByText("No files yet.").waitFor();
+    await card.getByLabel("File", { exact: true }).setInputFiles({
+      name: "photo.png",
+      mimeType: "image/png",
+      buffer: Buffer.from("<html><script>alert(1)</script></html>"),
+    });
+    await card.getByLabel("What it shows").selectOption({ label: "Damage" });
+    await card.getByRole("button", { name: "Attach file" }).click();
+    await card
+      .getByText(
+        "The file was refused: its contents are not the type it claims to be. Nothing was kept.",
+      )
+      .waitFor();
+    const [row] = await files(repair);
+    assert.equal(row.confirmed_at, null);
+    assert.ok(row.archived_at);
+    assert.equal(row.archive_reason, "Upload refused: signature_mismatch");
+    const [{ n }] =
+      await sql`select count(*)::int as n from storage.objects where name = ${row.storage_path}`;
+    assert.equal(n, 0, "the stored bytes were removed");
+    await card.getByText("No files yet.").waitFor();
+    await page.context().close();
+  });
+
   test("another technician's file cannot be opened, and Arabic labels read right", async () => {
     const repair = await receivedRepair("Files Scope", "Charging port loose");
     await assignTo(repair, actors.techOne);
@@ -876,6 +922,12 @@ describe("attachments", () => {
       });
       if (!response.ok) throw new Error(await response.text());
     }, prepared.storage_path);
+    // Recorded as the byte check would (this test is about scope and Arabic).
+    await rpc(service, "care_record_attachment_verification", {
+      p_attachment_id: prepared.id,
+      p_size_bytes: 1024,
+      p_sha256: "d".repeat(64),
+    });
     await rpc(actors.techOne.client, "care_confirm_attachment", { p_attachment_id: prepared.id });
     await page.reload();
     const card = page.getByTestId("care-attachments");

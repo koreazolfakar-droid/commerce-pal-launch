@@ -21,6 +21,13 @@ verify_jwt = true
 # Public storefront read gateway.
 verify_jwt = false
 
+[functions.care-attachments]
+# Space Call Care staff attachments: reads the stored bytes and confirms a file
+# only when they match its declared type. Not deployed yet. Staff only, through
+# the caller's own token; the service role reads the object and records the
+# verification.
+verify_jwt = true
+
 [functions.care-customer]
 # Space Call Care customer portal (signed-in customers' own repairs). Not deployed
 # yet. The user id comes only from the verified JWT; the database answers only

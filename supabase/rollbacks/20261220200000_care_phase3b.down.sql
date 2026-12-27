@@ -7,6 +7,8 @@
 -- deleted: download what you need first. While files remain, the
 -- repair-private bucket stays, private and with no client policy, so no
 -- client can read or write it; it is removed only when it is empty.
+-- If 20261220210000_care_attachment_verification.sql was applied, run
+-- 20261220210000_care_attachment_verification.down.sql before this file.
 -- To remove more of Care, run this file first, then
 -- 20261220190000_care_phase3a.down.sql, then 20261219200000_care_phase1.down.sql.
 -- After running, delete version 20261220200000 from

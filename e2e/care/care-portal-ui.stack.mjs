@@ -831,12 +831,13 @@ test("the owner opens only the files the shop shared; tracking shows none", asyn
     p_secret: repair.code,
   });
   // Staff attach two photos; the Storage API's insert is done as postgres here.
+  // The byte check and a clean virus scan are recorded as the service role
+  // would; a file is shared only after both.
   const attach = async (caption, visibility) => {
     const prepared = await rpc(admin.client, "care_prepare_attachment", {
       p_repair_id: repair.id,
       p_payload: {
         kind: "damage",
-        visibility,
         mime_type: "image/png",
         size_bytes: 2048,
         file_name: `${visibility}-secret-name.png`,
@@ -846,7 +847,25 @@ test("the owner opens only the files the shop shared; tracking shows none", asyn
     await sql`insert into storage.objects (bucket_id, name, owner_id, metadata)
       values ('repair-private', ${prepared.storage_path}, ${admin.user.id},
         ${sql.json({ size: 2048, mimetype: "image/png" })})`;
-    return rpc(admin.client, "care_confirm_attachment", { p_attachment_id: prepared.id });
+    await rpc(service, "care_record_attachment_verification", {
+      p_attachment_id: prepared.id,
+      p_size_bytes: 2048,
+      p_sha256: "e".repeat(64),
+    });
+    const confirmed = await rpc(admin.client, "care_confirm_attachment", {
+      p_attachment_id: prepared.id,
+    });
+    if (visibility !== "customer") return confirmed;
+    const clean = await rpc(service, "care_record_attachment_scan", {
+      p_attachment_id: prepared.id,
+      p_result: "clean",
+      p_engine: "test-scanner",
+    });
+    return rpc(admin.client, "care_set_attachment_visibility", {
+      p_attachment_id: prepared.id,
+      p_visibility: "customer",
+      p_expected_version: clean.version,
+    });
   };
   const shared = await attach("Your screen before the repair", "customer");
   const internal = await attach("Internal: serial sticker", "internal");

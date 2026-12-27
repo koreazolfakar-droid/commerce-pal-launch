@@ -76,7 +76,11 @@ export type CareAttachment = {
   archived_by: string | null;
   archive_reason: string | null;
   version: number;
+  /** Malware scan (quarantine). Only "clean" files can reach a customer. */
+  scan_status?: CareAttachmentScanStatus;
 };
+
+export type CareAttachmentScanStatus = "pending" | "clean" | "infected" | "failed";
 
 /** The parts of a browser File these rules need (a File satisfies it). */
 export type CareAttachmentFile = { name: string; type: string; size: number };
@@ -85,7 +89,6 @@ export type CareAttachmentDraft = {
   file: CareAttachmentFile | null;
   kind: CareAttachmentKind | "";
   caption: string;
-  shareWithCustomer: boolean;
 };
 
 const has = (caps: readonly string[], ...wanted: string[]) =>
@@ -109,6 +112,42 @@ export function canShareAttachment(
   return Boolean(userId) && attachment.uploaded_by === userId;
 }
 
+/**
+ * Sharing waits for a clean virus scan; the server refuses it otherwise.
+ * Taking a file back from the customer is always possible.
+ */
+export function canShareWithCustomerNow(attachment: {
+  visibility: "internal" | "customer";
+  scan_status?: CareAttachmentScanStatus;
+}) {
+  return attachment.visibility === "customer" || attachment.scan_status === "clean";
+}
+
+export type CareAttachmentScanState = {
+  label: string;
+  hint: string | null;
+  tone: "waiting" | "warning" | "clean";
+};
+
+/** What the staff card says about the scan. It never implies more than was checked. */
+export function attachmentScanState(
+  status: CareAttachmentScanStatus | undefined,
+): CareAttachmentScanState {
+  if (status === "clean") return { label: "Virus scan: clean", hint: null, tone: "clean" };
+  if (status === "failed") {
+    return {
+      label: "Virus scan didn't finish",
+      hint: "Customers can't see this file until a virus scan marks it clean.",
+      tone: "warning",
+    };
+  }
+  return {
+    label: "Waiting for a virus scan",
+    hint: "Customers can't see this file until a virus scan marks it clean.",
+    tone: "waiting",
+  };
+}
+
 export function canArchiveAttachment(caps: readonly string[]) {
   return has(caps, "care.admin", "care.manage");
 }
@@ -119,7 +158,7 @@ export function attachmentsOpenFor(status: string) {
 }
 
 export function emptyAttachmentDraft(): CareAttachmentDraft {
-  return { file: null, kind: "", caption: "", shareWithCustomer: false };
+  return { file: null, kind: "", caption: "" };
 }
 
 const allowedType = (type: string) =>
@@ -148,7 +187,8 @@ export function attachmentPayload(draft: CareAttachmentDraft) {
   const file = draft.file as CareAttachmentFile;
   return {
     kind: draft.kind,
-    visibility: draft.shareWithCustomer ? "customer" : "internal",
+    // Nothing starts shared: a new file has not been scanned yet.
+    visibility: "internal",
     mime_type: file.type,
     size_bytes: file.size,
     file_name: fileName(file.name),

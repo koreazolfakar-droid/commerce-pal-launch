@@ -563,4 +563,10 @@ export const careArabic: Record<string, string> = {
   "Choose who can see the file.": "اختر من يمكنه رؤية الملف.",
   "Give a reason of up to 500 characters.": "اكتب سببًا لا يتجاوز 500 حرف.",
   "Check the file details.": "تحقق من تفاصيل الملف.",
+  // Byte check and virus-scan quarantine
+  "Waiting for a virus scan": "بانتظار فحص الفيروسات",
+  "Virus scan didn't finish": "لم يكتمل فحص الفيروسات",
+  "Virus scan: clean": "فحص الفيروسات: سليم",
+  "Customers can't see this file until a virus scan marks it clean.":
+    "لا يرى العملاء هذا الملف حتى يُظهر فحص الفيروسات أنه سليم.",
 };
