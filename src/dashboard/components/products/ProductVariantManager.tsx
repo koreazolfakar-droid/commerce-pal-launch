@@ -295,7 +295,7 @@ export default function ProductVariantManager({
     try {
       input = buildInput(draft);
     } catch (cause) {
-      toast.error(cause instanceof Error ? cause.message : "Invalid variant.");
+      toast.error(cause instanceof Error ? cause.message : t("Invalid variant."));
       return;
     }
 
@@ -320,10 +320,10 @@ export default function ProductVariantManager({
       savedDraftRef.current = nextDraft;
       setDraft(nextDraft);
       setPendingImageFile(null);
-      toast.success(editing ? "Variant updated." : "Variant created.");
+      toast.success(editing ? t("Variant updated.") : t("Variant created."));
       if (!editing) setOpen(false);
     } catch (cause) {
-      toast.error(cause instanceof Error ? cause.message : "Variant save failed.");
+      toast.error(cause instanceof Error ? cause.message : t("Variant save failed."));
     } finally {
       mutationLockRef.current = false;
       setSaving(false);
@@ -361,7 +361,7 @@ export default function ProductVariantManager({
       await load();
       toast.success(ar ? "تم حفظ المتغيرات" : "Variants saved");
     } catch (cause) {
-      toast.error(cause instanceof Error ? cause.message : "Variant batch failed.");
+      toast.error(cause instanceof Error ? cause.message : t("Variant batch failed."));
     } finally {
       mutationLockRef.current = false;
       setSaving(false);
@@ -371,7 +371,7 @@ export default function ProductVariantManager({
   const remove = async () => {
     if (!deleteTarget || deletingVariantId || saving || uploading || imageBusy || reordering) return;
     if (!canDelete) {
-      toast.error("Only admins can permanently delete variants.");
+      toast.error(t("Only admins can permanently delete variants."));
       setDeleteTarget(null);
       return;
     }
@@ -382,9 +382,9 @@ export default function ProductVariantManager({
       const next = variants.filter((row) => row.id !== deleteTarget.id);
       publishState(next);
       setDeleteTarget(null);
-      toast.success("Variant deleted.");
+      toast.success(t("Variant deleted."));
     } catch (cause) {
-      toast.error(cause instanceof Error ? cause.message : "Variant delete failed.");
+      toast.error(cause instanceof Error ? cause.message : t("Variant delete failed."));
     } finally {
       setDeletingVariantId(null);
     }
@@ -406,7 +406,7 @@ export default function ProductVariantManager({
         normalized.map((row) => ({ id: row.id, sortOrder: row.sortOrder })),
       );
     } catch (cause) {
-      toast.error(cause instanceof Error ? cause.message : "Variant reorder failed.");
+      toast.error(cause instanceof Error ? cause.message : t("Variant reorder failed."));
       await load();
     } finally {
       reorderLockRef.current = false;
@@ -430,11 +430,11 @@ export default function ProductVariantManager({
       setDraft((current) => ({ ...current, imageUrl: result.url }));
       setPendingImageFile(null);
       toast.success(
-        successMessage ??
-          `Variant image optimized to ${result.conversion.output.width}×${result.conversion.output.height} WebP.`,
+        (successMessage && t(successMessage)) ??
+          `${t("Variant image optimized to")} ${result.conversion.output.width}×${result.conversion.output.height} WebP.`,
       );
     } catch (cause) {
-      toast.error(cause instanceof Error ? cause.message : "Variant image upload failed.");
+      toast.error(cause instanceof Error ? cause.message : t("Variant image upload failed."));
     } finally {
       imageLockRef.current = false;
       setUploading(false);
@@ -456,9 +456,9 @@ export default function ProductVariantManager({
       setEditing(updated);
       savedDraftRef.current = { ...savedDraftRef.current, imageUrl: "" };
       setDraft((current) => ({ ...current, imageUrl: "" }));
-      toast.success("Variant image cleared.");
+      toast.success(t("Variant image cleared."));
     } catch (cause) {
-      toast.error(cause instanceof Error ? cause.message : "Unable to clear variant image.");
+      toast.error(cause instanceof Error ? cause.message : t("Unable to clear variant image."));
     } finally {
       imageLockRef.current = false;
       setImageBusy(false);

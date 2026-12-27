@@ -34,10 +34,10 @@ const between = (from, to) => {
   assert.ok(start > 0 && end > start, from);
   return form.slice(start, end);
 };
-const photosCard = between("pf-pane pf-card pf-card-start", "pf-pane pf-card pf-card-end");
-const detailsCard = between("pf-pane pf-card pf-card-end", "pf-pane pf-sections pf-sections-start");
-const startSections = between("pf-pane pf-sections pf-sections-start", "pf-pane pf-sections pf-sections-end");
-const endSections = between("pf-pane pf-sections pf-sections-end", "</fieldset>");
+const mainColumn = between("pf-column pf-column-main", "pf-column pf-column-side");
+const detailSections = between("pf-card pf-group pf-group-details", "pf-column pf-column-side");
+const sideColumn = between("pf-column pf-column-side", "</fieldset>");
+const listingSections = between("pf-card pf-group pf-group-listing", "</fieldset>");
 const inOrder = (source, ids) => {
   let previous = -1;
   for (const id of ids) {
@@ -47,30 +47,32 @@ const inOrder = (source, ids) => {
   }
 };
 
-test("name, price, stock and the save buttons fill the details card, before every folded section", () => {
+test("photos and basic information lead the main column; price, stock and payment lead the side one", () => {
+  inOrder(mainColumn, ['id="product-media"', 'id="product-information"', "<ProductDescriptionFields", "pf-group-details"]);
+  inOrder(sideColumn, ["{commercePanels}", 'id="product-publishing"', "pf-group-listing"]);
   assert.ok(form.indexOf('id="product-pricing"') > 0);
   assert.ok(form.indexOf('id="product-inventory"') > form.indexOf('id="product-pricing"'), "inventory follows pricing");
-  inOrder(detailsCard, ['id="product-information"', "{commercePanels}", "<ProductSaveBar>", "{renderCreateActions()}"]);
   assert.ok(form.indexOf('data-testid="store-payment-methods"') > form.indexOf('id="product-inventory"'), "payment follows inventory");
   assert.equal(form.split("{commercePanels}").length - 1, 1, "price and stock render once, on every screen size");
   const commerce = form.slice(form.indexOf("const commercePanels = "), form.indexOf('data-testid="store-payment-methods"'));
   assert.doesNotMatch(commerce, /\{typeField\}/, "the type is not repeated beside stock");
-  const information = form.slice(form.indexOf('id="product-information"'), form.indexOf("{commercePanels}", form.indexOf('id="product-information"')));
+  const information = form.slice(form.indexOf('id="product-information"'), form.indexOf("<ProductDescriptionFields"));
   inOrder(information, ['label={t("Title")}', "{typeField}", 'label={t("Brand")}', 'label={t("Category")}']);
   assert.equal(form.split("{typeField}").length - 1, 1, "one type field, right after the name");
 });
 
-test("photos, measurements and description fill the photos card", () => {
-  inOrder(photosCard, ['id="product-media"', "<ProductMeasurementsRow", "<ProductDescriptionFields"]);
+test("the save bar ends the form, after every section and outside the columns", () => {
+  assert.ok(form.indexOf("<ProductSaveBar>") > form.indexOf("</fieldset>"));
+  assert.ok(!mainColumn.includes("<ProductSaveBar>") && !sideColumn.includes("<ProductSaveBar>"));
 });
 
-test("every other section is kept under the two cards", () => {
-  inOrder(startSections, [
-    'id="product-kind"', 'id="product-specifications"', 'id="product-variants"', 'id="product-condition"', 'id="product-warranty"',
+test("every advanced section is kept, grouped by what it describes", () => {
+  inOrder(detailSections, [
+    'id="product-kind"', 'id="product-specifications"', 'id="product-measurements"', "<ProductMeasurementsRow",
+    'id="product-variants"', 'id="product-condition"', 'id="product-warranty"',
   ]);
-  inOrder(endSections, [
-    'id="product-collections"', 'id="product-organization"', 'id="product-seo"', 'id="product-publishing"',
-    'id="product-shipping"', 'id="product-advanced"',
+  inOrder(listingSections, [
+    'id="product-collections"', 'id="product-organization"', 'id="product-seo"', 'id="product-shipping"', 'id="product-advanced"',
   ]);
 });
 
@@ -85,7 +87,7 @@ test("review and settings sections appear only once the product exists", () => {
   assert.match(form, /\.\.\.\(id \? \[\{ id: "product-publishing"/);
   assert.match(form, /\.\.\.\(id && showSection\("shipping"\) \? \[\{ id: "product-shipping"/);
   assert.match(form, /\.\.\.\(id \? \[\{ id: "product-advanced"/);
-  assert.match(form, /\{id \? \(\n\s+<Panel\n\s+id="product-publishing"/);
+  assert.match(form, /\{id \? \(\n\s+<div className="pf-card pf-group">\n\s+<Panel\n\s+id="product-publishing"/);
   assert.doesNotMatch(form, /Save the product to view its permanent handle/);
 });
 

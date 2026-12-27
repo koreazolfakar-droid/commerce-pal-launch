@@ -18,6 +18,7 @@ const form = await read("../src/dashboard/pages/ProductFormPage.tsx");
 const picker = await read("../src/dashboard/components/products/ProductTypePicker.tsx");
 const categories = await read("../src/dashboard/data/categories.ts");
 const css = await read("../src/dashboard/workspace.css");
+const editorCss = await read("../src/dashboard/styles/product-form.css");
 
 const draft = (overrides = {}) => ({
   validationErrors: {}, invalidSpecifications: [],
@@ -86,6 +87,8 @@ test("on phones the header actions sit in a row and the save bar is thin", () =>
   const phone = css.slice(css.indexOf("@media (max-width: 767px)"));
   assert.match(phone, /dashboard-editor-header > div:last-child \{[^}]*flex-direction: row;[^}]*flex-wrap: wrap;/);
   assert.match(phone, /\[data-testid="product-new-secondary-actions"\] \{\s*display: contents;/);
-  assert.match(phone, /\.dashboard-product-footer \{[^}]*padding: 0\.375rem;/);
-  assert.match(css, /@media \(min-width: 390px\) and \(max-width: 767px\) \{\s*\.dashboard-theme-scope \.dashboard-product-editor \.dashboard-product-footer \[role="group"\] \{\s*flex-wrap: nowrap;/);
+  // The save buttons stay on one row; a long label wraps inside its button.
+  assert.match(editorCss, /\.pf-savebar-actions \{\s+display: flex;/);
+  assert.doesNotMatch(editorCss, /\.pf-savebar-actions \{[^}]*flex-wrap/);
+  assert.match(editorCss, /@media \(max-height: 480px\) and \(max-width: 1023px\) \{\s+\.dashboard-theme-scope \.pf-editor \.pf-savebar \{/);
 });

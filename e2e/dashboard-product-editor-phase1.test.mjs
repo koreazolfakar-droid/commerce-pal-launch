@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { readFile } from "node:fs/promises";
 
-const [form, sections, css, catalog, variants, media, ai, aiFill, sql, storefront, pendingGallery] =
+const [form, sections, css, catalog, variants, media, ai, aiFill, sql, storefront, pendingGallery, editorCss] =
   await Promise.all([
     readFile(new URL("../src/dashboard/pages/ProductFormPage.tsx", import.meta.url), "utf8"),
     readFile(new URL("../src/dashboard/components/products/ProductFormMap.tsx", import.meta.url), "utf8"),
@@ -15,6 +15,7 @@ const [form, sections, css, catalog, variants, media, ai, aiFill, sql, storefron
     readFile(new URL("../supabase/migrations/20261005000000_product_editor_stock_concurrency.sql", import.meta.url), "utf8"),
     readFile(new URL("../e2e/product-add-edit-supabase.test.mjs", import.meta.url), "utf8"),
     readFile(new URL("../src/dashboard/components/products/ProductPendingGallery.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../src/dashboard/styles/product-form.css", import.meta.url), "utf8"),
   ]);
 
 test("phase-one editor exposes nine real section destinations with preserved catalog managers", () => {
@@ -27,8 +28,8 @@ test("phase-one editor exposes nine real section destinations with preserved cat
     assert.match(sections, /onClick=\{\(\) => onJump\(section\.id\)\}/);
   }
   assert.match(form, /onJumpToSection=\{jumpToSection\}/);
-  assert.match(form, /className="pf-pane pf-card pf-card-start"/);
-  assert.match(form, /className="pf-pane pf-card pf-card-end"/);
+  assert.match(form, /className="pf-column pf-column-main"/);
+  assert.match(form, /className="pf-column pf-column-side"/);
   assert.match(form, /<ProductVariantManager/);
   assert.match(form, /<ProductMediaManager/);
   assert.match(form, /<ProductSpecificationEditor/);
@@ -114,8 +115,10 @@ test("responsive layout is constrained at phone, tablet and desktop breakpoints"
   assert.match(css, /Space Call product editor — Phase 1/);
   assert.match(css, /@media \(max-width: 389px\)/);
   assert.match(css, /@media \(max-width: 767px\)/);
-  assert.match(css, /@media \(max-width: 1279px\)/);
-  assert.match(css, /@media \(min-width: 1280px\)/);
+  assert.match(editorCss, /@media \(max-width: 600px\)/);
+  assert.match(editorCss, /@media \(min-width: 601px\)/);
+  assert.match(editorCss, /@media \(min-width: 1024px\)/);
+  assert.match(editorCss, /@media \(min-width: 1280px\)/);
   assert.match(css, /grid-template-columns: minmax\(0, 1fr\)/);
   assert.match(css, /overflow-x: auto/);
   assert.match(css, /font-size: 1rem/);

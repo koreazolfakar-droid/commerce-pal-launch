@@ -1,4 +1,5 @@
 import type { Dispatch, SetStateAction } from "react";
+import { Search } from "lucide-react";
 import { useLanguage } from "@/dashboard/i18n";
 import { EditorInput } from "@/dashboard/components/products/AdvancedProductFields";
 import { Field, OptionalPanel } from "@/dashboard/components/products/ProductEditorFields";
@@ -30,6 +31,7 @@ export function ProductSeoPanel({
   return (
     <OptionalPanel
       id={id}
+      icon={Search}
       title={ar ? "SEO وظهور المنتج" : "SEO & Visibility"}
       subtitle={t("Product search metadata")}
       defaultOpen={defaultOpen}
