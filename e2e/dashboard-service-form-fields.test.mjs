@@ -166,7 +166,7 @@ test("the form wires the service examples, optional name and hidden type field",
   assert.match(productManagement, /save_store_advanced_variants/);
   assert.match(productManagement, /options: \{ refresh\?: boolean \}/);
   assert.match(packagesEditor, /data-product-field=\{fieldKey\}/);
-  assert.match(page, /servicePackagesMode \? null : \(\s+<Field\s+label=\{t\("Product type"\)\}/);
+  assert.match(page, /servicePackagesMode \? null : \(\s+<Field\s+label=\{t\("Type label"\)\}/);
   assert.match(page, /typeExample\("categorySearch"\)/);
   assert.match(page, /typeExample\("brandSearch"\)/);
   assert.match(page, /typeExample\("collectionSearch"\)/);

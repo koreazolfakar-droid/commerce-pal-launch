@@ -247,14 +247,14 @@ test("picking a type prepares fields before they can be saved", () => {
   assert.match(page, /changeCategory\(category\.id, template\)/);
   // An existing category template is never replaced from the product page.
   assert.match(categoriesData, /if \(current\.specTemplate\.sections\.length\) return current;/);
-  assert.match(picker, /aria-pressed=/);
-  // Services sit in their own labelled group; "More" only counts physical types.
+  // One labelled list; services sit in their own group and every type is offered.
+  assert.match(picker, /<label htmlFor=\{selectId\}>/);
   assert.match(picker, /const SERVICE_TYPES = PRODUCT_TYPES\.filter\(\(type\) => isServiceType\(type\)\)/);
-  assert.match(picker, /aria-labelledby="product-service-title"/);
-  assert.match(picker, /const remainingTypes = HARDWARE_TYPES\.length - PRIMARY_COUNT;/);
-  assert.match(picker, /More product types/);
+  assert.match(picker, /const HARDWARE_TYPES = PRODUCT_TYPES\.filter\(\(type\) => !isServiceType\(type\)\)/);
+  assert.match(picker, /<optgroup label=\{ar \? "منتجات" : "Products"\}>\{HARDWARE_TYPES\.map\(option\)\}<\/optgroup>/);
+  assert.match(picker, /<optgroup label=\{ar \? "خدمات رقمية" : "Digital services"\}>\{SERVICE_TYPES\.map\(option\)\}<\/optgroup>/);
   // The service hint is shown only for services, never for a hardware type without fields.
-  assert.match(picker, /selectedType && selectedCategory && selectedService \?/);
+  assert.match(picker, /selectedType && selectedCategory && selectedService && !locked \?/);
   assert.match(setup, /data-state="service"/);
   assert.match(page, /type\.categoryLabel \?\? type\.label/);
   assert.match(setup, /data-state="ready"/);

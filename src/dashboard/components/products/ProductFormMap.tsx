@@ -2,12 +2,18 @@ import { useState } from "react";
 import { CheckCircle2, ChevronDown, Circle } from "lucide-react";
 import { useLanguage } from "@/dashboard/i18n";
 
-type FormSection = { id: string; label: string; complete: boolean };
+export type FormSection = { id: string; label: string; complete: boolean };
 
 // Informational sections are still navigable but never inflate setup progress.
 const NAVIGATION_ONLY = new Set([
   "product-publishing", "product-shipping", "product-advanced",
 ]);
+
+/** Sections that count toward setup progress, and how many hold information. */
+export function formSectionProgress(sections: readonly FormSection[]) {
+  const counted = sections.filter((section) => !NAVIGATION_ONLY.has(section.id));
+  return { prepared: counted.filter((section) => section.complete).length, total: counted.length };
+}
 
 const FORM_GROUPS = [
   {
@@ -61,36 +67,20 @@ const SECTION_LABELS_AR: Record<string, string> = {
 
 export default function ProductFormMap({
   sections,
-  compact = false,
+  onJump,
 }: {
   sections: FormSection[];
-  /** Phones and narrow screens: every group starts folded to one line. */
-  compact?: boolean;
+  /** Opens and focuses a section of the form behind the drawer. */
+  onJump: (sectionId: string) => void;
 }) {
   const { t, lang } = useLanguage();
   const ar = lang === "ar";
   // Only "Start here" opens by default; the other groups stay one line each
   // until the person opens them, which keeps the top of the form short.
   const [expanded, setExpanded] = useState<Set<string>>(
-    () => (compact ? new Set<string>() : new Set(["essentials"])),
+    () => new Set(["essentials"]),
   );
-  const progressSections = sections.filter((section) => !NAVIGATION_ONLY.has(section.id));
-  const prepared = progressSections.filter((section) => section.complete).length;
-
-  const jumpTo = (section: FormSection) => {
-    const target = document.getElementById(section.id);
-    if (!target) return;
-    if (target instanceof HTMLDetailsElement) target.open = true;
-    const parentDetails = target.closest("details");
-    if (parentDetails) parentDetails.open = true;
-    target.scrollIntoView({
-      block: "start",
-      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
-        ? "instant"
-        : "smooth",
-    });
-    target.focus({ preventScroll: true });
-  };
+  const { prepared, total } = formSectionProgress(sections);
 
   return (
     <section className="dashboard-form-map" aria-label={t("Product form overview")}>
@@ -99,31 +89,29 @@ export default function ProductFormMap({
         <h2 className="text-sm font-semibold text-foreground">
           {ar ? "خريطة تعبئة المنتج" : "Product setup guide"}
         </h2>
-        {compact ? null : (
           <p className="mt-1 max-w-lg text-xs leading-5 text-muted-foreground">
             {ar
               ? "ابدأ بالمعلومات الأساسية، ثم الصور والمواصفات. باقي الأقسام اختيارية ويمكنك الرجوع إليها لاحقاً."
               : "Start with the essentials, then images and specifications. You can finish the other sections later."}
           </p>
-        )}
       </div>
       <div className="mt-4 flex items-center justify-between gap-2 text-xs">
         <span className="font-medium text-foreground">
           {ar ? "أقسام أُدخلت فيها معلومات" : "Sections with information"}
         </span>
-        <span className="font-semibold tabular-nums text-foreground" dir="ltr">{prepared} / {progressSections.length}</span>
+        <span className="font-semibold tabular-nums text-foreground" dir="ltr">{prepared} / {total}</span>
       </div>
       <div
         role="progressbar"
         aria-label={ar ? "تقدم تعبئة الأقسام - ليس شرطاً للنشر" : "Section content progress, not publishing readiness"}
         aria-valuemin={0}
-        aria-valuemax={progressSections.length}
+        aria-valuemax={total}
         aria-valuenow={prepared}
         className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted"
       >
         <div
           className="h-full rounded-full bg-primary transition-[width]"
-          style={{ width: `${progressSections.length ? prepared / progressSections.length * 100 : 0}%` }}
+          style={{ width: `${total ? prepared / total * 100 : 0}%` }}
         />
       </div>
       <nav className="dashboard-form-map-steps" aria-label={t("Product sections")}>
@@ -177,7 +165,7 @@ export default function ProductFormMap({
                     type="button"
                     key={section.id}
                     data-complete={section.complete}
-                    onClick={() => jumpTo(section)}
+                    onClick={() => onJump(section.id)}
                     className="dashboard-form-map-link"
                   >
                     {section.complete

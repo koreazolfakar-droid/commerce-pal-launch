@@ -72,13 +72,24 @@ const GROUP_FOR_SECTION = {
   Collections: "discovery", "Product organization": "discovery", SEO: "discovery",
   Publishing: "review", Shipping: "review", Advanced: "review",
 };
+const SECTION_ID = {
+  "Phone details": "product-kind", General: "product-information", Pricing: "product-pricing", Inventory: "product-inventory",
+  Media: "product-media", Condition: "product-condition", Variants: "product-variants", Warranty: "product-warranty",
+  Specifications: "product-specifications", Collections: "product-collections", "Product organization": "product-organization",
+  SEO: "product-seo", Publishing: "product-publishing", Shipping: "product-shipping", Advanced: "product-advanced",
+};
 async function jumpToProductSection(page, label) {
+  // The setup guide lives in the checklist drawer, which closes before the page moves.
+  if (!await page.getByTestId("product-review-drawer").count()) await page.getByTestId("product-review-open").click();
   const nav = page.getByRole("navigation", { name: "Product sections", exact: true });
   const groupId = GROUP_FOR_SECTION[label];
   assert.ok(groupId, "Missing stage for section: " + label);
   const toggle = nav.locator('.dashboard-form-map-group-toggle[aria-controls="product-form-group-' + groupId + '"]');
   if (await toggle.getAttribute("aria-expanded") === "false") await toggle.click();
   await nav.getByRole("button", { name: label, exact: true }).click();
+  const target = SECTION_ID[label];
+  await page.waitForFunction((id) => document.activeElement?.id === id, target);
+  assert.equal(await page.getByTestId("product-review-drawer").count(), 0, "the drawer closes before the jump");
   if (label === "SEO") {
     const seo = page.locator('details#product-seo[data-product-section="product-seo"]');
     assert.equal(await seo.count(), 1, "SEO navigation must have exactly one actual details target");
@@ -104,6 +115,14 @@ try{
     });
     assert.ok(metrics.documentWidth<=width+1,`page overflow at ${width}px`);
     assert.ok(metrics.priceWidth>=159,`price field too narrow: ${metrics.priceWidth}px at ${width}px`);
+    // Two panels from 900px, one column below it, and the save buttons stay in reach.
+    const panes=await page.evaluate(()=>{
+      const box=(selector)=>document.querySelector(selector).getBoundingClientRect().toJSON();
+      return {media:box("#product-media"),title:box("#product-information"),publish:box(".dashboard-product-footer"),height:innerHeight};
+    });
+    if(width>=900)assert.ok(panes.title.left>=panes.media.right-1,`two panels at ${width}px`);
+    else assert.ok(panes.title.top>panes.media.bottom,`one column at ${width}px`);
+    assert.ok(panes.publish.top>=0&&panes.publish.bottom<=panes.height+1,`save bar on screen at ${width}px`);
     // A new product has no category yet, so it is General and has no kind panel.
     for(const label of ["General","Media","Condition","Collections","Variants","Warranty","Specifications","SEO","Pricing","Inventory","Product organization"]){
       await jumpToProductSection(page, label);
@@ -126,10 +145,14 @@ try{
   await page.goto(`${origin}/dashboard/products/new`);
   await page.getByLabel("Title",{exact:true}).waitFor();
   await openOrganization(page);
-  await page.getByLabel("Product type",{exact:true}).fill("Smartphone");
+  await page.getByLabel("Type label",{exact:true}).fill("Smartphone");
   await page.waitForTimeout(300);
   assert.equal(await page.locator("#product-kind").count(),0,"no Kind panel before the kind migration");
+  await page.getByTestId("product-review-open").click();
   assert.equal(await page.getByRole("navigation",{name:"Product sections",exact:true}).getByRole("button",{name:"Kind",exact:true}).count(),0);
+  await page.keyboard.press("Escape");
+  await page.getByTestId("product-review-drawer").waitFor({state:"detached"});
+  assert.equal(await page.evaluate(()=>document.activeElement?.dataset.testid),"product-review-open","closing the drawer gives focus back");
   assert.equal(await page.locator('[data-testid="variant-options-from-kind"]').count(),0,"quick colour and storage stay before the migration");
   results.push({case:"editor keeps previous fields until the kind migration is applied",pass:true});
   noKindColumns=false;
@@ -137,7 +160,7 @@ try{
   await page.getByRole("button",{name:"Save as Draft",exact:true}).first().click();
   assert.equal(await page.getByLabel("Title",{exact:true}).getAttribute("aria-invalid"),"true");
   await page.getByLabel("Title",{exact:true}).fill("QA Phone");
-  await page.getByLabel("Description",{exact:true}).fill("A real product draft description.");
+  await page.getByRole("textbox",{name:"Description",exact:true}).fill("A real product draft description.");
   await page.getByLabel("Price",{exact:true}).fill("-1");
   await page.getByRole("button",{name:"Save as Draft",exact:true}).first().click();
   assert.equal(await page.getByLabel("Price",{exact:true}).getAttribute("aria-invalid"),"true");
@@ -162,11 +185,12 @@ try{
   await page.getByLabel("Brand",{exact:true}).selectOption(brandId);
   await page.getByLabel("Category",{exact:true}).selectOption(categoryId);
   await openOrganization(page);
-  await page.getByLabel("Product type",{exact:true}).fill("Smartphone");
+  await page.getByLabel("Type label",{exact:true}).fill("Smartphone");
   await page.getByLabel("Tags",{exact:true}).fill("Phone, Android, Phone");
-  await page.getByText("Arabic translation",{exact:true}).click();
+  await page.getByRole("tab",{name:"AR: Arabic translation",exact:true}).click();
   await page.getByLabel("Arabic title",{exact:true}).fill("هاتف للاختبار");
   await page.getByLabel("Arabic description",{exact:true}).fill("وصف عربي للاختبار");
+  await jumpToProductSection(page, "Phone details");
   await page.getByRole("button",{name:"Color: Graphite",exact:true}).click();
   // The "Phones" category is the Phone product type, so the Phone kind follows it:
   // there is no separate Kind select, and colour and storage live in "Phone details".
@@ -199,9 +223,10 @@ try{
   assert.deepEqual(requests.at(-1).p_attributes,{storage:"128GB",color:"Graphite"});
   await page.reload();
   await page.getByLabel("Title",{exact:true}).waitFor();
-  assert.equal(await page.getByLabel("Product type",{exact:true}).inputValue(),"Smartphone");
+  assert.equal(await page.getByLabel("Type label",{exact:true}).inputValue(),"Smartphone");
   assert.equal(await page.getByLabel("Tags",{exact:true}).inputValue(),"Android, Phone");
   // Unsaved variant edits must not vanish on close, backdrop or keyboard Escape.
+  await jumpToProductSection(page, "Variants");
   await page.getByRole("button",{name:"Edit Default",exact:true}).click();
   const variantDialog=page.getByRole("dialog",{name:"Edit variant",exact:true});
   await variantDialog.waitFor();
@@ -224,6 +249,7 @@ try{
   assert.equal(await variantDialog.count(),0);
   assert.equal(variant.title,"Default");
   results.push({case:"variant price validation and unsaved editor dismissal",pass:true});
+  await page.getByRole("button",{name:/^More gallery options/}).click();
   failAlt=true;
   await page.getByLabel("Alternative text",{exact:true}).fill("Rear view");
   await page.getByRole("button",{name:"Save alternative text",exact:true}).click();
@@ -233,7 +259,7 @@ try{
   await page.getByRole("button",{name:"Save alternative text",exact:true}).click();
   await page.getByText("Alternative text saved.",{exact:true}).first().waitFor();
   assert.equal(images[0].alt_text,"Rear view");
-  await page.getByLabel("Description",{exact:true}).fill("Updated description");
+  await page.getByRole("textbox",{name:"Description",exact:true}).fill("Updated description");
   // A saved phone shows its publishing, shipping and settings sections again.
   for(const label of ["Publishing","Shipping","Advanced"]) await jumpToProductSection(page, label);
   await page.getByRole("button",{name:"Save changes",exact:true}).first().click();

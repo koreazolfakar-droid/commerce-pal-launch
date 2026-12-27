@@ -1,19 +1,16 @@
-import { AlertCircle, CheckCircle2, ChevronDown, CircleAlert, ExternalLink } from "lucide-react";
+import { AlertCircle, CheckCircle2, CircleAlert, ExternalLink } from "lucide-react";
 import { useLanguage } from "@/dashboard/i18n";
 import type { ProductReviewIssue, ProductReviewResult } from "@/dashboard/lib/productPublishReadiness";
 
+/** The full publish review. It lives in the drawer that ProductReviewStrip opens. */
 export default function ProductPublishReview({
   result,
-  expanded,
   busy,
-  onToggle,
   onJump,
   onConfirm,
 }: {
   result: ProductReviewResult;
-  expanded: boolean;
   busy: boolean;
-  onToggle: () => void;
   onJump: (issue: ProductReviewIssue) => void;
   onConfirm: () => void;
 }) {
@@ -26,7 +23,7 @@ export default function ProductPublishReview({
       id="product-publish-review"
       tabIndex={-1}
       aria-labelledby="product-review-heading"
-      className="pf-review mb-4 min-w-0 scroll-mt-28 overflow-hidden rounded-2xl border border-border bg-card shadow-sm"
+      className="pf-review min-w-0"
     >
       <div className="pf-review-head flex flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-5">
         <div className="min-w-0">
@@ -39,35 +36,25 @@ export default function ProductPublishReview({
               : "Publish blockers are separate from optional improvements. You can save a draft without finishing every section."}
           </p>
         </div>
-        <button
-          type="button"
-          aria-expanded={expanded}
-          aria-controls="product-publish-review-content"
-          onClick={onToggle}
-          className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border bg-card px-3 text-xs font-semibold text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-primary"
-        >
-          {ar ? "عرض المراجعة" : "View checklist"}
-          <ChevronDown aria-hidden="true" className={`size-4 transition-transform ${expanded ? "rotate-180" : ""}`} />
-        </button>
       </div>
-      <div className="pf-review-counts grid gap-3 border-t border-border bg-muted/20 px-4 py-3 sm:grid-cols-3 sm:px-5">
+      <div className="pf-review-counts grid gap-2 border-t border-border bg-muted/20 px-4 py-3 sm:px-5">
         <div className="flex items-center gap-2 text-xs font-medium text-foreground">
           <CheckCircle2 aria-hidden="true" className="size-4 text-primary" />
           <span>{ar ? "شروط تم التحقق منها" : "Checks passed"}</span>
           <strong className="ms-auto tabular-nums"><bdi dir="ltr">{result.checksPassed}/{result.checksTotal}</bdi></strong>
         </div>
         <div className="flex items-center gap-2 text-xs font-medium text-foreground">
-          <AlertCircle aria-hidden="true" className="size-4 text-rose-600 dark:text-rose-400" />
+          <AlertCircle aria-hidden="true" className={`size-4 ${result.blockers.length ? "text-rose-600 dark:text-rose-400" : "text-muted-foreground"}`} />
           <span>{ar ? "أخطاء تمنع النشر" : "Publish blockers"}</span>
           <strong className="ms-auto tabular-nums">{result.blockers.length}</strong>
         </div>
         <div className="flex items-center gap-2 text-xs font-medium text-foreground">
-          <CircleAlert aria-hidden="true" className="size-4 text-amber-600 dark:text-amber-400" />
+          <CircleAlert aria-hidden="true" className={`size-4 ${result.recommendations.length ? "text-amber-600 dark:text-amber-400" : "text-muted-foreground"}`} />
           <span>{ar ? "تحسينات اختيارية" : "Optional suggestions"}</span>
           <strong className="ms-auto tabular-nums">{result.recommendations.length}</strong>
         </div>
       </div>
-      {!expanded && result.blockers.length > 0 ? (
+      {result.blockers.length > 0 ? (
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-4 py-3 sm:px-5">
           <div className="min-w-0 flex-1">
             <p className="text-xs font-semibold text-foreground">
@@ -87,10 +74,6 @@ export default function ProductPublishReview({
             <ExternalLink aria-hidden="true" className="size-3.5" />
           </button>
         </div>
-      ) : !expanded && result.canPublish ? (
-        <p className="border-t border-border px-4 py-3 text-xs font-medium text-foreground sm:px-5">
-          {ar ? "لا توجد أخطاء تمنع النشر. يمكنك مراجعة المنتج قبل التأكيد." : "No publish blockers. Review your product before confirming."}
-        </p>
       ) : null}
       <div className="px-4 pb-3 sm:px-5">
         <div
@@ -107,8 +90,7 @@ export default function ProductPublishReview({
           />
         </div>
       </div>
-      {expanded ? (
-        <div id="product-publish-review-content" className="space-y-4 border-t border-border p-4 sm:p-5">
+        <div className="space-y-4 border-t border-border p-4 sm:p-5">
           <div aria-live="polite" className="text-sm font-semibold text-foreground">
             {result.canPublish
               ? (ar ? "لا توجد أخطاء تمنع النشر. راجع الاقتراحات ثم أكّد النشر." : "No publish blockers. Review suggestions, then confirm.")
@@ -174,9 +156,6 @@ export default function ProductPublishReview({
             </button>
           </div>
         </div>
-      ) : (
-        <div id="product-publish-review-content" hidden />
-      )}
     </section>
   );
 }

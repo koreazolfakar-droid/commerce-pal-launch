@@ -19,6 +19,9 @@ const [form, preview, translations, catalog, rpc] = await Promise.all([
   ),
 ]);
 
+const saveBar = await readFile(new URL("../src/dashboard/components/products/ProductSaveBar.tsx", import.meta.url), "utf8");
+const editorCss = await readFile(new URL("../src/dashboard/styles/product-form.css", import.meta.url), "utf8");
+
 test("product status options have stable values independent of translation", () => {
   for (const status of ["Active", "Draft", "Archived"]) {
     assert.match(
@@ -117,12 +120,17 @@ test("new-product save and publish actions remain visible on mobile and desktop"
   assert.ok(!actions.includes("fixed inset-"));
   assert.ok(!actions.includes("lg:hidden"));
 
-  // One set of creation actions, in the sticky footer that follows the person down the form.
+  // One set of creation actions, in the one save bar at the end of the product card.
   assert.equal(form.split("{renderCreateActions()}").length - 1, 1, "save actions render once");
-  const footer = form.indexOf('className="dashboard-product-footer sticky');
-  const footerEnd = form.indexOf("\n      </div>", footer);
-  assert.ok(footer > 0 && footerEnd > footer, "sticky footer block is found");
-  assert.ok(form.slice(footer, footerEnd).includes("{renderCreateActions()}"), "actions live inside the sticky footer");
+  const footer = form.indexOf("<ProductSaveBar>");
+  const footerEnd = form.indexOf("</ProductSaveBar>", footer);
+  assert.ok(footer > 0 && footerEnd > footer, "save bar is found");
+  assert.ok(form.slice(footer, footerEnd).includes("{renderCreateActions()}"), "actions live inside the save bar");
+  // The bar floats in view whenever its place in the card is off screen.
+  assert.match(saveBar, /className="dashboard-product-footer z-20 pf-savebar"/);
+  assert.match(saveBar, /new IntersectionObserver\(/);
+  assert.match(saveBar, /data-floating=\{Boolean\(floating\)\}/);
+  assert.match(editorCss, /\[data-floating="true"\] \{\s+position: fixed;/);
   assert.ok(!form.includes('renderCreateActions("header")'), "no second save bar in the header");
 
   // Dashboard already owns the mobile bottom nav, so avoid a competing fixed action overlay.

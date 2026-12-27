@@ -57,7 +57,8 @@ test("'fields added' toasts only show when the category really got fields", () =
 
 test("the type picker warns about a hidden category and offers to show it", () => {
   assert.match(picker, /data-testid="product-type-hidden-category"/);
-  assert.match(picker, /selectedCategory\.active === false/);
+  assert.match(picker, /const hidden = selectedCategory\?\.active === false;/);
+  assert.match(picker, /\{selectedCategory && hidden \? \(/);
   assert.match(picker, /onShowCategory\?: \(\) => void/);
   assert.match(picker, /Show it in the store/);
   // The quiet "(hidden from storefront)" suffix is replaced by the warning.

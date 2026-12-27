@@ -58,7 +58,7 @@ type ProductListRow = Pick<
   | "seo_description"
 >;
 type ProductDetailRow = ProductListRow &
-  Pick<ProductRow, "specifications" | "tags" | "title_ar" | "description_ar" | "average_cost" | "catalog_details" | "serial_tracking"> &
+  Pick<ProductRow, "specifications" | "tags" | "title_ar" | "description_ar" | "average_cost" | "catalog_details" | "serial_tracking" | "updated_at"> &
   Partial<Pick<ProductRow, "product_kind" | "attributes">>;
 type VariantListRow = Pick<
   VariantRow,
@@ -183,6 +183,8 @@ export type DashboardProduct = {
   catalogDetails?: CatalogDetails;
   expectedCost?: number | null;
   serialTracking?: boolean;
+  /** When the product row last changed on the server. */
+  updatedAt?: string;
   /** Product kind from src/lib/productKinds.ts and its fields. */
   productKind?: string;
   attributes?: ProductAttributes;
@@ -221,7 +223,7 @@ export type DashboardProductInput = {
 };
 
 const PRODUCT_DETAIL_COLUMNS =
-  "id,handle,title,description,brand_id,category_id,product_type,base_price,compare_at_price,stock_quantity,status,sku,barcode,seo_title,seo_description,specifications,tags,title_ar,description_ar,average_cost,catalog_details,serial_tracking";
+  "id,handle,title,description,brand_id,category_id,product_type,base_price,compare_at_price,stock_quantity,status,sku,barcode,seo_title,seo_description,specifications,tags,title_ar,description_ar,average_cost,catalog_details,serial_tracking,updated_at";
 
 /** The kind columns are missing until migration 20261216090000 is applied. */
 function isProductKindUnavailable(error: { message?: string; code?: string } | null | undefined) {
@@ -1485,6 +1487,23 @@ export async function listDashboardProducts(): Promise<DashboardProduct[]> {
   });
 }
 
+export type DashboardProductStatusCounts = { all: number; active: number; draft: number; archived: number };
+
+/** How many products the store has per status, counted by the database without loading them. */
+export async function loadDashboardProductStatusCounts(): Promise<DashboardProductStatusCounts> {
+  await requireDashboardRole();
+  const count = async (status: "active" | "draft" | "archived") => {
+    const result = await supabase
+      .from("store_products")
+      .select("id", { count: "exact", head: true })
+      .eq("status", status);
+    throwIfError(result.error, "Counting products failed");
+    return result.count ?? 0;
+  };
+  const [active, draft, archived] = await Promise.all([count("active"), count("draft"), count("archived")]);
+  return { all: active + draft + archived, active, draft, archived };
+}
+
 export async function searchDashboardProducts(
   query: string,
   limit = 5,
@@ -1601,6 +1620,7 @@ export async function getDashboardProduct(id: string): Promise<DashboardProduct 
     averageCost: Number(row.average_cost ?? 0),
     catalogDetails: readCatalogDetails(row.catalog_details),
     serialTracking: row.serial_tracking,
+    updatedAt: row.updated_at,
     expectedCost: costResult.data?.expected_cost == null ? null : Number(costResult.data.expected_cost),
     productKind: isProductKind(row.product_kind) ? row.product_kind : DEFAULT_PRODUCT_KIND,
     attributes: normalizeProductAttributes(row.attributes),

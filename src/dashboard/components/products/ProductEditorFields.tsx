@@ -1,4 +1,5 @@
-import { useId } from "react";
+import { useId, useState } from "react";
+import { Search } from "lucide-react";
 import { useLanguage } from "@/dashboard/i18n";
 import { latinNumberInput } from "@/lib/numberInput";
 import { productFormExample } from "@/lib/productFormExamples";
@@ -8,15 +9,17 @@ export function Panel({
   title,
   subtitle,
   children,
+  defaultOpen = true,
 }: {
   id?: string;
   title: string;
   subtitle?: string;
   children: React.ReactNode;
+  defaultOpen?: boolean;
 }) {
   const { t } = useLanguage();
   return (
-    <details open
+    <details open={defaultOpen}
       id={id}
       data-product-section={id}
       tabIndex={-1}
@@ -77,6 +80,7 @@ export function Field({
   example: exampleText,
   error,
   required,
+  dir,
 }: {
   label: string;
   value: string;
@@ -90,6 +94,8 @@ export function Field({
   error?: string;
   /** Overrides the default: title, price and stock are required. */
   required?: boolean;
+  /** Codes such as SKU and barcode always read left to right. */
+  dir?: "ltr";
 }) {
   const { t, lang } = useLanguage();
   const key = exampleKey ?? fieldKey ?? "";
@@ -105,8 +111,8 @@ export function Field({
       <span className="mb-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm font-semibold text-foreground">
         {t(label)}
         {(isRequired && !disabled)
-          ? <span className="text-[11px] font-medium text-rose-700 dark:text-rose-300">{lang === "ar" ? "مطلوب" : "Required"}</span>
-          : <span className="text-[11px] font-normal text-muted-foreground">{lang === "ar" ? "اختياري" : "Optional"}</span>}
+          ? <span className="pf-required text-[11px] font-medium text-rose-700 dark:text-rose-300">{lang === "ar" ? "مطلوب" : "Required"}</span>
+          : <span className="pf-optional text-[11px] font-normal text-muted-foreground">{lang === "ar" ? "اختياري" : "Optional"}</span>}
       </span>
       <input
         value={value}
@@ -119,7 +125,7 @@ export function Field({
         placeholder={example ? (lang === "ar" ? "مثال: " : "e.g. ") + example : undefined}
         inputMode={type === "number" ? (fieldKey === "stock" ? "numeric" : "decimal") : undefined}
         autoComplete={type === "number" ? "off" : undefined}
-        dir={type === "number" ? "ltr" : undefined}
+        dir={type === "number" ? "ltr" : dir}
         onChange={(event) =>
           onChange(type === "number" ? latinNumberInput(event.target.value) : event.target.value)
         }
@@ -150,6 +156,7 @@ export function SelectField({
   exampleKey,
   example: exampleText,
   filter,
+  actions,
 }: {
   label: string;
   value: string;
@@ -158,18 +165,40 @@ export function SelectField({
   exampleKey?: string;
   /** Replaces the general example, e.g. with one for the chosen product type. */
   example?: string;
-  /** Optional search box rendered between the label and the select. */
+  /** Optional search box, opened by the search button beside the label. */
   filter?: React.ReactNode;
+  /** Small buttons beside the label. */
+  actions?: React.ReactNode;
 }) {
   const { t, lang } = useLanguage();
   const selectId = useId();
+  const [filterOpen, setFilterOpen] = useState(false);
   const example = exampleText ?? productFormExample(exampleKey ?? "", lang === "ar" ? "ar" : "en");
   return (
     <div className="dashboard-select-field block">
-      <label htmlFor={selectId} className="mb-1.5 block text-sm font-semibold text-foreground">
-        {t(label)}
-      </label>
-      {filter}
+      <div className="pf-label-row mb-1.5 flex items-center gap-1">
+        <label htmlFor={selectId} className="me-auto block text-sm font-semibold text-foreground">
+          {t(label)}
+        </label>
+        {actions}
+        {filter ? (
+          <button
+            type="button"
+            className="pf-label-action"
+            aria-expanded={filterOpen}
+            aria-controls={`${selectId}-filter`}
+            aria-label={`${lang === "ar" ? "ابحث:" : "Search:"} ${t(label)}`}
+            onClick={() => {
+              setFilterOpen(!filterOpen);
+              if (!filterOpen) requestAnimationFrame(() =>
+                document.getElementById(`${selectId}-filter`)?.querySelector("input")?.focus());
+            }}
+          >
+            <Search aria-hidden="true" className="size-3.5" />
+          </button>
+        ) : null}
+      </div>
+      {filter ? <div id={`${selectId}-filter`} hidden={!filterOpen}>{filter}</div> : null}
       <select
         id={selectId}
         aria-label={t(label)}

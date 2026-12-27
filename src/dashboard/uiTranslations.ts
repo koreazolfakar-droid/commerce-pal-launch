@@ -128,6 +128,7 @@ export const dashboardUiArabic: Record<string, string> = {
     "تُحدّث التكلفة عبر الاستلام ومحاسبة المخزون. لا يشمل التقدير الشحن والضرائب.",
   "Product organization": "تنظيم المنتج",
   "Product type": "نوع المنتج",
+  "Type label": "تسمية النوع",
   "Separate tags with commas. Tags are used by storefront search.":
     "افصل الوسوم بفواصل. تُستخدم الوسوم في البحث داخل المتجر.",
   "Arabic translation": "الترجمة العربية",

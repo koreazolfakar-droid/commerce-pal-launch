@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { useLanguage } from "@/dashboard/i18n";
 import { latinNumberInput } from "@/lib/numberInput";
 import {
@@ -296,12 +297,15 @@ export function ProfitDetails({
   expectedCost,
   actualCost,
   onChange,
+  beside,
 }: {
   price: string;
   compareAt: string;
   expectedCost: string;
   actualCost?: number;
   onChange: (value: string) => void;
+  /** A field that shares the cost's row, such as the supplier. */
+  beside?: ReactNode;
 }) {
   const { lang } = useLanguage();
   const ar = lang === "ar";
@@ -339,16 +343,26 @@ export function ProfitDetails({
   ];
   return (
     <div className="space-y-3 px-5 pb-5">
-      <EditorInput
-        label={label("Expected unit cost (optional)", "تكلفة الوحدة المتوقعة (اختياري)")}
-        min={0}
-        max={9999999999.99}
-        step={0.01}
-        value={expectedCost}
-        onChange={onChange}
-      />
+      <div className="pf-pair">
+        <EditorInput
+          label={label("Expected unit cost (optional)", "تكلفة الوحدة المتوقعة (اختياري)")}
+          min={0}
+          max={9999999999.99}
+          step={0.01}
+          value={expectedCost}
+          onChange={onChange}
+        />
+        {beside}
+      </div>
       {rows.some(([, value]) => value !== null) ? (
-        <dl className="grid gap-2 rounded-lg border border-border bg-muted/30 p-3 text-xs">
+        <details className="pf-profit-details">
+          <summary>
+            {metrics.profit !== null
+              ? <>{label("Profit", "الربح")} <bdi dir="ltr">{money(metrics.profit)}</bdi>{metrics.margin !== null ? <> · <bdi dir="ltr">{percent(metrics.margin)}</bdi></> : null}</>
+              : metrics.discount !== null ? <>{label("Discount", "الخصم")} <bdi dir="ltr">{percent(metrics.discount)}</bdi></>
+                : label("Cost details", "تفاصيل التكلفة")}
+          </summary>
+        <dl className="mt-2 grid gap-2 rounded-lg border border-border bg-muted/30 p-3 text-xs">
           {rows.map(([title, value]) =>
             value === null ? null : (
               <div key={title} className="flex justify-between gap-3">
@@ -358,13 +372,14 @@ export function ProfitDetails({
             ),
           )}
         </dl>
+        <p className="mt-2 text-xs text-muted-foreground">
+          {label(
+            "Margin uses receiving cost when available. Shipping and taxes are excluded.",
+            "يُحسب الهامش وفق تكلفة الاستلام عند توفرها، دون الشحن والضرائب.",
+          )}
+        </p>
+        </details>
       ) : null}
-      <p className="text-xs text-muted-foreground">
-        {label(
-          "Margin uses receiving cost when available. Shipping and taxes are excluded.",
-          "يُحسب الهامش وفق تكلفة الاستلام عند توفرها، دون الشحن والضرائب.",
-        )}
-      </p>
       {metrics.profit !== null && metrics.profit < 0 ? (
         <p role="status" className="text-xs font-semibold text-rose-700 dark:text-rose-300">
           {label("Selling price is below cost.", "سعر البيع أقل من التكلفة.")}

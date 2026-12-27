@@ -5,7 +5,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
   ArrowRight,
-  Image as ImageIcon,
+  ChevronDown,
   Loader2,
   RefreshCw,
   Star,
@@ -13,6 +13,7 @@ import {
   UploadCloud,
 } from "lucide-react";
 import { toast } from "sonner";
+import ProductGalleryTiles from "@/dashboard/components/products/ProductGalleryTiles";
 import DashboardConfirmDialog from "@/dashboard/components/DashboardConfirmDialog";
 import ImageOptimizationPreview from "@/dashboard/components/ImageOptimizationPreview";
 import { useSmartImageEditor } from "@/dashboard/components/SmartImageEditor";
@@ -36,6 +37,8 @@ import {
   type ProductImageSourceInfo,
 } from "@/dashboard/lib/imageProcessing";
 
+const ACCEPTED_IMAGES = "image/jpeg,image/png,image/webp,image/avif";
+
 export default function ProductMediaManager({
   productId,
   productTitle,
@@ -47,11 +50,13 @@ export default function ProductMediaManager({
   onPrimaryChange: (url: string) => void;
   onBusyChange?: (busy: boolean) => void;
 }) {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
+  const ar = lang === "ar";
   const uploadRef = useRef<HTMLInputElement>(null);
   const replaceRef = useRef<HTMLInputElement>(null);
   const imageEditor = useSmartImageEditor();
   const [images, setImages] = useState<DashboardProductImage[]>([]);
+  const [optionsOpen, setOptionsOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -280,38 +285,40 @@ export default function ProductMediaManager({
     };
   }, [images]);
 
+  const adjustUploads = async (files: File[]) => {
+    const adjusted: File[] = [];
+    for (const file of files) {
+      const edited = await imageEditor.editFile(file, {
+        title:
+          files.length > 1
+            ? `${t("Adjust product image")} (${files.indexOf(file) + 1}/${files.length})`
+            : "Adjust product image",
+        preset: "square",
+        transparent: true,
+        defaultFit: "contain",
+        previewContext: "product",
+      });
+      if (edited) adjusted.push(edited);
+    }
+    if (!adjusted.length) return;
+    setPendingUploadFiles(adjusted);
+    setPendingReplaceFile(null);
+  };
+
   return (
-    <div className="space-y-4 p-5">
+    <div className="space-y-3">
       {imageEditor.dialog}
       <input
         ref={uploadRef}
         type="file"
         multiple
-        accept="image/jpeg,image/png,image/webp,image/avif"
+        accept={ACCEPTED_IMAGES}
         className="hidden"
         onChange={(event) => {
           const files = Array.from(event.target.files ?? []);
           event.target.value = "";
           if (!files.length) return;
-          void (async () => {
-            const adjusted: File[] = [];
-            for (const file of files) {
-              const edited = await imageEditor.editFile(file, {
-                title:
-                  files.length > 1
-                    ? `${t("Adjust product image")} (${files.indexOf(file) + 1}/${files.length})`
-                    : "Adjust product image",
-                preset: "square",
-                transparent: true,
-                defaultFit: "contain",
-                previewContext: "product",
-              });
-              if (edited) adjusted.push(edited);
-            }
-            if (!adjusted.length) return;
-            setPendingUploadFiles(adjusted);
-            setPendingReplaceFile(null);
-          })();
+          void adjustUploads(files);
         }}
       />
       <input
@@ -339,16 +346,36 @@ export default function ProductMediaManager({
         }}
       />
 
+      <ProductGalleryTiles
+        images={[...images].sort((a, b) => Number(b.isPrimary) - Number(a.isPrimary)).map((image) => image.url)}
+        disabled={uploading || busyId !== null}
+        onBrowse={() => uploadRef.current?.click()}
+        onFiles={(files) => {
+          const photos = files.filter((file) => ACCEPTED_IMAGES.includes(file.type));
+          if (photos.length) void adjustUploads(photos);
+        }}
+      />
+      <button
+        type="button"
+        className="pf-link"
+        aria-expanded={optionsOpen}
+        aria-controls="product-gallery-options"
+        onClick={() => setOptionsOpen((open) => !open)}
+      >
+        {ar ? "خيارات إضافية للصور" : "More gallery options"} <bdi dir="ltr">({images.length})</bdi>
+        <ChevronDown aria-hidden="true" className={`size-3.5 transition-transform ${optionsOpen ? "rotate-180" : ""}`} />
+      </button>
+
+      <div id="product-gallery-options" className="space-y-3" hidden={!optionsOpen}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <div className="text-[11px] font-bold text-slate-700">{t("Product gallery")}</div>
-          <div className="mt-1 text-[10px] text-slate-400">
+          <div className="text-[10px] text-muted-foreground">
             {t("Uploads are converted to WebP automatically.")}
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <label className="flex h-9 items-center gap-2 rounded-xl border border-slate-200 bg-white px-2.5">
-            <span className="text-[9px] font-bold text-slate-400">{t("Resolution")}</span>
+          <label className="pf-photo-resolution flex h-9 items-center gap-2 rounded-xl border border-slate-200 bg-white px-2.5">
+            <span className="text-[9px] font-bold text-muted-foreground">{t("Resolution")}</span>
             <select
               value={resolution}
               onChange={(event) => {
@@ -380,6 +407,8 @@ export default function ProductMediaManager({
             {uploading ? t("Uploading…") : t("Upload images")}
           </button>
         </div>
+      </div>
+
       </div>
 
       {pendingUploadFiles.length > 0 ? (
@@ -472,7 +501,7 @@ export default function ProductMediaManager({
                   className="grid gap-2 rounded-xl bg-white p-3 sm:grid-cols-2"
                 >
                   <div>
-                    <div className="text-[9px] font-bold uppercase tracking-[.12em] text-slate-400">
+                    <div className="text-[9px] font-bold uppercase tracking-[.12em] text-muted-foreground">
                       {t("Before upload")}
                     </div>
                     <div className="mt-1 text-[11px] font-bold text-slate-700">
@@ -498,7 +527,7 @@ export default function ProductMediaManager({
                         </div>
                       </>
                     ) : (
-                      <div className="mt-1 flex items-center gap-1.5 text-[10px] font-semibold text-slate-400">
+                      <div className="mt-1 flex items-center gap-1.5 text-[10px] font-semibold text-muted-foreground">
                         <Loader2 className="size-3 animate-spin" /> {t("Converting & uploading…")}
                       </div>
                     )}
@@ -526,19 +555,19 @@ export default function ProductMediaManager({
           </button>
         </div>
       ) : images.length ? (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div className="grid gap-2" hidden={!optionsOpen}>
           {images.map((image, index) => (
             <div
               key={image.id}
-              className={`overflow-hidden rounded-2xl border bg-white ${
-                image.isPrimary ? "border-[#5968ea] ring-4 ring-indigo-50" : "border-slate-200"
+              className={`pf-photo overflow-hidden rounded-lg border bg-white ${
+                image.isPrimary ? "border-[#5968ea]" : "border-slate-200"
               }`}
             >
-              <div className="relative aspect-square overflow-hidden bg-white">
+              <div className="pf-photo-image relative overflow-hidden bg-white">
                 <img
                   src={image.url}
                   alt={image.altText || productTitle}
-                  className="h-full w-full object-contain p-3"
+                  className="h-full w-full object-contain p-1.5"
                   onLoad={(event) => {
                     const element = event.currentTarget;
                     setStoredMeta((current) => ({
@@ -563,7 +592,8 @@ export default function ProductMediaManager({
                 )}
               </div>
 
-              <div className="space-y-2 border-t border-slate-100 p-2.5">
+              <div className="min-w-0 space-y-2 p-2.5">
+                <div className="pf-photo-alt">
                 <label className="block text-xs font-semibold text-foreground">
                   {t("Alternative text")}
                   <input
@@ -588,7 +618,8 @@ export default function ProductMediaManager({
                 >
                   {t("Save alternative text")}
                 </button>
-                <div className="rounded-lg bg-slate-50 px-2 py-1.5 text-[9px] font-semibold text-slate-500">
+                </div>
+                <div className="rounded-lg bg-slate-50 px-2 py-1.5 text-[9px] font-semibold text-muted-foreground">
                   {t("Actual:")}{" "}
                   {storedMeta[image.id]?.width
                     ? `${storedMeta[image.id].width} × ${storedMeta[image.id].height}px`
@@ -597,7 +628,7 @@ export default function ProductMediaManager({
                     ? ` · ${formatBytes(storedMeta[image.id].bytes)}`
                     : ""}
                 </div>
-                <div className="flex flex-wrap gap-1.5">
+                <div className="pf-photo-actions flex flex-wrap gap-1.5">
                   <button
                     type="button"
                     onClick={() => void makePrimary(image)}
@@ -655,7 +686,7 @@ export default function ProductMediaManager({
                 </div>
 
                 <div className="flex items-center justify-between border-t border-slate-100 pt-2">
-                  <span className="text-[9px] text-slate-400">
+                  <span className="text-[9px] text-muted-foreground">
                     {t("Position")} {index + 1}
                   </span>
                   <div className="flex gap-1">
@@ -683,25 +714,7 @@ export default function ProductMediaManager({
             </div>
           ))}
         </div>
-      ) : (
-        <button
-          type="button"
-          onClick={() => uploadRef.current?.click()}
-          className="grid min-h-44 w-full place-items-center rounded-2xl border-2 border-dashed border-slate-200 bg-[#fafbfe] text-center hover:border-indigo-300"
-        >
-          <span>
-            <span className="mx-auto mb-2 grid size-10 place-items-center rounded-xl bg-indigo-50 text-indigo-500">
-              <ImageIcon className="size-5" />
-            </span>
-            <span className="block text-[11px] font-bold text-slate-600">
-              {t("Upload product images")}
-            </span>
-            <span className="mt-1 block text-[9px] text-slate-400">
-              {t("JPG, PNG, WebP or AVIF")}
-            </span>
-          </span>
-        </button>
-      )}
+      ) : null}
 
       <DashboardConfirmDialog
         open={deleteTarget !== null}

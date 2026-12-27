@@ -225,10 +225,11 @@ test("dashboard design refresh stays scoped, theme-aware and responsive", async 
   assert.match(pageTitle, /text-foreground/);
   assert.match(modal, /aria-modal="true"/);
   assert.match(modal, /bg-card/);
-  assert.match(editor, /dashboard-editor-grid/);
+  assert.match(editor, /className="pf-layout min-w-0"/);
+  assert.match(editor, /pf-pane pf-card pf-card-start[\s\S]*pf-pane pf-card pf-card-end/);
   assert.match(editor, /ProductEditorFields/);
   assert.match(await source("src/dashboard/components/products/ProductEditorFields.tsx"), /dashboard-editor-panel/);
-  assert.match(editor, /dashboard-product-footer sticky[\s\S]*\{renderCreateActions\(\)\}/);
+  assert.match(editor, /<ProductSaveBar>[\s\S]*\{renderCreateActions\(\)\}[\s\S]*<\/ProductSaveBar>/);
   assert.doesNotMatch(editor, /renderCreateActions\("header"\)/);
   assert.match(products, /<ListStatusTabs<StatusFilter>/);
   assert.match(products, /dashboard-catalog-panel/);

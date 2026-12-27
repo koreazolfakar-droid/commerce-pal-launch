@@ -84,10 +84,10 @@ const FIELD_META: Record<
   price: { sectionId: "product-pricing", titleEn: "Selling price", titleAr: "سعر البيع" },
   stock: { sectionId: "product-inventory", titleEn: "Inventory quantity", titleAr: "كمية المخزون" },
   compareAt: { sectionId: "product-pricing", titleEn: "Compare-at price", titleAr: "سعر المقارنة" },
-  productType: { sectionId: "product-organization", titleEn: "Product type", titleAr: "نوع المنتج" },
+  productType: { sectionId: "product-organization", titleEn: "Type label", titleAr: "تسمية النوع" },
   tags: { sectionId: "product-organization", titleEn: "Product tags", titleAr: "وسوم المنتج" },
-  titleAr: { sectionId: "product-information", titleEn: "Arabic title", titleAr: "اسم المنتج بالعربية" },
-  descriptionAr: { sectionId: "product-information", titleEn: "Arabic description", titleAr: "وصف المنتج بالعربية" },
+  titleAr: { sectionId: "product-description", titleEn: "Arabic title", titleAr: "اسم المنتج بالعربية" },
+  descriptionAr: { sectionId: "product-description", titleEn: "Arabic description", titleAr: "وصف المنتج بالعربية" },
 };
 
 export function buildProductPublishReadiness(input: ProductReviewInput): ProductReviewResult {
@@ -179,7 +179,7 @@ export function buildProductPublishReadiness(input: ProductReviewInput): Product
   }
 
   if (!input.description.trim()) addTip(
-    "description", "product-information", "Product description", "وصف المنتج",
+    "description", "product-description", "Product description", "وصف المنتج",
     "A short verified description helps shoppers understand the product.",
     "أضف وصفاً مختصراً ودقيقاً ليساعد الزبون على فهم المنتج.",
   );
