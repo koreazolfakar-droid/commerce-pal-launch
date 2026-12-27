@@ -3,6 +3,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeft } from "lucide-react";
 import type { ReactNode } from "react";
 
+import { CareOwnerFindings } from "@/components/care/CareOwnerFindings";
 import { CareRepairStatus } from "@/components/care/CareRepairStatus";
 import { CareSignInPrompt } from "@/components/care/CareSignInPrompt";
 import { CareSkeleton } from "@/components/care/CareSkeleton";
@@ -98,6 +99,7 @@ function Detail({ repair }: { repair: CareOwnerRepair }) {
       {repair.status === "awaiting_approval" ? (
         <p className="rounded-xl bg-muted/60 p-4 text-sm">{copy["mine.awaitingHint"]}</p>
       ) : null}
+      <CareOwnerFindings findings={Array.isArray(repair.findings) ? repair.findings : []} />
       <section
         className="grid gap-5 rounded-xl border border-border p-4 sm:p-5"
         data-testid="care-owner-details"

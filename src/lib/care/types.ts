@@ -28,6 +28,13 @@ export type CarePublicRepair = {
   timeline: CareTimelineEntry[];
 };
 
+/** A technician's summary the shop chose to share (submitted diagnoses only). */
+export type CareOwnerFinding = {
+  kind: "initial" | "additional" | "final_verification";
+  summary: string;
+  submitted_at: string;
+};
+
 /** The owner view after the server masked contact details and identifiers. */
 export type CareOwnerRepair = CarePublicRepair & {
   problem_category: string | null;
@@ -42,6 +49,8 @@ export type CareOwnerRepair = CarePublicRepair & {
     preferred_channel: string | null;
   };
   device_identifiers: { serial_number: string | null; imei: string | null };
+  /** Newest first. Absent from servers without Phase 3A. */
+  findings?: CareOwnerFinding[];
 };
 
 export type CareRepairSummary = {
