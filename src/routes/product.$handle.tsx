@@ -315,6 +315,7 @@ function ProductDetails({ product }: { product: StoreProduct }) {
   );
 
   const addItem = useCartStore((state) => state.addItem);
+  const updateQuantity = useCartStore((state) => state.updateQuantity);
   const cartLoading = useCartStore((state) => state.isLoading);
   const inCartQuantity = useCartStore(
     (state) => state.items.find((item) => item.variantId === selectedVariant?.id)?.quantity ?? 0,
@@ -675,7 +676,7 @@ function ProductDetails({ product }: { product: StoreProduct }) {
                 />
               )}
 
-              {inStock && (
+              {inStock && inCartQuantity > 0 && (
               <div className="flex shrink-0 flex-col gap-1.5 max-[350px]:w-full max-[350px]:flex-row max-[350px]:items-center max-[350px]:justify-between only:w-full only:flex-row only:items-center only:justify-between">
                 <span className="text-xs font-medium text-muted-foreground">
                   {language === "ar" ? "الكمية" : "Quantity"}
@@ -690,8 +691,8 @@ function ProductDetails({ product }: { product: StoreProduct }) {
                     variant="ghost"
                     size="icon"
                     className="size-11 rounded-xl"
-                    onClick={() => setQuantity((value) => Math.max(1, value - 1))}
-                    disabled={busy || quantity <= 1}
+                    onClick={() => void updateQuantity(selectedVariant!.id, Math.max(0, inCartQuantity - 1))}
+                    disabled={busy || inCartQuantity <= 0}
                     aria-label={t("decreaseQuantity")}
                   >
                     <Minus className="h-4 w-4" />
@@ -700,14 +701,14 @@ function ProductDetails({ product }: { product: StoreProduct }) {
                     className="w-6 text-center text-sm font-semibold tabular-nums"
                     aria-live="polite"
                   >
-                    {quantity}
+                    {inCartQuantity}
                   </span>
                   <Button
                     variant="ghost"
                     size="icon"
                     className="size-11 rounded-xl"
-                    onClick={() => setQuantity((value) => Math.min(maxQuantity, value + 1))}
-                    disabled={busy || !inStock || quantity >= maxQuantity}
+                    onClick={() => void updateQuantity(selectedVariant!.id, Math.min(maxQuantity, inCartQuantity + 1))}
+                    disabled={busy || !inStock || inCartQuantity >= maxQuantity}
                     aria-label={t("increaseQuantity")}
                   >
                     <Plus className="h-4 w-4" />
