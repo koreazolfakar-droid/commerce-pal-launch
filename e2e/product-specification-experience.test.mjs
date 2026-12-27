@@ -220,3 +220,17 @@ test("selected capacity replaces generic alternatives while retaining technology
     ["512 GB", "16 GB LPDDR5"],
   );
 });
+
+test("a chosen screen size replaces its Arabic specification row instead of repeating it", async () => {
+  const { localizedVariantOptions } = await pureModule("src/lib/productOptionDisplay.ts");
+  const result = reconcileVariantSpecifications(
+    [{ title: "الشاشة", rows: [{ label: "حجم الشاشة", value: "55" }] }],
+    localizedVariantOptions([{ name: "Screen size", value: '65"' }], "ar"),
+    "ar",
+  );
+  assert.deepEqual(result, [{ title: "الشاشة", rows: [{ label: "حجم الشاشة", value: '65"' }] }]);
+
+  const route = await readFile(new URL("../src/routes/product.$handle.tsx", import.meta.url), "utf8");
+  assert.match(route, /const namedOptions = localizedVariantOptions\(selectedVariant\?\.selectedOptions \?\? \[\], language\)/);
+  assert.match(route, /reconcileVariantSpecifications\([\s\S]{0,260}namedOptions,\s*language,/);
+});

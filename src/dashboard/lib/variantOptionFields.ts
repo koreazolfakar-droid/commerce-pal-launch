@@ -19,7 +19,12 @@ export type VariantOptionField = {
   key: string;
   label: string;
   labelAr: string;
-  /** Values to tap. Any other text is accepted too. */
+  /**
+   * Values to tap. Any other text is accepted too. The cart and the product
+   * cards print a value without its field name, so it must read on its own
+   * ("With cable", not "Yes"). Give plain words their Arabic in OPTION_WORDS_AR
+   * (src/lib/productOptionDisplay.ts).
+   */
   suggestions: readonly string[];
 };
 
@@ -72,8 +77,8 @@ const FIELDS_BY_TYPE: Readonly<Record<string, readonly VariantOptionField[]>> = 
   ],
   chargers: [
     power("20W", "25W", "45W", "65W", "100W"),
-    field("Plug type", "نوع الفيشة", ["EU (2-pin)", "UK (3-pin)", "US"]),
-    field("Cable included", "كابل مرفق", ["Yes", "No"]),
+    field("Plug type", "نوع القابس", ["EU (2-pin)", "UK (3-pin)", "US"]),
+    field("Cable included", "كابل مرفق", ["With cable", "Without cable"]),
   ],
   cables: [
     field("Length", "الطول", ["1m", "2m", "3m"]),
