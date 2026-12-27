@@ -86,6 +86,16 @@ Styles live in `src/dashboard/styles/inventory.css` (`sc-inv-*`), rows in `src/d
 - Controls are 44px below 1024px and on every coarse pointer. The search toolbar sticks under the top bar.
 - The stock tabs are the only stock filter; do not repeat them as preset views.
 
+## Product editor layout — implemented 2026-12-27
+
+- Styles live in `src/dashboard/styles/product-form.css` under `.pf-editor`; do not add editor rules to `workspace.css`.
+- Two independent columns from 900px, one ordered list below, one field on each row up to 600px.
+- Cards use `pf-card` with `SectionHead`; long or optional sections use `OptionalPanel` inside a `pf-group`.
+- The save bar is sticky in the flow (`--pf-nav` holds the bottom navigation's height). Never give it a fixed position or
+  pad the page to make room for it.
+- Nothing may change a field's height on focus or blur: the next click would miss.
+- Photos use `ProductGalleryBoard` for new and saved products.
+
 ## Overview dashboard layout — implemented 2026-12-11
 Styles live in `src/dashboard/overview.css` (`sc-ov-*`), markup in `src/dashboard/pages/DashboardHomePage.tsx`.
 

@@ -45,7 +45,7 @@ export default function ProductDescriptionFields({
   return (
     <div id="product-description" tabIndex={-1} className="pf-block" data-product-section="product-description">
       <div className="pf-block-title">
-        <h3>{t("Description")}</h3>
+        <h4>{t("Description")}</h4>
         <div role="tablist" aria-label={ar ? "لغة الوصف" : "Description language"} className="pf-tabs" onKeyDown={onKeyDown}>
           {tabs.map((item) => (
             <button

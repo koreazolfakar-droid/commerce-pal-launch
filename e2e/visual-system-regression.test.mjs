@@ -226,7 +226,7 @@ test("dashboard design refresh stays scoped, theme-aware and responsive", async 
   assert.match(modal, /aria-modal="true"/);
   assert.match(modal, /bg-card/);
   assert.match(editor, /className="pf-layout min-w-0"/);
-  assert.match(editor, /pf-pane pf-card pf-card-start[\s\S]*pf-pane pf-card pf-card-end/);
+  assert.match(editor, /pf-column pf-column-main[\s\S]*pf-column pf-column-side/);
   assert.match(editor, /ProductEditorFields/);
   assert.match(await source("src/dashboard/components/products/ProductEditorFields.tsx"), /dashboard-editor-panel/);
   assert.match(editor, /<ProductSaveBar>[\s\S]*\{renderCreateActions\(\)\}[\s\S]*<\/ProductSaveBar>/);

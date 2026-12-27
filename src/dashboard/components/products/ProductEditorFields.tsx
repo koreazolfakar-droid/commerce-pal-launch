@@ -1,36 +1,29 @@
 import { useId, useState } from "react";
-import { Search } from "lucide-react";
+import { Search, type LucideIcon } from "lucide-react";
 import { useLanguage } from "@/dashboard/i18n";
 import { latinNumberInput } from "@/lib/numberInput";
 import { productFormExample } from "@/lib/productFormExamples";
 
-export function Panel({
-  id,
+/** The heading of one product section: an icon, its name and an optional note. */
+export function SectionHead({
+  icon: Icon,
   title,
-  subtitle,
+  note,
   children,
-  defaultOpen = true,
 }: {
-  id?: string;
+  icon: LucideIcon;
   title: string;
-  subtitle?: string;
-  children: React.ReactNode;
-  defaultOpen?: boolean;
+  note?: React.ReactNode;
+  /** Controls at the end of the heading. */
+  children?: React.ReactNode;
 }) {
-  const { t } = useLanguage();
   return (
-    <details open={defaultOpen}
-      id={id}
-      data-product-section={id}
-      tabIndex={-1}
-      className="dashboard-editor-panel min-w-0 overflow-hidden rounded-2xl border border-border bg-card shadow-sm"
-    >
-      <summary className="dashboard-editor-panel-heading cursor-pointer border-b border-border px-5 py-4">
-        <div className="text-sm font-semibold text-foreground">{t(title)}</div>
-        {subtitle ? <div className="mt-1 text-xs text-muted-foreground">{t(subtitle)}</div> : null}
-      </summary>
+    <div className="pf-card-head">
+      <span className="pf-card-icon"><Icon aria-hidden="true" /></span>
+      <h3 className="pf-card-title">{title}</h3>
+      {note ? <span className="pf-block-note">{note}</span> : null}
       {children}
-    </details>
+    </div>
   );
 }
 
@@ -40,12 +33,14 @@ export function OptionalPanel({
   subtitle,
   children,
   defaultOpen,
+  icon: Icon,
 }: {
   id: string;
   title: string;
   subtitle?: string;
   children: React.ReactNode;
   defaultOpen: boolean;
+  icon?: LucideIcon;
 }) {
   const { t } = useLanguage();
   return (
@@ -57,16 +52,25 @@ export function OptionalPanel({
       open={defaultOpen}
     >
       <summary className="dashboard-editor-panel-heading cursor-pointer border-b border-border px-5 py-4 text-sm font-semibold text-foreground focus-visible:outline-2 focus-visible:outline-primary">
-        <span className="min-w-0">
-          {t(title)}
+        {Icon ? <span className="pf-card-icon"><Icon aria-hidden="true" /></span> : null}
+        <span className="pf-panel-title min-w-0">
+          <span>{t(title)}</span>
           {subtitle ? (
-            <span className="ms-2 text-xs font-normal text-muted-foreground">{t(subtitle)}</span>
+            <span className="text-xs font-normal text-muted-foreground">{t(subtitle)}</span>
           ) : null}
         </span>
       </summary>
       {children}
     </details>
   );
+}
+
+/** An optional section that starts open. */
+export function Panel({
+  defaultOpen = true,
+  ...props
+}: Omit<React.ComponentProps<typeof OptionalPanel>, "defaultOpen"> & { defaultOpen?: boolean }) {
+  return <OptionalPanel {...props} defaultOpen={defaultOpen} />;
 }
 
 export function Field({

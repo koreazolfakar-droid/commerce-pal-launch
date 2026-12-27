@@ -6,6 +6,7 @@ import {
   ArrowLeft,
   ArrowRight,
   ChevronDown,
+  Crop,
   Loader2,
   RefreshCw,
   Star,
@@ -13,7 +14,7 @@ import {
   UploadCloud,
 } from "lucide-react";
 import { toast } from "sonner";
-import ProductGalleryTiles from "@/dashboard/components/products/ProductGalleryTiles";
+import ProductGalleryBoard from "@/dashboard/components/products/ProductGalleryBoard";
 import DashboardConfirmDialog from "@/dashboard/components/DashboardConfirmDialog";
 import ImageOptimizationPreview from "@/dashboard/components/ImageOptimizationPreview";
 import { useSmartImageEditor } from "@/dashboard/components/SmartImageEditor";
@@ -56,6 +57,7 @@ export default function ProductMediaManager({
   const replaceRef = useRef<HTMLInputElement>(null);
   const imageEditor = useSmartImageEditor();
   const [images, setImages] = useState<DashboardProductImage[]>([]);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [optionsOpen, setOptionsOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
@@ -140,9 +142,9 @@ export default function ProductMediaManager({
         setLastConversions([...conversions]);
         sync(rows);
       }
-      toast.success(files.length === 1 ? "Image uploaded." : `${files.length} images uploaded.`);
+      toast.success(files.length === 1 ? t("Image uploaded.") : `${files.length} ${t("images uploaded.")}`);
     } catch (cause) {
-      toast.error(cause instanceof Error ? cause.message : "Product image upload failed.");
+      toast.error(cause instanceof Error ? cause.message : t("Product image upload failed."));
       await load();
     } finally {
       setUploading(false);
@@ -163,9 +165,9 @@ export default function ProductMediaManager({
       const result = await replaceDashboardProductImage(target, file, resolution);
       sync(images.map((image) => (image.id === result.image.id ? result.image : image)));
       setLastConversions([result.conversion]);
-      toast.success(successMessage);
+      toast.success(t(successMessage));
     } catch (cause) {
-      toast.error(cause instanceof Error ? cause.message : "Image replacement failed.");
+      toast.error(cause instanceof Error ? cause.message : t("Image replacement failed."));
     } finally {
       setPendingInfo([]);
       setReplaceTarget(null);
@@ -188,9 +190,9 @@ export default function ProductMediaManager({
         }));
       sync(remaining);
       setDeleteTarget(null);
-      toast.success("Image deleted.");
+      toast.success(t("Image deleted."));
     } catch (cause) {
-      toast.error(cause instanceof Error ? cause.message : "Image deletion failed.");
+      toast.error(cause instanceof Error ? cause.message : t("Image deletion failed."));
     } finally {
       setBusyId(null);
     }
@@ -202,24 +204,31 @@ export default function ProductMediaManager({
     try {
       await setDashboardPrimaryProductImage(productId, image.id);
       sync(images.map((row) => ({ ...row, isPrimary: row.id === image.id })));
-      toast.success("Primary image updated.");
+      toast.success(t("Primary image updated."));
     } catch (cause) {
-      toast.error(cause instanceof Error ? cause.message : "Primary image update failed.");
+      toast.error(cause instanceof Error ? cause.message : t("Primary image update failed."));
     } finally {
       setBusyId(null);
     }
   };
 
-  const move = async (index: number, direction: -1 | 1) => {
-    if (busyId || uploading) return;
-    const target = index + direction;
-    if (target < 0 || target >= images.length) return;
+  // The order customers see: the main photo first, then the saved positions.
+  const ordered = [...images].sort((a, b) => Number(b.isPrimary) - Number(a.isPrimary));
+  const selected = ordered.find((image) => image.id === selectedId) ?? ordered[0] ?? null;
+  const selectedIndex = selected ? ordered.indexOf(selected) : -1;
+  // The main photo always leads, so another photo cannot be placed before it.
+  const canReorder = (from: number, to: number) =>
+    from !== to && to >= 0 && to < ordered.length && !ordered[from]?.isPrimary && !ordered[to]?.isPrimary;
 
-    const reordered = [...images];
-    [reordered[index], reordered[target]] = [reordered[target], reordered[index]];
+  const reorder = async (from: number, to: number) => {
+    if (busyId || uploading || !canReorder(from, to)) return;
+
+    const reordered = [...ordered];
+    const [moved] = reordered.splice(from, 1);
+    reordered.splice(to, 0, moved);
     const normalized = reordered.map((image, position) => ({ ...image, sortOrder: position }));
     sync(normalized);
-    setBusyId(images[index].id);
+    setBusyId(moved.id);
 
     try {
       await reorderDashboardProductImages(
@@ -227,7 +236,7 @@ export default function ProductMediaManager({
         normalized.map((image) => image.id),
       );
     } catch (cause) {
-      toast.error(cause instanceof Error ? cause.message : "Image order update failed.");
+      toast.error(cause instanceof Error ? cause.message : t("Image order update failed."));
       await load();
     } finally {
       setBusyId(null);
@@ -306,7 +315,7 @@ export default function ProductMediaManager({
   };
 
   return (
-    <div className="space-y-3">
+    <div className="pf-gallery-wrap">
       {imageEditor.dialog}
       <input
         ref={uploadRef}
@@ -346,15 +355,178 @@ export default function ProductMediaManager({
         }}
       />
 
-      <ProductGalleryTiles
-        images={[...images].sort((a, b) => Number(b.isPrimary) - Number(a.isPrimary)).map((image) => image.url)}
-        disabled={uploading || busyId !== null}
-        onBrowse={() => uploadRef.current?.click()}
-        onFiles={(files) => {
-          const photos = files.filter((file) => ACCEPTED_IMAGES.includes(file.type));
-          if (photos.length) void adjustUploads(photos);
-        }}
-      />
+      {loading ? (
+        <div role="status" className="pf-gallery-loading">
+          <Loader2 aria-hidden="true" className="size-5 animate-spin" />
+          <span className="sr-only">{t("Loading…")}</span>
+        </div>
+      ) : loadError ? (
+        <div role="alert" className="rounded-lg border border-destructive/30 p-4 text-sm">
+          <p className="break-words">{loadError}</p>
+          <button
+            type="button"
+            onClick={() => void load()}
+            className="dashboard-button mt-3 min-h-11 px-4"
+          >
+            {t("Retry")}
+          </button>
+        </div>
+      ) : (
+        <ProductGalleryBoard
+          photos={ordered.map((image) => ({
+            id: image.id,
+            url: image.url,
+            alt: image.altText || productTitle,
+            primary: image.isPrimary,
+            busy: busyId === image.id,
+          }))}
+          selectedId={selected?.id ?? null}
+          onSelect={setSelectedId}
+          onBrowse={() => uploadRef.current?.click()}
+          onFiles={(files) => {
+            const photos = files.filter((file) => ACCEPTED_IMAGES.includes(file.type));
+            if (photos.length) void adjustUploads(photos);
+          }}
+          onReorder={(from, to) => void reorder(from, to)}
+          canReorder={canReorder}
+          disabled={uploading || busyId !== null}
+          hint={ar ? "صورة أمامية واضحة أول شي، وبعدها الخلف والجوانب." : "Add a clear front photo first, then the back and sides."}
+          onSelectedLoad={(element) => {
+            if (!selected) return;
+            setStoredMeta((current) => ({
+              ...current,
+              [selected.id]: {
+                ...current[selected.id],
+                width: element.naturalWidth,
+                height: element.naturalHeight,
+              },
+            }));
+          }}
+        >
+          {selected ? (
+            <div className="pf-photo-detail">
+              <div
+                className="pf-photo-actions"
+                role="group"
+                aria-label={ar ? `خيارات الصورة ${selectedIndex + 1}` : `Options for image ${selectedIndex + 1}`}
+              >
+                <span>
+                <button
+                  type="button"
+                  onClick={() => void makePrimary(selected)}
+                  disabled={selected.isPrimary || uploading || busyId !== null}
+                >
+                  <Star aria-hidden="true" className="size-3.5" />
+                  {ar ? "اجعلها رئيسية" : "Set as main"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const image = selected;
+                    void imageEditor
+                      .editUrl(image.url, {
+                        title: "Adjust existing product image",
+                        preset: "square",
+                        transparent: true,
+                        defaultFit: "contain",
+                        previewContext: "product",
+                      })
+                      .then((edited) => {
+                        if (!edited) return;
+                        setPendingUploadFiles([]);
+                        void replace(
+                          edited,
+                          image,
+                          "Image adjustment saved. Storefront refresh requested.",
+                        );
+                      });
+                  }}
+                  disabled={uploading || busyId !== null}
+                >
+                  <Crop aria-hidden="true" className="size-3.5" /> {t("Adjust")}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setReplaceTarget(selected);
+                    requestAnimationFrame(() => replaceRef.current?.click());
+                  }}
+                  disabled={uploading || busyId !== null}
+                >
+                  <RefreshCw aria-hidden="true" className="size-3.5" /> {t("Replace")}
+                </button>
+                </span>
+                <span>
+                <button
+                  type="button"
+                  className="is-icon"
+                  onClick={() => void reorder(selectedIndex, selectedIndex - 1)}
+                  disabled={!canReorder(selectedIndex, selectedIndex - 1) || uploading || busyId !== null}
+                  aria-label={t("Move image earlier")}
+                  title={t("Move image earlier")}
+                >
+                  <ArrowLeft aria-hidden="true" className="size-4 rtl:rotate-180" />
+                </button>
+                <button
+                  type="button"
+                  className="is-icon"
+                  onClick={() => void reorder(selectedIndex, selectedIndex + 1)}
+                  disabled={!canReorder(selectedIndex, selectedIndex + 1) || uploading || busyId !== null}
+                  aria-label={t("Move image later")}
+                  title={t("Move image later")}
+                >
+                  <ArrowRight aria-hidden="true" className="size-4 rtl:rotate-180" />
+                </button>
+                <button
+                  type="button"
+                  className="is-icon is-danger"
+                  onClick={() => setDeleteTarget(selected)}
+                  disabled={busyId !== null}
+                  aria-label={t("Delete image")}
+                  title={t("Delete image")}
+                >
+                  <Trash2 aria-hidden="true" className="size-4" />
+                </button>
+                </span>
+              </div>
+              <div className="pf-photo-alt">
+                <label className="pf-photo-alt-field">
+                  <span>{t("Alternative text")}</span>
+                  <input
+                    dir="auto"
+                    value={altDrafts[selected.id] ?? selected.altText}
+                    maxLength={500}
+                    onChange={(event) =>
+                      setAltDrafts((current) => ({ ...current, [selected.id]: event.target.value }))
+                    }
+                  />
+                </label>
+                {/* Shown once the text differs, so an untouched photo stays one line. */}
+                {altDrafts[selected.id] !== undefined && altDrafts[selected.id] !== selected.altText ? (
+                  <button
+                    type="button"
+                    className="pf-photo-alt-save"
+                    onClick={() => void saveAlt(selected)}
+                    disabled={busyId !== null || uploading}
+                  >
+                    {t("Save alternative text")}
+                  </button>
+                ) : null}
+              </div>
+              <p className="pf-photo-meta">
+                {t("Actual:")}{" "}
+                <bdi dir="ltr">
+                  {storedMeta[selected.id]?.width
+                    ? `${storedMeta[selected.id].width} × ${storedMeta[selected.id].height}px`
+                    : t("Reading dimensions…")}
+                  {storedMeta[selected.id]?.bytes ? ` · ${formatBytes(storedMeta[selected.id].bytes)}` : ""}
+                </bdi>
+              </p>
+            </div>
+          ) : null}
+        </ProductGalleryBoard>
+      )}
+
       <button
         type="button"
         className="pf-link"
@@ -366,49 +538,38 @@ export default function ProductMediaManager({
         <ChevronDown aria-hidden="true" className={`size-3.5 transition-transform ${optionsOpen ? "rotate-180" : ""}`} />
       </button>
 
-      <div id="product-gallery-options" className="space-y-3" hidden={!optionsOpen}>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <div className="text-[10px] text-muted-foreground">
-            {t("Uploads are converted to WebP automatically.")}
-          </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <label className="pf-photo-resolution flex h-9 items-center gap-2 rounded-xl border border-slate-200 bg-white px-2.5">
-            <span className="text-[9px] font-bold text-muted-foreground">{t("Resolution")}</span>
-            <select
-              value={resolution}
-              onChange={(event) => {
-                const value = event.target.value as ProductImageResolution;
-                setResolution(value);
-                setProductImageResolution(value);
-              }}
-              className="bg-transparent text-[10px] font-bold text-slate-600 outline-none"
-            >
-              {PRODUCT_IMAGE_RESOLUTIONS.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <button
-            type="button"
-            onClick={() => uploadRef.current?.click()}
-            disabled={uploading}
-            className="flex h-9 items-center gap-2 rounded-xl bg-[#5968ea] px-3 text-[10px] font-bold text-white disabled:opacity-50"
+      <div id="product-gallery-options" className="pf-gallery-more" hidden={!optionsOpen}>
+        <p>{t("Uploads are converted to WebP automatically.")}</p>
+        <label className="pf-photo-resolution">
+          <span>{t("Resolution")}</span>
+          <select
+            value={resolution}
+            onChange={(event) => {
+              const value = event.target.value as ProductImageResolution;
+              setResolution(value);
+              setProductImageResolution(value);
+            }}
           >
-            {uploading ? (
-              <Loader2 className="size-3.5 animate-spin" />
-            ) : (
-              <UploadCloud className="size-3.5" />
-            )}
-            {uploading ? t("Uploading…") : t("Upload images")}
-          </button>
-        </div>
-      </div>
-
+            {PRODUCT_IMAGE_RESOLUTIONS.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button
+          type="button"
+          onClick={() => uploadRef.current?.click()}
+          disabled={uploading}
+          className="pf-gallery-upload"
+        >
+          {uploading ? (
+            <Loader2 aria-hidden="true" className="size-4 animate-spin" />
+          ) : (
+            <UploadCloud aria-hidden="true" className="size-4" />
+          )}
+          {uploading ? t("Uploading…") : t("Upload images")}
+        </button>
       </div>
 
       {pendingUploadFiles.length > 0 ? (
@@ -423,7 +584,7 @@ export default function ProductMediaManager({
               type="button"
               onClick={() => setPendingUploadFiles([])}
               disabled={uploading}
-              className="h-9 rounded-xl border border-slate-200 bg-white px-3 text-[10px] font-bold text-slate-600"
+              className="pf-confirm-button"
             >
               {t("Cancel")}
             </button>
@@ -435,7 +596,7 @@ export default function ProductMediaManager({
                 void upload(files);
               }}
               disabled={uploading}
-              className="h-9 rounded-xl bg-[#5968ea] px-3 text-[10px] font-bold text-white disabled:opacity-50"
+              className="pf-confirm-button is-primary"
             >
               {t("Confirm & upload")}
             </button>
@@ -459,7 +620,7 @@ export default function ProductMediaManager({
                 setReplaceTarget(null);
               }}
               disabled={busyId !== null}
-              className="h-9 rounded-xl border border-slate-200 bg-white px-3 text-[10px] font-bold text-slate-600"
+              className="pf-confirm-button"
             >
               {t("Cancel")}
             </button>
@@ -471,7 +632,7 @@ export default function ProductMediaManager({
                 void replace(file);
               }}
               disabled={busyId !== null}
-              className="h-9 rounded-xl bg-[#5968ea] px-3 text-[10px] font-bold text-white disabled:opacity-50"
+              className="pf-confirm-button is-primary"
             >
               {t("Confirm replacement")}
             </button>
@@ -538,183 +699,6 @@ export default function ProductMediaManager({
           </div>
         </div>
       )}
-
-      {loading ? (
-        <div className="grid min-h-40 place-items-center rounded-2xl border border-slate-200 bg-slate-50">
-          <Loader2 className="size-5 animate-spin text-[#5968ea]" />
-        </div>
-      ) : loadError ? (
-        <div role="alert" className="rounded-lg border border-destructive/30 p-4 text-sm">
-          <p className="break-words">{loadError}</p>
-          <button
-            type="button"
-            onClick={() => void load()}
-            className="dashboard-button mt-3 min-h-11 px-4"
-          >
-            {t("Retry")}
-          </button>
-        </div>
-      ) : images.length ? (
-        <div className="grid gap-2" hidden={!optionsOpen}>
-          {images.map((image, index) => (
-            <div
-              key={image.id}
-              className={`pf-photo overflow-hidden rounded-lg border bg-white ${
-                image.isPrimary ? "border-[#5968ea]" : "border-slate-200"
-              }`}
-            >
-              <div className="pf-photo-image relative overflow-hidden bg-white">
-                <img
-                  src={image.url}
-                  alt={image.altText || productTitle}
-                  className="h-full w-full object-contain p-1.5"
-                  onLoad={(event) => {
-                    const element = event.currentTarget;
-                    setStoredMeta((current) => ({
-                      ...current,
-                      [image.id]: {
-                        ...current[image.id],
-                        width: element.naturalWidth,
-                        height: element.naturalHeight,
-                      },
-                    }));
-                  }}
-                />
-                {image.isPrimary && (
-                  <span className="absolute start-2 top-2 flex items-center gap-1 rounded-full bg-[#5968ea] px-2 py-1 text-[9px] font-bold text-white">
-                    <Star className="size-3 fill-current" /> {t("Primary")}
-                  </span>
-                )}
-                {busyId === image.id && (
-                  <span className="absolute inset-0 grid place-items-center bg-white/70">
-                    <Loader2 className="size-5 animate-spin text-[#5968ea]" />
-                  </span>
-                )}
-              </div>
-
-              <div className="min-w-0 space-y-2 p-2.5">
-                <div className="pf-photo-alt">
-                <label className="block text-xs font-semibold text-foreground">
-                  {t("Alternative text")}
-                  <input
-                    value={altDrafts[image.id] ?? image.altText}
-                    maxLength={500}
-                    onChange={(event) =>
-                      setAltDrafts((current) => ({ ...current, [image.id]: event.target.value }))
-                    }
-                    className="mt-1 h-11 w-full rounded-lg border border-border bg-card px-3 text-sm font-normal"
-                  />
-                </label>
-                <button
-                  type="button"
-                  onClick={() => void saveAlt(image)}
-                  disabled={
-                    busyId !== null ||
-                    uploading ||
-                    altDrafts[image.id] === undefined ||
-                    altDrafts[image.id] === image.altText
-                  }
-                  className="dashboard-button min-h-11 px-3 text-xs disabled:opacity-40"
-                >
-                  {t("Save alternative text")}
-                </button>
-                </div>
-                <div className="rounded-lg bg-slate-50 px-2 py-1.5 text-[9px] font-semibold text-muted-foreground">
-                  {t("Actual:")}{" "}
-                  {storedMeta[image.id]?.width
-                    ? `${storedMeta[image.id].width} × ${storedMeta[image.id].height}px`
-                    : t("Reading dimensions…")}
-                  {storedMeta[image.id]?.bytes
-                    ? ` · ${formatBytes(storedMeta[image.id].bytes)}`
-                    : ""}
-                </div>
-                <div className="pf-photo-actions flex flex-wrap gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => void makePrimary(image)}
-                    disabled={image.isPrimary || uploading || busyId !== null}
-                    className="flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 px-2 text-[9px] font-bold text-slate-600 disabled:opacity-40"
-                  >
-                    <Star className="size-3" /> {t("Primary")}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      void imageEditor
-                        .editUrl(image.url, {
-                          title: "Adjust existing product image",
-                          preset: "square",
-                          transparent: true,
-                          defaultFit: "contain",
-                          previewContext: "product",
-                        })
-                        .then((edited) => {
-                          if (!edited) return;
-                          setPendingUploadFiles([]);
-                          void replace(
-                            edited,
-                            image,
-                            "Image adjustment saved. Storefront refresh requested.",
-                          );
-                        });
-                    }}
-                    disabled={uploading || busyId !== null}
-                    className="flex h-8 items-center gap-1.5 rounded-lg border border-indigo-200 px-2 text-[9px] font-bold text-indigo-600 disabled:opacity-40"
-                  >
-                    {t("Adjust")}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setReplaceTarget(image);
-                      requestAnimationFrame(() => replaceRef.current?.click());
-                    }}
-                    disabled={uploading || busyId !== null}
-                    className="flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 px-2 text-[9px] font-bold text-slate-600 disabled:opacity-40"
-                  >
-                    <RefreshCw className="size-3" /> {t("Replace")}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setDeleteTarget(image)}
-                    disabled={busyId !== null}
-                    className="grid size-8 place-items-center rounded-lg border border-rose-100 text-rose-500 hover:bg-rose-50 disabled:opacity-40"
-                    aria-label={t("Delete image")}
-                  >
-                    <Trash2 className="size-3.5" />
-                  </button>
-                </div>
-
-                <div className="flex items-center justify-between border-t border-slate-100 pt-2">
-                  <span className="text-[9px] text-muted-foreground">
-                    {t("Position")} {index + 1}
-                  </span>
-                  <div className="flex gap-1">
-                    <button
-                      type="button"
-                      onClick={() => void move(index, -1)}
-                      disabled={index === 0 || uploading || busyId !== null}
-                      className="grid size-7 place-items-center rounded-lg border border-slate-200 text-slate-500 disabled:opacity-30"
-                      aria-label={t("Move image left")}
-                    >
-                      <ArrowLeft className="size-3" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => void move(index, 1)}
-                      disabled={index === images.length - 1 || uploading || busyId !== null}
-                      className="grid size-7 place-items-center rounded-lg border border-slate-200 text-slate-500 disabled:opacity-30"
-                      aria-label={t("Move image right")}
-                    >
-                      <ArrowRight className="size-3" />
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
-      ) : null}
 
       <DashboardConfirmDialog
         open={deleteTarget !== null}

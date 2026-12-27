@@ -105,8 +105,8 @@ page.on("dialog",dialog=>dialog.accept());
 try{
   await page.goto(`${origin}/dashboard/products/new`);
   await page.getByLabel("Title",{exact:true}).waitFor();
-  for(const width of [320,360,375,390,430,600,768,980,1024,1280,1440,1600,1920]){
-    await page.setViewportSize({width,height:900});
+  for(const [width,height] of [[320,640],[360,780],[375,812],[390,844],[430,932],[600,900],[768,1024],[820,1180],[980,900],[1024,768],[1280,800],[1440,900],[1600,900],[1920,1080],[844,390],[1180,820]]){
+    await page.setViewportSize({width,height});
     await page.getByLabel("Title",{exact:true}).waitFor();
     await page.locator('#product-pricing input').first().waitFor();
     const metrics=await page.evaluate(()=>{
@@ -115,18 +115,53 @@ try{
     });
     assert.ok(metrics.documentWidth<=width+1,`page overflow at ${width}px`);
     assert.ok(metrics.priceWidth>=159,`price field too narrow: ${metrics.priceWidth}px at ${width}px`);
-    // Two panels from 900px, one column below it, and the save buttons stay in reach.
     const panes=await page.evaluate(()=>{
       const box=(selector)=>document.querySelector(selector).getBoundingClientRect().toJSON();
-      return {media:box("#product-media"),title:box("#product-information"),publish:box(".dashboard-product-footer"),height:innerHeight};
+      const nav=document.querySelector(".dashboard-mobile-nav").getBoundingClientRect();
+      return {media:box("#product-media"),title:box("#product-information"),pricing:box("#product-pricing"),specs:box("#product-specifications"),
+        collections:box("#product-collections"),bar:box(".dashboard-product-footer"),navTop:nav.height?nav.top:innerHeight,height:innerHeight,
+        fields:[...document.querySelectorAll("#product-information :is(input,select,button.w-full), #product-pricing :is(input,select), #product-inventory input:not([type=checkbox])")]
+          .filter((field)=>field.offsetParent).map((field)=>field.getBoundingClientRect().toJSON())};
     });
-    if(width>=900)assert.ok(panes.title.left>=panes.media.right-1,`two panels at ${width}px`);
-    else assert.ok(panes.title.top>panes.media.bottom,`one column at ${width}px`);
-    assert.ok(panes.publish.top>=0&&panes.publish.bottom<=panes.height+1,`save bar on screen at ${width}px`);
+    assert.ok(panes.title.top>panes.media.bottom,`basic information under the photos at ${width}px`);
+    if(width>=900){
+      // Price and stock lead the second column; the detail sections stay in the first.
+      assert.ok(panes.pricing.left>=panes.media.right-1,`two columns at ${width}px`);
+      assert.ok(panes.specs.left<panes.pricing.left&&panes.collections.left>=panes.pricing.left-1,`sections keep their column at ${width}px`);
+    }else{
+      // One list: basic information, price, then the folded sections.
+      assert.ok(panes.pricing.top>panes.title.bottom,`price under the basic information at ${width}px`);
+      assert.ok(panes.specs.top>panes.pricing.bottom&&panes.collections.top>panes.specs.bottom,`folded sections last at ${width}px`);
+    }
+    if(width<=600){
+      // Phones never put two fields beside each other.
+      for(const [index,field] of panes.fields.entries())for(const other of panes.fields.slice(index+1))
+        assert.ok(field.bottom<=other.top+1||other.bottom<=field.top+1,`one field per row at ${width}px`);
+      assert.ok(panes.fields.every((field)=>field.height>=43),`comfortable touch fields at ${width}px`);
+    }
+    assert.ok(panes.bar.top>=0&&panes.bar.bottom<=panes.navTop+1,`save bar above the navigation at ${width}px`);
+    const end=await page.evaluate(async()=>{
+      scrollTo({top:document.documentElement.scrollHeight,behavior:"instant"});
+      await new Promise((resolve)=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+      const note=document.querySelector(".pf-note").getBoundingClientRect(),bar=document.querySelector(".dashboard-product-footer").getBoundingClientRect();
+      const nav=document.querySelector(".dashboard-mobile-nav").getBoundingClientRect();
+      const edge=nav.height?nav.top:innerHeight;
+      return {gap:bar.top-note.bottom,under:edge-bar.bottom};
+    });
+    assert.ok(end.gap>=0,`save bar covers nothing at the end of the page at ${width}px`);
+    assert.ok(end.under>=-1&&end.under<=40,`no blank space under the editor at ${width}px: ${end.under}px`);
     // A new product has no category yet, so it is General and has no kind panel.
     for(const label of ["General","Media","Condition","Collections","Variants","Warranty","Specifications","SEO","Pricing","Inventory","Product organization"]){
       await jumpToProductSection(page, label);
     }
+    // The example under an edited field takes no room, so the next click never misses its target.
+    const title=page.locator('[data-product-field="title"]').first(),typeButton=page.getByTestId("product-type-select");
+    await title.fill("Shift check");
+    const offset=()=>typeButton.evaluate((el)=>el.offsetTop+(el.offsetParent?.offsetTop??0));
+    const focused=await offset();
+    await title.evaluate((el)=>el.blur());
+    assert.equal(await offset(),focused,`fields stay put when one loses focus at ${width}px`);
+    await title.fill("");
     // Publishing, shipping and saved-product settings only apply once the product exists.
     for(const id of ["product-publishing","product-shipping","product-advanced"]){
       assert.equal(await page.locator(`#${id}`).count(),0,`${id} is hidden for a new product`);
@@ -138,6 +173,31 @@ try{
     results.push({case:"responsive editor and 11 section destinations",width,pass:true,...metrics});
     console.log(JSON.stringify(results.at(-1)));
   }
+  // Photos of a new product: one selected photo with its own controls.
+  await page.setViewportSize({width:390,height:844});
+  await page.goto(`${origin}/dashboard/products/new`);
+  await page.getByRole("button",{name:"Browse main image",exact:true}).waitFor();
+  const pixel=Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==","base64");
+  const photos=page.locator('#product-media input[type=file]').first();
+  await photos.setInputFiles(["front.png","back.png","side.png"].map((name)=>({name,mimeType:"image/png",buffer:pixel})));
+  const stage=page.locator(".pf-gallery-stage"),rail=page.getByRole("list",{name:"All product images",exact:true});
+  await stage.getByText("Primary",{exact:true}).waitFor();
+  assert.equal(await rail.getByRole("button",{name:/^Image /}).count(),3);
+  assert.equal(await stage.getByRole("img").getAttribute("alt"),"front.png");
+  assert.equal(await page.getByRole("button",{name:"Set as main",exact:true}).isDisabled(),true,"the main photo is already main");
+  assert.equal(await page.getByText("Unsaved changes",{exact:true}).isVisible(),true,"a queued photo is an unsaved change");
+  await rail.getByRole("button",{name:"Image 3 of 3",exact:true}).click();
+  assert.equal(await stage.getByRole("img").getAttribute("alt"),"side.png");
+  await page.getByLabel("Image alternative text",{exact:true}).fill("Side view");
+  await page.getByRole("button",{name:"Move image earlier",exact:true}).click();
+  assert.equal(await stage.getByText("2/3",{exact:true}).isVisible(),true,"the moved photo stays selected");
+  await page.getByRole("button",{name:"Set as main",exact:true}).click();
+  await stage.getByText("Primary",{exact:true}).waitFor();
+  assert.equal(await page.getByLabel("Image alternative text",{exact:true}).inputValue(),"Side view","the text follows its photo");
+  await page.getByRole("button",{name:"Remove image",exact:true}).click();
+  assert.equal(await rail.getByRole("button",{name:/^Image /}).count(),2);
+  assert.equal(await stage.getByRole("img").getAttribute("alt"),"front.png");
+  results.push({case:"queued photos: select, alternative text, order, main photo, removal",pass:true});
   // Before the kind migration is applied the editor keeps its previous fields,
   // so nothing typed into kind fields can be lost on save.
   noKindColumns=true;
