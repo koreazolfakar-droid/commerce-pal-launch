@@ -12,8 +12,9 @@ export type SupportOutboxEntry = {
   serverId?: string;
 };
 
-export function supportRetryDelay(attempts: number) {
-  return attempts >= 4 ? null : 1000 * 2 ** (attempts - 1);
+/** `retryAfter`: seconds that the server asked to wait; at most a minute is honoured. */
+export function supportRetryDelay(attempts: number, retryAfter = 0) {
+  return attempts >= 4 ? null : Math.max(1000 * 2 ** (attempts - 1), Math.min(retryAfter, 60) * 1000);
 }
 
 // Pending content remains in tab memory, not unencrypted browser storage.
@@ -56,6 +57,9 @@ export function createSupportOutboxStore() {
       entries.set(key,[...queue,entry]);
       notify();
       return true;
+    },
+    clear(viewer: string, key: string) {
+      if (account && viewer === account && entries.delete(key)) notify();
     },
     update(viewer: string, key: string, requestId: string, change: (entry: SupportOutboxEntry) => SupportOutboxEntry | null) {
       if (!account || viewer !== account) return false;

@@ -29,7 +29,9 @@ test("product selection stays inside chat, draft chips do not send, and both thr
   assert.match(picker, /loadMyOrderItems\(order!\.orderId\)/);
   assert.match(picker, /\["support-my-order-items", viewerId, order\?\.orderId\]/);
   assert.match(picker, /onClick=\{\(\) => onSelect\(/);
-  assert.match(api, /error\.code !== "22023"/);
+  // Only an unavailable product is retried as text, never an unclear failure.
+  assert.match(api, /if \(!productUnavailable\(error[^)]*\)\) throw error/);
+  assert.match(api, /error\?\.code === "22023" && error\.message\.includes\("Product or variant unavailable"\)/);
   const orderApi = await read("supabase/functions/customer-orders/index.ts");
   assert.match(orderApi, /\.eq\("customer_user_id", user\.id\)/);
   const [provider, button, layout] = await Promise.all(["src/components/support/SupportChatContext.tsx", "src/components/support/AskProductButton.tsx", "src/components/StoreLayout.tsx"].map(read));
@@ -41,8 +43,7 @@ test("product selection stays inside chat, draft chips do not send, and both thr
   assert.doesNotMatch(api, /dispatchEvent\(/);
   assert.match(thread, /onClick=\{\(\) => insertText\(question\)\}/);
   assert.match(thread, /message\.product_context/);
-  assert.match(api, /p_product_id: product\.product_id, p_variant_id: product\.variant_id/);
-  assert.match(api, /rpc\("send_store_support_message"/);
+  assert.match(api, /action: "send"[^\n]+product: product\?\.product_id \?\? null, variant: product\?\.variant_id \?\? null/);
   assert.match(inbox, /support-current-product/);
 });
 

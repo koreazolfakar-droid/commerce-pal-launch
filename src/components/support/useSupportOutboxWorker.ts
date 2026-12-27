@@ -37,7 +37,7 @@ export function useSupportOutboxWorker(viewerId:string|null) {
           },60_000);
           cleanupTimers.add(cleanup);
         },(error:unknown)=>{
-          const delay=error instanceof SupportOutboxError&&error.retryable?supportRetryDelay(request.attempts):null;
+          const delay=error instanceof SupportOutboxError&&error.retryable?supportRetryDelay(request.attempts,error.retryAfter):null;
           supportOutbox.update(viewerId,next.key,request.requestId,current=>delay===null?{...current,status:"failed"}:{...current,status:"queued",retryAt:Date.now()+delay});
         }).finally(()=>{active=false;schedule();});
       },Math.max(0,next.entry.retryAt-Date.now()));
