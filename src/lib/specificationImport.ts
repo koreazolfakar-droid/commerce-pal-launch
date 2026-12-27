@@ -19,7 +19,9 @@ export type SpecificationImportMatch = {
 export type SpecificationImportSkipped = {
   line: number;
   label: string;
-  reason: "unmatched" | "ambiguous" | "duplicate" | "empty" | "too_long";
+  /** The value read for an unmatched label, so it can become a custom row. */
+  value?: string;
+  reason: "unmatched" | "ambiguous" | "duplicate" | "empty" | "too_long" | "not_spec";
 };
 
 export type SpecificationImportResult = {
@@ -72,6 +74,13 @@ const FIELD_ALIASES: Readonly<Record<string, readonly string[]>> = {
   compatibility: ["compatible devices", "supported devices", "توافق الجهاز"],
   cable_included: ["includes cable", "charging cable included", "مرفق كابل"],
 };
+
+// Listing copy that often travels with a spec sheet but is not a specification.
+const NOT_SPECIFICATIONS = new Set([
+  "seotitle", "metadescription", "seokeywords", "keywords", "urlslug", "slug", "focuskeyphrase",
+  "imagealttext", "alttext", "seoexcerpt", "excerpt", "tags", "canonicalurl", "productdescription",
+  "description", "الوصف", "وصفالمنتج",
+].map((label) => label));
 
 function parseRow(raw: string): [string, string] | null {
   const row = raw.trim().replace(/^(?:[-*•]\s+|\d+[.)]\s+)/u, "").trim();
@@ -143,21 +152,71 @@ export function parseSpecificationImport(
   const matches: SpecificationImportMatch[] = [];
   const skipped: SpecificationImportSkipped[] = [];
   const seen = new Set<string>();
-  lines.slice(0, MAX_IMPORT_LINES).forEach((rawLine, index) => {
-    const parsed = parseRow(rawLine);
-    if (!parsed) return;
-    const [label, value] = parsed;
+  const ownersFor = (label: string) => {
     const normalized = normalizedLabel(label);
-    const owners = keys.get(normalized) ?? labels.get(normalized) ?? aliases.get(normalized) ?? [];
-    const reason = owners.length === 0 ? "unmatched" :
+    return keys.get(normalized) ?? labels.get(normalized) ?? aliases.get(normalized) ?? [];
+  };
+
+  // Rows come as "label: value" on one line, as a label line followed by its
+  // value, or as a label followed by a fenced block (```text … ```), the way
+  // assistants and spec sheets often present them.
+  const rows: Array<{ label: string; value: string; line: number }> = [];
+  let pending: { text: string; line: number } | null = null;
+  let fence: string[] | null = null;
+  lines.slice(0, MAX_IMPORT_LINES).forEach((rawLine, index) => {
+    if (/^\s*(?:```|~~~)/u.test(rawLine)) {
+      if (fence === null) {
+        fence = [];
+      } else {
+        const value = fence.map((part) => part.trim()).filter(Boolean).join("; ");
+        if (pending && value) rows.push({ label: pending.text, value, line: pending.line });
+        pending = null;
+        fence = null;
+      }
+      return;
+    }
+    if (fence !== null) {
+      fence.push(rawLine);
+      return;
+    }
+    const parsed = parseRow(rawLine);
+    if (parsed) {
+      rows.push({ label: parsed[0], value: parsed[1], line: index + 1 });
+      pending = null;
+      return;
+    }
+    const text = rawLine.trim().replace(/^(?:[-*•]\s+|\d+[.)]\s+)/u, "").replace(/[:：]\s*$/u, "").trim();
+    if (!text || /^#{1,6}\s/u.test(rawLine.trim()) || /^[-|:\s]+$/u.test(text)) {
+      if (/^#{1,6}\s/u.test(rawLine.trim())) pending = null;
+      return;
+    }
+    if (pending && ownersFor(pending.text).length) {
+      rows.push({ label: pending.text, value: text, line: pending.line });
+      pending = null;
+      return;
+    }
+    pending = text.length <= 60 ? { text, line: index + 1 } : null;
+  });
+
+  for (const row of rows) {
+    const { label, value } = row;
+    const owners = ownersFor(label);
+    const reason = NOT_SPECIFICATIONS.has(normalizedLabel(label)) ? "not_spec" :
+      owners.length === 0 ? "unmatched" :
       owners.length > 1 ? "ambiguous" :
       seen.has(owners[0].key) ? "duplicate" :
       !value.trim() || /^(?:n\/a|not applicable|unknown|غير معروف|غير متوفر|-|—)$/iu.test(value) ? "empty" :
       value.length > MAX_SPEC_VALUE_CHARS ? "too_long" : null;
 
     if (reason) {
-      skipped.push({ line: index + 1, label: label.slice(0, 140), reason });
-      return;
+      const keepValue = reason === "unmatched" && value.trim() && value.length <= MAX_SPEC_VALUE_CHARS;
+      skipped.push({
+        line: row.line,
+        label: label.slice(0, 140),
+        ...(keepValue ? { value: value.normalize("NFKC").trim() } : {}),
+        reason,
+      });
+      continue;
     }
 
     const field = owners[0];
@@ -167,9 +226,9 @@ export function parseSpecificationImport(
       label: field.label,
       ...(field.labelAr ? { labelAr: field.labelAr } : {}),
       value: value.normalize("NFKC").trim(),
-      line: index + 1,
+      line: row.line,
     });
-  });
+  }
 
   return { matches, skipped, truncated };
 }

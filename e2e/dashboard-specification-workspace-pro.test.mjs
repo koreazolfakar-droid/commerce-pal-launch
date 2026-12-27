@@ -22,6 +22,8 @@ const [presets, imported, merged, model] = await Promise.all([
 ]);
 
 const phone = presets.specificationPresetById("smartphones").template;
+// Chargers have no Bluetooth field (phones gained one on 2026-12-27).
+const charger = presets.specificationPresetById("chargers").template;
 const sound = presets.specificationPresetById("headphones").template;
 
 test("paste import only maps exact current category fields and handles Arabic, Markdown, TSV", () => {
@@ -39,7 +41,7 @@ test("paste import only maps exact current category fields and handles Arabic, M
   assert.equal(parsed.skipped[0].reason, "unmatched");
   assert.equal(parsed.matches[0].value, "6.7");
   assert.equal(parsed.truncated, false);
-  assert.deepEqual(imported.parseSpecificationImport("Bluetooth version: 5.3", phone).matches, []);
+  assert.deepEqual(imported.parseSpecificationImport("Bluetooth version: 5.3", charger).matches, []);
   assert.deepEqual(imported.parseSpecificationImport("Bluetooth version: 5.3", sound).matches.map((m) => m.key), ["bluetooth_version"]);
 });
 

@@ -340,7 +340,7 @@ test("the product form edits services as packages and saves them on purpose", as
   assert.match(page, /\{showSection\("condition"\) \? \(\s+<OptionalPanel\s+id="product-condition"/);
   assert.match(page, /\{showSection\("warranty"\) \? \(\s+<OptionalPanel id="product-warranty"/);
   assert.match(page, /\{showSection\("specifications"\) \? \(\s+<OptionalPanel\s+id="product-specifications"/);
-  assert.match(page, /\{showSection\("media"\) \? <Panel\s+id="product-media"/);
+  assert.match(page, /\{showSection\("media"\) \? \(\s+<div id="product-media"/);
   assert.match(page, /for \(const section of showSection\("specifications"\) \? specificationTemplate\.sections : \[\]\)/);
   // A service has no product gallery: it needs a package image to publish, and
   // the first package image becomes the product image the store requires.
@@ -357,7 +357,7 @@ test("the product form edits services as packages and saves them on purpose", as
   const publish = page.indexOf("if (createAsDraft && status === \"Active\") {");
   assert.ok(sync > 0 && publish > sync);
   // Product-level price, stock and colour variants are hidden for services.
-  assert.match(page, /servicePackagesMode \? null : \(\s+<Panel\s+id="product-inventory"/);
+  assert.match(page, /servicePackagesMode \? null : \(\s+<div\s+id="product-inventory"/);
   assert.match(page, /data-testid="service-pricing-note"/);
   assert.match(page, /servicePackagesMode && selectedProductType \? \(/);
   // Removed packages are deactivated, never deleted.

@@ -1,4 +1,5 @@
 import { rpcArgs } from "@/dashboard/lib/rpcArgs";
+import { expandSpecificationTemplate } from "@/lib/specificationTemplateMerge";
 import { supabase } from "@/integrations/supabase/client";
 import type { Json, Tables } from "@/integrations/supabase/types";
 import {
@@ -275,6 +276,35 @@ export async function attachDashboardCategorySpecTemplate(
     throw new Error("Open this category in Categories to add its specification fields.");
   }
   return updateDashboardCategory({ ...current, specTemplate: template });
+}
+
+/**
+ * Add ready-made fields that a category does not have yet. Existing fields,
+ * keys, units and saved product values stay as they are (the database refuses
+ * removing a key that products use), so this only ever appends. Reads the
+ * category fresh first, so fields someone added meanwhile are kept.
+ */
+export async function extendDashboardCategorySpecTemplate(
+  categoryId: string,
+  incoming: ProductSpecificationTemplate,
+): Promise<{ category: CatalogCategory; added: number }> {
+  await requireDashboardStaff();
+  const { data, error } = await supabase
+    .from("store_categories")
+    .select("*")
+    .eq("id", categoryId)
+    .single();
+  throwIfError(error, "Loading category failed");
+  if (!data) throw new Error("Category not found.");
+  const current = mapCategory(data as CategoryRow);
+  const merged = expandSpecificationTemplate(current.specTemplate, incoming);
+  if (!merged.added) return { category: current, added: 0 };
+  if (normalizeCategorySlug(current.slug) !== current.slug) {
+    // Saving through the category RPC would rewrite this slug (and its URL).
+    throw new Error("Open this category in Categories to add its specification fields.");
+  }
+  const category = await updateDashboardCategory({ ...current, specTemplate: merged.template });
+  return { category, added: merged.added };
 }
 
 /**
