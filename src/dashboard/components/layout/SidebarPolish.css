@@ -516,16 +516,16 @@
 }
 
 /* Use the saved storefront logo without tinting or cropping transparent artwork. */
-.dashboard-theme-scope .sidebar-polished .dashboard-brand-mark.dashboard-brand-mark--image {
+.dashboard-theme-scope :is(.sidebar-polished, .dashboard-header) .dashboard-brand-mark.dashboard-brand-mark--image {
   background: transparent;
   border-color: transparent;
   box-shadow: none;
   border-radius: 0;
 }
-.dashboard-theme-scope .sidebar-polished .dashboard-brand-mark--image::after {
+.dashboard-theme-scope :is(.sidebar-polished, .dashboard-header) .dashboard-brand-mark--image::after {
   content: none;
 }
-.dashboard-theme-scope .sidebar-polished .dashboard-brand-image {
+.dashboard-theme-scope :is(.sidebar-polished, .dashboard-header) .dashboard-brand-image {
   inline-size: 100%;
   block-size: 100%;
   object-fit: contain;

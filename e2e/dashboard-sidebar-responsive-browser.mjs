@@ -18,17 +18,29 @@ await page.route("**/__dashboard-brand-fixture/*.svg", (route) =>
   }),
 );
 
-async function assertLogo(src) {
-  const logo = page.locator("#dashboard-sidebar-navigation .dashboard-brand-image");
+async function assertLogo(src, selector = "#dashboard-sidebar-navigation .dashboard-brand-image") {
+  const logo = page.locator(selector);
   await logo.waitFor({ state: "visible" });
   await page.waitForFunction(
-    (expected) => {
-      const image = document.querySelector("#dashboard-sidebar-navigation .dashboard-brand-image");
-      return image?.getAttribute("src") === expected && image.complete && image.naturalWidth > 0;
+    ({ selector, expected }) => {
+      const images = [...document.querySelectorAll(selector)];
+      return images.length > 0 && images.every((image) =>
+        image.getAttribute("src") === expected && image.complete && image.naturalWidth > 0,
+      );
     },
-    src,
+    { selector, expected: src },
   );
   assert.equal(await logo.evaluate((image) => getComputedStyle(image).objectFit), "contain");
+}
+
+const headerLogo = ".dashboard-header .dashboard-brand-image";
+async function assertHeaderBrand(src) {
+  await assertLogo(src, headerLogo);
+  const header = page.locator(".dashboard-header");
+  assert.ok(await header.evaluate((el) => el.scrollWidth <= el.clientWidth + 1), "header overflows");
+  const search = header.getByRole("button", { name: "Search workspace" });
+  assert.ok(await search.isVisible(), "search stays visible");
+  assert.ok((await search.boundingBox()).width >= 40, "search stays touchable");
 }
 
 try {
@@ -38,6 +50,7 @@ try {
     const sidebar = page.locator("#dashboard-sidebar-navigation.sidebar-polished");
     await sidebar.waitFor({ state: "visible" });
     await assertLogo(firstLogo);
+    await assertHeaderBrand(firstLogo);
     const metrics = await page.evaluate(() => {
       const shell = document.querySelector(".dashboard-theme-scope");
       const nav = document.querySelector(".dashboard-sidebar.sidebar-polished");
@@ -116,7 +129,9 @@ try {
     await page.setViewportSize({ width, height: 740 });
     await page.goto(origin + "/dashboard");
     const sidebar = page.locator("#dashboard-sidebar-navigation.sidebar-polished");
-    await page.getByRole("button", { name: "More", exact: true }).click();
+    await assertHeaderBrand(firstLogo);
+    const menu = page.getByRole("button", { name: "Open dashboard menu", exact: true });
+    await menu.click();
     assert.equal(await sidebar.getAttribute("role"), "dialog");
     await assertLogo(firstLogo);
     const metrics = await sidebar.evaluate(el => ({
@@ -151,16 +166,19 @@ try {
   configuredLogo = secondLogo;
   await page.evaluate(() => window.dispatchEvent(new Event("space-call:storefront-refresh")));
   await assertLogo(secondLogo);
+  await assertHeaderBrand(secondLogo);
   configuredLogo = origin + "/__dashboard-brand-broken.svg";
   await page.route("**/__dashboard-brand-broken.svg", (route) => route.abort());
   await page.evaluate(() => window.dispatchEvent(new Event("space-call:storefront-refresh")));
   await assertLogo("/logo.svg");
+  await assertHeaderBrand("/logo.svg");
   configuredLogo = "";
   await page.evaluate(() => window.dispatchEvent(new Event("space-call:storefront-refresh")));
   await assertLogo("/logo.svg");
+  await assertHeaderBrand("/logo.svg");
 
   console.log(JSON.stringify({ passed: [
-    "configured logo on desktop and mobile, refreshed logo, broken logo fallback",
+    "configured logo in desktop and mobile header and sidebar, refreshed logo, broken logo fallback",
     "compact desktop sidebar", "drawer navigation at 320, 390, 820 and 980",
     "navigation groups", "products route", "active route", "persistent compact desktop rail", "full-height sticky navigation during long-page scrolling",
   ] }));
