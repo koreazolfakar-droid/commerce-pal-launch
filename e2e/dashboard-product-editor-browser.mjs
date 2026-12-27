@@ -98,6 +98,14 @@ async function jumpToProductSection(page, label) {
     await seo.getByLabel("SEO title", { exact: true }).waitFor({ state: "visible" });
   }
 }
+// A new width changes paddings and card order through CSS transitions, which end a frame
+// later even with reduced motion. Measure only once they are done.
+async function layoutSettled(page){
+  await page.evaluate(async()=>{
+    const running=()=>document.getAnimations().filter((item)=>item instanceof CSSTransition);
+    for(let left=running();left.length;left=running())await Promise.all(left.map((item)=>item.finished.catch(()=>{})));
+  });
+}
 const page=await context.newPage();
 await page.emulateMedia({ reducedMotion: "reduce" });
 page.on("pageerror",error=>errors.push(error.message));
@@ -109,6 +117,7 @@ try{
     await page.setViewportSize({width,height});
     await page.getByLabel("Title",{exact:true}).waitFor();
     await page.locator('#product-pricing input').first().waitFor();
+    await layoutSettled(page);
     const metrics=await page.evaluate(()=>{
       const price=document.querySelector('#product-pricing input').getBoundingClientRect();
       return {width:innerWidth,documentWidth:document.documentElement.scrollWidth,priceWidth:price.width};
