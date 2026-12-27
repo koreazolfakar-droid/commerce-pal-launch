@@ -34,6 +34,21 @@ const PRODUCT_EXAMPLES: Readonly<Record<string, ExamplePair>> = {
 const SPECIFICATION_EXAMPLES: Readonly<Record<string, ExamplePair>> = {
   display_size: ["6.7", "6.7"],
   display_type: ["AMOLED", "AMOLED"],
+  display_protection: ["Corning Gorilla Glass 7i", "Corning Gorilla Glass 7i"],
+  display_brightness: ["3200 nits", "3200 nits"],
+  expandable_storage: ["لا يوجد", "Not supported"],
+  camera_features: ["Leica Summilux", "Leica Summilux"],
+  wireless_charging: ["50W لاسلكي", "50W wireless"],
+  wifi: ["Wi-Fi 7", "Wi-Fi 7"],
+  nfc: ["نعم", "Yes"],
+  build_materials: ["إطار ألمنيوم وظهر زجاجي", "Aluminium frame, glass back"],
+  biometrics: ["بصمة تحت الشاشة، التعرف على الوجه", "In-display fingerprint, face unlock"],
+  speakers: ["4 مكبرات ستيريو", "Quad stereo speakers"],
+  touchscreen: ["لا", "No"],
+  webcam: ["1080p FHD", "1080p FHD"],
+  keyboard_backlight: ["نعم، إضاءة بيضاء", "Yes, white backlight"],
+  calls: ["مكالمات بلوتوث", "Bluetooth calls"],
+  nfc_payments: ["نعم", "Yes"],
   display_resolution: ["2400 × 1080", "2400 × 1080"],
   refresh_rate: ["120", "120"],
   chipset: ["Snapdragon 8 Gen 3", "Snapdragon 8 Gen 3"],
@@ -467,6 +482,12 @@ export function productFormExample(key: string, lang: Language, productTypeId?: 
  * from suggesting "Android 15".
  */
 const TYPE_SPECIFICATION_EXAMPLES: Readonly<Record<string, Readonly<Record<string, ExamplePair>>>> = {
+  smartphones: {
+    graphics: ["Adreno 830", "Adreno 830"],
+    ports: ["USB Type-C", "USB Type-C"],
+    dimensions: ["162 × 76 × 8 مم", "162 × 76 × 8 mm"],
+    weight: ["219", "219"],
+  },
   tablets: {
     display_size: ["11", "11"],
     display_type: ["LCD", "LCD"],

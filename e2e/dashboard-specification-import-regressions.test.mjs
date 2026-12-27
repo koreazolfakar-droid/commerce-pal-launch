@@ -20,6 +20,8 @@ const [imports, presets] = await Promise.all([
 ]);
 
 const phone = presets.specificationPresetById("smartphones").template;
+// Chargers have no Bluetooth field (phones gained one on 2026-12-27).
+const charger = presets.specificationPresetById("chargers").template;
 const audio = presets.specificationPresetById("headphones").template;
 
 test("3-column copied specifications round-trip with duplicate localized field labels", () => {
@@ -48,7 +50,7 @@ test("datasheet aliases match only fields actually present in the selected categ
   assert.deepEqual(result.matches.map((entry) => entry.key), ["battery_capacity", "chipset", "display_size", "operating_system"]);
   const earbuds = imports.parseSpecificationImport("Bluetooth: 5.3\nANC: Yes\nIP rating: IPX5", audio);
   assert.deepEqual(earbuds.matches.map((entry) => entry.key), ["bluetooth_version", "noise_cancellation", "water_resistance"]);
-  assert.equal(imports.parseSpecificationImport("Bluetooth: 5.3", phone).matches.length, 0);
+  assert.equal(imports.parseSpecificationImport("Bluetooth: 5.3", charger).matches.length, 0);
   assert.equal(imports.parseSpecificationImport("Unrelated feature: fake", phone).matches.length, 0);
 });
 

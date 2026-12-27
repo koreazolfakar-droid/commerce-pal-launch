@@ -273,3 +273,180 @@
     display: none;
   }
 }
+
+/* ── Essentials card (2026-12-27) ─────────────────────────────────────────
+ * One card at the top holds what every product needs, laid out like a
+ * settings sheet: details and price on one side, photos and description on
+ * the other. Everything optional follows as folded sections. */
+.dashboard-theme-scope .pf-editor .pf-layout {
+  display: grid;
+  gap: 1.25rem;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.dashboard-theme-scope .pf-editor .pf-essentials {
+  display: grid;
+  gap: 0;
+  min-inline-size: 0;
+  border: 1px solid var(--dashboard-stroke, var(--color-border));
+  border-radius: var(--pro-radius-card, 0.75rem);
+  background: var(--color-card);
+  box-shadow: 0 2px 12px rgb(12 24 46 / 0.035);
+}
+
+.dashboard-theme-scope .pf-editor :is(.pf-essentials-details, .pf-essentials-media) {
+  display: grid;
+  align-content: start;
+  min-inline-size: 0;
+}
+
+.dashboard-theme-scope .pf-editor .pf-block {
+  display: grid;
+  gap: 1rem;
+  min-inline-size: 0;
+  padding: 1.25rem;
+  scroll-margin-block-start: 6rem;
+}
+
+.dashboard-theme-scope .pf-editor .pf-block + .pf-block {
+  border-block-start: 1px solid var(--color-border);
+}
+
+.dashboard-theme-scope .pf-editor .pf-block:focus-visible {
+  outline: 2px solid var(--color-ring);
+  outline-offset: -2px;
+}
+
+.dashboard-theme-scope .pf-editor .pf-block-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem 0.75rem;
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 650;
+  line-height: 1.4;
+  color: var(--color-foreground);
+}
+
+.dashboard-theme-scope .pf-editor .pf-block-note {
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--color-muted-foreground);
+}
+
+.dashboard-theme-scope .pf-editor .pf-block-note:empty {
+  display: none;
+}
+
+.dashboard-theme-scope .pf-editor .pf-block label > span:first-child {
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+
+.dashboard-theme-scope .pf-editor .pf-block :where(input, select, textarea) {
+  min-inline-size: 0;
+}
+
+.dashboard-theme-scope .pf-editor .pf-block textarea {
+  resize: vertical;
+  min-block-size: 9rem;
+}
+
+.dashboard-theme-scope .pf-editor .pf-essentials #product-media img {
+  max-inline-size: 100%;
+}
+
+/* Price and stock grids follow the card's width. */
+.dashboard-theme-scope .pf-editor .pf-essentials :is(#product-pricing, #product-inventory) > .grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+}
+
+@media (min-width: 1024px) {
+  /* Details first in reading order, photos on the far side. */
+  .dashboard-theme-scope .pf-editor .pf-essentials {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  }
+
+  .dashboard-theme-scope .pf-editor .pf-essentials-media {
+    border-inline-start: 1px solid var(--color-border);
+    background: color-mix(in srgb, var(--color-muted) 35%, transparent);
+    border-start-end-radius: var(--pro-radius-card, 0.75rem);
+    border-end-end-radius: var(--pro-radius-card, 0.75rem);
+  }
+}
+
+@media (max-width: 1023px) {
+  .dashboard-theme-scope .pf-editor .pf-essentials-media {
+    border-block-start: 1px solid var(--color-border);
+  }
+}
+
+@media (max-width: 639px) {
+  .dashboard-theme-scope .pf-editor .pf-block {
+    padding: 1rem;
+  }
+
+  .dashboard-theme-scope .pf-editor .pf-block :where(input, textarea, select) {
+    font-size: 1rem;
+  }
+}
+
+/* The sections below the card, with a slim rail beside them on desktop. */
+@media (min-width: 1280px) {
+  .dashboard-theme-scope .pf-editor .dashboard-editor-grid.pf-body {
+    grid-template-columns: minmax(0, 1fr) minmax(17rem, 20rem);
+    gap: 1.25rem;
+  }
+
+  .dashboard-theme-scope .pf-editor .pf-rail {
+    position: sticky;
+    inset-block-start: 5.25rem;
+    align-self: start;
+    max-block-size: calc(100dvh - 11rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .dashboard-theme-scope .pf-editor .pf-rail .pf-aside-guide {
+    position: static;
+    max-block-size: none;
+    overflow: visible;
+  }
+}
+
+.dashboard-theme-scope .pf-editor .pf-profit > div {
+  padding: 0;
+}
+
+/* Wide screens follow the picture he shared: photos and description on the
+ * start side, the details beside them. Phones keep the title first. */
+@media (min-width: 1024px) {
+  .dashboard-theme-scope .pf-editor .pf-essentials {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  }
+
+  .dashboard-theme-scope .pf-editor .pf-essentials-media {
+    grid-column: 1;
+    grid-row: 1;
+    border-inline-start: 0;
+    border-inline-end: 1px solid var(--color-border);
+    border-radius: 0;
+    border-start-start-radius: var(--pro-radius-card, 0.75rem);
+    border-end-start-radius: var(--pro-radius-card, 0.75rem);
+  }
+
+  .dashboard-theme-scope .pf-editor .pf-essentials-details {
+    grid-column: 2;
+    grid-row: 1;
+  }
+}
+
+/* A label that wraps ("Optional") must not push its input below its pair. */
+.dashboard-theme-scope .pf-editor .pf-essentials :is(#product-pricing, #product-inventory) > .grid {
+  align-items: end;
+}

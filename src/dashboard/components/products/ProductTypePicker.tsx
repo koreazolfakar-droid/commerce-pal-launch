@@ -133,6 +133,12 @@ export function ProductTypePicker({
     ? HARDWARE_TYPES.findIndex((type) => type.id === selectedType.id)
     : -1;
   const [showAll, setShowAll] = useState(false);
+  // Once a type is picked the grid folds into one line, so the form starts
+  // right under it; "Change" opens the grid again.
+  const [changing, setChanging] = useState(false);
+  const [showServices, setShowServices] = useState(false);
+  const collapsed = Boolean(selectedType && selectedCategory) && !changing;
+  const servicesOpen = showServices || selectedService;
   // A selected type beyond the first row stays visible without a tap.
   const expanded = showAll || selectedHardwareIndex >= PRIMARY_COUNT;
   const visibleHardware = expanded ? HARDWARE_TYPES : HARDWARE_TYPES.slice(0, PRIMARY_COUNT);
@@ -157,7 +163,10 @@ export function ProductTypePicker({
         type="button"
         aria-pressed={pressed}
         disabled={disabled || Boolean(busyTypeId)}
-        onClick={() => onPick(type)}
+        onClick={() => {
+          setChanging(false);
+          onPick(type);
+        }}
         data-product-type={type.id}
         className={`dashboard-type-tile${pressed ? " is-selected" : ""}`}
       >
@@ -186,6 +195,47 @@ export function ProductTypePicker({
       aria-labelledby="product-type-title"
       data-testid="product-type-picker"
     >
+      {collapsed && selectedType ? (
+        <div className="dashboard-type-summary" data-testid="product-type-summary">
+          <span className="dashboard-type-summary-icon" aria-hidden="true">
+            <ProductTypeIcon name={selectedType.icon} className="size-5" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <h2 id="product-type-title" className="text-sm font-semibold text-foreground">
+              {ar ? `عم تضيف: ${selectedType.labelAr}` : `Adding: ${selectedType.label}`}
+            </h2>
+            <p className="mt-0.5 truncate text-xs text-muted-foreground">
+              {ar ? "الفئة" : "Category"}: {selectedCategory?.name}
+              {fieldCount > 0
+                ? ar ? ` · ${fieldCount} حقل مواصفات` : ` · ${fieldCount} specification fields`
+                : ""}
+            </p>
+          </div>
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={onFillWithAi}
+              disabled={disabled}
+              aria-label={ar ? "عبّي من اسم الموديل" : "Fill from model name"}
+              className="dashboard-button inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-border bg-background px-2.5 text-xs font-semibold text-foreground disabled:opacity-60"
+            >
+              <Sparkles className="size-4 text-muted-foreground" aria-hidden="true" />
+              <span className="hidden sm:inline">{ar ? "عبّي من اسم الموديل" : "Fill from model name"}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setChanging(true)}
+              disabled={disabled}
+              aria-controls="product-type-options"
+              aria-expanded={false}
+              className="dashboard-button inline-flex min-h-10 items-center rounded-lg border border-border bg-background px-3 text-xs font-semibold text-foreground disabled:opacity-60"
+            >
+              {ar ? "غيّر" : "Change"}
+            </button>
+          </div>
+        </div>
+      ) : (
+      <>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h2 id="product-type-title" className="text-base font-semibold text-foreground">
@@ -233,9 +283,25 @@ export function ProductTypePicker({
       ) : null}
 
       <div className="mt-4 border-t border-border pt-3">
-        <h3 id="product-service-title" className="text-sm font-semibold text-foreground">
-          {ar ? "خدمات رقمية" : "Digital services"}
-        </h3>
+        <button
+          type="button"
+          onClick={() => setShowServices((open) => !open)}
+          aria-expanded={servicesOpen}
+          aria-controls="product-service-options"
+          disabled={selectedService}
+          className="flex min-h-10 w-full items-center justify-between gap-2 rounded-lg text-start"
+        >
+          <h3 id="product-service-title" className="text-sm font-semibold text-foreground">
+            {ar ? "خدمات رقمية" : "Digital services"}
+            <span className="ms-1 font-normal text-muted-foreground">({SERVICE_TYPES.length})</span>
+          </h3>
+          {selectedService ? null : (
+            <ChevronDown
+              className={`size-4 shrink-0 text-muted-foreground transition-transform ${servicesOpen ? "rotate-180" : ""}`}
+              aria-hidden="true"
+            />
+          )}
+        </button>
         <p className="mt-0.5 text-xs leading-5 text-muted-foreground">
           {ar
             ? "رصيد، باقات، اشتراكات وبطاقات هدايا. ما بتحتاج مواصفات ولا IMEI."
@@ -246,13 +312,17 @@ export function ProductTypePicker({
           aria-labelledby="product-service-title"
           id="product-service-options"
           className="dashboard-type-grid dashboard-service-grid"
+          hidden={!servicesOpen}
         >
           {SERVICE_TYPES.map(renderTile)}
         </div>
       </div>
 
-      <div role="status" aria-live="polite" className="mt-3 text-xs leading-5">
-        {selectedType && selectedCategory && fieldCount > 0 ? (
+      </>
+      )}
+
+      <div role="status" aria-live="polite" className={collapsed ? "text-xs leading-5" : "mt-3 text-xs leading-5"}>
+        {collapsed ? null : selectedType && selectedCategory && fieldCount > 0 ? (
           <p className="rounded-md border border-border bg-muted/60 px-3 py-2 text-foreground">
             <span className="font-semibold">
               {ar

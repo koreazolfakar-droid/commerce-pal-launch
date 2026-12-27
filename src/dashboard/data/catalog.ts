@@ -1,5 +1,5 @@
 import type { ProductCsvError, ProductCsvRow } from "@/dashboard/lib/productCsvImport";
-import { readCatalogDetails, type CatalogDetails } from "@/lib/advancedProduct";
+import { customSpecificationsForSave, readCatalogDetails, type CatalogDetails } from "@/lib/advancedProduct";
 import {
   DEFAULT_PRODUCT_KIND,
   isProductKind,
@@ -1658,7 +1658,11 @@ export async function saveDashboardProduct(input: DashboardProductInput) {
     ? {
         p_editor: editorArgs,
         p_details: details,
-        p_catalog_details: input.advanced.details,
+        // Half-filled custom rows are dropped instead of failing the whole save.
+        p_catalog_details: {
+          ...input.advanced.details,
+          customSpecs: customSpecificationsForSave(input.advanced.details.customSpecs ?? []),
+        },
         p_expected_cost: input.advanced.expectedCost,
         p_slug: input.advanced.slug,
         p_serial_tracking: input.advanced.serialTracking ?? false,

@@ -61,15 +61,18 @@ const SECTION_LABELS_AR: Record<string, string> = {
 
 export default function ProductFormMap({
   sections,
+  compact = false,
 }: {
   sections: FormSection[];
+  /** Phones and narrow screens: every group starts folded to one line. */
+  compact?: boolean;
 }) {
   const { t, lang } = useLanguage();
   const ar = lang === "ar";
   // Only "Start here" opens by default; the other groups stay one line each
   // until the person opens them, which keeps the top of the form short.
   const [expanded, setExpanded] = useState<Set<string>>(
-    () => new Set(["essentials"]),
+    () => (compact ? new Set<string>() : new Set(["essentials"])),
   );
   const progressSections = sections.filter((section) => !NAVIGATION_ONLY.has(section.id));
   const prepared = progressSections.filter((section) => section.complete).length;
@@ -96,11 +99,13 @@ export default function ProductFormMap({
         <h2 className="text-sm font-semibold text-foreground">
           {ar ? "خريطة تعبئة المنتج" : "Product setup guide"}
         </h2>
-        <p className="mt-1 max-w-lg text-xs leading-5 text-muted-foreground">
-          {ar
-            ? "ابدأ بالمعلومات الأساسية، ثم الصور والمواصفات. باقي الأقسام اختيارية ويمكنك الرجوع إليها لاحقاً."
-            : "Start with the essentials, then images and specifications. You can finish the other sections later."}
-        </p>
+        {compact ? null : (
+          <p className="mt-1 max-w-lg text-xs leading-5 text-muted-foreground">
+            {ar
+              ? "ابدأ بالمعلومات الأساسية، ثم الصور والمواصفات. باقي الأقسام اختيارية ويمكنك الرجوع إليها لاحقاً."
+              : "Start with the essentials, then images and specifications. You can finish the other sections later."}
+          </p>
+        )}
       </div>
       <div className="mt-4 flex items-center justify-between gap-2 text-xs">
         <span className="font-medium text-foreground">

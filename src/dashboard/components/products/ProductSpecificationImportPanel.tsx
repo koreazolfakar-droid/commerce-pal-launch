@@ -16,10 +16,13 @@ export default function ProductSpecificationImportPanel({
   template,
   values,
   onChange,
+  onAddCustom,
 }: {
   template: ProductSpecificationTemplate;
   values: ProductSpecificationValues;
   onChange: (key: string, value: string) => void;
+  /** Rows whose label matches no field can be kept as the product's own rows. */
+  onAddCustom?: (rows: Array<{ name: string; value: string }>) => void;
 }) {
   const { lang } = useLanguage();
   const ar = lang === "ar";
@@ -29,6 +32,7 @@ export default function ProductSpecificationImportPanel({
   const [excluded, setExcluded] = useState<Set<string>>(new Set());
   const [message, setMessage] = useState("");
   const [showManualCopy, setShowManualCopy] = useState(false);
+  const [keepUnmatched, setKeepUnmatched] = useState(true);
 
   const preview = useMemo(
     () => parseSpecificationImport(source, template),
@@ -54,13 +58,22 @@ export default function ProductSpecificationImportPanel({
   const invalidCount = [...validation.values()].filter(Boolean).length;
   const conflictingCount = preview.matches.filter((entry) => values[entry.key]?.trim() && values[entry.key]?.trim() !== entry.value).length;
   const exported = exportSpecifications(template, values, ar);
+  // Labels that fit no field still carry real facts ("Camera technology:
+  // Leica"); they can be added as the product's own rows instead of dropped.
+  const unmatchedRows = onAddCustom
+    ? preview.skipped.flatMap((entry) =>
+        entry.reason === "unmatched" && entry.value ? [{ name: entry.label.slice(0, 100), value: entry.value }] : [])
+    : [];
+  const customCount = keepUnmatched ? unmatchedRows.length : 0;
+  const applyCount = eligibleCount + customCount;
 
   const apply = () => {
-    if (!eligibleCount) return;
+    if (!applyCount) return;
     for (const [key, value] of Object.entries(patch)) onChange(key, value);
+    if (customCount && onAddCustom) onAddCustom(unmatchedRows);
     setMessage(ar
-      ? "تمت إضافة " + eligibleCount + " مواصفات للنموذج. راجعها ثم احفظ المنتج."
-      : "Applied " + eligibleCount + " specifications to the form. Review them, then save the product.");
+      ? "تمت إضافة " + applyCount + " مواصفات للنموذج. راجعها ثم احفظ المنتج."
+      : "Applied " + applyCount + " specifications to the form. Review them, then save the product.");
     setSource("");
     setExcluded(new Set());
     setExpanded(false);
@@ -81,39 +94,27 @@ export default function ProductSpecificationImportPanel({
   };
 
   return (
-    <div className="mb-4 rounded-xl border border-border bg-card p-3.5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-xs font-semibold text-foreground">
-            {ar ? "أدوات المواصفات الاحترافية" : "Specification workspace"}
-          </p>
-          <p className="mt-1 text-[11px] leading-5 text-muted-foreground">
-            {ar
-              ? "الصق مواصفات مكتوبة أو جدولاً من ورقة بيانات، راجع التطابقات ثم طبّق ما تختاره."
-              : "Paste a datasheet or key/value table, review matched fields, then apply your selection."}
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={() => { setExpanded((open) => !open); setMessage(""); }}
-            aria-expanded={expanded}
-            className="inline-flex h-10 items-center gap-2 rounded-lg border border-primary/30 bg-primary/5 px-3 text-xs font-semibold text-foreground hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-primary"
-          >
-            <ClipboardPaste className="size-4 text-primary" aria-hidden="true" />
-            {ar ? "استيراد من نص" : "Smart paste"}
-          </button>
-          <button
-            type="button"
-            onClick={() => void copy()}
-            disabled={!exported}
-            className="inline-flex h-10 items-center gap-2 rounded-lg border border-border bg-background px-3 text-xs font-semibold text-foreground hover:bg-muted disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-primary"
-          >
-            <ClipboardCopy className="size-4" aria-hidden="true" />
-            {ar ? "نسخ المعبّأ" : "Copy filled"}
-          </button>
-        </div>
-      </div>
+    <>
+      <button
+        type="button"
+        onClick={() => { setExpanded((open) => !open); setMessage(""); }}
+        aria-expanded={expanded}
+        aria-controls="spacecall-spec-import-drawer"
+        className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-primary/30 bg-primary/5 px-3 text-xs font-semibold text-foreground hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-primary"
+      >
+        <ClipboardPaste className="size-4 text-primary" aria-hidden="true" />
+        {ar ? "الصق المواصفات" : "Paste specs"}
+      </button>
+      <button
+        type="button"
+        onClick={() => void copy()}
+        disabled={!exported}
+        className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border bg-background px-3 text-xs font-semibold text-foreground hover:bg-muted disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-primary"
+      >
+        <ClipboardCopy className="size-4" aria-hidden="true" />
+        {ar ? "نسخ المعبّأ" : "Copy filled"}
+      </button>
+      <div id="spacecall-spec-import-drawer" className={message || showManualCopy || expanded ? "basis-full" : "hidden"}>
       {message ? <p role="status" className="mt-2 flex items-center gap-2 text-xs text-foreground"><CheckCircle2 className="size-4 text-primary" aria-hidden="true" />{message}</p> : null}
       {showManualCopy && exported ? (
         <div className="mt-3 space-y-1">
@@ -133,7 +134,7 @@ export default function ProductSpecificationImportPanel({
       ) : null}
 
       {expanded ? (
-        <div className="mt-3 space-y-3 border-t border-border pt-3">
+        <div className="mt-1 space-y-3 rounded-xl border border-border bg-muted/30 p-3">
           <label className="block text-xs font-semibold text-foreground" htmlFor="spacecall-spec-import">
             {ar ? "المواصفات المراد استيرادها" : "Specifications to import"}
           </label>
@@ -149,14 +150,14 @@ export default function ProductSpecificationImportPanel({
               setMessage("");
             }}
             placeholder={ar
-              ? "حجم الشاشة: 6.7\nالذاكرة العشوائية: 12 GB\nسعة البطارية: 5000 mAh"
-              : "Screen size: 6.7\nRAM: 12 GB\nBattery capacity: 5000 mAh"}
+              ? "حجم الشاشة: 6.83 inches AMOLED\nالذاكرة العشوائية: 12 GB LPDDR5X\nتقنية الكاميرا: Leica Summilux"
+              : "Screen size: 6.83 inches AMOLED\nRAM: 12 GB LPDDR5X\nCamera technology: Leica Summilux"}
             className="w-full resize-y rounded-lg border border-border bg-background p-3 text-xs leading-6 text-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
           />
           <p className="text-[11px] leading-5 text-muted-foreground">
             {ar
-              ? "مدعوم: الاسم: القيمة، الاسم = القيمة، جداول Excel ذات عمودين أو ثلاثة، وجداول Markdown. يمكن استخدام أسماء شائعة للمواصفات؛ يجب التحقق من القيم قبل حفظ المنتج."
-              : "Supports label: value, label = value, 2- or 3-column Excel/TSV and Markdown tables. Common aliases are recognized, but values must be verified before saving."}
+              ? "بيقبل: الاسم: القيمة، الاسم بسطر والقيمة بالسطر اللي بعده أو بمربع نص، جداول Excel وMarkdown. اللي ما إله خانة بينضاف كمواصفة خاصة. راجع القيم قبل الحفظ."
+              : "Accepts label: value, a label with its value on the next line or in a text block, and Excel or Markdown tables. Anything without a field becomes your own row. Check the values before saving."}
           </p>
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
             <span aria-live="polite">
@@ -164,7 +165,7 @@ export default function ProductSpecificationImportPanel({
               {" · "}
               {ar ? "غير مطابق" : "Skipped"}: {preview.skipped.length}
               {" · "}
-              {ar ? "قابل للتطبيق" : "Ready to apply"}: {eligibleCount}
+              {ar ? "قابل للتطبيق" : "Ready to apply"}: {applyCount}
             </span>
             {conflictingCount > 0 ? (
               <label className="flex cursor-pointer items-center gap-2 text-foreground">
@@ -219,6 +220,27 @@ export default function ProductSpecificationImportPanel({
             </div>
           ) : null}
 
+          {unmatchedRows.length > 0 ? (
+            <label className="flex items-start gap-3 rounded-md border border-border bg-card p-2.5 text-xs text-foreground">
+              <input
+                type="checkbox"
+                className="mt-0.5 shrink-0"
+                checked={keepUnmatched}
+                onChange={(event) => setKeepUnmatched(event.target.checked)}
+              />
+              <span className="min-w-0">
+                <span className="block font-semibold">
+                  {ar
+                    ? `ضيف ${unmatchedRows.length} مواصفة ما إلها خانة كمواصفات خاصة`
+                    : `Add ${unmatchedRows.length} rows without a field as your own specs`}
+                </span>
+                <span className="mt-0.5 block break-words text-muted-foreground">
+                  {unmatchedRows.slice(0, 4).map((row) => row.name).join(ar ? "، " : ", ")}
+                  {unmatchedRows.length > 4 ? "…" : ""}
+                </span>
+              </span>
+            </label>
+          ) : null}
           {preview.skipped.length > 0 ? (
             <details className="rounded-lg border border-border px-3 py-2 text-xs text-muted-foreground">
               <summary className="cursor-pointer text-foreground">{ar ? "عرض الأسطر غير المطابقة" : "View unmatched / skipped lines"} ({preview.skipped.length})</summary>
@@ -242,14 +264,15 @@ export default function ProductSpecificationImportPanel({
             <button
               type="button"
               onClick={apply}
-              disabled={!eligibleCount}
+              disabled={!applyCount}
               className="h-10 rounded-lg bg-primary px-4 text-xs font-semibold text-primary-foreground disabled:cursor-not-allowed disabled:opacity-50"
             >
-              {ar ? "تطبيق " : "Apply "}{eligibleCount} {ar ? "مواصفات" : "fields"}
+              {ar ? "تطبيق " : "Apply "}{applyCount} {ar ? "مواصفات" : "fields"}
             </button>
           </div>
         </div>
       ) : null}
-    </div>
+      </div>
+    </>
   );
 }

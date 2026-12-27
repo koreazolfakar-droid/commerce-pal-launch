@@ -601,3 +601,163 @@ html:not(.dark) .dashboard-theme-scope :is(
 .dark .dashboard-theme-scope :is(.dashboard-button-primary, .dashboard-product-ai-start-button):hover:not(:disabled) {
   background: color-mix(in oklab, var(--color-primary) 88%, white);
 }
+
+/* ── Product editor, lighter (2026-12-27) ───────────────────────────────
+   The type picker folds to one line once a type is picked, and the
+   specification panel keeps its tools in one row instead of three cards. */
+.dashboard-theme-scope .dashboard-type-summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.dashboard-theme-scope .dashboard-type-summary-icon {
+  display: inline-flex;
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--pro-radius-control);
+  background: var(--color-accent);
+  color: var(--color-primary);
+}
+.dashboard-theme-scope .dashboard-product-type-picker:has(.dashboard-type-summary) {
+  padding-block: 12px;
+}
+
+.dashboard-theme-scope .dashboard-spec-more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  padding: 12px 14px;
+  border: 1px dashed color-mix(in oklab, var(--color-primary) 45%, var(--color-border));
+  border-radius: var(--pro-radius-card);
+  background: color-mix(in oklab, var(--color-primary) 5%, var(--color-card));
+}
+.dashboard-theme-scope .dashboard-spec-more > div {
+  flex: 1 1 14rem;
+}
+.dashboard-theme-scope .dashboard-spec-more-button {
+  display: inline-flex;
+  min-height: 40px;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 6px;
+  padding-inline: 14px;
+  border-radius: var(--pro-radius-control);
+  background: var(--color-primary);
+  color: var(--color-primary-foreground);
+  font-size: 13px;
+  font-weight: 600;
+}
+.dashboard-theme-scope .dashboard-spec-more-button:hover:not(:disabled) {
+  background: color-mix(in oklab, var(--color-primary) 88%, black);
+}
+.dashboard-theme-scope .dashboard-spec-more-button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+.dashboard-theme-scope .dashboard-spec-more-button:focus-visible,
+.dashboard-theme-scope .dashboard-spec-filter-option:focus-visible {
+  outline: 2px solid var(--color-ring);
+  outline-offset: 2px;
+}
+
+.dashboard-theme-scope .dashboard-spec-filter {
+  display: inline-flex;
+  padding: 3px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--pro-radius-control);
+  background: var(--color-muted);
+}
+.dashboard-theme-scope .dashboard-spec-filter-option {
+  min-height: 32px;
+  padding-inline: 10px;
+  border-radius: calc(var(--pro-radius-control) - 3px);
+  color: var(--color-muted-foreground);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.dashboard-theme-scope .dashboard-spec-filter-option[aria-pressed="true"] {
+  background: var(--color-card);
+  color: var(--color-foreground);
+  box-shadow: 0 1px 2px color-mix(in oklab, var(--color-foreground) 12%, transparent);
+}
+
+.dashboard-theme-scope .dashboard-custom-spec-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) auto;
+  gap: 8px;
+}
+@media (max-width: 479px) {
+  /* Name on its own line, then the value beside the remove button. */
+  .dashboard-theme-scope .dashboard-custom-spec-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .dashboard-theme-scope .dashboard-custom-spec-row > :first-child {
+    grid-column: 1 / -1;
+  }
+  .dashboard-theme-scope .dashboard-custom-spec-row + .dashboard-custom-spec-row {
+    padding-block-start: 8px;
+    border-block-start: 1px solid var(--color-border);
+  }
+}
+
+/* Colour picker: round swatches instead of labelled tiles. */
+.dashboard-theme-scope .dashboard-color-chosen {
+  display: inline-flex;
+  min-width: 0;
+  max-width: 100%;
+  align-items: center;
+  gap: 6px;
+  padding-block: 2px;
+  padding-inline: 10px 2px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-card);
+  color: var(--color-foreground);
+  font-size: 12px;
+  font-weight: 600;
+}
+.dashboard-theme-scope .dashboard-color-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.dashboard-theme-scope .dashboard-color-swatch {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border-radius: 999px;
+}
+.dashboard-theme-scope .dashboard-color-swatch:focus-visible {
+  outline: 2px solid var(--color-ring);
+  outline-offset: 1px;
+}
+.dashboard-theme-scope .dashboard-color-swatch-dot {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  border-radius: 999px;
+  border: 1px solid color-mix(in oklab, var(--color-foreground) 22%, transparent);
+  color: #fff;
+  transition: transform 120ms ease, box-shadow 120ms ease;
+}
+.dashboard-theme-scope .dashboard-color-swatch:hover .dashboard-color-swatch-dot {
+  transform: scale(1.06);
+}
+.dashboard-theme-scope .dashboard-color-swatch[aria-pressed="true"] .dashboard-color-swatch-dot {
+  box-shadow: 0 0 0 2px var(--color-card), 0 0 0 4px var(--color-primary);
+}
+/* A check on a light swatch needs dark ink to show. */
+.dashboard-theme-scope .dashboard-color-swatch-dot svg {
+  filter: drop-shadow(0 0 1px rgb(0 0 0 / 0.8));
+}
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-theme-scope .dashboard-color-swatch-dot { transition: none; }
+}
