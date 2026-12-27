@@ -2363,7 +2363,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
         </div>
         </>
         )}
-        {servicePackagesMode ? <div className="grid gap-3">{typeField}{supplierField}</div> : null}
+        {servicePackagesMode ? <div className="grid gap-3">{supplierField}</div> : null}
       </div>
       {servicePackagesMode ? null : (
       <div
@@ -2377,7 +2377,6 @@ export default function ProductFormPage({ id }: { id?: string }) {
           {variantLocked ? <span className="pf-block-note">{t("Managed per variant")}</span> : null}
         </h3>
         <div className="grid gap-3">
-          {typeField}
           <div className="pf-readout" data-testid="product-stock-status">
             <span>{ar ? "حالة المخزون" : "Stock status"}</span>
             <output data-in-stock={Number(form.stock) > 0}>
@@ -2863,6 +2862,9 @@ export default function ProductFormPage({ id }: { id?: string }) {
                 error={fieldErrors.title}
                 required={!servicePackagesMode}
               />
+              {/* The type comes right after the name: it opens a picture list
+                  of every type and sets the category and its fields. */}
+              {typeField}
               <div className="grid gap-4 sm:grid-cols-2">
                 {showSection("brand") ? (
                 <div className="space-y-1.5">
