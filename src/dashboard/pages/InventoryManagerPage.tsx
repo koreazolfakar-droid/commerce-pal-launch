@@ -12,7 +12,6 @@ import {
   Boxes,
   ChevronLeft,
   ChevronRight,
-  Filter,
   RefreshCw,
   Search,
   SlidersHorizontal,
@@ -258,6 +257,10 @@ export default function InventoryManagerPage() {
     Number(category !== "all") +
     Number(onlyLow) +
     Number(threshold !== 10);
+  const stockView: "all" | "low" | "out" = !onlyLow ? "all" : threshold > 0 ? "low" : "out";
+  // The stock tabs already show their own state; the filter button counts what it hides.
+  const hiddenFilterCount =
+    Number(category !== "all") + Number(threshold !== 10 && stockView !== "out");
   const totalUnits = summary.totalUnits;
   const low = summary.lowCount;
   const out = summary.outCount;
@@ -353,14 +356,15 @@ export default function InventoryManagerPage() {
   const ar = lang === "ar";
   const numberLocale = dashboardLocale(lang);
   const formatCount = (value: number) => value.toLocaleString(numberLocale);
-  const stockView: "all" | "low" | "out" = !onlyLow ? "all" : threshold > 0 ? "low" : "out";
+  // Leaving "Out of stock" (limit 0) returns to the default; a limit typed by the user is kept.
+  const lowLimit = threshold > 0 ? threshold : 10;
   const stockViews = [
     {
       value: "all",
       label: "All stock",
       count: summary.variantCount,
       low: false,
-      limit: 10,
+      limit: lowLimit,
       tone: "",
     },
     {
@@ -368,7 +372,7 @@ export default function InventoryManagerPage() {
       label: "Low stock",
       count: low,
       low: true,
-      limit: 10,
+      limit: lowLimit,
       tone: "bg-amber-50 text-amber-800 dark:bg-amber-950/30 dark:text-amber-200",
     },
     {
@@ -481,7 +485,7 @@ export default function InventoryManagerPage() {
           </div>
         </nav>
 
-        <div className="sc-list-toolbar sc-inv-toolbar">
+        <div className={`sc-list-toolbar sc-inv-toolbar${filtersOpen ? " is-expanded" : ""}`}>
           <div className="sc-inv-search-row">
             <label className="sc-list-search">
               <Search aria-hidden="true" />
@@ -514,12 +518,12 @@ export default function InventoryManagerPage() {
               type="button"
               aria-expanded={filtersOpen}
               onClick={() => setFiltersOpen((open) => !open)}
-              className={`sc-inv-filter-toggle lg:hidden${activeFilterCount > 0 ? " has-filters" : ""}`}
+              className={`sc-inv-filter-toggle lg:hidden${hiddenFilterCount > 0 ? " has-filters" : ""}`}
               aria-label={t("Advanced inventory filters")}
             >
               <SlidersHorizontal className="size-4" aria-hidden="true" />
-              {activeFilterCount > 0 && (
-                <span className="sc-inv-filter-count">{activeFilterCount}</span>
+              {hiddenFilterCount > 0 && (
+                <span className="sc-inv-filter-count">{hiddenFilterCount}</span>
               )}
             </button>
           </div>
@@ -570,18 +574,6 @@ export default function InventoryManagerPage() {
             <button
               type="button"
               onClick={() => {
-                setOnlyLow((current) => !current);
-                setPage(1);
-              }}
-              aria-pressed={onlyLow}
-              className={`sc-inv-toggle${onlyLow ? " is-active" : ""}`}
-            >
-              <Filter className="size-3.5" aria-hidden="true" />
-              {t("Low stock only")}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
                 setQuery("");
                 setCategory("all");
                 setOnlyLow(false);
@@ -596,27 +588,23 @@ export default function InventoryManagerPage() {
           <DashboardListViews
             scope="inventory"
             keys={["category", "onlyLow", "threshold", "pageSize", "attention"]}
-            presets={[
-              { name: "Low stock", query: "onlyLow=1&threshold=10" },
-              { name: "Out of stock", query: "onlyLow=1&threshold=0&attention=out" },
-            ]}
           />
         </div>
 
         <div className="sc-list-statusbar sc-inv-statusbar">
           <p className="sc-inv-status-text">
             <span>
-              <span className="sc-inv-strong">{formatCount(totalUnits)}</span>{" "}
-              {ar ? "وحدة في المخزون" : "units on hand"}
+              <span className="sc-inv-strong">{formatCount(summary.variantCount)}</span>{" "}
+              {ar ? "نسخة منتج" : "variants"}
             </span>
             <span className="sc-inv-status-sep" aria-hidden="true" />
             <span>
-              {paginationMode === "products"
-                ? ar
-                  ? "كل نسخ المنتج معروضة داخل مجموعته."
-                  : "All variants are included in each product group."
-                : t("Products are grouped by ID. Counts apply to variants on this page.")}
+              <span className="sc-inv-strong">{formatCount(totalUnits)}</span>{" "}
+              {ar ? "إجمالي القطع" : "total units"}
             </span>
+            {paginationMode === "variants" && (
+              <span>{t("Products are grouped by ID. Counts apply to variants on this page.")}</span>
+            )}
           </p>
           {inventoryDirty ? (
             <div className="sc-inv-unsaved" role="status">
@@ -640,8 +628,8 @@ export default function InventoryManagerPage() {
           ) : (
             <p className="sc-inv-hint">
               {ar
-                ? "لحفظ الكمية، اضغط Enter أو اخرج من حقل الكمية. الحقل الفارغ لا يغيّر المخزون."
-                : "Press Enter or leave the quantity field to save. An empty field never changes stock."}
+                ? `المخزون المنخفض: ${formatCount(lowLimit)} أو أقل`
+                : `Low stock: ${formatCount(lowLimit)} or less`}
             </p>
           )}
         </div>

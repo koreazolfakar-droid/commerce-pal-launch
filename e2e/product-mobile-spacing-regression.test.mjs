@@ -11,8 +11,11 @@ test("product page uses inline purchase actions and shared bottom navigation spa
   assert.doesNotMatch(layout, /productPurchaseBar/);
   assert.match(product, /max-w-7xl px-4 py-4 pb-6 sm:px-5/);
   assert.doesNotMatch(product, /pb-\[calc\(var\(--mobile-nav-height\)\+/);
-  assert.match(product, /data-testid="product-purchase-actions" className="grid grid-cols-2/);
+  assert.match(product, /data-testid="product-purchase-actions" className="grid gap-2\.5"/);
+  // The old bar replaced the bottom navigation; the quick-buy bar sits above it instead.
   assert.doesNotMatch(product, /data-testid="product-purchase-bar"/);
+  assert.match(product, /data-testid="product-quick-buy"\s+hidden=\{!showQuickBuy\}/);
+  assert.match(product, /bottom-\[calc\(4\.5rem\+env\(safe-area-inset-bottom\)\)\][^"]*lg:hidden/);
 });
 
 test("recommendation view controls stay in the heading without a separate empty row", () => {

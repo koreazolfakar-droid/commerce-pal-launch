@@ -138,7 +138,9 @@ test("native cart keeps local totals and native checkout", async () => {
   assert.match(store, /cartItemMaxQuantity/);
   assert.match(drawer, /\bto="\/cart"/);
   assert.doesNotMatch(drawer, /checkoutShopify|getCheckoutUrl|myshopify/);
-  assert.match(productRoute, /router\.navigate\(\{ to: "\/cart" \}\)/);
+  // "Buy now" goes to the store's own checkout page, never an external one.
+  assert.match(productRoute, /router\.navigate\(\{ to: "\/checkout" \}\)/);
+  assert.doesNotMatch(productRoute, /checkoutShopify|getCheckoutUrl|myshopify/);
 });
 
 test("server blocks Shopify runtime secrets and applies hardened browser headers", async () => {

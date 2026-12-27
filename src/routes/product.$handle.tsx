@@ -4,7 +4,16 @@ import { useWishlistToggle } from "@/hooks/useWishlistToggle";
 import { createFileRoute, Link, notFound, useRouter } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
-import { ChevronRight, ChevronDown, Heart, Loader2, Minus, Plus, Truck } from "lucide-react";
+import {
+  Check,
+  ChevronDown,
+  ChevronRight,
+  Heart,
+  Loader2,
+  Minus,
+  Plus,
+  Truck,
+} from "lucide-react";
 import { toast } from "sonner";
 
 import { CompareButton } from "@/components/CompareButton";
@@ -370,7 +379,7 @@ function ProductDetails({ product }: { product: StoreProduct }) {
     const variantId = selectedVariant.id;
     const before = useCartStore.getState().items.find((item) => item.variantId === variantId)?.quantity ?? 0;
     if (before >= maxQuantity) {
-      if (checkout) await router.navigate({ to: "/cart" });
+      if (checkout) await router.navigate({ to: "/checkout" });
       return;
     }
     setPending(checkout ? "buy" : "cart");
@@ -391,8 +400,9 @@ function ProductDetails({ product }: { product: StoreProduct }) {
       if (after > before) {
         toast.success(`${displayTitle}: ${t("addedToCart")}`, { position: "top-center" });
       }
+      // "Buy now" means paying next: go straight to checkout, not the cart.
       if (checkout) {
-        await router.navigate({ to: "/cart" });
+        await router.navigate({ to: "/checkout" });
       }
     } catch {
       toast.error(t("addToCartFailed"));
@@ -534,6 +544,22 @@ function ProductDetails({ product }: { product: StoreProduct }) {
     maxQuantity > 0 &&
     maxQuantity <= 5;
 
+  // On phones the inline buttons often sit below the first screen. A slim bar above
+  // the bottom navigation offers the same action whenever they are out of view.
+  const purchaseActionsRef = useRef<HTMLDivElement>(null);
+  const [actionsInView, setActionsInView] = useState(true);
+  useEffect(() => {
+    const element = purchaseActionsRef.current;
+    if (!element || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(([entry]) => setActionsInView(entry.isIntersecting), {
+      // The bottom navigation and the bar itself cover the last 8rem of the screen.
+      rootMargin: "-64px 0px -128px 0px",
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [inStock]);
+  const showQuickBuy = inStock && !actionsInView;
+
   return (
     <>
       <div className="mx-auto max-w-7xl px-4 py-4 pb-6 sm:px-5 sm:pb-12 lg:px-8 lg:pt-7">
@@ -663,105 +689,150 @@ function ProductDetails({ product }: { product: StoreProduct }) {
               />
             ) : null}
 
-            <div className="flex flex-wrap items-end justify-between gap-x-3 gap-y-3">
-              {servicePackageGroups ? null : (
-                <VariantPicker
-                  className="min-w-0 flex-1 basis-36"
-                  compactSingleValues
-                  options={node.options ?? []}
-                  variants={variants}
-                  selected={selectedOptions}
-                  onSelect={handleOptionSelect}
-                />
-              )}
+            {servicePackageGroups ? null : (
+              <VariantPicker
+                className="min-w-0"
+                compactSingleValues
+                options={node.options ?? []}
+                variants={variants}
+                selected={selectedOptions}
+                onSelect={handleOptionSelect}
+              />
+            )}
 
-              {inStock && (
-              <div className="flex shrink-0 flex-col gap-1.5 max-[350px]:w-full max-[350px]:flex-row max-[350px]:items-center max-[350px]:justify-between only:w-full only:flex-row only:items-center only:justify-between">
-                <span className="text-xs font-medium text-muted-foreground">
-                  {language === "ar" ? "الكمية" : "Quantity"}
-                </span>
-                <div
-                  data-testid="product-quantity"
-                  role="group"
-                  className="flex h-11 shrink-0 items-center rounded-xl border border-border/70 bg-surface/50"
-                  aria-label={language === "ar" ? "الكمية" : "Quantity"}
-                >
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="size-11 rounded-xl"
-                    onClick={() => setQuantity((value) => Math.max(1, value - 1))}
-                    disabled={busy || quantity <= 1}
-                    aria-label={t("decreaseQuantity")}
-                  >
-                    <Minus className="h-4 w-4" />
-                  </Button>
-                  <span
-                    className="w-6 text-center text-sm font-semibold tabular-nums"
-                    aria-live="polite"
-                  >
-                    {quantity}
-                  </span>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="size-11 rounded-xl"
-                    onClick={() => setQuantity((value) => Math.min(maxQuantity, value + 1))}
-                    disabled={busy || !inStock || quantity >= maxQuantity}
-                    aria-label={t("increaseQuantity")}
-                  >
-                    <Plus className="h-4 w-4" />
-                  </Button>
-                </div>
-              </div>
-              )}
-            </div>
-
-            <div data-testid="product-purchase-actions" className="grid grid-cols-2 gap-2.5">
+            <div ref={purchaseActionsRef} data-testid="product-purchase-actions" className="grid gap-2.5">
               {inStock ? (
                 <>
-                  <Button
-                    size="lg"
-                    onClick={() => handleAddToCart()}
-                    disabled={busy || !inStock || inCartQuantity >= maxQuantity}
-                    className="press h-auto min-h-12 gap-1.5 whitespace-normal rounded-xl px-2 py-2 text-center leading-tight sm:gap-2 sm:px-3"
-                  >
-                    {pending === "cart" && <Loader2 aria-hidden className="h-4 w-4 animate-spin" />}
-                    {!inStock
-                      ? t("soldOut")
-                      : inCartQuantity >= maxQuantity
-                        ? language === "ar" ? "تمت الإضافة" : "Added"
-                        : inCartQuantity > 0
-                          ? language === "ar" ? "أضف المزيد" : "Add more"
-                          : t("addToCart")}
-                  </Button>
+                  <div className="flex min-w-0 items-stretch gap-2.5">
+                    {maxQuantity > 1 && (
+                      <div
+                        data-testid="product-quantity"
+                        role="group"
+                        className="flex h-12 shrink-0 items-center rounded-xl border border-border/70 bg-surface/50"
+                        aria-label={language === "ar" ? "الكمية" : "Quantity"}
+                      >
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="size-11 rounded-xl"
+                          onClick={() => setQuantity((value) => Math.max(1, value - 1))}
+                          disabled={busy || quantity <= 1}
+                          aria-label={t("decreaseQuantity")}
+                        >
+                          <Minus className="h-4 w-4" />
+                        </Button>
+                        <span
+                          className="w-6 text-center text-sm font-semibold tabular-nums"
+                          aria-live="polite"
+                        >
+                          {quantity}
+                        </span>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="size-11 rounded-xl"
+                          onClick={() => setQuantity((value) => Math.min(maxQuantity, value + 1))}
+                          disabled={busy || quantity >= maxQuantity}
+                          aria-label={t("increaseQuantity")}
+                        >
+                          <Plus className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    )}
+                    {inCartQuantity >= maxQuantity ? (
+                      // Everything in stock is already in the cart: the main action opens it.
+                      <Button
+                        asChild
+                        size="lg"
+                        className="press h-auto min-h-12 min-w-0 flex-1 gap-2 rounded-xl px-4 py-2 text-[15px] font-semibold"
+                      >
+                        <Link to="/cart" data-testid="product-view-cart">
+                          <span className="truncate">
+                            {language === "ar" ? "في سلتك · عرض السلة" : "In your cart · View cart"}
+                          </span>
+                        </Link>
+                      </Button>
+                    ) : (
+                      <Button
+                        size="lg"
+                        data-testid="product-add-to-cart"
+                        onClick={() => handleAddToCart()}
+                        disabled={busy}
+                        className="press h-auto min-h-12 min-w-0 flex-1 justify-between gap-3 rounded-xl px-4 py-2 text-[15px] font-semibold"
+                      >
+                        <span className="flex min-w-0 items-center gap-2">
+                          {pending === "cart" && (
+                            <Loader2 aria-hidden className="h-4 w-4 shrink-0 animate-spin" />
+                          )}
+                          <span className="truncate">
+                            {inCartQuantity > 0
+                              ? language === "ar" ? "أضف المزيد" : "Add more"
+                              : t("addToCart")}
+                          </span>
+                        </span>
+                        {/* The price is read out once, next to the title; here it only helps the eye. */}
+                        <bdi aria-hidden className="shrink-0 tabular-nums opacity-90">
+                          {formatPrice(Number(price.amount) * quantity, price.currencyCode)}
+                        </bdi>
+                      </Button>
+                    )}
+                  </div>
                   <Button
                     size="lg"
                     variant="outline"
+                    data-testid="product-buy-now"
                     onClick={() => handleAddToCart(true)}
-                    disabled={busy || !inStock}
-                    className="press h-auto min-h-12 gap-1.5 whitespace-normal rounded-xl border-border bg-card px-2 py-2 text-center leading-tight sm:gap-2 sm:px-3"
+                    disabled={busy}
+                    className="press h-auto min-h-11 gap-1.5 rounded-xl border-border bg-card px-3 py-2 text-sm font-semibold"
                   >
                     {pending === "buy" && <Loader2 aria-hidden className="h-4 w-4 animate-spin" />}
                     {language === "ar" ? "اشترِ الآن" : "Buy now"}
                   </Button>
-                  {/* Delivery time and payment, where the shopper decides to buy. */}
-                  <p
-                    data-testid="product-delivery-line"
-                    className="col-span-2 flex items-center justify-center gap-1.5 text-center text-xs text-muted-foreground"
-                  >
-                    <Truck aria-hidden className="h-3.5 w-3.5 shrink-0" />
-                    <span>
-                      {deliveryEstimate(cms?.settings, language === "ar" ? "ar" : "en")}
-                      {language === "ar" ? " · الدفع عند الاستلام" : " · Cash on delivery"}
-                    </span>
-                  </p>
+                  {/* One line under the buttons: the delivery promise, or what is already in the cart. */}
+                  <div role="status" aria-live="polite" aria-atomic="true" className="min-h-6">
+                    {inCartQuantity > 0 ? (
+                      <p
+                        data-testid="product-in-cart"
+                        className="flex flex-wrap items-center justify-center gap-x-2 text-center text-[13px] leading-6"
+                      >
+                        <span className="inline-flex items-center gap-1 font-semibold text-success">
+                          <Check aria-hidden className="h-3.5 w-3.5 shrink-0" />
+                          {language === "ar"
+                            ? `تمت الإضافة إلى السلة (${inCartQuantity})`
+                            : `Added to cart (${inCartQuantity})`}
+                        </span>
+                        <Link
+                          to="/cart"
+                          className="font-semibold text-foreground underline underline-offset-4"
+                        >
+                          {language === "ar" ? "عرض السلة" : "View cart"}
+                        </Link>
+                      </p>
+                    ) : (
+                      <p
+                        data-testid="product-delivery-line"
+                        className="flex items-center justify-center gap-1.5 text-pretty text-center text-[13px] leading-6 text-muted-foreground"
+                      >
+                        <Truck aria-hidden className="h-4 w-4 shrink-0" />
+                        <span>
+                          {/* Keep "2–5" on one line; a narrow phone breaks at the dot instead. */}
+                          {deliveryEstimate(cms?.settings, language === "ar" ? "ar" : "en").replace(
+                            /(\d)\s*([–-])\s*(\d)/g,
+                            "$1\u2060$2\u2060$3",
+                          )}{" "}
+                          <span className="whitespace-nowrap">
+                            {language === "ar" ? "· الدفع عند الاستلام" : "· Cash on delivery"}
+                          </span>
+                        </span>
+                      </p>
+                    )}
+                  </div>
                 </>
               ) : (
                 <>
                   <div
                     data-testid="product-unavailable"
-                    className="col-span-2 border-s-2 border-amber-500 ps-3"
+                    className="border-s-2 border-amber-500 ps-3"
                   >
                     <div className="min-w-0">
                       <p className="text-sm font-semibold text-foreground">
@@ -777,7 +848,7 @@ function ProductDetails({ product }: { product: StoreProduct }) {
                   <Button
                     asChild
                     size="lg"
-                    className="press col-span-2 h-auto min-h-12 gap-2 rounded-xl bg-success px-3 py-2 text-success-foreground hover:bg-success/90"
+                    className="press h-auto min-h-12 gap-2 rounded-xl bg-success px-3 py-2 text-success-foreground hover:bg-success/90"
                   >
                     <a
                       href={availabilityUrl}
@@ -789,27 +860,6 @@ function ProductDetails({ product }: { product: StoreProduct }) {
                     </a>
                   </Button>
                 </>
-              )}
-            </div>
-
-            <div role="status" aria-live="polite" aria-atomic="true" className={inCartQuantity > 0 ? undefined : "sr-only"}>
-              {inCartQuantity > 0 && (
-                <div
-                  data-testid="product-in-cart"
-                  className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-xl border border-success/25 bg-success/10 px-3 py-2"
-                >
-                  <span className="min-w-0 text-xs font-semibold text-success">
-                    {language === "ar"
-                      ? `تمت الإضافة إلى السلة (${inCartQuantity})`
-                      : `Added to cart (${inCartQuantity})`}
-                  </span>
-                  <Link
-                    to="/cart"
-                    className="inline-flex min-h-8 items-center rounded-md text-xs font-semibold text-foreground underline-offset-4 hover:underline"
-                  >
-                    {language === "ar" ? "عرض السلة" : "View cart"}
-                  </Link>
-                </div>
               )}
             </div>
 
@@ -947,7 +997,46 @@ function ProductDetails({ product }: { product: StoreProduct }) {
         </Suspense>
 
         <DeferredProductSuggestions product={product} brand={brand} category={category} />
+        {/* Room for the quick-buy bar so it never hides the end of the page. */}
+        {inStock && <div aria-hidden className="h-20 lg:hidden" />}
       </div>
+
+      {inStock && (
+        <div
+          data-testid="product-quick-buy"
+          hidden={!showQuickBuy}
+          className="fixed inset-x-0 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-30 border-t bg-background/95 px-3 py-2.5 shadow-float backdrop-blur supports-[backdrop-filter]:bg-background/88 lg:hidden"
+        >
+          <div className="mx-auto flex w-full max-w-md items-center gap-3">
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-xs text-muted-foreground">
+                <bdi>{displayTitle}</bdi>
+              </p>
+              <p className="text-base font-bold tabular-nums text-foreground">
+                <bdi>{priceLabel}</bdi>
+              </p>
+            </div>
+            {inCartQuantity >= maxQuantity ? (
+              <Button asChild className="press min-h-12 shrink-0 gap-2 rounded-xl px-4 text-sm font-semibold">
+                <Link to="/cart">
+                  {language === "ar" ? "عرض السلة" : "View cart"}
+                </Link>
+              </Button>
+            ) : (
+              <Button
+                onClick={() => handleAddToCart()}
+                disabled={busy}
+                className="press min-h-12 shrink-0 gap-2 rounded-xl px-4 text-sm font-semibold"
+              >
+                {pending === "cart" && <Loader2 aria-hidden className="h-4 w-4 animate-spin" />}
+                {inCartQuantity > 0
+                  ? language === "ar" ? "أضف المزيد" : "Add more"
+                  : t("addToCart")}
+              </Button>
+            )}
+          </div>
+        </div>
+      )}
     </>
   );
 }

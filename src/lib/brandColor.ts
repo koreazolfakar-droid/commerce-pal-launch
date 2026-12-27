@@ -46,7 +46,10 @@ export function brandPalette(value: unknown) {
   const black: RGB = [0, 0, 0];
   const white: RGB = [255, 255, 255];
   const light = accessibleColor(color, [245, 245, 245], black);
-  const dark = accessibleColor(color, [55, 55, 55], white);
+  // A black or grey brand would only be lightened to a flat mid grey on dark
+  // surfaces, which reads as a disabled button. Neutral brands use white there.
+  const neutral = Math.max(...color) - Math.min(...color) < 16;
+  const dark = neutral ? white : accessibleColor(color, [55, 55, 55], white);
   const text = (background: RGB) =>
     contrast(background, white) >= contrast(background, black) ? "#ffffff" : "#000000";
   return { light: hex(light), dark: hex(dark), lightText: text(light), darkText: text(dark) };
