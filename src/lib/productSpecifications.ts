@@ -197,7 +197,7 @@ export function specificationKeyFromAiField(field: string) {
  * example and for how the store shows a bare number ("6.7" -> "6.7 in"); it
  * never rejects what the merchant writes, such as "12 GB LPDDR5X" or
  * "100W wired, 50W wireless". The database check matches this (migration
- * 20261227180000_free_text_product_specifications). Kept so callers and saved
+ * 20261227184905_free_text_product_specifications). Kept so callers and saved
  * imports keep one place to ask; it returns an empty message for any value.
  */
 export function validateSpecificationValue(_field: ProductSpecificationField, value: string) {

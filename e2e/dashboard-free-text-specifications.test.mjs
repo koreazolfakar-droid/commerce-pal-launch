@@ -154,7 +154,7 @@ test("the dashboard wires free text, more fields and custom rows", async () => {
 });
 
 test("the database accepts free text and still guards keys, blanks and length", async () => {
-  const migration = await read("../supabase/migrations/20261227180000_free_text_product_specifications.sql");
+  const migration = await read("../supabase/migrations/20261227184905_free_text_product_specifications.sql");
   assert.doesNotMatch(migration, /Invalid unit|Invalid Bluetooth version|unit_name/);
   assert.match(migration, /length\(spec_value\) > 500/);
   assert.match(migration, /revoke all on function private\.validate_store_product_specifications\(\) from public, anon, authenticated;/);
