@@ -25,14 +25,25 @@ const unsealed = async () =>
     await sql`select count(*)::int as n from public.store_support_messages where get_byte(body_ciphertext,0) <> 1`
   )[0].n;
 
-/** The site's server, as it runs in production: with the service key and maybe a master key. */
-const start = (master = "", previous = "") =>
+/** The site's server, as it runs in production: with the service key and maybe master keys. */
+const start = (master = "", previous = "", spare = "") =>
   startCareUi({
     env: {
       SUPPORT_CHAT_MASTER_KEY: master,
       SUPPORT_CHAT_MASTER_KEY_PREVIOUS: previous,
+      A_CHAT_KEY: spare,
     },
   });
+/** "Turn off protection" asks for a word; without it the button does nothing. */
+async function turnOff(page) {
+  await page.getByText("إيقاف الحماية…").click();
+  const confirm = page.getByRole("button", { name: "إيقاف الحماية", exact: true });
+  assert.equal(await confirm.isDisabled(), true);
+  await page.getByTestId("support-seal-off-word").fill("إيقاف");
+  await confirm.click();
+  await confirm.waitFor({ state: "detached", timeout: wait });
+}
+const advanced = (page) => page.getByTestId("support-seal-advanced").locator("summary");
 const restart = async (...keys) => {
   await ui.close();
   ui = await start(...keys);
@@ -131,7 +142,12 @@ test("the backup is checked before sealing starts, then older messages are moved
   await inbox(page);
   await seal(page).click({ timeout: 90_000 });
   const backup = page.getByTestId("support-seal-backup");
-  // Moving older messages fails at first, and must continue without anyone touching the page.
+  // More than turning on moves by itself; the open page does the rest. That fails at first, and
+  // must continue without anyone touching the page.
+  await sql`insert into public.store_support_messages
+    select r.* from public.store_support_messages m, generate_series(1,75) n,
+      lateral jsonb_populate_record(m, jsonb_build_object('id',gen_random_uuid(),'client_request_id',null,'created_at',m.created_at - n * interval '1 minute')) r
+    where m.customer_id = ${second.user.id}`;
   let failures = 0;
   await page.route("**/api/support-chat", (route) =>
     route.request().postDataJSON().action === "upkeep" && failures++ < 2
@@ -248,8 +264,8 @@ test("a tab that was open before protection was turned on never sends text to th
   const staff = await staffPage(ui.browser, admin.client, { lang: "ar" });
   await inbox(staff);
   await seal(staff).click({ timeout: 90_000 });
-  await staff.getByText("إيقاف الحماية…").click();
-  await staff.getByRole("button", { name: "إيقاف الحماية", exact: true }).click();
+  await advanced(staff).click();
+  await turnOff(staff);
   await staff.getByTestId("support-seal-setup").waitFor({ timeout: wait });
   assert.equal(await sealing(), false);
 
@@ -280,6 +296,113 @@ test("a tab that was open before protection was turned on never sends text to th
   await staff.context().close();
 });
 
+test("attempts by another account alert the owner, who can put the alert away", async () => {
+  const refused = async (session, input) => {
+    const { data } = await session.client.auth.getSession();
+    const response = await fetch(`${BASE_URL}/api/support-chat`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        origin: BASE_URL,
+        authorization: `Bearer ${data.session.access_token}`,
+      },
+      body: JSON.stringify(input),
+    });
+    return { status: response.status, ...(await response.json()) };
+  };
+  await sql`delete from private.support_security_events`;
+  for (let n = 0; n < 3; n++) {
+    const answer = await refused(second, { action: "open", latest: [buyer.user.id] });
+    assert.deepEqual([answer.status, answer.messages], [200, []]);
+  }
+  for (const lang of ["ar", "en"]) {
+    const page = await staffPage(ui.browser, admin.client, { lang, mobile: true });
+    const seen = watch(page);
+    await page.goto(`${BASE_URL}/dashboard/messages`);
+    await page.getByTestId("support-seal-alerts").waitFor({ timeout: 90_000 });
+    await seal(page).click();
+    const alert = page.getByTestId("support-security-alert");
+    await alert.getByText(second.user.email).waitFor({ timeout: wait });
+    await snap(page, `seal-11-alert-${lang}`);
+    if (lang === "en") {
+      await alert.getByRole("button").click();
+      await alert.waitFor({ state: "detached", timeout: wait });
+      await page.getByTestId("support-seal-alerts").waitFor({ state: "detached", timeout: wait });
+      await page.getByTestId("support-security-log").locator("summary").click();
+      await page.getByTestId("support-security-log").getByText(second.user.email).waitFor();
+      await snap(page, "seal-12-log");
+    }
+    assert.deepEqual([seen.failed, seen.errors], [[], []]);
+    await page.context().close();
+  }
+});
+
+test("the owner replaces the key step by step, and a chat goes on all the time", async () => {
+  await sql`delete from private.support_security_events`;
+  let page = await staffPage(ui.browser, admin.client, { lang: "ar", mobile: true });
+  await page.goto(`${BASE_URL}/dashboard/messages`);
+  await seal(page).click({ timeout: 90_000 });
+  await advanced(page).click();
+  await snap(page, "seal-13-advanced");
+  await page.getByTestId("support-seal-change").click();
+  await page.getByRole("button", { name: "إنشاء مفتاح" }).click();
+  const next = await page.getByTestId("support-seal-key").textContent();
+  await page.getByText("A_CHAT_KEY", { exact: true }).waitFor();
+  await page.getByRole("button", { name: "حطيته، تأكد" }).click();
+  await page.getByText("لسا ما وصل", { exact: false }).waitFor({ timeout: wait });
+  // The key stays on the screen: it can still be copied.
+  assert.equal(await page.getByTestId("support-seal-key").textContent(), next);
+  await page.getByTestId("support-seal-changing").scrollIntoViewIfNeeded();
+  await snap(page, "seal-14-new-key");
+  await page.context().close();
+
+  await restart(masterKey, "", next);
+  page = await staffPage(ui.browser, admin.client, { lang: "ar", mobile: true });
+  const buyerPage = await customerPage(ui.browser, buyer.client, { lang: "ar", mobile: true });
+  await buyerPage.goto(`${BASE_URL}/contact`);
+  await buyerPage.getByTestId("contact-support-chat").click({ timeout: 90_000 });
+  const say = async (value) => {
+    await buyerPage.getByTestId("support-message-input").fill(value);
+    await buyerPage.getByTestId("support-message-send").click();
+    await text(buyerPage, value).waitFor({ timeout: wait });
+  };
+  await say(`قبل المفتاح الجديد ${prefix}`);
+  await page.goto(`${BASE_URL}/dashboard/messages`);
+  await seal(page).click({ timeout: 90_000 });
+  // The change is not finished, so its step is open by itself. The old copy is not accepted.
+  const backup = page.getByTestId("support-seal-backup");
+  await backup.fill(masterKey, { timeout: wait });
+  await page.getByTestId("support-seal-enable").click();
+  await page.getByText("مش المفتاح الجديد", { exact: false }).waitFor({ timeout: wait });
+  await backup.fill(next);
+  await page.getByTestId("support-seal-enable").click();
+  const old = page.getByTestId("support-seal-old");
+  await old.getByText("SUPPORT_CHAT_MASTER_KEY", { exact: true }).waitFor({ timeout: wait });
+  await old.scrollIntoViewIfNeeded();
+  await snap(page, "seal-15-delete-old");
+  const [keys] =
+    await sql`select count(distinct master_id)::int as masters from private.support_chat_keys`;
+  assert.equal(keys.masters, 1);
+  await say(`بعد المفتاح الجديد ${prefix}`);
+  await buyerPage.context().close();
+  await page.context().close();
+
+  // The old key is deleted at the Worker: everything opens, and a next change is offered.
+  await restart("", "", next);
+  page = await staffPage(ui.browser, admin.client, { lang: "ar" });
+  await inbox(page);
+  await text(page, "مرحبا، بدي أسأل عن آيفون").waitFor({ timeout: 90_000 });
+  await text(page, `بعد المفتاح الجديد ${prefix}`).waitFor({ timeout: wait });
+  assert.equal(await page.getByTestId("support-message-unavailable").count(), 0);
+  await seal(page).click();
+  // Changing the key always leaves an alert.
+  await page.getByTestId("support-security-alert").waitFor({ timeout: wait });
+  await advanced(page).click();
+  await page.getByTestId("support-seal-change").waitFor({ timeout: wait });
+  await page.context().close();
+  masterKey = next;
+});
+
 test("with the key missing the owner can still turn protection off, and chats go on", async () => {
   await restart("");
   const page = await staffPage(ui.browser, admin.client, { lang: "ar" });
@@ -287,11 +410,7 @@ test("with the key missing the owner can still turn protection off, and chats go
   await seal(page).click({ timeout: 90_000 });
   await page.getByText("المفتاح ناقص من Cloudflare", { exact: false }).waitFor({ timeout: wait });
   await snap(page, "seal-8-missing");
-  await page.getByText("إيقاف الحماية…").click();
-  await page.getByRole("button", { name: "إيقاف الحماية", exact: true }).click();
-  await page
-    .getByRole("button", { name: "إيقاف الحماية", exact: true })
-    .waitFor({ state: "detached", timeout: wait });
+  await turnOff(page);
   assert.equal(await sealing(), false);
   await page.keyboard.press("Escape");
   const value = `بدون مفتاح ${prefix}`;

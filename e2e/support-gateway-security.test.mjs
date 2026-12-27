@@ -10,6 +10,7 @@ import {
   customer,
   editor,
   file,
+  CARE_MIGRATION,
   GATEWAY_MIGRATION,
   order,
   other,
@@ -389,7 +390,7 @@ test("an order's status goes through the Worker, sealed or not", async () => {
   await enable();
   const sealed = await share(editor, { ar: true });
   assert.equal(sealed.status, 200);
-  assert.equal(await readable(), 2);
+  assert.equal(await readable(), 0);
   assert.equal(
     (await open(customer, [sealed.id])).messages[0].body,
     "حالة الطلب 12345-67890: جديد",
@@ -418,11 +419,12 @@ test("requests to add an item go through the Worker, and their notices are seale
   });
   const approved = await addition(admin, "approve", { id });
   assert.deepEqual(approved, { status: 200, result: { id, status: "approved", new_total: 599 } });
-  assert.equal(await readable(), 1, "only the message from before stays for the upkeep");
+  assert.equal(await readable(), 0);
   const sealed = (await messages()).filter((m) => m.chat_key_id !== null).map((m) => m.id);
   const texts = (await open(customer, sealed)).messages.map((m) => m.body).sort();
   assert.match(texts[0], /^Add item request · Order #12345-67890/);
-  assert.match(texts[1], /^Item added to order #12345-67890/);
+  assert.equal(texts[1], "Can I add one?");
+  assert.match(texts[2], /^Item added to order #12345-67890/);
   // The same request again returns the same answer and adds no message.
   assert.equal((await addition(admin, "approve", { id })).result.status, "approved");
   assert.equal((await messages()).length, 3);
@@ -466,7 +468,7 @@ test("an order change is not undone or repeated when its notice cannot be sealed
     { send: failing },
   );
   assert.deepEqual(result, { status: 200, result: { id, status: "pending" } });
-  assert.equal((await gateway(admin, { action: "upkeep" })).saved, 2);
+  assert.equal((await gateway(admin, { action: "upkeep" })).saved, 1);
   assert.equal(await readable(), 0);
 });
 
@@ -673,7 +675,8 @@ test("used proofs are forgotten once they could no longer be accepted", async ()
 });
 
 test("the migration rolls back to the earlier one and can be applied again", async () => {
-  await db.exec(await file(`rollbacks/${GATEWAY_MIGRATION}.down.sql`));
+  for (const name of [CARE_MIGRATION, GATEWAY_MIGRATION])
+    await db.exec(await file(`rollbacks/${name}.down.sql`));
   assert.equal((await as(admin, "select public.support_sealed_status() as s"))[0].s.enabled, false);
   await direct(customer, "Plain");
   await as(
@@ -684,6 +687,7 @@ test("the migration rolls back to the earlier one and can be applied again", asy
     "select proname from pg_proc where proname like 'support\\_gateway%'",
   );
   assert.deepEqual(left.rows, []);
-  await db.exec("begin;" + (await file(`migrations/${GATEWAY_MIGRATION}.sql`)) + "commit;");
+  for (const name of [GATEWAY_MIGRATION, CARE_MIGRATION])
+    await db.exec("begin;" + (await file(`migrations/${name}.sql`)) + "commit;");
   assert.equal((await enable()).status, 200);
 });
