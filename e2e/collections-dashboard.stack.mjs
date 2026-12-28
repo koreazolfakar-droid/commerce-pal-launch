@@ -24,7 +24,9 @@ const label = (name) => `${name} ${prefix}`;
 /** The address the page makes from a title. */
 const addressOf = (name) => `${name}-${prefix}`.toLowerCase();
 const number = (index) => String(index + 1).padStart(2, "0");
-const productName = (index) => `Phone ${number(index)} ${prefix}`;
+// The search takes the words one by one. "m" is in no random prefix and in no
+// barcode, so "m05" finds one product whatever the other digits are.
+const productName = (index) => `Phone m${number(index)} ${prefix}`;
 
 const one = async (id) => (await sql`select * from public.store_collections where id = ${id}`)[0];
 const byHandle = async (handle) =>
@@ -82,6 +84,8 @@ async function open(
       ? route.fulfill(image)
       : route.fulfill({ json: { Id: "object", Key: "cms-media/object" } }),
   );
+  // Unread messages of another suite put an alert over the last row.
+  await page.route(/\/rpc\/support_inbox/, (route) => route.fulfill({ json: [] }));
   await page.goto(`${BASE_URL}/dashboard/collections${path}`, { waitUntil: "domcontentloaded" });
   await page
     .locator(ready ?? (path ? "#collection-form" : "[data-collection]"))
@@ -106,6 +110,12 @@ const saved = async (page) => {
 };
 const row = (page, id) => page.locator(`[data-collection="${id}"]`);
 const productRow = (page, index) => page.locator(`[data-product="${products[index]}"]`);
+/** Scrolls the row away from the messages at the edge of the window, as a person would. */
+const reach = async (page, index) => {
+  const target = productRow(page, index);
+  await target.evaluate((element) => element.scrollIntoView({ block: "center" }));
+  return target;
+};
 /** The products on screen, as numbers of `products`. */
 const shown = (page) =>
   page
@@ -186,7 +196,7 @@ before(async () => {
   const rows = Array.from({ length: 60 }, (_, index) => ({
     id: randomUUID(),
     title: productName(index),
-    title_ar: `هاتف ${number(index)} ${prefix}`,
+    title_ar: `هاتف m${number(index)} ${prefix}`,
     handle: slug(`phone-${number(index)}`),
     status: index === 58 ? "draft" : "active",
     base_price: 100 + index,
@@ -260,15 +270,18 @@ test("from an empty form to the store and back: create, fill, order, publish, de
   await field(page, "handle").fill(slug("neighbour"));
   await create.click();
   await problem(page, "handle").getByText("Another collection already uses this handle.").waitFor();
+  await focusedField(page, "handle");
   await field(page, "handle").fill(slug("travel"));
   await field(page, "description").fill("x".repeat(5001));
   await create.click();
   await problem(page, "description").getByText("Use up to 5000 characters.").waitFor();
+  await focusedField(page, "description");
   assert.equal((await field(page, "description").inputValue()).length, 5001, "never cut");
   await field(page, "description").fill("Everything for a long flight.");
   await field(page, "imageUrl").fill("not an address");
   await create.click();
   await problem(page, "imageUrl").getByText("starts with https://").waitFor();
+  await focusedField(page, "imageUrl");
   assert.equal(await byHandle(slug("travel")), undefined, "nothing was sent so far");
 
   // The picture comes from the media library.
@@ -448,10 +461,11 @@ describe("products of a collection", () => {
     const page = await open(`/${id}?tab=products`);
     await showsProducts(page, range(0, 25));
     const menu = async (index, item) => {
-      await productRow(page, index)
-        .getByRole("button", { name: /^More actions/ })
-        .click();
+      const target = await reach(page, index);
+      await target.getByRole("button", { name: /^More actions/ }).click();
       await page.getByRole("menuitem", { name: item }).click();
+      // It fades out first; a press on the same button before that is lost.
+      await page.getByRole("menu").waitFor({ state: "detached" });
     };
 
     // To a place on another page, then back with Undo.
@@ -476,7 +490,7 @@ describe("products of a collection", () => {
     assert.equal((await members(id)).at(-1), products[24]);
 
     // Down from the last row of a page moves it to the next page.
-    await productRow(page, 25).locator('[data-action="down"]').click();
+    await (await reach(page, 25)).locator('[data-action="down"]').click();
     await showsProducts(page, [...range(0, 24), 26]);
     assert.deepEqual(
       (await members(id)).slice(23, 27),

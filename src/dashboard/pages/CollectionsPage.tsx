@@ -377,13 +377,15 @@ export default function CollectionsPage() {
                           <span className="sc-catalog-title">
                             <bdi>{name}</bdi>
                           </span>
-                          {other ? (
+                          <span className="sc-col-row-meta">
+                            {other ? (
+                              <span className="sc-catalog-meta">
+                                <bdi>{other}</bdi>
+                              </span>
+                            ) : null}
                             <span className="sc-catalog-meta">
-                              <bdi>{other}</bdi>
+                              <bdi dir="ltr">/{item.handle}</bdi>
                             </span>
-                          ) : null}
-                          <span className="sc-catalog-meta">
-                            <bdi dir="ltr">/{item.handle}</bdi>
                           </span>
                         </Link>
                       </div>

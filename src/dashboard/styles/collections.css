@@ -331,6 +331,16 @@
 .dashboard-theme-scope .sc-col-table .sc-catalog-name {
   color: inherit;
 }
+/* The other name and the address share a line when they fit. */
+.dashboard-theme-scope .sc-col-row-meta {
+  display: flex;
+  flex-wrap: wrap;
+  min-width: 0;
+  gap: 0.125rem 0.75rem;
+}
+.dashboard-theme-scope .sc-col-row-meta > .sc-catalog-meta {
+  max-width: 100%;
+}
 .dashboard-theme-scope .sc-col-table [data-cell="count"] {
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
