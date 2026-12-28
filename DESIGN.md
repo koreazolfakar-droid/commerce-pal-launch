@@ -77,6 +77,16 @@ Design inspiration: Linear's restrained focus and Shopify's transactional inform
 - Production publish depends on successful PR merge and separate Cloudflare build verification. Do not claim visual review or published status without evidence.
 
 
+## Messages layout — implemented 2026-12-28
+Page styles live in `src/dashboard/styles/messages-customer.css` (`scm-*`). Staff bubbles live in `src/components/support/support-conversation.css` under `[data-support-staff-thread="true"]`, because the quick-reply window on other pages shows them too. The storefront chat uses the same component and must not change with them.
+
+- From 1024px the workspace fills the area beside the navigation and scrolls inside itself; the page does not scroll. No title row above it: the title, count and inbox tools head the conversation list.
+- One chat header holds the customer, the reply state and the chat tools. The tools take a second row only when the name and tools do not fit. A healthy connection is a dot; words appear when it needs attention.
+- A message and its time share a line when they fit. Message tools sit beside the bubble, never inside it: on hover with a mouse, 44px on touch.
+- Messages and the reply box share one centred column of at most 60rem.
+- The customer panel is open by itself from 1536px and remembers when staff close it. Contact facts take one line each, then orders, then organization and notes.
+- Free space says something useful: the start of a chat shows who the customer is; with no chat open, the pane offers the customer who has waited longest.
+
 ## Inventory control layout — implemented 2026-12-27
 Styles live in `src/dashboard/styles/inventory.css` (`sc-inv-*`), rows in `src/dashboard/components/inventory/InventoryGroupedList.tsx`.
 

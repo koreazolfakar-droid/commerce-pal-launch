@@ -97,13 +97,14 @@ export function SupportChatSecurity({ viewerId, ar }: { viewerId: string; ar: bo
         type="button"
         data-testid="support-seal-open"
         onClick={() => setOpen(true)}
+        title={ar ? "أمان المحادثات" : "Chat security"}
         className="flex min-h-10 items-center gap-1.5 rounded-lg border border-border px-2.5 text-xs font-medium hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
       >
         <Icon
           className={`size-4 ${alarm ? "text-destructive" : healthy ? "text-emerald-600" : "text-muted-foreground"}`}
           aria-hidden="true"
         />
-        {ar ? "أمان المحادثات" : "Chat security"}
+        <span className="scm-security-label">{ar ? "أمان المحادثات" : "Chat security"}</span>
         {alerts > 0 && (
           <span
             data-testid="support-seal-alerts"

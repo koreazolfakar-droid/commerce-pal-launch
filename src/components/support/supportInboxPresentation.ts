@@ -102,3 +102,28 @@ export function writeSupportInboxSort(sort: SupportInboxSort) {
     /* Storage can be unavailable in private modes; the choice still applies for this visit. */
   }
 }
+
+/** Wide enough for the inbox, the conversation and the customer panel side by side. */
+export const SUPPORT_PROFILE_DOCK_QUERY = "(min-width: 1536px)";
+const PROFILE_DOCK_KEY = "space-call:support-profile-dock";
+
+/** Whether the customer panel opens with the conversation: on wide screens, unless staff closed it. */
+export function supportProfileDocked() {
+  if (typeof window === "undefined" || !window.matchMedia?.(SUPPORT_PROFILE_DOCK_QUERY).matches)
+    return false;
+  try {
+    return window.localStorage.getItem(PROFILE_DOCK_KEY) !== "closed";
+  } catch {
+    return true;
+  }
+}
+
+/** Remembers the choice made on a wide screen; smaller screens open the panel on request only. */
+export function writeSupportProfileDocked(open: boolean) {
+  if (!window.matchMedia?.(SUPPORT_PROFILE_DOCK_QUERY).matches) return;
+  try {
+    window.localStorage.setItem(PROFILE_DOCK_KEY, open ? "open" : "closed");
+  } catch {
+    /* Storage can be unavailable in private modes; the choice still applies for this visit. */
+  }
+}

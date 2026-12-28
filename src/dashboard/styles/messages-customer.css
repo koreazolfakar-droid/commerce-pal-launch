@@ -514,20 +514,58 @@
   --scm-selected: color-mix(in oklab, var(--color-primary) 7%, var(--color-card));
 }
 
-.dashboard-theme-scope .scm-title {
+/* The page title heads the list, so it does not take a row of its own above the chats. */
+.dashboard-theme-scope .scm-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+.dashboard-theme-scope #dashboard-main .scm-title {
   margin: 0;
-  font-size: 1.25rem;
+  font-size: 1.125rem;
   font-weight: 700;
   line-height: 1.3;
-  letter-spacing: -0.01em;
 }
-@media (min-width: 1024px) {
-  .dashboard-theme-scope .scm-title {
-    font-size: 1.375rem;
-  }
+.dashboard-theme-scope .scm-head-tools {
+  display: flex;
+  align-items: center;
+  gap: 0.125rem;
+  margin-inline-start: auto;
 }
 .dashboard-theme-scope .scm-sync {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding-inline: 0.5rem;
+  color: var(--scm-quiet);
   font-size: 0.75rem;
+  white-space: nowrap;
+}
+@media (max-width: 1023px) {
+  .dashboard-theme-scope :is(.scm-head > .scm-count, .scm-shortcuts-toggle) {
+    display: none;
+  }
+}
+/* Beside a chat the list is narrow: words appear only when the connection needs attention. */
+@media (min-width: 1024px) {
+  .dashboard-theme-scope
+    .scm-head
+    :is(.scm-security-label, .scm-sync[data-healthy="true"] .scm-sync-label) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .dashboard-theme-scope .scm-head [data-testid="support-seal-open"] {
+    min-width: 2.25rem;
+    min-height: 2.25rem;
+    justify-content: center;
+    border-color: transparent;
+    padding-inline: 0.375rem;
+  }
 }
 
 .dashboard-theme-scope .scm-icon-btn {
@@ -552,15 +590,6 @@
   box-shadow: none;
 }
 
-/* List header: title + count, search, filters in one compact block. */
-.dashboard-theme-scope .scm-list-title {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  margin: 0;
-  font-size: 0.875rem;
-  font-weight: 600;
-}
 .dashboard-theme-scope .scm-count {
   padding: 0 0.4375rem;
   border-radius: 999px;
@@ -679,9 +708,19 @@
   .dashboard-theme-scope :is(.scm-filter, .scm-select) {
     min-height: 2.25rem;
   }
+  .dashboard-theme-scope .scm-more {
+    min-width: 4rem;
+    margin-inline-start: 0;
+  }
   .dashboard-theme-scope :is(.scm-sort, .scm-icon-btn) {
     width: 2.25rem;
     height: 2.25rem;
+  }
+}
+
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .dashboard-theme-scope .scm-filter {
+    padding-inline: 0.3125rem;
   }
 }
 
@@ -779,6 +818,10 @@
   background: color-mix(in oklab, oklch(0.8 0.14 80) 14%, var(--color-card));
   color: color-mix(in oklab, oklch(0.5 0.1 70) 80%, var(--color-foreground));
 }
+.dark .dashboard-theme-scope .scm-tag[data-tone="attention"],
+.dashboard-theme-scope.dark .scm-tag[data-tone="attention"] {
+  color: oklch(0.85 0.12 80);
+}
 .dashboard-theme-scope .scm-tag[data-tone="danger"] {
   border-color: color-mix(in oklab, var(--color-destructive) 35%, var(--scm-line));
   color: var(--color-destructive);
@@ -809,6 +852,54 @@
 .dashboard-theme-scope .scm-thread-empty {
   flex: 1 1 auto;
   background: color-mix(in oklab, var(--color-muted) 35%, var(--color-card));
+}
+.dashboard-theme-scope .scm-empty-mark {
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  margin-block-end: 0.375rem;
+  border-radius: 0.75rem;
+  background: color-mix(in oklab, var(--color-primary) 10%, var(--color-card));
+  color: var(--color-primary);
+}
+.dashboard-theme-scope .scm-next {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: min(100%, 22rem);
+  min-height: 3.75rem;
+  margin-block-start: 1rem;
+  padding: 0.625rem 0.75rem;
+  border: 1px solid var(--scm-line);
+  border-radius: 0.75rem;
+  background: var(--color-card);
+  text-align: start;
+}
+.dashboard-theme-scope .scm-next:hover {
+  border-color: color-mix(in oklab, var(--color-primary) 45%, var(--scm-line));
+}
+.dashboard-theme-scope :is(.scm-next, .scm-start-action):focus-visible {
+  outline: 2px solid var(--color-ring);
+  outline-offset: 2px;
+}
+.dashboard-theme-scope .scm-next-label {
+  display: block;
+  color: var(--scm-quiet);
+  font-size: 0.75rem;
+}
+.dashboard-theme-scope .scm-next-name {
+  display: block;
+  overflow: hidden;
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dashboard-theme-scope .scm-next-time {
+  color: var(--scm-quiet);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
 }
 .dashboard-theme-scope .scm-empty p,
 .dashboard-theme-scope .scm-thread-empty :is(h2, p) {
@@ -844,19 +935,34 @@
 }
 .dashboard-theme-scope .scm-facts {
   display: grid;
-  gap: 0.75rem;
+  gap: 0.625rem;
   margin: 0;
 }
 .dashboard-theme-scope .scm-facts > div {
-  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 0.75rem;
 }
 .dashboard-theme-scope .scm-facts dt {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
   color: var(--scm-quiet);
   font-size: 0.75rem;
 }
-.dashboard-theme-scope[data-messages-route="true"] .scm-facts dd {
-  margin-block-start: 0.125rem;
-  font-weight: 500;
+.dashboard-theme-scope .scm-facts dd {
+  min-width: 0;
+  margin: 0;
+  margin-inline-start: auto;
+  text-align: end;
+}
+.dashboard-theme-scope .scm-fact-note {
+  margin-inline-start: 0.5rem;
+  color: var(--scm-quiet);
+  font-size: 0.75rem;
+  font-weight: 400;
 }
 .dashboard-theme-scope .scm-profile-section h3 {
   font-size: 0.8125rem;
@@ -879,6 +985,174 @@
 }
 .dashboard-theme-scope .scm-order {
   font-size: 0.8125rem;
+}
+
+/* ------------------------------------------------------------------ */
+/* Conversation pane                                                   */
+/* ------------------------------------------------------------------ */
+
+/* The workspace takes the whole area beside the navigation and scrolls inside itself. */
+@media (min-width: 1024px) {
+  .dashboard-theme-scope[data-messages-route="true"] .dashboard-desktop-content {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+    min-height: 0;
+  }
+  .dashboard-theme-scope[data-messages-route="true"] .dashboard-main {
+    display: flex;
+    flex: 1 1 0%;
+    flex-direction: column;
+    width: 100%;
+    max-width: none;
+    min-height: 0;
+    padding: 1.25rem;
+    overflow-y: auto;
+  }
+  .dashboard-theme-scope[data-messages-route="true"] .scm-page {
+    flex: 1 0 26rem;
+    height: 0;
+  }
+}
+
+/* Header: who, state and tools in one row; the tools take a second row on phones. */
+.dashboard-theme-scope .scm-chat-head {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 0.5rem;
+  padding: 0.25rem 0.5rem;
+}
+.dashboard-theme-scope .scm-chat-tools {
+  display: flex;
+  flex: 1 0 100%;
+  align-items: center;
+  gap: 0.25rem;
+  padding-inline-start: 0.75rem;
+  color: var(--scm-quiet);
+  font-size: 0.75rem;
+}
+@media (min-width: 640px) {
+  .dashboard-theme-scope .scm-chat-head {
+    min-height: 3.75rem;
+    padding-inline: 1rem 0.75rem;
+  }
+  /* The name keeps a readable width; the tools drop to a second row only when both do not fit. */
+  .dashboard-theme-scope .scm-chat-head > :first-child {
+    flex-basis: 10rem;
+  }
+  .dashboard-theme-scope .scm-chat-tools {
+    flex: none;
+    margin-inline-start: auto;
+    padding-inline-start: 0;
+  }
+  /* The lock and a healthy connection keep their words in the tooltip and for screen readers. */
+  .dashboard-theme-scope .scm-chat-tools > :first-child {
+    flex: none;
+    padding-inline: 0.375rem;
+  }
+  .dashboard-theme-scope
+    .scm-chat-tools
+    > :is(:first-child, .support-sync-pill:is([data-state="live"], [data-state="synced"]))
+    > span:not([aria-hidden]) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .dashboard-theme-scope
+    .scm-chat-tools
+    > .support-sync-pill:is([data-state="live"], [data-state="synced"]) {
+    background: transparent;
+  }
+}
+
+/* The list beside a narrow chat already shows this state on the same customer's row. */
+@media (max-width: 1279px) {
+  .dashboard-theme-scope .scm-chat-head .support-header-status {
+    display: none;
+  }
+}
+@media (max-width: 1699px) {
+  .dashboard-theme-scope .scm-shell:has(> .scm-profile) .support-header-status {
+    display: none;
+  }
+}
+
+.dashboard-theme-scope .scm-profile-head {
+  min-height: 3.75rem;
+}
+
+/* The reply box is one surface: the dashboard's field colours do not apply inside it. */
+.dashboard-theme-scope
+  #dashboard-main
+  .support-composer-row
+  textarea[data-testid="support-message-input"] {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+/* Messages and the reply box share one centred column, so replies stay near their question. */
+.dashboard-theme-scope[data-messages-route="true"] [data-support-staff-thread="true"] {
+  --scm-gutter: max(0.75rem, calc((100% - 60rem) / 2));
+}
+@media (min-width: 640px) {
+  .dashboard-theme-scope[data-messages-route="true"] [data-support-staff-thread="true"] {
+    --scm-gutter: max(1.25rem, calc((100% - 60rem) / 2));
+  }
+}
+.dashboard-theme-scope[data-messages-route="true"]
+  [data-support-staff-thread="true"]
+  :is([role="log"], form) {
+  padding-inline: var(--scm-gutter);
+}
+
+/* Start of a chat: sits in the middle of the free space, or above the first message. */
+.dashboard-theme-scope .scm-start {
+  display: grid;
+  justify-items: center;
+  gap: 0.25rem;
+  margin-block: auto;
+  padding: 1rem;
+  text-align: center;
+}
+.dashboard-theme-scope .scm-start .support-avatar {
+  margin-block-end: 0.375rem;
+  font-size: 1rem;
+}
+.dashboard-theme-scope .scm-start p {
+  margin: 0;
+}
+.dashboard-theme-scope .scm-start-name {
+  max-width: 100%;
+  font-size: 1rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.dashboard-theme-scope .scm-start-facts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 1rem;
+  color: var(--scm-quiet);
+  font-size: 0.8125rem;
+}
+.dashboard-theme-scope .scm-start-note {
+  color: var(--scm-quiet);
+  font-size: 0.75rem;
+}
+.dashboard-theme-scope .scm-start-action {
+  min-height: 2.75rem;
+  padding-inline: 0.75rem;
+  border-radius: 0.5rem;
+  color: var(--color-primary);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+.dashboard-theme-scope .scm-start-action:hover {
+  background: var(--scm-hover);
 }
 
 @media (max-width: 1023px) {

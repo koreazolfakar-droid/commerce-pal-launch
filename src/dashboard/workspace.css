@@ -2381,8 +2381,6 @@
   overflow-y: auto;
 }
 .dashboard-theme-scope[data-messages-route="true"] #support-customer-profile dd {
-  margin-block-start: 0.375rem;
-  padding-inline-start: 1.5rem;
   font-weight: 500;
   overflow-wrap: anywhere;
 }
