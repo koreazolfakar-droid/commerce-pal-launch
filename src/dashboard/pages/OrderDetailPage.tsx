@@ -1,4 +1,8 @@
-import { customerNameLabel, orderSourceLabel, paymentMethodLabel } from "@/dashboard/lib/orderLabels";
+import {
+  customerNameLabel,
+  orderSourceLabel,
+  paymentMethodLabel,
+} from "@/dashboard/lib/orderLabels";
 import { shownVariantTitle } from "@/dashboard/lib/variantTitle";
 import { useDashboardRecordLabel } from "@/dashboard/lib/recordLabel";
 import "@/dashboard/styles/order-detail.css";
@@ -597,7 +601,9 @@ export default function OrderDetailPage({ id }: { id: string }) {
                         </div>
                         {shownVariantTitle(item.variantTitle) || item.sku ? (
                           <div className="sc-od-item-meta">
-                            {shownVariantTitle(item.variantTitle) ? <span>{item.variantTitle}</span> : null}
+                            {shownVariantTitle(item.variantTitle) ? (
+                              <span>{item.variantTitle}</span>
+                            ) : null}
                             {item.sku ? <bdi dir="ltr">SKU {item.sku}</bdi> : null}
                           </div>
                         ) : null}
@@ -656,7 +662,9 @@ export default function OrderDetailPage({ id }: { id: string }) {
               <div className="sc-od-payment-row">
                 <div className="sc-od-field">
                   <span>{ar ? "طريقة الدفع" : "Payment method"}</span>
-                  <div className="sc-od-static">{paymentMethodLabel(order.paymentMethod, lang)}</div>
+                  <div className="sc-od-static">
+                    {paymentMethodLabel(order.paymentMethod, lang)}
+                  </div>
                 </div>
                 <label className="sc-od-field">
                   <span>{t("Payment status")}</span>

@@ -149,7 +149,11 @@ export default function PurchaseOrderDetailPage({ id }: { id: string }) {
 
   const submit = async () => {
     if (!po || po.id !== id || loading || refreshing || mutationTarget.current || po.status !== "draft") return;
-    if (!window.confirm(localizeMessage(`Submit PO ${po.poNumber}? Draft lines will become locked for receiving.`)))
+    if (
+      !window.confirm(
+        localizeMessage(`Submit PO ${po.poNumber}? Draft lines will become locked for receiving.`),
+      )
+    )
       return;
 
     mutationTarget.current = po.id;

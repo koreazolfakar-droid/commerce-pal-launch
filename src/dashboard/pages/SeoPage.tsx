@@ -171,7 +171,8 @@ export default function SeoPage() {
   const remove = async (page: DashboardSeoPage) => {
     if (operationLock.current || loading || loadError) return;
     if (!canDelete) return toast.error("Only admins can delete SEO pages.");
-    if (!window.confirm(localizeMessage(`Delete SEO configuration for "${page.pageSlug}"?`))) return;
+    if (!window.confirm(localizeMessage(`Delete SEO configuration for "${page.pageSlug}"?`)))
+      return;
     operationLock.current = true;
     setSaving(true);
     try {

@@ -9,10 +9,7 @@ import { useDashboardDialogFocus } from "@/dashboard/hooks/useDashboardDialogFoc
 import { readPreference, writePreference } from "@/dashboard/lib/preferenceStorage";
 import { navSections } from "@/dashboard/config/navigation";
 import { useLanguage } from "@/dashboard/i18n";
-import {
-  activeDashboardNavigationItem,
-  preloadDashboardRoute,
-} from "@/dashboard/config/routes";
+import { activeDashboardNavigationItem, preloadDashboardRoute } from "@/dashboard/config/routes";
 import { SITE_URL } from "@/lib/storeConfig";
 import DashboardBrandMark from "@/dashboard/components/layout/DashboardBrandMark";
 import {

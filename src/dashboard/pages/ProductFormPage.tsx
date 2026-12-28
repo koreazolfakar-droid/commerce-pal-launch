@@ -2613,7 +2613,10 @@ export default function ProductFormPage({ id }: { id?: string }) {
                 <>
                   {ar ? "آخر حفظ:" : "Last saved:"}{" "}
                   <time dateTime={lastSavedAt}>
-                    {new Intl.DateTimeFormat(ar ? "ar-LB-u-nu-latn" : "en", { dateStyle: "medium", timeStyle: "short" }).format(new Date(lastSavedAt))}
+                    {new Intl.DateTimeFormat(ar ? "ar-LB-u-nu-latn" : "en", {
+                      dateStyle: "medium",
+                      timeStyle: "short",
+                    }).format(new Date(lastSavedAt))}
                   </time>
                 </>
               ) : ar ? "لسا ما انحفظ" : "Not saved yet"}

@@ -424,7 +424,8 @@ export default function HeroBannersPage() {
       toast.info("Wait for the current Hero action to finish first.");
       return;
     }
-    if (dirty && !window.confirm(localizeMessage("Refresh and discard unsaved Hero changes?"))) return;
+    if (dirty && !window.confirm(localizeMessage("Refresh and discard unsaved Hero changes?")))
+      return;
     clearPendingHeroImages();
     setLastOptimizations({});
     await load();
@@ -870,7 +871,11 @@ export default function HeroBannersPage() {
                       toast.info("Wait for the current Hero action to finish first.");
                       return;
                     }
-                    if (dirty && !window.confirm(localizeMessage("Discard unsaved Hero changes?"))) return;
+                      if (
+                        dirty &&
+                        !window.confirm(localizeMessage("Discard unsaved Hero changes?"))
+                      )
+                        return;
                     clearPendingHeroImages();
                     setLastOptimizations({});
                     setSelectedId(slide.id);
@@ -888,10 +893,10 @@ export default function HeroBannersPage() {
                   </div>
                   <div className="min-w-0">
                     <div className="truncate text-[13px] font-semibold text-foreground">
-                      {(lang === "ar"
-                        ? slide.titleAr || slide.titleEn
-                        : slide.titleEn || slide.titleAr) ||
-                        (lang === "ar" ? `شريحة ${index + 1}` : `Slide ${index + 1}`)}
+                        {(lang === "ar"
+                          ? slide.titleAr || slide.titleEn
+                          : slide.titleEn || slide.titleAr) ||
+                          (lang === "ar" ? `شريحة ${index + 1}` : `Slide ${index + 1}`)}
                     </div>
                     <div className="mt-1 flex items-center gap-1.5">
                       <span className="sc-sf-pill" data-tone={badge.tone}>
