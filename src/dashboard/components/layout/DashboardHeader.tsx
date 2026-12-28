@@ -139,7 +139,7 @@ export default function Header({ onMenu }: { onMenu: () => void }) {
             aria-haspopup="menu"
             aria-expanded={profileOpen}
           >
-            <div className="dashboard-header-brand-icon grid size-9 shrink-0 place-items-center">
+            <div className="dashboard-header-brand-icon grid size-8 shrink-0 place-items-center">
               <DashboardBrandMark />
             </div>
             <div className="dashboard-account-copy hidden min-w-0 text-start sm:block">
