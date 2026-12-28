@@ -29,6 +29,10 @@ export type DashboardCollection = CollectionInput & {
   updatedAt: string;
 };
 export type DashboardCollectionListItem = DashboardCollection & { productCount: number };
+export type DashboardCollectionRow = DashboardCollectionListItem & {
+  /** Picture of the first product that has one, for a collection without its own. */
+  coverUrl: string;
+};
 
 export type CollectionProduct = {
   id: string;
@@ -113,17 +117,30 @@ const mapCounted = ({ products, ...row }: CountedRow): DashboardCollectionListIt
   productCount: products[0]?.count ?? 0,
 });
 
-export async function listDashboardCollections(): Promise<DashboardCollectionListItem[]> {
+// "!inner" skips products without a picture, never the collection itself.
+const WITH_COVER =
+  `${WITH_COUNT}, cover:store_collection_products(product:store_products!inner(images:store_product_images!inner(url, thumbnail_url)))` as const;
+
+export async function listDashboardCollections(): Promise<DashboardCollectionRow[]> {
   await requireDashboardStaff();
   const { data, error } = await loadAllRows(
     supabase
       .from("store_collections")
-      .select(WITH_COUNT)
+      .select(WITH_COVER)
+      .order("sort_order", { referencedTable: "cover" })
+      .order("product_id", { referencedTable: "cover" })
+      .limit(1, { referencedTable: "cover" })
+      .order("is_primary", { referencedTable: "cover.product.images", ascending: false })
+      .order("sort_order", { referencedTable: "cover.product.images" })
+      .limit(1, { referencedTable: "cover.product.images" })
       .order("sort_order", { ascending: true })
       .order("title", { ascending: true }),
   );
   if (error) throw new Error(`Loading collections failed: ${error.message}`);
-  return (data ?? []).map(mapCounted);
+  return (data ?? []).map(({ cover, ...row }) => {
+    const image = cover[0]?.product.images[0];
+    return { ...mapCounted(row), coverUrl: image?.thumbnail_url || image?.url || "" };
+  });
 }
 
 /** The collection alone. Its products are read page by page with `listCollectionProducts`. */

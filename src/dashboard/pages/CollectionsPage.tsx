@@ -36,7 +36,7 @@ import {
   deleteDashboardCollection,
   listDashboardCollections,
   reorderDashboardCollections,
-  type DashboardCollectionListItem,
+  type DashboardCollectionRow,
 } from "@/dashboard/data/collections";
 import { useDashboardQueryState } from "@/dashboard/hooks/useDashboardQueryState";
 import { collectionErrorCode } from "@/dashboard/lib/collectionErrors";
@@ -57,19 +57,19 @@ const GAPS: readonly CollectionGapFilter[] = ["", "products", "arabic", "image"]
 export default function CollectionsPage() {
   const { t, tr, lang, message, products: productCount } = useCollectionText();
   const [, navigate] = useLocation();
-  const [collections, setCollections] = useState<DashboardCollectionListItem[]>([]);
+  const [collections, setCollections] = useState<DashboardCollectionRow[]>([]);
   const [search, setSearch] = useDashboardQueryState<string>("search", "");
   const [filter, setFilter] = useDashboardQueryState<CollectionFilter>("filter", "all", FILTERS);
   const [gap, setGap] = useDashboardQueryState<CollectionGapFilter>("missing", "", GAPS);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
-  const [deleteTarget, setDeleteTarget] = useState<DashboardCollectionListItem | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<DashboardCollectionRow | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [showCreate, setShowCreate] = useState(false);
   const [reordering, setReordering] = useState(false);
   const mutationLock = useRef(false);
   // The order on screen while it is being saved, null otherwise.
-  const wantedOrder = useRef<DashboardCollectionListItem[] | null>(null);
+  const wantedOrder = useRef<DashboardCollectionRow[] | null>(null);
   const loadRequest = useRef(0);
   const table = useRef<HTMLTableElement>(null);
   const focusAfter = useRef<{ id: string; action: "up" | "down" } | null>(null);
@@ -134,7 +134,7 @@ export default function CollectionsPage() {
    * saved right after it: on a slow connection no press may be lost.
    */
   const reorder = async (
-    next: DashboardCollectionListItem[] | null,
+    next: DashboardCollectionRow[] | null,
     focus: typeof focusAfter.current = null,
   ) => {
     if (!next || loading || hasFilters || (mutationLock.current && !wantedOrder.current)) return;
@@ -216,7 +216,7 @@ export default function CollectionsPage() {
   const gapLabels = [
     ["products", tr("No products", "بلا منتجات")],
     ["arabic", tr("No Arabic title", "بلا عنوان عربي")],
-    ["image", tr("No image", "بلا صورة")],
+    ["image", tr("No own image", "بلا صورة خاصة")],
   ] as const;
   const reorderHint = hasFilters
     ? tr("Clear filters to reorder", "امسح الفلاتر لإعادة الترتيب")
@@ -390,7 +390,7 @@ export default function CollectionsPage() {
                     </td>
                     <td data-cell="main">
                       <div className="sc-catalog-cell-main">
-                        <CollectionThumb src={item.imageUrl} icon={Layers3} />
+                        <CollectionThumb src={item.imageUrl || item.coverUrl} icon={Layers3} />
                         <Link href={href} className="sc-catalog-name">
                           <span className="sc-catalog-title">
                             <bdi>{name}</bdi>

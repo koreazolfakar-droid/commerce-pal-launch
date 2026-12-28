@@ -12,9 +12,11 @@ import { dashboardRole, elevateToAal2, prefix, service, signedInUser, sql } from
 
 const REST = "**/rest/v1/rpc";
 const PICTURE = `${BASE_URL}/collection-fixture.png`;
+const TALL_PICTURE = `${BASE_URL}/collection-fixture-tall.png`;
 const ui = {};
 const actors = {};
 let picture;
+let tallPicture;
 let products;
 let brand;
 let category;
@@ -79,6 +81,9 @@ async function open(
   page.on("pageerror", (error) => page.failures.push(error.message));
   const image = { contentType: "image/png", body: picture };
   await page.route("**/collection-fixture.png", (route) => route.fulfill(image));
+  await page.route("**/collection-fixture-tall.png", (route) =>
+    route.fulfill({ ...image, body: tallPicture }),
+  );
   await page.route("**/storage/v1/object/**", (route) =>
     route.request().method() === "GET"
       ? route.fulfill(image)
@@ -217,11 +222,11 @@ before(async () => {
   await sql`insert into public.store_products ${sql(rows)}`;
   products = rows.map((item) => item.id);
   products.rows = rows;
-  picture = await sharp({
-    create: { width: 1200, height: 900, channels: 3, background: "#3b6ea5" },
-  })
-    .png()
-    .toBuffer();
+  const draw = (width, height) =>
+    sharp({ create: { width, height, channels: 3, background: "#3b6ea5" } })
+      .png()
+      .toBuffer();
+  [picture, tallPicture] = [await draw(1200, 900), await draw(600, 1200)];
   await sql`insert into public.cms_media_assets (object_path, file_name, mime_type, size_bytes)
     values (${`${prefix}/shelf.png`}, ${`${prefix}-shelf.png`}, 'image/png', 1200)`;
   Object.assign(ui, await startCareUi());
@@ -872,7 +877,7 @@ describe("the list", () => {
         .click();
       assert.deepEqual([await visible(ready), await visible(bare)], expected, String(name));
     }
-    for (const name of [/^No products/, /^No Arabic title/, /^No image/]) {
+    for (const name of [/^No products/, /^No Arabic title/, /^No own image/]) {
       const chip = main(page).getByRole("button", { name });
       await chip.click();
       assert.deepEqual([await visible(ready), await visible(bare)], [false, true], String(name));
@@ -880,7 +885,7 @@ describe("the list", () => {
     }
     // The view is in the address, so it survives a reload.
     await main(page)
-      .getByRole("button", { name: /^No image/ })
+      .getByRole("button", { name: /^No own image/ })
       .click();
     await page.reload();
     await row(page, bare.id).waitFor();
@@ -894,6 +899,44 @@ describe("the list", () => {
     await row(page, ready.id).waitFor();
     assert.equal(await search.inputValue(), "");
     await close(page);
+  });
+
+  test("a collection without its own picture shows the first one its products have", async () => {
+    const shot = (name) => `${BASE_URL}/storage/v1/object/${name}.png`;
+    // The first product has no picture. The third has three: its main one counts.
+    await sql`insert into public.store_product_images ${sql([
+      { product_id: products[2], url: shot("other"), sort_order: 0, is_primary: false },
+      { product_id: products[2], url: shot("main"), sort_order: 1, is_primary: true },
+      { product_id: products[3], url: shot("later"), sort_order: 0, is_primary: true },
+    ])}`;
+    try {
+      const borrowed = await collection("Borrowed", { count: 5 });
+      const own = await collection("Own", { count: 5, image_url: PICTURE });
+      const none = await collection("None", { count: 2 });
+      const empty = await collection("Nothing");
+      for (const as of ["admin", "editor"]) {
+        const page = await open("", { as });
+        const thumb = async (item) => {
+          const image = row(page, item.id).locator(".sc-catalog-thumb img");
+          return (await image.count()) ? image.getAttribute("src") : null;
+        };
+        await row(page, borrowed.id).waitFor();
+        assert.deepEqual(
+          [await thumb(borrowed), await thumb(own), await thumb(none), await thumb(empty)],
+          [shot("main"), PICTURE, null, null],
+          as,
+        );
+        // The store shows only a picture that was chosen for the collection.
+        await main(page)
+          .getByRole("button", { name: /^No own image/ })
+          .click();
+        await row(page, own.id).waitFor({ state: "detached" });
+        assert.equal(await row(page, borrowed.id).count(), 1);
+        await close(page);
+      }
+    } finally {
+      await sql`delete from public.store_product_images where product_id = any(${products})`;
+    }
   });
 
   test("the order is stored, survives a lost answer, and never hides a colleague's change", async () => {
@@ -1155,6 +1198,12 @@ const layoutProblems = (page, { touch }) =>
         if (Math.min(width, height) < 43.5)
           problems.add(`small target ${Math.round(width)}x${Math.round(height)}: ${say(control)}`);
     }
+    // A tall picture may not hang out of its square, where it would be cut.
+    for (const image of scope.querySelectorAll(".sc-catalog-thumb img")) {
+      const [inner, outer] = [box(image), box(image.parentElement)];
+      if (inner.bottom > outer.bottom || inner.right > outer.right)
+        problems.add(`cut picture: ${Math.round(inner.height)}px in ${Math.round(outer.height)}px`);
+    }
     // Buttons of one row may not lie on each other.
     for (const bar of scope.querySelectorAll(
       ".sc-catalog-actions, .sc-catalog-detail-actions, .sc-col-row, .sc-col-savebar, .sc-col-picker-foot, tr",
@@ -1176,6 +1225,42 @@ const layoutProblems = (page, { touch }) =>
     return [...problems];
   }, touch);
 
+/**
+ * The published build loads catalog.css, which other pages share, after
+ * collections.css; the dev server loads it before. The page must look the same.
+ */
+const ORDERED_STYLES = [
+  ...["display", "position", "grid-template-columns", "grid-area", "align-items", "justify-self"],
+  ...["padding", "margin", "gap", "min-width", "max-width", "min-height", "flex", "overflow"],
+  ...["border-width", "border-radius", "background-color", "color", "opacity", "white-space"],
+  ...["font-size", "font-weight", "line-height", "text-align", "vertical-align"],
+];
+const changesWithStyleOrder = (page) =>
+  page.evaluate((names) => {
+    const shared = document.querySelector('style[data-vite-dev-id$="/styles/catalog.css"]');
+    if (!shared) return ["catalog.css is not on the page"];
+    const parts = [
+      ...document.querySelectorAll("#dashboard-main *, [role=dialog], [role=dialog] *"),
+    ];
+    const read = () =>
+      parts.map((element) => {
+        const style = getComputedStyle(element);
+        return names.map((name) => `${name}: ${style.getPropertyValue(name)}`);
+      });
+    const before = read();
+    const place = shared.nextSibling;
+    const parent = shared.parentNode;
+    document.head.append(shared);
+    const after = read();
+    parent.insertBefore(shared, place);
+    const changes = new Set();
+    for (const [index, element] of parts.entries())
+      for (const [at, value] of before[index].entries())
+        if (value !== after[index][at])
+          changes.add(`${element.dataset.cell ?? element.className}: ${value}`);
+    return [...changes].slice(0, 12);
+  }, ORDERED_STYLES);
+
 describe("every width, both directions, light and dark", () => {
   const LONG = "Gaming accessories for PlayStation, Xbox, Nintendo and PC with free delivery ";
   /** The clean-up before each step removes these, so each step makes its own. */
@@ -1185,7 +1270,7 @@ describe("every width, both directions, light and dark", () => {
       title: `${LONG}${prefix}`,
       title_ar: `إكسسوارات الألعاب للبلايستيشن والإكس بوكس والكمبيوتر مع توصيل مجاني لكل لبنان ${prefix}`,
       is_featured: true,
-      image_url: PICTURE,
+      image_url: TALL_PICTURE,
       seo_title: "s".repeat(70),
     });
     await collection("Empty", {
@@ -1212,6 +1297,7 @@ describe("every width, both directions, light and dark", () => {
             [],
             `${name} at ${width}px`,
           );
+          assert.deepEqual(await changesWithStyleOrder(page), [], `${name} at ${width}px`);
           await snap(page, `${name}-${lang}-${theme}-${width}`);
         }
         await page.setViewportSize({ width: widths[1], height: 844 });
@@ -1225,7 +1311,9 @@ describe("every width, both directions, light and dark", () => {
           await page.evaluate(() => document.documentElement.dir),
           lang === "ar" ? "rtl" : "ltr",
         );
-        await row(page, long.id).waitFor();
+        const tall = row(page, long.id).locator(".sc-catalog-thumb img");
+        await tall.scrollIntoViewIfNeeded();
+        await tall.evaluate((image) => image.decode());
         await check(page, "list");
         await main(page).getByRole("searchbox").fill("nothing like this");
         await page.locator(".sc-catalog-empty").waitFor();
