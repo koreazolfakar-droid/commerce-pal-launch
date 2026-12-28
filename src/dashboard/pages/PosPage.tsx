@@ -1,3 +1,4 @@
+import { shownVariantTitle } from "@/dashboard/lib/variantTitle";
 import {
   useCallback,
   useEffect,
@@ -124,7 +125,7 @@ function toCartItem(item: PosCatalogItem, lang: "en" | "ar") {
     variantId: item.variantId,
     productId: item.productId,
     title: lang === "ar" && item.titleAr ? item.titleAr : item.title,
-    variantTitle: item.variantTitle && item.variantTitle !== "Default" ? item.variantTitle : "",
+    variantTitle: shownVariantTitle(item.variantTitle),
     sku: item.sku ?? "",
     imageUrl: item.imageUrl ?? "",
     unitPrice: item.price,
@@ -638,7 +639,7 @@ export default function PosPage() {
                           <span className="min-w-0 flex-1">
                             <span className="sc-pos-result-title">
                               {ar && item.titleAr ? item.titleAr : item.title}
-                              {item.variantTitle && item.variantTitle !== "Default" ? (
+                              {shownVariantTitle(item.variantTitle) ? (
                                 <span className="sc-pos-line-variant"> {item.variantTitle}</span>
                               ) : null}
                             </span>
@@ -1357,8 +1358,8 @@ function DiscountDialog({
           className={`text-sm ${limit !== null && percent > limit + 0.001 ? "text-rose-600" : "text-muted-foreground"}`}
         >
           {ar ? "الخصم" : "Discount"}:{" "}
-          <strong className="tabular-nums">{formatMoney(amount)}</strong> (
-          {formatNumber(percent, 1)}%)
+          <strong className="tabular-nums">{formatMoney(amount)}</strong>{" "}
+          <bdi dir="ltr">({formatNumber(percent, 1)}%)</bdi>
         </p>
         <div className="flex justify-between gap-2">
           <button type="button" onClick={() => onApply(0)} className="dashboard-button h-11">

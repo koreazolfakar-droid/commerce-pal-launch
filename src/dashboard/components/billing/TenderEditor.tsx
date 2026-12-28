@@ -215,7 +215,7 @@ export function TenderEditor({
         }}
       >
         <div className="flex gap-2">
-          <label className="relative min-w-0 flex-1">
+          <label className="relative min-w-0 flex-1" dir="ltr">
             <span className="sr-only">{ar ? "المبلغ" : "Amount"}</span>
             <input
               ref={inputRef}
