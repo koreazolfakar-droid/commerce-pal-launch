@@ -81,6 +81,7 @@ jobs:
           node e2e/dashboard-ai-responsive-browser.mjs
           node e2e/dashboard-sidebar-responsive-browser.mjs
           node e2e/dashboard-messages-layout-browser.mjs
+          node e2e/dashboard-pages-width-browser.mjs
           node e2e/dashboard-analytics-browser.mjs
           node e2e/dashboard-product-editor-browser.mjs
           node e2e/dashboard-variant-fields-browser.mjs

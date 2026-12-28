@@ -224,7 +224,7 @@ export default function BillingSettingsPage() {
   };
 
   return (
-    <form onSubmit={save}>
+    <form id="billing-settings-form" onSubmit={save}>
       <PageHeader
         eyebrow={L("Sales / Billing", "المبيعات / الفوترة")}
         title={L("Billing settings", "إعدادات الفوترة")}
@@ -239,6 +239,7 @@ export default function BillingSettingsPage() {
         {!readOnly ? (
           <button
             type="submit"
+            form="billing-settings-form"
             disabled={saving}
             className="dashboard-button dashboard-button-primary"
           >

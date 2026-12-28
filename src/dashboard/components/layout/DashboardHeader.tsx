@@ -81,8 +81,14 @@ export default function Header({ onMenu }: { onMenu: () => void }) {
           <span aria-hidden="true" className="dashboard-header-separator" />
           <span className="max-w-[11rem] truncate text-sm font-semibold text-foreground">{t(activeRoute?.label ?? "Dashboard")}</span>
         </div>
+        {activeRoute && activeRoute.href !== "/dashboard/messages" && (
+          <span className="dashboard-header-page-name" aria-hidden="true">{t(activeRoute.label)}</span>
+        )}
         <div className="dashboard-header-search min-w-0 flex-1"><DashboardCommandCenter /></div>
       </div>
+      {activeRoute && location.replace(/\/+$/, "") === activeRoute.href && (
+        <div id="dashboard-page-actions-slot" className="dashboard-header-page-actions" />
+      )}
       <div className="dashboard-header-actions flex shrink-0 items-center gap-1 sm:gap-2.5">
         <button
           onClick={() => navigate("/dashboard/activity")}
