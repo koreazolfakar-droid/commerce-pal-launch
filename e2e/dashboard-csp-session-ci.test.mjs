@@ -133,8 +133,9 @@ test("GitHub CI automatically validates important dashboard and storefront updat
   assert.match(workflow, /\n  pull_request:/);
   assert.match(workflow, /Source security gate/);
   assert.match(workflow, /Dependency security gate/);
-  assert.match(workflow, /Dashboard security regression tests/);
-  assert.match(workflow, /node --test e2e\/dashboard-\*\.test\.mjs/);
+  // Runs every e2e/*.test.mjs, so every dashboard-*.test.mjs too.
+  assert.match(workflow, /Unit, security regression and architecture tests/);
+  assert.match(workflow, /bun run test:unit/);
   assert.match(workflow, /bun run typecheck/);
   assert.match(workflow, /bun run lint/);
   assert.match(workflow, /bun run build/);

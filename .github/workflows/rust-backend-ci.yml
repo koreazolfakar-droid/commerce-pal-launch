@@ -10,6 +10,8 @@ on:
   pull_request:
     branches:
       - main
+      # Stacked pull requests based on another branch run CI too.
+      - "claude/**"
     paths:
       - "backend/**"
       - ".github/workflows/rust-backend-ci.yml"
@@ -23,7 +25,9 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  validate:
+  # Not named "validate": that is the required check of storefront-ci.yml, and a second
+  # job with the same name could satisfy the main ruleset in its place.
+  rust-backend:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -55,3 +59,17 @@ jobs:
 
       - name: Compile release binary
         run: cargo build --release --locked
+
+  container:
+    name: Backend container user
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: Build backend runtime
+        run: docker build -t spacecall-security-runtime backend
+      - name: Verify runtime has no root privileges
+        run: |
+          docker run --rm --network none --entrypoint sh spacecall-security-runtime -c 'test "$(id -u)" = 10001 && test ! -w /usr/local/bin/space-call-backend'
