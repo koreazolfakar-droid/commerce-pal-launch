@@ -173,6 +173,24 @@ test("a page is redrawn from the saved order only when every product on it is kn
   );
 });
 
+test("moves in a row are undone together, but never a colleague's change between them", () => {
+  const change = (before, after) => ({
+    changed: before !== after,
+    previousIds: [...before],
+    ids: [...after],
+  });
+  const first = change("abcd", "abdc");
+  assert.deepEqual(edits.joinChanges(null, first), first);
+  assert.deepEqual(edits.joinChanges(first, change("abdc", "adbc")), change("abcd", "adbc"));
+  assert.deepEqual(
+    edits.joinChanges(first, change("abdc", "abcd")),
+    { ...change("abcd", "abcd"), changed: false },
+    "back where it started: nothing to undo",
+  );
+  const afterColleague = change("abdcx", "adbcx");
+  assert.deepEqual(edits.joinChanges(first, afterColleague), afterColleague);
+});
+
 test("a new address avoids the ones in use", () => {
   const taken = new Set(["cases", "cases-2"]);
   assert.equal(edits.freeCollectionHandle("cases", taken), "cases-3");

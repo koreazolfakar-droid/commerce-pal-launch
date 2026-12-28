@@ -104,7 +104,7 @@ Page styles live in `src/dashboard/styles/collections.css` (`sc-col-*`) on top o
 - The list says what is unfinished (no products, no Arabic title, no image) as filters beside the search; a filter without results is hidden. Status filters are the tabs; do not repeat them.
 - The editor has two tabs. "Collection details" waits for Save; "Products" stores each change at once and offers Undo. Never mix the two in one form.
 - Details follow one order: content, general information, image, search listing. Visibility and featured stand beside them from 1280px and after the content below that.
-- Order changes with up, down, to top, to end and "Move to position…", which work with a keyboard and on lists longer than a page. There is no drag and drop.
+- Order changes with up, down, to top, to end and "Move to position…", which work with a keyboard and on lists longer than a page. There is no drag and drop. Every press counts: the row moves at once and the saves follow in order, so a slow connection never drops one.
 - A product row is the same in the list and in the picker: picture, name, SKU, price, stock, status. Status is a dot with its word; only empty stock is coloured.
 - A success message appears only after the database confirmed. An answer that never arrived is asked for once more, then reported as not confirmed.
 - The search preview shows the text the store really sends (`collectionSeo`), also when the SEO fields are empty.

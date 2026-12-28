@@ -174,6 +174,12 @@ async function loseAnswer(page, name, times = 1) {
     return route.abort("connectionreset");
   });
 }
+/** A phone on a weak network: every request takes this much longer. */
+const slow = (page, name, ms = 700) =>
+  page.route(`${REST}/${name}`, async (route) => {
+    await new Promise((done) => setTimeout(done, ms));
+    return route.fallback();
+  });
 async function cut(page, name) {
   const pattern = `${REST}/${name}`;
   await page.route(pattern, (route) => route.abort("connectionreset"));
@@ -617,6 +623,45 @@ describe("products of a collection", () => {
     await close(page);
   });
 
+  test("on a slow connection every press counts, and undo takes all of them back", async () => {
+    const { id } = await collection("Slow", { count: 6 });
+    const page = await open(`/${id}?tab=products`);
+    await showsProducts(page, range(0, 6));
+    await slow(page, "move_store_collection_product");
+    const stored = async () => (await members(id)).map((product) => products.indexOf(product));
+
+    // Four presses while the first one is still being saved.
+    await productRow(page, 5).locator('[data-action="up"]').focus();
+    for (let press = 0; press < 4; press += 1) await page.keyboard.press("Enter");
+    await showsProducts(page, [0, 5, 1, 2, 3, 4]);
+    await focusIs(page, { action: "up", row: products[5] });
+    await said(page, `${productName(5)} is now number 2.`);
+    assert.deepEqual(await stored(), [0, 5, 1, 2, 3, 4]);
+    await main(page).getByRole("button", { name: "Undo" }).click();
+    await said(page, "Change undone.");
+    assert.deepEqual(await stored(), range(0, 6));
+    await showsProducts(page, range(0, 6));
+
+    // Two products, one after the other.
+    await (await reach(page, 0)).locator('[data-action="down"]').click();
+    await (await reach(page, 5)).locator('[data-action="up"]').click();
+    await showsProducts(page, [1, 0, 2, 3, 5, 4]);
+    await said(page, `${productName(5)} is now number 5.`);
+    assert.deepEqual(await stored(), [1, 0, 2, 3, 5, 4]);
+
+    // The connection breaks after the first press: the rest is not guessed.
+    let answers = 0;
+    await page.route(`${REST}/move_store_collection_product`, (route) =>
+      ++answers > 1 ? route.abort("connectionreset") : route.fallback(),
+    );
+    await productRow(page, 4).locator('[data-action="up"]').focus();
+    for (let press = 0; press < 3; press += 1) await page.keyboard.press("Enter");
+    await said(page, "The list shows what is saved now.");
+    await showsProducts(page, [1, 0, 2, 3, 4, 5]);
+    assert.deepEqual(await stored(), [1, 0, 2, 3, 4, 5]);
+    await close(page);
+  });
+
   test("an editor may add and order; what the database refuses is explained", async () => {
     const { id } = await collection("Roles", { count: 2 });
     const page = await open(`/${id}?tab=products`, { as: "editor" });
@@ -931,6 +976,36 @@ describe("the list", () => {
     await page.getByText("Saving the new order…").waitFor({ state: "detached" });
     const [first] = await sql`select id from public.store_collections order by sort_order limit 1`;
     assert.equal(first.id, d.id);
+    await close(page);
+  });
+
+  test("on a slow connection every press counts", async () => {
+    const made = [];
+    for (const name of ["A", "B", "C", "D"]) made.push((await collection(name)).id);
+    const page = await open();
+    await slow(page, "reorder_store_collections");
+    const stored = async () =>
+      (
+        await sql`select id from public.store_collections
+          where id = any(${made}) order by sort_order`
+      ).map(({ id }) => made.indexOf(id));
+
+    await row(page, made[3]).locator('[data-action="up"]').focus();
+    for (let press = 0; press < 3; press += 1) await page.keyboard.press("Enter");
+    await said(page, "Collection order saved.");
+    await page.getByText("Saving the new order…").waitFor({ state: "detached" });
+    assert.deepEqual(await stored(), [3, 0, 1, 2]);
+    await focusIs(page, { action: "up", row: made[3] });
+    assert.deepEqual(
+      (
+        await page
+          .locator("[data-collection]")
+          .evaluateAll((rows) => rows.map((item) => item.dataset.collection))
+      )
+        .map((id) => made.indexOf(id))
+        .filter((index) => index >= 0),
+      [3, 0, 1, 2],
+    );
     await close(page);
   });
 

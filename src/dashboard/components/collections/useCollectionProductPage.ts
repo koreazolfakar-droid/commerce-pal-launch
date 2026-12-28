@@ -56,5 +56,15 @@ export function useCollectionProductPage(
   latest.current = load;
   const reload = useCallback(() => latest.current(), []);
 
-  return { page, setPage, loading, error, reload };
+  /** False when staff asked for another page or search meanwhile: read that one instead. */
+  const showPage = useCallback(
+    (next: Page) => {
+      if (latest.current !== load) return false;
+      setPage(next);
+      return true;
+    },
+    [load],
+  );
+
+  return { page, showPage, loading, error, reload };
 }

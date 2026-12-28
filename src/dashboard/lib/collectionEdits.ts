@@ -38,6 +38,22 @@ export function pageFromOrder<T extends { id: string; position: number | null }>
   return page.every(Boolean) ? (page as T[]) : null;
 }
 
+type ProductsChange = { changed: boolean; previousIds: string[]; ids: string[] };
+
+/**
+ * Two changes in a row as one, so that "Undo" takes back both. When a colleague
+ * changed the list in between, only the second one: undoing both would also take
+ * back what the colleague did.
+ */
+export function joinChanges(first: ProductsChange | null, second: ProductsChange): ProductsChange {
+  if (!first || first.ids.join() !== second.previousIds.join()) return second;
+  return {
+    previousIds: first.previousIds,
+    ids: second.ids,
+    changed: first.previousIds.join() !== second.ids.join(),
+  };
+}
+
 /** `iphone-cases`, or `iphone-cases-2` when another collection has it. */
 export function freeCollectionHandle(wanted: string, taken: ReadonlySet<string>) {
   if (!wanted || !taken.has(wanted)) return wanted;

@@ -38,11 +38,18 @@ import {
 } from "@/dashboard/data/collections";
 import { useDashboardUnsavedChanges } from "@/dashboard/hooks/useDashboardUnsavedChanges";
 import { useDebouncedValue } from "@/dashboard/hooks/useDebouncedValue";
-import { pageFromOrder } from "@/dashboard/lib/collectionEdits";
+import { joinChanges, pageFromOrder } from "@/dashboard/lib/collectionEdits";
 import { collectionErrorCode } from "@/dashboard/lib/collectionErrors";
 import { toast } from "@/dashboard/lib/toast";
 
 const PAGE = 25;
+type Move = {
+  product: CollectionProduct;
+  target: CollectionProductTarget;
+  place: number;
+  /** The arrow that was pressed, to keep the keyboard focus on it. */
+  action?: "up" | "down";
+};
 
 /**
  * The products of one collection. Every change is one small request that names
@@ -73,11 +80,14 @@ export default function CollectionProducts({
   const [undo, setUndo] = useState<CollectionProductsChange | null>(null);
   const [placing, setPlacing] = useState<CollectionProduct | null>(null);
   const lock = useRef(false);
+  // Moves that wait for the one being saved. Null when no move is being saved.
+  const moves = useRef<Move[] | null>(null);
+  const [moving, setMoving] = useState(false);
   const list = useRef<HTMLOListElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const focusAfter = useRef<{ id: string; action: "up" | "down" } | { row: number } | null>(null);
   const term = useDebouncedValue(search.trim());
-  const { page, setPage, loading, error, reload } = useCollectionProductPage(collectionId, {
+  const { page, showPage, loading, error, reload } = useCollectionProductPage(collectionId, {
     membership: "in",
     search: term,
     offset,
@@ -127,7 +137,7 @@ export default function CollectionProducts({
 
   const run = async (
     send: () => Promise<CollectionProductsChange>,
-    done: string,
+    done: string | (() => string),
     undoable = true,
   ) => {
     if (lock.current) return null;
@@ -140,7 +150,7 @@ export default function CollectionProducts({
       const reversible = undoable && change.changed ? change : null;
       setUndo(reversible);
       toast.success(
-        done,
+        typeof done === "string" ? done : done(),
         reversible
           ? { action: { label: t("Undo"), onClick: () => void revert(reversible) }, duration: 8000 }
           : undefined,
@@ -175,37 +185,62 @@ export default function CollectionProducts({
     if (undone) await reload();
   };
 
-  const move = async (
-    product: CollectionProduct,
-    target: CollectionProductTarget,
-    place: number,
-    action?: "up" | "down",
-  ) => {
-    if (lock.current) return;
-    const before = page;
-    const next = items.filter((item) => item.id !== product.id);
-    const index = place - 1 - offset;
-    if (before && !searching && index >= 0 && index < items.length) {
-      next.splice(index, 0, product);
-      if (action) focusAfter.current = { id: product.id, action };
-      setPage({
-        ...before,
-        items: next.map((item, row) => ({ ...item, position: offset + row + 1 })),
+  /**
+   * The row moves on screen at once, and a press while the last one is still being
+   * saved waits for its turn: on a slow connection no press may be lost.
+   */
+  const move = (next: Move) => {
+    if (lock.current && !moves.current) return;
+    const index = next.place - 1 - offset;
+    if (page && !searching && index >= 0 && index < items.length) {
+      const rows = items.filter((item) => item.id !== next.product.id);
+      rows.splice(index, 0, next.product);
+      if (next.action) focusAfter.current = { id: next.product.id, action: next.action };
+      showPage({
+        ...page,
+        items: rows.map((item, row) => ({ ...item, position: offset + row + 1 })),
       });
     }
+    if (!moves.current) {
+      moves.current = [next];
+      void saveMoves();
+    } else if (moves.current.at(-1)?.product.id === next.product.id) {
+      // Only the last place counts: the steps in between need no request.
+      moves.current[moves.current.length - 1] = next;
+    } else moves.current.push(next);
+  };
+
+  const saveMoves = async () => {
+    const waiting = moves.current;
+    if (!waiting?.length) return;
+    let last = waiting[0];
+    setMoving(true);
     const change = await run(
-      () => moveCollectionProduct(collectionId, product.id, target),
-      tr(
-        `${text.name(product)} is now number ${place}.`,
-        `صار ترتيب ⁨${text.name(product)}⁩ رقم ${place}.`,
-      ),
+      async () => {
+        let all: CollectionProductsChange | null = null;
+        try {
+          for (let next = waiting.shift(); next; next = waiting.shift()) {
+            last = next;
+            const saved = await moveCollectionProduct(collectionId, next.product.id, next.target);
+            all = joinChanges(all, saved);
+          }
+        } finally {
+          // After a failure the presses that still wait are dropped, not guessed.
+          moves.current = null;
+        }
+        return all!;
+      },
+      () =>
+        tr(
+          `${text.name(last.product)} is now number ${last.place}.`,
+          `صار ترتيب ⁨${text.name(last.product)}⁩ رقم ${last.place}.`,
+        ),
     );
+    setMoving(false);
     if (!change) return;
-    const settled = searching ? null : pageFromOrder(change.ids, { offset, limit: PAGE }, next);
-    if (before && settled) {
-      if (action) focusAfter.current = { id: product.id, action };
-      setPage({ items: settled, total: change.ids.length });
-    } else await reload();
+    const settled = searching ? null : pageFromOrder(change.ids, { offset, limit: PAGE }, items);
+    if (last.action) focusAfter.current = { id: last.product.id, action: last.action };
+    if (!settled || !showPage({ items: settled, total: change.ids.length })) await reload();
   };
 
   const step = (product: CollectionProduct, row: number, direction: -1 | 1) => {
@@ -219,7 +254,7 @@ export default function CollectionProducts({
       : direction < 0
         ? { before: neighbour.id }
         : { after: neighbour.id };
-    void move(product, target, place, direction < 0 ? "up" : "down");
+    move({ product, target, place, action: direction < 0 ? "up" : "down" });
   };
 
   const remove = async (ids: string[]) => {
@@ -406,8 +441,9 @@ export default function CollectionProducts({
             const name = text.name(product);
             const place = product.position ?? offset + row + 1;
             const blocked = saving || loading;
-            const upBlocked = blocked || searching || place === 1;
-            const downBlocked = blocked || searching || place === total;
+            const stepBlocked = loading || (saving && !moving) || searching;
+            const upBlocked = stepBlocked || place === 1;
+            const downBlocked = stepBlocked || place === total;
             return (
               <li key={product.id} data-product={product.id} className="sc-col-row">
                 <input
@@ -483,14 +519,16 @@ export default function CollectionProducts({
                       <DropdownMenuSeparator />
                       <DropdownMenuItem
                         disabled={place === 1}
-                        onSelect={() => void move(product, { position: 1 }, 1)}
+                        onSelect={() => move({ product, target: { position: 1 }, place: 1 })}
                       >
                         <ArrowUpToLine aria-hidden="true" />
                         {tr("Move to the top", "نقل إلى الأول")}
                       </DropdownMenuItem>
                       <DropdownMenuItem
                         disabled={place === count}
-                        onSelect={() => void move(product, { position: count }, count)}
+                        onSelect={() =>
+                          move({ product, target: { position: count }, place: count })
+                        }
                       >
                         <ArrowDownToLine aria-hidden="true" />
                         {tr("Move to the end", "نقل إلى الأخير")}
@@ -556,7 +594,9 @@ export default function CollectionProducts({
           onClose={() => setPlacing(null)}
           onPlace={(place) => {
             setPlacing(null);
-            if (place !== placing.position) void move(placing, { position: place }, place);
+            if (place !== placing.position) {
+              move({ product: placing, target: { position: place }, place });
+            }
           }}
         />
       ) : null}

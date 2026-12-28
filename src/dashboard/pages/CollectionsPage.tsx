@@ -68,6 +68,8 @@ export default function CollectionsPage() {
   const [showCreate, setShowCreate] = useState(false);
   const [reordering, setReordering] = useState(false);
   const mutationLock = useRef(false);
+  // The order on screen while it is being saved, null otherwise.
+  const wantedOrder = useRef<DashboardCollectionListItem[] | null>(null);
   const loadRequest = useRef(0);
   const table = useRef<HTMLTableElement>(null);
   const focusAfter = useRef<{ id: string; action: "up" | "down" } | null>(null);
@@ -127,31 +129,47 @@ export default function CollectionsPage() {
   };
   const busy = deleting || reordering;
 
+  /**
+   * The row moves on screen at once. Presses while an order is being saved are
+   * saved right after it: on a slow connection no press may be lost.
+   */
   const reorder = async (
     next: DashboardCollectionListItem[] | null,
     focus: typeof focusAfter.current = null,
   ) => {
-    if (!next || mutationLock.current || loading || hasFilters) return;
-    const expected = collections.map((item) => item.id);
-    mutationLock.current = true;
+    if (!next || loading || hasFilters || (mutationLock.current && !wantedOrder.current)) return;
     focusAfter.current = focus;
-    setReordering(true);
     setCollections(next);
+    const saving = Boolean(wantedOrder.current);
+    wantedOrder.current = next;
+    if (saving) return;
+    mutationLock.current = true;
+    setReordering(true);
+    let stored = collections;
+    let sent = next;
     try {
-      await reorderDashboardCollections(
-        next.map((item) => ({ id: item.id, sortOrder: item.sortOrder })),
-        expected,
-      );
+      do {
+        sent = wantedOrder.current;
+        await reorderDashboardCollections(
+          sent.map((item) => ({ id: item.id, sortOrder: item.sortOrder })),
+          stored.map((item) => item.id),
+        );
+        stored = sent;
+      } while (wantedOrder.current !== sent);
       toast.success("Collection order saved.");
     } catch (cause) {
       // Refused or not confirmed: show the order the database has, never a guess.
+      const wanted = wantedOrder.current;
+      wantedOrder.current = null;
       const current = await load();
-      if (!current) setCollections(collections);
-      const arrived = current?.map((item) => item.id).join() === next.map((item) => item.id).join();
+      if (!current) setCollections(stored);
+      const arrived =
+        current?.map((item) => item.id).join() === wanted.map((item) => item.id).join();
       if (collectionErrorCode(cause) === "unconfirmed" && arrived) {
         toast.success("Collection order saved.");
       } else toast.error(cause instanceof Error ? cause.message : "Reorder failed.");
     } finally {
+      wantedOrder.current = null;
       mutationLock.current = false;
       setReordering(false);
     }
@@ -335,9 +353,9 @@ export default function CollectionsPage() {
                 const name = tr(item.title, item.titleAr || item.title);
                 const other = tr(item.titleAr, item.titleAr && item.title);
                 const href = `/dashboard/collections/${item.id}`;
-                const upBlocked = busy || loading || hasFilters || place === 0;
-                const downBlocked =
-                  busy || loading || hasFilters || place === collections.length - 1;
+                const stepBlocked = deleting || loading || hasFilters;
+                const upBlocked = stepBlocked || place === 0;
+                const downBlocked = stepBlocked || place === collections.length - 1;
                 return (
                   <tr key={item.id} data-collection={item.id}>
                     <td data-cell="place">
