@@ -894,8 +894,10 @@ html:not(.dark) .dashboard-theme-scope :is(
 @media (max-width: 400px) {
   .dashboard-theme-scope .dashboard-mobile-nav-item {
     padding-inline: 0;
-    font-size: 0.6875rem;
-    letter-spacing: -0.01em;
+  }
+  /* Latin only: spacing would pull joined Arabic letters apart. */
+  .dashboard-theme-scope .dashboard-mobile-nav-item:dir(ltr) {
+    letter-spacing: -0.03em;
   }
 }
 

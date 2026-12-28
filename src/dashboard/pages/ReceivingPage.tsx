@@ -1044,10 +1044,18 @@ export default function ReceivingPage({
             <div className="sc-po-layout">
               <div className="sc-po-main">
                 <section className="sc-po-card" aria-labelledby="po-new-details">
-                  <div className="sc-po-card-head">
+                  <div className="sc-po-card-head has-close">
                     <h2 id="po-new-details" className="sc-po-card-title">
                       {lang === "ar" ? "تفاصيل الطلب" : "Order details"}
                     </h2>
+                    <button
+                      type="button"
+                      onClick={closePanel}
+                      className="sc-po-icon-btn"
+                      aria-label={t("Back to purchase orders")}
+                    >
+                      <X className="size-4" />
+                    </button>
                   </div>
                   <div className="sc-po-fields is-two">
                     <label className="sc-po-field">
@@ -1071,6 +1079,7 @@ export default function ReceivingPage({
                       <select
                         value={poLocationId}
                         onChange={(event) => setPoLocationId(event.target.value)}
+                        dir={nameDirection(locations.find((row) => row.id === poLocationId)?.name)}
                         className="sc-po-select"
                       >
                         <option value="">{t("Select destination")}</option>

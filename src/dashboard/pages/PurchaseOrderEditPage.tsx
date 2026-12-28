@@ -346,6 +346,7 @@ export default function PurchaseOrderEditPage({ id }: { id: string }) {
                   <select
                     value={locationId}
                     onChange={(e) => setLocationId(e.target.value)}
+                    dir={nameDirection(locations.find((row) => row.id === locationId)?.name)}
                     className="sc-po-select"
                   >
                     {locations.map((location) => (
