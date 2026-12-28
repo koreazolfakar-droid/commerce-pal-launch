@@ -256,7 +256,8 @@ const translations = {
     noCollections: "No collections published yet.",
     browseCollections: "Browse all collections",
     collectionNotFound: "Collection not found",
-    collectionNotFoundDetail: "This collection is not in the store. It may have been moved or removed.",
+    collectionNotFoundDetail:
+      "This collection is not in the store. It may have been moved or removed.",
     collectionLoadError: "We couldn't load this collection",
     tryAnother: "Try removing a filter or browsing another category.",
     switchLight: "Switch to light theme",

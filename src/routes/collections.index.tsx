@@ -82,7 +82,10 @@ function CollectionsIndex() {
               </section>
             )}
             <section aria-labelledby="every-collection" className="mt-8">
-              <h2 id="every-collection" className={featured.length ? "text-xl font-bold" : "sr-only"}>
+              <h2
+                id="every-collection"
+                className={featured.length ? "text-xl font-bold" : "sr-only"}
+              >
                 {t("allCollections")}
               </h2>
               <CollectionGrid collections={collections} />
