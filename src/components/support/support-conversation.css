@@ -336,3 +336,85 @@
 .support-transcript > .support-welcome {
   margin-block-start: auto;
 }
+
+/*
+ * Staff see many short messages: compact bubbles, with the tools beside them instead of inside.
+ * A text message and its time share a line when they fit.
+ */
+[data-support-staff-thread="true"] .support-transcript {
+  container: staff-transcript / inline-size;
+}
+[data-support-staff-thread="true"] .support-message-bubble {
+  padding: 0.4375rem 0.75rem;
+}
+[data-support-staff-thread="true"]
+  .support-message-bubble:has(> p:first-child + .support-message-meta:last-child) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  column-gap: 0.75rem;
+}
+[data-support-staff-thread="true"] .support-message-bubble > p {
+  min-width: 0;
+}
+[data-support-staff-thread="true"] .support-message-meta {
+  flex: none;
+  min-height: 1.125rem;
+  margin-block-start: 0;
+  margin-inline-start: auto;
+}
+[data-support-staff-thread="true"] .support-message-tools {
+  display: flex;
+  flex: none;
+  align-items: center;
+}
+[data-support-staff-thread="true"] .support-message-tools > button {
+  width: 2rem;
+  height: 2rem;
+  border-radius: 0.5rem;
+}
+/* Touch: the menu holds reply and copy, so the row keeps to the buttons worth their space. */
+@media (hover: none), (pointer: coarse) {
+  [data-support-staff-thread="true"] .support-message-tools > button {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+  [data-support-staff-thread="true"] .support-message-tools > [data-testid="support-copy-message"] {
+    display: none;
+  }
+}
+@media (hover: none) and (max-width: 639px), (pointer: coarse) and (max-width: 639px) {
+  [data-support-staff-thread="true"] .support-message-tools > [data-testid="support-reply-quote"] {
+    display: none;
+  }
+}
+/* Mouse: the tools show on hover in the free space beside the bubble, so the text keeps the full width. */
+@media (hover: hover) and (pointer: fine) {
+  [data-support-staff-thread="true"] .support-message-tools {
+    width: 0;
+  }
+  [data-support-staff-thread="true"] .support-message-tools:first-child {
+    justify-content: flex-end;
+  }
+  [data-support-staff-thread="true"] .support-message-tools > button[data-testid] {
+    flex: none;
+    width: 1.75rem;
+    min-width: 1.75rem;
+    height: 1.75rem;
+    min-height: 1.75rem;
+    opacity: 0;
+    transition: opacity 120ms ease;
+  }
+  .group:is(:hover, :focus-within) > .support-message-tools > button[data-testid],
+  [data-support-staff-thread="true"]
+    .support-message-tools
+    > button[data-testid]:is([aria-expanded="true"], [data-state="open"]) {
+    opacity: 1;
+  }
+}
+/* A narrow chat has no free space for a third tool; the menu also copies. */
+@container staff-transcript (max-width: 32rem) {
+  .support-message-tools > [data-testid="support-copy-message"] {
+    display: none;
+  }
+}
