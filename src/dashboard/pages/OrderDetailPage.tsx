@@ -1,3 +1,4 @@
+import { useDashboardRecordLabel } from "@/dashboard/lib/recordLabel";
 import "@/dashboard/styles/order-detail.css";
 import { downloadDashboardOrderInvoice, OrderDeviceDetails } from "@/dashboard/components/orders/OrderDeviceDetails";
 import { StatusBadge } from "@/dashboard/components/orders/OrderListPresentation";
@@ -154,6 +155,7 @@ export default function OrderDetailPage({ id }: { id: string }) {
   const { t, lang } = useLanguage();
   const [, navigate] = useLocation();
   const [order, setOrder] = useState<DashboardOrderDetail | null>(null);
+  useDashboardRecordLabel(order ? `#${order.publicOrderNumber}` : null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [cancelOrderId, setCancelOrderId] = useState<string | null>(null);

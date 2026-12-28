@@ -761,3 +761,163 @@ html:not(.dark) .dashboard-theme-scope :is(
 @media (prefers-reduced-motion: reduce) {
   .dashboard-theme-scope .dashboard-color-swatch-dot { transition: none; }
 }
+
+/* ------------------------------------------------- account menu and crumbs */
+
+.dashboard-theme-scope .dashboard-account-copy {
+  max-width: 9.5rem;
+}
+.dashboard-theme-scope .dashboard-account-menu {
+  position: absolute;
+  inset-block-start: calc(100% + 8px);
+  inset-inline-end: 0;
+  z-index: 40;
+  width: min(15rem, calc(100vw - 1.5rem));
+  padding: 6px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--pro-radius-card);
+  background: var(--color-popover);
+  color: var(--color-popover-foreground);
+  box-shadow: 0 12px 32px rgb(15 23 42 / 0.14);
+  text-align: start;
+}
+.dashboard-theme-scope .dashboard-account-summary {
+  display: grid;
+  gap: 2px;
+  margin-block-end: 6px;
+  padding: 8px 10px 10px;
+  border-block-end: 1px solid var(--color-border);
+  color: var(--color-muted-foreground);
+  font-size: 12px;
+}
+.dashboard-theme-scope .dashboard-account-name {
+  overflow-wrap: anywhere;
+  color: var(--color-foreground);
+  font-size: 13px;
+  font-weight: 600;
+}
+.dashboard-theme-scope .dashboard-account-item {
+  display: flex;
+  width: 100%;
+  min-height: 40px;
+  align-items: center;
+  gap: 8px;
+  padding-inline: 10px;
+  border-radius: var(--pro-radius-control);
+  color: var(--color-foreground);
+  font-size: 13px;
+  font-weight: 500;
+  text-align: start;
+}
+.dashboard-theme-scope .dashboard-account-item > svg {
+  flex: none;
+  color: var(--color-muted-foreground);
+}
+.dashboard-theme-scope .dashboard-account-item:is(:hover, :focus-visible) {
+  background: var(--color-muted);
+}
+.dashboard-theme-scope .dashboard-account-item.is-danger,
+.dashboard-theme-scope .dashboard-account-item.is-danger > svg {
+  color: var(--color-destructive);
+}
+@media (min-width: 640px) {
+  .dashboard-theme-scope .dashboard-account-item[class~="sm:hidden"] {
+    display: none;
+  }
+}
+@media (pointer: coarse), (max-width: 1023px) {
+  .dashboard-theme-scope .dashboard-account-item {
+    min-height: 44px;
+  }
+}
+.dashboard-theme-scope .dashboard-breadcrumb-record {
+  max-width: min(28rem, 60vw);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ------------------------------------------------------------- saved views */
+
+.dashboard-theme-scope .dashboard-view > button:first-child {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.dashboard-theme-scope .dashboard-view-check {
+  flex: none;
+}
+.dashboard-theme-scope .dashboard-view.is-active > button {
+  color: var(--color-primary);
+  font-weight: 600;
+}
+.dashboard-theme-scope .dashboard-view-limit {
+  flex-basis: 100%;
+  color: var(--color-muted-foreground);
+  font-size: 12px;
+}
+@media (pointer: coarse), (max-width: 1023px) {
+  .dashboard-theme-scope .dashboard-list-views :is(.dashboard-view > button, .dashboard-save-view) {
+    min-height: 44px;
+  }
+}
+
+/* Six places in the phone bar: labels stay whole down to 320px. */
+@media (max-width: 400px) {
+  .dashboard-theme-scope .dashboard-mobile-nav-item {
+    padding-inline: 0;
+    font-size: 0.6875rem;
+    letter-spacing: -0.01em;
+  }
+}
+
+/* ------------------------------------------------- what sits at the bottom */
+
+/* Height of the fixed phone bar, so nothing pinned to the bottom hides under it. */
+.dashboard-theme-scope {
+  --dashboard-bottom-nav: calc(68px + env(safe-area-inset-bottom, 0px));
+}
+@media (min-width: 1024px) {
+  .dashboard-theme-scope {
+    --dashboard-bottom-nav: 0px;
+  }
+}
+
+/* The new-message alert covers neither the page title nor a save bar: it sits
+   above the phone bar, and above any bar the page itself pins to the bottom. */
+.dashboard-theme-scope .dashboard-chat-alert {
+  --chat-alert-lift: 0px;
+  inset-block-end: calc(var(--dashboard-bottom-nav) + var(--chat-alert-lift) + 0.75rem);
+}
+.dashboard-theme-scope:has(
+    :is(
+        .pf-savebar,
+        .dashboard-save-bar,
+        .sc-po-savebar,
+        .si-savebar,
+        .sc-set-savebar.is-dirty
+      )
+  )
+  .dashboard-chat-alert {
+  --chat-alert-lift: 5rem;
+}
+@media (max-width: 767px) {
+  .dashboard-theme-scope:has(.pos-charge-bar) .dashboard-chat-alert {
+    --chat-alert-lift: 4.5rem;
+  }
+  .dashboard-theme-scope:has(:is(.pf-savebar, .si-savebar, .sc-set-savebar.is-dirty))
+    .dashboard-chat-alert {
+    --chat-alert-lift: 8rem;
+  }
+}
+
+/* --------------------------------------------------------- touch targets */
+
+@media (pointer: coarse), (max-width: 1023px) {
+  .dashboard-theme-scope .dashboard-breadcrumbs a,
+  .dashboard-theme-scope .dashboard-return-link {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+  }
+}

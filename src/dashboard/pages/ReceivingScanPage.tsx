@@ -1,3 +1,4 @@
+import { useDashboardRecordLabel } from "@/dashboard/lib/recordLabel";
 import { useCallback, useEffect, useState } from "react";
 import { ArrowRight, Check, RefreshCw, ScanLine, X } from "lucide-react";
 import { toast } from "sonner";
@@ -35,6 +36,7 @@ function ReceivingScanHome() {
   const { lang } = useLanguage();
   const ar = lang === "ar";
   const L = (en: string, arabic: string) => (ar ? arabic : en);
+  useDashboardRecordLabel(L("Scan & Receive", "امسح واستلم"));
   const [, navigate] = useLocation();
   const { role } = useDashboardIdentity();
   const isAdmin = role === "admin";

@@ -1,3 +1,4 @@
+import { useDashboardRecordLabel } from "@/dashboard/lib/recordLabel";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "wouter";
 import { ArrowLeft, Ban, CreditCard, Loader2, Printer, RotateCcw } from "lucide-react";
@@ -32,6 +33,7 @@ export default function InvoiceDetailPage({ id }: { id: string }) {
   const ar = lang === "ar";
   const L = (en: string, arabic: string) => (ar ? arabic : en);
   const [invoice, setInvoice] = useState<Invoice | null>(null);
+  useDashboardRecordLabel(invoice?.number);
   const [settings, setSettings] = useState<BillingSettings | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);

@@ -1,3 +1,4 @@
+import { useDashboardRecordLabel } from "@/dashboard/lib/recordLabel";
 import "@/dashboard/styles/receiving.css";
 import { dashboardListHref } from "@/dashboard/lib/listContext";
 import { formatDateTime } from "@/dashboard/lib/format";
@@ -69,6 +70,7 @@ export default function ReceivingDetailPage({ id }: { id: string }) {
   const { t, lang } = useLanguage();
   const [, navigate] = useLocation();
   const [receipt, setReceipt] = useState<ReceivingSummary | null>(null);
+  useDashboardRecordLabel(receipt ? `#${receipt.receiptNumber}` : null);
   const [po, setPo] = useState<ReceivingPurchaseOrderBaseline | null>(null);
   const [events, setEvents] = useState<ProcurementEventSummary[]>([]);
   const [attachments, setAttachments] = useState<ProcurementAttachment[]>([]);

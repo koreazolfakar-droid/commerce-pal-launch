@@ -1,6 +1,6 @@
 import { useEffect, useId, useState } from "react";
 import { useLocation, useSearch } from "wouter";
-import { BookmarkPlus, X } from "lucide-react";
+import { BookmarkPlus, Check, X } from "lucide-react";
 import { useLanguage } from "@/dashboard/i18n";
 import { readPreference, writePreference } from "@/dashboard/lib/preferenceStorage";
 
@@ -52,19 +52,25 @@ export default function DashboardListViews({
     setSaved(views);
     writePreference(storageKey, JSON.stringify(views));
   };
-  const apply = (view: View) => {
+  /** Replaces only this list's filters; every other query parameter stays. */
+  const applyQuery = (query: string) => {
     const next = new URLSearchParams(window.location.search);
     keys.forEach((key) => next.delete(key));
     next.delete("page");
-    for (const [key, value] of new URLSearchParams(view.query))
+    for (const [key, value] of new URLSearchParams(query))
       if (keys.includes(key)) next.set(key, value);
-    navigate(`${path}${next.size ? `?${next}` : ""}`, { replace: true });
+    const search = next.toString();
+    navigate(`${path}${search ? `?${search}` : ""}`, { replace: true });
   };
   const active = (view: View) => {
     const candidate = new URLSearchParams(view.query);
     return keys.every((key) => (candidate.get(key) || "") === (params.get(key) || ""));
   };
   const hasViews = presets.length + saved.length > 0;
+  const full = saved.length >= 5;
+  const trimmedName = name.trim();
+  const replaces = saved.some((view) => view.name === trimmedName);
+  const limitText = t("You can keep up to 5 saved views. Remove one to save another.");
   if (!hasViews && !filterQuery) return null;
   return (
     <section className="dashboard-list-views" aria-label={t("List views")}>
@@ -76,7 +82,14 @@ export default function DashboardListViews({
           key={`${index}-${view.name}`}
           className={`dashboard-view ${active(view) ? "is-active" : ""}`}
         >
-          <button type="button" onClick={() => apply(view)} aria-pressed={active(view)}>
+          <button
+            type="button"
+            // A pressed view is a toggle: pressing it again clears its filters.
+            onClick={() => applyQuery(active(view) ? "" : view.query)}
+            aria-pressed={active(view)}
+            title={index < presets.length ? t(view.name) : view.name}
+          >
+            {active(view) && <Check className="dashboard-view-check size-3.5" aria-hidden="true" />}
             {index < presets.length ? t(view.name) : view.name}
           </button>
           {index >= presets.length && (
@@ -93,7 +106,7 @@ export default function DashboardListViews({
       <button
         type="button"
         className="dashboard-save-view"
-        disabled={!filterQuery || saved.length >= 5}
+        disabled={!filterQuery}
         onClick={() => {
           setName("");
           setEditing(true);
@@ -107,12 +120,11 @@ export default function DashboardListViews({
           className="dashboard-view-form"
           onSubmit={(event) => {
             event.preventDefault();
-            const trimmed = name.trim();
-            if (!trimmed || !filterQuery) return;
+            if (!trimmedName || !filterQuery || (full && !replaces)) return;
             persist(
               [
-                ...saved.filter((view) => view.name !== trimmed),
-                { name: trimmed, query: filterQuery },
+                ...saved.filter((view) => view.name !== trimmedName),
+                { name: trimmedName, query: filterQuery },
               ].slice(-5),
             );
             setEditing(false);
@@ -125,16 +137,26 @@ export default function DashboardListViews({
             id={id}
             autoFocus
             maxLength={60}
+            aria-describedby={full ? `${id}-limit` : undefined}
             value={name}
             onChange={(event) => setName(event.target.value)}
             className="h-10 min-w-0 flex-1 rounded-lg border border-border bg-card px-3 text-sm"
           />
-          <button className="dashboard-button" disabled={!name.trim()} type="submit">
-            {t("Save")}
+          <button
+            className="dashboard-button"
+            disabled={!trimmedName || (full && !replaces)}
+            type="submit"
+          >
+            {t(replaces ? "Update saved view" : "Save")}
           </button>
           <button type="button" className="dashboard-button" onClick={() => setEditing(false)}>
             {t("Cancel")}
           </button>
+          {full && (
+            <p id={`${id}-limit`} role="status" className="dashboard-view-limit">
+              {limitText}
+            </p>
+          )}
         </form>
       )}
     </section>

@@ -1,3 +1,4 @@
+import { useDashboardRecordLabel } from "@/dashboard/lib/recordLabel";
 import "@/dashboard/styles/catalog.css";
 import DashboardLoadError from "@/dashboard/components/DashboardLoadError";
 import { dashboardListHref } from "@/dashboard/lib/listContext";
@@ -46,6 +47,7 @@ export default function CollectionDetailPage({ id }: { id: string }) {
   const { t, lang } = useLanguage();
   const [, navigate] = useLocation();
   const [collection, setCollection] = useState<DashboardCollectionDetail | null>(null);
+  useDashboardRecordLabel(collection?.title);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const loadRequest = useRef(0);

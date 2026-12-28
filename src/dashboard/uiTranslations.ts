@@ -1387,6 +1387,10 @@ export const dashboardUiArabic: Record<string, string> = {
   "Icon type": "نوع الأيقونة",
   "Icon value": "قيمة الأيقونة",
   Issued: "صادر",
+  "Ordered or partially received": "صادرة أو مستلمة جزئياً",
+  "Across loaded purchase orders": "في أوامر الشراء المعروضة",
+  "Waiting to be submitted": "بانتظار الإرسال",
+  "Available for new POs": "متاحون لأوامر شراء جديدة",
   "Keep this device, revoke refresh tokens elsewhere.":
     "الإبقاء على هذا الجهاز وإبطال تجديد الجلسات في الأجهزة الأخرى.",
   "Last PO": "آخر أمر شراء",
@@ -1889,6 +1893,12 @@ export const dashboardUiArabic: Record<string, string> = {
     "تم رفع الصورة إلى مكتبة الوسائط.",
   "Drafts": "المسودات",
   "Point of sale": "نقطة البيع",
+  "POS": "الكاشير",
+  "Main navigation": "التنقل الرئيسي",
+  "Daily shortcuts": "اختصارات يومية",
+  "Update saved view": "تحديث العرض المحفوظ",
+  "You can keep up to 5 saved views. Remove one to save another.":
+    "يمكنك حفظ 5 عروض كحد أقصى. احذف واحدًا لحفظ عرض جديد.",
   "Invoices": "الفواتير",
   "Billing settings": "إعدادات الفوترة",
   "Sales / Register": "المبيعات / الصندوق",

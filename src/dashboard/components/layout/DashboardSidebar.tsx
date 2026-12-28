@@ -9,7 +9,10 @@ import { useDashboardDialogFocus } from "@/dashboard/hooks/useDashboardDialogFoc
 import { readPreference, writePreference } from "@/dashboard/lib/preferenceStorage";
 import { navSections } from "@/dashboard/config/navigation";
 import { useLanguage } from "@/dashboard/i18n";
-import { preloadDashboardRoute } from "@/dashboard/config/routes";
+import {
+  activeDashboardNavigationItem,
+  preloadDashboardRoute,
+} from "@/dashboard/config/routes";
 import { SITE_URL } from "@/lib/storeConfig";
 import DashboardBrandMark from "@/dashboard/components/layout/DashboardBrandMark";
 import {
@@ -185,16 +188,7 @@ export default function Sidebar({
     media.addEventListener("change", update);
     return () => media.removeEventListener("change", update);
   }, [setMobileOpen]);
-  const items = uniqueNavigationSections.flatMap((section) => section.items);
-  const activeHref = /^\/dashboard\/(receivings\/|receiving-scan)/.test(location)
-    ? "/dashboard/receiving"
-    : items
-        .filter(
-          (item) =>
-            location === item.href ||
-            (item.href !== "/dashboard" && location.startsWith(item.href + "/")),
-        )
-        .sort((a, b) => b.href.length - a.href.length)[0]?.href;
+  const activeHref = activeDashboardNavigationItem(location)?.href;
   const isActive = (href: string) => href === activeHref;
 
   useEffect(() => {
@@ -271,7 +265,7 @@ export default function Sidebar({
                   aria-expanded={!closedSections.includes(section.label)}
                   className="dashboard-sidebar-section dashboard-sidebar-group-heading mb-2 flex min-h-9 w-full items-center justify-between rounded-lg px-3 py-2 text-[11px] font-semibold text-slate-400 hover:text-white"
                 >
-                  <span>{section.label === "Daily shortcuts" && lang === "ar" ? "اختصارات يومية" : t(section.label)}</span>
+                  <span>{t(section.label)}</span>
                   <ChevronDown
                     aria-hidden="true"
                     className={`size-3.5 transition-transform duration-150 ${closedSections.includes(section.label) ? "-rotate-90" : ""}`}

@@ -52,7 +52,7 @@ function ChatAlerts({ viewerId }: { viewerId: string }) {
   if (!incoming) return null;
   const dismiss = () => setDismissed(previous => ({ ...previous, [incoming.customer_id]: incoming.created_at }));
   return (
-    <aside className={position + " top-[calc(4.5rem+env(safe-area-inset-top))] md:top-auto md:bottom-5 flex items-center gap-2 px-3 py-1"}>
+    <aside className={position + " dashboard-chat-alert flex items-center gap-2 px-3 py-1"}>
       <MessageCircle className="size-5 shrink-0 text-primary" />
       <p role="status" className="flex-1 text-sm font-semibold">{ar ? "رسالة جديدة من زبون" : "New customer message"}</p>
       <button className="min-h-11 px-2 font-semibold text-primary" onClick={() => { dismiss(); setSelected(incoming.customer_id); }}>{ar ? "ردّ" : "Reply"}</button>

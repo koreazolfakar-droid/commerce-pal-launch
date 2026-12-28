@@ -1,3 +1,4 @@
+import { useDashboardRecordLabel } from "@/dashboard/lib/recordLabel";
 import "@/dashboard/styles/product-form.css";
 import {
   ConditionFields,
@@ -260,6 +261,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
   const ar = lang === "ar";
   const [, navigate] = useLocation();
   const [existing, setExisting] = useState<DashboardProduct | null>(null);
+  useDashboardRecordLabel(existing?.name);
   const [brands, setBrands] = useState<Awaited<ReturnType<typeof listDashboardBrands>>>([]);
   const [categories, setCategories] = useState<Awaited<ReturnType<typeof listDashboardCategories>>>(
     [],

@@ -3,7 +3,7 @@ import { useCustomerAuth } from "@/components/customer-auth/CustomerAuthProvider
 import { loadSupportUnreadCount } from "@/lib/supportChat";
 import { preloadDashboardRoute } from "@/dashboard/config/routes";
 import { useLanguage } from "@/dashboard/i18n";
-import { LayoutDashboard, Menu, Package, MessageCircle, ShoppingBag } from "lucide-react";
+import { LayoutDashboard, Menu, Package, MessageCircle, ShoppingBag, Store } from "lucide-react";
 import { useLocation } from "wouter";
 
 export default function MobileBottomNav({ onMore, open }: { onMore: () => void; open: boolean }) {
@@ -13,6 +13,7 @@ export default function MobileBottomNav({ onMore, open }: { onMore: () => void; 
   const unread = useQuery({queryKey: ["support-unread", user?.id], queryFn: loadSupportUnreadCount, enabled: Boolean(user?.id), staleTime: 5000, refetchInterval: 10000, retry: false, gcTime: 0});
   const items = [
     { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
+    { label: "POS", href: "/dashboard/pos", icon: Store },
     { label: "Orders", href: "/dashboard/orders", icon: ShoppingBag },
     { label: "Products", href: "/dashboard/products", icon: Package },
     { label: "Messages", href: "/dashboard/messages", icon: MessageCircle },
@@ -21,9 +22,9 @@ export default function MobileBottomNav({ onMore, open }: { onMore: () => void; 
   return (
     <nav
       className="dashboard-mobile-nav fixed inset-x-0 bottom-0 z-40 border-t border-border/90 bg-card/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_28px_rgba(15,23,42,.08)] backdrop-blur-lg lg:hidden"
-      aria-label="Dashboard mobile navigation"
+      aria-label={t("Main navigation")}
     >
-      <div className="dashboard-mobile-nav-grid grid min-h-[68px] grid-cols-5">
+      <div className="dashboard-mobile-nav-grid grid min-h-[68px] grid-cols-6">
         {items.map(({ label, href, icon: Icon }) => {
           const active =
             href === "/dashboard"

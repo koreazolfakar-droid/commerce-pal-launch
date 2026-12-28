@@ -130,7 +130,12 @@ test("dashboard command navigation keeps five reachable mobile actions and conte
   ]);
 
   assert.match(dashboard, /<MobileBottomNav onMore=/);
-  assert.match(dashboard, /dashboard-mobile-nav-grid grid min-h-\[68px\] grid-cols-5/);
+  // Six equal places: the register joined the five earlier destinations.
+  assert.match(dashboard, /dashboard-mobile-nav-grid grid min-h-\[68px\] grid-cols-6/);
+  assert.match(dashboard, /label: "POS", href: "\/dashboard\/pos", icon: Store/);
+  for (const label of ["Dashboard", "Orders", "Products"])
+    assert.match(dashboard, new RegExp(`label: "${label}", href: "`));
+  assert.match(dashboard, /\{t\("More"\)\}/);
   assert.match(dashboard, /label: "Messages", href: "\/dashboard\/messages", icon: MessageCircle/);
   assert.doesNotMatch(dashboard, /label: "Add", href: "\/dashboard\/products\/new"/);
   assert.match(dashboard, /dashboard-sidebar-new-product/);

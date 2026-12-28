@@ -1,3 +1,4 @@
+import { useDashboardRecordLabel } from "@/dashboard/lib/recordLabel";
 import { dashboardListHref } from "@/dashboard/lib/listContext";
 import { useLanguage } from "@/dashboard/i18n";
 import { useDashboardUnsavedChanges } from "@/dashboard/hooks/useDashboardUnsavedChanges";
@@ -73,6 +74,7 @@ export default function CustomerDetailPage({ id }: { id: string }) {
   activeCustomerId.current = id;
   const [, navigate] = useLocation();
   const [customer, setCustomer] = useState<DashboardCustomerDetail | null>(null);
+  useDashboardRecordLabel(customer?.name);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
