@@ -1,3 +1,4 @@
+import { customerNameLabel, paymentMethodLabel } from "@/dashboard/lib/orderLabels";
 import { StatusBadge, OrdersSkeleton } from "@/dashboard/components/orders/OrderListPresentation";
 import { money, formatDate } from "@/dashboard/lib/orderWorkspace";
 import { PageHeader } from "@/dashboard/components/layout/PageTitle";
@@ -16,7 +17,7 @@ import {
   SlidersHorizontal,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/dashboard/lib/toast";
 import { useLocation } from "wouter";
 import OrderQuickDrawer from "@/dashboard/components/orders/OrderQuickDrawer";
 import { useDashboardRealtimeRefresh } from "@/dashboard/hooks/useDashboardRealtimeRefresh";
@@ -54,7 +55,7 @@ function OrderMobileCard({
 }) {
   const { t, lang } = useLanguage();
   return (
-    <article className="border-b border-slate-100 p-4 last:border-b-0">
+    <article className="border-b border-border p-4 last:border-b-0">
       <button
         type="button"
         onClick={onOpen}
@@ -63,44 +64,48 @@ function OrderMobileCard({
       >
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <div className="text-[12px] font-black text-[#5968ea]">#{order.publicOrderNumber}</div>
-            <div className="mt-1 truncate text-[13px] font-black text-slate-700">
-              {order.customerName || t("Unnamed customer")}
+            <div className="text-[13px] font-semibold tabular-nums text-primary">
+              <bdi dir="ltr">#{order.publicOrderNumber}</bdi>
             </div>
-            <div className="mt-0.5 truncate text-[10px] text-slate-400">{order.customerPhone}</div>
+            <div className="mt-1 truncate text-sm font-semibold text-foreground">
+              {customerNameLabel(order.customerName, lang) || t("Unnamed customer")}
+            </div>
+            <div className="mt-0.5 truncate text-xs text-muted-foreground">
+              <bdi dir="ltr">{order.customerPhone}</bdi>
+            </div>
           </div>
           <StatusBadge status={orderStatusLabel(order.status)} />
         </div>
 
-        <div className="mt-3 rounded-xl bg-slate-50/80 p-3">
-          <div className="line-clamp-2 text-[10px] leading-4 text-slate-500">
+        <div className="mt-3 rounded-lg bg-muted/60 p-3">
+          <div className="line-clamp-2 text-xs text-foreground/80">
             {order.itemSummary || t("No line items")}
           </div>
-          <div className="mt-1 text-[9px] font-semibold text-slate-400">
+          <div className="mt-1 text-xs text-muted-foreground">
             {order.itemCount} {t(order.itemCount === 1 ? "unit" : "units")}
           </div>
         </div>
 
         <div className="mt-3 grid grid-cols-2 gap-3">
           <div>
-            <div className="text-[8px] font-bold uppercase tracking-wide text-slate-400">
-              {t("Total")}
+            <div className="text-xs text-muted-foreground">{t("Total")}</div>
+            <div className="mt-1 text-sm font-semibold tabular-nums text-foreground">
+              {money(order)}
             </div>
-            <div className="mt-1 text-[13px] font-black text-slate-700">{money(order)}</div>
           </div>
           <div>
-            <div className="text-[8px] font-bold uppercase tracking-wide text-slate-400">
-              {t("Payment")}
-            </div>
+            <div className="text-xs text-muted-foreground">{t("Payment")}</div>
             <div className="mt-1">
               <StatusBadge status={paymentStatusLabel(order.paymentStatus)} />
             </div>
           </div>
         </div>
 
-        <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-3">
-          <span className="text-[9px] text-slate-400">{formatDate(order.createdAt, lang)}</span>
-          <span className="text-[10px] font-bold text-[#5968ea]">{t("Open order →")}</span>
+        <div className="mt-3 flex items-center justify-between border-t border-border pt-3">
+          <span className="text-xs tabular-nums text-muted-foreground">
+            {formatDate(order.createdAt, lang)}
+          </span>
+          <span className="text-xs font-semibold text-primary">{t("Open order →")}</span>
         </div>
       </button>
     </article>
@@ -376,7 +381,7 @@ export default function OrdersPage() {
                   onClick={() => {
                     if (!loading && !refreshing) setQuickOrderId(order.id);
                   }}
-                  className={`border-b border-slate-50 transition ${loading || refreshing ? "opacity-60" : "cursor-pointer hover:bg-muted/50"}`}
+                  className={`border-b border-border transition ${loading || refreshing ? "opacity-60" : "cursor-pointer hover:bg-muted/50"}`}
                 >
                   <td className="px-5 py-4">
                     <button
@@ -387,31 +392,31 @@ export default function OrdersPage() {
                         event.stopPropagation();
                         setQuickOrderId(order.id);
                       }}
-                      className="rounded-md text-[11px] font-bold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-wait"
+                      className="whitespace-nowrap rounded-md text-[13px] font-semibold tabular-nums text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-wait"
                     >
-                      #{order.publicOrderNumber}
+                      <bdi dir="ltr">#{order.publicOrderNumber}</bdi>
                     </button>
-                    <div className="mt-0.5 text-[8px] font-medium uppercase tracking-wide text-slate-300">
-                      {order.paymentMethod}
+                    <div className="mt-0.5 text-xs text-muted-foreground">
+                      {paymentMethodLabel(order.paymentMethod, lang)}
                     </div>
                   </td>
                   <td className="max-w-[210px] px-3 py-4">
-                    <div className="truncate text-[11px] font-bold text-slate-700">
-                      {order.customerName || t("Unnamed customer")}
+                    <div className="truncate text-[13px] font-semibold text-foreground">
+                      {customerNameLabel(order.customerName, lang) || t("Unnamed customer")}
                     </div>
-                    <div className="mt-0.5 truncate text-[9px] text-slate-400">
-                      {order.customerPhone}
+                    <div className="mt-0.5 truncate text-xs text-muted-foreground">
+                      <bdi dir="ltr">{order.customerPhone}</bdi>
                     </div>
                   </td>
                   <td className="max-w-[270px] px-3 py-4">
-                    <div className="truncate text-[10px] text-slate-500">
+                    <div className="truncate text-[13px] text-foreground/80">
                       {order.itemSummary || t("No line items")}
                     </div>
-                    <div className="mt-0.5 text-[8px] font-semibold text-slate-400">
+                    <div className="mt-0.5 text-xs text-muted-foreground">
                       {order.itemCount} {t(order.itemCount === 1 ? "unit" : "units")}
                     </div>
                   </td>
-                  <td className="px-3 py-4 text-[11px] font-black text-slate-700">
+                  <td className="whitespace-nowrap px-3 py-4 text-[13px] font-semibold tabular-nums text-foreground">
                     {money(order)}
                   </td>
                   <td className="px-3 py-4">
@@ -420,7 +425,7 @@ export default function OrdersPage() {
                   <td className="px-3 py-4">
                     <StatusBadge status={orderStatusLabel(order.status)} />
                   </td>
-                  <td className="px-5 py-4 text-[9px] leading-4 text-slate-400">
+                  <td className="whitespace-nowrap px-5 py-4 text-xs tabular-nums text-muted-foreground">
                     {formatDate(order.createdAt, lang)}
                   </td>
                 </tr>
@@ -432,33 +437,29 @@ export default function OrdersPage() {
         {!orders.length ? (
           <div className="px-6 py-14 text-center">
             <ShoppingBag className="mx-auto size-8 text-slate-300" />
-            <div className="mt-3 text-sm font-bold text-slate-600">
+            <div className="mt-3 text-sm font-semibold text-foreground">
               {hasFilters ? t("No orders match these filters.") : t("No orders yet.")}
             </div>
-            <div className="mt-1 text-[11px] text-slate-400">
+            <div className="mt-1 text-[13px] text-muted-foreground">
               {hasFilters
                 ? t("Clear filters or try another search.")
                 : t("The first successful storefront order will appear here automatically.")}
             </div>
             {hasFilters ? (
-              <button
-                type="button"
-                onClick={clearFilters}
-                className="mt-4 h-9 rounded-xl border border-indigo-100 bg-indigo-50 px-3 text-[10px] font-bold text-indigo-700"
-              >
+              <button type="button" onClick={clearFilters} className="dashboard-button mt-4">
                 {t("Clear filters")}
               </button>
             ) : null}
           </div>
         ) : null}
 
-        <div className="flex flex-col gap-3 border-t border-slate-100 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5">
-          <span className="text-[10px] text-slate-400">
+        <div className="flex flex-col gap-3 border-t border-border px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+          <span className="text-xs text-muted-foreground">
             {t("Showing")} {total ? ((result?.page ?? page) - 1) * pageSize + 1 : 0}–
             {Math.min((result?.page ?? page) * pageSize, total)} {t("of")} {total}
           </span>
           <div className="flex items-center justify-between gap-2 sm:justify-end">
-            <span className="text-[9px] font-semibold text-slate-400">
+            <span className="text-xs text-muted-foreground">
               {t("Page")} {result?.page ?? page} {t("of")} {totalPages}
             </span>
             <button
@@ -466,18 +467,18 @@ export default function OrdersPage() {
               aria-label={t("Previous orders page")}
               disabled={page <= 1 || loading || refreshing}
               onClick={() => setPage((current) => Math.max(1, current - 1))}
-              className="grid size-9 place-items-center rounded-xl border border-slate-200 text-slate-500 transition hover:bg-slate-50 disabled:opacity-30"
+              className="dashboard-pager-button"
             >
-              <ChevronLeft className="size-4" />
+              <ChevronLeft className="dashboard-directional size-4" />
             </button>
             <button
               type="button"
               aria-label={t("Next orders page")}
               disabled={page >= totalPages || loading || refreshing}
               onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
-              className="grid size-9 place-items-center rounded-xl border border-slate-200 text-slate-500 transition hover:bg-slate-50 disabled:opacity-30"
+              className="dashboard-pager-button"
             >
-              <ChevronRight className="size-4" />
+              <ChevronRight className="dashboard-directional size-4" />
             </button>
           </div>
         </div>

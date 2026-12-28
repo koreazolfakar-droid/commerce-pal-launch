@@ -3,7 +3,7 @@ import { useDashboardModal } from "@/dashboard/hooks/useDashboardModal";
 import { useDashboardUnsavedChanges } from "@/dashboard/hooks/useDashboardUnsavedChanges";
 import { Check, Loader2, Trash2, Upload, X } from "lucide-react";
 import { useEffect, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/dashboard/lib/toast";
 import { CategoryGlyph } from "@/components/CategoryGlyph";
 import AiAssistPanel from "@/dashboard/components/ai/AiAssistPanel";
 import ImageOptimizationPreview from "@/dashboard/components/ImageOptimizationPreview";

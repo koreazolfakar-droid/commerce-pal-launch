@@ -5,7 +5,7 @@ import { useDashboardUnsavedChanges } from "@/dashboard/hooks/useDashboardUnsave
 import { AlertCircle, ExternalLink, ImageUp, Loader2, RefreshCw, Save, UploadCloud } from "lucide-react";
 import "@/dashboard/styles/settings.css";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/dashboard/lib/toast";
 import ImageOptimizationPreview from "@/dashboard/components/ImageOptimizationPreview";
 import { useSmartImageEditor } from "@/dashboard/components/SmartImageEditor";
 import { getDashboardRole, type DashboardRole } from "@/dashboard/data/catalog";

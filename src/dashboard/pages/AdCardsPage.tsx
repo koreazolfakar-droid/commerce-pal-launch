@@ -1,7 +1,7 @@
 import "@/dashboard/styles/storefront.css";
 import { ChevronDown, ChevronUp, ImageOff, Pencil, Plus } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/dashboard/lib/toast";
 
 import AdCardForm from "@/dashboard/components/AdCardForm";
 import DashboardLoadError from "@/dashboard/components/DashboardLoadError";

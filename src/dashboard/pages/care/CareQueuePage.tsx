@@ -9,7 +9,7 @@ import {
   Wrench,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/dashboard/lib/toast";
 import { Link, useLocation } from "wouter";
 
 import DashboardResponsiveTable from "@/dashboard/components/DashboardResponsiveTable";

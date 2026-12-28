@@ -61,6 +61,7 @@ function harness({ confirm = true, response = { data: "pending_approval", error:
     "mounted",
     "toast",
     "load",
+    "localizeMessage",
     `${js}\nreturn submitPo;`,
   )(
     {},
@@ -81,6 +82,7 @@ function harness({ confirm = true, response = { data: "pending_approval", error:
       error: (message) => calls.error.push(message),
     },
     async (manual) => calls.reload.push(manual),
+    (message) => message,
   );
   return { submit, calls };
 }

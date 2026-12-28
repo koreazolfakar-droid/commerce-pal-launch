@@ -7,7 +7,7 @@ import { ArrowLeft, Loader2, Plus, Save, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useLocation } from "wouter";
 import { useSupplierLinePrefill } from "@/dashboard/hooks/useSupplierLinePrefill";
-import { toast } from "sonner";
+import { localizeMessage, toast } from "@/dashboard/lib/toast";
 import {
   deletePurchaseOrderDraft,
   loadPurchaseOrderEditData,
@@ -236,7 +236,8 @@ export default function PurchaseOrderEditPage({ id }: { id: string }) {
 
   const removeDraft = async () => {
     if (!po || po.id !== id || loading || mutationLock.current) return;
-    if (!window.confirm(`Delete draft ${po.poNumber}? This cannot be undone.`)) return;
+    if (!window.confirm(localizeMessage(`Delete draft ${po.poNumber}? This cannot be undone.`)))
+      return;
     mutationLock.current = true;
     setSaving(true);
     try {

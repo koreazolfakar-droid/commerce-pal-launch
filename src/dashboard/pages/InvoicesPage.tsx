@@ -1,3 +1,4 @@
+import { customerNameLabel } from "@/dashboard/lib/orderLabels";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useLocation } from "wouter";
 import { ChevronLeft, ChevronRight, RefreshCw, Search, Settings2, Store } from "lucide-react";
@@ -97,7 +98,7 @@ export default function InvoicesPage() {
   };
   const shownFrom = result && result.total ? (page - 1) * PAGE_SIZE + 1 : 0;
   const shownTo = result ? Math.min(result.total, (page - 1) * PAGE_SIZE + result.rows.length) : 0;
-  const customerName = (name: string) => (name === "Walk-in customer" && ar ? "زبون مباشر" : name);
+  const customerName = (name: string) => customerNameLabel(name, lang);
   const metrics: { label: string; value: number | undefined; attention?: boolean }[] = [
     { label: L("Invoiced", "المفوتر"), value: result?.summary.invoiced },
     { label: L("Credited", "المرتجع"), value: result?.summary.credited },

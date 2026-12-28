@@ -37,7 +37,8 @@ import {
   useRef,
   useState,
 } from "react";
-import { Toaster, toast } from "sonner";
+import { Toaster } from "sonner";
+import { toast } from "@/dashboard/lib/toast";
 import { Route, Switch, useLocation } from "wouter";
 
 const DASHBOARD_IDLE_TIMEOUT_MS = 30 * 60 * 1000;

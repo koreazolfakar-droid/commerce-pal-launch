@@ -24,7 +24,7 @@ import {
 import { heroIsArtworkOnly } from "@/lib/heroDesign";
 import { safeStoreHref } from "@/lib/safeUrl";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { toast } from "sonner";
+import { localizeMessage, toast } from "@/dashboard/lib/toast";
 import ImageOptimizationPreview from "@/dashboard/components/ImageOptimizationPreview";
 import { useSmartImageEditor } from "@/dashboard/components/SmartImageEditor";
 import {
@@ -411,7 +411,7 @@ export default function HeroBannersPage() {
       toast.info("Wait for the current Hero action to finish first.");
       return;
     }
-    if (dirty && !window.confirm("Discard unsaved Hero changes?")) return;
+    if (dirty && !window.confirm(localizeMessage("Discard unsaved Hero changes?"))) return;
     clearPendingHeroImages();
     setSelectedId(null);
     setForm(EMPTY_FORM);
@@ -424,7 +424,7 @@ export default function HeroBannersPage() {
       toast.info("Wait for the current Hero action to finish first.");
       return;
     }
-    if (dirty && !window.confirm("Refresh and discard unsaved Hero changes?")) return;
+    if (dirty && !window.confirm(localizeMessage("Refresh and discard unsaved Hero changes?"))) return;
     clearPendingHeroImages();
     setLastOptimizations({});
     await load();
@@ -560,7 +560,7 @@ export default function HeroBannersPage() {
     const message = dirty
       ? "Delete this Hero slide? Unsaved changes will be discarded. Uploaded media stays in Media Library."
       : "Delete this Hero slide? Uploaded media stays in Media Library.";
-    if (!window.confirm(message)) return;
+    if (!window.confirm(localizeMessage(message))) return;
     actionLock.current = true;
     setSaving(true);
     try {
@@ -865,7 +865,7 @@ export default function HeroBannersPage() {
                       toast.info("Wait for the current Hero action to finish first.");
                       return;
                     }
-                    if (dirty && !window.confirm("Discard unsaved Hero changes?")) return;
+                    if (dirty && !window.confirm(localizeMessage("Discard unsaved Hero changes?"))) return;
                     clearPendingHeroImages();
                     setLastOptimizations({});
                     setSelectedId(slide.id);

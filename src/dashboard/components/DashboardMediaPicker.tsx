@@ -2,7 +2,7 @@ import { useDashboardModal } from "@/dashboard/hooks/useDashboardModal";
 import { useLanguage } from "@/dashboard/i18n";
 import { Image as ImageIcon, Loader2, UploadCloud, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/dashboard/lib/toast";
 import ImageOptimizationPreview from "@/dashboard/components/ImageOptimizationPreview";
 import { useSmartImageEditor } from "@/dashboard/components/SmartImageEditor";
 

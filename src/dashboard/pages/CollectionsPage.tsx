@@ -21,7 +21,7 @@ import {
   X,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/dashboard/lib/toast";
 import { useLocation } from "wouter";
 import DashboardConfirmDialog from "@/dashboard/components/DashboardConfirmDialog";
 import {

@@ -36,7 +36,7 @@ import { useSupplierLinePrefill } from "@/dashboard/hooks/useSupplierLinePrefill
 import { orderLineUnits } from "@/dashboard/lib/receivingTerms";
 import { optionsLinkedToSupplier } from "@/dashboard/lib/supplierMapping";
 import { Link2 } from "lucide-react";
-import { toast } from "sonner";
+import { localizeMessage, toast } from "@/dashboard/lib/toast";
 import {
   approveReceiving,
   createPurchaseOrder,
@@ -624,7 +624,9 @@ export default function ReceivingPage({
     if (saving || mutationLock.current) return;
     if (
       !window.confirm(
-        `Submit PO ${po.poNumber} for approval? Draft lines will be locked until review.`,
+        localizeMessage(
+          `Submit PO ${po.poNumber} for approval? Draft lines will be locked until review.`,
+        ),
       )
     )
       return;
@@ -733,7 +735,9 @@ export default function ReceivingPage({
     if (saving || mutationLock.current) return;
     if (
       !window.confirm(
-        `Approve receipt #${receipt.receiptNumber} for PO ${receipt.poNumber}? This will add ${receipt.stockUnits} usable unit(s) to stock and record purchase movements.`,
+        localizeMessage(
+          `Approve receipt #${receipt.receiptNumber} for PO ${receipt.poNumber}? This will add ${receipt.stockUnits} usable unit(s) to stock and record purchase movements.`,
+        ),
       )
     ) {
       return;

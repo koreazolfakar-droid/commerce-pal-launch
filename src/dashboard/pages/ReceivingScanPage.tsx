@@ -1,7 +1,7 @@
 import { useDashboardRecordLabel } from "@/dashboard/lib/recordLabel";
 import { useCallback, useEffect, useState } from "react";
 import { ArrowRight, Check, RefreshCw, ScanLine, X } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/dashboard/lib/toast";
 import { useLocation } from "wouter";
 import DashboardLoadError from "@/dashboard/components/DashboardLoadError";
 import { PageHeader } from "@/dashboard/components/layout/PageTitle";

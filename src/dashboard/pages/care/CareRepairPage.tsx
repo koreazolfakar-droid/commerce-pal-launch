@@ -10,7 +10,7 @@ import {
   type FormEvent,
   type ReactNode,
 } from "react";
-import { toast } from "sonner";
+import { toast } from "@/dashboard/lib/toast";
 import { Link } from "wouter";
 
 import { PageHeader } from "@/dashboard/components/layout/PageTitle";

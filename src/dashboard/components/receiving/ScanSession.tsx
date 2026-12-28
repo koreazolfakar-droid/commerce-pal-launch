@@ -20,7 +20,7 @@ import {
   WifiOff,
   XCircle,
 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/dashboard/lib/toast";
 import { useLocation } from "wouter";
 import DashboardConfirmDialog from "@/dashboard/components/DashboardConfirmDialog";
 import DashboardLoadError from "@/dashboard/components/DashboardLoadError";

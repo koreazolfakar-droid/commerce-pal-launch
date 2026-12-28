@@ -123,17 +123,19 @@
 .dashboard-theme-scope .sc-list-filters {
   display: flex;
   flex: 0 1 auto;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
   min-width: 0;
   /* Wide screens wrap instead of scrolling, so focus rings are never cut. */
   overflow: visible;
 }
+/* As wide as its longest choice, so the chosen one is never cut mid-word. */
 .dashboard-theme-scope .sc-list-select {
   position: relative;
-  flex: 0 1 10rem;
+  flex: 0 1 auto;
   min-width: 8.5rem;
+  max-width: 14rem;
 }
 .dashboard-theme-scope .sc-list-control {
   width: 100%;
@@ -305,6 +307,7 @@
   }
   .dashboard-theme-scope .sc-list-select {
     min-width: 0;
+    max-width: none;
   }
   .dashboard-theme-scope .sc-list-filters > .sc-list-text-button {
     min-height: 2.75rem;

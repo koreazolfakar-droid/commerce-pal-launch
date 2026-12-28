@@ -9,7 +9,7 @@ import { useLanguage } from "@/dashboard/i18n";
 import DashboardResponsiveTable from "@/dashboard/components/DashboardResponsiveTable";
 import { Loader2, Pencil, Plus, RefreshCw, Search, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { toast } from "sonner";
+import { localizeMessage, toast } from "@/dashboard/lib/toast";
 
 import {
   createDashboardNavigationItem,
@@ -150,7 +150,7 @@ export default function NavigationPage() {
   const remove = async (item: DashboardNavigationItem) => {
     if (operationLock.current || loading || loadError) return;
     if (!canDelete) return toast.error("Only admins can delete navigation items.");
-    if (!window.confirm(`Delete "${item.label}" from managed navigation?`)) return;
+    if (!window.confirm(localizeMessage(`Delete "${item.label}" from managed navigation?`))) return;
     operationLock.current = true;
     setSaving(true);
     try {

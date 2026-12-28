@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Link } from "wouter";
 import { Loader2, Save, Store } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/dashboard/lib/toast";
 import { PageHeader } from "@/dashboard/components/layout/PageTitle";
 import {
   billingErrorMessage,

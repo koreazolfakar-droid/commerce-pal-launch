@@ -1,6 +1,6 @@
 import { AlertTriangle, Link2, Loader2, Plus, Search, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { toast } from "sonner";
+import { toast } from "@/dashboard/lib/toast";
 import { Link, useLocation } from "wouter";
 
 import { PageHeader } from "@/dashboard/components/layout/PageTitle";

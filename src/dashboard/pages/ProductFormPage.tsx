@@ -56,7 +56,7 @@ import ProductReviewStrip from "@/dashboard/components/products/ProductReviewStr
 import ProductStatusLinks from "@/dashboard/components/products/ProductStatusLinks";
 import { readMeasurement } from "@/dashboard/lib/productMeasurements";
 import ProductColorPicker from "@/dashboard/components/products/ProductColorPicker";
-import { toast } from "sonner";
+import { toast } from "@/dashboard/lib/toast";
 import { useLocation } from "wouter";
 
 import AiAssistPanel from "@/dashboard/components/ai/AiAssistPanel";

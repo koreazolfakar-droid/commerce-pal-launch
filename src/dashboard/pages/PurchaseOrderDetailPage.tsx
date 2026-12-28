@@ -18,7 +18,7 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useLocation } from "wouter";
-import { toast } from "sonner";
+import { localizeMessage, toast } from "@/dashboard/lib/toast";
 import {
   approvePurchaseOrder,
   cancelPurchaseOrder,
@@ -149,7 +149,7 @@ export default function PurchaseOrderDetailPage({ id }: { id: string }) {
 
   const submit = async () => {
     if (!po || po.id !== id || loading || refreshing || mutationTarget.current || po.status !== "draft") return;
-    if (!window.confirm(`Submit PO ${po.poNumber}? Draft lines will become locked for receiving.`))
+    if (!window.confirm(localizeMessage(`Submit PO ${po.poNumber}? Draft lines will become locked for receiving.`)))
       return;
 
     mutationTarget.current = po.id;

@@ -1,0 +1,466 @@
+/**
+ * Arabic for the short messages the dashboard shows after an action: toasts,
+ * confirmation questions and the errors raised by the data layer. The code
+ * keeps writing them in English (tests and logs read them that way) and
+ * `localizeMessage` turns them into Arabic when the dashboard is in Arabic.
+ */
+export const messageTranslationsAr: Record<string, string> = {
+  // Catalog
+  "Add at least one product.": "أضف منتجاً واحداً على الأقل.",
+  "All active primary product images already have card thumbnails.":
+    "كل صور المنتجات الرئيسية النشطة عندها صور مصغّرة.",
+  "Brand changes saved.": "تم حفظ تعديلات العلامة التجارية.",
+  "Brand created successfully.": "تم إنشاء العلامة التجارية.",
+  "Brand deleted safely. Product assignments were preserved.":
+    "تم حذف العلامة التجارية مع الحفاظ على منتجاتها.",
+  "Brand deletion failed.": "تعذّر حذف العلامة التجارية.",
+  "Brand duplicated without its products.": "تم نسخ العلامة التجارية بدون منتجاتها.",
+  "Brand duplication failed.": "تعذّر نسخ العلامة التجارية.",
+  "Brand image removed and changes saved.": "تمت إزالة صورة العلامة وحفظ التعديلات.",
+  "Brand name is required.": "اسم العلامة التجارية مطلوب.",
+  "Brand order saved.": "تم حفظ ترتيب العلامات التجارية.",
+  "Brand save failed.": "تعذّر حفظ العلامة التجارية.",
+  "Brand update failed.": "تعذّر تحديث العلامة التجارية.",
+  "Bulk update failed.": "تعذّر التحديث الجماعي.",
+  "Category created.": "تم إنشاء التصنيف.",
+  "Category deleted and its products updated.": "تم حذف التصنيف وتحديث منتجاته.",
+  "Category deletion failed.": "تعذّر حذف التصنيف.",
+  "Category duplicated without its products.": "تم نسخ التصنيف بدون منتجاته.",
+  "Category duplication failed.": "تعذّر نسخ التصنيف.",
+  "Category image removed.": "تمت إزالة صورة التصنيف.",
+  "Category name is required.": "اسم التصنيف مطلوب.",
+  "Category order saved.": "تم حفظ ترتيب التصنيفات.",
+  "Category saved.": "تم حفظ التصنيف.",
+  "Category update failed.": "تعذّر تحديث التصنيف.",
+  "Category does not exist.": "التصنيف غير موجود.",
+  "Category not found.": "التصنيف غير موجود.",
+  "Choose a destination brand.": "اختر العلامة التجارية المطلوبة.",
+  "Collection created.": "تم إنشاء المجموعة.",
+  "Collection deleted.": "تم حذف المجموعة.",
+  "Collection deletion failed.": "تعذّر حذف المجموعة.",
+  "Collection order saved.": "تم حفظ ترتيب المجموعات.",
+  "Collection products saved.": "تم حفظ منتجات المجموعة.",
+  "Collection saved.": "تم حفظ المجموعة.",
+  "Collection title is required.": "عنوان المجموعة مطلوب.",
+  "Choose products and enter a valid collection title and handle.":
+    "اختر المنتجات واكتب عنواناً ورابطاً صحيحين للمجموعة.",
+  "Enter a valid brand slug.": "اكتب رابطاً صحيحاً للعلامة التجارية.",
+  "Enter a valid category slug.": "اكتب رابطاً صحيحاً للتصنيف.",
+  "That brand slug is already in use.": "رابط العلامة التجارية مستعمل من قبل.",
+  "That category slug is already in use.": "رابط التصنيف مستعمل من قبل.",
+  "Keep at least one brand in the catalog.": "لازم تبقى علامة تجارية واحدة على الأقل.",
+  "Keep at least one category in the catalog.": "لازم يبقى تصنيف واحد على الأقل.",
+  "Moving product failed.": "تعذّر نقل المنتج.",
+  "Product assignment failed.": "تعذّر ربط المنتج.",
+  "Product assignments changed. Refresh before creating a collection.":
+    "تغيّر ربط المنتجات. حدّث الصفحة قبل إنشاء المجموعة.",
+  "Product assignment and movement are available below. Custom per-category product ordering is not stored in the current Product model.":
+    "ربط المنتجات ونقلها موجود تحت. ترتيب المنتجات داخل كل تصنيف غير محفوظ حالياً.",
+  "Product details and collections saved. Variant pricing and inventory stayed independent.":
+    "تم حفظ تفاصيل المنتج ومجموعاته. أسعار النسخ ومخزونها لم تتغيّر.",
+  "Product details saved. Variant pricing and inventory stayed independent.":
+    "تم حفظ تفاصيل المنتج. أسعار النسخ ومخزونها لم تتغيّر.",
+  "Product thumbnail backfill failed.": "تعذّر إنشاء الصور المصغّرة للمنتجات.",
+  "Products update failed.": "تعذّر تحديث المنتجات.",
+  "Removing product from brand failed.": "تعذّرت إزالة المنتج من العلامة التجارية.",
+  "Removing product from category failed.": "تعذّرت إزالة المنتج من التصنيف.",
+  "Reorder failed.": "تعذّر تغيير الترتيب.",
+  "Saving brand order failed.": "تعذّر حفظ ترتيب العلامات التجارية.",
+  "Saving category order failed.": "تعذّر حفظ ترتيب التصنيفات.",
+  "Select at least one product to assign.": "اختر منتجاً واحداً على الأقل لربطه.",
+  "Select at least one product.": "اختر منتجاً واحداً على الأقل.",
+  "Select a valid product.": "اختر منتجاً صحيحاً.",
+  "Sort order must be a positive number.": "رقم الترتيب لازم يكون موجباً.",
+  "Visibility update failed.": "تعذّر تغيير الظهور.",
+  "A title and a valid product slug are required.": "العنوان ورابط صحيح للمنتج مطلوبان.",
+  "A text field exceeds its limit.": "في حقل نص أطول من الحد المسموح.",
+  "Compare-at price is below selling price.": "السعر قبل الخصم أقل من سعر البيع.",
+  "Compare-at price must be zero or greater.": "السعر قبل الخصم لازم يكون صفراً أو أكثر.",
+  "Enter a valid variant price.": "اكتب سعراً صحيحاً للنسخة.",
+  "Variant price must be zero or greater.": "سعر النسخة لازم يكون صفراً أو أكثر.",
+  "Variant stock must be a non-negative whole number.":
+    "مخزون النسخة لازم يكون رقماً صحيحاً غير سالب.",
+  "Stock must be a non-negative whole number.": "المخزون لازم يكون رقماً صحيحاً غير سالب.",
+  "Invalid discount or resulting price.": "الخصم أو السعر الناتج غير صحيح.",
+  "Price or inventory changed, or access was denied. Reload before applying.":
+    "تغيّر السعر أو المخزون، أو ما عندك صلاحية. حدّث الصفحة قبل التطبيق.",
+  "Save the category before uploading an image.": "احفظ التصنيف قبل رفع صورة.",
+  "Only dashboard admins can permanently delete products.": "حذف المنتجات نهائياً للمسؤول فقط.",
+  "Only dashboard admins can permanently delete variants.": "حذف النسخ نهائياً للمسؤول فقط.",
+  "Import failed.": "تعذّر الاستيراد.",
+  "Invalid CSV": "ملف CSV غير صحيح.",
+  "CSV is too large.": "ملف CSV كبير جداً.",
+
+  // Orders and customers
+  "Customers refreshed.": "تم تحديث العملاء.",
+  "Delivery fee must be between 0 and 10000.": "رسوم التوصيل لازم تكون بين 0 و10000.",
+  "Delivery fee must be a non-negative number with up to 2 decimals.":
+    "رسوم التوصيل لازم تكون رقماً غير سالب بخانتين عشريتين كحد أقصى.",
+  "Delivery fee updated.": "تم تحديث رسوم التوصيل.",
+  "Free delivery applied.": "تم تطبيق التوصيل المجاني.",
+  "Enter a valid customer name and phone.": "اكتب اسماً ورقم هاتف صحيحين للعميل.",
+  "Order status update failed.": "تعذّر تحديث حالة الطلب.",
+  "Orders refreshed.": "تم تحديث الطلبات.",
+  "Unable to copy order number.": "تعذّر نسخ رقم الطلب.",
+  "Unable to load order.": "تعذّر تحميل الطلب.",
+  "Unable to load customer.": "تعذّر تحميل العميل.",
+  "Unable to activate warranty.": "تعذّر تفعيل الكفالة.",
+  "Unable to update this device.": "تعذّر تحديث هذا الجهاز.",
+
+  // Inventory, purchasing and receiving
+  "Inventory adjustment failed.": "تعذّر تعديل المخزون.",
+  "Inventory refreshed.": "تم تحديث المخزون.",
+  "Inventory update failed.": "تعذّر تحديث المخزون.",
+  "Inventory changed in another session. Refresh and try again.":
+    "تغيّر المخزون من جلسة ثانية. حدّث الصفحة وجرّب من جديد.",
+  "Stock changed in another session. Refresh the product before adjusting inventory.":
+    "تغيّر المخزون من جلسة ثانية. حدّث المنتج قبل تعديل الكمية.",
+  "Unable to load movement history.": "تعذّر تحميل سجل الحركة.",
+  "Attachment upload failed.": "تعذّر رفع المرفق.",
+  "Attachment uploaded.": "تم رفع المرفق.",
+  "Attachment must be 20 MB or smaller.": "حجم المرفق لازم يكون 20 ميغابايت أو أقل.",
+  "PO number is required.": "رقم أمر الشراء مطلوب.",
+  "PO submission failed.": "تعذّر إرسال أمر الشراء.",
+  "Purchase order action failed.": "تعذّر تنفيذ الإجراء على أمر الشراء.",
+  "Purchase order creation failed.": "تعذّر إنشاء أمر الشراء.",
+  "Purchase order draft created.": "تم إنشاء مسودة أمر الشراء.",
+  "Purchase order draft deleted.": "تم حذف مسودة أمر الشراء.",
+  "Purchase order draft updated.": "تم تحديث مسودة أمر الشراء.",
+  "Purchase order refreshed.": "تم تحديث أمر الشراء.",
+  "Purchase order update failed.": "تعذّر تحديث أمر الشراء.",
+  "Purchase orders and receiving refreshed.": "تم تحديث أوامر الشراء والاستلام.",
+  "Receiving approval failed.": "تعذّر اعتماد الاستلام.",
+  "Receiving approved and stock updated.": "تم اعتماد الاستلام وتحديث المخزون.",
+  "Receiving document uploaded.": "تم رفع مستند الاستلام.",
+  "Receiving draft created. Review serials, invoice matching, then approve.":
+    "تم إنشاء مسودة الاستلام. راجع الأرقام التسلسلية ومطابقة الفاتورة ثم اعتمد.",
+  "Receiving draft creation failed.": "تعذّر إنشاء مسودة الاستلام.",
+  "Receiving draft updated.": "تم تحديث مسودة الاستلام.",
+  "Receiving draft voided.": "تم إلغاء مسودة الاستلام.",
+  "Receiving record was not found.": "سجل الاستلام غير موجود.",
+  "Saving serials failed.": "تعذّر حفظ الأرقام التسلسلية.",
+  "Serial / IMEI data saved.": "تم حفظ الأرقام التسلسلية / IMEI.",
+  "Select a store / warehouse.": "اختر المتجر أو المستودع.",
+  "Select a supplier.": "اختر المورّد.",
+  "Select an open purchase order.": "اختر أمر شراء مفتوحاً.",
+  "Invoice number is required.": "رقم الفاتورة مطلوب.",
+  "Supplier created.": "تم إنشاء المورّد.",
+  "Supplier creation failed.": "تعذّر إنشاء المورّد.",
+  "Supplier name is required.": "اسم المورّد مطلوب.",
+  "Location name and code are required.": "اسم الموقع ورمزه مطلوبان.",
+  "Void failed.": "تعذّر الإلغاء.",
+  "Void reason is required.": "سبب الإلغاء مطلوب.",
+  "Cancellation reason is required.": "سبب الإلغاء مطلوب.",
+  "Rejection reason is required.": "سبب الرفض مطلوب.",
+  "Add at least one PO item.": "أضف صنفاً واحداً على الأقل لأمر الشراء.",
+  "Add at least one receiving line.": "أضف سطر استلام واحداً على الأقل.",
+  "Cost must be zero or greater.": "التكلفة لازم تكون صفراً أو أكثر.",
+  "Unit cost must be zero or greater.": "تكلفة الوحدة لازم تكون صفراً أو أكثر.",
+  "Enter a positive exchange rate.": "اكتب سعر صرف أكبر من صفر.",
+  "Enter at least one received, damaged or rejected quantity.":
+    "اكتب كمية مستلمة أو تالفة أو مرفوضة واحدة على الأقل.",
+  "Only draft purchase orders can be edited.": "يمكن تعديل مسودات أوامر الشراء فقط.",
+  "Only dashboard admins can delete procurement documents.": "حذف مستندات المشتريات للمسؤول فقط.",
+  "The same product / variant cannot be added twice.": "لا يمكن إضافة المنتج / النسخة مرتين.",
+  "The same product/variant cannot be added twice.": "لا يمكن إضافة المنتج / النسخة مرتين.",
+  "This procurement record changed in another session. Refresh and try again.":
+    "تغيّر هذا السجل من جلسة ثانية. حدّث الصفحة وجرّب من جديد.",
+  "This procurement record needs to be refreshed before it can be changed.":
+    "حدّث الصفحة قبل تعديل هذا السجل.",
+  "Unable to load purchase order.": "تعذّر تحميل أمر الشراء.",
+  "Unable to load receiving record.": "تعذّر تحميل سجل الاستلام.",
+  "Unable to load suppliers.": "تعذّر تحميل الموردين.",
+
+  // Homepage, hero, navigation, media and SEO
+  "Add a primary button label before publishing.": "اكتب نص الزر الأساسي قبل النشر.",
+  "Add a secondary button label before publishing.": "اكتب نص الزر الثانوي قبل النشر.",
+  "Choose a destination before publishing the primary button.": "اختر وجهة الزر الأساسي قبل النشر.",
+  "Choose a destination before publishing the secondary button.":
+    "اختر وجهة الزر الثانوي قبل النشر.",
+  "Choose a destination for the primary button.": "اختر وجهة الزر الأساسي.",
+  "Choose a destination for the secondary button.": "اختر وجهة الزر الثانوي.",
+  "Primary custom URL must be an internal /path or an HTTP(S) URL.":
+    "رابط الزر الأساسي لازم يكون مساراً داخلياً /path أو رابط HTTP(S).",
+  "Secondary custom URL must be an internal /path or an HTTP(S) URL.":
+    "رابط الزر الثانوي لازم يكون مساراً داخلياً /path أو رابط HTTP(S).",
+  "Core storefront sections cannot be deleted. Hide or set them to Draft instead.":
+    "أقسام المتجر الأساسية لا تُحذف. أخفِها أو حوّلها لمسودة.",
+  "Core storefront sections cannot be deleted. Hide them instead.":
+    "أقسام المتجر الأساسية لا تُحذف. أخفِها بدل الحذف.",
+  "Deleting homepage section failed.": "تعذّر حذف قسم الصفحة الرئيسية.",
+  "End time must be after start time.": "وقت النهاية لازم يكون بعد وقت البداية.",
+  "Hero duplicated as draft.": "تم نسخ الشريحة كمسودة.",
+  "Hero order saved.": "تم حفظ ترتيب الشرائح.",
+  "Hero slide created.": "تم إنشاء الشريحة.",
+  "Hero slide deleted.": "تم حذف الشريحة.",
+  "Hero slide saved.": "تم حفظ الشريحة.",
+  "Homepage section deleted.": "تم حذف قسم الصفحة الرئيسية.",
+  "Keep at least one homepage section.": "لازم يبقى قسم واحد على الأقل بالصفحة الرئيسية.",
+  "Save or discard unsaved Hero changes before duplicating.":
+    "احفظ تعديلات الشريحة أو تجاهلها قبل النسخ.",
+  "Save or discard unsaved Hero changes before reordering slides.":
+    "احفظ تعديلات الشريحة أو تجاهلها قبل تغيير الترتيب.",
+  "Saving homepage sections failed.": "تعذّر حفظ أقسام الصفحة الرئيسية.",
+  "Section duplicated locally. Save changes to persist it.":
+    "تم نسخ القسم هنا. احفظ التعديلات لتثبيته.",
+  "Unable to load homepage sections.": "تعذّر تحميل أقسام الصفحة الرئيسية.",
+  "Unsaved section removed.": "تمت إزالة القسم غير المحفوظ.",
+  "Upload a desktop image before publishing.": "ارفع صورة الديسكتوب قبل النشر.",
+  "Upload or cancel the pending Hero image before saving the slide.":
+    "ارفع الصورة المعلّقة أو ألغِها قبل حفظ الشريحة.",
+  "Wait for the current Hero action to finish first.": "انتظر انتهاء العملية الحالية أولاً.",
+  "Wait for the image upload to finish before saving.": "انتظر انتهاء رفع الصورة قبل الحفظ.",
+  "Delete this Hero slide? Unsaved changes will be discarded. Uploaded media stays in Media Library.":
+    "حذف هذه الشريحة؟ التعديلات غير المحفوظة تضيع، والصور المرفوعة تبقى بمكتبة الوسائط.",
+  "Delete this Hero slide? Uploaded media stays in Media Library.":
+    "حذف هذه الشريحة؟ الصور المرفوعة تبقى بمكتبة الوسائط.",
+  "Discard unsaved Hero changes?": "تجاهل تعديلات الشريحة غير المحفوظة؟",
+  "Refresh and discard unsaved Hero changes?": "تحديث الصفحة وتجاهل تعديلات الشريحة غير المحفوظة؟",
+  "Navigation delete failed.": "تعذّر حذف عنصر التنقل.",
+  "Navigation item created.": "تم إنشاء عنصر التنقل.",
+  "Navigation item deleted.": "تم حذف عنصر التنقل.",
+  "Navigation item updated.": "تم تحديث عنصر التنقل.",
+  "Navigation save failed.": "تعذّر حفظ عنصر التنقل.",
+  "Navigation label is required.": "اسم عنصر التنقل مطلوب.",
+  "Navigation URL must be a site path, #anchor, or a valid http(s) URL without embedded credentials.":
+    "الرابط لازم يكون مساراً بالموقع أو #anchor أو رابط http(s) صحيحاً بدون بيانات دخول.",
+  "Only admins can delete navigation items.": "حذف عناصر التنقل للمسؤول فقط.",
+  "Only dashboard admins can delete navigation items.": "حذف عناصر التنقل للمسؤول فقط.",
+  "Only admins can delete SEO pages.": "حذف صفحات SEO للمسؤول فقط.",
+  "Only dashboard admins can delete SEO pages.": "حذف صفحات SEO للمسؤول فقط.",
+  "Only dashboard admins can delete media.": "حذف الوسائط للمسؤول فقط.",
+  "JSON-LD must be a valid JSON object.": "‏JSON-LD لازم يكون كائن JSON صحيحاً.",
+  "JSON-LD must be a JSON object.": "‏JSON-LD لازم يكون كائن JSON.",
+  "SEO delete failed.": "تعذّر حذف إعدادات SEO.",
+  "SEO metadata saved.": "تم حفظ بيانات SEO.",
+  "SEO row deleted.": "تم حذف إعدادات SEO للصفحة.",
+  "SEO save failed.": "تعذّر حفظ بيانات SEO.",
+  "The home SEO row is protected. Set it non-public instead.":
+    "صفحة SEO الرئيسية محمية. اجعلها غير عامة بدل حذفها.",
+  "Adjusted copy saved to the media library.": "تم حفظ النسخة المعدّلة بمكتبة الوسائط.",
+  "Global image scan failed.": "تعذّر فحص الصور.",
+  "Image adjustment failed.": "تعذّر تعديل الصورة.",
+  "Image upload failed.": "تعذّر رفع الصورة.",
+  "Logo editor failed.": "تعذّر فتح محرر الشعار.",
+  "Logo upload failed.": "تعذّر رفع الشعار.",
+  "Logo uploaded. Save changes to publish it.": "تم رفع الشعار. احفظ التعديلات لنشره.",
+  "No safe old originals are waiting for cleanup.": "لا توجد صور أصلية قديمة جاهزة للتنظيف.",
+  "Old-original cleanup scan failed.": "تعذّر فحص الصور الأصلية القديمة.",
+  "Safe cleanup failed.": "تعذّر التنظيف.",
+  "Unable to load media.": "تعذّر تحميل الوسائط.",
+  "Unable to read image.": "تعذّرت قراءة الصورة.",
+  "Alternative text must be 500 characters or fewer.": "النص البديل لازم يكون 500 حرف أو أقل.",
+  "Image file is empty.": "ملف الصورة فارغ.",
+  "Image must be 20 MB or smaller.": "حجم الصورة لازم يكون 20 ميغابايت أو أقل.",
+  "Hero source images must be 20MB or smaller.": "حجم صورة الشريحة لازم يكون 20 ميغابايت أو أقل.",
+  "The selected file is empty.": "الملف المختار فارغ.",
+  "The selected image is empty.": "الصورة المختارة فارغة.",
+  "The selected image could not be decoded.": "تعذّرت قراءة الصورة المختارة.",
+  "Use JPG, PNG, WebP or AVIF images.": "استعمل صور JPG أو PNG أو WebP أو AVIF.",
+  "Unsupported image type. Use JPG, PNG, WebP, AVIF, GIF, HEIC or HEIF. SVG is blocked for security.":
+    "نوع الصورة غير مدعوم. استعمل JPG أو PNG أو WebP أو AVIF أو GIF أو HEIC أو HEIF. ملفات SVG ممنوعة لأسباب أمنية.",
+  "WebP conversion failed.": "تعذّر تحويل الصورة إلى WebP.",
+  "Image conversion is not supported in this browser.": "هذا المتصفح لا يدعم تحويل الصور.",
+  "Generate lightweight 480px WebP thumbnails for all active primary product images still missing them? Processing stays sequential and original product images remain unchanged.":
+    "إنشاء صور WebP مصغّرة (480px) لكل صور المنتجات الرئيسية النشطة التي تنقصها؟ تتم المعالجة واحدة بعد واحدة والصور الأصلية لا تتغيّر.",
+
+  // AI assistant
+  "AI assistant failed.": "تعذّر تشغيل المساعد الذكي.",
+  "AI assistant request failed.": "تعذّر طلب المساعد الذكي.",
+  "AI assistant returned an invalid response.": "وصل رد غير صالح من المساعد الذكي.",
+  "AI returned no form results.": "لم يرجع المساعد الذكي أي نتائج.",
+  "AI research query is too long.": "نص البحث طويل جداً.",
+  "AI suggested an unsupported category icon, so the current icon was kept.":
+    "اقترح المساعد أيقونة غير مدعومة، فبقيت الأيقونة الحالية.",
+  "AI website suggestion was not a valid HTTP(S) URL, so it was not applied.":
+    "الموقع المقترح ليس رابط HTTP(S) صحيحاً، فلم يُطبّق.",
+
+  // Settings, security and general
+  "All other sessions were revoked.": "تم إنهاء كل الجلسات الأخرى.",
+  "Could not rename passkey.": "تعذّرت إعادة تسمية مفتاح المرور.",
+  "Could not revoke all sessions.": "تعذّر إنهاء كل الجلسات.",
+  "Could not revoke other sessions.": "تعذّر إنهاء الجلسات الأخرى.",
+  "Dashboard session expired after 30 minutes of inactivity.":
+    "انتهت الجلسة بعد 30 دقيقة بدون نشاط.",
+  "Passkey removed.": "تمت إزالة مفتاح المرور.",
+  "Passkey renamed.": "تمت إعادة تسمية مفتاح المرور.",
+  "Passkey could not be registered. Try again.": "تعذّر تسجيل مفتاح المرور. جرّب من جديد.",
+  "Passkey name must be between 1 and 120 characters.":
+    "اسم مفتاح المرور لازم يكون بين 1 و120 حرفاً.",
+  "Passkeys are not supported by this browser or secure context.":
+    "مفاتيح المرور غير مدعومة بهذا المتصفح.",
+  "A verified authenticator is required before changing passkeys.":
+    "يلزم تطبيق مصادقة مفعّل قبل تعديل مفاتيح المرور.",
+  "Complete second-factor verification before viewing passkeys.":
+    "أكمل التحقق بخطوتين لعرض مفاتيح المرور.",
+  "Fresh authenticator verification is required before adding a passkey.":
+    "يلزم تحقق جديد من تطبيق المصادقة قبل إضافة مفتاح مرور.",
+  "Fresh authenticator verification is required before changing passkeys.":
+    "يلزم تحقق جديد من تطبيق المصادقة قبل تعديل مفاتيح المرور.",
+  "Multi-factor authentication is required.": "التحقق بخطوتين مطلوب.",
+  "Authenticator verification failed.": "تعذّر التحقق من رمز تطبيق المصادقة.",
+  "Enter the numeric code from your authenticator app.": "اكتب الرمز من تطبيق المصادقة.",
+  "Enter your dashboard email first.": "اكتب بريدك الإلكتروني أولاً.",
+  "Enter a valid dashboard email address.": "اكتب بريداً إلكترونياً صحيحاً.",
+  "Complete the security verification before signing in.": "أكمل التحقق الأمني قبل تسجيل الدخول.",
+  "Complete the security verification before requesting a reset.":
+    "أكمل التحقق الأمني قبل طلب إعادة التعيين.",
+  "Password recovery link failed.": "تعذّر إرسال رابط استعادة كلمة المرور.",
+  "Use at least 10 characters for the new password.":
+    "كلمة المرور الجديدة لازم تكون 10 أحرف على الأقل.",
+  "This password appears in known breach data. Choose a unique password that you have never used elsewhere.":
+    "كلمة المرور هذه ظهرت بتسريبات معروفة. اختر كلمة جديدة لم تستعملها من قبل.",
+  "Secure password update failed.": "تعذّر تحديث كلمة المرور.",
+  "Too many verification attempts. Wait a moment and try again.":
+    "محاولات تحقق كثيرة. انتظر قليلاً وجرّب من جديد.",
+  "Verification code could not be confirmed.": "تعذّر تأكيد رمز التحقق.",
+  "Unable to load security center.": "تعذّر تحميل مركز الأمان.",
+  "Unable to load passkeys.": "تعذّر تحميل مفاتيح المرور.",
+  "Remove this passkey? You will no longer be able to use it to sign in.":
+    "إزالة مفتاح المرور؟ لن تقدر تستعمله لتسجيل الدخول بعد ذلك.",
+  "Sign out failed.": "تعذّر تسجيل الخروج.",
+  "Sign out every Space Call dashboard session on every device?":
+    "تسجيل الخروج من كل جلسات لوحة التحكم على كل الأجهزة؟",
+  "Sign out every other Space Call dashboard session and keep this device signed in?":
+    "تسجيل الخروج من كل الجلسات الأخرى مع إبقاء هذا الجهاز؟",
+  "Saving settings failed.": "تعذّر حفظ الإعدادات.",
+  "Settings refreshed.": "تم تحديث الإعدادات.",
+  "Store settings saved.": "تم حفظ إعدادات المتجر.",
+  "Store name must be between 2 and 80 characters.": "اسم المتجر لازم يكون بين 2 و80 حرفاً.",
+  "WhatsApp number is too short.": "رقم واتساب قصير جداً.",
+  "Unable to load settings.": "تعذّر تحميل الإعدادات.",
+  "Unable to load products.": "تعذّر تحميل المنتجات.",
+  "Unable to load brands.": "تعذّر تحميل العلامات التجارية.",
+  "Unable to load categories.": "تعذّر تحميل التصنيفات.",
+  "Unable to load collections.": "تعذّر تحميل المجموعات.",
+  "Unable to load collection.": "تعذّر تحميل المجموعة.",
+  "Delete failed.": "تعذّر الحذف.",
+  "Save failed.": "تعذّر الحفظ.",
+  "Upload failed.": "تعذّر الرفع.",
+  "Clipboard unavailable": "الحافظة غير متاحة.",
+};
+
+const NO_RESULT = "لم يصل تأكيد من الخادم. حدّث الصفحة وتأكد قبل إعادة المحاولة.";
+
+/** Messages that carry a number or a name: "$1" is what the English text had there. */
+export const messagePatternsAr: readonly (readonly [RegExp, string])[] = [
+  [/^Order #(\S+) copied\.$/, "تم نسخ رقم الطلب ‎#$1."],
+  [/^PO (.+) approved\.$/, "تمت الموافقة على أمر الشراء ⁨$1⁩."],
+  [/^PO (.+) cancelled\.$/, "تم إلغاء أمر الشراء ⁨$1⁩."],
+  [/^PO (.+) closed\.$/, "تم إغلاق أمر الشراء ⁨$1⁩."],
+  [/^PO (.+) issued and ready for receiving\.$/, "تم إصدار أمر الشراء ⁨$1⁩ وهو جاهز للاستلام."],
+  [/^PO (.+) rejected\.$/, "تم رفض أمر الشراء ⁨$1⁩."],
+  [/^PO (.+) reopened as draft\.$/, "أُعيد فتح أمر الشراء ⁨$1⁩ كمسودة."],
+  [/^PO (.+) submitted for approval\.$/, "تم إرسال أمر الشراء ⁨$1⁩ للموافقة."],
+  [
+    /^Submit PO (.+) for approval\? Draft lines will be locked until review\.$/,
+    "إرسال أمر الشراء ⁨$1⁩ للموافقة؟ ستُقفل أصناف المسودة حتى المراجعة.",
+  ],
+  [
+    /^Submit PO (.+)\? Draft lines will become locked for receiving\.$/,
+    "إرسال أمر الشراء ⁨$1⁩؟ ستُقفل أصناف المسودة للاستلام.",
+  ],
+  [/^Delete draft (.+)\? This cannot be undone\.$/, "حذف المسودة ⁨$1⁩؟ لا يمكن التراجع عن الحذف."],
+  [
+    /^Approve receipt #(\S+) for PO (.+)\? This will add (\d+) usable unit\(s\) to stock and record purchase movements\.$/,
+    "اعتماد الإيصال ‎#$1 لأمر الشراء ⁨$2⁩؟ سيُضاف $3 وحدة صالحة للمخزون وتُسجّل حركة الشراء.",
+  ],
+  [
+    /^Approve receiving #(\S+)\? Latest draft fields and serials will be saved first, then stock will update\.$/,
+    "اعتماد الاستلام ‎#$1؟ تُحفظ آخر الحقول والأرقام التسلسلية أولاً، ثم يتحدّث المخزون.",
+  ],
+  [
+    /^Receiving approved: \+(\d+) stock unit\(s\), (\d+) damaged recorded\.$/,
+    "تم اعتماد الاستلام: +$1 وحدة للمخزون، و$2 تالفة مسجّلة.",
+  ],
+  [/^(.+) stock updated to (\d+)\.$/, "صار مخزون ⁨$1⁩: $2."],
+  [/^Delete "(.+)" from managed navigation\?$/, "حذف «$1» من قائمة التنقل؟"],
+  [/^Delete SEO configuration for "(.+)"\?$/, "حذف إعدادات SEO لصفحة «$1»؟"],
+  [
+    /^Remove (.+)\? You will no longer be able to use it to sign in\.$/,
+    "إزالة ⁨$1⁩؟ لن تقدر تستعمله لتسجيل الدخول بعد ذلك.",
+  ],
+  [/^Passkey added(?:: (.+?))?\.?$/, "تمت إضافة مفتاح المرور. ⁨$1⁩"],
+  [/^Category created\. Image converted to WebP: (.+)\.$/, "تم إنشاء التصنيف. حجم الصورة: ⁨$1⁩."],
+  [/^Category saved\. Image converted to WebP: (.+)\.$/, "تم حفظ التصنيف. حجم الصورة: ⁨$1⁩."],
+  [/^Brand saved\. WebP optimized: (.+)\.$/, "تم حفظ العلامة التجارية. حجم الصور: ⁨$1⁩."],
+  [/^Image is in use: (.+)$/, "الصورة مستعملة في: ⁨$1⁩"],
+  [
+    /^This image is in use: (.+)\. Replace it in that content before deleting it\.$/,
+    "الصورة مستعملة في: ⁨$1⁩. بدّلها هناك قبل حذفها.",
+  ],
+  [
+    /^AI suggested brand "(.+)"\. Create or select that brand before saving\.$/,
+    "اقترح المساعد العلامة «$1». أنشئها أو اخترها قبل الحفظ.",
+  ],
+  [
+    /^AI suggested category "(.+)"\. Create or select that category before saving\.$/,
+    "اقترح المساعد التصنيف «$1». أنشئه أو اختره قبل الحفظ.",
+  ],
+  [
+    /^Use the existing "(.+)" category instead of creating a duplicate family\.$/,
+    "استعمل التصنيف الموجود «$1» بدل إنشاء تصنيف مكرر.",
+  ],
+  [
+    /^Found (\d+) image references? across the dashboard\.$/,
+    "تم العثور على $1 صورة في لوحة التحكم.",
+  ],
+  [
+    /^Found (\d+) safe old originals? · (.+) reclaimable\.$/,
+    "$1 صورة أصلية قديمة جاهزة للحذف · ⁨$2⁩.",
+  ],
+  [
+    /^Deleted (\d+) safe old originals? · reclaimed (.+)\.$/,
+    "حُذفت $1 صورة أصلية قديمة · تم توفير ⁨$2⁩.",
+  ],
+  [
+    /^Generated (\d+) product card thumbnails? · about (.+) lighter for card requests\.$/,
+    "تم إنشاء $1 صورة مصغّرة · أخف بحوالي ⁨$2⁩.",
+  ],
+  [/^(\d+) old image references? optimized\.$/, "تم تحسين $1 صورة قديمة."],
+  [/^(\d+) images? needs? manual review\.$/, "$1 صورة تحتاج مراجعة يدوية."],
+  [
+    /^(\d+) files? could not be deleted and (?:was|were) left untouched\.$/,
+    "تعذّر حذف $1 ملف وبقيت كما هي.",
+  ],
+  [
+    /^(\d+) thumbnails? could not be generated and the original images remain untouched\.$/,
+    "تعذّر إنشاء $1 صورة مصغّرة، والصور الأصلية لم تتغيّر.",
+  ],
+  [
+    /^Convert (\d+) analyzed image references? to WebP and update their database references\? Existing source files are kept for safety\.$/,
+    "تحويل $1 صورة إلى WebP وتحديث روابطها؟ تبقى الملفات الأصلية محفوظة.",
+  ],
+  [
+    /^Permanently delete (\d+) unreferenced old originals? and reclaim about (.+)\? References will be checked again immediately before deletion\. This cannot be undone\.$/,
+    "حذف $1 صورة أصلية قديمة غير مستعملة نهائياً وتوفير حوالي ⁨$2⁩؟ يُعاد فحص الاستعمال قبل الحذف مباشرة، ولا يمكن التراجع.",
+  ],
+  [
+    /^(.+) added as an unsaved draft\. Save changes to persist it\.$/,
+    "أُضيف «$1» كمسودة غير محفوظة. احفظ التعديلات لتثبيته.",
+  ],
+  [
+    /^(.+): quantities must be non-negative whole numbers\.$/,
+    "⁨$1⁩: الكميات لازم تكون أرقاماً صحيحة غير سالبة.",
+  ],
+  [/^(.+): (?:unit )?cost must be zero or greater\.$/, "⁨$1⁩: التكلفة لازم تكون صفراً أو أكثر."],
+  [
+    /^(.+): received quantity must be a non-negative whole number\.$/,
+    "⁨$1⁩: الكمية المستلمة لازم تكون رقماً صحيحاً غير سالب.",
+  ],
+  [
+    /^(.+): damaged quantity must be a non-negative whole number\.$/,
+    "⁨$1⁩: الكمية التالفة لازم تكون رقماً صحيحاً غير سالب.",
+  ],
+  [
+    /^(.+): excess delivery requires confirmation and a reason\.$/,
+    "⁨$1⁩: الكمية الزائدة تحتاج تأكيداً وسبباً.",
+  ],
+  [/^(.+) must be zero or greater\.$/, "⁨$1⁩ لازم يكون صفراً أو أكثر."],
+  [/^Product assigned to (.+)\.$/, "تم ربط المنتج بـ ⁨$1⁩."],
+  [/^(\d+) products assigned to (.+)\.$/, "تم ربط $1 منتج بـ ⁨$2⁩."],
+  [/^(.+) moved to (?:Unbranded|Uncategorized)\.$/, "تم فصل ⁨$1⁩."],
+  [/^(.+) moved to (.+)\.$/, "تم نقل ⁨$1⁩ إلى ⁨$2⁩."],
+  [/ returned no (?:record|row|id|result|valid result)\.$/, NO_RESULT],
+  [/^Product save completed without a valid result\.$/, NO_RESULT],
+];

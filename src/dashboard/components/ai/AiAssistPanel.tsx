@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { toast } from "sonner";
+import { toast } from "@/dashboard/lib/toast";
 
 import { requestDashboardAiAssist } from "@/dashboard/ai/client";
 import type {

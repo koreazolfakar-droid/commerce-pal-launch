@@ -30,7 +30,7 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation } from "wouter";
-import { toast } from "sonner";
+import { localizeMessage, toast } from "@/dashboard/lib/toast";
 import {
   approveReceiving,
   deleteProcurementAttachment,
@@ -373,9 +373,7 @@ export default function ReceivingDetailPage({ id }: { id: string }) {
   const approve = async () => {
     if (!receipt || receipt.id !== id || receipt.status !== "draft" || saving || loading || mutationLock.current) return;
     if (
-      !window.confirm(
-        `Approve receiving #${receipt.receiptNumber}? Latest draft fields and serials will be saved first, then stock will update.`,
-      )
+      !window.confirm(localizeMessage(`Approve receiving #${receipt.receiptNumber}? Latest draft fields and serials will be saved first, then stock will update.`))
     )
       return;
     mutationLock.current = true;

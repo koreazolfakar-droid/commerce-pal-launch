@@ -857,7 +857,8 @@ html:not(.dark) .dashboard-theme-scope :is(
   font-size: 12px;
 }
 @media (pointer: coarse), (max-width: 1023px) {
-  .dashboard-theme-scope .dashboard-list-views :is(.dashboard-view > button, .dashboard-save-view) {
+  .dashboard-theme-scope .dashboard-main .dashboard-list-views .dashboard-view > button,
+  .dashboard-theme-scope .dashboard-main .dashboard-list-views .dashboard-save-view {
     min-height: 44px;
   }
 }
@@ -913,11 +914,61 @@ html:not(.dark) .dashboard-theme-scope :is(
 
 /* --------------------------------------------------------- touch targets */
 
+/* A small checkbox with a full-size place to tap around it. */
+.dashboard-theme-scope .dashboard-check-hit {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  place-items: center;
+  margin-inline: -12px;
+  cursor: pointer;
+}
+
 @media (pointer: coarse), (max-width: 1023px) {
-  .dashboard-theme-scope .dashboard-breadcrumbs a,
-  .dashboard-theme-scope .dashboard-return-link {
+  .dashboard-theme-scope .dashboard-breadcrumb a,
+  .dashboard-theme-scope .dashboard-back-link {
     display: inline-flex;
     min-height: 44px;
     align-items: center;
   }
+}
+
+/* ------------------------------------------------------------------ pager */
+
+.dashboard-theme-scope .dashboard-pager-button {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  place-items: center;
+  border: 1px solid var(--color-border);
+  border-radius: var(--pro-radius-control);
+  background: var(--color-card);
+  color: var(--color-foreground);
+}
+.dashboard-theme-scope .dashboard-pager-button:hover:not(:disabled) {
+  background: var(--color-muted);
+}
+.dashboard-theme-scope .dashboard-pager-button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+@media (pointer: coarse), (max-width: 1023px) {
+  .dashboard-theme-scope .dashboard-pager-button {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+/* ------------------------------------------------------ mixed Arabic/Latin */
+
+/* A Latin name in the Arabic dashboard was cut at its start ("…man Al-Khatib").
+   Each line now takes its own direction, so the end is what gets shortened,
+   while the text still lines up with the Arabic column. */
+[dir="rtl"] :where(.dashboard-theme-scope) .truncate {
+  unicode-bidi: plaintext;
+}
+[dir="rtl"] :where(.dashboard-theme-scope .truncate:not(.text-center, .text-end, .text-left)) {
+  text-align: right;
 }

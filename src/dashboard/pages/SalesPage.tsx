@@ -2,7 +2,7 @@ import { PageHeader } from "@/dashboard/components/layout/PageTitle";
 import { useLanguage } from "@/dashboard/i18n";
 import { ChevronLeft, ChevronRight, RefreshCw, Search } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { toast } from "sonner";
+import { toast } from "@/dashboard/lib/toast";
 import { Link, useLocation } from "wouter";
 import { listDashboardSales, type DashboardSalesResult } from "@/dashboard/data/sales";
 import { MONEY_LOCALE, dashboardLocale } from "@/dashboard/lib/format";

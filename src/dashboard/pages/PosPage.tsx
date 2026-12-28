@@ -32,7 +32,7 @@ import {
   Wallet,
   X,
 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/dashboard/lib/toast";
 import { PageHeader } from "@/dashboard/components/layout/PageTitle";
 import DashboardModal from "@/dashboard/components/DashboardModal";
 import { BillingPrintRoot, InvoiceDocument } from "@/dashboard/components/billing/InvoiceDocument";

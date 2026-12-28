@@ -13,7 +13,7 @@ import {
   Trash2,
   UploadCloud,
 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/dashboard/lib/toast";
 import ProductGalleryBoard from "@/dashboard/components/products/ProductGalleryBoard";
 import DashboardConfirmDialog from "@/dashboard/components/DashboardConfirmDialog";
 import ImageOptimizationPreview from "@/dashboard/components/ImageOptimizationPreview";

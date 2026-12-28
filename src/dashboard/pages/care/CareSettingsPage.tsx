@@ -8,7 +8,7 @@ import {
   type FormEvent,
   type ReactNode,
 } from "react";
-import { toast } from "sonner";
+import { toast } from "@/dashboard/lib/toast";
 
 import DashboardResponsiveTable from "@/dashboard/components/DashboardResponsiveTable";
 import { PageHeader } from "@/dashboard/components/layout/PageTitle";

@@ -1,6 +1,6 @@
 import { Copy, Link2, MessageCircle, Printer, ShieldAlert } from "lucide-react";
 import { useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/dashboard/lib/toast";
 
 import { useCareText } from "@/dashboard/care/useCareText";
 import { CARE_PORTAL_BUILD_ENABLED } from "@/lib/care/env";

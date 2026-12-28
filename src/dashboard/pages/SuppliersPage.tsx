@@ -18,7 +18,7 @@ import {
 } from "lucide-react";
 import SupplierProductMapping from "@/dashboard/components/procurement/SupplierProductMapping";
 import { useCallback, useMemo, useState, useEffect, useRef } from "react";
-import { toast } from "sonner";
+import { toast } from "@/dashboard/lib/toast";
 import {
   createReceivingSupplier,
   loadReceivingWorkspace,

@@ -1,7 +1,7 @@
 import { useLanguage } from "@/dashboard/i18n";
 import { Check, ChevronDown, Search, X } from "lucide-react";
 import { useMemo, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/dashboard/lib/toast";
 import { useDashboardModal } from "@/dashboard/hooks/useDashboardModal";
 import { productBelongsToBrand, type CatalogBrand } from "@/dashboard/data/brands";
 import type { DashboardProduct } from "@/dashboard/data/catalog";

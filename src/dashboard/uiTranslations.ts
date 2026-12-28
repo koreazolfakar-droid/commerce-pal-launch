@@ -570,6 +570,7 @@ export const dashboardUiArabic: Record<string, string> = {
   Archive: "أرشفة",
   Paid: "مدفوع",
   Unpaid: "غير مدفوع",
+  "Partially Refunded": "مسترد جزئياً",
   Pending: "قيد الانتظار",
   Cancelled: "ملغي",
   Completed: "مكتمل",

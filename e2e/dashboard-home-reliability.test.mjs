@@ -64,7 +64,7 @@ function harness() {
     "react/jsx-runtime": { jsx: element, jsxs: element },
     "lucide-react": new Proxy({}, { get: (_, key) => String(key) }),
     recharts: new Proxy({}, { get: (_, key) => String(key) }),
-    sonner: { toast: { success() {}, error() {} } },
+    "@/dashboard/lib/toast": { toast: { success() {}, error() {} } },
     wouter: { useLocation: () => ["/dashboard", () => {}] },
     "@/dashboard/components/layout/DashboardWorkTools": { default: "DashboardWorkTools" },
     "@/dashboard/i18n": { useLanguage: () => ({ t, lang: "en" }) },

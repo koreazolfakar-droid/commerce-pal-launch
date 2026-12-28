@@ -1,6 +1,6 @@
 import { Copy, Eye, EyeOff, Fingerprint, Loader2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/dashboard/lib/toast";
 import { useLanguage } from "@/dashboard/i18n";
 import {
   beginDashboardTotpEnrollment,
