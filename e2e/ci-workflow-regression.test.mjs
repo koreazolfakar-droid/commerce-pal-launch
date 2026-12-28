@@ -110,6 +110,7 @@ test("the isolated database suites all still run", async () => {
   for (const command of [
     "node e2e/dashboard-commerce-acceptance.mjs",
     "bun run test:care",
+    "bun run test:record-pages",
     "bun run test:section-banners",
     "bun run test:ad-cards",
   ]) {
