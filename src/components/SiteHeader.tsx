@@ -133,7 +133,7 @@ export function SiteHeader() {
       </div>
 
       <header className="sticky top-0 z-40 border-b bg-background/90 backdrop-blur-xl">
-        <div className="mx-auto grid max-w-7xl grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-5 px-4 py-2">
+        <div className="store-header-row mx-auto grid max-w-7xl grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-5 px-4 py-2">
           <Link to="/" className="flex min-w-0 items-center gap-2.5">
             <img
               src={logoUrl}
@@ -170,7 +170,7 @@ export function SiteHeader() {
             >
               <Heart className="h-5 w-5" strokeWidth={1.8} />
               {wishlistCount > 0 && (
-                <span className="absolute right-1 top-1 grid h-4 min-w-4 place-items-center rounded-full bg-primary px-1 text-[10px] font-semibold text-primary-foreground">
+                <span className="absolute end-1 top-1 grid h-4 min-w-4 place-items-center rounded-full bg-primary px-1 text-[10px] font-semibold text-primary-foreground">
                   {wishlistCount}
                 </span>
               )}
@@ -193,7 +193,7 @@ export function SiteHeader() {
         </div>
 
         <nav className="store-primary-nav border-t" aria-label="Primary">
-          <div className="mx-auto flex max-w-7xl min-w-0 flex-wrap items-center gap-0.5 px-4 py-1">
+          <div className="store-header-navigation mx-auto flex max-w-7xl min-w-0 flex-wrap items-center gap-0.5 px-4 py-1">
             <Link
               to="/shop"
               activeOptions={{ exact: true }}

@@ -123,7 +123,7 @@
 .dashboard-theme-scope .sc-list-filters {
   display: flex;
   flex: 0 1 auto;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
   min-width: 0;
@@ -137,14 +137,14 @@
 }
 .dashboard-theme-scope .sc-list-control {
   width: 100%;
-  height: 2.25rem;
+  min-height: var(--dashboard-control-height);
   padding-inline: 2rem 0.75rem;
   border: 1px solid var(--sc-list-line);
   border-radius: 0.5rem;
   background: var(--color-background);
   color: var(--sc-list-ink);
   font-size: 0.8125rem;
-  font-weight: 450;
+  font-weight: 400;
   outline: none;
   transition:
     border-color 0.15s ease,
@@ -159,6 +159,7 @@
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2378808c' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 0.7rem center;
+  text-overflow: ellipsis;
   cursor: pointer;
 }
 [dir="rtl"] .dashboard-theme-scope select.sc-list-control {
@@ -280,13 +281,6 @@
   white-space: nowrap;
 }
 
-/* The floating "Add product" button covers phones; keep one create action. */
-@media (max-width: 1023px) {
-  .dashboard-theme-scope .dashboard-page-actions .dashboard-button.max-lg\:hidden {
-    display: none;
-  }
-}
-
 @media (max-width: 767px) {
   .dashboard-theme-scope .sc-list-toolbar {
     gap: 0.5rem;
@@ -295,36 +289,35 @@
   .dashboard-theme-scope .sc-list-search {
     flex-basis: 100%;
   }
-  /* Filters scroll sideways in one line instead of stacking into a grid. */
+  /* Search, filters and saved views wrap on phones. Every control stays
+   * discoverable without a clipped row or an invisible sideways scrollbar. */
   .dashboard-theme-scope .sc-list-filters {
     flex: 1 1 100%;
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    margin-inline: -0.625rem;
-    padding: 0.1875rem 0.625rem;
-    scrollbar-width: none;
-  }
-  .dashboard-theme-scope .sc-list-filters::-webkit-scrollbar {
-    display: none;
+    flex-wrap: wrap;
+    overflow: visible;
   }
   .dashboard-theme-scope .sc-list-select {
-    flex: 0 0 auto;
-    min-width: 9.5rem;
+    flex: 1 1 9rem;
+    min-width: 0;
   }
   .dashboard-theme-scope .sc-list-filters > .sc-list-text-button {
     flex: 0 0 auto;
+    min-height: var(--dashboard-touch);
   }
   .dashboard-theme-scope .sc-list-control {
-    height: 2.5rem;
+    min-height: var(--dashboard-touch);
+    font-size: 0.875rem;
+  }
+  .dashboard-theme-scope .sc-list-search .sc-list-control {
     font-size: 1rem;
   }
   .dashboard-theme-scope .sc-list-toolbar .dashboard-list-views {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    scrollbar-width: none;
+    flex-wrap: wrap;
+    overflow: visible;
   }
   .dashboard-theme-scope .sc-list-toolbar .dashboard-list-views > * {
     flex: 0 0 auto;
+    max-inline-size: 100%;
   }
   .dashboard-theme-scope .sc-list-page .dashboard-page-description {
     display: none;

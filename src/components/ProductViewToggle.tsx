@@ -28,7 +28,7 @@ export function ProductViewToggle({
 
   const buttonClass = (active: boolean) =>
     cn(
-      "press grid h-9 w-10 shrink-0 place-items-center rounded-full border border-transparent transition-[color,background-color,box-shadow,transform]",
+      "press grid h-11 w-11 shrink-0 place-items-center rounded-md border border-transparent transition-[color,background-color,box-shadow,transform]",
       active
         ? "bg-background text-primary shadow-sm"
         : "text-muted-foreground hover:bg-background/75 hover:text-foreground",
@@ -36,7 +36,7 @@ export function ProductViewToggle({
 
   return (
     <div
-      className="inline-flex h-11 shrink-0 items-center gap-0.5 rounded-full bg-surface/95 p-1 shadow-inner ring-1 ring-border/45"
+      className="inline-flex h-11 shrink-0 items-center rounded-lg bg-surface/95 ring-1 ring-inset ring-border"
       role="group"
       aria-label={t("viewGrid")}
     >

@@ -62,9 +62,9 @@ function BrandsPage() {
 
   return (
     <StoreLayout>
-      <div className="mx-auto w-full max-w-7xl px-4 py-5 sm:px-5 sm:py-9 lg:px-6">
+      <div className="store-page-shell mx-auto w-full max-w-7xl px-4 py-5 sm:px-5 sm:py-9 lg:px-6">
         <header className="mb-4 max-w-2xl sm:mb-7">
-          <h1 className="text-[1.625rem] font-bold leading-[1.2] tracking-[-0.025em] sm:text-4xl">
+          <h1 className="store-page-title text-[1.625rem] font-bold leading-[1.2] tracking-[-0.025em] sm:text-4xl">
             {language === "ar" ? "العلامات التجارية" : "Brands"}
           </h1>
         </header>

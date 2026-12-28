@@ -52,7 +52,7 @@ function AccountPage() {
 
   return (
     <StoreLayout>
-      <div className="mx-auto max-w-5xl px-4 py-7 sm:py-10">
+      <div className="store-page-shell mx-auto max-w-5xl px-4 py-7 sm:py-10">
         {loading ? (
           <p className="text-sm text-muted-foreground" role="status">
             {copy.loading}
@@ -70,7 +70,7 @@ function AccountPage() {
             data-testid="account-signed-out"
           >
             <UserRound className="h-10 w-10 text-muted-foreground/40" aria-hidden="true" />
-            <h1 className="mt-4 text-xl font-semibold">{copy.signInTitle}</h1>
+            <h1 className="store-page-title mt-4 text-xl font-semibold">{copy.signInTitle}</h1>
             <p className="mt-2 text-sm text-muted-foreground">{copy.signInBody}</p>
             <Button className="mt-5 min-h-11 px-6" onClick={() => openAuth()}>
               {copy.signIn}

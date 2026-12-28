@@ -128,7 +128,7 @@ export function CareRequestWizard() {
   if (!entries.ready || authLoading) return <CareSkeleton />;
   if (done) {
     return (
-      <div className="mx-auto max-w-3xl px-4 py-8 sm:py-12">
+      <div className="store-page-shell mx-auto max-w-3xl px-4 py-8 sm:py-12">
         <CareRequestDone
           reference={done.reference}
           trackingCode={done.code}
@@ -141,7 +141,7 @@ export function CareRequestWizard() {
 
   if (needsChoice || !mode) {
     return (
-      <div className="mx-auto max-w-xl px-4 py-10 sm:py-14">
+      <div className="store-page-shell mx-auto max-w-xl px-4 py-10 sm:py-14">
         <h1 className="text-2xl font-semibold tracking-tight">{copy["request.title"]}</h1>
         <p className="mt-2 text-sm text-muted-foreground">
           {entries.guestOn ? copy["request.signInOrGuest"] : copy["request.signInRequired"]}
@@ -170,7 +170,7 @@ export function CareRequestWizard() {
   if (!state || catalogQuery.isPending) return <CareSkeleton />;
   if (catalogQuery.isError || !catalog) {
     return (
-      <div className="mx-auto max-w-xl px-4 py-10">
+      <div className="store-page-shell mx-auto max-w-xl px-4 py-10">
         <p role="alert" className="text-sm text-destructive">
           {careErrorText(copy, catalogQuery.error, copy["error.notAvailable"])}
         </p>
@@ -283,7 +283,7 @@ export function CareRequestWizard() {
   };
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-8 sm:py-12">
+    <div className="store-page-shell mx-auto max-w-3xl px-4 py-8 sm:py-12">
       <h1 className="text-2xl font-semibold tracking-tight">{copy["request.title"]}</h1>
       <div className="mt-4">
         <p className="text-sm text-muted-foreground">

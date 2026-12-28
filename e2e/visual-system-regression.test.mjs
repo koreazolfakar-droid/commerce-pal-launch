@@ -162,7 +162,8 @@ test("shared controls expose one compact sizing and focus language", async () =>
 
   assert.match(button, /compact:\s*"h-8 px-2\.5 text-xs"/);
   assert.match(button, /"icon-sm":\s*"h-9 w-9 p-0"/);
-  assert.match(button, /mobileCta:\s*"h-11 w-full px-4 text-sm"/);
+  assert.match(button, /mobileCta:\s*"min-h-11 w-full px-4 py-2 text-sm"/);
+  assert.match(button, /whitespace-normal rounded-md text-center/);
   assert.match(button, /duration-150/);
   assert.match(input, /h-10 w-full min-w-0/);
   assert.match(input, /focus-visible:ring-2 focus-visible:ring-ring\/20/);

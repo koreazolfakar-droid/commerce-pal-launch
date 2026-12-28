@@ -66,7 +66,7 @@ function ShopPending() {
   const { language } = useLanguage();
   return (
     <StoreLayout>
-      <div className="mx-auto w-full max-w-[80rem] px-3 py-4 sm:px-5 lg:px-6" role="status" aria-live="polite">
+      <div className="store-page-shell mx-auto w-full max-w-[80rem] px-3 py-4 sm:px-5 lg:px-6" role="status" aria-live="polite">
         <span className="sr-only">{language === "ar" ? "جارٍ تحميل المنتجات" : "Loading products"}</span>
         <div className="mb-5 space-y-3" aria-hidden="true">
           <div className="shimmer h-6 w-44 rounded-md bg-surface" />

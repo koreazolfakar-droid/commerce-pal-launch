@@ -32,10 +32,10 @@ test("category and brand rails share one measured header rhythm", async () => {
   assert.match(categories, /className="home-rail-section overflow-hidden"/);
   assert.match(
     css,
-    /\.home-rail-section > \.home-section-header \{\s*align-items: baseline;\s*margin-block-end: 0\.5rem;/,
+    /\.home-rail-section > \.home-section-header, \.sc-section-head\) \{\s*align-items: center;\s*margin-block-end: 0\.5rem;/,
   );
   assert.match(
     css,
-    /\.home-rail-section > \.home-section-header > a \{[\s\S]*?margin-block: -0\.5rem -1rem;/,
+    /\.home-rail-section > \.home-section-header > a, \.sc-section-head \.sc-view-all\) \{\s*margin-block: 0;/,
   );
 });

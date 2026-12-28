@@ -148,7 +148,6 @@
   inline-size: 17px;
   block-size: 17px;
   flex: 0 0 17px;
-  stroke-width: 1.75;
   color: var(--sc-side-subtle);
   opacity: 1;
   transition: color 120ms ease;

@@ -123,11 +123,11 @@ function CartPage() {
 
   return (
     <StoreLayout>
-      <div className="cart-page mx-auto w-full max-w-[72rem] px-3 pb-32 pt-5 sm:px-5 sm:pb-16 sm:pt-7 lg:px-6 xl:px-7">
+      <div className="store-page-shell cart-page mx-auto w-full max-w-[72rem] px-3 pb-32 pt-5 sm:px-5 sm:pb-16 sm:pt-7 lg:px-6 xl:px-7">
         <header className="mb-4 flex items-end justify-between gap-4 sm:mb-6">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2.5">
-              <h1 className="text-[1.75rem] font-black tracking-[-0.035em] sm:text-3xl">
+              <h1 className="store-page-title text-[1.75rem] font-black tracking-[-0.035em] sm:text-3xl">
                 {copy.title}
               </h1>
               {items.length > 0 ? (

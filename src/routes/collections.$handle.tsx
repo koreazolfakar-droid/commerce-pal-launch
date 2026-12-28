@@ -5,7 +5,6 @@ import { StoreLayout } from "@/components/StoreLayout";
 import { applyFilters, parseProductSearch, type ProductFilters } from "@/lib/filters";
 import { buildCatalogIndex } from "@/lib/taxonomy";
 import { useMemo } from "react";
-import { SiteHeader } from "@/components/SiteHeader";
 import { fetchCollectionByHandle } from "@/lib/storefrontData";
 import { breadcrumbJsonLd, canonicalLink, itemListJsonLd, jsonLd, socialMeta } from "@/lib/seo";
 import { STORE_NAME } from "@/lib/storeConfig";
@@ -91,10 +90,9 @@ function CollectionPage() {
 function CollectionNotFound() {
   const { handle } = Route.useParams();
   return (
-    <div className="min-h-screen bg-background pb-20 lg:pb-0">
-      <SiteHeader />
-      <div className="mx-auto max-w-3xl px-4 py-24 text-center">
-        <h1 className="text-2xl font-semibold">Collection not found</h1>
+    <StoreLayout>
+      <div className="store-page-shell mx-auto max-w-3xl px-4 py-24 text-center">
+        <h1 className="store-page-title">Collection not found</h1>
         <p className="mt-3 text-muted-foreground">
           There's no collection called “{handle}” in the store yet.
         </p>
@@ -102,20 +100,19 @@ function CollectionNotFound() {
           Browse all collections
         </Link>
       </div>
-    </div>
+    </StoreLayout>
   );
 }
 
 function CollectionError() {
   return (
-    <div className="min-h-screen bg-background pb-20 lg:pb-0">
-      <SiteHeader />
-      <div className="mx-auto max-w-3xl px-4 py-24 text-center">
-        <h1 className="text-2xl font-semibold">We couldn't load this collection</h1>
+    <StoreLayout>
+      <div className="store-page-shell mx-auto max-w-3xl px-4 py-24 text-center">
+        <h1 className="store-page-title">We couldn't load this collection</h1>
         <Link to="/" className="mt-6 inline-block font-medium text-primary">
           Go home
         </Link>
       </div>
-    </div>
+    </StoreLayout>
   );
 }

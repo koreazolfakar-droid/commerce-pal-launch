@@ -90,7 +90,7 @@ function TrackRepairPage() {
 
   return (
     <StoreLayout>
-      <div className="mx-auto max-w-2xl px-4 py-8 sm:py-12">
+      <div className="store-page-shell mx-auto max-w-2xl px-4 py-8 sm:py-12">
         {view.kind === "result" ? (
           <TrackResult
             repair={view.repair}
@@ -104,7 +104,7 @@ function TrackRepairPage() {
           />
         ) : (
           <>
-            <h1 className="text-2xl font-semibold tracking-tight">{copy["track.title"]}</h1>
+            <h1 className="store-page-title text-2xl font-semibold tracking-tight">{copy["track.title"]}</h1>
             <p className="mt-2 text-sm text-muted-foreground text-pretty">{copy["track.lead"]}</p>
             {view.kind === "loading" ? (
               <div className="mt-8 flex justify-center" aria-busy="true">
@@ -174,7 +174,7 @@ function TrackResult({
 
   return (
     <div data-testid="care-track-result">
-      <h1 className="sr-only">{copy["track.title"]}</h1>
+      <h1 className="store-page-title sr-only">{copy["track.title"]}</h1>
       <CareRepairStatus repair={repair} />
       <div className="mt-8 grid gap-3 border-t border-border pt-6">
         {portalOn ? (

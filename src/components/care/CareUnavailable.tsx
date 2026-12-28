@@ -20,13 +20,13 @@ export function CareUnavailable() {
 
   return (
     <section
-      className="mx-auto flex max-w-md flex-col items-center px-5 py-16 text-center sm:py-20"
+      className="store-page-shell mx-auto flex max-w-md flex-col items-center px-5 py-16 text-center sm:py-20"
       data-testid="care-unavailable"
     >
       <span className="grid h-12 w-12 place-items-center rounded-full bg-muted">
         <Wrench className="h-5 w-5 text-muted-foreground" aria-hidden="true" strokeWidth={1.8} />
       </span>
-      <h1 className="mt-5 text-xl font-semibold tracking-tight text-balance">
+      <h1 className="store-page-title mt-5 text-xl font-semibold tracking-tight text-balance">
         {copy["unavailable.title"]}
       </h1>
       <p className="mt-2 text-sm text-muted-foreground text-pretty">{copy["unavailable.body"]}</p>
