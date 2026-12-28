@@ -32,6 +32,18 @@
   width: 2.75rem;
 }
 
+/* The whole picture, also when it is tall, and on white: product photos are
+   made for the white pages of the store. */
+.dashboard-theme-scope .sc-col .sc-catalog-thumb {
+  grid-template: 100% / 100%;
+}
+.dashboard-theme-scope .sc-col .sc-catalog-thumb:has(img) {
+  background: #fff;
+}
+.dashboard-theme-scope .sc-col .sc-catalog-thumb img {
+  padding: 0.125rem;
+}
+
 /* ---------- Fields ---------- */
 .dashboard-theme-scope .sc-col-field {
   display: grid;
@@ -290,7 +302,10 @@
   line-height: 1.5;
 }
 
-/* ---------- List page ---------- */
+/* ---------- List page ----------
+ * catalog.css sets the same table and may load after this file, so the rules
+ * for the table name ".sc-col" too: they must win in either order.
+ */
 .dashboard-theme-scope .sc-col-gaps {
   display: flex;
   flex-wrap: wrap;
@@ -328,7 +343,11 @@
 .dashboard-theme-scope .sc-col-gaps button[aria-pressed="true"] bdi {
   color: inherit;
 }
-.dashboard-theme-scope .sc-col-table .sc-catalog-name {
+.dashboard-theme-scope .sc-col .sc-col-table .sc-catalog-thumb {
+  width: 3rem;
+  height: 3rem;
+}
+.dashboard-theme-scope .sc-col .sc-col-table .sc-catalog-name {
   color: inherit;
 }
 /* The other name and the address share a line when they fit. */
@@ -341,18 +360,18 @@
 .dashboard-theme-scope .sc-col-row-meta > .sc-catalog-meta {
   max-width: 100%;
 }
-.dashboard-theme-scope .sc-col-table [data-cell="count"] {
+.dashboard-theme-scope .sc-col .sc-col-table [data-cell="count"] {
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
-.dashboard-theme-scope .sc-col-table [data-cell="count"][data-empty="true"] {
+.dashboard-theme-scope .sc-col .sc-col-table [data-cell="count"][data-empty="true"] {
   color: var(--col-warning);
 }
-.dashboard-theme-scope .sc-col-table [data-cell="updated"] {
+.dashboard-theme-scope .sc-col .sc-col-table [data-cell="updated"] {
   color: var(--col-quiet);
   white-space: nowrap;
 }
-.dashboard-theme-scope .sc-col-table [data-cell="place"] .sc-catalog-position > span {
+.dashboard-theme-scope .sc-col .sc-col-table [data-cell="place"] .sc-catalog-position > span {
   min-width: 1.75rem;
 }
 .dashboard-theme-scope .sc-col-reordering {
@@ -377,24 +396,24 @@
 }
 
 @media (min-width: 1280px) {
-  .dashboard-theme-scope .sc-col-table [data-cell="main"] {
+  .dashboard-theme-scope .sc-col .sc-col-table [data-cell="main"] {
     width: 100%;
     max-width: 0;
   }
-  .dashboard-theme-scope .sc-col-table :is([data-cell="count"], [data-cell="updated"]) {
+  .dashboard-theme-scope .sc-col .sc-col-table :is([data-cell="count"], [data-cell="updated"]) {
     padding-inline-end: 1.5rem;
   }
-  .dashboard-theme-scope .sc-col-table [data-cell="status"] .sc-catalog-badges {
+  .dashboard-theme-scope .sc-col .sc-col-table [data-cell="status"] .sc-catalog-badges {
     flex-wrap: nowrap;
   }
-  .dashboard-theme-scope .sc-col-table .sc-catalog-actions {
+  .dashboard-theme-scope .sc-col .sc-col-table .sc-catalog-actions {
     white-space: nowrap;
   }
 }
 
 /* Below that width a row takes two lines instead of cutting the name. */
 @media (max-width: 1279px) {
-  .dashboard-theme-scope .sc-col-table thead {
+  .dashboard-theme-scope .sc-col .sc-col-table thead {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -402,14 +421,14 @@
     clip-path: inset(50%);
     white-space: nowrap;
   }
-  .dashboard-theme-scope .sc-col-table,
-  .dashboard-theme-scope .sc-col-table tbody {
+  .dashboard-theme-scope .sc-col .sc-col-table,
+  .dashboard-theme-scope .sc-col .sc-col-table tbody {
     display: block;
   }
-  .dashboard-theme-scope .sc-col-table tbody {
+  .dashboard-theme-scope .sc-col .sc-col-table tbody {
     border-block-start: 1px solid var(--col-line);
   }
-  .dashboard-theme-scope .sc-col-table tbody tr {
+  .dashboard-theme-scope .sc-col .sc-col-table tbody tr {
     display: grid;
     grid-template:
       "place main main status actions" auto
@@ -420,40 +439,41 @@
     padding: 0.75rem 1rem;
     border-block-end: 1px solid var(--col-line);
   }
-  .dashboard-theme-scope .sc-col-table tbody tr:last-child {
+  .dashboard-theme-scope .sc-col .sc-col-table tbody tr:last-child {
     border-block-end: 0;
   }
-  .dashboard-theme-scope .sc-col-table td {
+  .dashboard-theme-scope .sc-col .sc-col-table td {
     display: block;
     padding: 0 !important;
     border: 0;
   }
-  .dashboard-theme-scope .sc-col-table [data-cell="place"] {
+  .dashboard-theme-scope .sc-col .sc-col-table [data-cell="place"] {
     grid-area: place;
   }
-  .dashboard-theme-scope .sc-col-table [data-cell="main"] {
+  .dashboard-theme-scope .sc-col .sc-col-table [data-cell="main"] {
     grid-area: main;
   }
-  .dashboard-theme-scope .sc-col-table [data-cell="count"] {
+  .dashboard-theme-scope .sc-col .sc-col-table [data-cell="count"] {
     grid-area: count;
-    padding-inline-start: 3.25rem !important;
+    /* Under the name: the picture and its gap. */
+    padding-inline-start: 3.75rem !important;
   }
-  .dashboard-theme-scope .sc-col-table [data-cell="status"] {
+  .dashboard-theme-scope .sc-col .sc-col-table [data-cell="status"] {
     grid-area: status;
   }
-  .dashboard-theme-scope .sc-col-table [data-cell="updated"] {
+  .dashboard-theme-scope .sc-col .sc-col-table [data-cell="updated"] {
     grid-area: updated;
   }
-  .dashboard-theme-scope .sc-col-table [data-cell="actions"] {
+  .dashboard-theme-scope .sc-col .sc-col-table [data-cell="actions"] {
     grid-area: actions;
   }
 }
 @media (min-width: 640px) and (max-width: 1279px) {
-  .dashboard-theme-scope .sc-col-table [data-cell="actions"] .sc-catalog-button {
+  .dashboard-theme-scope .sc-col .sc-col-table [data-cell="actions"] .sc-catalog-button {
     width: var(--col-control);
     padding: 0;
   }
-  .dashboard-theme-scope .sc-col-table [data-cell="actions"] .sc-catalog-button > span {
+  .dashboard-theme-scope .sc-col .sc-col-table [data-cell="actions"] .sc-catalog-button > span {
     display: none;
   }
 }
@@ -1030,7 +1050,7 @@
   .dashboard-theme-scope .sc-col-gaps > span {
     width: 100%;
   }
-  .dashboard-theme-scope .sc-col-table tbody tr {
+  .dashboard-theme-scope .sc-col .sc-col-table tbody tr {
     grid-template:
       "main main main" auto
       "count updated status" auto
@@ -1038,14 +1058,14 @@
       / auto minmax(0, 1fr) auto;
     gap: 0.5rem 0.75rem;
   }
-  .dashboard-theme-scope .sc-col-table [data-cell="count"] {
+  .dashboard-theme-scope .sc-col .sc-col-table [data-cell="count"] {
     padding-inline-start: 0 !important;
   }
-  .dashboard-theme-scope .sc-col-table [data-cell="actions"] {
+  .dashboard-theme-scope .sc-col .sc-col-table [data-cell="actions"] {
     justify-self: end;
   }
   /* The name opens the editor, and so does the menu. */
-  .dashboard-theme-scope .sc-col-table .sc-col-edit {
+  .dashboard-theme-scope .sc-col .sc-col-table .sc-col-edit {
     display: none;
   }
   .dashboard-theme-scope .sc-col-savebar {
@@ -1069,11 +1089,11 @@
   }
 }
 @media (max-width: 359px) {
-  .dashboard-theme-scope .sc-col-table [data-cell="actions"] .sc-catalog-button {
+  .dashboard-theme-scope .sc-col .sc-col-table [data-cell="actions"] .sc-catalog-button {
     width: 2.75rem;
     padding: 0;
   }
-  .dashboard-theme-scope .sc-col-table [data-cell="actions"] .sc-catalog-button > span {
+  .dashboard-theme-scope .sc-col .sc-col-table [data-cell="actions"] .sc-catalog-button > span {
     display: none;
   }
 }

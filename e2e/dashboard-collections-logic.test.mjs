@@ -329,13 +329,36 @@ test("deleting: a repeated request that finds nothing left is a success, a first
 });
 
 test("the list counts products without reading them, and a wrong id is simply not found", async () => {
-  stand.answers = [ok([{ ...rowOf(), products: [{ count: 60 }] }])];
+  stand.answers = [ok([{ ...rowOf(), products: [{ count: 60 }], cover: [] }])];
   const [item] = await data.listDashboardCollections();
   assert.equal(item.productCount, 60);
   assert.deepEqual(sent(), ["store_collections"]);
   assert.match(stand.calls[0].args, /store_collection_products\(count\)/);
+  assert.equal(item.coverUrl, "", "no product has a picture");
   stand.answers = [refused("invalid input syntax for type uuid", "22P02")];
   assert.equal(await data.getDashboardCollection("not-an-id"), null);
+});
+
+test("the list borrows a small product picture, and keeps the collection's own apart", async () => {
+  const cover = (image) => [{ product: { images: [image] } }];
+  const products = [{ count: 1 }];
+  const [small, large] = ["https://a.b/small.webp", "https://a.b/large.webp"];
+  stand.answers = [
+    ok([
+      { ...rowOf(), products, cover: cover({ url: large, thumbnail_url: small }) },
+      { ...rowOf(), products, cover: cover({ url: large, thumbnail_url: null }) },
+    ]),
+  ];
+  const items = await data.listDashboardCollections();
+  assert.deepEqual(
+    items.map((item) => [item.imageUrl, item.coverUrl]),
+    [
+      ["", small],
+      ["", large],
+    ],
+  );
+  // A borrowed picture is not in the store: the collection still counts as unfinished.
+  assert.equal(workspace.countCollectionGaps(items).image, 2);
 });
 
 test("every refusal of the database has a clear sentence, in Arabic too", () => {

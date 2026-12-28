@@ -101,7 +101,8 @@ Applies to every dashboard page; guarded by `e2e/dashboard-record-pages.stack.mj
 ## Collections layout — implemented 2026-12-28
 Page styles live in `src/dashboard/styles/collections.css` (`sc-col-*`) on top of the shared `sc-catalog-*` and `sc-list-*`; parts in `src/dashboard/components/collections/`. Guarded by `bun run test:collections`.
 
-- The list says what is unfinished (no products, no Arabic title, no image) as filters beside the search; a filter without results is hidden. Status filters are the tabs; do not repeat them.
+- The list says what is unfinished (no products, no Arabic title, no own image) as filters beside the search; a filter without results is hidden. Status filters are the tabs; do not repeat them.
+- A collection without its own image shows the first picture of its products in the list, and stays under "No own image": the store shows only an image chosen for the collection.
 - The editor has two tabs. "Collection details" waits for Save; "Products" stores each change at once and offers Undo. Never mix the two in one form.
 - Details follow one order: content, general information, image, search listing. Visibility and featured stand beside them from 1280px and after the content below that.
 - Order changes with up, down, to top, to end and "Move to position…", which work with a keyboard and on lists longer than a page. There is no drag and drop. Every press counts: the row moves at once and the saves follow in order, so a slow connection never drops one.
