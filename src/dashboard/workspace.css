@@ -1352,10 +1352,6 @@
 .dashboard-theme-scope .dashboard-account-trigger:hover {
   border-color: var(--color-border);
 }
-.dashboard-theme-scope .dashboard-account-avatar {
-  background: var(--sc-command-mark);
-  color: var(--sc-command-mark-ink);
-}
 .dashboard-theme-scope .dashboard-mobile-nav {
   border-color: var(--color-border);
   background: color-mix(in srgb, var(--color-card) 96%, transparent);

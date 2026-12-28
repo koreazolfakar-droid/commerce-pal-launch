@@ -119,10 +119,6 @@ export default function Header({ onMenu }: { onMenu: () => void }) {
           {lang === "en" ? t("AR") : t("EN")}
         </button>
 
-        <div className="dashboard-header-brand-icon shrink-0">
-          <DashboardBrandMark />
-        </div>
-
         <div
           className="relative"
           ref={profileRef}
@@ -143,8 +139,8 @@ export default function Header({ onMenu }: { onMenu: () => void }) {
             aria-haspopup="menu"
             aria-expanded={profileOpen}
           >
-            <div className="dashboard-account-avatar grid size-9 place-items-center rounded-lg text-[11px] font-bold ring-2 ring-background">
-              {identity.name.slice(0, 2).toUpperCase() || "…"}
+            <div className="dashboard-header-brand-icon grid size-9 shrink-0 place-items-center">
+              <DashboardBrandMark />
             </div>
             <div className="dashboard-account-copy hidden min-w-0 text-start sm:block">
               <div className="truncate text-[12px] font-bold text-foreground" title={identity.name}>

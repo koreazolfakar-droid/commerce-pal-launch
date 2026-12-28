@@ -183,18 +183,6 @@ html:not(.dark) .dashboard-theme-scope {
   border-radius: 6px;
   background: transparent;
 }
-.dashboard-theme-scope .dashboard-account-avatar {
-  width: 32px;
-  height: 32px;
-  border-radius: 999px;
-  background: var(--color-foreground);
-  color: var(--color-background);
-  box-shadow: none;
-  --tw-ring-shadow: 0 0 #0000;
-  font-size: 0.75rem;
-  font-weight: 600;
-}
-
 @media (min-width: 1024px) {
   .dashboard-theme-scope .dashboard-main {
     padding: 24px 32px 64px;
