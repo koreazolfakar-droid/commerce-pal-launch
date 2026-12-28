@@ -13,6 +13,7 @@ import {
   SORT_OPTIONS,
   type ProductFilters,
 } from "@/lib/filters";
+import { collectionTitle } from "@/lib/collectionText";
 import { formatPrice } from "@/lib/productPricing";
 import type { StoreCollection, StoreProduct } from "@/lib/storeTypes";
 import type { CatalogFacet } from "@/lib/taxonomy";
@@ -130,7 +131,7 @@ function FilterControls({
         title={t("collections")}
         items={(facets.collections ?? []).map((collection) => ({
           slug: collection.handle,
-          label: collection.title,
+          label: collectionTitle(collection, language),
         }))}
         selected={filters.collection}
         onToggle={(slug) => onChange({ collection: toggleValue(filters.collection, slug) })}
@@ -419,13 +420,14 @@ export function CatalogView({
                   label: facets.brands?.find((facet) => facet.slug === slug)?.label ?? slug,
                   clear: () => onChange({ brand: toggleValue(filters.brand, slug) }),
                 })),
-                ...(filters.collection ?? []).map((handle) => ({
-                  key: `collection-${handle}`,
-                  label:
-                    facets.collections?.find((collection) => collection.handle === handle)?.title ??
-                    handle,
-                  clear: () => onChange({ collection: toggleValue(filters.collection, handle) }),
-                })),
+                ...(filters.collection ?? []).map((handle) => {
+                  const collection = facets.collections?.find((item) => item.handle === handle);
+                  return {
+                    key: `collection-${handle}`,
+                    label: collection ? collectionTitle(collection, language) : handle,
+                    clear: () => onChange({ collection: toggleValue(filters.collection, handle) }),
+                  };
+                }),
                 ...(filters.availability
                   ? [
                       {

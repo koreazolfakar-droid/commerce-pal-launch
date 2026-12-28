@@ -892,6 +892,7 @@ export type Database = {
           title: string
           title_ar: string | null
           updated_at: string
+          version: number
         }
         Insert: {
           created_at?: string
@@ -907,6 +908,7 @@ export type Database = {
           title: string
           title_ar?: string | null
           updated_at?: string
+          version?: number
         }
         Update: {
           created_at?: string
@@ -922,6 +924,7 @@ export type Database = {
           title?: string
           title_ar?: string | null
           updated_at?: string
+          version?: number
         }
         Relationships: []
       }
@@ -2241,6 +2244,10 @@ export type Database = {
           role: string
         }[]
       }
+      add_store_collection_products: {
+        Args: { p_collection_id: string; p_product_ids: string[] }
+        Returns: Json
+      }
       adjust_store_inventory: {
         Args: {
           p_note?: string
@@ -2548,6 +2555,7 @@ export type Database = {
         Args: {
           p_description?: string
           p_handle: string
+          p_id?: string
           p_image_url?: string
           p_is_active?: boolean
           p_is_featured?: boolean
@@ -2570,6 +2578,7 @@ export type Database = {
           title: string
           title_ar: string | null
           updated_at: string
+          version: number
         }
         SetofOptions: {
           from: "*"
@@ -2931,6 +2940,16 @@ export type Database = {
         Args: { p_event_type: string; p_metadata?: Json }
         Returns: string
       }
+      move_store_collection_product: {
+        Args: {
+          p_after_product_id?: string
+          p_before_product_id?: string
+          p_collection_id: string
+          p_position?: number
+          p_product_id: string
+        }
+        Returns: Json
+      }
       register_cms_media_asset: {
         Args: {
           p_alt_text?: string
@@ -2969,6 +2988,10 @@ export type Database = {
         }
         Returns: string
       }
+      remove_store_collection_products: {
+        Args: { p_collection_id: string; p_product_ids: string[] }
+        Returns: Json
+      }
       reopen_store_purchase_order: {
         Args: { p_purchase_order_id: string }
         Returns: string
@@ -2982,7 +3005,10 @@ export type Database = {
       reorder_cms_section_banners: { Args: { p_ids: string[] }; Returns: undefined }
       reorder_store_brands: { Args: { p_items: Json }; Returns: undefined }
       reorder_store_categories: { Args: { p_items: Json }; Returns: undefined }
-      reorder_store_collections: { Args: { p_items: Json }; Returns: undefined }
+      reorder_store_collections: {
+        Args: { p_expected_ids?: string[]; p_items: Json }
+        Returns: undefined
+      }
       reorder_store_product_images: {
         Args: { p_image_ids: string[]; p_product_id: string }
         Returns: undefined
@@ -3145,6 +3171,19 @@ export type Database = {
             }
             Returns: Json
           }
+      search_collection_products: {
+        Args: {
+          p_brand_id?: string
+          p_category_id?: string
+          p_collection_id: string
+          p_limit?: number
+          p_membership?: string
+          p_offset?: number
+          p_search?: string
+          p_status?: string
+        }
+        Returns: Json
+      }
       search_dashboard_products: {
         Args: { p_limit?: number; p_query: string }
         Returns: {
@@ -3295,8 +3334,12 @@ export type Database = {
         }
       }
       set_store_collection_products: {
-        Args: { p_collection_id: string; p_product_ids: string[] }
-        Returns: undefined
+        Args: {
+          p_collection_id: string
+          p_expected_product_ids?: string[]
+          p_product_ids: string[]
+        }
+        Returns: Json
       }
       set_store_inventory_stock: {
         Args: {
@@ -3671,6 +3714,7 @@ export type Database = {
         Args: {
           p_collection_id: string
           p_description?: string
+          p_expected_version?: number
           p_handle: string
           p_image_url?: string
           p_is_active?: boolean
@@ -3694,6 +3738,7 @@ export type Database = {
           title: string
           title_ar: string | null
           updated_at: string
+          version: number
         }
         SetofOptions: {
           from: "*"

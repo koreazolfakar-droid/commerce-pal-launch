@@ -67,7 +67,15 @@ type StorefrontImageRow = Pick<
 >;
 type StorefrontCollectionRow = Pick<
   CollectionRow,
-  "id" | "handle" | "title" | "description" | "image_url" | "seo_title" | "seo_description"
+  | "id"
+  | "handle"
+  | "title"
+  | "title_ar"
+  | "description"
+  | "image_url"
+  | "is_featured"
+  | "seo_title"
+  | "seo_description"
 >;
 type StorefrontCollectionLinkRow = Pick<
   CollectionLinkRow,
@@ -147,7 +155,7 @@ const STOREFRONT_VARIANT_SELECT =
 const STOREFRONT_IMAGE_SELECT =
   "product_id,url,thumbnail_url,alt_text,is_primary,sort_order" as const;
 const STOREFRONT_COLLECTION_SELECT =
-  "id,handle,title,description,image_url,seo_title,seo_description" as const;
+  "id,handle,title,title_ar,description,image_url,is_featured,seo_title,seo_description" as const;
 const STOREFRONT_COLLECTION_LINK_SELECT = "collection_id,product_id,sort_order" as const;
 const STOREFRONT_BRAND_SELECT = "id,name,slug" as const;
 const STOREFRONT_CATEGORY_SELECT = "id,name,slug,is_active,spec_template" as const;
@@ -1311,7 +1319,9 @@ function mapCollection(row: StorefrontCollectionRow): StoreCollection {
     id: row.id,
     handle: row.handle,
     title: row.title,
+    titleAr: row.title_ar?.trim() || undefined,
     description: row.description,
+    isFeatured: row.is_featured,
     seoTitle: row.seo_title ?? undefined,
     seoDescription: row.seo_description ?? undefined,
     image: row.image_url ? { url: row.image_url, altText: row.title } : null,
@@ -1345,7 +1355,8 @@ async function fetchSmallCollectionByHandle(
     .from("store_collection_products")
     .select(STOREFRONT_COLLECTION_LINK_SELECT)
     .eq("collection_id", row.id)
-    .order("sort_order", { ascending: true });
+    .order("sort_order", { ascending: true })
+    .order("product_id", { ascending: true });
   const orderedLinks = assertResult(linkResult, "collection links");
   if (!orderedLinks.length) return { collection, products: [] };
 
@@ -1470,7 +1481,7 @@ export async function fetchCollectionByHandle(
 
   const productIds = snapshot.links
     .filter((link) => link.collection_id === row.id)
-    .sort((a, b) => a.sort_order - b.sort_order)
+    .sort((a, b) => a.sort_order - b.sort_order || a.product_id.localeCompare(b.product_id))
     .map((link) => link.product_id);
   const byId = new Map(snapshot.products.map((entry) => [entry.row.id, entry.product]));
   const products = productIds
@@ -1709,6 +1720,7 @@ export async function searchStorefront(term: string) {
     .map((collection) => ({
       collection,
       score: textSearchScore(normalized, collection.title, [
+        collection.titleAr ?? "",
         collection.handle,
         collection.description,
       ]),
