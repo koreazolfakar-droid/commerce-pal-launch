@@ -931,6 +931,12 @@ html:not(.dark) .dashboard-theme-scope :is(
   .dashboard-chat-alert {
   --chat-alert-lift: 5rem;
 }
+/* A page's own floating button or bar, shown above the phone bar. */
+@media (max-width: 1023px) {
+  .dashboard-theme-scope:has(.dashboard-bottom-float) .dashboard-chat-alert {
+    --chat-alert-lift: 5rem;
+  }
+}
 @media (max-width: 767px) {
   .dashboard-theme-scope:has(.pos-charge-bar) .dashboard-chat-alert {
     --chat-alert-lift: 4.5rem;

@@ -35,7 +35,16 @@ try {
   await page.waitForURL(url => url.pathname === "/dashboard/messages" && url.searchParams.get("customer") === customer);
   await page.getByTestId("support-chat-header").waitFor();
   await page.getByText("Fixture question", { exact: true }).last().waitFor();
-  console.log("Floating reply, close, later notification and full-chat handoff passed.");
+  // On a phone the alert and the page's own floating button share the bottom edge.
+  await page.setViewportSize({ width: 390, height: 844 });
+  row.created_at = new Date().toISOString();
+  await page.goto(new URL("/dashboard/products", page.url()).href);
+  const alert = page.locator(".dashboard-chat-alert");
+  await alert.waitFor();
+  const add = page.locator("button.dashboard-bottom-float").filter({ hasText: "Add product" });
+  const [alertBox, addBox] = [await alert.boundingBox(), await add.boundingBox()];
+  assert.ok(alertBox.y + alertBox.height <= addBox.y, "the alert covers Add product");
+  console.log("Floating reply, close, later notification, handoff and phone placement passed.");
 } finally {
   await browser.close();
 }

@@ -329,7 +329,7 @@ export default function ProductsPage() {
       <button
         onClick={() => navigate("/dashboard/products/new")}
         aria-label={t("Add product")}
-        className="dashboard-mobile-create fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] end-4 z-40 flex min-h-12 items-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-lg transition-colors hover:bg-primary/90 lg:hidden"
+        className="dashboard-mobile-create dashboard-bottom-float fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] end-4 z-40 flex min-h-12 items-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-lg transition-colors hover:bg-primary/90 lg:hidden"
       >
         <Plus className="size-4" /> {t("Add product")}
       </button>

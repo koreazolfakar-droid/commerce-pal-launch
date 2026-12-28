@@ -1886,7 +1886,7 @@ export default function HeroBannersPage() {
       </div>
 
       {dirty ? (
-        <div className="fixed bottom-[calc(76px+env(safe-area-inset-bottom))] left-1/2 z-50 flex w-[calc(100%-24px)] max-w-sm -translate-x-1/2 items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-xl lg:bottom-5 lg:w-auto lg:max-w-none">
+        <div className="dashboard-bottom-float fixed bottom-[calc(76px+env(safe-area-inset-bottom))] left-1/2 z-50 flex w-[calc(100%-24px)] max-w-sm -translate-x-1/2 items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-xl lg:bottom-5 lg:w-auto lg:max-w-none">
           <span className="text-[11px] font-semibold text-slate-600">
             {hasPendingHeroImages ? t("Hero image ready to upload") : t("Unsaved Hero changes")}
           </span>

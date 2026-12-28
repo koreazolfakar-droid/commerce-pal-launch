@@ -672,7 +672,7 @@ export default function BrandsPage() {
           type="button"
           onClick={openCreate}
           aria-label={t("Add Brand")}
-          className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] end-4 z-40 flex h-12 items-center gap-2 rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-[0_6px_16px_rgba(0,0,0,.18)] transition active:scale-95 lg:hidden"
+          className="dashboard-bottom-float fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] end-4 z-40 flex h-12 items-center gap-2 rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-[0_6px_16px_rgba(0,0,0,.18)] transition active:scale-95 lg:hidden"
         >
           <Plus className="size-4" aria-hidden="true" /> {t("Add Brand")}
         </button>
