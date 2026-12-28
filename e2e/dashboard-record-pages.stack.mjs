@@ -18,6 +18,8 @@ import {
 } from "./care/stack.mjs";
 
 const LONG_NAME = `${prefix} iPhone 17 Pro Max 512GB Natural Titanium — Dual SIM (eSIM + Nano)`;
+/** The till this run opens a shift on; a new database has no "Main" shift. */
+const REGISTER = `Register ${prefix}`;
 const SUPPLIER = `${prefix} Al-Mashreq Telecom Distribution & Trading S.A.L.`;
 const PHONE_WIDTHS = [320, 390, 768];
 const DESKTOP_WIDTHS = [1024, 1280, 1536, 1920];
@@ -126,7 +128,7 @@ async function seed(admin) {
   ids.repairReference = saved.reference;
 
   const shift = await rpc(admin.client, "pos_open_shift", {
-    p_register_label: `Register ${prefix}`,
+    p_register_label: REGISTER,
     p_opening_usd: 200,
     p_opening_secondary: 0,
   });
@@ -153,12 +155,13 @@ async function open({ lang = "en", phone = false, theme = "light" } = {}) {
       : { viewport: { width: 1440, height: 900 } },
   );
   await context.addInitScript(
-    ({ session, lang, theme }) => {
+    ({ session, lang, theme, register }) => {
       sessionStorage.setItem("sb-localhost-auth-token", JSON.stringify(session));
       localStorage.setItem("spacecall-language", lang);
       localStorage.setItem("spacecall-dashboard-theme", theme);
+      localStorage.setItem("space-call:pos-register", register);
     },
-    { session, lang, theme },
+    { session, lang, theme, register: REGISTER },
   );
   const page = await context.newPage();
   page.setDefaultTimeout(30_000);
@@ -336,6 +339,7 @@ test("the phone bar holds every main place, POS included, and covers no save but
 test("a sale at the counter on an Arabic phone: amounts readable, change due shown", async () => {
   const page = await open({ lang: "ar", phone: true });
   await visit(page, "pos");
+  await page.locator("#dashboard-main dd").getByText(REGISTER).waitFor();
   await page.getByTestId("pos-scan").fill(`${prefix}-IP17PM`);
   await page.locator("#pos-results button:not([disabled])").first().click();
   await page
