@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { ImageOff, Layers3, Loader2 } from "lucide-react";
 import CollectionTextField from "./CollectionTextField";
 import { useCollectionText } from "./useCollectionText";
@@ -24,8 +24,9 @@ export default function CollectionImageField({
   // Not at every letter while an address is typed.
   const address = useDebouncedValue(value.trim(), 350);
   const shown = isImageAddress(address) ? address : "";
-  const [loaded, setLoaded] = useState<"loading" | "ready" | "failed">("loading");
-  useEffect(() => setLoaded("loading"), [shown]);
+  // The result names its picture: a stored picture can load before any effect runs.
+  const [result, setResult] = useState({ src: "", state: "loading" });
+  const loaded = result.src === shown ? result.state : "loading";
 
   return (
     <div className="sc-col-media">
@@ -36,8 +37,8 @@ export default function CollectionImageField({
               key={shown}
               src={shown}
               alt={title}
-              onLoad={() => setLoaded("ready")}
-              onError={() => setLoaded("failed")}
+              onLoad={() => setResult({ src: shown, state: "ready" })}
+              onError={() => setResult({ src: shown, state: "failed" })}
             />
           ) : null}
           {!shown ? (

@@ -21,18 +21,21 @@ export function mergeCollectionEdits(
   };
 }
 
-/** The part of a complete list that one page shows, when every item is known. */
+/**
+ * The part of a complete list that one page shows. Null when a product moved in
+ * from another page, so its name and price have to be read first.
+ */
 export function pageFromOrder<T extends { id: string; position: number | null }>(
   ids: readonly string[],
-  offset: number,
-  shown: readonly T[],
+  { offset, limit }: { offset: number; limit: number },
+  known: readonly T[],
 ): T[] | null {
-  const byId = new Map(shown.map((item) => [item.id, item]));
-  const page = ids.slice(offset, offset + shown.length).map((id, index) => {
+  const byId = new Map(known.map((item) => [item.id, item]));
+  const page = ids.slice(offset, offset + limit).map((id, index) => {
     const item = byId.get(id);
     return item && { ...item, position: offset + index + 1 };
   });
-  return page.length === shown.length && page.every(Boolean) ? (page as T[]) : null;
+  return page.every(Boolean) ? (page as T[]) : null;
 }
 
 /** `iphone-cases`, or `iphone-cases-2` when another collection has it. */

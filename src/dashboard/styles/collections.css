@@ -456,6 +456,10 @@
   --sc-list-quiet: var(--col-quiet);
   font-size: 0.875rem;
 }
+/* These tabs lie on the page, which is darker than the panel of a list. */
+.dashboard-theme-scope .sc-col-tabs .sc-list-tab.is-active .sc-list-tab-count {
+  color: color-mix(in oklab, var(--color-primary) 85%, var(--col-ink));
+}
 .dashboard-theme-scope .sc-col-tabs .sc-list-tab:first-child {
   margin-inline-start: -0.625rem;
 }

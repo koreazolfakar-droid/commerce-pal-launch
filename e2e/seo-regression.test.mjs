@@ -53,13 +53,13 @@ test("header account and tracking links stay first-party", async () => {
 });
 
 test("commercial landing pages carry Lebanon search intent", async () => {
-  const [shop, category, brand, collection] = await Promise.all([
+  // The collection page's real metadata is checked in dashboard-collections-logic.test.mjs.
+  const [shop, category, brand] = await Promise.all([
     source("src/routes/shop.tsx"),
     source("src/routes/category.$slug.tsx"),
     source("src/routes/brand.$slug.tsx"),
-    source("src/routes/collections.$handle.tsx"),
   ]);
-  for (const page of [shop, category, brand, collection]) {
+  for (const page of [shop, category, brand]) {
     assert.match(page, /Lebanon/);
     assert.match(page, /canonicalLink/);
   }

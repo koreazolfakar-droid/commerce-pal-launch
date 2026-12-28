@@ -17,18 +17,36 @@ export function useDashboardDialogFocus(
 ) {
   const escapeRef = useRef(onEscape);
   escapeRef.current = onEscape;
+  // Read while rendering: a field with autoFocus has the focus before any effect runs,
+  // and the dialog would "return" it to a field that is gone.
+  const opener = useRef<HTMLElement | null>(null);
+  const wasOpen = useRef(false);
+  if (open && !wasOpen.current && typeof document !== "undefined") {
+    opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  }
+  wasOpen.current = open;
+  /** The field that React focused because of its autoFocus. */
+  const firstField = useRef<HTMLElement | null>(null);
   useEffect(() => {
     if (!open) return;
     const token = Symbol("dashboard-dialog");
     dialogs.push(token);
     const isTop = () => dialogs.at(-1) === token;
 
-    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const previous = opener.current;
+    const active = document.activeElement;
+    if (active instanceof HTMLElement && containerRef.current?.contains(active)) {
+      firstField.current = active;
+    }
 
     const focusInitial = () => {
       const container = containerRef.current;
-      if (!container || !isTop()) return;
-      const autofocus = container.querySelector<HTMLElement>("[autofocus]");
+      if (!container || !isTop() || container.contains(document.activeElement)) return;
+      const field = firstField.current;
+      const autofocus =
+        field && container.contains(field)
+          ? field
+          : container.querySelector<HTMLElement>("[autofocus]");
       const first =
         autofocus ?? container.querySelector<HTMLElement>(FOCUSABLE_SELECTOR) ?? container;
       first.focus();

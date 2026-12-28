@@ -104,7 +104,7 @@ export default function CollectionProducts({
 
   // A row that moves or goes away drops the keyboard focus: give it to the same
   // button of that row, or to the row that took its place.
-  useLayoutEffect(() => {
+  const restoreFocus = () => {
     const target = focusAfter.current;
     if (!target || (document.activeElement && document.activeElement !== document.body)) return;
     focusAfter.current = null;
@@ -118,6 +118,11 @@ export default function CollectionProducts({
             '[data-action="remove"]',
           );
     (button ?? heading.current)?.focus({ preventScroll: true });
+  };
+  useLayoutEffect(() => {
+    // "Remove" is off until the new list is there.
+    if (focusAfter.current && "row" in focusAfter.current && (saving || loading)) return;
+    restoreFocus();
   }, [page, saving, loading]);
 
   const run = async (
@@ -196,7 +201,7 @@ export default function CollectionProducts({
       ),
     );
     if (!change) return;
-    const settled = searching ? null : pageFromOrder(change.ids, offset, next);
+    const settled = searching ? null : pageFromOrder(change.ids, { offset, limit: PAGE }, next);
     if (before && settled) {
       if (action) focusAfter.current = { id: product.id, action };
       setPage({ items: settled, total: change.ids.length });
@@ -232,9 +237,12 @@ export default function CollectionProducts({
             `أُزيل من المجموعة: ${productCount(ids.length)}.`,
           ),
     );
-    if (!change) return;
-    setSelected((current) => current.filter((id) => !ids.includes(id)));
     focusAfter.current = { row: items.findIndex((item) => ids.includes(item.id)) };
+    if (!change) {
+      window.requestAnimationFrame(restoreFocus);
+      return;
+    }
+    setSelected((current) => current.filter((id) => !ids.includes(id)));
     await reload();
   };
 

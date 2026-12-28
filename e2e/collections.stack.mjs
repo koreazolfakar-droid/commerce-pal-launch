@@ -248,7 +248,8 @@ describe("editing a collection", () => {
       profile(mine, { p_title: "Mine" }),
       /^collection was changed by someone else$/,
     );
-    const [row] = await sql`select title, version from public.store_collections where id = ${mine.id}`;
+    const [row] =
+      await sql`select title, version from public.store_collections where id = ${mine.id}`;
     assert.deepEqual({ ...row }, { title: "Colleague", version: 2 });
     const merged = await rpc(
       editor(),
