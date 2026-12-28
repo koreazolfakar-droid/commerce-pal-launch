@@ -83,15 +83,18 @@ test("the required check is one job that always runs and covers every quality st
   assert.equal(JSON.parse(pkg).scripts["test:unit"], "node --test e2e/*.test.mjs");
 });
 
-test("no other workflow reports a check named like the required one", async () => {
+test("the merge-gate check names each belong to exactly one job", async () => {
   const dir = new URL("../.github/workflows/", import.meta.url);
-  const owners = [];
+  const owners = { validate: [], "Deep Security Scan": [] };
   for (const file of (await readdir(dir)).filter((name) => /\.ya?ml$/.test(name))) {
     for (const name of checkNames(await readFile(new URL(file, dir), "utf8"))) {
-      if (name === "validate") owners.push(file);
+      owners[name]?.push(file);
     }
   }
-  assert.deepEqual(owners, ["storefront-ci.yml"]);
+  assert.deepEqual(owners, {
+    validate: ["storefront-ci.yml"],
+    "Deep Security Scan": ["security-gate.yml"],
+  });
 });
 
 test("the backend container check runs on every backend change", async () => {
@@ -113,4 +116,17 @@ test("the isolated database suites all still run", async () => {
     assert.ok(commerce.includes(`run: ${command}\n`), command);
   }
   assert.doesNotMatch(commerce, /continue-on-error/);
+});
+
+test("a change to the Care store pages runs the Care suites", async () => {
+  const commerce = await read(".github/workflows/dashboard-commerce-acceptance.yml");
+  for (const path of [
+    "src/components/care/**",
+    "src/lib/care/**",
+    "src/routes/my-repairs*",
+    "src/routes/repairs*",
+    "supabase/**",
+  ]) {
+    assert.equal(commerce.split(`"${path}",`).length - 1, 2, `${path}: pull requests and pushes`);
+  }
 });
