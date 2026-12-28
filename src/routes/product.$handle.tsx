@@ -24,7 +24,7 @@ import { storefrontServicePackages } from "@/lib/servicePackages";
 import { StoreLayout } from "@/components/StoreLayout";
 import { Button } from "@/components/ui/button";
 import { groupSpecs, parseDescription, splitSections, type SpecRow } from "@/lib/productContent";
-import { productOptionKind } from "@/lib/productOptionDisplay";
+import { localizedVariantOptions, productOptionKind } from "@/lib/productOptionDisplay";
 import { buildProductHighlights, formatProductHighlight } from "@/lib/productPresentation";
 import {
   buildDisplayOverview,
@@ -478,9 +478,10 @@ function ProductDetails({ product }: { product: StoreProduct }) {
         group.rows.map((row) => row.label.trim().toLocaleLowerCase()),
       ),
     );
+    const namedOptions = localizedVariantOptions(selectedVariant?.selectedOptions ?? [], language);
     const fallbackRows: SpecRow[] = [
       ...content.specs,
-      ...(selectedVariant?.selectedOptions ?? [])
+      ...namedOptions
         .filter((option) => option.value !== "Default Title")
         .map((option) => ({ label: option.name, value: option.value })),
       ...(node.productType ? [{ label: "Product type", value: node.productType }] : []),
@@ -500,7 +501,7 @@ function ProductDetails({ product }: { product: StoreProduct }) {
         node.title,
         language,
       ),
-      selectedVariant?.selectedOptions ?? [],
+      namedOptions,
       language,
     );
   }, [

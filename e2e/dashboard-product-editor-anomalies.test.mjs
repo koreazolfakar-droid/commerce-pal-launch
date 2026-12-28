@@ -15,7 +15,15 @@ assert.ok(start > 0 && end > start, "variant input validation must be extractabl
 const js = ts.transpileModule(variantSource.slice(start, end), {
   compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
 }).outputText;
-const buildInput = new Function("optionalNumber", js + "\nreturn buildInput;")((value) => value.trim() ? Number(value) : null);
+const optionFieldsSource = await readFile(new URL("../src/dashboard/lib/variantOptionFields.ts", import.meta.url), "utf8");
+const { cleanVariantOptions, variantTitleFromOptions, variantOptionFields } = await import(
+  "data:text/javascript;base64," + Buffer.from(ts.transpileModule(optionFieldsSource, {
+    compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext },
+  }).outputText).toString("base64")
+);
+const buildInput = new Function("optionalNumber", "cleanVariantOptions", "variantTitleFromOptions", js + "\nreturn buildInput;")(
+  (value) => value.trim() ? Number(value) : null, cleanVariantOptions, variantTitleFromOptions,
+);
 
 function draft(patch = {}) {
   return {
@@ -69,6 +77,15 @@ test("variant option edits preserve unrelated options and canonicalize color/sto
     storage: "256GB",
   });
   assert.equal(input.sku, "SC-001");
+});
+
+test("a type's own options are saved, and name a version left without a title", () => {
+  const cable = draft({ color: "Black", storage: "", baseOptions: { Length: " 2m ", Power: "  " } });
+  const input = buildInput(cable, variantOptionFields("cables"));
+  assert.deepEqual(input.options, { color: "Black", Length: "2m" });
+  assert.equal(input.title, "Black / 2m");
+  assert.equal(buildInput({ ...cable, title: "Long one" }, variantOptionFields("cables")).title, "Long one");
+  assert.equal(buildInput(draft({ color: "", storage: "", baseOptions: {} })).title, "Default");
 });
 
 test("modal has unsaved-draft protection, accessible close and safe mutation serialization", () => {

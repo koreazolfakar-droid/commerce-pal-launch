@@ -28,7 +28,7 @@ export function productCardOptions(
         ...option,
         text: color
           ? productColorName(option.value, language)
-          : productOptionValue(option.name, option.value),
+          : productOptionValue(option.name, option.value, language),
         swatch: color ? productSwatchColor(option.value) : null,
       };
     });

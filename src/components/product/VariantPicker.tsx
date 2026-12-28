@@ -41,7 +41,7 @@ export function VariantPicker({
   const shown = (name: string, value: string) =>
     isColorOption(name)
       ? productColorName(value, language === "ar" ? "ar" : "en")
-      : productOptionValue(name, value);
+      : productOptionValue(name, value, language);
   const real = options.filter(
     (option) =>
       option.values.length > 0 &&
@@ -64,7 +64,7 @@ export function VariantPicker({
     <div className={cn("grid gap-3 sm:gap-4", className)}>
       {real.map((option) => {
         const color = isColorOption(option.name);
-        const label = productOptionLabel(option.name, language);
+        const label = productOptionLabel(option.name, language, option.values);
         const single = compactSingleValues && option.values.length === 1;
         if (single)
           return (
