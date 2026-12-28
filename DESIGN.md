@@ -77,6 +77,16 @@ Design inspiration: Linear's restrained focus and Shopify's transactional inform
 - Production publish depends on successful PR merge and separate Cloudflare build verification. Do not claim visual review or published status without evidence.
 
 
+## Page width — implemented 2026-12-28
+Applies to every dashboard page from 1024px up (rules in `src/dashboard/workspace.css`, guarded by `e2e/dashboard-pages-width-browser.mjs`).
+
+- Pages fill the area beside the navigation with a 1.25rem side gutter. Do not centre a page in a fixed maximum width.
+- Section pages (the ones in the navigation) show no breadcrumb, related links or description on desktop; detail pages keep the breadcrumb and "Back to list".
+- From 1536px the page name and the `PageHeader` actions sit in the top bar (`#dashboard-page-actions-slot`), so the content starts directly under it. The `h1` stays in the page for assistive technology.
+- A `PageHeader` action that submits a form names it with `form="…"`, because the button leaves the form in the top bar.
+- Form cards span the card; do not cap the field column and leave the rest of the card empty.
+- Below 1024px the earlier mobile and tablet spacing is unchanged.
+
 ## Messages layout — implemented 2026-12-28
 Page styles live in `src/dashboard/styles/messages-customer.css` (`scm-*`). Staff bubbles live in `src/components/support/support-conversation.css` under `[data-support-staff-thread="true"]`, because the quick-reply window on other pages shows them too. The storefront chat uses the same component and must not change with them.
 

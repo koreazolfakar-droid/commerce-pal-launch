@@ -1,4 +1,5 @@
-import type { ReactNode } from "react";
+import { useLayoutEffect, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { useLanguage } from "@/dashboard/i18n";
 
 type PageTitleProps = {
@@ -35,12 +36,29 @@ export function PageTitle({
   );
 }
 
+/** Wide screens move a section page's actions into the top bar, which only
+ * offers a slot on section pages (never on a detail page). */
+function useHeaderActionsSlot() {
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    const wide = window.matchMedia("(min-width: 1536px)");
+    const update = () =>
+      setSlot(wide.matches ? document.getElementById("dashboard-page-actions-slot") : null);
+    update();
+    wide.addEventListener("change", update);
+    return () => wide.removeEventListener("change", update);
+  }, []);
+  return slot;
+}
+
 /** Keep the actions in reading order when the heading and controls wrap. */
 export function PageHeader({ children, ...heading }: PageTitleProps & { children: ReactNode }) {
+  const slot = useHeaderActionsSlot();
+  const actions = <div className="dashboard-page-actions">{children}</div>;
   return (
     <header className="dashboard-page-header">
       <PageTitle {...heading} />
-      <div className="dashboard-page-actions">{children}</div>
+      {slot ? createPortal(actions, slot) : actions}
     </header>
   );
 }

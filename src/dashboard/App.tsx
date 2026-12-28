@@ -249,7 +249,7 @@ function DashboardLayout() {
         <main
           id="dashboard-main"
           tabIndex={-1}
-          className="dashboard-main mx-auto min-w-0 max-w-[1520px] p-3 pb-24 sm:p-6 sm:pb-24 lg:p-9"
+          className="dashboard-main min-w-0 p-3 pb-24 sm:p-6 sm:pb-24 lg:p-9"
         >
           {route !== "/dashboard/messages" && <DashboardSectionLinks />}
           <DashboardErrorBoundary key={route}>

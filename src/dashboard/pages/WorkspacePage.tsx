@@ -122,8 +122,8 @@ export default function WorkspacePage({ path }: { path: string }) {
           <Link2Off className="mx-auto mb-3 size-6 text-muted-foreground" aria-hidden="true" />
           <p>
             {ar
-              ? "هذا القسم غير متصل بعد. يمكنك متابعة إدارة المتجر من الأقسام المرتبطة أعلاه."
-              : "This section is not connected yet. Continue managing your store from the related sections above."}
+              ? "هذا القسم غير متصل بعد. يمكنك متابعة إدارة المتجر من قائمة التنقل."
+              : "This section is not connected yet. Continue managing your store from the navigation menu."}
           </p>
           <div className="mt-4 flex flex-wrap justify-center gap-2">
             {path === "/dashboard/marketing" && (
