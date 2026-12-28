@@ -95,6 +95,10 @@ Styles live in `src/dashboard/styles/inventory.css` (`sc-inv-*`), rows in `src/d
   pad the page to make room for it.
 - Nothing may change a field's height on focus or blur: the next click would miss.
 - Photos use `ProductGalleryBoard` for new and saved products.
+- Save buttons follow the saved status (`productSaveActions`): a published product has "Save changes" only; a draft has
+  "Save draft" and "Publish". Taking a product off the store is in "More actions" and always asks first.
+- One save state only, in the save bar (`productSaveState`). Do not show a second "saved" message on the page.
+- A save first checks whether someone else changed the product (`productConflictFields`) and never replaces it silently.
 
 ## Overview dashboard layout — implemented 2026-12-11
 Styles live in `src/dashboard/overview.css` (`sc-ov-*`), markup in `src/dashboard/pages/DashboardHomePage.tsx`.
