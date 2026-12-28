@@ -42,6 +42,54 @@ export const messageTranslationsAr: Record<string, string> = {
   "Collection products saved.": "تم حفظ منتجات المجموعة.",
   "Collection saved.": "تم حفظ المجموعة.",
   "Collection title is required.": "عنوان المجموعة مطلوب.",
+  "The title is too long. Use up to 160 characters.": "العنوان طويل. استعمل 160 حرفاً كحد أقصى.",
+  "The Arabic title is too long. Use up to 160 characters.":
+    "العنوان العربي طويل. استعمل 160 حرفاً كحد أقصى.",
+  "The handle is too long. Use up to 160 characters.":
+    "معرّف الرابط طويل. استعمل 160 حرفاً كحد أقصى.",
+  "The description is too long. Use up to 5000 characters.":
+    "الوصف طويل. استعمل 5000 حرف كحد أقصى.",
+  "The image address is too long. Use up to 2000 characters.":
+    "رابط الصورة طويل. استعمل 2000 حرف كحد أقصى.",
+  "The SEO title is too long. Use up to 200 characters.":
+    "عنوان البحث طويل. استعمل 200 حرف كحد أقصى.",
+  "The SEO description is too long. Use up to 500 characters.":
+    "وصف البحث طويل. استعمل 500 حرف كحد أقصى.",
+  "Enter a title with at least two characters.": "أدخل عنواناً من حرفين على الأقل.",
+  "Enter a handle with English letters or numbers, such as summer-offers.":
+    "أدخل معرّف رابط بحروف إنكليزية أو أرقام، مثل summer-offers.",
+  "Enter an image address that starts with https:// or choose from the library.":
+    "أدخل رابط صورة يبدأ بـ https:// أو اختر من المكتبة.",
+  "Another collection already uses this handle. Choose a different one.":
+    "معرّف الرابط مستعمل لمجموعة أخرى. اختر غيره.",
+  "Collections need a database update first. Apply the collection management migration, then try again.":
+    "تحتاج المجموعات إلى تحديث قاعدة البيانات أولاً. طبّق تحديث إدارة المجموعات ثم أعد المحاولة.",
+  "Someone else saved this collection after you opened it. Your edits are still here.":
+    "حفظ شخص آخر هذه المجموعة بعد أن فتحتها. تعديلاتك ما زالت هنا.",
+  "Someone else changed this product list. The latest list is shown now.":
+    "عدّل شخص آخر قائمة المنتجات. تظهر الآن آخر نسخة.",
+  "This product is no longer in the collection. The latest list is shown now.":
+    "هذا المنتج لم يعد في المجموعة. تظهر الآن آخر نسخة.",
+  "Someone else changed the collections. The latest order is shown now.":
+    "عدّل شخص آخر المجموعات. يظهر الآن آخر ترتيب.",
+  "One of these products was deleted. The latest list is shown now.":
+    "حُذف أحد هذه المنتجات. تظهر الآن آخر نسخة.",
+  "This collection no longer exists.": "هذه المجموعة لم تعد موجودة.",
+  "Only an administrator can delete a collection.": "المدير وحده يستطيع حذف مجموعة.",
+  "Only an administrator can remove products from a collection.":
+    "المدير وحده يستطيع إزالة منتجات من مجموعة.",
+  "Your account cannot change collections. Sign in again, or ask an administrator.":
+    "حسابك لا يستطيع تعديل المجموعات. سجّل الدخول من جديد أو اطلب ذلك من المدير.",
+  "The connection was lost before the server answered, so this change is not confirmed.":
+    "انقطع الاتصال قبل وصول الرد، ولذلك هذا التعديل غير مؤكد.",
+  "The connection was lost before the server answered. The list shows what is saved now. Check it before you try again.":
+    "انقطع الاتصال قبل وصول الرد. تعرض القائمة ما هو محفوظ الآن. راجعها قبل إعادة المحاولة.",
+  "The connection was lost before the server answered. Load the list again to see what was saved.":
+    "انقطع الاتصال قبل وصول الرد. أعد تحميل القائمة لترى ما حُفظ.",
+  "The connection was lost before the server answered. Press Create again: the same collection is not added twice.":
+    "انقطع الاتصال قبل وصول الرد. اضغط «إنشاء» مرة أخرى: لن تُضاف المجموعة نفسها مرتين.",
+  "The connection was lost and nothing was saved. Try again.":
+    "انقطع الاتصال ولم يُحفظ شيء. أعد المحاولة.",
   "Choose products and enter a valid collection title and handle.":
     "اختر المنتجات واكتب عنواناً ورابطاً صحيحين للمجموعة.",
   "Enter a valid brand slug.": "اكتب رابطاً صحيحاً للعلامة التجارية.",

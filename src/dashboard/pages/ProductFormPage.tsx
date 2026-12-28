@@ -1208,8 +1208,8 @@ export default function ProductFormPage({ id }: { id?: string }) {
   const createCollectionInline = async () => {
     if (role !== "admin" || creatingReference) return;
     const title = newCollectionName.trim();
-    if (title.length < 2 || title.length > 180) {
-      toast.error(t("Enter a collection name between 2 and 180 characters."));
+    if (title.length < 2 || title.length > 160) {
+      toast.error(t("Enter a collection name between 2 and 160 characters."));
       return;
     }
     const existingCollection = collections.find(

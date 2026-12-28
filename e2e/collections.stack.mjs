@@ -463,6 +463,25 @@ describe("the products of a collection", () => {
     assert.deepEqual(await stored(), dense([products[1], products[2], products[4]]));
   });
 
+  test("sending the same list twice is not a conflict, a different one is", async () => {
+    await seedLinks(products.slice(0, 3));
+    const wanted = {
+      p_collection_id: collection.id,
+      p_product_ids: [products[2], products[0], products[1]],
+      p_expected_product_ids: products.slice(0, 3),
+    };
+    assert.equal((await rpc(editor(), "set_store_collection_products", wanted)).changed, true);
+    // The answer was lost and the dashboard sends the same request again.
+    assert.equal((await rpc(editor(), "set_store_collection_products", wanted)).changed, false);
+    await rejects(
+      editor(),
+      "set_store_collection_products",
+      { ...wanted, p_product_ids: [products[1], products[0], products[2]] },
+      /collection products were changed by someone else/,
+    );
+    assert.deepEqual(await stored(), dense(wanted.p_product_ids));
+  });
+
   test("moving works next to a product and to a place, also from a broken order", async () => {
     // Repeated and missing positions, as the product editor used to leave them.
     await seedLinks(products.slice(0, 4), collection.id, (index) => [0, 0, 5, 5][index]);
@@ -574,6 +593,9 @@ describe("the order of the collections", () => {
       (await order()).map((row) => [row.id, row.sort_order]),
       dense(next),
     );
+    // The same request again, still naming the old order: already done, no conflict.
+    const again = await reorder(asItems(next), { p_expected_ids: ids });
+    assert.equal(again.error, null);
   });
 
   test("malformed, repeated, unknown and partial lists are refused as a whole", async () => {
@@ -646,6 +668,24 @@ describe("finding products", () => {
     assert.equal((await search({ p_search: "%" })).total, 0);
     assert.equal((await search({ p_search: `${prefix}_phone` })).total, 0);
     assert.equal((await search({ p_search: "\\" })).total, 0);
+  });
+
+  test("members keep their stored order and their real place while searching", async () => {
+    // Two products share a place, as the product editor used to store them.
+    await seedLinks([products[3], products[1], products[4]], collection.id, (index) =>
+      index === 0 ? 0 : 5,
+    );
+    const places = (result) => result.items.map((item) => [item.id, item.position]);
+    const members = await search({ p_membership: "in" });
+    const real = (await stored()).map(([id], index) => [id, index + 1]);
+    assert.deepEqual(places(members), real);
+    const last = real[2];
+    const model = products.indexOf(last[0]);
+    const found = await search({ p_membership: "in", p_search: `${prefix} model-${model}` });
+    assert.deepEqual(places(found), [last], "the third product stays number three");
+    const outside = await search({ p_membership: "out", p_search: prefix });
+    assert.ok(outside.items.length > 0);
+    assert.ok(outside.items.every((item) => item.position === null && !item.is_member));
   });
 
   test("filters by brand, category, status and membership", async () => {

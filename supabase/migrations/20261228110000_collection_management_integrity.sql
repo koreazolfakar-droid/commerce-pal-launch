@@ -413,9 +413,6 @@ declare
 begin
   perform private.lock_store_collection(p_collection_id, p_product_ids);
   v_previous := private.store_collection_product_ids(p_collection_id);
-  if p_expected_product_ids is not null and p_expected_product_ids <> v_previous then
-    raise exception 'collection products were changed by someone else';
-  end if;
 
   -- A product sent twice keeps its first place.
   select coalesce(array_agg(item.id order by item.place), '{}') into v_next
@@ -424,6 +421,15 @@ begin
     from unnest(p_product_ids) with ordinality as sent(id, place)
     group by id
   ) as item;
+
+  -- The same request may arrive twice when its first answer was lost. A list
+  -- that is already in place is not a conflict.
+  if p_expected_product_ids is not null
+    and p_expected_product_ids <> v_previous
+    and v_next <> v_previous
+  then
+    raise exception 'collection products were changed by someone else';
+  end if;
 
   return private.write_store_collection_products(p_collection_id, v_previous, v_next);
 end;
@@ -614,6 +620,8 @@ as $$
 declare
   v_items integer;
   v_known integer;
+  v_current uuid[];
+  v_wanted uuid[];
 begin
   if auth.uid() is null then raise exception 'authentication required'; end if;
   if not private.is_dashboard_staff() then raise exception 'dashboard staff required'; end if;
@@ -656,20 +664,20 @@ begin
   if v_items <> (select count(*) from public.store_collections) then
     raise exception 'the collection list was changed by someone else';
   end if;
-  if p_expected_ids is not null and p_expected_ids <> (
-    select coalesce(array_agg(id order by sort_order, title, id), '{}') from public.store_collections
-  ) then
+  select coalesce(array_agg(id order by sort_order, title, id), '{}') into v_current
+  from public.store_collections;
+  select coalesce(array_agg((item ->> 'id')::uuid order by (item ->> 'sort_order')::integer), '{}')
+  into v_wanted
+  from jsonb_array_elements(p_items) as entry(item);
+  -- An order that is already in place is a repeated request, not a conflict.
+  if p_expected_ids is not null and p_expected_ids <> v_current and v_wanted <> v_current then
     raise exception 'the collection list was changed by someone else';
   end if;
 
   update public.store_collections as c
-  set sort_order = ranked.place
-  from (
-    select (item ->> 'id')::uuid as id,
-      row_number() over (order by (item ->> 'sort_order')::integer)::integer - 1 as place
-    from jsonb_array_elements(p_items) as entry(item)
-  ) as ranked
-  where c.id = ranked.id and c.sort_order <> ranked.place;
+  set sort_order = ranked.place::integer - 1
+  from unnest(v_wanted) with ordinality as ranked(id, place)
+  where c.id = ranked.id and c.sort_order <> ranked.place::integer - 1;
 end;
 $$;
 
@@ -721,7 +729,13 @@ begin
   from regexp_split_to_table(v_search, '\s+') as word
   where word <> '';
 
-  with exact_code as (
+  with member as (
+    -- The place among all members, also when a search shows only some of them.
+    select product_id, row_number() over (order by sort_order, product_id) as place
+    from public.store_collection_products
+    where collection_id = p_collection_id
+  ),
+  exact_code as (
     select id as product_id from public.store_products
     where lower(btrim(sku)) = any(v_codes) or lower(btrim(barcode)) = any(v_codes)
     union
@@ -735,16 +749,14 @@ begin
     select
       product.id,
       product.title,
-      link.sort_order as link_order,
-      link.product_id is not null as is_member,
+      member.place,
       product.id in (select product_id from exact_code) as is_exact_code
     from public.store_products as product
-    left join public.store_collection_products as link
-      on link.collection_id = p_collection_id and link.product_id = product.id
+    left join member on member.product_id = product.id
     where (p_brand_id is null or product.brand_id = p_brand_id)
       and (p_category_id is null or product.category_id = p_category_id)
       and (p_status is null or product.status = p_status)
-      and (p_membership = 'all' or (link.product_id is not null) = (p_membership = 'in'))
+      and (p_membership = 'all' or (member.place is not null) = (p_membership = 'in'))
       and (
         v_words is null
         or product.id in (select product_id from exact_code)
@@ -758,8 +770,8 @@ begin
   page as (
     select * from matched
     order by
+      case when p_membership = 'in' then place end,
       is_exact_code desc,
-      case when p_membership = 'in' then link_order end nulls last,
       title,
       id
     limit least(greatest(coalesce(p_limit, 25), 1), 100)
@@ -787,10 +799,11 @@ begin
           order by image.is_primary desc, image.sort_order, image.id
           limit 1
         ),
-        'is_member', page.is_member
+        'is_member', page.place is not null,
+        'position', page.place
       ) order by
+        case when p_membership = 'in' then page.place end,
         page.is_exact_code desc,
-        case when p_membership = 'in' then page.link_order end nulls last,
         page.title,
         page.id)
       from page
