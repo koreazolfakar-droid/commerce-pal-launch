@@ -70,9 +70,6 @@ export default function Header({ onMenu }: { onMenu: () => void }) {
   return (
     <header className="dashboard-header dashboard-commandbar sticky top-0 z-30 flex min-h-[68px] items-center justify-between gap-3 border-b border-border/80 bg-background/95 px-3 py-2 backdrop-blur-md sm:h-[74px] sm:px-6 sm:py-0 lg:px-8">
       <div className="flex min-w-0 flex-1 items-center gap-1 sm:gap-3">
-        <div className="dashboard-header-brand-icon shrink-0">
-          <DashboardBrandMark />
-        </div>
         <button
           type="button"
           onClick={onMenu}
@@ -142,8 +139,8 @@ export default function Header({ onMenu }: { onMenu: () => void }) {
             aria-haspopup="menu"
             aria-expanded={profileOpen}
           >
-            <div className="dashboard-account-avatar grid size-9 place-items-center rounded-lg text-[11px] font-bold ring-2 ring-background">
-              {identity.name.slice(0, 2).toUpperCase() || "…"}
+            <div className="dashboard-header-brand-icon grid size-8 shrink-0 place-items-center">
+              <DashboardBrandMark />
             </div>
             <div className="dashboard-account-copy hidden min-w-0 text-start sm:block">
               <div className="truncate text-[12px] font-bold text-foreground" title={identity.name}>
