@@ -95,6 +95,10 @@ export async function loadWorkspaceRows(
       label: row.action,
       detail: row.entity_type ?? "",
       date: row.created_at,
+      // Which product it was: the entry itself only says "update".
+      ...(row.product_id && row.action.toLowerCase() !== "delete"
+        ? { href: `/dashboard/products/${row.product_id}` }
+        : {}),
     })),
   };
 }

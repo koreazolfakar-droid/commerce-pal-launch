@@ -300,7 +300,7 @@ export function ReadyToReceive({
                     {po.poNumber}
                   </button>
                   <div className="rc-queue-meta">
-                    <span>{po.supplierName}</span>
+                    <bdi>{po.supplierName}</bdi>
                     {expected ? (
                       <span className={overdue ? "rc-overdue" : ""}>
                         {overdue ? `${t("Overdue")} · ` : ar ? "متوقّع " : "Due "}

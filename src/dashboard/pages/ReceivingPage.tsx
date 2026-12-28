@@ -334,6 +334,9 @@ export default function ReceivingPage({
       : purchaseOrderId && purchaseOrders.find((po) => po.id === purchaseOrderId)?.poNumber,
   );
   const selectedReceipt = receivings.find((receipt) => receipt.id === selectedReceiptId) ?? null;
+  // Costs on a receipt are in its order's currency, not always dollars.
+  const selectedReceiptCurrency =
+    purchaseOrders.find((po) => po.id === selectedReceipt?.purchaseOrderId)?.currency ?? "USD";
 
   const filteredPurchaseOrders = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -1773,6 +1776,7 @@ export default function ReceivingPage({
                 <select
                   value={receivingPoId}
                   onChange={(event) => selectReceivingPo(event.target.value)}
+                  dir={receivingPoId ? "ltr" : undefined}
                   className="rc-input"
                 >
                   <option value="">{t("Select open PO")}</option>
@@ -2142,7 +2146,7 @@ export default function ReceivingPage({
                       {t("Receipt #")} {receipt.receiptNumber}
                     </button>
                     <div className="rc-queue-meta">
-                      <span>{receipt.supplierName}</span>
+                      <bdi>{receipt.supplierName}</bdi>
                       <span>
                         {lang === "ar" ? "أمر الشراء" : t("PO")} <bdi>{receipt.poNumber}</bdi>
                       </span>
@@ -2226,7 +2230,9 @@ export default function ReceivingPage({
                       </button>
                     </td>
                     <td className="max-w-[16rem]">
-                      <div className="truncate font-medium">{receipt.supplierName}</div>
+                      <div className="truncate font-medium">
+                        <bdi>{receipt.supplierName}</bdi>
+                      </div>
                       <span className="rc-sub truncate">
                         {lang === "ar" ? "أمر الشراء" : t("PO")} <bdi>{receipt.poNumber}</bdi>
                       </span>
@@ -2341,7 +2347,7 @@ export default function ReceivingPage({
                 {selectedReceipt.invoiceNumber}
               </h2>
               <div className="rc-card-sub">
-                {selectedReceipt.supplierName} {t("· PO")} {selectedReceipt.poNumber} ·{" "}
+                <bdi>{selectedReceipt.supplierName}</bdi> {t("· PO")} {selectedReceipt.poNumber} ·{" "}
                 {formatDateTime(selectedReceipt.receivedAt, lang)}
               </div>
             </div>
@@ -2380,14 +2386,14 @@ export default function ReceivingPage({
                         </span>
                       ) : null}
                       {line.freeQuantity > 0 ? (
-                        <div className="mt-1 text-[10px] font-semibold text-emerald-700">
+                        <div className="mt-1 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
                           {lang === "ar"
                             ? `منها ${line.freeQuantity} مجاني`
                             : `${line.freeQuantity} of these are free`}
                         </div>
                       ) : null}
                       {line.rejectedQuantity > 0 ? (
-                        <div className="mt-1 text-[10px] font-semibold text-amber-600">
+                        <div className="mt-1 text-xs font-semibold text-amber-700 dark:text-amber-300">
                           {lang === "ar" ? "مرفوض" : "Rejected"} {line.rejectedQuantity}:{" "}
                           {line.rejectionReason}
                         </div>
@@ -2403,9 +2409,9 @@ export default function ReceivingPage({
                       {line.missingQuantity}
                     </td>
                     <td className={`is-num ${line.difference > 0 ? "rc-variance is-off" : ""}`}>
-                      {line.difference}
+                      <bdi dir="ltr">{line.difference}</bdi>
                     </td>
-                    <td className="is-num">{money(line.unitCost)}</td>
+                    <td className="is-num">{money(line.unitCost, selectedReceiptCurrency)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -2427,7 +2433,7 @@ export default function ReceivingPage({
       ) : null}
 
       {error ? (
-        <div className="mt-4 rounded-xl border border-amber-100 bg-amber-50 px-4 py-3 text-[11px] text-amber-700">
+        <div className="mt-4 rounded-xl border border-amber-100 bg-amber-50 px-4 py-3 text-xs text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
           {t("Last refresh warning:")} {error}
         </div>
       ) : null}

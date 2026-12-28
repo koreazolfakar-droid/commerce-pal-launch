@@ -223,7 +223,7 @@ export default function SeoPage() {
           {ar
             ? "صفحتا الرئيسية والماركات تقرآن هذه البيانات مباشرة. يمكنك تجهيز صفحات أخرى هنا، لكنها لا تظهر إلا في الصفحات المربوطة بها."
             : t(
-                "Home and Brands routes consume cms_seo_pages directly. Other page slugs can be prepared here, but only affect routes that explicitly call cmsSeoPage.",
+                "The Home and Brands pages read this data directly. You can prepare other pages here, but it only appears on pages connected to it.",
               )}
         </p>
       </div>

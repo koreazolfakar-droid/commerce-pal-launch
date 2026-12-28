@@ -282,6 +282,8 @@ export const messageTranslationsAr: Record<string, string> = {
   "Could not revoke other sessions.": "تعذّر إنهاء الجلسات الأخرى.",
   "Dashboard session expired after 30 minutes of inactivity.":
     "انتهت الجلسة بعد 30 دقيقة بدون نشاط.",
+  "Passkey authentication is not available for this dashboard yet.":
+    "الدخول بمفاتيح المرور غير متاح بعد لهذه اللوحة.",
   "Passkey removed.": "تمت إزالة مفتاح المرور.",
   "Passkey renamed.": "تمت إعادة تسمية مفتاح المرور.",
   "Passkey could not be registered. Try again.": "تعذّر تسجيل مفتاح المرور. جرّب من جديد.",

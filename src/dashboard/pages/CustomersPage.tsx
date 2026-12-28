@@ -259,7 +259,7 @@ export default function CustomersPage() {
           <span className="text-xs text-muted-foreground">
             {t("Avg. lifetime value")}:{" "}
             <span className="font-semibold tabular-nums text-foreground">
-              {stats ? money(stats.averageLifetimeValue) : "—"}
+              <bdi dir="ltr">{stats ? money(stats.averageLifetimeValue) : "—"}</bdi>
             </span>
           </span>
         </div>

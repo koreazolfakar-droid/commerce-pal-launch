@@ -1,3 +1,4 @@
+import { customerNameLabel } from "@/dashboard/lib/orderLabels";
 import DashboardWorkTools from "@/dashboard/components/layout/DashboardWorkTools";
 import { PageTitle } from "@/dashboard/components/layout/PageTitle";
 import { downloadCsv } from "@/dashboard/lib/exportCsv";
@@ -831,7 +832,7 @@ export function DashboardReport({ analyticsView = false }: { analyticsView?: boo
                       >
                         <span className="sc-ov-order-main">
                           <span className="sc-ov-order-title">
-                            <bdi>{order.customer || "—"}</bdi>
+                            <bdi>{customerNameLabel(order.customer, lang) || "—"}</bdi>
                           </span>
                           <span className="sc-ov-muted sc-ov-order-meta">
                             <bdi className="sc-ov-order-number">#{order.orderNumber}</bdi>

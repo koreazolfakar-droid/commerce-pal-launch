@@ -69,6 +69,7 @@ function harness() {
     "@/dashboard/components/layout/DashboardWorkTools": { default: "DashboardWorkTools" },
     "@/dashboard/i18n": { useLanguage: () => ({ t, lang: "en" }) },
     "@/dashboard/components/layout/PageTitle": { PageTitle: "PageTitle" },
+    "@/dashboard/lib/orderLabels": { customerNameLabel: (name) => name },
     "@/dashboard/lib/exportCsv": { downloadCsv: (...args) => downloads.push(args) },
     "@/dashboard/lib/format": {
       MONEY_LOCALE: "en-US",

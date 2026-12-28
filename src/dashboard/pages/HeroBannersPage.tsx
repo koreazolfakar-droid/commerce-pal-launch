@@ -765,8 +765,13 @@ export default function HeroBannersPage() {
   ).length;
   const editorMode = selected ? "edit" : "create";
   const editorTitle = selected
-    ? selected.titleEn || selected.titleAr || "Untitled hero"
-    : "Create hero slide";
+    ? (lang === "ar"
+        ? selected.titleAr || selected.titleEn
+        : selected.titleEn || selected.titleAr) ||
+      (lang === "ar" ? "شريحة بدون عنوان" : "Untitled hero")
+    : lang === "ar"
+      ? "إنشاء شريحة"
+      : "Create hero slide";
   const editorSubtitle = selected
     ? lang === "ar"
       ? `آخر تحديث ${formatDateTime(selected.updatedAt, lang)}`
@@ -883,7 +888,10 @@ export default function HeroBannersPage() {
                   </div>
                   <div className="min-w-0">
                     <div className="truncate text-[13px] font-semibold text-foreground">
-                      {slide.titleEn || slide.titleAr || `Slide ${index + 1}`}
+                      {(lang === "ar"
+                        ? slide.titleAr || slide.titleEn
+                        : slide.titleEn || slide.titleAr) ||
+                        (lang === "ar" ? `شريحة ${index + 1}` : `Slide ${index + 1}`)}
                     </div>
                     <div className="mt-1 flex items-center gap-1.5">
                       <span className="sc-sf-pill" data-tone={badge.tone}>

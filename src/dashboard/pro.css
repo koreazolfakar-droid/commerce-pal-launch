@@ -830,8 +830,21 @@ html:not(.dark) .dashboard-theme-scope :is(
     min-height: 44px;
   }
 }
+.dashboard-theme-scope .dashboard-breadcrumb:has(.dashboard-breadcrumb-record) {
+  flex: 0 1 auto;
+  flex-wrap: nowrap;
+  min-width: 0;
+  white-space: nowrap;
+}
+.dashboard-theme-scope .dashboard-section-links:has(.dashboard-breadcrumb-record) {
+  flex-wrap: nowrap;
+}
+.dashboard-theme-scope .dashboard-back-link {
+  flex: none;
+}
 .dashboard-theme-scope .dashboard-breadcrumb-record {
-  max-width: min(28rem, 60vw);
+  min-width: 0;
+  max-width: 28rem;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -971,4 +984,12 @@ html:not(.dark) .dashboard-theme-scope :is(
 }
 [dir="rtl"] :where(.dashboard-theme-scope .truncate:not(.text-center, .text-end, .text-left)) {
   text-align: right;
+}
+
+/* The taller links on phones do not push the page title further down. */
+@media (max-width: 767px) and (pointer: coarse) {
+  .dashboard-theme-scope .dashboard-breadcrumb,
+  .dashboard-theme-scope .dashboard-back-link {
+    margin-block: -0.625rem;
+  }
 }

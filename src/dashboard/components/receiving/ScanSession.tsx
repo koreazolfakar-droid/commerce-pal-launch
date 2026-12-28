@@ -21,6 +21,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { toast } from "@/dashboard/lib/toast";
+import { useDashboardRecordLabel } from "@/dashboard/lib/recordLabel";
 import { useLocation } from "wouter";
 import DashboardConfirmDialog from "@/dashboard/components/DashboardConfirmDialog";
 import DashboardLoadError from "@/dashboard/components/DashboardLoadError";
@@ -120,6 +121,7 @@ export function ScanSession({ poId }: { poId: string }) {
 
   const saved = useMemo(() => readSaved(poId), [poId]);
   const [state, setState] = useState<ScanState | null>(null);
+  useDashboardRecordLabel(state?.poNumber);
   const [exceptions, setExceptions] = useState<ScanException[]>([]);
   const [loadError, setLoadError] = useState("");
   const [queue, setQueue] = useState<QueueSnapshot>({ pending: saved.pending, stalled: false });

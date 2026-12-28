@@ -93,80 +93,89 @@ export default function ReceivingDetailPage({ id }: { id: string }) {
     "supplier_invoice" | "packing_list" | "other"
   >("supplier_invoice");
 
-  const load = useCallback(async (preserveDrafts = false) => {
-    const request = ++requestVersion.current;
-    setLoading(true);
-    setError("");
-    setReceipt((current) => current?.id === id ? current : null);
-    try {
-      const [detail, nextGifts] = await Promise.all([loadReceivingDetail(id), loadReceivingGifts(id)]);
-      if (request !== requestVersion.current || !mounted.current || activeId.current !== id) return;
-      const found = detail.receipt;
-      if (!found) throw new Error("Receiving record was not found.");
-      setReceipt(found);
-      setPo(detail.purchaseOrder);
-      setEvents(detail.events);
-      setAttachments(detail.attachments);
-      setGifts(nextGifts);
-      setIsAdmin(detail.role === "admin");
-      // Document and serial operations must not discard other unsaved invoice/line edits.
-      if (!preserveDrafts) {
-      setInvoiceNumber(found.invoiceNumber);
-      setEmployeeLabel(found.employee === "Authenticated staff" ? "" : found.employee);
-      setReceivingNotes(found.notes ?? "");
-      setLineDrafts(
-        Object.fromEntries(
-          found.items.map((line) => [
-            line.id,
-            {
-              received: String(line.receivedQuantity),
-              damaged: String(line.damagedQuantity),
-              free: String(line.freeQuantity),
-              freeTyped: false,
-              rejected: String(line.rejectedQuantity),
-              rejectionReason: line.rejectionReason ?? "",
-              unitCost: String(line.unitCost),
-              overageConfirmed: line.overageQuantity > 0,
-              overageReason: line.overageReason ?? "",
-            },
-          ]),
-        ),
-      );
-      setSerialDrafts(
-        Object.fromEntries(
-          found.items.map((line) => [
-            line.id,
-            line.serials.map((serial) => ({
-              key: serial.id,
-              serialNumber: serial.serialNumber,
-              imei1: serial.imei1,
-              imei2: serial.imei2,
-              condition: serial.condition,
-            })),
-          ]),
-        ),
-      );
-      } else {
-        // Free units that follow the order take the number the database settled on.
-        setLineDrafts((current) =>
-          Object.fromEntries(
-            Object.entries(current).map(([lineId, draft]) => {
-              const line = found.items.find((item) => item.id === lineId);
-              return line && !draft.freeTyped && Number(draft.received) === line.receivedQuantity
-                ? [lineId, { ...draft, free: String(line.freeQuantity) }]
-                : [lineId, draft];
-            }),
-          ),
-        );
-      }
+  const load = useCallback(
+    async (preserveDrafts = false) => {
+      const request = ++requestVersion.current;
+      setLoading(true);
       setError("");
-    } catch (cause) {
-      if (request !== requestVersion.current || !mounted.current || activeId.current !== id) return;
-      setError(cause instanceof Error ? cause.message : "Unable to load receiving record.");
-    } finally {
-      if (request === requestVersion.current && mounted.current && activeId.current === id) setLoading(false);
-    }
-  }, [id]);
+      setReceipt((current) => (current?.id === id ? current : null));
+      try {
+        const [detail, nextGifts] = await Promise.all([
+          loadReceivingDetail(id),
+          loadReceivingGifts(id),
+        ]);
+        if (request !== requestVersion.current || !mounted.current || activeId.current !== id)
+          return;
+        const found = detail.receipt;
+        if (!found) throw new Error("Receiving record was not found.");
+        setReceipt(found);
+        setPo(detail.purchaseOrder);
+        setEvents(detail.events);
+        setAttachments(detail.attachments);
+        setGifts(nextGifts);
+        setIsAdmin(detail.role === "admin");
+        // Document and serial operations must not discard other unsaved invoice/line edits.
+        if (!preserveDrafts) {
+          setInvoiceNumber(found.invoiceNumber);
+          setEmployeeLabel(found.employee === "Authenticated staff" ? "" : found.employee);
+          setReceivingNotes(found.notes ?? "");
+          setLineDrafts(
+            Object.fromEntries(
+              found.items.map((line) => [
+                line.id,
+                {
+                  received: String(line.receivedQuantity),
+                  damaged: String(line.damagedQuantity),
+                  free: String(line.freeQuantity),
+                  freeTyped: false,
+                  rejected: String(line.rejectedQuantity),
+                  rejectionReason: line.rejectionReason ?? "",
+                  unitCost: String(line.unitCost),
+                  overageConfirmed: line.overageQuantity > 0,
+                  overageReason: line.overageReason ?? "",
+                },
+              ]),
+            ),
+          );
+          setSerialDrafts(
+            Object.fromEntries(
+              found.items.map((line) => [
+                line.id,
+                line.serials.map((serial) => ({
+                  key: serial.id,
+                  serialNumber: serial.serialNumber,
+                  imei1: serial.imei1,
+                  imei2: serial.imei2,
+                  condition: serial.condition,
+                })),
+              ]),
+            ),
+          );
+        } else {
+          // Free units that follow the order take the number the database settled on.
+          setLineDrafts((current) =>
+            Object.fromEntries(
+              Object.entries(current).map(([lineId, draft]) => {
+                const line = found.items.find((item) => item.id === lineId);
+                return line && !draft.freeTyped && Number(draft.received) === line.receivedQuantity
+                  ? [lineId, { ...draft, free: String(line.freeQuantity) }]
+                  : [lineId, draft];
+              }),
+            ),
+          );
+        }
+        setError("");
+      } catch (cause) {
+        if (request !== requestVersion.current || !mounted.current || activeId.current !== id)
+          return;
+        setError(cause instanceof Error ? cause.message : "Unable to load receiving record.");
+      } finally {
+        if (request === requestVersion.current && mounted.current && activeId.current === id)
+          setLoading(false);
+      }
+    },
+    [id],
+  );
 
   useEffect(() => {
     mounted.current = true;
@@ -208,8 +217,16 @@ export default function ReceivingDetailPage({ id }: { id: string }) {
 
   const reasonText: Record<AdminReason, string> =
     lang === "ar"
-      ? { price: "فرق السعر أكثر من 2%", excess: "كمية أكثر من المطلوب", free: "المجاني مختلف عن الطلب" }
-      : { price: "price differs by more than 2%", excess: "more units than ordered", free: "free units differ from the order" };
+      ? {
+          price: "فرق السعر أكثر من 2%",
+          excess: "كمية أكثر من المطلوب",
+          free: "المجاني مختلف عن الطلب",
+        }
+      : {
+          price: "price differs by more than 2%",
+          excess: "more units than ordered",
+          free: "free units differ from the order",
+        };
   // Preview only: the database checks the same limits when the receipt is approved.
   const adminLimits =
     receipt?.status !== "draft" || isAdmin
@@ -247,7 +264,11 @@ export default function ReceivingDetailPage({ id }: { id: string }) {
       const rejectedQuantity = Number(draft.rejected);
       const freeQuantity = Number(draft.free);
 
-      if (!draft.received.trim() || !Number.isSafeInteger(receivedQuantity) || receivedQuantity < 0) {
+      if (
+        !draft.received.trim() ||
+        !Number.isSafeInteger(receivedQuantity) ||
+        receivedQuantity < 0
+      ) {
         throw new Error(`${line.title}: received quantity must be a non-negative whole number.`);
       }
       if (!draft.damaged.trim() || !Number.isSafeInteger(damagedQuantity) || damagedQuantity < 0) {
@@ -267,7 +288,11 @@ export default function ReceivingDetailPage({ id }: { id: string }) {
             : `${line.title}: write why the units were rejected.`,
         );
       }
-      if (!Number.isSafeInteger(freeQuantity) || freeQuantity < 0 || freeQuantity > receivedQuantity) {
+      if (
+        !Number.isSafeInteger(freeQuantity) ||
+        freeQuantity < 0 ||
+        freeQuantity > receivedQuantity
+      ) {
         throw new Error(
           lang === "ar"
             ? `${line.title}: القطع المجانية يجب ألا تتجاوز المستلمة.`
@@ -310,7 +335,8 @@ export default function ReceivingDetailPage({ id }: { id: string }) {
   };
 
   const persistReceivingDraft = async (reloadAfter = true) => {
-    if (!receipt || receipt.id !== id || receipt.status !== "draft") throw new Error("Receiving draft is not loaded.");
+    if (!receipt || receipt.id !== id || receipt.status !== "draft")
+      throw new Error("Receiving draft is not loaded.");
     if (!invoiceNumber.trim()) throw new Error("Invoice number is required.");
 
     const lines = buildReceivingDraftLines();
@@ -325,7 +351,9 @@ export default function ReceivingDetailPage({ id }: { id: string }) {
 
     if (!mounted.current || activeId.current !== id) return null;
     if (typeof nextUpdatedAt === "string") {
-      setReceipt((current) => current?.id === id ? { ...current, updatedAt: nextUpdatedAt } : current);
+      setReceipt((current) =>
+        current?.id === id ? { ...current, updatedAt: nextUpdatedAt } : current,
+      );
     }
     if (reloadAfter) {
       await load(true);
@@ -335,7 +363,15 @@ export default function ReceivingDetailPage({ id }: { id: string }) {
   };
 
   const saveReceivingDraft = async () => {
-    if (!receipt || receipt.id !== id || receipt.status !== "draft" || saving || loading || mutationLock.current) return;
+    if (
+      !receipt ||
+      receipt.id !== id ||
+      receipt.status !== "draft" ||
+      saving ||
+      loading ||
+      mutationLock.current
+    )
+      return;
     mutationLock.current = true;
     try {
       setSaving(true);
@@ -352,7 +388,15 @@ export default function ReceivingDetailPage({ id }: { id: string }) {
   };
 
   const saveSerials = async (lineId: string) => {
-    if (!receipt || receipt.id !== id || receipt.status !== "draft" || saving || loading || mutationLock.current) return;
+    if (
+      !receipt ||
+      receipt.id !== id ||
+      receipt.status !== "draft" ||
+      saving ||
+      loading ||
+      mutationLock.current
+    )
+      return;
     if (!receipt.items.some((line) => line.id === lineId)) return;
     mutationLock.current = true;
     setSaving(true);
@@ -371,9 +415,21 @@ export default function ReceivingDetailPage({ id }: { id: string }) {
   };
 
   const approve = async () => {
-    if (!receipt || receipt.id !== id || receipt.status !== "draft" || saving || loading || mutationLock.current) return;
     if (
-      !window.confirm(localizeMessage(`Approve receiving #${receipt.receiptNumber}? Latest draft fields and serials will be saved first, then stock will update.`))
+      !receipt ||
+      receipt.id !== id ||
+      receipt.status !== "draft" ||
+      saving ||
+      loading ||
+      mutationLock.current
+    )
+      return;
+    if (
+      !window.confirm(
+        localizeMessage(
+          `Approve receiving #${receipt.receiptNumber}? Latest draft fields and serials will be saved first, then stock will update.`,
+        ),
+      )
     )
       return;
     mutationLock.current = true;
@@ -403,7 +459,15 @@ export default function ReceivingDetailPage({ id }: { id: string }) {
   };
 
   const voidDraft = async () => {
-    if (!receipt || receipt.id !== id || receipt.status !== "draft" || saving || loading || mutationLock.current) return;
+    if (
+      !receipt ||
+      receipt.id !== id ||
+      receipt.status !== "draft" ||
+      saving ||
+      loading ||
+      mutationLock.current
+    )
+      return;
     const reason = window.prompt("Reason for voiding this receiving draft?")?.trim();
     if (!reason) return;
     mutationLock.current = true;
@@ -444,9 +508,9 @@ export default function ReceivingDetailPage({ id }: { id: string }) {
     }
   };
 
-
   const removeAttachment = async (attachment: ProcurementAttachment) => {
-    if (!receipt || receipt.id !== id || !isAdmin || saving || loading || mutationLock.current) return;
+    if (!receipt || receipt.id !== id || !isAdmin || saving || loading || mutationLock.current)
+      return;
     if (!window.confirm(t("Delete this attachment?"))) return;
     mutationLock.current = true;
     setSaving(true);
@@ -509,8 +573,18 @@ export default function ReceivingDetailPage({ id }: { id: string }) {
       : `${value > 0 ? "+" : ""}${money(value, currency)} / ${lang === "ar" ? "قطعة" : "unit"}`;
 
   return (
-    <fieldset disabled={saving || loading} aria-busy={saving || loading} className="rc-page min-w-0">
-      {saving ? <p role="status" className="mb-3 text-sm text-muted-foreground">{lang === "ar" ? "جارٍ حفظ الاستلام… انتظر اكتمال العملية." : "Saving receiving… Wait for the operation to complete."}</p> : null}
+    <fieldset
+      disabled={saving || loading}
+      aria-busy={saving || loading}
+      className="rc-page min-w-0"
+    >
+      {saving ? (
+        <p role="status" className="mb-3 text-sm text-muted-foreground">
+          {lang === "ar"
+            ? "جارٍ حفظ الاستلام… انتظر اكتمال العملية."
+            : "Saving receiving… Wait for the operation to complete."}
+        </p>
+      ) : null}
       <header className="rc-detail-head">
         <div className="min-w-0">
           <button
@@ -533,7 +607,7 @@ export default function ReceivingDetailPage({ id }: { id: string }) {
             <span>
               {lang === "ar" ? "أمر الشراء" : t("PO")} <bdi>{receipt.poNumber}</bdi>
             </span>
-            <span>{receipt.supplierName}</span>
+            <bdi>{receipt.supplierName}</bdi>
           </div>
         </div>
 
@@ -676,9 +750,7 @@ export default function ReceivingDetailPage({ id }: { id: string }) {
             {!receipt.items.length ? (
               <div className="rc-empty">
                 <div className="rc-empty-text">
-                  {lang === "ar"
-                    ? "ما في بنود بهالاستلام."
-                    : "This receipt has no lines."}
+                  {lang === "ar" ? "ما في بنود بهالاستلام." : "This receipt has no lines."}
                 </div>
               </div>
             ) : null}
@@ -720,7 +792,9 @@ export default function ReceivingDetailPage({ id }: { id: string }) {
                               </div>
                               <div>
                                 <span className="rc-metric-label">{t("Remaining before")}</span>
-                                <span className="rc-metric-value">{line.remainingQuantityBefore}</span>
+                                <span className="rc-metric-value">
+                                  {line.remainingQuantityBefore}
+                                </span>
                               </div>
                               <label>
                                 <span className="rc-metric-label">{t("Received")}</span>
@@ -788,7 +862,10 @@ export default function ReceivingDetailPage({ id }: { id: string }) {
                                   onChange={(event) =>
                                     setLineDrafts((current) => ({
                                       ...current,
-                                      [line.id]: { ...current[line.id], damaged: event.target.value },
+                                      [line.id]: {
+                                        ...current[line.id],
+                                        damaged: event.target.value,
+                                      },
                                     }))
                                   }
                                   className="rc-input"
@@ -807,7 +884,10 @@ export default function ReceivingDetailPage({ id }: { id: string }) {
                                   onChange={(event) =>
                                     setLineDrafts((current) => ({
                                       ...current,
-                                      [line.id]: { ...current[line.id], rejected: event.target.value },
+                                      [line.id]: {
+                                        ...current[line.id],
+                                        rejected: event.target.value,
+                                      },
                                     }))
                                   }
                                   className="rc-input"
@@ -838,7 +918,10 @@ export default function ReceivingDetailPage({ id }: { id: string }) {
                                   onChange={(event) =>
                                     setLineDrafts((current) => ({
                                       ...current,
-                                      [line.id]: { ...current[line.id], unitCost: event.target.value },
+                                      [line.id]: {
+                                        ...current[line.id],
+                                        unitCost: event.target.value,
+                                      },
                                     }))
                                   }
                                   className="rc-input"
@@ -848,7 +931,9 @@ export default function ReceivingDetailPage({ id }: { id: string }) {
                                 >
                                   {variance(draftPriceVariance)}
                                 </span>
-                                {Number(draft?.free) > 0 && received > 0 && Number.isFinite(unitCost) ? (
+                                {Number(draft?.free) > 0 &&
+                                received > 0 &&
+                                Number.isFinite(unitCost) ? (
                                   <span className="rc-effective">
                                     {lang === "ar" ? "بعد توزيع المجاني" : "With free units"}{" "}
                                     <bdi>
@@ -905,7 +990,9 @@ export default function ReceivingDetailPage({ id }: { id: string }) {
                                 <input
                                   value={draft?.overageReason ?? ""}
                                   maxLength={500}
-                                  aria-label={t("Reason required for receiving above remaining PO quantity")}
+                                  aria-label={t(
+                                    "Reason required for receiving above remaining PO quantity",
+                                  )}
                                   onChange={(event) =>
                                     setLineDrafts((current) => ({
                                       ...current,
@@ -939,7 +1026,9 @@ export default function ReceivingDetailPage({ id }: { id: string }) {
                         ].map(([label, value]) => (
                           <div key={label}>
                             <dt>{t(String(label))}</dt>
-                            <dd>{value}</dd>
+                            <dd>
+                              <bdi dir="ltr">{value}</bdi>
+                            </dd>
                           </div>
                         ))}
                         <div>
@@ -1022,7 +1111,9 @@ export default function ReceivingDetailPage({ id }: { id: string }) {
                                 setSerialDrafts((current) => ({
                                   ...current,
                                   [line.id]: (current[line.id] ?? []).map((item) =>
-                                    item.key === row.key ? { ...item, imei1: e.target.value } : item,
+                                    item.key === row.key
+                                      ? { ...item, imei1: e.target.value }
+                                      : item,
                                   ),
                                 }))
                               }
@@ -1040,7 +1131,9 @@ export default function ReceivingDetailPage({ id }: { id: string }) {
                                 setSerialDrafts((current) => ({
                                   ...current,
                                   [line.id]: (current[line.id] ?? []).map((item) =>
-                                    item.key === row.key ? { ...item, imei2: e.target.value } : item,
+                                    item.key === row.key
+                                      ? { ...item, imei2: e.target.value }
+                                      : item,
                                   ),
                                 }))
                               }
@@ -1060,7 +1153,10 @@ export default function ReceivingDetailPage({ id }: { id: string }) {
                                   ...current,
                                   [line.id]: (current[line.id] ?? []).map((item) =>
                                     item.key === row.key
-                                      ? { ...item, condition: e.target.value as "usable" | "damaged" }
+                                      ? {
+                                          ...item,
+                                          condition: e.target.value as "usable" | "damaged",
+                                        }
                                       : item,
                                   ),
                                 }))
@@ -1139,7 +1235,10 @@ export default function ReceivingDetailPage({ id }: { id: string }) {
                 ["Invoice Number", receipt.invoiceNumber],
                 ["Receiving Employee", receipt.employee],
                 ["Received At", formatDateTime(receipt.receivedAt, lang)],
-                ["Approved At", receipt.approvedAt ? formatDateTime(receipt.approvedAt, lang) : "—"],
+                [
+                  "Approved At",
+                  receipt.approvedAt ? formatDateTime(receipt.approvedAt, lang) : "—",
+                ],
                 ["Usable Units", String(receipt.stockUnits)],
                 ["Damaged Units", String(receipt.damagedUnits)],
               ].map(([label, value]) => (

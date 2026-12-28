@@ -199,6 +199,7 @@
   font-size: 0.75rem;
 }
 .dashboard-theme-scope .rc-queue-meta > :is(span, bdi) {
+  unicode-bidi: plaintext;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -433,6 +434,7 @@
   font-size: 0.75rem;
 }
 .dashboard-theme-scope .rc-facts dd {
+  unicode-bidi: plaintext;
   margin: 0.125rem 0 0;
   overflow: hidden;
   font-size: 0.8125rem;
@@ -440,6 +442,9 @@
   font-variant-numeric: tabular-nums;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+[dir="rtl"] .dashboard-theme-scope :is(.rc-facts dd, .rc-queue-meta > :is(span, bdi)) {
+  text-align: right;
 }
 .dashboard-theme-scope .rc-card-actions {
   display: flex;
@@ -627,6 +632,8 @@
   }
   .dashboard-theme-scope .rc-lines tbody td {
     display: grid;
+    align-content: start;
+    justify-items: start;
     gap: 0.25rem;
     padding: 0 !important;
     border: 0;

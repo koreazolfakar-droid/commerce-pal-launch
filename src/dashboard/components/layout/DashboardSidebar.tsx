@@ -200,6 +200,18 @@ export default function Sidebar({
     return () => window.removeEventListener("keydown", closeOnEscape);
   }, [mobileOpen, setMobileOpen]);
 
+  // Sections near the end of the list (Care, content, settings) opened with
+  // their own entry scrolled out of sight. Only the list itself moves.
+  useEffect(() => {
+    const list = sidebarRef.current?.querySelector<HTMLElement>(".dashboard-sidebar-scroll");
+    const active = list?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!list || !active) return;
+    const view = list.getBoundingClientRect();
+    const item = active.getBoundingClientRect();
+    if (item.top >= view.top && item.bottom <= view.bottom) return;
+    list.scrollTop += item.top - view.top - (view.height - item.height) / 2;
+  }, [location, mobileOpen, smallSidebar, careAccess.capabilities, identity.role]);
+
   useEffect(() => {
     if (!mobileOpen) return;
     const previousOverflow = document.body.style.overflow;

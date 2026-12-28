@@ -473,7 +473,7 @@ export default function SecurityPage() {
         {passkeyError ? (
           <div className="p-4">
             <div className="sc-set-notice is-warn !mb-0" role="status">
-              <p>{passkeyError}</p>
+              <p>{localizeMessage(passkeyError)}</p>
             </div>
           </div>
         ) : passkeys.length ? (

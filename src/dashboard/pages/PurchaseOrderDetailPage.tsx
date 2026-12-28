@@ -754,7 +754,7 @@ export default function PurchaseOrderDetailPage({ id }: { id: string }) {
             </div>
             <dl className="sc-po-dl">
               <DetailRow label={t("Supplier")}>
-                <span className="sc-po-strong">{po.supplierName}</span>
+                <bdi className="sc-po-strong">{po.supplierName}</bdi>
                 {supplier?.phone ? (
                   <span className="sc-po-dl-extra">
                     <bdi dir="ltr">{supplier.phone}</bdi>
