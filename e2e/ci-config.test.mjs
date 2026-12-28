@@ -26,7 +26,6 @@ test("GitHub Storefront CI is the automatic validation gate", async () => {
   assert.match(workflow, /bun audit --audit-level=high/);
   assert.match(workflow, /bun run typecheck/);
   assert.match(workflow, /bun run lint/);
-  assert.match(workflow, /node --test e2e\/dashboard-\*\.test\.mjs/);
   assert.match(workflow, /bun run test:unit/);
   assert.match(workflow, /bun run test:ssr/);
   assert.match(workflow, /bun run build/);

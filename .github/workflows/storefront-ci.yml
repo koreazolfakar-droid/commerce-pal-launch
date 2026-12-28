@@ -19,6 +19,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # "validate" is the status check the main ruleset requires. Keep the job name, keep it
+  # unique across workflows, and never give it an `if:` (a skipped job counts as passed).
   validate:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -47,9 +49,7 @@ jobs:
           node scripts/security-gate.mjs
           node scripts/android-security-gate.mjs
 
-      - name: Dashboard security regression tests
-        run: node --test e2e/dashboard-*.test.mjs
-
+      # Runs every e2e/*.test.mjs, the dashboard-*.test.mjs security regressions included.
       - name: Unit, security regression and architecture tests
         run: bun run test:unit
 

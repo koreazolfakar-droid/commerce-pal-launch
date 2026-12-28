@@ -1,6 +1,8 @@
 version: 2
 updates:
-  - package-ecosystem: npm
+  # The project installs from bun.lock with --frozen-lockfile. Only the bun ecosystem
+  # updates that file; npm pull requests change package.json alone and fail every install.
+  - package-ecosystem: bun
     directory: /
     schedule:
       interval: weekly
@@ -18,3 +20,14 @@ updates:
         update-types:
           - patch
           - minor
+
+  # Dependabot has no security updates for bun, so npm stays for those only:
+  # a limit of 0 turns off its version updates, not its security updates.
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0
+    labels:
+      - dependencies
+      - security

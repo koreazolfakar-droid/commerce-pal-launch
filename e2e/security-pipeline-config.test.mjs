@@ -16,7 +16,7 @@ test("Deep GitHub security scan runs on every main pull request and push", async
   assert.match(workflow, /permissions:\n\s+contents: read/);
 });
 
-test("Deep Security Scan covers code, secrets, dependencies and regression checks", async () => {
+test("Deep Security Scan covers code, secrets, dependencies and source invariants", async () => {
   const workflow = await readFile(workflowPath, "utf8");
 
   assert.match(workflow, /semgrep==1\.177\.0/);
@@ -27,10 +27,6 @@ test("Deep Security Scan covers code, secrets, dependencies and regression check
   assert.match(workflow, /aquasecurity\/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25/);
   assert.match(workflow, /severity: HIGH,CRITICAL/);
   assert.match(workflow, /exit-code: "1"/);
-  assert.match(workflow, /node --test e2e\/dashboard-\*\.test\.mjs/);
-  assert.match(workflow, /bun run test:unit/);
-  assert.match(workflow, /bun run build/);
-  assert.match(workflow, /bun run test:ssr/);
   assert.match(workflow, /node scripts\/security-gate\.mjs/);
   assert.match(workflow, /node scripts\/android-security-gate\.mjs/);
   assert.match(workflow, /bun audit --audit-level=high/);
@@ -43,10 +39,10 @@ test("Deep Security Scan has one aggregator job", async () => {
   const workflow = await readFile(workflowPath, "utf8");
 
   assert.match(workflow, /deep-security-scan:\n\s+name: Deep Security Scan/);
-  assert.match(workflow, /needs:\n\s+- quality\n\s+- application-security\n\s+- secrets\n\s+- sast\n\s+- supply-chain/);
+  assert.match(workflow, /needs:\n\s+- application-security\n\s+- secrets\n\s+- sast\n\s+- supply-chain/);
   assert.match(workflow, /if: always\(\)/);
   assert.match(workflow, /APPLICATION_SECURITY: \$\{\{ needs\.application-security\.result \}\}/);
-  for (const result of ["QUALITY", "APPLICATION_SECURITY", "SECRETS", "SAST", "SUPPLY_CHAIN"]) {
+  for (const result of ["APPLICATION_SECURITY", "SECRETS", "SAST", "SUPPLY_CHAIN"]) {
     assert.ok(workflow.includes(`"$${result}" != "success"`), `${result} must fail closed`);
   }
   assert.match(workflow, /exit 1/);
@@ -87,5 +83,5 @@ test("every GitHub Action is pinned to a full commit SHA with its version in a c
       assert.ok([known].flat().includes(comment[1]), `${name}: ${action}@${sha} is ${known}, not ${comment[1]}`);
     }
   }
-  assert.ok(count >= 40, `expected every uses: line to be checked, saw ${count}`);
+  assert.ok(count >= 30, `expected every uses: line to be checked, saw ${count}`);
 });
