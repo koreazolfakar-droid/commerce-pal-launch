@@ -1,320 +1,362 @@
-import { useDashboardRecordLabel } from "@/dashboard/lib/recordLabel";
 import "@/dashboard/styles/catalog.css";
-import DashboardLoadError from "@/dashboard/components/DashboardLoadError";
-import { dashboardListHref } from "@/dashboard/lib/listContext";
-import ContentAiAssist from "@/dashboard/components/ai/ContentAiAssist";
-import { useLanguage } from "@/dashboard/i18n";
-import { useDashboardUnsavedChanges } from "@/dashboard/hooks/useDashboardUnsavedChanges";
+import "@/dashboard/styles/collections.css";
+import { ExternalLink, Loader2, Save, Trash2 } from "lucide-react";
 import {
-  ArrowDown,
-  ArrowUp,
-  Loader2,
-  Package,
-  Plus,
-  Save,
-  Search,
-  Trash2,
-} from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { toast } from "@/dashboard/lib/toast";
-import { Link, useLocation } from "wouter";
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+  type KeyboardEvent,
+} from "react";
+import { useLocation } from "wouter";
 import DashboardConfirmDialog from "@/dashboard/components/DashboardConfirmDialog";
+import DashboardLoadError from "@/dashboard/components/DashboardLoadError";
+import ContentAiAssist from "@/dashboard/components/ai/ContentAiAssist";
+import CollectionDetails from "@/dashboard/components/collections/CollectionDetails";
+import CollectionProducts from "@/dashboard/components/collections/CollectionProducts";
+import { useCollectionText } from "@/dashboard/components/collections/useCollectionText";
 import {
   deleteDashboardCollection,
   getDashboardCollection,
-  saveDashboardCollectionProducts,
   updateDashboardCollection,
-  type DashboardCollectionDetail,
-  type DashboardCollectionProduct,
-  type DashboardCollectionInput,
+  type DashboardCollectionListItem,
 } from "@/dashboard/data/collections";
+import { useDashboardQueryState } from "@/dashboard/hooks/useDashboardQueryState";
+import { useDashboardUnsavedChanges } from "@/dashboard/hooks/useDashboardUnsavedChanges";
+import { mergeCollectionEdits } from "@/dashboard/lib/collectionEdits";
+import { CollectionError, collectionErrorCode } from "@/dashboard/lib/collectionErrors";
+import {
+  changedCollectionFields,
+  collectionFieldErrors,
+  collectionInput,
+  EMPTY_COLLECTION,
+  storedCollectionInput,
+  type CollectionFieldErrors,
+  type CollectionInput,
+} from "@/dashboard/lib/collectionForm";
+import { formatDateTime, formatShortTime } from "@/dashboard/lib/format";
+import { dashboardListHref } from "@/dashboard/lib/listContext";
+import { useDashboardRecordLabel } from "@/dashboard/lib/recordLabel";
+import { toast } from "@/dashboard/lib/toast";
 
-function collectionForm(collection: DashboardCollectionInput): DashboardCollectionInput {
-  return {
-    title: collection.title,
-    handle: collection.handle,
-    titleAr: collection.titleAr,
-    description: collection.description,
-    imageUrl: collection.imageUrl,
-    isActive: collection.isActive,
-    isFeatured: collection.isFeatured,
-    seoTitle: collection.seoTitle,
-    seoDescription: collection.seoDescription,
-  };
+type Tab = "details" | "products";
+const TABS: readonly Tab[] = ["details", "products"];
+const FIELD_LABELS: Record<keyof CollectionInput, string> = {
+  title: "Title",
+  titleAr: "Arabic title",
+  handle: "Handle",
+  description: "Description",
+  imageUrl: "Image URL",
+  isActive: "Active",
+  isFeatured: "Featured",
+  seoTitle: "SEO title",
+  seoDescription: "SEO description",
+};
+
+/** One editor for each collection, so nothing of the previous one can be saved into the next. */
+export default function CollectionDetailPage({ id }: { id: string }) {
+  return <CollectionEditor key={id} id={id} />;
 }
 
-export default function CollectionDetailPage({ id }: { id: string }) {
-  const { t, lang } = useLanguage();
+function CollectionEditor({ id }: { id: string }) {
+  const { t, tr, lang, message } = useCollectionText();
   const [, navigate] = useLocation();
-  const [collection, setCollection] = useState<DashboardCollectionDetail | null>(null);
-  useDashboardRecordLabel(collection?.title);
+  const [tab, setTab] = useDashboardQueryState<Tab>("tab", "details", TABS);
+  const [collection, setCollection] = useState<DashboardCollectionListItem | null>(null);
+  useDashboardRecordLabel(
+    collection && tr(collection.title, collection.titleAr || collection.title),
+  );
+  const [form, setForm] = useState<CollectionInput>(EMPTY_COLLECTION);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
-  const loadRequest = useRef(0);
-  const activeId = useRef(id);
-  const mutationLock = useRef(false);
   const [savingProfile, setSavingProfile] = useState(false);
-  const [savingProducts, setSavingProducts] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
-  const [productSearch, setProductSearch] = useState("");
-  const [form, setForm] = useState({
-    title: "",
-    handle: "",
-    titleAr: "",
-    description: "",
-    imageUrl: "",
-    isActive: true,
-    isFeatured: false,
-    seoTitle: "",
-    seoDescription: "",
-  });
+  const [picking, setPicking] = useState(false);
+  const [showAllErrors, setShowAllErrors] = useState(false);
+  const [refused, setRefused] = useState<{
+    form: CollectionInput;
+    errors: CollectionFieldErrors;
+  }>();
+  /** Set while someone else's save waits for a decision. */
+  const [conflict, setConflict] = useState<DashboardCollectionListItem | null>(null);
+  /** What the last save sent when no answer came back. */
+  const [unconfirmed, setUnconfirmed] = useState<CollectionInput | null>(null);
+  const mounted = useRef(true);
+  const lock = useRef(false);
+  const attention = useRef<HTMLDivElement>(null);
+  const page = useRef<HTMLDivElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+
+  const show = useCallback((next: DashboardCollectionListItem) => {
+    setCollection(next);
+    setForm(collectionInput(next));
+    setConflict(null);
+    setUnconfirmed(null);
+    setShowAllErrors(false);
+    setRefused(undefined);
+  }, []);
 
   const load = useCallback(async () => {
-    const request = ++loadRequest.current;
     setLoading(true);
     setLoadError("");
-    setCollection((current) => current?.id === id ? current : null);
     try {
       const next = await getDashboardCollection(id);
-      if (request !== loadRequest.current || activeId.current !== id) return;
-      setCollection(next);
-      if (next) setForm(collectionForm(next));
+      if (!mounted.current) return;
+      if (next) show(next);
+      else setCollection(null);
     } catch (cause) {
-      if (request === loadRequest.current && activeId.current === id) {
+      if (mounted.current) {
         setLoadError(cause instanceof Error ? cause.message : "Unable to load collection.");
       }
     } finally {
-      if (request === loadRequest.current) setLoading(false);
+      if (mounted.current) setLoading(false);
     }
-  }, [id]);
+  }, [id, show]);
 
   useEffect(() => {
-    activeId.current = id;
-    setProductSearch("");
-    setDeleteOpen(false);
     void load();
-    return () => { loadRequest.current += 1; activeId.current = ""; };
-  }, [id, load]);
+  }, [load]);
 
+  // "Add products" on the list page opens this address.
   useEffect(() => {
-    if (loading || !collection) return;
-    if (typeof window === "undefined" || window.location.hash !== "#add-products") return;
-    window.requestAnimationFrame(() => {
-      document.getElementById("add-products")?.scrollIntoView({
-        behavior: "smooth",
-        block: "start",
-      });
-    });
-  }, [loading, collection]);
-
-  const dirty = useMemo(() => {
-    if (!collection || collection.id !== id) return false;
-    return (
-      form.title !== collection.title ||
-      form.handle !== collection.handle ||
-      form.titleAr !== collection.titleAr ||
-      form.description !== collection.description ||
-      form.imageUrl !== collection.imageUrl ||
-      form.isActive !== collection.isActive ||
-      form.isFeatured !== collection.isFeatured ||
-      form.seoTitle !== collection.seoTitle ||
-      form.seoDescription !== collection.seoDescription
+    if (!collection || window.location.hash !== "#add-products") return;
+    window.history.replaceState(
+      window.history.state,
+      "",
+      window.location.pathname + window.location.search,
     );
-  }, [collection, form, id]);
-  const busy = savingProfile || savingProducts || deleting;
-  const validProfile = form.title.trim().length >= 2 && Boolean(form.handle.trim());
-  const markSaved = useDashboardUnsavedChanges(dirty || savingProfile || savingProducts);
+    setTab("products");
+    setPicking(true);
+  }, [collection, setTab]);
+
+  const saved = useMemo(
+    () => (collection ? collectionInput(collection) : form),
+    [collection, form],
+  );
+  const changed = changedCollectionFields(form, saved);
+  const dirty = Boolean(collection) && changed.length > 0;
+  const errors = useMemo<CollectionFieldErrors>(
+    () => ({
+      ...collectionFieldErrors(form, saved),
+      // What only the database can know, until that field is edited.
+      ...Object.fromEntries(
+        Object.entries(refused?.errors ?? {}).filter(
+          ([key]) =>
+            refused?.form[key as keyof CollectionInput] === form[key as keyof CollectionInput],
+        ),
+      ),
+    }),
+    [form, refused, saved],
+  );
+  const busy = savingProfile || deleting;
+  const markSaved = useDashboardUnsavedChanges(dirty || savingProfile);
+  const edit = (patch: Partial<CollectionInput>) =>
+    setForm((current) => ({ ...current, ...patch }));
+
+  const showProblem = (problems: CollectionFieldErrors) => {
+    setShowAllErrors(true);
+    setTab("details");
+    const [first] = Object.keys(problems);
+    window.requestAnimationFrame(() => {
+      const field = page.current?.querySelector<HTMLElement>(
+        `[data-field="${first}"] :is(input, textarea)`,
+      );
+      field?.focus();
+    });
+  };
+  const showNotice = () =>
+    window.requestAnimationFrame(() => {
+      attention.current?.focus({ preventScroll: true });
+      attention.current?.scrollIntoView({ block: "nearest" });
+    });
+
+  /**
+   * After a lost answer: what does the database have? Returns the version to
+   * continue from, or null when someone else's change needs a decision first.
+   */
+  const reconcile = async (opened: DashboardCollectionListItem, sent: CollectionInput) => {
+    const latest = await getDashboardCollection(id);
+    if (!latest) throw new CollectionError("missing", "This collection no longer exists.");
+    setUnconfirmed(null);
+    const arrived = !changedCollectionFields(collectionInput(latest), sent).length;
+    if (arrived || latest.version === opened.version) return { latest, arrived };
+    setConflict(latest);
+    return null;
+  };
 
   const saveProfile = async () => {
-    if (!collection || collection.id !== id || mutationLock.current || !validProfile) {
-      return;
-    }
-
-    const targetId = collection.id;
-    mutationLock.current = true;
+    if (!collection || lock.current || !dirty) return;
+    if (conflict) return showNotice();
+    if (Object.keys(errors).length) return showProblem(errors);
+    lock.current = true;
+    const focused = document.activeElement;
     setSavingProfile(true);
-    try {
-      const next = await updateDashboardCollection(targetId, form);
-      if (activeId.current !== targetId) return;
-      setForm(collectionForm(next));
-      setCollection((current) =>
-        current?.id === targetId
-          ? {
-              ...current,
-              ...next,
-              productCount: current.products.length,
-              products: current.products,
-              availableProducts: current.availableProducts,
-            }
-          : current,
-      );
+    const wanted = storedCollectionInput(form, saved);
+    let opened = collection;
+    const finish = (next: DashboardCollectionListItem) => {
+      show(next);
       toast.success("Collection saved.");
-    } catch (cause) {
-      if (activeId.current === targetId) toast.error(cause instanceof Error ? cause.message : "Save failed.");
-    } finally {
-      mutationLock.current = false;
-      setSavingProfile(false);
-    }
-  };
-
-  const saveProducts = async (products: DashboardCollectionProduct[]) => {
-    if (!collection || collection.id !== id || mutationLock.current) return;
-    const targetId = collection.id;
-
-    const normalized = products.map((product, index) => ({
-      ...product,
-      sortOrder: index,
-    }));
-    const productById = new Map(
-      [...collection.products, ...collection.availableProducts].map((product) => [
-        product.id,
-        product,
-      ]),
-    );
-    const memberIds = new Set(normalized.map((product) => product.id));
-    const nextAvailableProducts = [...productById.values()]
-      .filter((product) => !memberIds.has(product.id))
-      .map((product) => ({ ...product, sortOrder: 0 }));
-
-    mutationLock.current = true;
-    setSavingProducts(true);
+    };
     try {
-      await saveDashboardCollectionProducts(
-        targetId,
-        normalized.map((product) => product.id),
-      );
-      if (activeId.current !== targetId) return;
-      setCollection((current) =>
-        current?.id === targetId
-          ? {
-              ...current,
-              products: normalized,
-              availableProducts: nextAvailableProducts,
-              productCount: normalized.length,
-            }
-          : current,
-      );
-      toast.success("Collection products saved.");
+      if (unconfirmed) {
+        const known = await reconcile(opened, unconfirmed);
+        if (!known) return showNotice();
+        opened = known.latest;
+      }
+      const next = await updateDashboardCollection(id, wanted, opened.version);
+      if (mounted.current) finish({ ...opened, ...next });
     } catch (cause) {
-      if (activeId.current === targetId) toast.error(cause instanceof Error ? cause.message : "Products update failed.");
+      if (!mounted.current) return;
+      const code = collectionErrorCode(cause);
+      if (code === "unconfirmed") {
+        setUnconfirmed(wanted);
+        try {
+          const known = await reconcile(opened, wanted);
+          if (!mounted.current) return;
+          if (known?.arrived) return finish(known.latest);
+          if (known) toast.error("The connection was lost and nothing was saved. Try again.");
+        } catch {
+          // Still no connection. The notice explains it and "Save" checks first.
+        }
+        showNotice();
+      } else if (code === "conflict") {
+        const latest = await getDashboardCollection(id).catch(() => null);
+        if (latest && mounted.current) setConflict(latest);
+        else toast.error(cause instanceof Error ? cause.message : "Save failed.");
+        showNotice();
+      } else if (cause instanceof CollectionError && cause.field) {
+        const problems = { [cause.field]: cause.message };
+        setRefused({ form, errors: problems });
+        showProblem(problems);
+      } else {
+        toast.error(cause instanceof Error ? cause.message : "Save failed.");
+      }
     } finally {
-      mutationLock.current = false;
-      setSavingProducts(false);
+      lock.current = false;
+      if (mounted.current) {
+        setSavingProfile(false);
+        // The fields and buttons were off while saving, and an element that is off loses the focus.
+        window.requestAnimationFrame(() => {
+          if (document.activeElement !== document.body) return;
+          if (focused instanceof HTMLElement) focused.focus({ preventScroll: true });
+          if (document.activeElement === document.body) {
+            heading.current?.focus({ preventScroll: true });
+          }
+        });
+      }
     }
   };
 
-  const addProduct = (product: DashboardCollectionProduct) => {
-    if (!collection) return;
-    void saveProducts([
-      ...collection.products,
-      { ...product, sortOrder: collection.products.length },
-    ]);
+  const keepMyEdits = () => {
+    if (!conflict || !collection) return;
+    const { merged } = mergeCollectionEdits(saved, form, collectionInput(conflict));
+    setCollection(conflict);
+    setForm(merged);
+    setConflict(null);
   };
-
-  const removeProduct = (productId: string) => {
-    if (!collection) return;
-    void saveProducts(collection.products.filter((product) => product.id !== productId));
-  };
-
-  const moveProduct = (productId: string, direction: -1 | 1) => {
-    if (!collection) return;
-    const next = [...collection.products];
-    const index = next.findIndex((product) => product.id === productId);
-    const target = index + direction;
-    if (index < 0 || target < 0 || target >= next.length) return;
-    [next[index], next[target]] = [next[target], next[index]];
-    void saveProducts(next);
-  };
-
-  const matchingAvailable = useMemo(() => {
-    const term = productSearch.trim().toLowerCase();
-    if (!collection) return [];
-    return collection.availableProducts.filter(
-      (product) => !term || product.title.toLowerCase().includes(term),
-    );
-  }, [collection, productSearch]);
-  const available = matchingAvailable.slice(0, 40);
 
   const removeCollection = async () => {
-    if (!collection || collection.id !== id || mutationLock.current) return;
-    const targetId = collection.id;
-    mutationLock.current = true;
+    if (!collection || lock.current) return;
+    lock.current = true;
     setDeleting(true);
     try {
-      await deleteDashboardCollection(targetId);
-      if (activeId.current !== targetId) return;
+      await deleteDashboardCollection(id);
+      if (!mounted.current) return;
       markSaved();
       setDeleteOpen(false);
       toast.success("Collection deleted.");
       navigate(dashboardListHref("/dashboard/collections"));
     } catch (cause) {
-      if (activeId.current === targetId) toast.error(cause instanceof Error ? cause.message : "Delete failed.");
+      if (mounted.current) toast.error(cause instanceof Error ? cause.message : "Delete failed.");
     } finally {
-      mutationLock.current = false;
-      setDeleting(false);
+      lock.current = false;
+      if (mounted.current) setDeleting(false);
     }
   };
 
-  const tr = (en: string, ar: string) => (lang === "ar" ? ar : en);
-  const productStatus = (status: string) =>
-    t(status ? status.charAt(0).toUpperCase() + status.slice(1).toLowerCase() : "—");
-  const field = (label: string, key: keyof typeof form, options: { dir?: "ltr"; placeholder?: string; hint?: string } = {}) => (
-    <label key={key}>
-      <span className="sc-catalog-label">{t(label)}</span>
-      <input
-        value={form[key] as string}
-        dir={options.dir}
-        placeholder={options.placeholder}
-        onChange={(e) => setForm((current) => ({ ...current, [key]: e.target.value }))}
-        className="sc-catalog-input"
-      />
-      {options.hint ? <span className="sc-catalog-hint block">{options.hint}</span> : null}
-    </label>
+  const back = (
+    <button
+      type="button"
+      onClick={() => navigate(dashboardListHref("/dashboard/collections"))}
+      className="sc-list-text-button"
+    >
+      {t("Back to collections")}
+    </button>
   );
-
-  if (loading && (!collection || collection.id !== id))
+  if (loading && !collection)
     return (
-      <div role="status" aria-label={tr("Loading collection", "جارٍ تحميل المجموعة")} className="grid min-h-[420px] place-items-center">
-        <Loader2 className="size-6 animate-spin text-primary" aria-hidden="true" />
+      <div
+        role="status"
+        aria-label={tr("Loading collection", "جارٍ تحميل المجموعة")}
+        className="sc-catalog sc-col sc-col-loading"
+      >
+        <span className="sc-catalog-skeleton-line" />
+        <span className="sc-col-loading-block" />
+        <span className="sc-col-loading-block" />
       </div>
     );
   if (loadError)
     return (
-      <div className="space-y-4">
-        <DashboardLoadError message={loadError} busy={loading} onRetry={() => void load()} />
-        <button type="button" onClick={() => navigate(dashboardListHref("/dashboard/collections"))} className="text-sm font-semibold text-primary hover:underline">
-          {t("Back to collections")}
-        </button>
+      <div className="sc-catalog sc-col space-y-4">
+        <DashboardLoadError
+          message={message(loadError)}
+          busy={loading}
+          onRetry={() => void load()}
+        />
+        {back}
       </div>
     );
-  if (!collection || collection.id !== id)
+  if (!collection)
     return (
-      <div className="sc-catalog">
+      <div className="sc-catalog sc-col">
         <div className="sc-catalog-card sc-catalog-empty">
           <p className="sc-catalog-empty-title">{t("Collection not found.")}</p>
-          <button type="button" onClick={() => navigate(dashboardListHref("/dashboard/collections"))} className="sc-list-text-button">
-            {t("Back to collections")}
-          </button>
+          {back}
         </div>
       </div>
     );
 
+  const storePath = `/collections/${encodeURIComponent(collection.handle)}`;
+  const theirs = conflict
+    ? mergeCollectionEdits(saved, form, collectionInput(conflict))
+    : { theirs: [], both: [] };
+  const names = (keys: (keyof CollectionInput)[]) =>
+    keys.map((key) => t(FIELD_LABELS[key])).join(tr(", ", "، "));
+  const onTabKey = (event: KeyboardEvent<HTMLButtonElement>) => {
+    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+    event.preventDefault();
+    const next = tab === "details" ? "products" : "details";
+    setTab(next);
+    document.getElementById(`collection-tab-${next}`)?.focus();
+  };
+
   return (
-    <div className="sc-catalog pb-20">
+    <div ref={page} className="sc-catalog sc-col">
       <div className="sc-catalog-detail-head">
         <div className="min-w-0">
-          <h1 className="sc-catalog-detail-title">{collection.title}</h1>
+          <h1 ref={heading} tabIndex={-1} className="sc-catalog-detail-title">
+            <bdi>{tr(collection.title, collection.titleAr || collection.title)}</bdi>
+          </h1>
           <div className="sc-catalog-detail-meta">
             <span className={`sc-catalog-status ${collection.isActive ? "is-on" : "is-off"}`}>
               {collection.isActive ? t("Active") : t("Draft")}
             </span>
-            {collection.isFeatured ? <span className="sc-catalog-flag">{t("Featured")}</span> : null}
-            <span>
-              <span className="tabular-nums">{collection.products.length}</span> {t("products")}
+            {collection.isFeatured ? (
+              <span className="sc-catalog-flag">{t("Featured")}</span>
+            ) : null}
+            <span title={formatDateTime(collection.updatedAt, lang)}>
+              {tr("Updated", "آخر تحديث")} {formatShortTime(collection.updatedAt, lang)}
             </span>
-            <span aria-hidden="true">·</span>
-            <bdi dir="ltr">/{collection.handle}</bdi>
           </div>
         </div>
         <div className="sc-catalog-detail-actions">
@@ -324,8 +366,37 @@ export default function CollectionDetailPage({ id }: { id: string }) {
             query={form.title}
             values={form}
             entityId={id}
-            onApply={(patch) => setForm((current) => ({ ...current, ...patch }))}
+            onApply={(patch) => {
+              edit(patch);
+              setTab("details");
+            }}
           />
+          {collection.isActive ? (
+            <a href={storePath} target="_blank" rel="noreferrer" className="sc-catalog-button">
+              <ExternalLink className="size-3.5" aria-hidden="true" />
+              {tr("Open in store", "فتح في المتجر")}
+            </a>
+          ) : (
+            <button
+              type="button"
+              className="sc-catalog-button"
+              aria-disabled="true"
+              aria-describedby="collection-hidden-note"
+              title={tr(
+                "A draft has no page in the store. Turn on Active and save first.",
+                "المسودة ليس لها صفحة في المتجر. فعّل «نشط» واحفظ أولاً.",
+              )}
+            >
+              <ExternalLink className="size-3.5" aria-hidden="true" />
+              {tr("Open in store", "فتح في المتجر")}
+              <span id="collection-hidden-note" className="sr-only">
+                {tr(
+                  "A draft has no page in the store. Turn on Active and save first.",
+                  "المسودة ليس لها صفحة في المتجر. فعّل «نشط» واحفظ أولاً.",
+                )}
+              </span>
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setDeleteOpen(true)}
@@ -335,279 +406,153 @@ export default function CollectionDetailPage({ id }: { id: string }) {
             <Trash2 className="size-3.5" aria-hidden="true" /> {t("Delete")}
           </button>
           <button
-            type="button"
-            onClick={() => void saveProfile()}
-            disabled={!dirty || !validProfile || busy}
+            type="submit"
+            form="collection-form"
+            disabled={!dirty || busy}
             className="dashboard-button dashboard-button-primary"
           >
             {savingProfile ? (
               <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
             ) : (
               <Save className="size-3.5" aria-hidden="true" />
-            )}{" "}
+            )}
             {savingProfile ? t("Saving...") : t("Save")}
           </button>
         </div>
       </div>
 
-      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(320px,400px)]">
-        <div className="min-w-0 space-y-4">
-          <section className="sc-catalog-card">
-            <div className="sc-catalog-card-head">
-              <h2 className="sc-catalog-card-title">{t("Collection details")}</h2>
-            </div>
-            <fieldset disabled={busy} className="grid min-w-0 gap-4 p-4 sm:grid-cols-2">
-              {field("Title", "title")}
-              {field("Arabic title", "titleAr")}
-              <div className="sm:col-span-2">{field("Handle", "handle", { dir: "ltr", placeholder: "summer-offers" })}</div>
-              <label className="sm:col-span-2">
-                <span className="sc-catalog-label">{t("Description")}</span>
-                <textarea
-                  value={form.description}
-                  onChange={(e) =>
-                    setForm((current) => ({ ...current, description: e.target.value }))
-                  }
-                  className="sc-catalog-input is-area min-h-28"
-                />
-              </label>
-              <div className="sm:col-span-2">{field("Image URL", "imageUrl", { dir: "ltr" })}</div>
-              {!validProfile ? (
-                <p role="status" className="text-[13px] text-amber-700 dark:text-amber-300 sm:col-span-2">
-                  {lang === "ar" ? "أدخل اسماً من حرفين على الأقل ورابطاً مختصراً قبل الحفظ." : "Enter a title with at least two characters and a handle before saving."}
-                </p>
-              ) : null}
-            </fieldset>
-          </section>
-
-          <section className="sc-catalog-card">
-            <div className="sc-catalog-card-head">
-              <div>
-                <h2 className="sc-catalog-card-title">
-                  {t("Products in collection")}{" "}
-                  <span className="sc-list-tab-count ms-1 inline-block">{collection.products.length}</span>
-                </h2>
-                <p className="sc-catalog-card-sub">{t("Order here controls storefront order.")}</p>
-              </div>
-              <button
-                type="button"
-                onClick={() =>
-                  document
-                    .getElementById("add-products")
-                    ?.scrollIntoView({ behavior: "smooth", block: "start" })
-                }
-                className="sc-catalog-button"
-              >
-                <Plus className="size-3.5" aria-hidden="true" /> {t("Add products")}
-              </button>
-            </div>
-            {collection.products.length ? (
-              <ol className="sc-catalog-rows" aria-busy={savingProducts}>
-                {collection.products.map((product, index) => (
-                  <li key={product.id} className="sc-catalog-row">
-                    <span className="flex items-center gap-3">
-                      <span className="w-6 text-end text-xs tabular-nums text-muted-foreground">{index + 1}</span>
-                      <span className="sc-catalog-thumb" aria-hidden="true">
-                        {product.imageUrl ? (
-                          <img src={product.imageUrl} alt="" />
-                        ) : (
-                          <Package className="size-4" />
-                        )}
-                      </span>
-                    </span>
-                    <div className="min-w-0">
-                      <Link
-                        href={`/dashboard/products/${product.id}`}
-                        className="sc-catalog-title block hover:text-primary hover:underline"
-                      >
-                        {product.title}
-                      </Link>
-                      <div className="sc-catalog-meta mt-0.5">
-                        {productStatus(product.status)} {t("· Stock")} <span className="tabular-nums">{product.stockQuantity}</span>
-                      </div>
-                    </div>
-                    <div className="flex gap-1">
-                      <button
-                        type="button"
-                        onClick={() => moveProduct(product.id, -1)}
-                        aria-label={`${t("Move up")}: ${product.title}`}
-                        title={t("Move up")}
-                        disabled={busy || index === 0}
-                        className="sc-catalog-icon-button"
-                      >
-                        <ArrowUp className="size-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => moveProduct(product.id, 1)}
-                        aria-label={`${t("Move down")}: ${product.title}`}
-                        title={t("Move down")}
-                        disabled={busy || index === collection.products.length - 1}
-                        className="sc-catalog-icon-button"
-                      >
-                        <ArrowDown className="size-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => removeProduct(product.id)}
-                        aria-label={`${t("Remove")}: ${product.title}`}
-                        title={t("Remove")}
-                        disabled={busy}
-                        className="sc-catalog-icon-button is-danger"
-                      >
-                        <Trash2 className="size-3.5" />
-                      </button>
-                    </div>
-                  </li>
-                ))}
-              </ol>
-            ) : (
-              <div className="sc-catalog-empty">
-                <p className="sc-catalog-empty-title">{t("No products in this collection.")}</p>
-                <p className="sc-catalog-empty-text">
-                  {tr("Pick products from the list to add them. Their order here is the storefront order.", "اختر منتجات من القائمة لإضافتها. ترتيبها هنا هو ترتيبها في المتجر.")}
-                </p>
-              </div>
-            )}
-          </section>
-
-          <section className="sc-catalog-card">
-            <div className="sc-catalog-card-head">
-              <div>
-                <h2 className="sc-catalog-card-title">{tr("Search engine listing", "الظهور في محركات البحث")}</h2>
-                <p className="sc-catalog-card-sub">{tr("How this collection appears in search results.", "كيف تظهر هذه المجموعة في نتائج البحث.")}</p>
-              </div>
-            </div>
-            <fieldset disabled={busy} className="grid min-w-0 gap-4 p-4">
-              {field("SEO title", "seoTitle")}
-              {field("SEO description", "seoDescription")}
-            </fieldset>
-          </section>
+      {conflict ? (
+        <div ref={attention} tabIndex={-1} role="alert" className="sc-col-notice">
+          <div>
+            <p className="sc-col-notice-title">
+              {tr(
+                "Someone else saved this collection after you opened it",
+                "حفظ شخص آخر هذه المجموعة بعد أن فتحتها",
+              )}
+            </p>
+            <p>
+              {theirs.theirs.length
+                ? `${tr("They changed:", "الذي تغيّر:")} ${names(theirs.theirs)}. `
+                : ""}
+              {theirs.both.length
+                ? `${tr("You changed too:", "وعدّلتَ أنت أيضاً:")} ${names(theirs.both)}. `
+                : ""}
+              {tr(
+                "Your edits are still in the form and nothing was overwritten.",
+                "تعديلاتك ما زالت في النموذج ولم يُستبدل أي شيء.",
+              )}
+            </p>
+          </div>
+          <div className="sc-col-notice-actions">
+            <button type="button" className="sc-catalog-button" onClick={() => show(conflict)}>
+              {tr("Use their version", "اعتماد نسختهم")}
+            </button>
+            <button type="button" className="sc-catalog-button is-primary" onClick={keepMyEdits}>
+              {tr("Keep my edits", "الاحتفاظ بتعديلاتي")}
+            </button>
+          </div>
         </div>
+      ) : unconfirmed && !savingProfile ? (
+        <div ref={attention} tabIndex={-1} role="alert" className="sc-col-notice">
+          <div>
+            <p className="sc-col-notice-title">
+              {tr("The last save is not confirmed", "الحفظ الأخير غير مؤكد")}
+            </p>
+            <p>
+              {tr(
+                "The connection was lost before the server answered. Press Save when you are online: it checks what was stored first, so nothing is saved twice.",
+                "انقطع الاتصال قبل وصول الرد. اضغط «حفظ» عند عودة الاتصال: يتحقق أولاً مما حُفظ، فلا يُحفظ شيء مرتين.",
+              )}
+            </p>
+          </div>
+        </div>
+      ) : null}
 
-        <div className="min-w-0 space-y-4 xl:sticky xl:top-[5.5rem]">
-          <section className="sc-catalog-card">
-            <div className="sc-catalog-card-head">
-              <h2 className="sc-catalog-card-title">{t("Status")}</h2>
-            </div>
-            <fieldset disabled={busy} className="grid gap-1 px-4 py-3">
-              <label className="sc-catalog-check">
-                <input
-                  type="checkbox"
-                  checked={form.isActive}
-                  onChange={(e) =>
-                    setForm((current) => ({ ...current, isActive: e.target.checked }))
-                  }
-                />{" "}
-                {t("Active")}
-              </label>
-              <label className="sc-catalog-check">
-                <input
-                  type="checkbox"
-                  checked={form.isFeatured}
-                  onChange={(e) =>
-                    setForm((current) => ({ ...current, isFeatured: e.target.checked }))
-                  }
-                />{" "}
-                {t("Featured")}
-              </label>
-            </fieldset>
-          </section>
-
-          <section
-            id="add-products"
-            className="sc-catalog-card scroll-mt-24"
+      <div
+        role="tablist"
+        aria-label={tr("Collection sections", "أقسام المجموعة")}
+        className="sc-section-tabs sc-col-tabs"
+      >
+        {TABS.map((value) => (
+          <button
+            key={value}
+            id={`collection-tab-${value}`}
+            type="button"
+            role="tab"
+            aria-selected={tab === value}
+            aria-controls={`collection-panel-${value}`}
+            tabIndex={tab === value ? 0 : -1}
+            onClick={() => setTab(value)}
+            onKeyDown={onTabKey}
+            className={`sc-list-tab${tab === value ? " is-active" : ""}`}
           >
-            <div className="sc-catalog-card-head">
-              <h2 className="sc-catalog-card-title">{t("Add products")}</h2>
-            </div>
-            <div className="p-3">
-              <label className="sc-list-search mb-2 block">
-                <span className="sr-only">{t("Search catalog products")}</span>
-                <Search aria-hidden="true" />
-                <input
-                  type="search"
-                  value={productSearch}
-                  onChange={(e) => setProductSearch(e.target.value)}
-                  aria-label={t("Search catalog products")}
-                  placeholder={t("Search catalog products")}
-                  className="sc-list-control"
-                />
-              </label>
-              {matchingAvailable.length > available.length ? (
-                <p role="status" className="mb-2 text-xs text-muted-foreground">
-                  <span className="tabular-nums">{available.length} / {matchingAvailable.length}</span> · {lang === "ar" ? "ابحث لتضييق النتائج والعثور على بقية المنتجات." : "Search to narrow the results and find more products."}
-                </p>
-              ) : null}
-              <ul className="sc-catalog-rows max-h-[560px] overflow-y-auto">
-                {available.map((product) => (
-                  <li key={product.id} className="sc-catalog-row !px-1">
-                    <span className="sc-catalog-thumb" aria-hidden="true">
-                      {product.imageUrl ? (
-                        <img src={product.imageUrl} alt="" />
-                      ) : (
-                        <Package className="size-4" />
-                      )}
-                    </span>
-                    <div className="min-w-0">
-                      <Link
-                        href={`/dashboard/products/${product.id}`}
-                        className="sc-catalog-title block hover:text-primary hover:underline"
-                      >
-                        {product.title}
-                      </Link>
-                      <div className="sc-catalog-meta mt-0.5">
-                        {productStatus(product.status)} · <span className="tabular-nums">{product.stockQuantity}</span> {t("stock")}
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => addProduct(product)}
-                      aria-label={`${t("Add products")}: ${product.title}`}
-                      title={t("Add products")}
-                      disabled={busy}
-                      className="sc-catalog-icon-button"
-                    >
-                      <Plus className="size-4" />
-                    </button>
-                  </li>
-                ))}
-              </ul>
-              {!available.length ? (
-                <div className="sc-catalog-empty !py-8">
-                  <p className="sc-catalog-empty-text">{t("No available products match.")}</p>
-                </div>
-              ) : null}
-            </div>
-          </section>
+            {value === "details" ? (
+              t("Collection details")
+            ) : (
+              <>
+                {tr("Products", "المنتجات")}
+                <span className="sc-list-tab-count">{collection.productCount}</span>
+              </>
+            )}
+          </button>
+        ))}
+      </div>
 
-          {form.imageUrl ? (
-            <section className="sc-catalog-card">
-              <div className="sc-catalog-card-head">
-                <h2 className="sc-catalog-card-title">{t("Collection image preview")}</h2>
-              </div>
-              <div className="p-4">
-                <div className="grid aspect-[16/9] place-items-center overflow-hidden rounded-lg border border-border bg-muted/40">
-                  <img
-                    src={form.imageUrl}
-                    alt=""
-                    className="max-h-full max-w-full object-contain"
-                  />
-                </div>
-              </div>
-            </section>
-          ) : null}
-        </div>
+      <div id={`collection-panel-${tab}`} role="tabpanel" aria-labelledby={`collection-tab-${tab}`}>
+        {tab === "products" ? (
+          <CollectionProducts
+            collectionId={id}
+            collectionName={tr(collection.title, collection.titleAr || collection.title)}
+            count={collection.productCount}
+            picking={picking}
+            onPicking={setPicking}
+            onCount={(total) =>
+              setCollection((current) => current && { ...current, productCount: total })
+            }
+          />
+        ) : null}
+        <form
+          id="collection-form"
+          noValidate
+          hidden={tab !== "details"}
+          onSubmit={(event: FormEvent) => {
+            event.preventDefault();
+            void saveProfile();
+          }}
+        >
+          <CollectionDetails
+            form={form}
+            saved={saved}
+            errors={errors}
+            showAllErrors={showAllErrors}
+            disabled={busy}
+            onChange={edit}
+          />
+        </form>
       </div>
 
       {dirty ? (
-        <div className="dashboard-save-bar sc-catalog-savebar fixed left-1/2 z-40 flex w-max max-w-[calc(100vw-24px)] -translate-x-1/2 items-center gap-3 px-4 py-2.5">
-          <span className="font-medium">
-            {t("Unsaved collection changes")}
+        <div className="dashboard-save-bar sc-col-savebar" role="region" aria-label={t("Save")}>
+          <span className="sc-col-savebar-text">
+            <strong>{t("Unsaved collection changes")}</strong>
+            <span>{names(changed)}</span>
           </span>
           <button
             type="button"
-            onClick={() => void saveProfile()}
-            disabled={!validProfile || busy}
+            className="sc-catalog-button"
+            disabled={busy}
+            onClick={() => {
+              setForm(saved);
+              setShowAllErrors(false);
+              setRefused(undefined);
+            }}
+          >
+            {tr("Discard", "تجاهل")}
+          </button>
+          <button
+            type="submit"
+            form="collection-form"
+            disabled={busy}
             className="sc-catalog-button is-primary"
           >
             {savingProfile ? t("Saving...") : t("Save")}
@@ -617,8 +562,11 @@ export default function CollectionDetailPage({ id }: { id: string }) {
 
       <DashboardConfirmDialog
         open={deleteOpen}
-        title={`Delete "${collection.title}"?`}
-        description="The collection will be permanently removed, but all products remain in the catalog unchanged."
+        title={tr(`Delete "${collection.title}"?`, `حذف «${collection.title}»؟`)}
+        description={tr(
+          "The collection will be permanently removed, but all products remain in the catalog unchanged.",
+          "ستُحذف المجموعة نهائياً، وتبقى كل المنتجات في الكتالوج كما هي.",
+        )}
         confirmLabel="Delete collection"
         pendingLabel="Deleting..."
         pending={deleting}

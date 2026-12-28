@@ -1,7 +1,8 @@
 import { useDashboardModal } from "@/dashboard/hooks/useDashboardModal";
 import { useLanguage } from "@/dashboard/i18n";
 import { Image as ImageIcon, Loader2, UploadCloud, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import DashboardLoadError from "@/dashboard/components/DashboardLoadError";
 import { toast } from "@/dashboard/lib/toast";
 import ImageOptimizationPreview from "@/dashboard/components/ImageOptimizationPreview";
 import { useSmartImageEditor } from "@/dashboard/components/SmartImageEditor";
@@ -16,15 +17,20 @@ export function DashboardMediaPicker({
   value,
   onChange,
   label = "Media",
+  preview,
 }: {
   value: string;
   onChange: (value: string) => void;
   label?: string;
+  /** Replaces the small thumbnail. Pass null when the page shows the picture itself. */
+  preview?: ReactNode;
 }) {
   const { t } = useLanguage();
   const [open, setOpen] = useState(false);
   const [assets, setAssets] = useState<DashboardMediaAsset[]>([]);
   const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState("");
+  const [attempt, setAttempt] = useState(0);
   const [uploading, setUploading] = useState(false);
   const [pendingFile, setPendingFile] = useState<File | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -38,13 +44,14 @@ export function DashboardMediaPicker({
     if (!open) return;
     let cancelled = false;
     setLoading(true);
+    setLoadError("");
     loadDashboardMediaWorkspace()
       .then(({ assets: rows }) => {
         if (!cancelled) setAssets(rows);
       })
       .catch((cause) => {
         if (!cancelled) {
-          toast.error(cause instanceof Error ? cause.message : "Unable to load media.");
+          setLoadError(cause instanceof Error ? cause.message : "Unable to load media.");
         }
       })
       .finally(() => {
@@ -53,7 +60,7 @@ export function DashboardMediaPicker({
     return () => {
       cancelled = true;
     };
-  }, [open]);
+  }, [attempt, open]);
 
   const upload = async (file?: File) => {
     if (!file || uploading) return;
@@ -78,14 +85,18 @@ export function DashboardMediaPicker({
       {imageEditor.dialog}
       <div className="mb-1.5 text-[11px] font-bold text-slate-600">{t(label)}</div>
       <div className="flex gap-3">
-        <div className="relative grid size-20 shrink-0 place-items-center overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
-          {value ? (
-            <img src={value} alt="Selected media" className="h-full w-full object-cover" />
-          ) : (
-            <ImageIcon className="size-5 text-slate-300" />
-          )}
-        </div>
-        <div className="flex flex-col gap-2">
+        {preview === undefined ? (
+          <div className="relative grid size-20 shrink-0 place-items-center overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
+            {value ? (
+              <img src={value} alt="Selected media" className="h-full w-full object-cover" />
+            ) : (
+              <ImageIcon className="size-5 text-slate-300" />
+            )}
+          </div>
+        ) : (
+          preview
+        )}
+        <div data-media-actions className="flex flex-col gap-2">
           <button
             type="button"
             onClick={() => setOpen(true)}
@@ -240,6 +251,11 @@ export function DashboardMediaPicker({
                 <div className="grid min-h-44 place-items-center">
                   <Loader2 className="size-5 animate-spin text-indigo-500" />
                 </div>
+              ) : loadError ? (
+                <DashboardLoadError
+                  message={loadError}
+                  onRetry={() => setAttempt((current) => current + 1)}
+                />
               ) : assets.length ? (
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
                   {assets.map((asset) => (

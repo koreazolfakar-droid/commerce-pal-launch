@@ -3,6 +3,7 @@ import { fetchCollectionByHandle, fetchCollections } from "@/lib/storefrontData"
 export interface ShowcaseCollection {
   handle: string;
   title: string;
+  titleAr?: string;
   description: string;
   image: { url: string; altText: string | null } | null;
   productCount: number;

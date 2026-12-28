@@ -5,13 +5,13 @@ const collectionFields: DashboardAiFieldDefinition[] = [
   {
     key: "title",
     label: "Title",
-    maxLength: 180,
+    maxLength: 160,
     description: "Clear accurate collection title in English.",
   },
   {
     key: "titleAr",
     label: "Title — Arabic",
-    maxLength: 180,
+    maxLength: 160,
     description: "Natural Arabic collection title, preserving official names.",
   },
   {

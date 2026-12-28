@@ -180,8 +180,8 @@ test("dashboard SEO fields reach the actual storefront metadata", () => {
   assert.match(categoryRoute, /managedCategory\.seo_title/);
   assert.match(categoryRoute, /managedCategory\.seo_description/);
   assert.match(brandRoute, /seo_title,seo_description/);
-  assert.match(collectionRoute, /collection\.seoTitle/);
-  assert.match(collectionRoute, /collection\.seoDescription/);
+  // What the page returns is checked in dashboard-collections-logic.test.mjs.
+  assert.match(collectionRoute, /collectionSeo\(loaderData\.collection\)/);
 });
 
 test("brand identity uses the persisted slug and hidden brands stay hidden", () => {

@@ -5,6 +5,7 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { ArrowLeft, Loader2, Search, X } from "lucide-react";
 
 import { ProductImage } from "@/components/ProductImage";
+import { collectionTitle } from "@/lib/collectionText";
 import { storefrontSearchQueryOptions } from "@/lib/queries";
 import { formatPrice, productPrimaryVariant } from "@/lib/productPricing";
 import { useLanguage } from "@/lib/i18n";
@@ -301,7 +302,7 @@ export function SearchOverlay({ open, onClose }: { open: boolean; onClose: () =>
                           }}
                           className="inline-flex min-h-10 items-center rounded-md border px-3.5 py-2 text-[13px] font-medium hover:border-primary/40 hover:text-primary"
                         >
-                          {collection.title}
+                          <bdi>{collectionTitle(collection, language)}</bdi>
                         </Link>
                       ))}
                     </div>

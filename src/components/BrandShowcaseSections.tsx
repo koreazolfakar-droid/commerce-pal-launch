@@ -5,6 +5,7 @@ import {
   homeVendorProductsQueryOptions,
   showcaseCollectionsQueryOptions,
 } from "@/lib/queries";
+import { collectionTitle } from "@/lib/collectionText";
 import type { ShowcaseCollection } from "@/lib/merchandising";
 import { orderHomeSections, sectionBannerView, type SectionBannerType } from "@/lib/sectionBanners";
 import type { HomeSectionBanner } from "@/lib/sectionBannersQuery";
@@ -156,7 +157,9 @@ export function BundleSection({ collections }: { collections: StoreCollection[] 
           >
             <div className="flex flex-wrap items-center justify-between gap-3 bg-surface px-4 py-3">
               <div className="min-w-0">
-                <h3 className="truncate text-sm font-extrabold">{collection.title}</h3>
+                <h3 className="truncate text-sm font-extrabold">
+                  {collectionTitle(collection, language)}
+                </h3>
                 <p className="mt-0.5 text-[11px] text-muted-foreground">
                   {collection.description || `${products.length} ${t("products")}`}
                 </p>
@@ -365,7 +368,7 @@ function FacetSection({
 }
 
 function StoreShowcase({ collection }: { collection: ShowcaseCollection }) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const storageKey = `showcase-${collection.handle}-view`;
   const { data, isPending } = useQuery(collectionQueryOptions(collection.handle, 12));
   const productLabel = `${collection.productCount} ${t(collection.productCount === 1 ? "product" : "products")}`;
@@ -374,7 +377,7 @@ function StoreShowcase({ collection }: { collection: ShowcaseCollection }) {
     <section className="home-shelf" aria-labelledby={`showcase-${collection.handle}`}>
       <Header
         id={`showcase-${collection.handle}`}
-        title={collection.title}
+        title={collectionTitle(collection, language)}
         subtitle={collection.description || productLabel}
         href={`/collections/${collection.handle}`}
       />

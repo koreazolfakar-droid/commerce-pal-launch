@@ -81,7 +81,10 @@ export interface StoreCollection {
   id: string;
   handle: string;
   title: string;
+  titleAr?: string;
   description: string;
+  /** Staff picked it. It is only here at all because it is active too. */
+  isFeatured: boolean;
   seoTitle?: string;
   seoDescription?: string;
   image: { url: string; altText: string | null } | null;
