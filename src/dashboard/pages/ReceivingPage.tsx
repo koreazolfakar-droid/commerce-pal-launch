@@ -1,3 +1,4 @@
+import { nameDirection } from "@/dashboard/lib/orderLabels";
 import "@/dashboard/styles/receiving.css";
 import { PageHeader } from "@/dashboard/components/layout/PageTitle";
 import ListStatusTabs from "@/dashboard/components/layout/ListStatusTabs";
@@ -6,20 +7,24 @@ import {
   ReceiptStatus,
   ReceivedUnitsChart,
 } from "@/dashboard/components/receiving/ReceivingOverview";
-import { dashboardLocale, formatDateTime } from "@/dashboard/lib/format";
+import PurchaseOrderStatus from "@/dashboard/components/purchasing/PurchaseOrderStatus";
+import { dashboardLocale, formatDate, formatDateTime } from "@/dashboard/lib/format";
+import {
+  PURCHASE_ORDER_STATUS,
+  purchaseOrderStatusLabel,
+} from "@/dashboard/lib/purchaseOrderStatus";
+import { useDashboardRecordLabel } from "@/dashboard/lib/recordLabel";
 import { useDashboardUnsavedChanges } from "@/dashboard/hooks/useDashboardUnsavedChanges";
 import { useDashboardQueryState } from "@/dashboard/hooks/useDashboardQueryState";
 import { useLanguage } from "@/dashboard/i18n";
 import {
   AlertTriangle,
-  Boxes,
   CheckCircle2,
   ClipboardList,
   Loader2,
   PackageCheck,
   ScanLine,
   Plus,
-  ReceiptText,
   RefreshCw,
   Search,
   Truck,
@@ -32,7 +37,7 @@ import { useSupplierLinePrefill } from "@/dashboard/hooks/useSupplierLinePrefill
 import { orderLineUnits } from "@/dashboard/lib/receivingTerms";
 import { optionsLinkedToSupplier } from "@/dashboard/lib/supplierMapping";
 import { Link2 } from "lucide-react";
-import { toast } from "sonner";
+import { localizeMessage, toast } from "@/dashboard/lib/toast";
 import {
   approveReceiving,
   createPurchaseOrder,
@@ -68,64 +73,55 @@ type ReceivingDraftLine = {
   overageReason: string;
 };
 
-function StatusBadge({ status }: { status: string }) {
-  const tone =
-    status === "received" || status === "approved" || status === "closed"
-      ? "bg-emerald-50 text-emerald-700 ring-emerald-100"
-      : status === "partially_received"
-        ? "bg-blue-50 text-blue-700 ring-blue-100"
-        : status === "ordered"
-          ? "bg-violet-50 text-violet-700 ring-violet-100"
-          : status === "pending_approval"
-            ? "bg-cyan-50 text-cyan-700 ring-cyan-100"
-            : status === "rejected" || status === "cancelled" || status === "voided"
-              ? "bg-rose-50 text-rose-700 ring-rose-100"
-              : status === "draft"
-                ? "bg-amber-50 text-amber-700 ring-amber-100"
-                : "bg-slate-100 text-slate-600 ring-slate-200";
-  return (
-    <span
-      className={`inline-flex items-center rounded-full px-2.5 py-1 text-[10px] font-bold ring-1 ${tone}`}
-    >
-      {status.replaceAll("_", " ")}
-    </span>
-  );
-}
-
-function StatCard({
-  icon: Icon,
-  label,
-  value,
-  detail,
-}: {
-  icon: typeof Boxes;
-  label: string;
-  value: number;
-  detail: string;
-}) {
-  const { t } = useLanguage();
-  return (
-    <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_8px_24px_rgba(33,47,82,.04)]">
-      <div className="flex items-center justify-between">
-        <div>
-          <div className="text-[11px] font-medium text-slate-400">{t(label)}</div>
-          <div className="mt-1 text-2xl font-bold tracking-[-.04em] text-[#14203a]">
-            {value.toLocaleString()}
-          </div>
-        </div>
-        <div className="grid size-10 place-items-center rounded-xl bg-indigo-50 text-indigo-600">
-          <Icon className="size-5" />
-        </div>
-      </div>
-      <div className="mt-2 text-[10px] text-slate-400">{t(detail)}</div>
-    </div>
-  );
-}
-
 function FieldLabel({ children }: { children: React.ReactNode }) {
+  return <span className="sc-po-field-label">{children}</span>;
+}
+
+/** Statuses with their own tab; the full list stays in the status filter. */
+const PO_STATUS_TABS = [
+  "draft",
+  "pending_approval",
+  "approved",
+  "ordered",
+  "partially_received",
+  "received",
+];
+
+function draftLineTotal(line: PoDraftLine) {
+  const quantity = Number(line.expectedQuantity || 0);
+  const cost = Number(line.unitCost || 0);
+  return (Number.isFinite(quantity) ? quantity : 0) * (Number.isFinite(cost) ? cost : 0);
+}
+
+function isOverdue(po: PurchaseOrderSummary) {
   return (
-    <div className="mb-1.5 text-[10px] font-bold uppercase tracking-[.08em] text-slate-400">
-      {children}
+    po.expectedAt != null &&
+    new Date(po.expectedAt).getTime() < Date.now() &&
+    !["received", "closed", "cancelled"].includes(po.status)
+  );
+}
+
+/** Units still owed only count while the supplier is expected to send them. */
+function isAwaitingStock(po: PurchaseOrderSummary) {
+  return !["received", "closed", "rejected", "cancelled"].includes(po.status);
+}
+
+function POProgress({ po }: { po: PurchaseOrderSummary }) {
+  const { t } = useLanguage();
+  const progress = purchaseOrderProgress(po);
+  return (
+    <div className="sc-po-list-progress">
+      <div
+        className="sc-po-list-bar"
+        role="progressbar"
+        aria-label={`${t("Receiving progress")} · ${po.poNumber}`}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={progress}
+      >
+        <span style={{ inlineSize: `${progress}%` }} />
+      </div>
+      <span className="sc-po-num">{progress}%</span>
     </div>
   );
 }
@@ -333,13 +329,24 @@ export default function ReceivingPage({
     (po) => po.status === "ordered" || po.status === "partially_received",
   );
   const selectedReceivingPo = purchaseOrders.find((po) => po.id === receivingPoId) ?? null;
+  useDashboardRecordLabel(
+    purchaseOrderCreateMode
+      ? t("Create Purchase Order")
+      : purchaseOrderId && purchaseOrders.find((po) => po.id === purchaseOrderId)?.poNumber,
+  );
   const selectedReceipt = receivings.find((receipt) => receipt.id === selectedReceiptId) ?? null;
+  // Costs on a receipt are in its order's currency, not always dollars.
+  const selectedReceiptCurrency =
+    purchaseOrders.find((po) => po.id === selectedReceipt?.purchaseOrderId)?.currency ?? "USD";
 
   const filteredPurchaseOrders = useMemo(() => {
     const needle = query.trim().toLowerCase();
     return purchaseOrders.filter((po) => {
       const matchesSearch =
-        !needle || `${po.poNumber} ${po.supplierName} ${po.status}`.toLowerCase().includes(needle);
+        !needle ||
+        `${po.poNumber} ${po.supplierName} ${po.status} ${purchaseOrderStatusLabel(po.status, lang)}`
+          .toLowerCase()
+          .includes(needle);
       const matchesStatus = poStatusFilter === "all" || po.status === poStatusFilter;
       const matchesSupplier = poSupplierFilter === "all" || po.supplierId === poSupplierFilter;
       const now = new Date();
@@ -365,7 +372,7 @@ export default function ReceivingPage({
         (poDeliveryFilter === "unscheduled" && expected == null);
       return matchesSearch && matchesStatus && matchesSupplier && matchesDelivery;
     });
-  }, [poDeliveryFilter, poStatusFilter, poSupplierFilter, purchaseOrders, query]);
+  }, [lang, poDeliveryFilter, poStatusFilter, poSupplierFilter, purchaseOrders, query]);
 
   const filteredReceivings = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -621,7 +628,9 @@ export default function ReceivingPage({
     if (saving || mutationLock.current) return;
     if (
       !window.confirm(
-        `Submit PO ${po.poNumber} for approval? Draft lines will be locked until review.`,
+        localizeMessage(
+          `Submit PO ${po.poNumber} for approval? Draft lines will be locked until review.`,
+        ),
       )
     )
       return;
@@ -730,7 +739,9 @@ export default function ReceivingPage({
     if (saving || mutationLock.current) return;
     if (
       !window.confirm(
-        `Approve receipt #${receipt.receiptNumber} for PO ${receipt.poNumber}? This will add ${receipt.stockUnits} usable unit(s) to stock and record purchase movements.`,
+        localizeMessage(
+          `Approve receipt #${receipt.receiptNumber} for PO ${receipt.poNumber}? This will add ${receipt.stockUnits} usable unit(s) to stock and record purchase movements.`,
+        ),
       )
     ) {
       return;
@@ -792,7 +803,7 @@ export default function ReceivingPage({
         aria-label={t("Loading…")}
         className="grid min-h-[440px] place-items-center rounded-2xl border border-border bg-card"
       >
-        <Loader2 className="size-6 animate-spin text-indigo-600" />
+        <Loader2 className="size-6 animate-spin text-primary" />
       </div>
     );
   }
@@ -837,6 +848,47 @@ export default function ReceivingPage({
     },
   ];
   const openPos = openPurchaseOrders.length;
+  const poSubtotal = poLines.reduce((sum, line) => sum + draftLineTotal(line), 0);
+  const poFiltersActive =
+    Boolean(query) ||
+    poStatusFilter !== "all" ||
+    poSupplierFilter !== "all" ||
+    poDeliveryFilter !== "all";
+  const clearPoFilters = () => {
+    setQuery("");
+    setPoStatusFilter("all");
+    setPoSupplierFilter("all");
+    setPoDeliveryFilter("all");
+  };
+  /** The one next step a purchase order allows from the list, if any. */
+  const poAction = (po: PurchaseOrderSummary, className: string) => {
+    if (po.status === "draft") {
+      return (
+        <button
+          type="button"
+          onClick={() => void submitPo(po)}
+          disabled={saving}
+          aria-label={`${t("Submit PO")} ${po.poNumber}`}
+          className={className}
+        >
+          {t("Submit PO")}
+        </button>
+      );
+    }
+    if (po.status === "ordered" || po.status === "partially_received") {
+      return (
+        <button
+          type="button"
+          onClick={() => navigate(`/dashboard/receiving/${po.id}`)}
+          aria-label={`${t("Receive PO")} ${po.poNumber}`}
+          className={`${className} is-primary`}
+        >
+          {t("Receive")}
+        </button>
+      );
+    }
+    return null;
+  };
   const receivedUnits = receivings
     .filter((receipt) => receipt.status === "approved")
     .reduce((sum, receipt) => sum + receipt.stockUnits, 0);
@@ -925,191 +977,165 @@ export default function ReceivingPage({
         )}
       </PageHeader>
 
-      {purchaseOrdersMode ? (
-        <div className="dashboard-summary-grid mb-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          {purchaseOrdersMode ? (
-            <>
-              <StatCard
-                icon={ClipboardList}
-                label={t("Open purchase orders")}
-                value={openPos}
-                detail="Ordered or partially received"
-              />
-              <StatCard
-                icon={Truck}
-                label={t("Active suppliers")}
-                value={suppliers.length}
-                detail="Available for new POs"
-              />
-              <StatCard
-                icon={Boxes}
-                label={t("Expected units")}
-                value={purchaseOrders.reduce((sum, po) => sum + po.expectedUnits, 0)}
-                detail="Across loaded purchase orders"
-              />
-              <StatCard
-                icon={ReceiptText}
-                label={t("Draft POs")}
-                value={purchaseOrders.filter((po) => po.status === "draft").length}
-                detail="Waiting to be submitted"
-              />
-            </>
-          ) : null}
-        </div>
-      ) : null}
-
-      {panel &&
-      ((purchaseOrdersMode && panel === "supplier") ||
-        (purchaseOrderCreateMode && panel === "po")) ? (
-        <div className="mb-5 rounded-2xl border border-indigo-100 bg-white p-4 shadow-[0_10px_28px_rgba(59,72,160,.07)] sm:p-5">
-          <div className="mb-4 flex items-center justify-between">
-            <div>
-              <div className="text-sm font-bold text-[#14203a]">
-                {panel === "supplier" ? t("New supplier") : t("New purchase order")}
+      {purchaseOrdersMode && panel === "supplier" ? (
+        <div className="sc-po-page mb-4">
+          <section className="sc-po-card" aria-labelledby="po-new-supplier">
+            <div className="sc-po-card-head">
+              <div>
+                <h2 id="po-new-supplier" className="sc-po-card-title">
+                  {t("New supplier")}
+                </h2>
+                <p className="sc-po-card-sub">{t("Every record is saved as you go.")}</p>
               </div>
-              <div className="mt-1 text-[10px] text-slate-400">
-                {panel === "po"
-                  ? t(
-                      "Set supplier, destination, delivery date and commercial terms before saving the draft.",
-                    )
-                  : t("Every record is saved as you go.")}
-              </div>
+              <button
+                type="button"
+                onClick={closePanel}
+                disabled={saving}
+                className="sc-po-icon-btn"
+                aria-label={t("Close panel")}
+              >
+                <X className="size-4" aria-hidden="true" />
+              </button>
             </div>
-            <button
-              onClick={closePanel}
-              disabled={saving}
-              className="grid size-8 place-items-center rounded-lg hover:bg-slate-100"
-              aria-label={purchaseOrderCreateMode ? t("Back to purchase orders") : t("Close panel")}
-            >
-              <X className="size-4 text-slate-500" />
-            </button>
-          </div>
-
-          <fieldset disabled={saving} className="min-w-0">
-            {panel === "supplier" ? (
-              <div className="grid gap-3 sm:grid-cols-[1fr_220px_auto] sm:items-end">
-                <label>
+            <fieldset disabled={saving} className="sc-po-form">
+              <div className="sc-po-fields is-two">
+                <label className="sc-po-field">
                   <FieldLabel>{t("Supplier")}</FieldLabel>
                   <input
                     value={supplierName}
                     onChange={(event) => setSupplierName(event.target.value)}
                     placeholder={t("Supplier name")}
-                    className="h-10 w-full rounded-xl border border-slate-200 px-3 text-[12px] outline-none focus:border-indigo-400"
+                    className="sc-po-input"
                   />
                 </label>
-                <label>
+                <label className="sc-po-field">
                   <FieldLabel>{t("Code (optional)")}</FieldLabel>
                   <input
                     value={supplierCode}
                     onChange={(event) => setSupplierCode(event.target.value)}
                     placeholder={t("SUP-001")}
-                    className="h-10 w-full rounded-xl border border-slate-200 px-3 text-[12px] outline-none focus:border-indigo-400"
+                    className="sc-po-input"
                   />
                 </label>
+              </div>
+              <div className="sc-po-lines-foot flex justify-end">
                 <button
+                  type="button"
                   onClick={() => void saveSupplier()}
                   disabled={saving}
-                  className="h-10 rounded-xl bg-[#5968ea] px-5 text-[11px] font-bold text-white disabled:opacity-50"
+                  className="sc-po-btn is-primary"
                 >
                   {t("Save supplier")}
                 </button>
               </div>
-            ) : null}
+            </fieldset>
+          </section>
+        </div>
+      ) : null}
 
-            {panel === "po" ? (
-              <div className="space-y-4">
-                <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-                  <label>
-                    <FieldLabel>{t("Supplier")}</FieldLabel>
-                    <select
-                      value={poSupplierId}
-                      onChange={(event) => setPoSupplierId(event.target.value)}
-                      className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-[12px]"
+      {purchaseOrderCreateMode && panel === "po" ? (
+        <div className="sc-po-page">
+          <p className="sc-po-help">
+            {t(
+              "Set supplier, destination, delivery date and commercial terms before saving the draft.",
+            )}
+          </p>
+          <fieldset disabled={saving} className="sc-po-form">
+            <div className="sc-po-layout">
+              <div className="sc-po-main">
+                <section className="sc-po-card" aria-labelledby="po-new-details">
+                  <div className="sc-po-card-head has-close">
+                    <h2 id="po-new-details" className="sc-po-card-title">
+                      {lang === "ar" ? "تفاصيل الطلب" : "Order details"}
+                    </h2>
+                    <button
+                      type="button"
+                      onClick={closePanel}
+                      className="sc-po-icon-btn"
+                      aria-label={t("Back to purchase orders")}
                     >
-                      <option value="">{t("Select supplier")}</option>
-                      {suppliers.map((supplier) => (
-                        <option key={supplier.id} value={supplier.id}>
-                          {supplier.name}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label>
-                    <FieldLabel>{t("Store / Warehouse")}</FieldLabel>
-                    <select
-                      value={poLocationId}
-                      onChange={(event) => setPoLocationId(event.target.value)}
-                      className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-[12px]"
-                    >
-                      <option value="">{t("Select destination")}</option>
-                      {locations.map((location) => (
-                        <option key={location.id} value={location.id}>
-                          {location.name} · {location.code}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label>
-                    <FieldLabel>{t("PO number")}</FieldLabel>
-                    <input
-                      value={poNumber}
-                      onChange={(event) => setPoNumber(event.target.value)}
-                      placeholder={t("PO-2026-001")}
-                      className="h-10 w-full rounded-xl border border-slate-200 px-3 text-[12px] outline-none focus:border-indigo-400"
-                    />
-                  </label>
-                  <label>
-                    <FieldLabel>{t("Expected delivery")}</FieldLabel>
-                    <input
-                      type="datetime-local"
-                      value={poExpectedAt}
-                      onChange={(event) => setPoExpectedAt(event.target.value)}
-                      className="h-10 w-full rounded-xl border border-slate-200 px-3 text-[12px] outline-none focus:border-indigo-400"
-                    />
-                  </label>
-                  <label>
-                    <FieldLabel>{t("Currency")}</FieldLabel>
-                    <select
-                      value={poCurrency}
-                      onChange={(event) => setPoCurrency(event.target.value)}
-                      className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-[12px]"
-                    >
-                      <option value="USD">{t("USD")}</option>
-                      <option value="LBP">{t("LBP")}</option>
-                      <option value="EUR">{t("EUR")}</option>
-                    </select>
-                  </label>
-                  <label>
-                    <FieldLabel>{t("Exchange rate")}</FieldLabel>
-                    <input
-                      type="number"
-                      min="0.000001"
-                      step="0.000001"
-                      value={poExchangeRate}
-                      onChange={(event) => setPoExchangeRate(event.target.value)}
-                      className="h-10 w-full rounded-xl border border-slate-200 px-3 text-[12px]"
-                    />
-                  </label>
-                  <label className="md:col-span-2">
-                    <FieldLabel>{t("Notes")}</FieldLabel>
-                    <input
-                      value={poNotes}
-                      onChange={(event) => setPoNotes(event.target.value)}
-                      placeholder={t("Optional notes")}
-                      className="h-10 w-full rounded-xl border border-slate-200 px-3 text-[12px] outline-none focus:border-indigo-400"
-                    />
-                  </label>
-                </div>
+                      <X className="size-4" />
+                    </button>
+                  </div>
+                  <div className="sc-po-fields is-two">
+                    <label className="sc-po-field">
+                      <FieldLabel>{t("Supplier")}</FieldLabel>
+                      <select
+                        value={poSupplierId}
+                        onChange={(event) => setPoSupplierId(event.target.value)}
+                        dir={nameDirection(suppliers.find((row) => row.id === poSupplierId)?.name)}
+                        className="sc-po-select"
+                      >
+                        <option value="">{t("Select supplier")}</option>
+                        {suppliers.map((supplier) => (
+                          <option key={supplier.id} value={supplier.id}>
+                            {supplier.name}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="sc-po-field">
+                      <FieldLabel>{t("Store / Warehouse")}</FieldLabel>
+                      <select
+                        value={poLocationId}
+                        onChange={(event) => setPoLocationId(event.target.value)}
+                        dir={nameDirection(locations.find((row) => row.id === poLocationId)?.name)}
+                        className="sc-po-select"
+                      >
+                        <option value="">{t("Select destination")}</option>
+                        {locations.map((location) => (
+                          <option key={location.id} value={location.id}>
+                            {location.name} · {location.code}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="sc-po-field">
+                      <FieldLabel>{t("PO number")}</FieldLabel>
+                      <input
+                        value={poNumber}
+                        onChange={(event) => setPoNumber(event.target.value)}
+                        placeholder={t("PO-2026-001")}
+                        className="sc-po-input"
+                      />
+                    </label>
+                    <label className="sc-po-field">
+                      <FieldLabel>{t("Expected delivery")}</FieldLabel>
+                      <input
+                        type="datetime-local"
+                        value={poExpectedAt}
+                        onChange={(event) => setPoExpectedAt(event.target.value)}
+                        className="sc-po-input"
+                      />
+                    </label>
+                  </div>
+                </section>
 
-                <div className="space-y-2">
+                <section className="sc-po-card" aria-labelledby="po-new-lines">
+                  <div className="sc-po-card-head">
+                    <h2 id="po-new-lines" className="sc-po-card-title">
+                      {lang === "ar" ? "الأصناف" : "Items"}
+                      <span className="sc-po-count">{poLines.length}</span>
+                    </h2>
+                  </div>
+
+                  <div className="sc-po-lines-head" aria-hidden="true">
+                    <span>{t("Product / Variant")}</span>
+                    <span className="is-num">{lang === "ar" ? "الكمية المدفوعة" : "Paid qty"}</span>
+                    <span className="is-num">{lang === "ar" ? "مجاني" : "Free qty"}</span>
+                    <span className="is-num">{t("Unit cost")}</span>
+                    <span className="is-num">{lang === "ar" ? "إجمالي السطر" : "Line total"}</span>
+                    <span />
+                  </div>
+
                   {poLines.map((line, index) => (
-                    <div
-                      key={line.id}
-                      className="grid gap-2 rounded-xl border border-slate-100 bg-slate-50/60 p-3 md:grid-cols-[1fr_110px_90px_130px_38px] md:items-end"
-                    >
-                      <label>
+                    <div key={line.id} className="sc-po-line">
+                      <label className="sc-po-field is-product">
                         <FieldLabel>{t("Product / Variant")}</FieldLabel>
                         <select
+                          dir={nameDirection(
+                            productOptions.find((option) => option.key === line.optionKey)?.title,
+                          )}
                           value={line.optionKey}
                           onChange={(event) =>
                             setPoLines((current) =>
@@ -1120,7 +1146,7 @@ export default function ReceivingPage({
                               ),
                             )
                           }
-                          className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-[11px]"
+                          className="sc-po-select"
                         >
                           {productOptions.map((option) => (
                             <option key={option.key} value={option.key}>
@@ -1133,10 +1159,7 @@ export default function ReceivingPage({
                           const hint = supplierPrefill.hintFor(line.optionKey);
                           if (!hint) return null;
                           return (
-                            <span
-                              data-testid="po-line-supplier-hint"
-                              className="mt-1 block text-[9px] text-indigo-600"
-                            >
+                            <span data-testid="po-line-supplier-hint" className="sc-po-field-hint">
                               {hint.supplierSku
                                 ? `${lang === "ar" ? "كود المورّد" : "Supplier code"}: ${hint.supplierSku}`
                                 : lang === "ar"
@@ -1151,12 +1174,13 @@ export default function ReceivingPage({
                           );
                         })()}
                       </label>
-                      <label>
+                      <label className="sc-po-field">
                         <FieldLabel>{lang === "ar" ? "الكمية المدفوعة" : "Paid qty"}</FieldLabel>
                         <input
                           type="number"
                           min={0}
                           step={1}
+                          inputMode="numeric"
                           value={line.expectedQuantity}
                           onChange={(event) =>
                             setPoLines((current) =>
@@ -1167,15 +1191,16 @@ export default function ReceivingPage({
                               ),
                             )
                           }
-                          className="h-10 w-full rounded-xl border border-slate-200 px-3 text-[12px]"
+                          className="sc-po-input"
                         />
                       </label>
-                      <label>
+                      <label className="sc-po-field">
                         <FieldLabel>{lang === "ar" ? "مجاني" : "Free qty"}</FieldLabel>
                         <input
                           type="number"
                           min={0}
                           step={1}
+                          inputMode="numeric"
                           value={line.freeQuantity}
                           onChange={(event) =>
                             setPoLines((current) =>
@@ -1186,15 +1211,16 @@ export default function ReceivingPage({
                               ),
                             )
                           }
-                          className="h-10 w-full rounded-xl border border-slate-200 px-3 text-[12px]"
+                          className="sc-po-input"
                         />
                       </label>
-                      <label>
+                      <label className="sc-po-field">
                         <FieldLabel>{t("Unit cost")}</FieldLabel>
                         <input
                           type="number"
                           min={0}
                           step="0.01"
+                          inputMode="decimal"
                           value={line.unitCost}
                           onChange={(event) =>
                             setPoLines((current) =>
@@ -1205,88 +1231,42 @@ export default function ReceivingPage({
                               ),
                             )
                           }
-                          className="h-10 w-full rounded-xl border border-slate-200 px-3 text-[12px]"
+                          className="sc-po-input"
                         />
                       </label>
+                      <div className="sc-po-line-total">
+                        <span className="sc-po-line-total-label">
+                          {lang === "ar" ? "إجمالي السطر" : "Line total"}
+                        </span>
+                        <span className="sc-po-num">{money(draftLineTotal(line), poCurrency)}</span>
+                      </div>
                       <button
-                        aria-label={`Remove PO line ${index + 1}`}
+                        type="button"
+                        aria-label={
+                          lang === "ar" ? `حذف السطر ${index + 1}` : `Remove PO line ${index + 1}`
+                        }
+                        title={lang === "ar" ? "حذف السطر" : "Remove line"}
                         onClick={() =>
                           setPoLines((current) => current.filter((item) => item.id !== line.id))
                         }
-                        className="grid size-9 place-items-center rounded-lg text-rose-500 hover:bg-rose-50"
+                        className="sc-po-icon-btn"
                       >
-                        <X className="size-4" />
+                        <X className="size-4" aria-hidden="true" />
                       </button>
                     </div>
                   ))}
-                </div>
 
-                <div className="grid gap-3 rounded-xl border border-slate-200 bg-slate-50/60 p-4 sm:grid-cols-2 lg:grid-cols-5">
-                  <label>
-                    <FieldLabel>{t("Discount")}</FieldLabel>
-                    <input
-                      type="number"
-                      min={0}
-                      step="0.01"
-                      value={poDiscount}
-                      onChange={(event) => setPoDiscount(event.target.value)}
-                      className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-[12px]"
-                    />
-                  </label>
-                  <label>
-                    <FieldLabel>{t("VAT / Tax")}</FieldLabel>
-                    <input
-                      type="number"
-                      min={0}
-                      step="0.01"
-                      value={poTax}
-                      onChange={(event) => setPoTax(event.target.value)}
-                      className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-[12px]"
-                    />
-                  </label>
-                  <label>
-                    <FieldLabel>{t("Shipping")}</FieldLabel>
-                    <input
-                      type="number"
-                      min={0}
-                      step="0.01"
-                      value={poShipping}
-                      onChange={(event) => setPoShipping(event.target.value)}
-                      className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-[12px]"
-                    />
-                  </label>
-                  <div className="rounded-xl bg-white p-3 sm:col-span-2">
-                    <div className="text-[9px] font-bold uppercase tracking-[.08em] text-slate-400">
-                      {t("Estimated total")}
-                    </div>
-                    <div className="mt-1 text-lg font-bold text-[#14203a]">
-                      {money(
-                        Math.max(
-                          0,
-                          poLines.reduce((sum, line) => {
-                            const qty = Number(line.expectedQuantity || 0);
-                            const cost = Number(line.unitCost || 0);
-                            return (
-                              sum +
-                              (Number.isFinite(qty) ? qty : 0) * (Number.isFinite(cost) ? cost : 0)
-                            );
-                          }, 0) -
-                            Number(poDiscount || 0) +
-                            Number(poTax || 0) +
-                            Number(poShipping || 0),
-                        ),
-                        poCurrency,
-                      )}
-                    </div>
-                    <div className="mt-1 text-[9px] text-slate-400">
-                      {t("Subtotal − discount + tax + shipping")}
-                    </div>
-                  </div>
-                </div>
+                  {!poLines.length ? (
+                    <p className="sc-po-empty">
+                      {lang === "ar"
+                        ? "لا توجد أصناف بعد. أضف سطراً لاختيار منتج."
+                        : "No items yet. Add a line to pick a product."}
+                    </p>
+                  ) : null}
 
-                <div className="flex flex-wrap justify-between gap-2">
-                  <div className="flex flex-wrap gap-2">
+                  <div className="sc-po-lines-foot flex flex-wrap gap-2">
                     <button
+                      type="button"
                       onClick={() => {
                         const option = productOptions[0];
                         if (!option) return;
@@ -1301,366 +1281,477 @@ export default function ReceivingPage({
                           },
                         ]);
                       }}
-                      className="flex h-9 items-center gap-2 rounded-xl border border-slate-200 px-3 text-[11px] font-bold text-slate-600"
+                      className="sc-po-btn"
                     >
-                      <Plus className="size-3.5" /> {t("Add line")}
+                      <Plus className="size-4" aria-hidden="true" /> {t("Add line")}
                     </button>
                     {supplierLinkedOptions.length ? (
-                      <button
-                        type="button"
-                        onClick={addSupplierLinkedLines}
-                        className="flex h-9 items-center gap-2 rounded-xl border border-indigo-200 px-3 text-[11px] font-bold text-indigo-600"
-                      >
-                        <Link2 className="size-3.5" />{" "}
+                      <button type="button" onClick={addSupplierLinkedLines} className="sc-po-btn">
+                        <Link2 className="size-4" aria-hidden="true" />{" "}
                         {lang === "ar"
                           ? `زيد منتجات هالمورّد (${supplierLinkedOptions.length})`
                           : `Add this supplier's products (${supplierLinkedOptions.length})`}
                       </button>
                     ) : null}
                   </div>
-                  <button
-                    onClick={() => void savePo()}
-                    disabled={saving}
-                    className="h-10 rounded-xl bg-[#5968ea] px-5 text-[11px] font-bold text-white disabled:opacity-50"
-                  >
-                    {t("Save PO draft")}
-                  </button>
-                </div>
+                </section>
+
+                <section className="sc-po-card" aria-labelledby="po-new-notes">
+                  <div className="sc-po-card-head">
+                    <h2 id="po-new-notes" className="sc-po-card-title">
+                      {t("Notes")}
+                    </h2>
+                  </div>
+                  <div className="sc-po-fields">
+                    <label className="sc-po-field">
+                      <span className="sr-only">{t("Notes")}</span>
+                      <input
+                        value={poNotes}
+                        onChange={(event) => setPoNotes(event.target.value)}
+                        placeholder={t("Optional notes")}
+                        className="sc-po-input"
+                      />
+                    </label>
+                  </div>
+                </section>
               </div>
-            ) : null}
+
+              <aside className="sc-po-side">
+                <section className="sc-po-card" aria-labelledby="po-new-currency">
+                  <div className="sc-po-card-head">
+                    <h2 id="po-new-currency" className="sc-po-card-title">
+                      {t("Currency")}
+                    </h2>
+                  </div>
+                  <div className="sc-po-fields is-two">
+                    <label className="sc-po-field">
+                      <FieldLabel>{t("Currency")}</FieldLabel>
+                      <select
+                        value={poCurrency}
+                        onChange={(event) => setPoCurrency(event.target.value)}
+                        className="sc-po-select"
+                      >
+                        <option value="USD">{t("USD")}</option>
+                        <option value="LBP">{t("LBP")}</option>
+                        <option value="EUR">{t("EUR")}</option>
+                      </select>
+                    </label>
+                    <label className="sc-po-field">
+                      <FieldLabel>{t("Exchange rate")}</FieldLabel>
+                      <input
+                        type="number"
+                        min="0.000001"
+                        step="0.000001"
+                        value={poExchangeRate}
+                        onChange={(event) => setPoExchangeRate(event.target.value)}
+                        className="sc-po-input"
+                      />
+                    </label>
+                  </div>
+                </section>
+
+                <section className="sc-po-card" aria-labelledby="po-new-summary">
+                  <div className="sc-po-card-head">
+                    <h2 id="po-new-summary" className="sc-po-card-title">
+                      {lang === "ar" ? "الملخّص" : "Summary"}
+                    </h2>
+                  </div>
+                  <div className="sc-po-fields">
+                    <div className="sc-po-sum-row">
+                      <span>{t("Subtotal")}</span>
+                      <span className="sc-po-num">{money(poSubtotal, poCurrency)}</span>
+                    </div>
+                    <label className="sc-po-field">
+                      <FieldLabel>{t("Discount")}</FieldLabel>
+                      <input
+                        type="number"
+                        min={0}
+                        step="0.01"
+                        value={poDiscount}
+                        onChange={(event) => setPoDiscount(event.target.value)}
+                        className="sc-po-input"
+                      />
+                    </label>
+                    <label className="sc-po-field">
+                      <FieldLabel>{t("VAT / Tax")}</FieldLabel>
+                      <input
+                        type="number"
+                        min={0}
+                        step="0.01"
+                        value={poTax}
+                        onChange={(event) => setPoTax(event.target.value)}
+                        className="sc-po-input"
+                      />
+                    </label>
+                    <label className="sc-po-field">
+                      <FieldLabel>{t("Shipping")}</FieldLabel>
+                      <input
+                        type="number"
+                        min={0}
+                        step="0.01"
+                        value={poShipping}
+                        onChange={(event) => setPoShipping(event.target.value)}
+                        className="sc-po-input"
+                      />
+                    </label>
+                    <div className="sc-po-sum-row is-total">
+                      <span>{t("Estimated total")}</span>
+                      <span className="sc-po-num">
+                        {money(
+                          Math.max(
+                            0,
+                            poSubtotal -
+                              Number(poDiscount || 0) +
+                              Number(poTax || 0) +
+                              Number(poShipping || 0),
+                          ),
+                          poCurrency,
+                        )}
+                      </span>
+                    </div>
+                    <div className="sc-po-sum-hint">
+                      {t("Subtotal − discount + tax + shipping")}
+                    </div>
+                  </div>
+                </section>
+              </aside>
+            </div>
+
+            <div className="sc-po-savebar">
+              <div className="sc-po-savebar-actions">
+                <button type="button" onClick={closePanel} disabled={saving} className="sc-po-btn">
+                  {lang === "ar" ? "إلغاء" : "Cancel"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void savePo()}
+                  disabled={saving}
+                  className="sc-po-btn is-primary"
+                >
+                  {t("Save PO draft")}
+                </button>
+              </div>
+            </div>
           </fieldset>
         </div>
       ) : null}
 
       {purchaseOrdersMode ? (
-        <div className="mb-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-[0_8px_24px_rgba(33,47,82,.04)]">
-          <div className="mb-3 flex flex-col gap-2 border-b border-slate-100 pb-3 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <div className="text-[12px] font-bold text-[#14203a]">
-                {t("Purchase order filters")}
-              </div>
-              <div className="mt-1 text-[10px] text-slate-400">
-                {t("Filter the PO list before opening an order for receiving.")}
-              </div>
-            </div>
-            <div className="text-[10px] font-semibold text-slate-400">
-              {filteredPurchaseOrders.length} {t("of")} {purchaseOrders.length}{" "}
-              {t("purchase orders")}
-            </div>
-          </div>
-
-          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-[minmax(220px,1.4fr)_minmax(150px,.8fr)_minmax(180px,1fr)_minmax(160px,.8fr)_auto]">
-            <label className="relative">
-              <Search className="absolute start-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
-              <input
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                placeholder={t("Search PO number or supplier")}
-                className="h-11 w-full rounded-xl border border-slate-200 bg-white ps-9 pe-3 text-[11px] outline-none focus:border-indigo-400 focus:ring-4 focus:ring-indigo-100/60"
-              />
-            </label>
-
-            <select
-              value={poStatusFilter}
-              onChange={(event) => setPoStatusFilter(event.target.value)}
-              className="h-11 rounded-xl border border-slate-200 bg-white px-3 text-[11px] font-semibold text-slate-600 outline-none focus:border-indigo-400"
-              aria-label={t("Filter purchase orders by status")}
-            >
-              <option value="all">{t("All statuses")}</option>
-              <option value="draft">{t("Draft")}</option>
-              <option value="pending_approval">{t("Pending approval")}</option>
-              <option value="approved">{t("Approved")}</option>
-              <option value="ordered">{t("Issued")}</option>
-              <option value="partially_received">{t("Partially received")}</option>
-              <option value="received">{t("Received")}</option>
-              <option value="closed">{t("Closed")}</option>
-              <option value="rejected">{t("Rejected")}</option>
-              <option value="cancelled">{t("Cancelled")}</option>
-            </select>
-
-            <select
-              value={poSupplierFilter}
-              onChange={(event) => setPoSupplierFilter(event.target.value)}
-              className="h-11 rounded-xl border border-slate-200 bg-white px-3 text-[11px] font-semibold text-slate-600 outline-none focus:border-indigo-400"
-              aria-label={t("Filter purchase orders by supplier")}
-            >
-              <option value="all">{t("All suppliers")}</option>
-              {suppliers.map((supplier) => (
-                <option key={supplier.id} value={supplier.id}>
-                  {supplier.name}
-                </option>
+        <div className="sc-po-page">
+          <section className="sc-list-panel" aria-label={t("Purchase orders")}>
+            <dl className="sc-po-metrics">
+              {[
+                {
+                  label: "Open purchase orders",
+                  value: openPos,
+                  detail: "Ordered or partially received",
+                },
+                {
+                  label: "Expected units",
+                  value: purchaseOrders.reduce((sum, po) => sum + po.expectedUnits, 0),
+                  detail: "Across loaded purchase orders",
+                },
+                {
+                  label: "Draft POs",
+                  value: purchaseOrders.filter((po) => po.status === "draft").length,
+                  detail: "Waiting to be submitted",
+                },
+                {
+                  label: "Active suppliers",
+                  value: suppliers.length,
+                  detail: "Available for new POs",
+                },
+              ].map((metric) => (
+                <div key={metric.label} className="sc-po-metric">
+                  <dt>{t(metric.label)}</dt>
+                  <dd>
+                    <b className="sc-po-num">{metric.value.toLocaleString("en-US")}</b>
+                    <span>{t(metric.detail)}</span>
+                  </dd>
+                </div>
               ))}
-            </select>
+            </dl>
 
-            <select
-              value={poDeliveryFilter}
-              onChange={(event) => setPoDeliveryFilter(event.target.value)}
-              className="h-11 rounded-xl border border-slate-200 bg-white px-3 text-[11px] font-semibold text-slate-600 outline-none focus:border-indigo-400"
-              aria-label={t("Filter purchase orders by expected delivery")}
-            >
-              <option value="all">{t("All delivery dates")}</option>
-              <option value="overdue">{t("Overdue")}</option>
-              <option value="today">{t("Due today")}</option>
-              <option value="next7">{t("Next 7 days")}</option>
-              <option value="unscheduled">{t("No delivery date")}</option>
-            </select>
+            <ListStatusTabs
+              label="Filter purchase orders by status"
+              value={poStatusFilter}
+              onChange={setPoStatusFilter}
+              tabs={[
+                {
+                  value: "all",
+                  label: lang === "ar" ? "الكل" : "All",
+                  count: purchaseOrders.length,
+                },
+                ...PO_STATUS_TABS.map((status) => ({
+                  value: status,
+                  label: purchaseOrderStatusLabel(status, lang),
+                  count: purchaseOrders.filter((po) => po.status === status).length,
+                })),
+              ]}
+            />
 
-            <button
-              type="button"
-              onClick={() => {
-                setQuery("");
-                setPoStatusFilter("all");
-                setPoSupplierFilter("all");
-                setPoDeliveryFilter("all");
-              }}
-              disabled={
-                !query &&
-                poStatusFilter === "all" &&
-                poSupplierFilter === "all" &&
-                poDeliveryFilter === "all"
-              }
-              className="h-11 rounded-xl border border-slate-200 bg-slate-50 px-4 text-[11px] font-bold text-slate-600 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              {t("Clear filters")}
-            </button>
-          </div>
-
-          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-[9px] font-semibold text-slate-400">
-            <span className="inline-flex items-center gap-1.5">
-              <span className="size-2 rounded-full bg-violet-500" /> {t("Issued")}
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="size-2 rounded-full bg-blue-500" /> {t("Partially received")}
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="size-2 rounded-full bg-emerald-500" /> {t("Received")}
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="size-2 rounded-full bg-amber-500" /> {t("Draft")}
-            </span>
-          </div>
-        </div>
-      ) : null}
-
-      {purchaseOrdersMode ? (
-        <div className="mb-5 overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_8px_24px_rgba(33,47,82,.04)]">
-          <div className="flex items-center justify-between border-b border-slate-100 p-4">
-            <div>
-              <div className="text-[14px] font-bold text-[#14203a]">{t("Purchase orders")}</div>
-              <div className="mt-1 text-[10px] text-slate-400">
-                {t("Supplier, ordered quantity, cost, and remaining usable quantity")}
+            <div className="sc-list-toolbar" role="group" aria-label={t("Purchase order filters")}>
+              <div className="sc-list-search">
+                <Search aria-hidden="true" />
+                <input
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                  aria-label={t("Search PO number or supplier")}
+                  placeholder={t("Search PO number or supplier")}
+                  className="sc-list-control"
+                />
+              </div>
+              <div className="sc-list-filters">
+                <div className="sc-list-select is-plain">
+                  <select
+                    value={poStatusFilter}
+                    onChange={(event) => setPoStatusFilter(event.target.value)}
+                    className="sc-list-control"
+                    aria-label={t("Filter purchase orders by status")}
+                  >
+                    <option value="all">{t("All statuses")}</option>
+                    {Object.keys(PURCHASE_ORDER_STATUS).map((status) => (
+                      <option key={status} value={status}>
+                        {purchaseOrderStatusLabel(status, lang)}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="sc-list-select is-plain">
+                  <select
+                    value={poSupplierFilter}
+                    onChange={(event) => setPoSupplierFilter(event.target.value)}
+                    className="sc-list-control"
+                    aria-label={t("Filter purchase orders by supplier")}
+                  >
+                    <option value="all">{t("All suppliers")}</option>
+                    {suppliers.map((supplier) => (
+                      <option key={supplier.id} value={supplier.id}>
+                        {supplier.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="sc-list-select is-plain">
+                  <select
+                    value={poDeliveryFilter}
+                    onChange={(event) => setPoDeliveryFilter(event.target.value)}
+                    className="sc-list-control"
+                    aria-label={t("Filter purchase orders by expected delivery")}
+                  >
+                    <option value="all">{t("All delivery dates")}</option>
+                    <option value="overdue">{t("Overdue")}</option>
+                    <option value="today">{t("Due today")}</option>
+                    <option value="next7">{t("Next 7 days")}</option>
+                    <option value="unscheduled">{t("No delivery date")}</option>
+                  </select>
+                </div>
+                <button
+                  type="button"
+                  onClick={clearPoFilters}
+                  disabled={!poFiltersActive}
+                  className="sc-list-text-button"
+                >
+                  {t("Clear filters")}
+                </button>
               </div>
             </div>
-            <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-bold text-slate-500">
-              {filteredPurchaseOrders.length}
-            </span>
-          </div>
-          <div className="divide-y divide-slate-100 lg:hidden">
-            {filteredPurchaseOrders.map((po) => {
-              const progress = purchaseOrderProgress(po);
-              return (
-                <article key={po.id} className="p-4">
-                  <div className="flex items-start justify-between gap-3">
+
+            {refreshing ? (
+              <div className="sc-list-updating" role="status">
+                <Loader2 aria-hidden="true" />
+                {lang === "ar" ? "جارٍ التحديث…" : "Updating…"}
+              </div>
+            ) : null}
+
+            <ul className="sc-po-cards">
+              {filteredPurchaseOrders.map((po) => (
+                <li key={po.id}>
+                  <div className="sc-po-card-row">
                     <div className="min-w-0">
                       <button
                         type="button"
                         onClick={() => navigate(`/dashboard/purchase-orders/${po.id}`)}
-                        className="text-start text-[12px] font-bold text-indigo-600 hover:underline"
+                        className="sc-po-list-link"
                       >
-                        {po.poNumber}
+                        <bdi>{po.poNumber}</bdi>
                       </button>
-                      <div className="mt-1 truncate text-[10px] font-semibold text-slate-600">
-                        {po.supplierName}
+                      <div className="sc-po-list-supplier">
+                        <bdi>{po.supplierName}</bdi>
                       </div>
-                      <div className="mt-1 text-[9px] text-slate-400">
-                        {po.locationName} {t("· Expected")}{" "}
-                        {po.expectedAt
-                          ? new Date(po.expectedAt).toLocaleDateString()
-                          : t("not scheduled")}
+                      <div className="sc-po-list-sub">
+                        <bdi>{po.locationName}</bdi> · {po.currency}
                       </div>
                     </div>
-                    <StatusBadge status={po.status} />
+                    <PurchaseOrderStatus status={po.status} />
                   </div>
 
-                  <div className="mt-3">
-                    <div className="mb-1 flex items-center justify-between text-[9px] font-semibold text-slate-400">
-                      <span>{t("Receiving progress")}</span>
-                      <span>{progress}%</span>
-                    </div>
-                    <div className="h-1.5 overflow-hidden rounded-full bg-slate-100">
-                      <div
-                        className="h-full rounded-full bg-indigo-500 transition-[width]"
-                        style={{ width: `${progress}%` }}
-                      />
-                    </div>
-                  </div>
-
-                  <div className="mt-3 grid grid-cols-3 gap-2 text-center">
-                    <div className="rounded-lg bg-slate-50 p-2">
-                      <div className="text-[9px] text-slate-400">{t("Expected")}</div>
-                      <div className="text-[12px] font-bold text-slate-700">{po.expectedUnits}</div>
-                    </div>
-                    <div className="rounded-lg bg-emerald-50 p-2">
-                      <div className="text-[9px] text-emerald-500">{t("Received")}</div>
-                      <div className="text-[12px] font-bold text-emerald-700">
-                        {po.receivedUnits}
-                      </div>
-                    </div>
-                    <div className="rounded-lg bg-indigo-50 p-2">
-                      <div className="text-[9px] text-indigo-500">{t("Remaining")}</div>
-                      <div className="text-[12px] font-bold text-indigo-700">
-                        {po.remainingUnits}
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="mt-3 flex items-center justify-between gap-3">
+                  <dl className="sc-po-list-units">
                     <div>
-                      <div className="text-[9px] text-slate-400">{t("Expected cost")}</div>
-                      <div className="text-[11px] font-bold text-slate-700">
-                        {money(po.expectedCost, po.currency)}
-                      </div>
+                      <dt>{t("Ordered")}</dt>
+                      <dd>{po.expectedUnits}</dd>
                     </div>
-                    {po.status === "draft" ? (
-                      <button
-                        onClick={() => void submitPo(po)}
-                        disabled={saving}
-                        className="h-8 rounded-lg border border-indigo-100 bg-indigo-50 px-3 text-[10px] font-bold text-indigo-700 disabled:opacity-50"
+                    <div>
+                      <dt>{t("Received")}</dt>
+                      <dd className={po.receivedUnits > 0 ? "is-received" : ""}>
+                        {po.receivedUnits}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>{t("Remaining")}</dt>
+                      <dd
+                        className={
+                          po.remainingUnits > 0 && isAwaitingStock(po) ? "is-remaining" : ""
+                        }
                       >
-                        {t("Submit PO")}
-                      </button>
-                    ) : po.status === "ordered" || po.status === "partially_received" ? (
-                      <button
-                        onClick={() => navigate(`/dashboard/receiving/${po.id}`)}
-                        className="h-8 rounded-lg bg-[#5968ea] px-3 text-[10px] font-bold text-white"
-                      >
-                        {t("Receive PO")}
-                      </button>
-                    ) : null}
-                  </div>
-                </article>
-              );
-            })}
-          </div>
+                        {po.remainingUnits}
+                      </dd>
+                    </div>
+                  </dl>
+                  <POProgress po={po} />
 
-          <div className="hidden overflow-x-auto lg:block">
-            <table className="w-full min-w-[1240px] text-start">
-              <thead className="bg-[#fafbfe] text-[9px] uppercase tracking-[.1em] text-slate-400">
-                <tr>
-                  <th className="px-5 py-3">{t("PO number")}</th>
-                  <th className="px-3 py-3">{t("Created date")}</th>
-                  <th className="px-3 py-3">{t("Supplier")}</th>
-                  <th className="px-3 py-3">{t("Expected delivery")}</th>
-                  <th className="px-3 py-3">{t("Issued date")}</th>
-                  <th className="px-3 py-3">{t("Status")}</th>
-                  <th className="px-3 py-3">{t("Amount")}</th>
-                  <th className="px-3 py-3">{t("Progress")}</th>
-                  <th className="px-5 py-3 text-end">{t("Actions")}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredPurchaseOrders.map((po) => (
-                  <tr
-                    key={po.id}
-                    className="border-t border-slate-100 transition hover:bg-[#fbfcff]"
-                  >
-                    <td className="px-5 py-3">
-                      <button
-                        type="button"
-                        onClick={() => navigate(`/dashboard/purchase-orders/${po.id}`)}
-                        className="text-start text-[11px] font-bold text-indigo-600 hover:underline"
-                      >
-                        {po.poNumber}
-                      </button>
-                      <div className="mt-0.5 text-[9px] text-slate-400">
-                        {po.expectedUnits} {t("ordered units")}
-                      </div>
-                    </td>
-                    <td className="px-3 py-3 text-[10px] text-slate-500">
-                      {new Date(po.createdAt).toLocaleString()}
-                    </td>
-                    <td className="px-3 py-3">
-                      <div className="text-[11px] font-semibold text-slate-700">
-                        {po.supplierName}
-                      </div>
-                      <div className="mt-0.5 text-[9px] text-slate-400">
-                        {po.locationName} · {po.currency}
-                      </div>
-                    </td>
-                    <td className="px-3 py-3 text-[10px] text-slate-500">
-                      {po.expectedAt ? (
-                        <div>
-                          <div>{new Date(po.expectedAt).toLocaleString()}</div>
-                          {new Date(po.expectedAt).getTime() < Date.now() &&
-                          !["received", "closed", "cancelled"].includes(po.status) ? (
-                            <div className="mt-1 text-[9px] font-bold text-rose-600">
-                              {t("Overdue")}
-                            </div>
-                          ) : null}
-                        </div>
-                      ) : (
-                        "—"
-                      )}
-                    </td>
-                    <td className="px-3 py-3 text-[10px] text-slate-500">
-                      {po.orderedAt ? new Date(po.orderedAt).toLocaleString() : "—"}
-                    </td>
-                    <td className="px-3 py-3">
-                      <StatusBadge status={po.status} />
-                    </td>
-                    <td className="px-3 py-3 text-[11px] font-bold text-slate-700">
-                      {money(po.expectedCost, po.currency)}
-                    </td>
-                    <td className="px-3 py-3">
-                      <div className="min-w-32">
-                        <div className="mb-1 flex items-center justify-between gap-2">
-                          <span className="text-[9px] font-bold text-slate-500">
-                            {purchaseOrderProgress(po)}%
-                          </span>
-                          <span className="text-[9px] text-slate-400">
-                            {po.receivedUnits} {t("received ·")} {po.remainingUnits} {t("left")}
-                          </span>
-                        </div>
-                        <div className="h-1.5 overflow-hidden rounded-full bg-slate-100">
-                          <div
-                            className="h-full rounded-full bg-indigo-500"
-                            style={{ width: `${purchaseOrderProgress(po)}%` }}
-                          />
-                        </div>
-                      </div>
-                    </td>
-                    <td className="px-5 py-3 text-end">
-                      {po.status === "draft" ? (
-                        <button
-                          onClick={() => void submitPo(po)}
-                          disabled={saving}
-                          className="rounded-lg border border-indigo-100 bg-indigo-50 px-3 py-1.5 text-[10px] font-bold text-indigo-700 hover:bg-indigo-100 disabled:opacity-50"
-                        >
-                          {t("Submit PO")}
-                        </button>
-                      ) : po.status === "ordered" || po.status === "partially_received" ? (
-                        <button
-                          onClick={() => navigate(`/dashboard/receiving/${po.id}`)}
-                          className="rounded-lg bg-[#5968ea] px-3 py-1.5 text-[10px] font-bold text-white hover:bg-[#4f5edb]"
-                        >
-                          {t("Receive")}
-                        </button>
-                      ) : (
-                        <span className="text-[9px] font-semibold text-slate-400">
-                          {t("No action")}
-                        </span>
-                      )}
-                    </td>
+                  <dl className="sc-po-list-facts">
+                    <div>
+                      <dt>{t("Created date")}</dt>
+                      <dd>{formatDate(po.createdAt, lang)}</dd>
+                    </div>
+                    <div>
+                      <dt>{t("Issued date")}</dt>
+                      <dd>{po.orderedAt ? formatDate(po.orderedAt, lang) : "—"}</dd>
+                    </div>
+                    <div>
+                      <dt>{t("Expected delivery")}</dt>
+                      <dd className={isOverdue(po) ? "is-overdue" : ""}>
+                        {po.expectedAt ? formatDate(po.expectedAt, lang) : t("not scheduled")}
+                        {isOverdue(po) ? ` · ${t("Overdue")}` : ""}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>{t("Expected cost")}</dt>
+                      <dd className="is-strong">{money(po.expectedCost, po.currency)}</dd>
+                    </div>
+                  </dl>
+
+                  {poAction(po, "sc-po-btn w-full")}
+                </li>
+              ))}
+            </ul>
+
+            <div className="sc-po-list-table-wrap">
+              <table className="sc-po-list-table">
+                <thead>
+                  <tr className="sc-list-thead-row">
+                    <th>
+                      {t("PO number")}
+                      <span>{t("Created date")}</span>
+                    </th>
+                    <th>{t("Supplier")}</th>
+                    <th>
+                      {t("Expected delivery")}
+                      <span>{t("Issued date")}</span>
+                    </th>
+                    <th>
+                      {t("Status")}
+                      <span>{t("Receiving progress")}</span>
+                    </th>
+                    <th className="is-num">{t("Ordered")}</th>
+                    <th className="is-num">{t("Received")}</th>
+                    <th className="is-num">{t("Remaining")}</th>
+                    <th className="is-num">{t("Amount")}</th>
+                    <th className="is-num">{t("Actions")}</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          {!filteredPurchaseOrders.length ? (
-            <div className="px-6 py-10 text-center text-[11px] text-slate-400">
-              {t("No purchase orders yet.")}
+                </thead>
+                <tbody>
+                  {filteredPurchaseOrders.map((po) => (
+                    <tr key={po.id}>
+                      <td>
+                        <button
+                          type="button"
+                          onClick={() => navigate(`/dashboard/purchase-orders/${po.id}`)}
+                          className="sc-po-list-link"
+                        >
+                          <bdi>{po.poNumber}</bdi>
+                        </button>
+                        <span className="sc-po-list-sub" title={formatDateTime(po.createdAt, lang)}>
+                          {formatDate(po.createdAt, lang)}
+                        </span>
+                      </td>
+                      <td>
+                        <div className="sc-po-list-supplier">
+                          <bdi>{po.supplierName}</bdi>
+                        </div>
+                        <span className="sc-po-list-sub">
+                          <bdi>{po.locationName}</bdi> · {po.currency}
+                        </span>
+                      </td>
+                      <td>
+                        {po.expectedAt ? (
+                          <span
+                            className={isOverdue(po) ? "is-overdue" : ""}
+                            title={formatDateTime(po.expectedAt, lang)}
+                          >
+                            {formatDate(po.expectedAt, lang)}
+                            {isOverdue(po) ? ` · ${t("Overdue")}` : ""}
+                          </span>
+                        ) : (
+                          "—"
+                        )}
+                        <span
+                          className="sc-po-list-sub"
+                          title={po.orderedAt ? formatDateTime(po.orderedAt, lang) : undefined}
+                        >
+                          {po.orderedAt ? formatDate(po.orderedAt, lang) : "—"}
+                        </span>
+                      </td>
+                      <td>
+                        <PurchaseOrderStatus status={po.status} />
+                        <POProgress po={po} />
+                      </td>
+                      <td className="is-num">{po.expectedUnits}</td>
+                      <td className={`is-num ${po.receivedUnits > 0 ? "is-received" : ""}`}>
+                        {po.receivedUnits}
+                      </td>
+                      <td
+                        className={`is-num ${po.remainingUnits > 0 && isAwaitingStock(po) ? "is-remaining" : ""}`}
+                      >
+                        {po.remainingUnits}
+                      </td>
+                      <td className="is-num is-strong">{money(po.expectedCost, po.currency)}</td>
+                      <td className="is-num">
+                        {poAction(po, "sc-po-btn is-compact") ?? (
+                          <span className="sc-po-list-sub">{t("No action")}</span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
-          ) : null}
+
+            {!filteredPurchaseOrders.length ? (
+              <div className="sc-po-empty">
+                <p>
+                  {purchaseOrders.length
+                    ? lang === "ar"
+                      ? "ما في أوامر شراء بتطابق هالفلاتر."
+                      : "No purchase orders match these filters."
+                    : t("No purchase orders yet.")}
+                </p>
+                {purchaseOrders.length && poFiltersActive ? (
+                  <button type="button" onClick={clearPoFilters} className="sc-po-btn mt-3">
+                    {t("Clear filters")}
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
+
+            <div className="sc-list-statusbar">
+              <span className="sc-po-num">
+                {filteredPurchaseOrders.length} {t("of")} {purchaseOrders.length}{" "}
+                {t("purchase orders")}
+              </span>
+            </div>
+          </section>
         </div>
       ) : null}
 
@@ -1699,6 +1790,7 @@ export default function ReceivingPage({
                 <select
                   value={receivingPoId}
                   onChange={(event) => selectReceivingPo(event.target.value)}
+                  dir={receivingPoId ? "ltr" : undefined}
                   className="rc-input"
                 >
                   <option value="">{t("Select open PO")}</option>
@@ -2068,7 +2160,7 @@ export default function ReceivingPage({
                       {t("Receipt #")} {receipt.receiptNumber}
                     </button>
                     <div className="rc-queue-meta">
-                      <span>{receipt.supplierName}</span>
+                      <bdi>{receipt.supplierName}</bdi>
                       <span>
                         {lang === "ar" ? "أمر الشراء" : t("PO")} <bdi>{receipt.poNumber}</bdi>
                       </span>
@@ -2152,7 +2244,9 @@ export default function ReceivingPage({
                       </button>
                     </td>
                     <td className="max-w-[16rem]">
-                      <div className="truncate font-medium">{receipt.supplierName}</div>
+                      <div className="truncate font-medium">
+                        <bdi>{receipt.supplierName}</bdi>
+                      </div>
                       <span className="rc-sub truncate">
                         {lang === "ar" ? "أمر الشراء" : t("PO")} <bdi>{receipt.poNumber}</bdi>
                       </span>
@@ -2267,7 +2361,7 @@ export default function ReceivingPage({
                 {selectedReceipt.invoiceNumber}
               </h2>
               <div className="rc-card-sub">
-                {selectedReceipt.supplierName} {t("· PO")} {selectedReceipt.poNumber} ·{" "}
+                <bdi>{selectedReceipt.supplierName}</bdi> {t("· PO")} {selectedReceipt.poNumber} ·{" "}
                 {formatDateTime(selectedReceipt.receivedAt, lang)}
               </div>
             </div>
@@ -2306,14 +2400,14 @@ export default function ReceivingPage({
                         </span>
                       ) : null}
                       {line.freeQuantity > 0 ? (
-                        <div className="mt-1 text-[10px] font-semibold text-emerald-700">
+                        <div className="mt-1 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
                           {lang === "ar"
                             ? `منها ${line.freeQuantity} مجاني`
                             : `${line.freeQuantity} of these are free`}
                         </div>
                       ) : null}
                       {line.rejectedQuantity > 0 ? (
-                        <div className="mt-1 text-[10px] font-semibold text-amber-600">
+                        <div className="mt-1 text-xs font-semibold text-amber-700 dark:text-amber-300">
                           {lang === "ar" ? "مرفوض" : "Rejected"} {line.rejectedQuantity}:{" "}
                           {line.rejectionReason}
                         </div>
@@ -2329,9 +2423,9 @@ export default function ReceivingPage({
                       {line.missingQuantity}
                     </td>
                     <td className={`is-num ${line.difference > 0 ? "rc-variance is-off" : ""}`}>
-                      {line.difference}
+                      <bdi dir="ltr">{line.difference}</bdi>
                     </td>
-                    <td className="is-num">{money(line.unitCost)}</td>
+                    <td className="is-num">{money(line.unitCost, selectedReceiptCurrency)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -2353,7 +2447,7 @@ export default function ReceivingPage({
       ) : null}
 
       {error ? (
-        <div className="mt-4 rounded-xl border border-amber-100 bg-amber-50 px-4 py-3 text-[11px] text-amber-700">
+        <div className="mt-4 rounded-xl border border-amber-100 bg-amber-50 px-4 py-3 text-xs text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
           {t("Last refresh warning:")} {error}
         </div>
       ) : null}

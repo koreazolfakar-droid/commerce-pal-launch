@@ -1,3 +1,4 @@
+import { useDashboardRecordLabel } from "@/dashboard/lib/recordLabel";
 import "@/dashboard/styles/product-form.css";
 import {
   ConditionFields,
@@ -55,7 +56,7 @@ import ProductReviewStrip from "@/dashboard/components/products/ProductReviewStr
 import ProductStatusLinks from "@/dashboard/components/products/ProductStatusLinks";
 import { readMeasurement } from "@/dashboard/lib/productMeasurements";
 import ProductColorPicker from "@/dashboard/components/products/ProductColorPicker";
-import { toast } from "sonner";
+import { toast } from "@/dashboard/lib/toast";
 import { useLocation } from "wouter";
 
 import AiAssistPanel from "@/dashboard/components/ai/AiAssistPanel";
@@ -260,6 +261,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
   const ar = lang === "ar";
   const [, navigate] = useLocation();
   const [existing, setExisting] = useState<DashboardProduct | null>(null);
+  useDashboardRecordLabel(existing?.name);
   const [brands, setBrands] = useState<Awaited<ReturnType<typeof listDashboardBrands>>>([]);
   const [categories, setCategories] = useState<Awaited<ReturnType<typeof listDashboardCategories>>>(
     [],
@@ -2611,7 +2613,10 @@ export default function ProductFormPage({ id }: { id?: string }) {
                 <>
                   {ar ? "آخر حفظ:" : "Last saved:"}{" "}
                   <time dateTime={lastSavedAt}>
-                    {new Intl.DateTimeFormat(ar ? "ar-LB" : "en", { dateStyle: "medium", timeStyle: "short" }).format(new Date(lastSavedAt))}
+                    {new Intl.DateTimeFormat(ar ? "ar-LB-u-nu-latn" : "en", {
+                      dateStyle: "medium",
+                      timeStyle: "short",
+                    }).format(new Date(lastSavedAt))}
                   </time>
                 </>
               ) : ar ? "لسا ما انحفظ" : "Not saved yet"}

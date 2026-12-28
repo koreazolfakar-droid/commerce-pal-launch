@@ -20,7 +20,7 @@ import {
   Search,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/dashboard/lib/toast";
 import { useLocation } from "wouter";
 
 import {
@@ -329,7 +329,7 @@ export default function ProductsPage() {
       <button
         onClick={() => navigate("/dashboard/products/new")}
         aria-label={t("Add product")}
-        className="dashboard-mobile-create fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] end-4 z-40 flex min-h-12 items-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-lg transition-colors hover:bg-primary/90 lg:hidden"
+        className="dashboard-mobile-create dashboard-bottom-float fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] end-4 z-40 flex min-h-12 items-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-lg transition-colors hover:bg-primary/90 lg:hidden"
       >
         <Plus className="size-4" /> {t("Add product")}
       </button>
@@ -499,7 +499,7 @@ export default function ProductsPage() {
                   <th className="px-3 py-3">{t("Product")}</th>
                   <th className="px-3 py-3">{t("SKU")}</th>
                   <th className="px-3 py-3">{t("Category")}</th>
-                  <th className="px-3 py-3">{t("Variants")}</th>
+                  <th className="whitespace-nowrap px-3 py-3">{t("Variants")}</th>
                   <th className="px-3 py-3">{t("Price")}</th>
                   <th className="px-3 py-3">{t("Stock")}</th>
                   <th className="px-3 py-3">{t("Status")}</th>
@@ -528,10 +528,10 @@ export default function ProductsPage() {
                         }
                       />
                     </td>
-                    <td className="px-3 py-3.5">
+                    <td className="w-full min-w-64 max-w-0 px-3 py-3.5">
                       <button
                         onClick={() => navigate(`/dashboard/products/${product.id}`)}
-                        className="flex max-w-[280px] items-center gap-3 text-start"
+                        className="flex w-full min-w-0 items-center gap-3 text-start"
                       >
                         <div className="grid size-11 shrink-0 place-items-center overflow-hidden rounded-xl bg-slate-100">
                           {product.image ? (
@@ -562,20 +562,20 @@ export default function ProductsPage() {
                         </div>
                       </button>
                     </td>
-                    <td className="px-3 py-3.5 font-mono text-[10px] text-slate-500">
+                    <td className="whitespace-nowrap px-3 py-3.5 font-mono text-xs text-muted-foreground">
                       {product.sku || "—"}
                     </td>
-                    <td className="px-3 py-3.5 text-[11px] text-slate-500">
+                    <td className="whitespace-nowrap px-3 py-3.5 text-[13px] text-muted-foreground">
                       {categoryLabel(product) || "—"}
                     </td>
-                    <td className="px-3 py-3.5 text-[11px] font-bold text-slate-600">
+                    <td className="px-3 py-3.5 text-[13px] tabular-nums text-foreground">
                       {product.variantCount}
                     </td>
-                    <td className="px-3 py-3.5 text-[11px] font-bold text-slate-700">
+                    <td className="whitespace-nowrap px-3 py-3.5 text-[13px] font-semibold tabular-nums text-foreground">
                       {money(product.price)}
                     </td>
                     <td
-                      className={`px-3 py-3.5 text-[11px] font-bold ${product.stock === 0 ? "text-rose-600" : product.stock <= 10 ? "text-amber-600" : "text-slate-700"}`}
+                      className={`px-3 py-3.5 text-[13px] font-semibold tabular-nums ${product.stock === 0 ? "text-rose-600" : product.stock <= 10 ? "text-amber-600" : "text-foreground"}`}
                     >
                       {product.stock}
                     </td>
@@ -628,21 +628,22 @@ export default function ProductsPage() {
             {visible.map((product) => (
               <div key={product.id} className="p-4">
                 <div className="flex items-start gap-3">
-                  <input
-                    type="checkbox"
-                    aria-label={`${t("Select product")}: ${product.name}`}
-                    disabled={working || loading || Boolean(error) || pendingBulk !== null}
-                    checked={selected.has(product.id)}
-                    onChange={() =>
-                      setSelected((current) => {
-                        const next = new Set(current);
-                        if (next.has(product.id)) next.delete(product.id);
-                        else next.add(product.id);
-                        return next;
-                      })
-                    }
-                    className="mt-4"
-                  />
+                  <label className="dashboard-check-hit mt-3">
+                    <input
+                      type="checkbox"
+                      aria-label={`${t("Select product")}: ${product.name}`}
+                      disabled={working || loading || Boolean(error) || pendingBulk !== null}
+                      checked={selected.has(product.id)}
+                      onChange={() =>
+                        setSelected((current) => {
+                          const next = new Set(current);
+                          if (next.has(product.id)) next.delete(product.id);
+                          else next.add(product.id);
+                          return next;
+                        })
+                      }
+                    />
+                  </label>
                   <button
                     onClick={() => navigate(`/dashboard/products/${product.id}`)}
                     className="flex min-w-0 flex-1 items-start gap-3 text-start"
@@ -663,7 +664,7 @@ export default function ProductsPage() {
                     <div className="min-w-0 flex-1">
                       <div
                         dir="auto"
-                        className="truncate text-sm font-semibold text-foreground rtl:text-right"
+                        className="line-clamp-2 text-sm font-semibold text-foreground rtl:text-right"
                       >
                         {product.name}
                       </div>

@@ -18,7 +18,7 @@ import {
   X,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/dashboard/lib/toast";
 import { useLocation } from "wouter";
 import {
   createDashboardCustomer,
@@ -259,7 +259,7 @@ export default function CustomersPage() {
           <span className="text-xs text-muted-foreground">
             {t("Avg. lifetime value")}:{" "}
             <span className="font-semibold tabular-nums text-foreground">
-              {stats ? money(stats.averageLifetimeValue) : "—"}
+              <bdi dir="ltr">{stats ? money(stats.averageLifetimeValue) : "—"}</bdi>
             </span>
           </span>
         </div>

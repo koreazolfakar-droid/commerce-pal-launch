@@ -9,7 +9,7 @@ import {
   Wrench,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/dashboard/lib/toast";
 import { Link, useLocation } from "wouter";
 
 import DashboardResponsiveTable from "@/dashboard/components/DashboardResponsiveTable";
@@ -403,7 +403,7 @@ function CareQueue() {
                       <Link
                         href={careRepairHref(row.id)}
                         onClick={(event) => event.stopPropagation()}
-                        className="font-mono text-[12px] font-bold text-foreground underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                        className="whitespace-nowrap font-mono text-[12px] font-bold text-foreground underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                         dir="ltr"
                       >
                         {row.reference}

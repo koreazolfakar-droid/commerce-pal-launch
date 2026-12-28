@@ -1,7 +1,7 @@
 import DashboardCommandCenter from "@/dashboard/components/layout/DashboardCommandCenter";
 import DashboardBrandMark from "@/dashboard/components/layout/DashboardBrandMark";
 import { useDashboardIdentity } from "@/dashboard/contexts/DashboardIdentityContext";
-import { navSections } from "@/dashboard/config/navigation";
+import { activeDashboardNavigationItem, normalizeDashboardPath } from "@/dashboard/config/routes";
 import { signOutDashboard } from "@/dashboard/data/catalog";
 import { useLanguage } from "@/dashboard/i18n";
 import { useTheme } from "@/dashboard/contexts/ThemeContext";
@@ -27,12 +27,15 @@ export default function Header({ onMenu }: { onMenu: () => void }) {
   const [location, navigate] = useLocation();
   const identity = useDashboardIdentity();
   const profileRef = useRef<HTMLDivElement>(null);
-  const activeRoute = navSections.flatMap((section) => section.items)
-    .filter((item) => location === item.href || (item.href !== "/dashboard" && location.startsWith(item.href + "/")))
-    .sort((first, second) => second.href.length - first.href.length)[0];
+  const activeRoute = activeDashboardNavigationItem(location);
+  const roleLabel = identity.role
+    ? t(identity.role === "admin" ? "Administrator" : "Editor")
+    : t("Staff");
   useEffect(() => {
     if (!profileOpen) return;
-    profileRef.current?.querySelector<HTMLButtonElement>('[role="menuitem"]')?.focus();
+    [...(profileRef.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ?? [])]
+      .find((item) => item.offsetParent !== null)
+      ?.focus();
     const close = (event: MouseEvent) => {
       if (!profileRef.current?.contains(event.target as Node)) setProfileOpen(false);
     };
@@ -52,7 +55,9 @@ export default function Header({ onMenu }: { onMenu: () => void }) {
   const profileKeyboard = (event: ReactKeyboardEvent<HTMLDivElement>) => {
     if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
     event.preventDefault();
-    const items = [...event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')];
+    const items = [
+      ...event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'),
+    ].filter((item) => item.offsetParent !== null);
     const index = items.indexOf(document.activeElement as HTMLButtonElement);
     const next =
       event.key === "Home"
@@ -86,7 +91,7 @@ export default function Header({ onMenu }: { onMenu: () => void }) {
         )}
         <div className="dashboard-header-search min-w-0 flex-1"><DashboardCommandCenter /></div>
       </div>
-      {activeRoute && location.replace(/\/+$/, "") === activeRoute.href && (
+      {activeRoute && normalizeDashboardPath(location) === activeRoute.href && (
         <div id="dashboard-page-actions-slot" className="dashboard-header-page-actions" />
       )}
       <div className="dashboard-header-actions flex shrink-0 items-center gap-1 sm:gap-2.5">
@@ -140,14 +145,12 @@ export default function Header({ onMenu }: { onMenu: () => void }) {
             <div className="dashboard-account-avatar grid size-9 place-items-center rounded-lg text-[11px] font-bold ring-2 ring-background">
               {identity.name.slice(0, 2).toUpperCase() || "…"}
             </div>
-            <div className="hidden text-start sm:block">
-              <div className="text-[12px] font-bold text-foreground">
-                {identity.loading ? t("Loading…") : identity.name}
+            <div className="dashboard-account-copy hidden min-w-0 text-start sm:block">
+              <div className="truncate text-[12px] font-bold text-foreground" title={identity.name}>
+                <bdi>{identity.loading ? t("Loading…") : identity.name}</bdi>
               </div>
-              <div className="text-[10px] font-medium text-muted-foreground">
-                {identity.role
-                  ? t(identity.role === "admin" ? "Administrator" : "Editor")
-                  : t("Staff")}
+              <div className="truncate text-[11px] font-medium text-muted-foreground">
+                {roleLabel}
               </div>
             </div>
             <ChevronDown className="hidden size-4 text-muted-foreground sm:block" />
@@ -155,30 +158,47 @@ export default function Header({ onMenu }: { onMenu: () => void }) {
 
           {profileOpen && (
             <div
-              className="absolute end-0 top-[calc(100%+8px)] w-48 rounded-xl border border-border bg-popover p-2 text-start text-popover-foreground shadow-card"
+              className="dashboard-account-menu"
               role="menu"
               aria-label={t("Account menu")}
               onKeyDown={profileKeyboard}
             >
+              <div className="dashboard-account-summary" role="presentation">
+                <bdi className="dashboard-account-name" title={identity.name}>
+                  {identity.loading ? t("Loading…") : identity.name}
+                </bdi>
+                <span>{roleLabel}</span>
+              </div>
+              {/* The toolbar button for this page is hidden on phones. */}
+              <button
+                onClick={() => {
+                  setProfileOpen(false);
+                  navigate("/dashboard/activity");
+                }}
+                className="dashboard-account-item sm:hidden"
+                role="menuitem"
+              >
+                <FileText className="size-4" aria-hidden="true" /> {t("Activity logs")}
+              </button>
               <button
                 onClick={() => {
                   setProfileOpen(false);
                   navigate("/dashboard/security");
                 }}
-                className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-xs text-muted-foreground transition hover:bg-muted hover:text-foreground"
+                className="dashboard-account-item"
                 role="menuitem"
               >
-                <LockKeyhole className="size-3.5" /> {t("Security")}
+                <LockKeyhole className="size-4" aria-hidden="true" /> {t("Security")}
               </button>
               <button
                 onClick={() => {
                   setProfileOpen(false);
                   navigate("/dashboard/settings");
                 }}
-                className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-xs text-muted-foreground transition hover:bg-muted hover:text-foreground"
+                className="dashboard-account-item"
                 role="menuitem"
               >
-                <Settings2 className="size-3.5" /> {t("Settings")}
+                <Settings2 className="size-4" aria-hidden="true" /> {t("Settings")}
               </button>
               <button
                 onClick={async () => {
@@ -190,10 +210,10 @@ export default function Header({ onMenu }: { onMenu: () => void }) {
                   }
                   navigate("/dashboard/login");
                 }}
-                className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-xs text-rose-600 transition hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/30"
+                className="dashboard-account-item is-danger"
                 role="menuitem"
               >
-                <LogOut className="size-3.5" /> {t("Sign out")}
+                <LogOut className="size-4" aria-hidden="true" /> {t("Sign out")}
               </button>
             </div>
           )}

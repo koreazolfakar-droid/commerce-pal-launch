@@ -1,5 +1,5 @@
 /*
- * Purchase order detail and edit pages.
+ * Purchase order list, create, detail and edit pages.
  *
  * One quiet document layout: header with the PO number, its status and one
  * primary next step; the items, receiving progress and money summary in the
@@ -343,6 +343,12 @@
   gap: 0.75rem;
   padding: 1rem 1rem 0.75rem;
 }
+.dashboard-theme-scope .sc-po-card-head.has-close {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  padding-block: 0.5rem;
+}
 @container (min-width: 36rem) {
   .dashboard-theme-scope .sc-po-card-head.is-split {
     flex-direction: row;
@@ -471,7 +477,7 @@
 .dashboard-theme-scope .sc-po-free {
   display: block;
   margin-block-start: 0.125rem;
-  color: var(--color-success);
+  color: color-mix(in oklab, var(--color-success) 80%, var(--color-foreground));
   font-size: 0.75rem;
   font-weight: 500;
 }
@@ -937,6 +943,256 @@
   flex-wrap: wrap;
   gap: 0.5rem;
   margin-inline-start: auto;
+}
+
+/* List ------------------------------------------------------------------ */
+
+.dashboard-theme-scope .sc-po-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 0;
+  border-block-end: 1px solid var(--po-line);
+}
+.dashboard-theme-scope .sc-po-metric {
+  min-inline-size: 0;
+  padding: 0.75rem 1rem;
+}
+.dashboard-theme-scope .sc-po-metric:nth-child(even) {
+  border-inline-start: 1px solid var(--po-line);
+}
+.dashboard-theme-scope .sc-po-metric:nth-child(n + 3) {
+  border-block-start: 1px solid var(--po-line);
+}
+.dashboard-theme-scope .sc-po-metric dt {
+  color: var(--po-quiet);
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+.dashboard-theme-scope .sc-po-metric dd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.5rem;
+  margin: 0.125rem 0 0;
+}
+.dashboard-theme-scope .sc-po-metric b {
+  color: var(--po-ink);
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+.dashboard-theme-scope .sc-po-metric dd span {
+  color: var(--po-quiet);
+  font-size: 0.75rem;
+}
+@container (min-width: 52rem) {
+  .dashboard-theme-scope .sc-po-metrics {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .dashboard-theme-scope .sc-po-metric + .sc-po-metric {
+    border-block-start: 0;
+    border-inline-start: 1px solid var(--po-line);
+  }
+}
+
+.dashboard-theme-scope .sc-po-list-link {
+  color: var(--po-accent);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-align: start;
+  text-underline-offset: 3px;
+}
+.dashboard-theme-scope .sc-po-list-link:hover {
+  text-decoration: underline;
+}
+.dashboard-theme-scope .sc-po-list-link:focus-visible {
+  outline: 2px solid var(--color-ring);
+  outline-offset: 2px;
+  border-radius: 0.25rem;
+}
+.dashboard-theme-scope .sc-po-list-supplier {
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+}
+.dashboard-theme-scope .sc-po-list-sub {
+  display: block;
+  margin-block-start: 0.125rem;
+  color: var(--po-quiet);
+  font-size: 0.75rem;
+}
+.dashboard-theme-scope .sc-po-page :is(td, dd).is-strong {
+  font-weight: 600;
+}
+/* Ordered is plain, Received is green, what is still owed is the accent. */
+.dashboard-theme-scope .sc-po-page .is-received {
+  color: color-mix(in srgb, var(--color-success) 70%, var(--po-ink));
+  font-weight: 600;
+}
+.dashboard-theme-scope .sc-po-page .is-remaining {
+  color: var(--po-accent);
+  font-weight: 700;
+}
+.dashboard-theme-scope .sc-po-page .is-overdue {
+  color: var(--color-destructive);
+  font-weight: 600;
+}
+.dashboard-theme-scope .sc-po-list-progress {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-block-start: 0.5rem;
+  color: var(--po-quiet);
+  font-size: 0.75rem;
+}
+.dashboard-theme-scope .sc-po-list-bar {
+  flex: 1 1 auto;
+  block-size: 0.25rem;
+  min-inline-size: 3rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--color-muted);
+}
+.dashboard-theme-scope .sc-po-list-bar > span {
+  display: block;
+  block-size: 100%;
+  border-radius: inherit;
+  background: var(--po-accent);
+}
+
+/* One card per order until the page is wide enough for every column. */
+.dashboard-theme-scope .sc-po-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0.75rem;
+  border-block-start: 1px solid var(--po-line);
+  list-style: none;
+}
+.dashboard-theme-scope .sc-po-cards:empty {
+  display: none;
+}
+.dashboard-theme-scope .sc-po-cards > li {
+  display: flex;
+  min-inline-size: 0;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 0.875rem;
+  border: 1px solid var(--po-line);
+  border-radius: 0.75rem;
+}
+.dashboard-theme-scope .sc-po-cards .sc-po-list-link {
+  min-block-size: 2.75rem;
+  font-size: 0.9375rem;
+}
+.dashboard-theme-scope .sc-po-cards .sc-po-list-progress {
+  margin-block-start: 0;
+}
+.dashboard-theme-scope .sc-po-cards > li > .sc-po-btn {
+  min-block-size: 2.75rem;
+  margin-block-start: auto;
+}
+.dashboard-theme-scope .sc-po-card-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+.dashboard-theme-scope .sc-po-card-row > .sc-po-pill {
+  flex: none;
+  margin-block-start: 0.625rem;
+}
+.dashboard-theme-scope .sc-po-list-units {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0;
+  border: 1px solid var(--po-line);
+  border-radius: 0.5rem;
+  text-align: center;
+}
+.dashboard-theme-scope .sc-po-list-units > div {
+  padding: 0.5rem 0.25rem;
+}
+.dashboard-theme-scope .sc-po-list-units > div + div {
+  border-inline-start: 1px solid var(--po-line);
+}
+.dashboard-theme-scope :is(.sc-po-list-units, .sc-po-list-facts) dt {
+  color: var(--po-quiet);
+  font-size: 0.75rem;
+}
+.dashboard-theme-scope .sc-po-list-units dd {
+  margin: 0;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.dashboard-theme-scope .sc-po-list-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.625rem 0.75rem;
+  margin: 0;
+}
+.dashboard-theme-scope .sc-po-list-facts dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.dashboard-theme-scope .sc-po-list-table-wrap {
+  display: none;
+  overflow-x: auto;
+}
+@container (min-width: 58rem) {
+  .dashboard-theme-scope .sc-po-cards {
+    display: none;
+  }
+  .dashboard-theme-scope .sc-po-list-table-wrap {
+    display: block;
+  }
+}
+.dashboard-theme-scope .sc-po-list-table {
+  inline-size: 100%;
+  border-collapse: collapse;
+  font-size: 0.8125rem;
+  text-align: start;
+}
+.dashboard-theme-scope .sc-po-list-table th {
+  padding: 0.5rem 0.625rem;
+  font-weight: 500;
+  text-align: start;
+  vertical-align: bottom;
+  white-space: nowrap;
+}
+.dashboard-theme-scope .sc-po-list-table th > span {
+  display: block;
+  color: var(--po-quiet);
+  font-weight: 400;
+}
+.dashboard-theme-scope .sc-po-list-table td {
+  padding: 0.625rem;
+  border-block-end: 1px solid var(--po-line);
+  color: var(--po-ink);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.dashboard-theme-scope .sc-po-list-table td:nth-child(2) {
+  min-inline-size: 9rem;
+  max-inline-size: 16rem;
+  white-space: normal;
+}
+.dashboard-theme-scope .sc-po-list-table :is(th, td).is-num {
+  text-align: end;
+}
+.dashboard-theme-scope .sc-po-list-table :is(th, td):first-child {
+  padding-inline-start: 1rem;
+}
+.dashboard-theme-scope .sc-po-list-table :is(th, td):last-child {
+  padding-inline-end: 1rem;
+}
+.dashboard-theme-scope .sc-po-list-table tbody tr:last-child td {
+  border-block-end: 0;
+}
+.dashboard-theme-scope .sc-po-list-table tbody tr:hover td {
+  background: var(--po-soft);
 }
 
 @media (prefers-reduced-motion: reduce) {

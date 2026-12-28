@@ -16,7 +16,7 @@ import {
   X,
 } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/dashboard/lib/toast";
 import DashboardConfirmDialog from "@/dashboard/components/DashboardConfirmDialog";
 import ProductColorPicker from "@/dashboard/components/products/ProductColorPicker";
 import { VariantOptionInput } from "@/dashboard/components/products/VariantOptionInput";

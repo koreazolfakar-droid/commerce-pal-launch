@@ -87,6 +87,17 @@ Applies to every dashboard page from 1024px up (rules in `src/dashboard/workspac
 - Form cards span the card; do not cap the field column and leave the rest of the card empty.
 - Below 1024px the earlier mobile and tablet spacing is unchanged.
 
+## Shell and shared rules — implemented 2026-12-28
+Applies to every dashboard page; guarded by `e2e/dashboard-record-pages.stack.mjs` (seven widths, both directions, light and dark, on real rows).
+
+- A menu entry comes from the route registry only; every route with a `navigation` label has one place in `NAVIGATION_GROUPS`.
+- A record page names its record in the breadcrumb with `useDashboardRecordLabel`, never with "Details".
+- The phone bar holds Home, POS, Orders, Products, Messages and More. Fixed save bars and the new-message alert sit above it, not behind it.
+- Show messages with `toast` from `src/dashboard/lib/toast.ts`: it puts known messages in the reader's language. Wrap `window.confirm` text in `localizeMessage`.
+- Wrap names, record numbers, amounts and signed numbers in `<bdi>`, so an Arabic page shortens a Latin name at its end and keeps the sign beside its number.
+- A list drawn once as cards and once as a table must show one of the two at every width.
+- The invoice preview is paper: it keeps ink on white in dark mode.
+
 ## Messages layout — implemented 2026-12-28
 Page styles live in `src/dashboard/styles/messages-customer.css` (`scm-*`). Staff bubbles live in `src/components/support/support-conversation.css` under `[data-support-staff-thread="true"]`, because the quick-reply window on other pages shows them too. The storefront chat uses the same component and must not change with them.
 

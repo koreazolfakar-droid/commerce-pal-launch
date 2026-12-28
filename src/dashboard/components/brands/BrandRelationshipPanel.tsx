@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { FolderPlus, Truck, ExternalLink, RefreshCw } from "lucide-react";
 import { useLocation } from "wouter";
-import { toast } from "sonner";
+import { toast } from "@/dashboard/lib/toast";
 import DashboardModal from "@/dashboard/components/DashboardModal";
 import { useLanguage } from "@/dashboard/i18n";
 import type { CatalogBrand } from "@/dashboard/data/brands";

@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { toast } from "sonner";
+import { toast } from "@/dashboard/lib/toast";
 import DashboardModal from "@/dashboard/components/DashboardModal";
 import {
   dismissScanException,

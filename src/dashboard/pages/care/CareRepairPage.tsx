@@ -1,3 +1,4 @@
+import { useDashboardRecordLabel } from "@/dashboard/lib/recordLabel";
 import { ExternalLink, KeyRound, Loader2, RefreshCw, SearchX } from "lucide-react";
 import {
   useCallback,
@@ -9,7 +10,7 @@ import {
   type FormEvent,
   type ReactNode,
 } from "react";
-import { toast } from "sonner";
+import { toast } from "@/dashboard/lib/toast";
 import { Link } from "wouter";
 
 import { PageHeader } from "@/dashboard/components/layout/PageTitle";
@@ -143,6 +144,7 @@ function CareRepair({ id }: { id: string }) {
   const locale = lang === "ar" ? "ar" : "en-US";
   const { capabilities, userId } = useCareAccess();
   const [detail, setDetail] = useState<CareRepairDetail | null>(null);
+  useDashboardRecordLabel(detail?.repair.reference);
   const [notFound, setNotFound] = useState(!UUID.test(id));
   const [loadError, setLoadError] = useState("");
   const [refreshing, setRefreshing] = useState(false);

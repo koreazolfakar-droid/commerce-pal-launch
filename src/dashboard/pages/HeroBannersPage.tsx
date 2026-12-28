@@ -24,7 +24,7 @@ import {
 import { heroIsArtworkOnly } from "@/lib/heroDesign";
 import { safeStoreHref } from "@/lib/safeUrl";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { toast } from "sonner";
+import { localizeMessage, toast } from "@/dashboard/lib/toast";
 import ImageOptimizationPreview from "@/dashboard/components/ImageOptimizationPreview";
 import { useSmartImageEditor } from "@/dashboard/components/SmartImageEditor";
 import {
@@ -411,7 +411,7 @@ export default function HeroBannersPage() {
       toast.info("Wait for the current Hero action to finish first.");
       return;
     }
-    if (dirty && !window.confirm("Discard unsaved Hero changes?")) return;
+    if (dirty && !window.confirm(localizeMessage("Discard unsaved Hero changes?"))) return;
     clearPendingHeroImages();
     setSelectedId(null);
     setForm(EMPTY_FORM);
@@ -424,7 +424,8 @@ export default function HeroBannersPage() {
       toast.info("Wait for the current Hero action to finish first.");
       return;
     }
-    if (dirty && !window.confirm("Refresh and discard unsaved Hero changes?")) return;
+    if (dirty && !window.confirm(localizeMessage("Refresh and discard unsaved Hero changes?")))
+      return;
     clearPendingHeroImages();
     setLastOptimizations({});
     await load();
@@ -560,7 +561,7 @@ export default function HeroBannersPage() {
     const message = dirty
       ? "Delete this Hero slide? Unsaved changes will be discarded. Uploaded media stays in Media Library."
       : "Delete this Hero slide? Uploaded media stays in Media Library.";
-    if (!window.confirm(message)) return;
+    if (!window.confirm(localizeMessage(message))) return;
     actionLock.current = true;
     setSaving(true);
     try {
@@ -765,8 +766,13 @@ export default function HeroBannersPage() {
   ).length;
   const editorMode = selected ? "edit" : "create";
   const editorTitle = selected
-    ? selected.titleEn || selected.titleAr || "Untitled hero"
-    : "Create hero slide";
+    ? (lang === "ar"
+        ? selected.titleAr || selected.titleEn
+        : selected.titleEn || selected.titleAr) ||
+      (lang === "ar" ? "شريحة بدون عنوان" : "Untitled hero")
+    : lang === "ar"
+      ? "إنشاء شريحة"
+      : "Create hero slide";
   const editorSubtitle = selected
     ? lang === "ar"
       ? `آخر تحديث ${formatDateTime(selected.updatedAt, lang)}`
@@ -865,7 +871,11 @@ export default function HeroBannersPage() {
                       toast.info("Wait for the current Hero action to finish first.");
                       return;
                     }
-                    if (dirty && !window.confirm("Discard unsaved Hero changes?")) return;
+                      if (
+                        dirty &&
+                        !window.confirm(localizeMessage("Discard unsaved Hero changes?"))
+                      )
+                        return;
                     clearPendingHeroImages();
                     setLastOptimizations({});
                     setSelectedId(slide.id);
@@ -883,7 +893,10 @@ export default function HeroBannersPage() {
                   </div>
                   <div className="min-w-0">
                     <div className="truncate text-[13px] font-semibold text-foreground">
-                      {slide.titleEn || slide.titleAr || `Slide ${index + 1}`}
+                        {(lang === "ar"
+                          ? slide.titleAr || slide.titleEn
+                          : slide.titleEn || slide.titleAr) ||
+                          (lang === "ar" ? `شريحة ${index + 1}` : `Slide ${index + 1}`)}
                     </div>
                     <div className="mt-1 flex items-center gap-1.5">
                       <span className="sc-sf-pill" data-tone={badge.tone}>
@@ -1873,7 +1886,7 @@ export default function HeroBannersPage() {
       </div>
 
       {dirty ? (
-        <div className="fixed bottom-[calc(76px+env(safe-area-inset-bottom))] left-1/2 z-50 flex w-[calc(100%-24px)] max-w-sm -translate-x-1/2 items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-xl lg:bottom-5 lg:w-auto lg:max-w-none">
+        <div className="dashboard-bottom-float fixed bottom-[calc(76px+env(safe-area-inset-bottom))] left-1/2 z-50 flex w-[calc(100%-24px)] max-w-sm -translate-x-1/2 items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-xl lg:bottom-5 lg:w-auto lg:max-w-none">
           <span className="text-[11px] font-semibold text-slate-600">
             {hasPendingHeroImages ? t("Hero image ready to upload") : t("Unsaved Hero changes")}
           </span>

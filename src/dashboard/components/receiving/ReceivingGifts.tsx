@@ -1,6 +1,6 @@
 import { useRef, useState, type FormEvent } from "react";
 import { Gift, Plus, Trash2 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/dashboard/lib/toast";
 import DashboardModal from "@/dashboard/components/DashboardModal";
 import {
   addReceivingGift,

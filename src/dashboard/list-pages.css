@@ -123,17 +123,19 @@
 .dashboard-theme-scope .sc-list-filters {
   display: flex;
   flex: 0 1 auto;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
   min-width: 0;
   /* Wide screens wrap instead of scrolling, so focus rings are never cut. */
   overflow: visible;
 }
+/* As wide as its longest choice, so the chosen one is never cut mid-word. */
 .dashboard-theme-scope .sc-list-select {
   position: relative;
-  flex: 0 1 10rem;
+  flex: 0 1 auto;
   min-width: 8.5rem;
+  max-width: 14rem;
 }
 .dashboard-theme-scope .sc-list-control {
   width: 100%;
@@ -175,7 +177,9 @@
   box-shadow: 0 0 0 3px color-mix(in oklab, var(--sc-list-accent) 18%, transparent);
 }
 .dashboard-theme-scope .sc-list-text-button {
+  flex: none;
   height: 2.25rem;
+  white-space: nowrap;
   padding-inline: 0.5rem;
   border-radius: 0.5rem;
   color: var(--sc-list-accent);
@@ -295,36 +299,23 @@
   .dashboard-theme-scope .sc-list-search {
     flex-basis: 100%;
   }
-  /* Filters scroll sideways in one line instead of stacking into a grid. */
+  /* Two filters a row, every one in view: nothing to find by scrolling sideways. */
   .dashboard-theme-scope .sc-list-filters {
+    display: grid;
     flex: 1 1 100%;
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    margin-inline: -0.625rem;
-    padding: 0.1875rem 0.625rem;
-    scrollbar-width: none;
-  }
-  .dashboard-theme-scope .sc-list-filters::-webkit-scrollbar {
-    display: none;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .dashboard-theme-scope .sc-list-select {
-    flex: 0 0 auto;
-    min-width: 9.5rem;
+    min-width: 0;
+    max-width: none;
   }
   .dashboard-theme-scope .sc-list-filters > .sc-list-text-button {
-    flex: 0 0 auto;
+    min-height: 2.75rem;
+    justify-self: start;
   }
   .dashboard-theme-scope .sc-list-control {
-    height: 2.5rem;
+    height: 2.75rem;
     font-size: 1rem;
-  }
-  .dashboard-theme-scope .sc-list-toolbar .dashboard-list-views {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-  .dashboard-theme-scope .sc-list-toolbar .dashboard-list-views > * {
-    flex: 0 0 auto;
   }
   .dashboard-theme-scope .sc-list-page .dashboard-page-description {
     display: none;

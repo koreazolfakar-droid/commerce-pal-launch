@@ -1,3 +1,5 @@
+import { nameDirection } from "@/dashboard/lib/orderLabels";
+import { useDashboardRecordLabel } from "@/dashboard/lib/recordLabel";
 import "@/dashboard/styles/purchase-orders.css";
 import { dashboardListHref } from "@/dashboard/lib/listContext";
 import { orderLineUnits } from "@/dashboard/lib/receivingTerms";
@@ -6,7 +8,7 @@ import { ArrowLeft, Loader2, Plus, Save, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useLocation } from "wouter";
 import { useSupplierLinePrefill } from "@/dashboard/hooks/useSupplierLinePrefill";
-import { toast } from "sonner";
+import { localizeMessage, toast } from "@/dashboard/lib/toast";
 import {
   deletePurchaseOrderDraft,
   loadPurchaseOrderEditData,
@@ -15,6 +17,7 @@ import {
   type PurchaseOrderSummary,
   type PurchaseOrderEditData,
 } from "@/dashboard/data/receiving";
+import PurchaseOrderStatus from "@/dashboard/components/purchasing/PurchaseOrderStatus";
 import { formatMoney } from "@/dashboard/lib/format";
 
 const EMPTY_OPTIONS: ProcurementProductOption[] = [];
@@ -60,6 +63,7 @@ export default function PurchaseOrderEditPage({ id }: { id: string }) {
   const [, navigate] = useLocation();
   const [editData, setEditData] = useState<PurchaseOrderEditData | null>(null);
   const [po, setPo] = useState<PurchaseOrderSummary | null>(null);
+  useDashboardRecordLabel(po ? `${t("Edit")} ${po.poNumber}` : null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -233,7 +237,8 @@ export default function PurchaseOrderEditPage({ id }: { id: string }) {
 
   const removeDraft = async () => {
     if (!po || po.id !== id || loading || mutationLock.current) return;
-    if (!window.confirm(`Delete draft ${po.poNumber}? This cannot be undone.`)) return;
+    if (!window.confirm(localizeMessage(`Delete draft ${po.poNumber}? This cannot be undone.`)))
+      return;
     mutationLock.current = true;
     setSaving(true);
     try {
@@ -300,12 +305,10 @@ export default function PurchaseOrderEditPage({ id }: { id: string }) {
           <ArrowLeft className="size-4 rtl:rotate-180" aria-hidden="true" />
           {t("Back to")} {po.poNumber}
         </button>
-        <div className="sc-po-titleblock">
+        <div className="sc-po-heading">
           <div className="sc-po-titleline">
             <h1 className="sc-po-title">{t("Edit Purchase Order")}</h1>
-            <span className="sc-po-pill" data-tone="neutral">
-              {isAr ? "مسودة" : "Draft"}
-            </span>
+            <PurchaseOrderStatus status="draft" />
           </div>
           <p className="sc-po-help">
             {t("Draft-only editing. Issued or received POs remain locked.")}
@@ -328,6 +331,7 @@ export default function PurchaseOrderEditPage({ id }: { id: string }) {
                   <select
                     value={supplierId}
                     onChange={(e) => setSupplierId(e.target.value)}
+                    dir={nameDirection(suppliers.find((row) => row.id === supplierId)?.name)}
                     className="sc-po-select"
                   >
                     {suppliers.map((supplier) => (
@@ -342,6 +346,7 @@ export default function PurchaseOrderEditPage({ id }: { id: string }) {
                   <select
                     value={locationId}
                     onChange={(e) => setLocationId(e.target.value)}
+                    dir={nameDirection(locations.find((row) => row.id === locationId)?.name)}
                     className="sc-po-select"
                   >
                     {locations.map((location) => (
@@ -400,6 +405,10 @@ export default function PurchaseOrderEditPage({ id }: { id: string }) {
                   <label className="sc-po-field is-product">
                     <FieldLabel>{t("Product / Variant")}</FieldLabel>
                     <select
+                      dir={nameDirection(
+                        editData.productOptions.find((option) => option.key === line.optionKey)
+                          ?.title,
+                      )}
                       value={line.optionKey}
                       onChange={(e) =>
                         setLines((current) =>

@@ -1,6 +1,7 @@
+import { useDashboardRecordLabel } from "@/dashboard/lib/recordLabel";
 import { useCallback, useEffect, useState } from "react";
 import { ArrowRight, Check, RefreshCw, ScanLine, X } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/dashboard/lib/toast";
 import { useLocation } from "wouter";
 import DashboardLoadError from "@/dashboard/components/DashboardLoadError";
 import { PageHeader } from "@/dashboard/components/layout/PageTitle";
@@ -35,6 +36,7 @@ function ReceivingScanHome() {
   const { lang } = useLanguage();
   const ar = lang === "ar";
   const L = (en: string, arabic: string) => (ar ? arabic : en);
+  useDashboardRecordLabel(L("Scan & Receive", "امسح واستلم"));
   const [, navigate] = useLocation();
   const { role } = useDashboardIdentity();
   const isAdmin = role === "admin";
@@ -130,7 +132,7 @@ function ReceivingScanHome() {
                     <ScanLine className="size-5 shrink-0 text-primary" aria-hidden="true" />
                     <span className="min-w-0 flex-1">
                       <span className="block break-words text-sm font-semibold">
-                        {order.supplierName}
+                        <bdi>{order.supplierName}</bdi>
                       </span>
                       <span className="block text-xs text-muted-foreground">
                         <bdi>{order.poNumber}</bdi>

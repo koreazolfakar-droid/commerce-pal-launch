@@ -2,7 +2,7 @@ import "@/dashboard/styles/storefront.css";
 import { ChevronDown, ChevronUp, GripVertical, ImageOff, Pencil, Plus } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { toast } from "sonner";
+import { toast } from "@/dashboard/lib/toast";
 
 import { SectionBannerImage } from "@/components/SectionBanner";
 import DashboardLoadError from "@/dashboard/components/DashboardLoadError";

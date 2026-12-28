@@ -5,7 +5,7 @@ import "@/dashboard/styles/settings.css";
 import { dashboardLocale, formatDateTime } from "@/dashboard/lib/format";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useDashboardDialogFocus } from "@/dashboard/hooks/useDashboardDialogFocus";
-import { toast } from "sonner";
+import { localizeMessage, toast } from "@/dashboard/lib/toast";
 import { useLocation } from "wouter";
 import {
   deleteDashboardPasskey,
@@ -163,7 +163,9 @@ export default function SecurityPage() {
   const signOutOthers = async () => {
     if (
       !window.confirm(
-        "Sign out every other Space Call dashboard session and keep this device signed in?",
+        localizeMessage(
+          "Sign out every other Space Call dashboard session and keep this device signed in?",
+        ),
       )
     )
       return;
@@ -180,7 +182,12 @@ export default function SecurityPage() {
   };
 
   const signOutAll = async () => {
-    if (!window.confirm("Sign out every Space Call dashboard session on every device?")) return;
+    if (
+      !window.confirm(
+        localizeMessage("Sign out every Space Call dashboard session on every device?"),
+      )
+    )
+      return;
     setAction("global");
     try {
       await signOutAllDashboardSessions();
@@ -286,7 +293,9 @@ export default function SecurityPage() {
   const removePasskey = (passkey: DashboardPasskey) => {
     if (
       !window.confirm(
-        `Remove ${passkey.friendlyName || "this passkey"}? You will no longer be able to use it to sign in.`,
+        localizeMessage(
+          `Remove ${passkey.friendlyName || "this passkey"}? You will no longer be able to use it to sign in.`,
+        ),
       )
     )
       return;
@@ -477,7 +486,7 @@ export default function SecurityPage() {
         {passkeyError ? (
           <div className="p-4">
             <div className="sc-set-notice is-warn !mb-0" role="status">
-              <p>{passkeyError}</p>
+              <p>{localizeMessage(passkeyError)}</p>
             </div>
           </div>
         ) : passkeys.length ? (

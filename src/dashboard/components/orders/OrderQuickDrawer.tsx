@@ -1,3 +1,5 @@
+import { customerNameLabel, paymentMethodLabel } from "@/dashboard/lib/orderLabels";
+import { shownVariantTitle } from "@/dashboard/lib/variantTitle";
 import "@/dashboard/styles/order-detail.css";
 import { useLanguage } from "@/dashboard/i18n";
 import { StatusBadge } from "@/dashboard/components/orders/OrderListPresentation";
@@ -5,7 +7,7 @@ import { OrderDeliveryLocation } from "@/dashboard/components/orders/OrderDelive
 import { ArrowRight, Copy, Loader2, Package, Phone, RefreshCw, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useDashboardDialogFocus } from "@/dashboard/hooks/useDashboardDialogFocus";
-import { toast } from "sonner";
+import { toast } from "@/dashboard/lib/toast";
 
 import {
   getDashboardOrder,
@@ -115,7 +117,11 @@ export default function OrderQuickDrawer({
         tabIndex={-1}
         aria-modal="true"
         aria-label={
-          order ? `Quick view for order #${order.publicOrderNumber}` : t("Order quick view")
+          order
+            ? ar
+              ? `نظرة سريعة على الطلب #${order.publicOrderNumber}`
+              : `Quick view for order #${order.publicOrderNumber}`
+            : t("Order quick view")
         }
         className="sc-od-drawer absolute inset-y-0 end-0 flex w-full max-w-[560px] flex-col"
       >
@@ -179,7 +185,7 @@ export default function OrderQuickDrawer({
                 <div className="flex items-start justify-between gap-3">
                   <div className="sc-od-contact">
                     <span className="sc-od-name font-medium">
-                      <bdi>{order.customerName}</bdi>
+                      <bdi>{customerNameLabel(order.customerName, lang)}</bdi>
                     </span>
                     {order.customerPhone ? (
                       <span className="sc-od-num">
@@ -237,9 +243,11 @@ export default function OrderQuickDrawer({
                           </div>
                           <div className="min-w-0">
                             <div className="sc-od-item-title line-clamp-2">{item.title}</div>
-                            {item.variantTitle || item.sku ? (
+                            {shownVariantTitle(item.variantTitle) || item.sku ? (
                               <div className="sc-od-item-meta">
-                                {item.variantTitle ? <span>{item.variantTitle}</span> : null}
+                                {shownVariantTitle(item.variantTitle) ? (
+                                  <span>{item.variantTitle}</span>
+                                ) : null}
                                 {item.sku ? <bdi dir="ltr">SKU {item.sku}</bdi> : null}
                               </div>
                             ) : null}
@@ -273,7 +281,7 @@ export default function OrderQuickDrawer({
                   </div>
                   <div>
                     <dt>{ar ? "طريقة الدفع" : "Payment method"}</dt>
-                    <dd>{order.paymentMethod || "—"}</dd>
+                    <dd>{paymentMethodLabel(order.paymentMethod, lang)}</dd>
                   </div>
                   <div>
                     <dt>{t("Delivery fee")}</dt>

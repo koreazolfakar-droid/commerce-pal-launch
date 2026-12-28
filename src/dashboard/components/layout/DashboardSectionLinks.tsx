@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { dashboardListHref } from "@/dashboard/lib/listContext";
+import { useCurrentRecordLabel } from "@/dashboard/lib/recordLabel";
 import { unavailableDashboardRoutes } from "@/dashboard/config/capabilities";
 import { Link, useLocation } from "wouter";
 import { ArrowLeft, ChevronRight } from "lucide-react";
@@ -7,7 +8,12 @@ import { useLanguage } from "@/dashboard/i18n";
 import { useDashboardIdentity } from "@/dashboard/contexts/DashboardIdentityContext";
 import { useCareAccess } from "@/dashboard/care/CareAccessContext";
 import { canSeeCareHref } from "@/dashboard/care/domain";
-import { dashboardNavigationSections, normalizeDashboardPath } from "@/dashboard/config/routes";
+import {
+  activeDashboardNavigationItem,
+  dashboardNavigationSections,
+  dashboardPageMeta,
+  normalizeDashboardPath,
+} from "@/dashboard/config/routes";
 
 const workflows = [
   ["orders", "customers", "sales", "inventory"],
@@ -34,16 +40,9 @@ export default function DashboardSectionLinks() {
   const { t } = useLanguage();
   const { role } = useDashboardIdentity();
   const { capabilities: careCapabilities } = useCareAccess();
-  const path = normalizeDashboardPath(location).replace(
-    /^\/dashboard\/(receivings|receiving-scan)(\/|$)/,
-    "/dashboard/receiving/",
-  );
-  const current = navigation
-    .filter(
-      (item) =>
-        path === item.href || (item.href !== "/dashboard" && path.startsWith(`${item.href}/`)),
-    )
-    .sort((a, b) => b.href.length - a.href.length)[0];
+  const recordLabel = useCurrentRecordLabel();
+  const path = normalizeDashboardPath(location);
+  const current = activeDashboardNavigationItem(path);
   const section = current?.href.replace("/dashboard/", "").replace(/\/new$/, "");
   const related = section
     ? (workflows.find(
@@ -62,6 +61,7 @@ export default function DashboardSectionLinks() {
         canSeeCareHref(item.href, careCapabilities),
     );
   const detail = Boolean(current && path !== current.href);
+  const pageTitle = dashboardPageMeta[path]?.title;
   useEffect(() => {
     document.title = `${t(current?.label ?? "Dashboard")} · Space Call`;
   }, [current?.label, t]);
@@ -75,7 +75,9 @@ export default function DashboardSectionLinks() {
           <>
             <Link href={dashboardListHref(current.href)}>{t(current.label)}</Link>
             <ChevronRight className="dashboard-directional size-3.5" aria-hidden="true" />
-            <span aria-current="page">{t("Details")}</span>
+            <span aria-current="page" className="dashboard-breadcrumb-record">
+              <bdi>{recordLabel || t(pageTitle ?? "Details")}</bdi>
+            </span>
           </>
         ) : (
           <span aria-current="page">{t(current.label)}</span>

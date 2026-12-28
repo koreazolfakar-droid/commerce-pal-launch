@@ -10,7 +10,7 @@ export function StatusBadge({ status }: { status: string }) {
       : normalized === "processing" || normalized === "confirmed" || normalized === "ready"
         ? "bg-blue-50 text-blue-700 ring-blue-100"
         : normalized === "out for delivery"
-          ? "bg-violet-50 text-violet-700 ring-violet-100"
+          ? "bg-sky-50 text-sky-700 ring-sky-100"
           : normalized === "cancelled" || normalized === "refunded"
             ? "bg-rose-50 text-rose-700 ring-rose-100"
             : "bg-amber-50 text-amber-700 ring-amber-100";
@@ -61,13 +61,13 @@ export function OrdersSkeleton() {
   const { t } = useLanguage();
   return (
     <div className="space-y-3" aria-label={t("Loading orders")} role="status">
-      <div className="h-24 animate-pulse rounded-2xl border border-slate-100 bg-white" />
+      <div className="h-24 animate-pulse rounded-2xl border border-border bg-card" />
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
         {Array.from({ length: 5 }, (_, index) => (
-          <div key={index} className="h-24 animate-pulse rounded-2xl bg-slate-100" />
+          <div key={index} className="h-24 animate-pulse rounded-2xl bg-muted" />
         ))}
       </div>
-      <div className="h-72 animate-pulse rounded-2xl border border-slate-100 bg-white" />
+      <div className="h-72 animate-pulse rounded-2xl border border-border bg-card" />
     </div>
   );
 }

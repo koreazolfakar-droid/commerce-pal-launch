@@ -1,3 +1,10 @@
+import {
+  customerNameLabel,
+  orderSourceLabel,
+  paymentMethodLabel,
+} from "@/dashboard/lib/orderLabels";
+import { shownVariantTitle } from "@/dashboard/lib/variantTitle";
+import { useDashboardRecordLabel } from "@/dashboard/lib/recordLabel";
 import "@/dashboard/styles/order-detail.css";
 import { downloadDashboardOrderInvoice, OrderDeviceDetails } from "@/dashboard/components/orders/OrderDeviceDetails";
 import { StatusBadge } from "@/dashboard/components/orders/OrderListPresentation";
@@ -20,7 +27,7 @@ import {
   X,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/dashboard/lib/toast";
 import { Link, useLocation } from "wouter";
 import {
   getDashboardOrder,
@@ -154,6 +161,7 @@ export default function OrderDetailPage({ id }: { id: string }) {
   const { t, lang } = useLanguage();
   const [, navigate] = useLocation();
   const [order, setOrder] = useState<DashboardOrderDetail | null>(null);
+  useDashboardRecordLabel(order ? `#${order.publicOrderNumber}` : null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [cancelOrderId, setCancelOrderId] = useState<string | null>(null);
@@ -220,7 +228,11 @@ export default function OrderDetailPage({ id }: { id: string }) {
       if (!mounted.current) return;
       setOrder(next);
       if (status === "cancelled") setCancelOrderId(null);
-      toast.success(`Order #${order.publicOrderNumber} marked ${orderStatusLabel(status)}.`);
+      toast.success(
+        lang === "ar"
+          ? `صارت حالة الطلب \u200e#${order.publicOrderNumber}: ${t(orderStatusLabel(status))}.`
+          : `Order #${order.publicOrderNumber} marked ${orderStatusLabel(status)}.`,
+      );
     } catch (cause) {
       if (!mounted.current || currentOrderId.current !== order.id) return;
       toast.error(cause instanceof Error ? cause.message : "Order status update failed.");
@@ -247,7 +259,11 @@ export default function OrderDetailPage({ id }: { id: string }) {
       if (currentOrderId.current !== order.id) return;
       if (!mounted.current) return;
       setOrder(next);
-      toast.success(`Payment status changed to ${paymentStatusLabel(status)}.`);
+      toast.success(
+        lang === "ar"
+          ? `صارت حالة الدفع: ${t(paymentStatusLabel(status))}.`
+          : `Payment status changed to ${paymentStatusLabel(status)}.`,
+      );
     } catch (cause) {
       if (!mounted.current || currentOrderId.current !== order.id) return;
       toast.error(
@@ -458,7 +474,7 @@ export default function OrderDetailPage({ id }: { id: string }) {
               {t("Placed")}{" "}
               <span className="sc-od-num">{formatDateTime(order.createdAt, lang)}</span> {t("by")}{" "}
               <strong>
-                <bdi>{order.customerName}</bdi>
+                <bdi>{customerNameLabel(order.customerName, lang)}</bdi>
               </strong>
             </p>
           </div>
@@ -583,9 +599,11 @@ export default function OrderDetailPage({ id }: { id: string }) {
                             item.title
                           )}
                         </div>
-                        {item.variantTitle || item.sku ? (
+                        {shownVariantTitle(item.variantTitle) || item.sku ? (
                           <div className="sc-od-item-meta">
-                            {item.variantTitle ? <span>{item.variantTitle}</span> : null}
+                            {shownVariantTitle(item.variantTitle) ? (
+                              <span>{item.variantTitle}</span>
+                            ) : null}
                             {item.sku ? <bdi dir="ltr">SKU {item.sku}</bdi> : null}
                           </div>
                         ) : null}
@@ -644,7 +662,9 @@ export default function OrderDetailPage({ id }: { id: string }) {
               <div className="sc-od-payment-row">
                 <div className="sc-od-field">
                   <span>{ar ? "طريقة الدفع" : "Payment method"}</span>
-                  <div className="sc-od-static">{order.paymentMethod || "—"}</div>
+                  <div className="sc-od-static">
+                    {paymentMethodLabel(order.paymentMethod, lang)}
+                  </div>
                 </div>
                 <label className="sc-od-field">
                   <span>{t("Payment status")}</span>
@@ -683,7 +703,7 @@ export default function OrderDetailPage({ id }: { id: string }) {
                   href={`/dashboard/customers?search=${encodeURIComponent(order.customerPhone || order.customerEmail || order.customerName)}`}
                   className="sc-od-link sc-od-name"
                 >
-                  <bdi>{order.customerName}</bdi>
+                  <bdi>{customerNameLabel(order.customerName, lang)}</bdi>
                 </Link>
                 {order.customerPhone ? (
                   <a href={`tel:${order.customerPhone}`} className="sc-od-num">
@@ -807,7 +827,7 @@ export default function OrderDetailPage({ id }: { id: string }) {
               <dl className="sc-od-rows">
                 <div>
                   <dt>{ar ? "المصدر" : "Source"}</dt>
-                  <dd>{order.source || "—"}</dd>
+                  <dd>{orderSourceLabel(order.source, lang)}</dd>
                 </div>
                 <div>
                   <dt>{ar ? "الإصدار" : "Version"}</dt>

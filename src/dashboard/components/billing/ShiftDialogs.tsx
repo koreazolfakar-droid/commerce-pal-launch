@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { Loader2, Printer, Wallet } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/dashboard/lib/toast";
 import DashboardModal from "@/dashboard/components/DashboardModal";
 import {
   billingErrorMessage,
@@ -35,7 +35,9 @@ function AmountField({
   return (
     <label className="grid gap-1.5 text-sm font-medium text-foreground">
       {label}
-      <span className="relative">
+      {/* The amount is typed left to right in both languages, so the currency
+          keeps the other end; in Arabic it used to sit on top of the digits. */}
+      <span className="relative" dir="ltr">
         <input
           inputMode="decimal"
           autoComplete="off"

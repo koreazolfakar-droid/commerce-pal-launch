@@ -13,7 +13,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { toast } from "sonner";
+import { localizeMessage, toast } from "@/dashboard/lib/toast";
 
 import {
   backfillStorefrontProductThumbnails,
@@ -215,7 +215,9 @@ export default function GlobalLegacyImageOptimizer({ enabled }: { enabled: boole
   const cleanOldOriginals = async () => {
     if (!cleanupScan?.candidates.length || cleaning || optimizing) return;
     const confirmed = window.confirm(
-      `Permanently delete ${cleanupScan.candidates.length} unreferenced old original${cleanupScan.candidates.length === 1 ? "" : "s"} and reclaim about ${formatImageBytes(cleanupScan.reclaimableBytes)}? References will be checked again immediately before deletion. This cannot be undone.`,
+      localizeMessage(
+        `Permanently delete ${cleanupScan.candidates.length} unreferenced old original${cleanupScan.candidates.length === 1 ? "" : "s"} and reclaim about ${formatImageBytes(cleanupScan.reclaimableBytes)}? References will be checked again immediately before deletion. This cannot be undone.`,
+      ),
     );
     if (!confirmed) return;
 
@@ -247,7 +249,9 @@ export default function GlobalLegacyImageOptimizer({ enabled }: { enabled: boole
     }
 
     const confirmed = window.confirm(
-      "Generate lightweight 480px WebP thumbnails for all active primary product images still missing them? Processing stays sequential and original product images remain unchanged.",
+      localizeMessage(
+        "Generate lightweight 480px WebP thumbnails for all active primary product images still missing them? Processing stays sequential and original product images remain unchanged.",
+      ),
     );
     if (!confirmed) return;
 
@@ -284,7 +288,9 @@ export default function GlobalLegacyImageOptimizer({ enabled }: { enabled: boole
     const ready = rows.filter((row) => row.status === "ready" && row.conversion);
     if (!ready.length || optimizing) return;
     const confirmed = window.confirm(
-      `Convert ${ready.length} analyzed image reference${ready.length === 1 ? "" : "s"} to WebP and update their database references? Existing source files are kept for safety.`,
+      localizeMessage(
+        `Convert ${ready.length} analyzed image reference${ready.length === 1 ? "" : "s"} to WebP and update their database references? Existing source files are kept for safety.`,
+      ),
     );
     if (!confirmed) return;
 

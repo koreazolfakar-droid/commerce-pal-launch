@@ -25,7 +25,7 @@ export function PageTitle({
       </div>
       <div className="flex min-w-0 flex-wrap items-center gap-3">
         <h1 className="dashboard-page-title min-w-0 break-words text-foreground">
-          {t(title)}
+          <bdi>{t(title)}</bdi>
         </h1>
         {badge}
       </div>

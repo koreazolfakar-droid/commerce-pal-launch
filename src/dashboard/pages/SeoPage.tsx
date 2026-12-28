@@ -20,7 +20,7 @@ import {
   X,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { toast } from "sonner";
+import { localizeMessage, toast } from "@/dashboard/lib/toast";
 
 import {
   deleteDashboardSeoPage,
@@ -171,7 +171,8 @@ export default function SeoPage() {
   const remove = async (page: DashboardSeoPage) => {
     if (operationLock.current || loading || loadError) return;
     if (!canDelete) return toast.error("Only admins can delete SEO pages.");
-    if (!window.confirm(`Delete SEO configuration for "${page.pageSlug}"?`)) return;
+    if (!window.confirm(localizeMessage(`Delete SEO configuration for "${page.pageSlug}"?`)))
+      return;
     operationLock.current = true;
     setSaving(true);
     try {
@@ -223,7 +224,7 @@ export default function SeoPage() {
           {ar
             ? "صفحتا الرئيسية والماركات تقرآن هذه البيانات مباشرة. يمكنك تجهيز صفحات أخرى هنا، لكنها لا تظهر إلا في الصفحات المربوطة بها."
             : t(
-                "Home and Brands routes consume cms_seo_pages directly. Other page slugs can be prepared here, but only affect routes that explicitly call cmsSeoPage.",
+                "The Home and Brands pages read this data directly. You can prepare other pages here, but it only appears on pages connected to it.",
               )}
         </p>
       </div>

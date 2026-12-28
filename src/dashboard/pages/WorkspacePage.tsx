@@ -1,6 +1,7 @@
 import { PageTitle } from "@/dashboard/components/layout/PageTitle";
 import { AlertCircle, Link2Off, RefreshCw } from "lucide-react";
 import "@/dashboard/styles/settings.css";
+import { activityLabel, staffDetailLabel } from "@/dashboard/lib/activityLabels";
 import { formatDateTime } from "@/dashboard/lib/format";
 import { useEffect, useState } from "react";
 import { Link } from "wouter";
@@ -89,6 +90,17 @@ export default function WorkspacePage({ path }: { path: string }) {
         : ar
           ? "أحداث محفوظة فعلًا، حسب صلاحيات حسابك."
           : "Persisted events visible to your account.";
+  const isActivity = source === "catalog" || source === "cms";
+  const rowTitle = (row: WorkspaceRow) =>
+    isActivity ? activityLabel(row.label, row.detail, lang) : row.label;
+  const rowDetail = (row: WorkspaceRow) =>
+    source === "users"
+      ? staffDetailLabel(row.detail, lang)
+      : ar
+        ? row.detail
+            .replace("Compare at", "السعر قبل الخصم")
+            .replace("No active discount", "لا يوجد خصم فعّال")
+        : row.detail;
   const listLabel =
     source === "users"
       ? ar
@@ -204,16 +216,18 @@ export default function WorkspacePage({ path }: { path: string }) {
                     <div className="sc-set-row-main">
                       <div className="sc-set-row-title">
                         {row.href ? (
-                          <Link href={row.href}>{row.label || "—"}</Link>
+                          <Link href={row.href}>{rowTitle(row) || "—"}</Link>
                         ) : source === "users" ? (
                           <bdi dir="ltr" className="tabular-nums">
                             {row.label}
                           </bdi>
                         ) : (
-                          row.label || (ar ? "حدث بدون اسم" : "Unnamed event")
+                          rowTitle(row) || (ar ? "حدث بدون اسم" : "Unnamed event")
                         )}
                       </div>
-                      {row.detail ? <p className="sc-set-row-meta">{row.detail}</p> : null}
+                      {row.detail && !isActivity ? (
+                        <p className="sc-set-row-meta">{rowDetail(row)}</p>
+                      ) : null}
                     </div>
                     <time className="sc-set-row-time" dateTime={row.date}>
                       {formatDateTime(row.date, lang)}

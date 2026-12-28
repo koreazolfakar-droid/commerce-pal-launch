@@ -1,3 +1,4 @@
+import { useDashboardRecordLabel } from "@/dashboard/lib/recordLabel";
 import "@/dashboard/styles/catalog.css";
 import DashboardLoadError from "@/dashboard/components/DashboardLoadError";
 import { dashboardListHref } from "@/dashboard/lib/listContext";
@@ -15,7 +16,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/dashboard/lib/toast";
 import { Link, useLocation } from "wouter";
 import DashboardConfirmDialog from "@/dashboard/components/DashboardConfirmDialog";
 import {
@@ -46,6 +47,7 @@ export default function CollectionDetailPage({ id }: { id: string }) {
   const { t, lang } = useLanguage();
   const [, navigate] = useLocation();
   const [collection, setCollection] = useState<DashboardCollectionDetail | null>(null);
+  useDashboardRecordLabel(collection?.title);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const loadRequest = useRef(0);

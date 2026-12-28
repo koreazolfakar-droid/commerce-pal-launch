@@ -7,7 +7,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertCircle, Info, RefreshCw } from "lucide-react";
 import { looseSupabase } from "@/integrations/supabase/looseClient";
 import { isFeedbackNotReleasedError } from "@/lib/productFeedbackRelease";
-import { toast } from "sonner";
+import { toast } from "@/dashboard/lib/toast";
 import "@/dashboard/styles/settings.css";
 
 type FeedbackState = "pending" | "published" | "hidden";

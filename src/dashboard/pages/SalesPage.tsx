@@ -1,8 +1,9 @@
+import { customerNameLabel } from "@/dashboard/lib/orderLabels";
 import { PageHeader } from "@/dashboard/components/layout/PageTitle";
 import { useLanguage } from "@/dashboard/i18n";
 import { ChevronLeft, ChevronRight, RefreshCw, Search } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { toast } from "sonner";
+import { toast } from "@/dashboard/lib/toast";
 import { Link, useLocation } from "wouter";
 import { listDashboardSales, type DashboardSalesResult } from "@/dashboard/data/sales";
 import { MONEY_LOCALE, dashboardLocale } from "@/dashboard/lib/format";
@@ -280,7 +281,9 @@ export default function SalesPage() {
                         </Link>
                       </td>
                       <td>
-                        <span className="si-cell-truncate font-medium">{sale.customerName}</span>
+                        <span className="si-cell-truncate font-medium">
+                          {customerNameLabel(sale.customerName, lang)}
+                        </span>
                         {sale.customerPhone ? (
                           <span className="si-sub si-num">
                             <bdi dir="ltr">{sale.customerPhone}</bdi>
@@ -323,7 +326,9 @@ export default function SalesPage() {
                       </span>
                     </span>
                     <span className="si-card-row">
-                      <span className="si-card-meta">{sale.customerName}</span>
+                      <span className="si-card-meta">
+                        {customerNameLabel(sale.customerName, lang)}
+                      </span>
                       <span className="si-card-meta">
                         {codeLabel(sale.paymentMethod, METHOD_NAMES, lang)}
                       </span>

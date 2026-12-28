@@ -1,3 +1,4 @@
+import { shownVariantTitle } from "@/dashboard/lib/variantTitle";
 import { createPortal } from "react-dom";
 import type { BillingSettings, Invoice, PosShift } from "@/dashboard/data/billing";
 import {
@@ -173,7 +174,7 @@ export function InvoiceDocument({
             <tr key={line.id}>
               <td>
                 <div className="billing-doc__item">{line.title}</div>
-                {line.variantTitle && line.variantTitle !== "Default" ? (
+                {shownVariantTitle(line.variantTitle) ? (
                   <div className="billing-doc__muted">{line.variantTitle}</div>
                 ) : null}
                 {/* The row keeps the document's direction so it sits under the item name;
@@ -294,8 +295,11 @@ export function InvoiceDocument({
 
       <footer className="billing-doc__foot">
         {rate > 0 ? (
-          <div dir="ltr">
-            {t("rate")}: 1 USD = {formatNumber(rate)} {currencyLabel(secondary)}
+          <div>
+            {t("rate")}:{" "}
+            <bdi dir="ltr">
+              1 USD = {formatNumber(rate)} {currencyLabel(secondary)}
+            </bdi>
           </div>
         ) : null}
         <div>{footer || t("thanks")}</div>

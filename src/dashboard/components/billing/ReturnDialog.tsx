@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from "react";
 import { Loader2, Minus, Plus } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/dashboard/lib/toast";
 import DashboardModal from "@/dashboard/components/DashboardModal";
 import {
   billingErrorMessage,

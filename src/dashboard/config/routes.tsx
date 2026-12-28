@@ -41,14 +41,15 @@ type DashboardRouteDefinition = {
   page: LazyPage;
   render?: (page: LazyPage["Component"], match: RouteMatch, path: string) => ReactNode;
   meta?: DashboardPageMeta;
+  /** Where the item sits (section and order) comes from NAVIGATION_GROUPS. */
   navigation?: {
-    section: string;
     label: string;
     icon: string;
-    order: number;
   };
 };
 
+/** The only list that decides a destination's group and position. The sidebar,
+ * the drawer, the command center and "Related sections" all read it. */
 const NAVIGATION_GROUPS: { label: string; items: string[] }[] = [
   { label: "Overview", items: ["Dashboard", "Analytics"] },
   {
@@ -259,10 +260,8 @@ const routes: DashboardRouteDefinition[] = [
       description: "A live overview of store performance and operations.",
     },
     navigation: {
-      section: "Overview",
       label: "Dashboard",
       icon: "LayoutDashboard",
-      order: 0,
     },
   }),
   staticRoute({
@@ -275,10 +274,8 @@ const routes: DashboardRouteDefinition[] = [
       description: "Explore a clear view of store performance and trends.",
     },
     navigation: {
-      section: "Overview",
       label: "Analytics",
       icon: "ChartNoAxesCombined",
-      order: 1,
     },
   }),
   staticRoute({
@@ -291,10 +288,8 @@ const routes: DashboardRouteDefinition[] = [
       description: "Track, filter, and manage every customer order.",
     },
     navigation: {
-      section: "Sales",
       label: "Orders",
       icon: "ShoppingBag",
-      order: 0,
     },
   }),
   staticRoute({
@@ -307,10 +302,8 @@ const routes: DashboardRouteDefinition[] = [
       description: "Review completed order snapshots recorded when orders reach DONE.",
     },
     navigation: {
-      section: "Sales",
       label: "Sales",
       icon: "ChartNoAxesCombined",
-      order: 1,
     },
   }),
   staticRoute({
@@ -323,10 +316,8 @@ const routes: DashboardRouteDefinition[] = [
       description: "Scan, charge and print in seconds.",
     },
     navigation: {
-      section: "Sales",
       label: "Point of sale",
       icon: "Store",
-      order: 0,
     },
   }),
   staticRoute({
@@ -339,10 +330,8 @@ const routes: DashboardRouteDefinition[] = [
       description: "Every sale from the register and the website, with credit notes and payments.",
     },
     navigation: {
-      section: "Sales",
       label: "Invoices",
       icon: "Receipt",
-      order: 2,
     },
   }),
   {
@@ -361,10 +350,8 @@ const routes: DashboardRouteDefinition[] = [
       description: "Exchange rate, tax, invoice numbers and what prints on receipts.",
     },
     navigation: {
-      section: "Administration",
       label: "Billing settings",
       icon: "Receipt",
-      order: 2,
     },
   }),
   {
@@ -383,10 +370,8 @@ const routes: DashboardRouteDefinition[] = [
       description: "Create a product with images, price, stock, brand, category and collections.",
     },
     navigation: {
-      section: "Catalog",
       label: "Add New Product",
       icon: "PackagePlus",
-      order: 1,
     },
   }),
   staticRoute({
@@ -399,10 +384,8 @@ const routes: DashboardRouteDefinition[] = [
       description: "Keep your product catalog clean, current, and ready to sell.",
     },
     navigation: {
-      section: "Catalog",
       label: "Products",
       icon: "Package",
-      order: 2,
     },
   }),
   {
@@ -421,10 +404,8 @@ const routes: DashboardRouteDefinition[] = [
       description: "Curate product groups for your storefront experience.",
     },
     navigation: {
-      section: "Catalog",
       label: "Collections",
       icon: "Layers3",
-      order: 3,
     },
   }),
   {
@@ -443,10 +424,8 @@ const routes: DashboardRouteDefinition[] = [
       description: "Organize your catalog with a clear browsing structure.",
     },
     navigation: {
-      section: "Catalog",
       label: "Categories",
       icon: "Tags",
-      order: 4,
     },
   }),
   staticRoute({
@@ -459,10 +438,8 @@ const routes: DashboardRouteDefinition[] = [
       description: "Stay ahead of stock levels across products and variants.",
     },
     navigation: {
-      section: "Stock & purchasing",
       label: "Inventory",
       icon: "Boxes",
-      order: 5,
     },
   }),
   staticRoute({
@@ -475,10 +452,8 @@ const routes: DashboardRouteDefinition[] = [
       description: "Track purchasing spend, supplier performance and reorder needs.",
     },
     navigation: {
-      section: "Stock & purchasing",
       label: "Procurement",
       icon: "ChartNoAxesCombined",
-      order: 6,
     },
   }),
   staticRoute({
@@ -502,10 +477,8 @@ const routes: DashboardRouteDefinition[] = [
       description: "Create, submit and track supplier purchase orders before receiving.",
     },
     navigation: {
-      section: "Stock & purchasing",
       label: "Purchase Orders",
       icon: "ClipboardList",
-      order: 7,
     },
   }),
   {
@@ -524,10 +497,8 @@ const routes: DashboardRouteDefinition[] = [
       description: "Receive issued purchase orders, review invoices and approve stock intake.",
     },
     navigation: {
-      section: "Stock & purchasing",
       label: "Receiving",
       icon: "ClipboardList",
-      order: 8,
     },
   }),
   {
@@ -568,10 +539,8 @@ const routes: DashboardRouteDefinition[] = [
       description: "Manage supplier contacts and purchasing destinations.",
     },
     navigation: {
-      section: "Stock & purchasing",
       label: "Suppliers",
       icon: "UserCog",
-      order: 9,
     },
   }),
   staticRoute({
@@ -584,10 +553,8 @@ const routes: DashboardRouteDefinition[] = [
       description: "Understand your customer base and build stronger relationships.",
     },
     navigation: {
-      section: "Sales",
       label: "Customers",
       icon: "Users",
-      order: 10,
     },
   }),
   {
@@ -607,10 +574,8 @@ const routes: DashboardRouteDefinition[] = [
       description: "Shape the storefront with saved content controls.",
     },
     navigation: {
-      section: "Store content",
       label: "Homepage",
       icon: "PanelsTopLeft",
-      order: 0,
     },
   }),
   staticRoute({
@@ -624,10 +589,8 @@ const routes: DashboardRouteDefinition[] = [
       description: "Select products and manage homepage offers.",
     },
     navigation: {
-      section: "Store content",
       label: "Deals",
       icon: "Tags",
-      order: 1,
     },
   }),
   staticRoute({
@@ -640,10 +603,8 @@ const routes: DashboardRouteDefinition[] = [
       description: "Plan the first impression with campaign-ready hero content.",
     },
     navigation: {
-      section: "Store content",
       label: "Hero banners",
       icon: "Image",
-      order: 1,
     },
   }),
   staticRoute({
@@ -656,10 +617,8 @@ const routes: DashboardRouteDefinition[] = [
       description: "A picture above a brand or category on the home page.",
     },
     navigation: {
-      section: "Store content",
       label: "Section banners",
       icon: "Images",
-      order: 1,
     },
   }),
   staticRoute({
@@ -672,10 +631,8 @@ const routes: DashboardRouteDefinition[] = [
       description: "A picture and three products of one brand or collection on the home page.",
     },
     navigation: {
-      section: "Store content",
       label: "Ad cards",
       icon: "GalleryVerticalEnd",
-      order: 1,
     },
   }),
   staticRoute({
@@ -688,10 +645,8 @@ const routes: DashboardRouteDefinition[] = [
       description: "Manage the brands that make Space Call distinctive.",
     },
     navigation: {
-      section: "Catalog",
       label: "Brands",
       icon: "Badge",
-      order: 2,
     },
   }),
   staticRoute({
@@ -704,10 +659,8 @@ const routes: DashboardRouteDefinition[] = [
       description: "Design desktop, mobile, and footer menus in one place.",
     },
     navigation: {
-      section: "Store content",
       label: "Navigation",
       icon: "Menu",
-      order: 3,
     },
   }),
   staticRoute({
@@ -720,10 +673,8 @@ const routes: DashboardRouteDefinition[] = [
       description: "Plan offers and promotional moments for your customers.",
     },
     navigation: {
-      section: "Marketing",
       label: "Promotions",
       icon: "BadgePercent",
-      order: 4,
     },
     render: (Page, _match, path) => createElement(Page, { path, key: path }),
   }),
@@ -737,10 +688,8 @@ const routes: DashboardRouteDefinition[] = [
       description: "Manage campaign workspace integrations as they become operational.",
     },
     navigation: {
-      section: "Marketing",
       label: "Campaigns",
       icon: "Megaphone",
-      order: 0,
     },
     render: (Page, _match, path) => createElement(Page, { path, key: path }),
   }),
@@ -754,10 +703,8 @@ const routes: DashboardRouteDefinition[] = [
       description: "Manage coupon workspace integrations as they become operational.",
     },
     navigation: {
-      section: "Marketing",
       label: "Coupons",
       icon: "TicketPercent",
-      order: 1,
     },
     render: (Page, _match, path) => createElement(Page, { path, key: path }),
   }),
@@ -771,10 +718,8 @@ const routes: DashboardRouteDefinition[] = [
       description: "Prepare search and social metadata before integration.",
     },
     navigation: {
-      section: "Marketing",
       label: "SEO",
       icon: "SearchCheck",
-      order: 2,
     },
   }),
   staticRoute({
@@ -787,10 +732,8 @@ const routes: DashboardRouteDefinition[] = [
       description: "Read and reply to private customer support conversations.",
     },
     navigation: {
-      section: "Management",
       label: "Messages",
       icon: "Mail",
-      order: 1,
     },
     render: (Page, _match, path) => createElement(Page, { path, key: path }),
   }),
@@ -804,10 +747,8 @@ const routes: DashboardRouteDefinition[] = [
       description: "Manage verified reviews, product questions, and moderation reports.",
     },
     navigation: {
-      section: "Management",
       label: "Reviews",
       icon: "Star",
-      order: 2,
     },
   }),
   staticRoute({
@@ -820,10 +761,8 @@ const routes: DashboardRouteDefinition[] = [
       description: "Browse the visual assets that power your store.",
     },
     navigation: {
-      section: "Management",
       label: "Media library",
       icon: "FolderOpen",
-      order: 3,
     },
   }),
   staticRoute({
@@ -836,10 +775,8 @@ const routes: DashboardRouteDefinition[] = [
       description: "Manage admin team members and access roles.",
     },
     navigation: {
-      section: "System",
       label: "Users",
       icon: "UserCog",
-      order: 0,
     },
     render: (Page, _match, path) => createElement(Page, { path, key: path }),
   }),
@@ -853,10 +790,8 @@ const routes: DashboardRouteDefinition[] = [
       description: "Review the latest changes across the admin workspace.",
     },
     navigation: {
-      section: "System",
       label: "Activity logs",
       icon: "ScrollText",
-      order: 1,
     },
     render: (Page, _match, path) => createElement(Page, { path, key: path }),
   }),
@@ -870,10 +805,8 @@ const routes: DashboardRouteDefinition[] = [
       description: "Review MFA, session controls, bot protection and security activity.",
     },
     navigation: {
-      section: "System",
       label: "Security",
       icon: "LockKeyhole",
-      order: 2,
     },
   }),
   staticRoute({
@@ -886,10 +819,8 @@ const routes: DashboardRouteDefinition[] = [
       description: "Configure the store workspace and integrations.",
     },
     navigation: {
-      section: "System",
       label: "Settings",
       icon: "Settings2",
-      order: 3,
     },
   }),
   staticRoute({
@@ -902,10 +833,8 @@ const routes: DashboardRouteDefinition[] = [
       description: "Every device in for service, by stage.",
     },
     navigation: {
-      section: "Repairs",
       label: "Repairs",
       icon: "Wrench",
-      order: 0,
     },
   }),
   staticRoute({
@@ -918,10 +847,8 @@ const routes: DashboardRouteDefinition[] = [
       description: "Register the customer, the device and the problem.",
     },
     navigation: {
-      section: "Repairs",
       label: "New repair",
       icon: "ClipboardPlus",
-      order: 1,
     },
   }),
   staticRoute({
@@ -934,10 +861,8 @@ const routes: DashboardRouteDefinition[] = [
       description: "Device categories, types, brands, models and the questions asked at intake.",
     },
     navigation: {
-      section: "Repairs",
       label: "Repair setup",
       icon: "Shapes",
-      order: 2,
     },
   }),
   staticRoute({
@@ -950,10 +875,8 @@ const routes: DashboardRouteDefinition[] = [
       description: "Who works in Care, and how repairs are received.",
     },
     navigation: {
-      section: "Repairs",
       label: "Repair settings",
       icon: "ShieldCheck",
-      order: 3,
     },
   }),
   {
@@ -1012,6 +935,32 @@ export const dashboardNavigationSections: DashboardNavigationSection[] = NAVIGAT
   }),
 ).filter((section) => section.items.length > 0);
 
+function navigationPlacement(label: string) {
+  const group = NAVIGATION_GROUPS.find((candidate) => candidate.items.includes(label));
+  return { section: group?.label ?? null, order: group?.items.indexOf(label) ?? -1 };
+}
+
+/** The navigation destination a path belongs to, including detail pages whose
+ * address does not start with the address of their list. */
+export function activeDashboardNavigationItem(pathname: string): DashboardNavigationItem | null {
+  const path = normalizeDashboardPath(pathname).replace(
+    /^\/dashboard\/(receivings|receiving-scan)(?=\/|$)/,
+    "/dashboard/receiving",
+  );
+  const alias = routes.find((route) => route.aliases?.includes(path))?.path;
+  const target = alias ?? path;
+  return (
+    dashboardNavigationSections
+      .flatMap((section) => section.items)
+      .filter(
+        (item) =>
+          target === item.href ||
+          (item.href !== "/dashboard" && target.startsWith(`${item.href}/`)),
+      )
+      .sort((first, second) => second.href.length - first.href.length)[0] ?? null
+  );
+}
+
 export const dashboardPageMeta: Record<string, DashboardPageMeta> = Object.fromEntries(
   routes.flatMap((route) => {
     if (!route.meta || !route.path) return [];
@@ -1029,6 +978,8 @@ export const dashboardRouteDefinitions = routes.map((route) => ({
   id: route.id,
   path: route.path ?? null,
   aliases: route.aliases ?? [],
-  navigation: route.navigation ?? null,
+  navigation: route.navigation
+    ? { ...route.navigation, ...navigationPlacement(route.navigation.label) }
+    : null,
   dynamic: Boolean(route.match && !route.path),
 }));

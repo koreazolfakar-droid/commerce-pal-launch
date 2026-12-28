@@ -1,6 +1,6 @@
 import { ChevronDown, Eye, EyeOff, Loader2 } from "lucide-react";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/dashboard/lib/toast";
 import { useLocation } from "wouter";
 import { useLanguage } from "@/dashboard/i18n";
 import { useTheme, type Theme } from "@/dashboard/contexts/ThemeContext";

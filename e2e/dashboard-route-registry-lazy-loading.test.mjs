@@ -106,3 +106,16 @@ test("legacy manual page-routing chain does not return", () => {
   assert.doesNotMatch(app, /purchaseOrderDetail = route\.match/);
   assert.doesNotMatch(app, /content = <\w+Page/);
 });
+
+test("every page with a menu entry has a place in the menu, once", () => {
+  const groups = routes.match(/const NAVIGATION_GROUPS[^=]*=\s*(\[[\s\S]+?\n\]);/)[1];
+  const placed = [...groups.matchAll(/items: \[([^\]]+)\]/g)].flatMap(([, items]) =>
+    [...items.matchAll(/"([^"]+)"/g)].map(([, label]) => label),
+  );
+  const pages = [...routes.matchAll(/navigation: \{\s*label: "([^"]+)"/g)].map(
+    ([, label]) => label,
+  );
+  assert.ok(pages.length > 30, "the registry was read");
+  assert.deepEqual([...placed].sort(), [...pages].sort());
+  assert.equal(new Set(placed).size, placed.length, "no entry appears twice");
+});

@@ -21,7 +21,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useLanguage } from "@/dashboard/i18n";
-import { toast } from "sonner";
+import { toast } from "@/dashboard/lib/toast";
 import type { InventoryRow } from "@/dashboard/data/inventory";
 import type { StockLevel } from "@/dashboard/data/receivingTerms";
 import { stockLevelWarning } from "@/dashboard/lib/receivingTerms";

@@ -18,7 +18,7 @@ import {
 } from "lucide-react";
 import SupplierProductMapping from "@/dashboard/components/procurement/SupplierProductMapping";
 import { useCallback, useMemo, useState, useEffect, useRef } from "react";
-import { toast } from "sonner";
+import { toast } from "@/dashboard/lib/toast";
 import {
   createReceivingSupplier,
   loadReceivingWorkspace,
@@ -578,7 +578,9 @@ export default function SuppliersPage() {
                     className="sc-supplier-row sc-supplier-grid"
                   >
                     <div>
-                      <div className="text-[12px] font-bold text-slate-800">{supplier.name}</div>
+                      <div className="text-sm font-semibold text-foreground">
+                        <bdi>{supplier.name}</bdi>
+                      </div>
                       <div className="mt-1 text-[9px] text-slate-400">
                         {supplier.code || t("No code")} · {supplier.phone || t("No phone")} ·{" "}
                         {supplier.email || t("No email")}
