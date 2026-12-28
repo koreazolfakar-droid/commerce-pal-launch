@@ -48,6 +48,17 @@ export function formatDateTime(value: string | number | Date, lang: DashboardLan
   });
 }
 
+/** Day only, e.g. "Dec 21, 2026" or "21 ديسمبر 2026", for dense tables. */
+export function formatDate(value: string | number | Date, lang: DashboardLanguage | string) {
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return String(value);
+  return date.toLocaleDateString(dashboardLocale(lang), {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+}
+
 /** Recent times as "2h ago"; older ones as "Nov 28", with the year when it is not this year. */
 export function formatShortTime(
   value: string | number | Date,

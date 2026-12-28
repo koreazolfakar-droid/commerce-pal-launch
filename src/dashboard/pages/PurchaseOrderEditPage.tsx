@@ -1,3 +1,4 @@
+import { useDashboardRecordLabel } from "@/dashboard/lib/recordLabel";
 import "@/dashboard/styles/purchase-orders.css";
 import { dashboardListHref } from "@/dashboard/lib/listContext";
 import { orderLineUnits } from "@/dashboard/lib/receivingTerms";
@@ -15,6 +16,7 @@ import {
   type PurchaseOrderSummary,
   type PurchaseOrderEditData,
 } from "@/dashboard/data/receiving";
+import PurchaseOrderStatus from "@/dashboard/components/purchasing/PurchaseOrderStatus";
 import { formatMoney } from "@/dashboard/lib/format";
 
 const EMPTY_OPTIONS: ProcurementProductOption[] = [];
@@ -60,6 +62,7 @@ export default function PurchaseOrderEditPage({ id }: { id: string }) {
   const [, navigate] = useLocation();
   const [editData, setEditData] = useState<PurchaseOrderEditData | null>(null);
   const [po, setPo] = useState<PurchaseOrderSummary | null>(null);
+  useDashboardRecordLabel(po ? `${t("Edit")} ${po.poNumber}` : null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -300,12 +303,10 @@ export default function PurchaseOrderEditPage({ id }: { id: string }) {
           <ArrowLeft className="size-4 rtl:rotate-180" aria-hidden="true" />
           {t("Back to")} {po.poNumber}
         </button>
-        <div className="sc-po-titleblock">
+        <div className="sc-po-heading">
           <div className="sc-po-titleline">
             <h1 className="sc-po-title">{t("Edit Purchase Order")}</h1>
-            <span className="sc-po-pill" data-tone="neutral">
-              {isAr ? "مسودة" : "Draft"}
-            </span>
+            <PurchaseOrderStatus status="draft" />
           </div>
           <p className="sc-po-help">
             {t("Draft-only editing. Issued or received POs remain locked.")}

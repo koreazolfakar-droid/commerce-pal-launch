@@ -1,3 +1,4 @@
+import { useDashboardRecordLabel } from "@/dashboard/lib/recordLabel";
 import "@/dashboard/styles/purchase-orders.css";
 import { dashboardListHref } from "@/dashboard/lib/listContext";
 import { useLanguage } from "@/dashboard/i18n";
@@ -34,26 +35,13 @@ import {
   type PurchaseOrderSummary,
   type ReceivingSupplier,
 } from "@/dashboard/data/receiving";
+import PurchaseOrderStatus from "@/dashboard/components/purchasing/PurchaseOrderStatus";
 import { formatDateTime, formatMoney } from "@/dashboard/lib/format";
 import { PROCUREMENT_ATTACHMENT_ACCEPT } from "@/dashboard/lib/procurementAttachments";
 
 function money(value: number, currency = "USD") {
   return formatMoney(value, currency);
 }
-
-type PillTone = "neutral" | "info" | "success" | "warning" | "danger";
-
-const PO_STATUS: Record<string, { en: string; ar: string; tone: PillTone }> = {
-  draft: { en: "Draft", ar: "مسودة", tone: "neutral" },
-  pending_approval: { en: "Pending approval", ar: "بانتظار الموافقة", tone: "warning" },
-  approved: { en: "Approved", ar: "موافق عليه", tone: "info" },
-  rejected: { en: "Rejected", ar: "مرفوض", tone: "danger" },
-  ordered: { en: "Ordered", ar: "تم الطلب", tone: "info" },
-  partially_received: { en: "Partially received", ar: "مستلم جزئياً", tone: "warning" },
-  received: { en: "Received", ar: "مستلم", tone: "success" },
-  closed: { en: "Closed", ar: "مغلق", tone: "neutral" },
-  cancelled: { en: "Cancelled", ar: "ملغى", tone: "neutral" },
-};
 
 const ATTACHMENT_TYPES: Record<string, { en: string; ar: string }> = {
   purchase_order: { en: "Purchase order", ar: "أمر شراء" },
@@ -65,17 +53,6 @@ const ATTACHMENT_TYPES: Record<string, { en: string; ar: string }> = {
 function humanize(value: string) {
   const text = (value || "event").replaceAll("_", " ");
   return text.charAt(0).toUpperCase() + text.slice(1);
-}
-
-function StatusBadge({ status }: { status: string }) {
-  const { lang } = useLanguage();
-  const known = PO_STATUS[status];
-  const label = known ? (lang === "ar" ? known.ar : known.en) : humanize(status);
-  return (
-    <span className="sc-po-pill" data-tone={known?.tone ?? "neutral"}>
-      {label}
-    </span>
-  );
 }
 
 function DetailRow({ label, children }: { label: string; children: ReactNode }) {
@@ -110,6 +87,7 @@ export default function PurchaseOrderDetailPage({ id }: { id: string }) {
   const { t, lang } = useLanguage();
   const [, navigate] = useLocation();
   const [po, setPo] = useState<PurchaseOrderSummary | null>(null);
+  useDashboardRecordLabel(po?.poNumber);
   const [supplier, setSupplier] = useState<ReceivingSupplier | null>(null);
   const [events, setEvents] = useState<ProcurementEventSummary[]>([]);
   const [attachments, setAttachments] = useState<ProcurementAttachment[]>([]);
@@ -358,7 +336,7 @@ export default function PurchaseOrderDetailPage({ id }: { id: string }) {
           <div className="sc-po-titleblock">
             <div className="sc-po-titleline">
               <h1 className="sc-po-title">{po.poNumber}</h1>
-              <StatusBadge status={po.status} />
+              <PurchaseOrderStatus status={po.status} />
             </div>
             <p className="sc-po-subtitle">
               <bdi>{po.supplierName}</bdi>
