@@ -386,3 +386,90 @@ test("the sidebar opens at the current section and shows it as current", async (
   assert.ok(seen, "Settings is scrolled out of the sidebar");
   await page.context().close();
 });
+
+/** Opens a three-dot menu, asks for all its entries within reach, and closes it from outside. */
+async function useMenu(page, name, at) {
+  await page
+    .locator(`button:is([aria-label="Actions for ${name}"], [aria-label="إجراءات ${name}"])`)
+    .filter({ visible: true })
+    .click();
+  const menu = page.getByRole("menu");
+  await menu.waitFor();
+  // Every entry is inside the window and on top, so a finger reaches it. The page may
+  // still be scrolling to the end of the menu.
+  const outOfReach = () =>
+    menu.evaluate((element) =>
+      [...element.querySelectorAll('[role="menuitem"]')]
+        .filter((item) => {
+          const { left, top, width, height } = item.getBoundingClientRect();
+          return ![0.1, 0.5, 0.9].every((part) =>
+            item.contains(document.elementFromPoint(left + width * part, top + height / 2)),
+          );
+        })
+        .map((item) => item.textContent.trim()),
+    );
+  for (let turn = 0; turn < 20 && (await outOfReach()).length; turn++)
+    await page.waitForTimeout(100);
+  assert.deepEqual(await outOfReach(), [], `${at}: entries of "${name}" out of reach`);
+  assert.ok((await menu.boundingBox()).width >= 200, `${at}: the menu is squeezed`);
+  // Below the see-through backdrop the bar at the top still lies over the list.
+  const covered = await page.locator(".dashboard-header").evaluate((header) => {
+    const { left, top, width, height } = header.getBoundingClientRect();
+    return [0.05, 0.15, 0.25, 0.5, 0.75, 0.95].some((part) => {
+      const layers = document.elementsFromPoint(left + width * part, top + height / 2);
+      return !header.contains(layers.find((item) => getComputedStyle(item).position !== "fixed"));
+    });
+  });
+  assert.equal(covered, false, `${at}: the page covers the bar at the top`);
+  // A press anywhere else closes it, so two are never open at once.
+  await page.mouse.click(page.viewportSize().width / 2, 90);
+  await menu.waitFor({ state: "detached", timeout: 2000 }).catch(() => {
+    assert.fail(`${at}: a press outside leaves the menu of "${name}" open`);
+  });
+}
+
+test("the three-dot menus of categories, brands and their products open whole", async () => {
+  const rows = [1, 2, 3].map((n) => ({
+    name: `${prefix} Row ${n}`,
+    slug: `${prefix}-row-${n}`,
+    sort_order: 9000 + n,
+  }));
+  const [category] = await sql`insert into store_categories ${sql(rows)} returning id`;
+  const [brand] = await sql`insert into cms_brands ${sql(rows)} returning id`;
+  const [before] =
+    await sql`select category_id, brand_id from store_products where id = ${ids.product}`;
+  await sql`update store_products set category_id = ${category.id}, brand_id = ${brand.id}
+    where id = ${ids.product}`;
+  try {
+    const everyMenu = async (lang, path) => {
+      const page = await open({ lang, phone: true });
+      page.setDefaultTimeout(10_000);
+      await visit(page, path);
+      for (const [width, height] of [
+        [360, 740],
+        [980, 1100],
+        [1440, 900],
+      ]) {
+        await page.setViewportSize({ width, height });
+        const at = `${path} in ${lang} at ${width}px`;
+        for (const { name } of [rows[2], rows[0]]) await useMenu(page, name, at);
+        // The first one's product, in the panel beside or below the list.
+        await page
+          .locator("#dashboard-main")
+          .getByText(rows[0].name, { exact: true })
+          .filter({ visible: true })
+          .first()
+          .click();
+        await useMenu(page, LONG_NAME, at);
+      }
+      assert.deepEqual(page.crashes, []);
+      await page.context().close();
+    };
+    await Promise.all([everyMenu("en", "categories"), everyMenu("ar", "brands")]);
+    await Promise.all([everyMenu("ar", "categories"), everyMenu("en", "brands")]);
+  } finally {
+    await sql`update store_products set ${sql(before)} where id = ${ids.product}`;
+    await sql`delete from store_categories where slug like ${`${prefix}-row-%`}`;
+    await sql`delete from cms_brands where slug like ${`${prefix}-row-%`}`;
+  }
+});
