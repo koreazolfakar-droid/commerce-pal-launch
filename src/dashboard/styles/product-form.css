@@ -1636,7 +1636,7 @@
   font-size: 0.75rem;
   font-weight: 500;
   line-height: 1.25rem;
-  white-space: nowrap;
+  text-wrap: balance;
 }
 
 .dashboard-theme-scope .pf-editor .pf-savebar-dirty::before {
@@ -1647,24 +1647,27 @@
   background: var(--color-input);
 }
 
-.dashboard-theme-scope .pf-editor .pf-savebar-dirty[data-dirty="true"] {
+.dashboard-theme-scope .pf-editor .pf-savebar-dirty:is([data-state="unsaved"], [data-state="error"]) {
   color: var(--color-foreground);
 }
 
-.dashboard-theme-scope .pf-editor .pf-savebar-dirty[data-dirty="true"]::before {
+.dashboard-theme-scope .pf-editor .pf-savebar-dirty[data-state="unsaved"]::before {
   background: #d97706;
   box-shadow: 0 0 0 3px rgb(217 119 6 / 0.18);
 }
 
-.dashboard-theme-scope .pf-editor .pf-savebar-dirty[data-saving="true"]::before {
-  background: var(--color-primary);
-  box-shadow: 0 0 0 3px color-mix(in oklab, var(--color-primary) 18%, transparent);
+.dashboard-theme-scope .pf-editor .pf-savebar-dirty[data-state="saved"]::before {
+  background: #059669;
 }
 
-.dashboard-theme-scope .pf-editor .pf-savebar-autosave {
-  margin: 0;
-  color: var(--color-muted-foreground);
-  font-size: 0.75rem;
+.dashboard-theme-scope .pf-editor .pf-savebar-dirty[data-state="error"]::before {
+  background: #e11d48;
+  box-shadow: 0 0 0 3px rgb(225 29 72 / 0.18);
+}
+
+.dashboard-theme-scope .pf-editor .pf-savebar-dirty[data-state="saving"]::before {
+  background: var(--color-primary);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--color-primary) 18%, transparent);
 }
 
 .dashboard-theme-scope .pf-editor .pf-savebar-quiet {
@@ -1721,15 +1724,6 @@
     padding-inline: 0.5rem;
     font-size: 0.8125rem;
   }
-
-  .dashboard-theme-scope .pf-editor .pf-savebar-quiet .pf-quiet-label {
-    position: absolute;
-    inline-size: 1px;
-    block-size: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
 }
 
 /* The narrowest phones: a long label takes two lines inside its button. */
@@ -1759,10 +1753,6 @@
 
   .dashboard-theme-scope .pf-editor .pf-savebar-dirty {
     font-size: 0.8125rem;
-  }
-
-  .dashboard-theme-scope .pf-editor .pf-savebar-quiet .pf-quiet-short {
-    display: none;
   }
 
   .dashboard-theme-scope .pf-editor .pf-savebar-actions {
@@ -1807,7 +1797,15 @@ body:has(.pf-savebar) [data-sonner-toaster][data-y-position="bottom"] {
   }
 }
 
-/* The dashboard's general dialog cap is the screen's width; this one is a form. */
+/* The dashboard's general dialog cap is the screen's width; these keep their own. */
+.dashboard-theme-scope .pf-editor [role="dialog"].max-w-md {
+  max-inline-size: min(28rem, 100%);
+}
+
+.dashboard-theme-scope .pf-editor [role="dialog"].max-w-lg {
+  max-inline-size: min(32rem, 100%);
+}
+
 .dashboard-theme-scope .pf-editor [role="dialog"].max-w-3xl {
   max-inline-size: min(48rem, 100%);
 }

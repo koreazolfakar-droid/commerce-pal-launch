@@ -373,7 +373,6 @@ export const dashboardUiArabic: Record<string, string> = {
   Adjust: "تعديل",
   Damaged: "تالف",
   "Assign Products": "ربط المنتجات",
-  "Save as Draft": "حفظ كمسودة",
   "Product save actions": "خيارات حفظ المنتج ونشره",
   "Variant options": "خيارات المتغيّر",
   "Optional. Color and storage are saved on the product variant.":
@@ -406,7 +405,13 @@ export const dashboardUiArabic: Record<string, string> = {
   Pink: "وردي",
   Purple: "بنفسجي",
   Beige: "بيج",
-  "Publish Product": "نشر المنتج",
+  "Hide from store": "إخفاء من المتجر",
+  "Hide this product from the store?": "إخفاء هذا المنتج من المتجر؟",
+  "Customers will no longer see it. It becomes a draft and nothing is deleted. You can publish it again at any time.":
+    "الزبائن ما بقا يشوفوه. بيصير مسودة وما بينمحى شي، وفيك تنشره من جديد بأي وقت.",
+  "Hiding...": "جارٍ الإخفاء...",
+  "Product hidden from the store.": "انخفى المنتج من المتجر.",
+  "Product status update failed.": "تعذّر تغيير حالة المنتج.",
   "Live preview": "معاينة مباشرة",
   Unpublished: "غير منشور",
   "No image yet": "لا توجد صورة بعد",
@@ -1707,6 +1712,10 @@ export const dashboardUiArabic: Record<string, string> = {
   "Inventory movement history": "سجل حركات المخزون",
   "Saved product gallery": "صور المنتج المحفوظة",
   "Product saved.": "انحفظ المنتج.",
+  "Product details saved. Variant pricing and inventory stayed independent.":
+    "انحفظت تفاصيل المنتج. أسعار الخيارات ومخزونها ما تغيّروا.",
+  "Product details and collections saved. Variant pricing and inventory stayed independent.":
+    "انحفظت تفاصيل المنتج والمجموعات. أسعار الخيارات ومخزونها ما تغيّروا.",
   "Product and collections saved.": "انحفظ المنتج والمجموعات.",
   "Pick what you are adding, fill the essentials, and save. Everything else is optional.":
     "اختار شو عم تضيف، عبّي الأساسيات واحفظ. كل الباقي اختياري.",

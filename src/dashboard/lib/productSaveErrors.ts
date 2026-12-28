@@ -2,7 +2,15 @@
  * Turns low-level save failures into words a merchant can act on.
  * Unknown messages pass through unchanged so nothing is hidden.
  */
-export type FriendlySaveError = { message: string; field?: "sku" | "barcode" };
+export type FriendlySaveError = {
+  message: string;
+  field?: "sku" | "barcode";
+  /** Where the problem is solved, when that is another page. */
+  link?: "receiving";
+};
+
+/** Stock and received devices of a product with IMEI tracking; null when unknown. */
+export type SerialStockCount = { stock: number; devices: number | null };
 
 /** Names a kind field for an error message; the form passes one built from src/lib/productKinds.ts. */
 export type KindFieldNamer = (
@@ -17,12 +25,39 @@ const plainNames: KindFieldNamer = (kindId, key) => ({
   kindAr: kindId,
 });
 
+/** The database refused a stock number that does not match the received devices. */
+export function isSerialStockError(message: string) {
+  return /serialized stock must match received devices/i.test(message);
+}
+
 export function friendlyProductSaveError(
   message: string,
   ar: boolean,
   nameKindField: KindFieldNamer = plainNames,
+  serialStock?: SerialStockCount,
 ): FriendlySaveError {
   const text = message.toLowerCase();
+  // private.check_serial_variant_stock and private.guard_serial_stock_changes.
+  if (isSerialStockError(message)) {
+    const counts = serialStock && serialStock.devices !== null && serialStock.devices !== serialStock.stock
+      ? ar
+        ? `المخزون ${serialStock.stock}، بس الأجهزة المستلمة ${serialStock.devices}. `
+        : `Stock is ${serialStock.stock}, but ${serialStock.devices} devices are received. `
+      : "";
+    return {
+      link: "receiving",
+      message: ar
+        ? `${counts}مع تتبّع IMEI لازم كل قطعة بالمخزون تكون مسجّلة بالاستلام. سجّل الأجهزة هونيك وجرّب تحفظ.`
+        : `${counts}With IMEI tracking, every unit in stock must be recorded in Receiving. Record the devices there, then save again.`,
+    };
+  }
+  if (/serial tracking cannot be disabled/.test(text)) {
+    return {
+      message: ar
+        ? "ما فيك توقّف تتبّع IMEI وفي أجهزة بالمخزون أو محجوزة لطلب."
+        : "IMEI tracking stays on while devices are in stock or set aside for an order.",
+    };
+  }
   // Messages from private.validate_store_product_attributes (the server copy of
   // src/lib/productKinds.ts).
   const attribute =

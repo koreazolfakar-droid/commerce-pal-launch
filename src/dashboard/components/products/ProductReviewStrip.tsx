@@ -14,6 +14,7 @@ export default function ProductReviewStrip({
   sections,
   open,
   busy,
+  published,
   onOpenChange,
   onJumpToIssue,
   onJumpToSection,
@@ -23,6 +24,8 @@ export default function ProductReviewStrip({
   sections: FormSection[];
   open: boolean;
   busy: boolean;
+  /** Already in the store: there is nothing to confirm. */
+  published: boolean;
   onOpenChange: (open: boolean) => void;
   onJumpToIssue: (issue: ProductReviewIssue) => void;
   onJumpToSection: (sectionId: string) => void;
@@ -55,14 +58,18 @@ export default function ProductReviewStrip({
             <span style={{ inlineSize: `${total ? (prepared / total) * 100 : 0}%` }} />
           </span>
         </span>
+        {published && !result.blockers.length ? null : (
         <span className="pf-strip-counts" data-blocked={result.blockers.length > 0}>
           {result.blockers.length
             ? <AlertCircle aria-hidden="true" className="size-4" />
             : <CheckCircle2 aria-hidden="true" className="size-4" />}
           {result.blockers.length
-            ? ar ? <>موانع نشر <strong>{result.blockers.length}</strong></> : <><strong>{result.blockers.length}</strong> to fix before publishing</>
+            ? published
+              ? ar ? <>مطلوب تصحيحه <strong>{result.blockers.length}</strong></> : <><strong>{result.blockers.length}</strong> to fix</>
+              : ar ? <>موانع نشر <strong>{result.blockers.length}</strong></> : <><strong>{result.blockers.length}</strong> to fix before publishing</>
             : ar ? "جاهز للنشر" : "Ready to publish"}
         </span>
+        )}
         <span className="pf-strip-actions">
           <button
             type="button"
@@ -123,6 +130,7 @@ export default function ProductReviewStrip({
               <ProductPublishReview
                 result={result}
                 busy={busy}
+                published={published}
                 onJump={(issue) => jump(() => onJumpToIssue(issue))}
                 onConfirm={onConfirm}
               />

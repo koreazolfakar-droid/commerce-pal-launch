@@ -88,13 +88,14 @@ async function jumpToProductSection(page, label) {
   if (await toggle.getAttribute("aria-expanded") === "false") await toggle.click();
   await nav.getByRole("button", { name: label, exact: true }).click();
   const target = SECTION_ID[label];
-  await page.waitForFunction((id) => document.activeElement?.id === id, target);
+  // A folded section is focused on its heading.
+  await page.waitForFunction((id) => document.activeElement?.closest("[data-product-section]")?.id === id, target);
   assert.equal(await page.getByTestId("product-review-drawer").count(), 0, "the drawer closes before the jump");
   if (label === "SEO") {
     const seo = page.locator('details#product-seo[data-product-section="product-seo"]');
     assert.equal(await seo.count(), 1, "SEO navigation must have exactly one actual details target");
     assert.equal(await seo.evaluate(element => element.open), true, "SEO navigation opens the extracted section");
-    assert.equal(await seo.evaluate(element => document.activeElement === element), true, "SEO navigation focuses its actual target");
+    assert.equal(await seo.evaluate(element => document.activeElement === element.querySelector("summary")), true, "SEO navigation focuses its actual target");
     await seo.getByLabel("SEO title", { exact: true }).waitFor({ state: "visible" });
   }
 }
@@ -217,12 +218,12 @@ try{
   results.push({case:"editor keeps previous fields until the kind migration is applied",pass:true});
   noKindColumns=false;
   await page.goto(`${origin}/dashboard/products/new`);
-  await page.getByRole("button",{name:"Save as Draft",exact:true}).first().click();
+  await page.getByRole("button",{name:"Save draft",exact:true}).first().click();
   assert.equal(await page.getByLabel("Title",{exact:true}).getAttribute("aria-invalid"),"true");
   await page.getByLabel("Title",{exact:true}).fill("QA Phone");
   await page.getByRole("textbox",{name:"Description",exact:true}).fill("A real product draft description.");
   await page.getByLabel("Price",{exact:true}).fill("-1");
-  await page.getByRole("button",{name:"Save as Draft",exact:true}).first().click();
+  await page.getByRole("button",{name:"Save draft",exact:true}).first().click();
   assert.equal(await page.getByLabel("Price",{exact:true}).getAttribute("aria-invalid"),"true");
   await page.getByLabel("Price",{exact:true}).fill("100");
   await page.getByLabel("Expected unit cost (optional)",{exact:true}).fill("110");
@@ -263,12 +264,12 @@ try{
   await page.getByLabel("SEO description",{exact:true}).fill("QA Phone details and availability.");
   await page.getByLabel("Search engine preview",{exact:true}).getByText("QA Phone | Space Call",{exact:true}).waitFor();
   failSave=true;
-  await page.getByRole("button",{name:"Save as Draft",exact:true}).first().click();
+  await page.getByRole("button",{name:"Save draft",exact:true}).first().click();
   await page.getByText("Saving product failed: Save unavailable. Retry.",{exact:true}).first().waitFor();
   assert.equal(await page.getByText("Saving product failed: Save unavailable. Retry.",{exact:true}).count(),1,"dashboard feedback must not be duplicated by the storefront toaster");
   assert.equal(await page.getByLabel("Title",{exact:true}).inputValue(),"QA Phone");
   failSave=false;
-  await page.getByRole("button",{name:"Save as Draft",exact:true}).first().click();
+  await page.getByRole("button",{name:"Save draft",exact:true}).first().click();
   await page.waitForURL(`**/dashboard/products/${productId}`);
   await page.getByLabel("Title",{exact:true}).waitFor();
   assert.deepEqual(product.tags,["Android","Phone"]);
@@ -322,9 +323,9 @@ try{
   await page.getByRole("textbox",{name:"Description",exact:true}).fill("Updated description");
   // A saved phone shows its publishing, shipping and settings sections again.
   for(const label of ["Publishing","Shipping","Advanced"]) await jumpToProductSection(page, label);
-  await page.getByRole("button",{name:"Save changes",exact:true}).first().click();
-  await page.getByRole("button",{name:"Save changes",exact:true}).first().isEnabled();
-  await page.getByRole("button",{name:"Publish Product",exact:true}).first().click();
+  await page.getByRole("button",{name:"Save draft",exact:true}).click();
+  await page.locator('[data-testid="product-save-state"][data-state="saved"]').waitFor();
+  await page.getByRole("button",{name:"Publish",exact:true}).first().click();
   const reviewPanel = page.locator("#product-publish-review");
   await reviewPanel.getByRole("button",{name:"Confirm publish",exact:true}).waitFor();
   assert.equal(await reviewPanel.getByText("Publish blockers",{exact:true}).count(),1);
@@ -347,7 +348,7 @@ try{
   await page.getByRole("button", {name:"Import as drafts (1)",exact:true}).click();
   await page.getByText("1 products saved as drafts.", {exact:true}).waitFor();
   await page.getByLabel("Title",{exact:true}).fill("Draft without a price");
-  await page.getByText("Draft auto-saved",{exact:true}).waitFor({timeout: 8000});
+  await page.getByTestId("product-save-state").getByText(/^Saved at \d/).waitFor({timeout: 8000});
   assert.equal(requests.at(-1).p_editor.p_price, 0);
   assert.equal(requests.at(-1).p_editor.p_status, "draft");
   await page.setViewportSize({width:390,height:844});

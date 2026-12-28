@@ -21,7 +21,7 @@ test("the closed review strip offers a direct route to the first real blocker", 
 test("field navigation opens the right description tab and supports the Arabic description", () => {
   assert.match(form, /querySelector<HTMLInputElement \| HTMLTextAreaElement>/);
   assert.match(form, /ancestor instanceof HTMLDetailsElement\) ancestor\.open = true/);
-  assert.match(form, /field && !field\.disabled \? field : target/);
+  assert.match(form, /field && !field\.disabled\s+\? field/);
   assert.match(form, /showFieldTab\(issue\.fieldKey\)/);
   assert.match(form, /showFieldTab\(firstField\)/);
   assert.match(descriptions, /data-product-field="descriptionAr"/);

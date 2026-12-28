@@ -6,11 +6,14 @@ import type { ProductReviewIssue, ProductReviewResult } from "@/dashboard/lib/pr
 export default function ProductPublishReview({
   result,
   busy,
+  published,
   onJump,
   onConfirm,
 }: {
   result: ProductReviewResult;
   busy: boolean;
+  /** Already in the store: the list stays, the publish step goes. */
+  published: boolean;
   onJump: (issue: ProductReviewIssue) => void;
   onConfirm: () => void;
 }) {
@@ -28,10 +31,14 @@ export default function ProductPublishReview({
       <div className="pf-review-head flex flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-5">
         <div className="min-w-0">
           <h2 id="product-review-heading" className="text-sm font-semibold text-foreground">
-            {ar ? "مراجعة المنتج قبل النشر" : "Review before publishing"}
+            {published
+              ? ar ? "مراجعة المنتج" : "Product review"
+              : ar ? "مراجعة المنتج قبل النشر" : "Review before publishing"}
           </h2>
           <p className="mt-1 text-xs leading-5 text-muted-foreground">
-            {ar
+            {published
+              ? ar ? "المنتج منشور. الاقتراحات اختيارية." : "This product is published. Suggestions are optional."
+              : ar
               ? "الشروط اللازمة منفصلة عن التحسينات الاختيارية. حفظ المسودة متاح بدون اكتمال كل الأقسام."
               : "Publish blockers are separate from optional improvements. You can save a draft without finishing every section."}
           </p>
@@ -45,7 +52,7 @@ export default function ProductPublishReview({
         </div>
         <div className="flex items-center gap-2 text-xs font-medium text-foreground">
           <AlertCircle aria-hidden="true" className={`size-4 ${result.blockers.length ? "text-rose-600 dark:text-rose-400" : "text-muted-foreground"}`} />
-          <span>{ar ? "أخطاء تمنع النشر" : "Publish blockers"}</span>
+          <span>{published ? (ar ? "أخطاء" : "Errors") : (ar ? "أخطاء تمنع النشر" : "Publish blockers")}</span>
           <strong className="ms-auto tabular-nums">{result.blockers.length}</strong>
         </div>
         <div className="flex items-center gap-2 text-xs font-medium text-foreground">
@@ -93,8 +100,12 @@ export default function ProductPublishReview({
         <div className="space-y-4 border-t border-border p-4 sm:p-5">
           <div aria-live="polite" className="text-sm font-semibold text-foreground">
             {result.canPublish
-              ? (ar ? "لا توجد أخطاء تمنع النشر. راجع الاقتراحات ثم أكّد النشر." : "No publish blockers. Review suggestions, then confirm.")
-              : (ar ? "أصلح الأخطاء التالية قبل النشر." : "Fix these issues before publishing.")}
+              ? published
+                ? (ar ? "ما في أخطاء لازم تصلّحها." : "Nothing needs fixing.")
+                : (ar ? "لا توجد أخطاء تمنع النشر. راجع الاقتراحات ثم أكّد النشر." : "No publish blockers. Review suggestions, then confirm.")
+              : published
+                ? (ar ? "أصلح الأخطاء التالية." : "Fix these issues.")
+                : (ar ? "أصلح الأخطاء التالية قبل النشر." : "Fix these issues before publishing.")}
           </div>
           {result.blockers.length > 0 ? (
             <div className="space-y-2">
@@ -140,6 +151,7 @@ export default function ProductPublishReview({
               ))}
             </div>
           ) : null}
+          {published ? null : (
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
             <p className="max-w-md text-xs leading-5 text-muted-foreground">
               {ar
@@ -155,6 +167,7 @@ export default function ProductPublishReview({
               {ar ? "تأكيد نشر المنتج" : "Confirm publish"}
             </button>
           </div>
+          )}
         </div>
     </section>
   );

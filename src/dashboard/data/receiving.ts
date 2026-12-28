@@ -2146,3 +2146,16 @@ export function buildReorderSuggestions(
     .filter((item) => item.suggestedQuantity > 0)
     .sort((a, b) => a.currentStock - b.currentStock);
 }
+
+/** Received devices of a product that are still in stock, the number its stock must equal. */
+export async function countInStockSerials(productId: string): Promise<number | null> {
+  const { count, error } = await supabase
+    .from("store_receiving_serials")
+    .select("id,store_receiving_items!inner(store_purchase_order_items!inner(product_id))", {
+      count: "exact",
+      head: true,
+    })
+    .eq("store_receiving_items.store_purchase_order_items.product_id", productId)
+    .eq("inventory_status", "in_stock");
+  return error ? null : count;
+}

@@ -24,7 +24,7 @@ import {
   Copy,
   CreditCard,
   Eye,
-  FilePenLine,
+  EyeOff,
   Globe,
   Images,
   Layers,
@@ -46,6 +46,7 @@ import {
   Wallet,
 } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import ProductConflictDialog from "@/dashboard/components/products/ProductConflictDialog";
 import ProductSaveBar from "@/dashboard/components/products/ProductSaveBar";
 import ProductCreatePreview from "@/dashboard/components/products/ProductCreatePreview";
 import ProductDescriptionFields, { type DescriptionLanguage } from "@/dashboard/components/products/ProductDescriptionFields";
@@ -53,6 +54,15 @@ import ProductMeasurementsRow from "@/dashboard/components/products/ProductMeasu
 import ProductPendingGallery from "@/dashboard/components/products/ProductPendingGallery";
 import ProductReviewStrip from "@/dashboard/components/products/ProductReviewStrip";
 import ProductStatusLinks from "@/dashboard/components/products/ProductStatusLinks";
+import {
+  leavesStore,
+  productConflictFields,
+  productSaveActions,
+  productSaveState,
+  type ProductConflictField,
+  type ProductSaveAction,
+} from "@/dashboard/lib/productEditorSafety";
+import { countInStockSerials } from "@/dashboard/data/receiving";
 import { readMeasurement } from "@/dashboard/lib/productMeasurements";
 import ProductColorPicker from "@/dashboard/components/products/ProductColorPicker";
 import { toast } from "sonner";
@@ -139,7 +149,7 @@ import {
   saveProductPreferredSupplier,
   type ProductSupplierChoice,
 } from "@/dashboard/data/supplierMapping";
-import { friendlyProductSaveError } from "@/dashboard/lib/productSaveErrors";
+import { friendlyProductSaveError, isSerialStockError } from "@/dashboard/lib/productSaveErrors";
 import ProductSpecificationSetup from "@/dashboard/components/products/ProductSpecificationSetup";
 import {
   categoryForProductType,
@@ -255,6 +265,23 @@ function normalizeAiTags(value: string) {
     .join(", ");
 }
 
+type ServerCopy = { product: DashboardProduct; collectionIds: string[] };
+
+async function loadServerCopy(id: string): Promise<ServerCopy | null> {
+  const [product, collectionIds] = await Promise.all([
+    getDashboardProduct(id),
+    loadDashboardProductCollectionIds(id),
+  ]);
+  return product && { product, collectionIds };
+}
+
+/** A folded section is focused on its heading, the part the keyboard can use. */
+function focusTarget(section: HTMLElement) {
+  return section instanceof HTMLDetailsElement
+    ? section.querySelector<HTMLElement>("summary") ?? section
+    : section;
+}
+
 export default function ProductFormPage({ id }: { id?: string }) {
   const { t, lang } = useLanguage();
   const ar = lang === "ar";
@@ -287,10 +314,24 @@ export default function ProductFormPage({ id }: { id?: string }) {
   const [saving, setSaving] = useState(false);
   const [mediaBusy, setMediaBusy] = useState(false);
   const [variantsBusy, setVariantsBusy] = useState(false);
-  const [pendingAction, setPendingAction] = useState<"duplicate" | "archive" | "delete" | null>(
-    null,
-  );
-  const [confirmAction, setConfirmAction] = useState<"archive" | "delete" | null>(null);
+  const [pendingAction, setPendingAction] = useState<
+    "duplicate" | "hide" | "archive" | "delete" | null
+  >(null);
+  // "leave-store" is a save whose picked status takes a published product out of the store.
+  const [confirmAction, setConfirmAction] = useState<
+    "hide" | "archive" | "delete" | "leave-store" | null
+  >(null);
+  const [conflict, setConflict] = useState<{
+    fields: ProductConflictField[];
+    saveMine?: () => void;
+  } | null>(null);
+  // The product as the server last showed it to this page, apart from what is typed.
+  const serverCopyRef = useRef<Promise<ServerCopy | null>>(Promise.resolve(null));
+  const patchServerCopy = useCallback((patch: Partial<DashboardProduct>) => {
+    serverCopyRef.current = serverCopyRef.current.then((copy) =>
+      copy ? { ...copy, product: { ...copy.product, ...patch } } : copy,
+    );
+  }, []);
   const [saved, setSaved] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<ReturnType<typeof validateProductDraft>["errors"]>(
     {},
@@ -315,12 +356,18 @@ export default function ProductFormPage({ id }: { id?: string }) {
   const [canonicalUrl, setCanonicalUrl] = useState("");
   const [previewOpen, setPreviewOpen] = useState(false);
   const [descriptionTab, setDescriptionTab] = useState<DescriptionLanguage>("en");
-  const [lastSavedAt, setLastSavedAt] = useState<string | null>(null);
+  // "here" is a save made on this page; otherwise it is the last change on the server.
+  const [lastSaved, setLastSaved] = useState<{ at: string; here: boolean } | null>(null);
   const [listRevision, setListRevision] = useState(0);
   const [refreshingLists, setRefreshingLists] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [aiOpenSignal, setAiOpenSignal] = useState(0);
-  const [autosaveStatus, setAutosaveStatus] = useState<"saved" | "error" | "">("");
+  // Auto-save leaves the fields usable, so nothing typed meanwhile is lost.
+  const [autosaving, setAutosaving] = useState(false);
+  // Fields typed since the last save started; a reload of the variants keeps them.
+  const typedFieldsRef = useRef(new Set<string>());
+  const variantFieldsRef = useRef<Record<string, string> | null>(null);
+  const [saveProblem, setSaveProblem] = useState<"failed" | "conflict" | "">("");
   const [autosavedDraft, setAutosavedDraft] = useState("");
   const attemptedAutosave = useRef("");
   const [newVariantColor, setNewVariantColor] = useState("");
@@ -424,7 +471,10 @@ export default function ProductFormPage({ id }: { id?: string }) {
         ]) => {
           if (cancelled) return;
           setExisting(product);
-          setLastSavedAt(product?.updatedAt ?? null);
+          serverCopyRef.current = Promise.resolve(
+            product ? { product, collectionIds: productCollectionIds } : null,
+          );
+          setLastSaved(product ? { at: product.updatedAt ?? "", here: false } : null);
           setCatalogDetails(product?.catalogDetails ?? EMPTY_CATALOG_DETAILS);
           setExpectedCost(product?.expectedCost == null ? "" : String(product.expectedCost));
 
@@ -434,7 +484,11 @@ export default function ProductFormPage({ id }: { id?: string }) {
           setAttributes(product?.attributes ?? {});
           setShowAttributeErrors(false);
           setAutosavedDraft("");
-          setAutosaveStatus("");
+          setSaveProblem("");
+          setFieldErrors({});
+          setPublishError("");
+          typedFieldsRef.current.clear();
+          variantFieldsRef.current = null;
           attemptedAutosave.current = "";
           setStockBaseline(product?.stock ?? 0);
           setBrands(brandRows);
@@ -521,6 +575,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
 
   const update = (key: keyof ProductDraft, value: string) => {
     setSaved(false);
+    typedFieldsRef.current.add(key);
     if (key in fieldErrors) setFieldErrors((current) => ({ ...current, [key]: undefined }));
     setForm((current) => ({ ...current, [key]: value }));
   };
@@ -743,6 +798,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
       return { ...current, [key]: { file, preview: URL.createObjectURL(file) } };
     });
     setPackagesDirty(true);
+    setPublishError("");
     setSaved(false);
   };
   const clearPackageImage = (key: string) => {
@@ -1391,6 +1447,12 @@ export default function ProductFormPage({ id }: { id?: string }) {
 
   const handleSingleVariantChange = useCallback((variant: DashboardProductVariant | null) => {
     if (!variant) return;
+    patchServerCopy({
+      price: variant.price,
+      compareAt: variant.compareAt,
+      sku: variant.sku,
+      barcode: variant.barcode,
+    });
     setStockBaseline(variant.stock);
     setExisting((current) =>
       current
@@ -1404,14 +1466,22 @@ export default function ProductFormPage({ id }: { id?: string }) {
           }
         : current,
     );
+    const fromVariant = {
+      price: String(variant.price),
+      compareAt: variant.compareAt == null ? "" : String(variant.compareAt),
+      sku: variant.sku,
+      barcode: variant.barcode,
+      stock: String(variant.stock),
+    };
+    const known: Record<string, string> | null = variantFieldsRef.current;
+    variantFieldsRef.current = fromVariant;
+    // Decided now, not when the state updates: a save may start in between.
+    const typed = new Set(typedFieldsRef.current);
     setForm((current) => {
-      const next = {
-        price: String(variant.price),
-        compareAt: variant.compareAt == null ? "" : String(variant.compareAt),
-        sku: variant.sku,
-        barcode: variant.barcode,
-        stock: String(variant.stock),
-      };
+      const next = { ...fromVariant };
+      for (const key of Object.keys(next) as (keyof typeof next)[]) {
+        if (typed.has(key) && current[key] !== known?.[key]) next[key] = current[key];
+      }
 
       if (
         current.price === next.price &&
@@ -1425,25 +1495,104 @@ export default function ProductFormPage({ id }: { id?: string }) {
 
       return { ...current, ...next };
     });
-  }, []);
+  }, [patchServerCopy]);
 
   const saveLockRef = useRef(false);
-  const submitProduct = (statusOverride?: ProductStatus, reviewConfirmed = false) => {
+  const submitProduct = (statusOverride?: ProductStatus, confirmed = false) => {
     if (saveLockRef.current) return;
     if (mediaBusy || variantsBusy || creatingReference) return;
     const requestedStatus = statusOverride ?? form.status;
     const isPublishRequest = requestedStatus === "Active" && (
       statusOverride === "Active" || !id || existing?.status !== "Active"
     );
-    if (isPublishRequest && (!reviewConfirmed || !publishReadiness.canPublish)) {
+    if (isPublishRequest && !publishReadiness.canPublish) {
+      showPublishIssues();
+      return;
+    }
+    if (isPublishRequest && !confirmed) {
       // The review opens in the side drawer, which takes focus.
       setPublishReviewExpanded(true);
       return;
     }
+    if (!confirmed && leavesStore(existing?.status, requestedStatus)) {
+      setConfirmAction("leave-store");
+      return;
+    }
+    startSave(statusOverride);
+  };
+
+  const startSave = (statusOverride?: ProductStatus, automatic = false, overwrite = false) => {
+    if (saveLockRef.current) return;
     saveLockRef.current = true;
-    void handleSave(statusOverride).finally(() => {
+    typedFieldsRef.current.clear();
+    setAutosaving(automatic);
+    void guardedSave(statusOverride, automatic, overwrite).finally(() => {
       saveLockRef.current = false;
+      setAutosaving(false);
     });
+  };
+
+  /** What someone else changed since this page last saw the product. */
+  const findOtherEdits = async (productId: string) => {
+    const [known, latest] = await Promise.all([serverCopyRef.current, loadServerCopy(productId)]);
+    if (!latest) {
+      throw new Error(ar
+        ? "هالمنتج انمحى. تعديلاتك لسا موجودة بهالصفحة."
+        : "This product was deleted. What you typed is still on this page.");
+    }
+    const before = known ?? (existing && { product: existing, collectionIds: persistedCollectionIds });
+    const fields = before
+      ? productConflictFields(before.product, latest.product, before.collectionIds, latest.collectionIds)
+      : [];
+    return { fields, stock: latest.product.stock };
+  };
+
+  /** Saves only when the product is still the one this page shows, or on request. */
+  const guardedSave = async (
+    statusOverride: ProductStatus | undefined,
+    automatic: boolean,
+    overwrite: boolean,
+  ) => {
+    const productId = id ?? partialDraftIdRef.current;
+    if (productId && !overwrite) {
+      if (!automatic) setSaving(true);
+      try {
+        const { fields } = await findOtherEdits(productId);
+        if (fields.length) {
+          setSaveProblem("conflict");
+          // Autosave never interrupts typing; the save bar says why it stopped.
+          if (!automatic) {
+            setPublishReviewExpanded(false);
+            setConflict({ fields, saveMine: () => startSave(statusOverride, false, true) });
+          }
+          return;
+        }
+      } catch (cause) {
+        setSaveProblem("failed");
+        if (!automatic) {
+          toast.error(friendlyProductSaveError(
+            cause instanceof Error ? cause.message : "Product save failed.", ar,
+          ).message);
+        }
+        return;
+      } finally {
+        if (!automatic) setSaving(false);
+      }
+    }
+    await handleSave(statusOverride, automatic);
+    // Read back also after a failure: part of the save may have reached the server.
+    const savedId = id ?? partialDraftIdRef.current;
+    if (savedId) serverCopyRef.current = loadServerCopy(savedId).catch(() => null);
+  };
+
+  const loadLatestVersion = () => {
+    setConflict(null);
+    if (id) {
+      setLoadRevision((value) => value + 1);
+    } else if (partialDraftIdRef.current) {
+      markDraftSaved();
+      navigate(`/dashboard/products/${partialDraftIdRef.current}`);
+    }
   };
 
   /** Arabic fields sit behind their own tab; open it before focusing one. */
@@ -1467,29 +1616,20 @@ export default function ProductFormPage({ id }: { id?: string }) {
       block: "start",
       behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
     });
-    target.focus({ preventScroll: true });
+    focusTarget(target).focus({ preventScroll: true });
   };
 
   // Reloads the lists the form picks from. It never touches what was typed.
   const refreshLists = async () => {
-    if (refreshingLists) return;
-    setRefreshingLists(true);
-    try {
-      const [brandRows, categoryRows, collectionRows] = await Promise.all([
-        listDashboardBrands(),
-        listDashboardCategories(),
-        listDashboardCollections(),
-      ]);
-      setBrands(brandRows);
-      setCategories(categoryRows);
-      setCollections(collectionRows);
-      setListRevision((value) => value + 1);
-      toast.success(ar ? "تحدّثت القوائم. اللي كتبته ما تغيّر." : "Lists refreshed. What you typed is unchanged.");
-    } catch (cause) {
-      toast.error(cause instanceof Error ? cause.message : t("Unable to refresh this section"));
-    } finally {
-      setRefreshingLists(false);
-    }
+    const [brandRows, categoryRows, collectionRows] = await Promise.all([
+      listDashboardBrands(),
+      listDashboardCategories(),
+      listDashboardCollections(),
+    ]);
+    setBrands(brandRows);
+    setCategories(categoryRows);
+    setCollections(collectionRows);
+    setListRevision((value) => value + 1);
   };
 
   const jumpToPublishIssue = (issue: ProductReviewIssue) => {
@@ -1513,7 +1653,11 @@ export default function ProductFormPage({ id }: { id?: string }) {
         if (ancestor instanceof HTMLDetailsElement) ancestor.open = true;
         if (ancestor === target) break;
       }
-      const destination = field && !field.disabled ? field : target;
+      const destination = field && !field.disabled
+        ? field
+        : issue.id === "missing-image"
+          ? target?.querySelector<HTMLElement>("[data-add-image]") ?? target
+          : target && focusTarget(target);
       destination?.scrollIntoView({
         block: "center",
         behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
@@ -1521,6 +1665,69 @@ export default function ProductFormPage({ id }: { id?: string }) {
       if (!issue.specKey) destination?.focus({ preventScroll: true });
     });
   };
+
+  /** Marks every field that stops publishing and moves to the first one on the page. */
+  const showPublishIssues = () => {
+    setPublishReviewExpanded(false);
+    setFieldErrors(
+      validateProductDraft({ ...form, title: effectiveTitle }, false, variantLocked || servicePackagesMode).errors,
+    );
+    setShowAttributeErrors(true);
+    if (servicePackageCheck && !servicePackageCheck.valid) setPackageValidation(servicePackageCheck);
+    const { blockers } = publishReadiness;
+    setPublishError(
+      blockers.some((issue) => issue.id === "missing-image")
+        ? servicePackagesMode
+          ? ar ? "أضف صورة لباقة واحدة على الأقل قبل النشر." : "Add an image to at least one package before publishing."
+          : t("Add at least one image before publishing.")
+        : "",
+    );
+    const element = (issue: ProductReviewIssue) => {
+      const section = document.getElementById(issue.sectionId);
+      return (issue.fieldKey && section?.querySelector(`[data-product-field="${issue.fieldKey}"]`)) || section;
+    };
+    const first = blockers.reduce((earliest, issue) => {
+      const a = element(earliest);
+      const b = element(issue);
+      return a && b && a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_PRECEDING ? issue : earliest;
+    });
+    jumpToPublishIssue(first);
+  };
+
+  /** Fetches the lists and the product. Unsaved work is never replaced without asking. */
+  const refreshData = async () => {
+    if (refreshingLists || saveLockRef.current || editorBusy) return;
+    setRefreshingLists(true);
+    try {
+      const productId = id ?? partialDraftIdRef.current;
+      const [latest] = await Promise.all([
+        productId ? findOtherEdits(productId) : Promise.resolve(null),
+        refreshLists(),
+      ]);
+      if (id && !dirty) {
+        setLoadRevision((value) => value + 1);
+        toast.success(ar ? "تحدّثت بيانات المنتج." : "Product data refreshed.");
+      } else if (latest?.fields.length) {
+        setConflict({ fields: latest.fields });
+      } else {
+        // A sale while editing: show the new stock unless a number was typed over it.
+        if (latest && latest.stock !== stockBaseline) {
+          const { stock } = latest;
+          setStockBaseline(stock);
+          setExisting((current) => (current ? { ...current, stock } : current));
+          setForm((current) =>
+            Number(current.stock) === stockBaseline ? { ...current, stock: String(stock) } : current,
+          );
+        }
+        toast.success(ar ? "كل شي محدّث. اللي كتبته ما تغيّر." : "Up to date. What you typed is unchanged.");
+      }
+    } catch (cause) {
+      toast.error(cause instanceof Error ? cause.message : t("Unable to refresh this section"));
+    } finally {
+      setRefreshingLists(false);
+    }
+  };
+
   const handleSave = async (statusOverride?: ProductStatus, automatic = false) => {
     const status = statusOverride ?? form.status;
     // A service left without a name is saved under its type's name.
@@ -1608,7 +1815,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
 
     const canonicalPath = canonicalProductPath(canonicalUrl, SITE_URL);
     if (canonicalPath === null) {
-      if (automatic) setAutosaveStatus("error");
+      if (automatic) setSaveProblem("failed");
       else toast.error(ar ? "يجب أن يكون الرابط الأساسي لمنتج على Space Call." : "Canonical URL must point to a Space Call product.");
       return;
     }
@@ -1910,7 +2117,8 @@ export default function ProductFormPage({ id }: { id?: string }) {
       setAiSpecificationKeys(new Set());
       if (!automatic) setCatalogDetails((current) => current === catalogDetails ? productInput.advanced.details : current);
       setSaved(true);
-      setLastSavedAt(new Date().toISOString());
+      setLastSaved({ at: new Date().toISOString(), here: true });
+      setSaveProblem("");
       setListRevision((value) => value + 1);
       setPublishReviewExpanded(false);
       if (shouldRefreshVariantManager) {
@@ -1918,11 +2126,9 @@ export default function ProductFormPage({ id }: { id?: string }) {
       }
       if (automatic) {
         setAutosavedDraft(draftSnapshot);
-        setAutosaveStatus("saved");
         return;
       }
-      setAutosaveStatus("");
-      toast.success(
+      toast.success(t(
         savedProduct.variantManagedSeparately
           ? collectionsChanged
             ? "Product details and collections saved. Variant pricing and inventory stayed independent."
@@ -1930,16 +2136,21 @@ export default function ProductFormPage({ id }: { id?: string }) {
           : collectionsChanged
             ? "Product and collections saved."
             : "Product saved.",
-      );
+      ));
       if (!id) {
         markDraftSaved();
         navigate(`/dashboard/products/${savedProduct.id}`);
       }
     } catch (cause) {
+      setSaveProblem("failed");
+      const reason = cause instanceof Error ? cause.message : "Product save failed.";
       const friendly = friendlyProductSaveError(
-        cause instanceof Error ? cause.message : "Product save failed.",
+        reason,
         ar,
         productKindFieldNames,
+        id && !automatic && isSerialStockError(reason)
+          ? { stock: nextStock, devices: await countInStockSerials(id).catch(() => null) }
+          : undefined,
       );
       const message = friendly.message;
       if (friendly.field === "sku" && !automatic) {
@@ -1950,7 +2161,16 @@ export default function ProductFormPage({ id }: { id?: string }) {
         });
       }
       if (automatic) {
-        setAutosaveStatus("error");
+        // The save bar shows it; a toast would interrupt typing.
+      } else if (friendly.link === "receiving") {
+        toast.error(message, {
+          duration: 15000,
+          action: {
+            label: ar ? "فتح الاستلام" : "Open Receiving",
+            // A new tab, so nothing typed here is lost.
+            onClick: () => window.open("/dashboard/receiving", "_blank", "noopener"),
+          },
+        });
       } else if (createdDraftId) {
         // The server draft exists; keep the unsaved form and queued File objects
         // on screen. Retrying updates the same product instead of inserting another.
@@ -1982,9 +2202,9 @@ export default function ProductFormPage({ id }: { id?: string }) {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
-  const autoSaveHandler = useRef(handleSave);
+  const autoSaveHandler = useRef(startSave);
   useEffect(() => {
-    autoSaveHandler.current = handleSave;
+    autoSaveHandler.current = startSave;
   });
   const canAutosave = dirty && !loading && !saving && !mediaBusy && !variantsBusy &&
     !creatingReference && pendingAction === null && pendingImages.length === 0 &&
@@ -1992,15 +2212,18 @@ export default function ProductFormPage({ id }: { id?: string }) {
     (!id || existing?.status === "Draft") && Boolean(effectiveTitle);
   useEffect(() => {
     if (!canAutosave || attemptedAutosave.current === draftSnapshot) return;
-    const timer = window.setTimeout(() => {
-      if (saveLockRef.current) return;
+    const timer = window.setInterval(() => {
+      // Photos, variants and dialogs save on their own: wait until they are left.
+      if (
+        saveLockRef.current ||
+        document.querySelector('[role="dialog"]') ||
+        document.activeElement?.closest("#product-media, #product-variants")
+      ) return;
+      window.clearInterval(timer);
       attemptedAutosave.current = draftSnapshot;
-      saveLockRef.current = true;
-      void autoSaveHandler.current("Draft", true).finally(() => {
-        saveLockRef.current = false;
-      });
+      autoSaveHandler.current("Draft", true);
     }, 3500);
-    return () => window.clearTimeout(timer);
+    return () => window.clearInterval(timer);
   }, [canAutosave, draftSnapshot]);
 
   const duplicate = async () => {
@@ -2017,17 +2240,25 @@ export default function ProductFormPage({ id }: { id?: string }) {
     }
   };
 
-  const archive = async () => {
+  /** Changes only the status; anything typed stays on the page, unsaved. */
+  const changeStatus = async (action: "hide" | "archive") => {
     if (!id || pendingAction || saving || mediaBusy || variantsBusy || creatingReference) return;
-    setPendingAction("archive");
+    const status = action === "hide" ? "Draft" : "Archived";
+    setPendingAction(action);
     try {
-      await setDashboardProductsStatus([id], "Archived");
-      setForm((current) => ({ ...current, status: "Archived" }));
-      setExisting((current) => (current ? { ...current, status: "Archived" } : current));
+      await setDashboardProductsStatus([id], status);
+      patchServerCopy({ status });
+      setForm((current) => ({ ...current, status }));
+      setExisting((current) => (current ? { ...current, status } : current));
+      setListRevision((value) => value + 1);
       setConfirmAction(null);
-      toast.success(t("Product archived safely."));
+      toast.success(t(action === "hide" ? "Product hidden from the store." : "Product archived safely."));
     } catch (cause) {
-      toast.error(cause instanceof Error ? cause.message : t("Product archive failed."));
+      toast.error(
+        cause instanceof Error
+          ? cause.message
+          : t(action === "hide" ? "Product status update failed." : "Product archive failed."),
+      );
     } finally {
       setPendingAction(null);
     }
@@ -2059,6 +2290,47 @@ export default function ProductFormPage({ id }: { id?: string }) {
     return ar ? `${collectionIds.length} مجموعات مختارة` : `${collectionIds.length} collections selected`;
   }, [ar, collectionIds, collections]);
 
+  const publishErrorNote = publishError ? (
+    <p role="alert" className="text-sm text-rose-700 dark:text-rose-300">
+      {publishError}
+    </p>
+  ) : null;
+
+  const saveOutOfStore = () => {
+    setConfirmAction(null);
+    submitProduct(undefined, true);
+  };
+
+  const saveActions = productSaveActions(existing?.status ?? null, form.status);
+  const saveState = productSaveState({
+    saving,
+    failed: saveProblem !== "",
+    dirty,
+    savedAt: lastSaved?.at ?? null,
+  });
+  const saveTime = lastSaved?.at
+    ? new Intl.DateTimeFormat(ar ? "ar-LB" : "en", {
+        ...(new Date(lastSaved.at).toDateString() === new Date().toDateString()
+          ? {}
+          : { day: "numeric", month: "short" }),
+        hour: "2-digit",
+        minute: "2-digit",
+        hourCycle: "h23",
+      }).format(new Date(lastSaved.at))
+    : "";
+  const saveStateText = {
+    saving: t("Saving…"),
+    unsaved: t("Unsaved changes"),
+    "not-saved": ar ? "لسا ما انحفظ" : "Not saved",
+    // The server's time also moves with a sale, so it is named a change, not a save.
+    saved: lastSaved?.here
+      ? ar ? `انحفظ الساعة ${saveTime}` : `Saved at ${saveTime}`
+      : ar ? `محفوظ. آخر تغيير ${saveTime}` : `Saved. Last change ${saveTime}`,
+    error: saveProblem === "conflict"
+      ? ar ? "ما انحفظ: حدا تاني عدّل المنتج" : "Not saved: someone else changed this product"
+      : ar ? "ما انحفظ. جرّب تحفظ مرة تانية" : "Not saved. Try saving again",
+  }[saveState];
+
   // Save actions render once, in the sticky bar that ends the form. The bar sits
   // above the dashboard's own bottom navigation, so the two never compete.
   // Secondary actions stay quiet, so the bar keeps two clear buttons.
@@ -2077,73 +2349,50 @@ export default function ProductFormPage({ id }: { id?: string }) {
         <Eye aria-hidden="true" className="size-4" />
         {ar ? "معاينة" : "Preview"}
       </button>
-      {id ? (
-      <button
-        type="button"
-        onClick={() => submitProduct("Draft")}
-        disabled={saving || pendingAction !== null || mediaBusy || variantsBusy || creatingReference}
-        aria-busy={saving}
-        className="pf-quiet"
-      >
-        {saving ? <Loader2 className="size-4 animate-spin" /> : <FilePenLine aria-hidden="true" className="size-4" />}
-        <span className="pf-quiet-label">{t("Save as Draft")}</span>
-        {/* Phones have room for one word; the full name stays for screen readers. */}
-        <span aria-hidden="true" className="pf-quiet-short">{t("Draft")}</span>
-      </button>
-      ) : null}
     </div>
   );
 
+  const runSaveAction: Record<ProductSaveAction, () => void> = {
+    save: () => submitProduct(),
+    "save-draft": () => submitProduct("Draft"),
+    publish: () => submitProduct("Active"),
+  };
+  const saveActionLabel: Record<ProductSaveAction, string> = {
+    save: "Save changes",
+    "save-draft": "Save draft",
+    publish: "Publish",
+  };
+  const renderSaveAction = (action: ProductSaveAction, primary: boolean) => {
+    // Ctrl/Cmd+S runs whichever button saves without publishing.
+    const shortcut = action !== "publish";
+    return (
+      <button
+        key={action}
+        type="button"
+        onClick={runSaveAction[action]}
+        disabled={editorBusy}
+        aria-busy={saving}
+        aria-keyshortcuts={shortcut ? "Control+S Meta+S" : undefined}
+        title={shortcut ? "Ctrl / ⌘ + S" : undefined}
+        className={`dashboard-button inline-flex min-h-11 items-center justify-center gap-2 text-sm font-semibold disabled:cursor-wait disabled:opacity-60 ${
+          primary ? "dashboard-button-primary" : ""
+        }`}
+      >
+        {saving ? (
+          <Loader2 className="size-4 animate-spin" />
+        ) : action === "publish" || saved ? (
+          <Check className="size-4" />
+        ) : (
+          <Save className="size-4" />
+        )}
+        {t(saveActionLabel[action])}
+      </button>
+    );
+  };
   const renderCreateActions = () => (
-    <div
-      role="group"
-      aria-label={t("Product save actions")}
-      className="pf-savebar-actions"
-    >
-      {id ? null : (
-      <button
-        type="button"
-        onClick={() => submitProduct("Draft")}
-        disabled={saving || pendingAction !== null || mediaBusy || variantsBusy || creatingReference}
-        aria-busy={saving}
-        aria-keyshortcuts={id ? undefined : "Control+S Meta+S"}
-        title={id ? undefined : "Ctrl / ⌘ + S"}
-        className="dashboard-button inline-flex min-h-11 items-center justify-center gap-2 text-sm font-semibold disabled:cursor-wait disabled:opacity-60"
-      >
-        {saving ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}
-        {t("Save as Draft")}
-      </button>
-      )}
-      {id ? (
-        <button
-          type="button"
-          onClick={() => submitProduct()}
-          disabled={saving || pendingAction !== null || mediaBusy || variantsBusy || creatingReference}
-          aria-busy={saving}
-          aria-keyshortcuts="Control+S Meta+S"
-          title="Ctrl / ⌘ + S"
-          className="dashboard-button inline-flex min-h-11 items-center justify-center gap-2 text-sm font-semibold disabled:cursor-wait disabled:opacity-60"
-        >
-          {saving ? (
-            <Loader2 className="size-4 animate-spin" />
-          ) : saved ? (
-            <Check className="size-4" />
-          ) : (
-            <Save className="size-4" />
-          )}
-          {t("Save changes")}
-        </button>
-      ) : null}
-      <button
-        type="button"
-        onClick={() => submitProduct("Active")}
-        disabled={saving || pendingAction !== null || mediaBusy || variantsBusy || creatingReference}
-        aria-busy={saving}
-        className="dashboard-button dashboard-button-primary inline-flex min-h-11 items-center justify-center gap-2 text-sm font-semibold disabled:cursor-wait disabled:opacity-60"
-      >
-        {saving ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />}
-        {t("Publish Product")}
-      </button>
+    <div role="group" aria-label={t("Product save actions")} className="pf-savebar-actions">
+      {saveActions.secondary ? renderSaveAction(saveActions.secondary, false) : null}
+      {renderSaveAction(saveActions.primary, true)}
     </div>
   );
 
@@ -2578,7 +2827,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
             </button>
             <div>
             <h1 className="dashboard-page-title min-w-0 break-words text-foreground">
-              {id ? form.title || t("Edit product") : t("Add a product")}
+              {id || lastSaved ? form.title || t("Edit product") : t("Add a product")}
             </h1>
             {!id ? (
               // A small status pill beside the title, not a bar of its own.
@@ -2606,17 +2855,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
             </div>
           </div>
           <div className="pf-title-meta">
-            <span data-testid="product-last-saved">
-              {lastSavedAt ? (
-                <>
-                  {ar ? "آخر حفظ:" : "Last saved:"}{" "}
-                  <time dateTime={lastSavedAt}>
-                    {new Intl.DateTimeFormat(ar ? "ar-LB" : "en", { dateStyle: "medium", timeStyle: "short" }).format(new Date(lastSavedAt))}
-                  </time>
-                </>
-              ) : ar ? "لسا ما انحفظ" : "Not saved yet"}
-            </span>
-            <button type="button" className="pf-quiet" disabled={refreshingLists} aria-busy={refreshingLists} onClick={() => void refreshLists()}>
+            <button type="button" className="pf-quiet" disabled={refreshingLists || editorBusy} aria-busy={refreshingLists} onClick={() => void refreshData()}>
               <RefreshCw aria-hidden="true" className={`size-3.5 ${refreshingLists ? "animate-spin" : ""}`} />
               {ar ? "تحديث البيانات" : "Refresh data"}
             </button>
@@ -2670,6 +2909,16 @@ export default function ProductFormPage({ id }: { id?: string }) {
                   )}
                   {pendingAction === "duplicate" ? t("Duplicating...") : t("Duplicate")}
                 </button>
+                {saveActions.canHide ? (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmAction("hide")}
+                    disabled={saving || pendingAction !== null || mediaBusy || variantsBusy || creatingReference}
+                    className="flex h-10 items-center gap-2 rounded-xl border border-border bg-card px-3.5 text-sm font-semibold text-foreground hover:bg-muted disabled:opacity-50"
+                  >
+                    <EyeOff aria-hidden="true" className="size-3.5" /> {t("Hide from store")}
+                  </button>
+                ) : null}
                 <button
                   onClick={() => setConfirmAction("archive")}
                   disabled={saving || pendingAction !== null || mediaBusy || variantsBusy || creatingReference || form.status === "Archived"}
@@ -2782,6 +3031,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
           sections={formSections}
           open={publishReviewExpanded}
           busy={editorBusy}
+          published={existing?.status === "Active"}
           onOpenChange={setPublishReviewExpanded}
           onJumpToIssue={jumpToPublishIssue}
           onJumpToSection={jumpToSection}
@@ -2789,7 +3039,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
         />
       </div>
       <fieldset
-        disabled={saving || pendingAction !== null || creatingReference}
+        disabled={(saving && !autosaving) || pendingAction !== null || creatingReference}
         className="pf-layout min-w-0"
       >
           {/* Two independent columns from 900px, so a long section never leaves a
@@ -2801,11 +3051,15 @@ export default function ProductFormPage({ id }: { id?: string }) {
                   <SectionHead icon={Images} title={ar ? "صور المنتج" : "Product images"} />
             {id ? (
               <Suspense fallback={<div role="status" className="p-5 text-xs text-muted-foreground">{t("Loading…")}</div>}>
+              {/* A save writes the main image, so photos wait for it. */}
+              <fieldset disabled={saving} className="contents">
               <ProductMediaManager
                 productId={id}
                 productTitle={form.title}
                 onBusyChange={setMediaBusy}
                 onPrimaryChange={(url) => {
+                  patchServerCopy({ image: url });
+                  if (url) setPublishError("");
                   // Media Manager already persists primary-image changes independently.
                   // Keep the baseline in sync so the unsaved-changes guard does not
                   // mistakenly mark the product dirty after a successful media save.
@@ -2817,6 +3071,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
                   );
                 }}
               />
+              </fieldset>
               </Suspense>
             ) : (
               <>
@@ -2853,13 +3108,9 @@ export default function ProductFormPage({ id }: { id?: string }) {
                     {t("Uploading images")} {uploadedImageCount}/{pendingImages.length}
                   </p>
                 ) : null}
-                {publishError ? (
-                  <p role="alert" className="text-xs text-rose-700 dark:text-rose-300">
-                    {publishError}
-                  </p>
-                ) : null}
               </>
             )}
+            {publishErrorNote}
                 </div>
               ) : null}
               <div className="pf-card">
@@ -3112,6 +3363,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
                   : `${servicePackages.length} packages${packageStartingPrice != null ? ` · from $${packageStartingPrice}` : ""}`
               }
             >
+              {publishErrorNote ? <div className="px-5 pt-5">{publishErrorNote}</div> : null}
               <ServicePackagesEditor
                 ar={ar}
                 serviceLabel={ar ? selectedProductType.labelAr : selectedProductType.label}
@@ -3478,22 +3730,22 @@ export default function ProductFormPage({ id }: { id?: string }) {
       </p>
       <ProductSaveBar>
         {/* The save state sits beside the buttons that change it. */}
-        <div className="pf-savebar-state" data-quiet={!dirty && !saving && !autosaveStatus}>
-          <span role="status" className="pf-savebar-dirty" data-dirty={dirty} data-saving={saving}>
-            {saving ? t("Saving…") : t(dirty ? "Unsaved changes" : "No unsaved changes")}
+        <div className="pf-savebar-state" data-quiet={saveState === "not-saved" || (saveState === "saved" && !lastSaved?.here)}>
+          <span
+            role="status"
+            className="pf-savebar-dirty"
+            data-testid="product-save-state"
+            data-state={saveState}
+          >
+            {saveStateText}
           </span>
-          {autosaveStatus ? <p className="pf-savebar-autosave" role="status">
-            {autosaveStatus === "saved" && !dirty
-              ? (ar ? "تم حفظ المسودة تلقائياً" : "Draft auto-saved")
-              : autosaveStatus === "error" ? (ar ? "تعذّر الحفظ التلقائي. احفظ المسودة يدوياً." : "Auto-save failed. Save your draft manually.") : ""}
-          </p> : null}
         </div>
         {renderQuietActions()}
         {renderCreateActions()}
       </ProductSaveBar>
 
       <DashboardConfirmDialog
-        open={confirmAction === "archive"}
+        open={confirmAction === "archive" || (confirmAction === "leave-store" && form.status === "Archived")}
         title={t("Archive this product?")}
         description="The product will be removed from the live storefront but kept in the dashboard, including its variants, media, inventory history and order references."
         confirmLabel="Archive product"
@@ -3502,7 +3754,37 @@ export default function ProductFormPage({ id }: { id?: string }) {
         onClose={() => {
           if (!pendingAction) setConfirmAction(null);
         }}
-        onConfirm={() => void archive()}
+        onConfirm={() => {
+          if (confirmAction === "archive") void changeStatus("archive");
+          else saveOutOfStore();
+        }}
+      />
+
+      <DashboardConfirmDialog
+        open={confirmAction === "hide" || (confirmAction === "leave-store" && form.status !== "Archived")}
+        title="Hide this product from the store?"
+        description="Customers will no longer see it. It becomes a draft and nothing is deleted. You can publish it again at any time."
+        confirmLabel="Hide from store"
+        pendingLabel="Hiding..."
+        pending={pendingAction === "hide"}
+        onClose={() => {
+          if (!pendingAction) setConfirmAction(null);
+        }}
+        onConfirm={() => {
+          if (confirmAction === "hide") void changeStatus("hide");
+          else saveOutOfStore();
+        }}
+      />
+
+      <ProductConflictDialog
+        fields={conflict?.fields ?? null}
+        dirty={dirty}
+        onClose={() => setConflict(null)}
+        onLoadLatest={loadLatestVersion}
+        onSaveMine={conflict?.saveMine && (() => {
+          setConflict(null);
+          conflict.saveMine?.();
+        })}
       />
 
       <DashboardConfirmDialog

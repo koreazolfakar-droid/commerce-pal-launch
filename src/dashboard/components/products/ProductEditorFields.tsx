@@ -47,7 +47,6 @@ export function OptionalPanel({
     <details
       id={id}
       data-product-section={id}
-      tabIndex={-1}
       className="dashboard-editor-panel group min-w-0 overflow-hidden rounded-2xl border border-border bg-card shadow-sm"
       open={defaultOpen}
     >

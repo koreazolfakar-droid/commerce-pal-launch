@@ -107,15 +107,15 @@ test("persisted primary media synchronizes both editor draft and original baseli
 
 test("new-product save and publish actions remain visible on mobile and desktop", () => {
   const actionStart = form.indexOf(
-    "const renderCreateActions = () =>",
+    "const renderSaveAction = (",
   );
   assert.ok(actionStart > 0, "shared create action buttons must be rendered in the page flow");
   const actionEnd = form.indexOf("  if (loading) {", actionStart);
   assert.ok(actionEnd > actionStart, "action buttons must be defined before early render states");
   const actions = form.slice(actionStart, actionEnd);
   assert.ok(actions.includes('role="group"'));
-  assert.ok(actions.includes('onClick={() => submitProduct("Draft")}'));
-  assert.ok(actions.includes('onClick={() => submitProduct("Active")}'));
+  assert.ok(actions.includes("renderSaveAction(saveActions.secondary, false)"));
+  assert.ok(actions.includes("renderSaveAction(saveActions.primary, true)"));
   assert.ok(actions.includes("inline-flex min-h-11"));
   assert.ok(!actions.includes("fixed inset-"));
   assert.ok(!actions.includes("lg:hidden"));

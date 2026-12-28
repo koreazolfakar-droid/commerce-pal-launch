@@ -36,9 +36,9 @@ test("phase-one editor exposes nine real section destinations with preserved cat
   assert.match(form, /<AiAssistPanel/);
   assert.match(form, /<ProductColorPicker/);
   assert.match(form, /setCollectionIds/);
-  assert.match(form, /Save as Draft/);
+  assert.match(form, /"save-draft": "Save draft"/);
   assert.match(form, /More Actions/);
-  assert.match(form, /Publish Product/);
+  assert.match(form, /publish: "Publish"/);
 });
 
 test("extracted SEO section starts folded and retains the actual navigation target", async () => {
@@ -54,8 +54,8 @@ test("extracted SEO section starts folded and retains the actual navigation targ
 });
 
 test("create, edit, save draft and publish retain guarded atomic RPC flow", () => {
-  assert.match(form, /onClick=\{\(\) => submitProduct\("Draft"\)\}/);
-  assert.match(form, /onClick=\{\(\) => submitProduct\("Active"\)\}/);
+  assert.match(form, /"save-draft": \(\) => submitProduct\("Draft"\)/);
+  assert.match(form, /publish: \(\) => submitProduct\("Active"\)/);
   assert.match(form, /saveLockRef\.current = true/);
   assert.match(form, /saveLockRef\.current = false/);
   assert.match(form, /const savedProduct = await saveDashboardProduct\(productInput\)/);

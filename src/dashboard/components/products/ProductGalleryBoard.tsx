@@ -77,6 +77,7 @@ export default function ProductGalleryBoard({
           type="button"
           onClick={onBrowse}
           disabled={disabled}
+          data-add-image
           aria-label={ar ? "اختر الصورة الرئيسية" : "Browse main image"}
         >
           <span className="pf-gallery-empty-icon">

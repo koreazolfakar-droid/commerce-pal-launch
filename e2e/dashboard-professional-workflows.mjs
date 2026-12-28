@@ -252,7 +252,7 @@ try {
     const toggle = page.locator(`.dashboard-form-map-group-toggle[aria-controls="product-form-group-${group}"]`);
     if (await toggle.getAttribute("aria-expanded") === "false") await toggle.click();
     await page.getByTestId("product-review-drawer").getByRole("button", { name, exact: true }).click();
-    await page.waitForFunction((target) => document.activeElement?.id === target, id);
+    await page.waitForFunction((target) => document.activeElement?.closest("[data-product-section]")?.id === target, id);
   };
   await jumpTo("essentials", "Pricing", "product-pricing");
   await jumpTo("presentation", "Variants", "product-variants");
@@ -269,7 +269,7 @@ try {
   );
   await jumpTo("presentation", "Specifications", "product-specifications");
   assert.equal(await page.locator("#product-specifications").getAttribute("open"), "");
-  await page.getByRole("button", { name: "Save as Draft", exact: true }).first().click();
+  await page.getByRole("button", { name: "Save draft", exact: true }).first().click();
   await page.getByText("Product title is required", { exact: true }).waitFor();
   // Validation renders first; focus is intentionally scheduled for the next animation frame.
   await page.waitForFunction(() => document.activeElement?.dataset.productField === "title");

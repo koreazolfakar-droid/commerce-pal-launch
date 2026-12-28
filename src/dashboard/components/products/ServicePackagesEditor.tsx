@@ -202,6 +202,7 @@ export default function ServicePackagesEditor({
                     type="button"
                     onClick={() => fileInputs.current.get(entry.key)?.click()}
                     disabled={disabled}
+                    data-add-image
                     aria-label={ar ? `صورة باقة ${number}` : `Image for package ${number}`}
                     className="grid aspect-[16/10] w-full place-items-center overflow-hidden rounded-xl border border-dashed border-border bg-muted/40"
                   >

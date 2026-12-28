@@ -131,14 +131,15 @@ test("publish buttons route to a separate explicit review and confirmation", asy
     read("../src/dashboard/components/products/ProductFormMap.tsx"),
     read("../e2e/dashboard-product-editor-browser.mjs"),
   ]);
-  assert.match(form, /onClick=\{\(\) => submitProduct\("Active"\)\}/);
-  assert.match(form, /isPublishRequest && \(!reviewConfirmed \|\| !publishReadiness\.canPublish\)/);
+  assert.match(form, /publish: \(\) => submitProduct\("Active"\)/);
+  assert.match(form, /isPublishRequest && !publishReadiness\.canPublish\) \{\s+showPublishIssues\(\);\s+return;/);
+  assert.match(form, /isPublishRequest && !confirmed\) \{[\s\S]{0,120}setPublishReviewExpanded\(true\);\s+return;/);
   assert.match(form, /onConfirm=\{\(\) => submitProduct\("Active", true\)\}/);
   assert.match(form, /const saveLockRef = useRef\(false\)/);
   assert.match(form, /setPublishReviewExpanded\(true\)/);
   assert.match(form, /<ProductReviewStrip/);
   assert.match(strip, /<ProductPublishReview/);
-  assert.match(form, /onClick=\{\(\) => submitProduct\("Draft"\)\}/);
+  assert.match(form, /"save-draft": \(\) => submitProduct\("Draft"\)/);
   assert.match(review, /disabled=\{busy \|\| !result\.canPublish\}/);
   assert.match(strip, /aria-haspopup="dialog"\s+aria-expanded=\{open\}/);
   assert.match(strip, /role="dialog"\s+aria-modal="true"/);
