@@ -210,29 +210,31 @@ export function ReceivedUnitsChart({ receivings }: { receivings: ReceivingSummar
         ) : null}
       </div>
       {data.total > 0 ? (
-        <table className="sr-only">
-          <caption>{title}</caption>
-          <thead>
-            <tr>
-              <th scope="col">{ar ? "التاريخ" : "Date"}</th>
-              <th scope="col">{ar ? "دخلت المخزون" : "Added to stock"}</th>
-              <th scope="col">{ar ? "تالف" : "Damaged"}</th>
-              <th scope="col">{ar ? "إيصالات معتمدة" : "Approved receipts"}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {data.days
-              .filter((day) => day.receipts > 0)
-              .map((day) => (
-                <tr key={day.key}>
-                  <th scope="row">{longDate(day.date)}</th>
-                  <td>{integer(day.units)}</td>
-                  <td>{integer(day.damaged)}</td>
-                  <td>{integer(day.receipts)}</td>
-                </tr>
-              ))}
-          </tbody>
-        </table>
+        <div className="sr-only">
+          <table>
+            <caption>{title}</caption>
+            <thead>
+              <tr>
+                <th scope="col">{ar ? "التاريخ" : "Date"}</th>
+                <th scope="col">{ar ? "دخلت المخزون" : "Added to stock"}</th>
+                <th scope="col">{ar ? "تالف" : "Damaged"}</th>
+                <th scope="col">{ar ? "إيصالات معتمدة" : "Approved receipts"}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.days
+                .filter((day) => day.receipts > 0)
+                .map((day) => (
+                  <tr key={day.key}>
+                    <th scope="row">{longDate(day.date)}</th>
+                    <td>{integer(day.units)}</td>
+                    <td>{integer(day.damaged)}</td>
+                    <td>{integer(day.receipts)}</td>
+                  </tr>
+                ))}
+            </tbody>
+          </table>
+        </div>
       ) : null}
     </section>
   );

@@ -1,3 +1,4 @@
+import { nameDirection } from "@/dashboard/lib/orderLabels";
 import { useDashboardRecordLabel } from "@/dashboard/lib/recordLabel";
 import "@/dashboard/styles/purchase-orders.css";
 import { dashboardListHref } from "@/dashboard/lib/listContext";
@@ -330,6 +331,7 @@ export default function PurchaseOrderEditPage({ id }: { id: string }) {
                   <select
                     value={supplierId}
                     onChange={(e) => setSupplierId(e.target.value)}
+                    dir={nameDirection(suppliers.find((row) => row.id === supplierId)?.name)}
                     className="sc-po-select"
                   >
                     {suppliers.map((supplier) => (
@@ -402,6 +404,10 @@ export default function PurchaseOrderEditPage({ id }: { id: string }) {
                   <label className="sc-po-field is-product">
                     <FieldLabel>{t("Product / Variant")}</FieldLabel>
                     <select
+                      dir={nameDirection(
+                        editData.productOptions.find((option) => option.key === line.optionKey)
+                          ?.title,
+                      )}
                       value={line.optionKey}
                       onChange={(e) =>
                         setLines((current) =>

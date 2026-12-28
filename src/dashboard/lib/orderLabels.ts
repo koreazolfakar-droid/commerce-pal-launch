@@ -35,3 +35,9 @@ export function orderSourceLabel(value: string | null | undefined, lang: Dashboa
 export function customerNameLabel(name: string, lang: DashboardLanguage) {
   return name === "Walk-in customer" && lang === "ar" ? "زبون مباشر" : name;
 }
+
+/** Direction of a name typed by staff: a Latin supplier in an Arabic list, or the other way round. */
+export function nameDirection(name: string | null | undefined) {
+  const first = /[A-Za-z\u0590-\u08FF]/.exec(name ?? "")?.[0];
+  return first ? (/[A-Za-z]/.test(first) ? "ltr" : "rtl") : undefined;
+}

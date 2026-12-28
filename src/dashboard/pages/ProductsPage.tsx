@@ -664,7 +664,7 @@ export default function ProductsPage() {
                     <div className="min-w-0 flex-1">
                       <div
                         dir="auto"
-                        className="truncate text-sm font-semibold text-foreground rtl:text-right"
+                        className="line-clamp-2 text-sm font-semibold text-foreground rtl:text-right"
                       >
                         {product.name}
                       </div>

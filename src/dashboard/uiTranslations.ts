@@ -2220,4 +2220,5 @@ export const dashboardUiArabic: Record<string, string> = {
   "Location updated.": "تم تحديث الموقع.",
   "Location created.": "تم إنشاء الموقع.",
   "Saving location failed.": "تعذّر حفظ الموقع.",
+  Home: "الرئيسية",
 };

@@ -1,3 +1,4 @@
+import { nameDirection } from "@/dashboard/lib/orderLabels";
 import "@/dashboard/styles/receiving.css";
 import { PageHeader } from "@/dashboard/components/layout/PageTitle";
 import ListStatusTabs from "@/dashboard/components/layout/ListStatusTabs";
@@ -1054,6 +1055,7 @@ export default function ReceivingPage({
                       <select
                         value={poSupplierId}
                         onChange={(event) => setPoSupplierId(event.target.value)}
+                        dir={nameDirection(suppliers.find((row) => row.id === poSupplierId)?.name)}
                         className="sc-po-select"
                       >
                         <option value="">{t("Select supplier")}</option>
@@ -1122,6 +1124,9 @@ export default function ReceivingPage({
                       <label className="sc-po-field is-product">
                         <FieldLabel>{t("Product / Variant")}</FieldLabel>
                         <select
+                          dir={nameDirection(
+                            productOptions.find((option) => option.key === line.optionKey)?.title,
+                          )}
                           value={line.optionKey}
                           onChange={(event) =>
                             setPoLines((current) =>
@@ -1623,7 +1628,7 @@ export default function ReceivingPage({
               ))}
             </ul>
 
-            <div className="sc-po-table-wrap">
+            <div className="sc-po-list-table-wrap">
               <table className="sc-po-list-table">
                 <thead>
                   <tr className="sc-list-thead-row">

@@ -496,7 +496,7 @@
   padding-inline: 0.5rem;
   border-radius: 999px;
   background: color-mix(in oklab, var(--tone) 12%, var(--color-card));
-  color: color-mix(in oklab, var(--tone) 75%, var(--color-foreground));
+  color: color-mix(in oklab, var(--tone) 62%, var(--color-foreground));
   font-size: 0.75rem;
   font-weight: 500;
   white-space: nowrap;

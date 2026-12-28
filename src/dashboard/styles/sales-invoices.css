@@ -363,6 +363,7 @@
 /* Pager */
 .dashboard-theme-scope .si-pager {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
@@ -375,6 +376,12 @@
 .dashboard-theme-scope .si-pager-buttons {
   display: inline-flex;
   gap: 0.375rem;
+  margin-inline-start: auto;
+}
+@media (pointer: coarse) {
+  .dashboard-theme-scope .si-pager .si-pager-buttons button {
+    min-height: 2.75rem;
+  }
 }
 .dashboard-theme-scope .si-pager button {
   display: inline-flex;

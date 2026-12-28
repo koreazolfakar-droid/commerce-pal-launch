@@ -403,7 +403,7 @@ function CareQueue() {
                       <Link
                         href={careRepairHref(row.id)}
                         onClick={(event) => event.stopPropagation()}
-                        className="font-mono text-[12px] font-bold text-foreground underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                        className="whitespace-nowrap font-mono text-[12px] font-bold text-foreground underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                         dir="ltr"
                       >
                         {row.reference}

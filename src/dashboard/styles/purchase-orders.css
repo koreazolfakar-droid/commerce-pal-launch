@@ -471,7 +471,7 @@
 .dashboard-theme-scope .sc-po-free {
   display: block;
   margin-block-start: 0.125rem;
-  color: var(--color-success);
+  color: color-mix(in oklab, var(--color-success) 80%, var(--color-foreground));
   font-size: 0.75rem;
   font-weight: 500;
 }
@@ -1131,7 +1131,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-.dashboard-theme-scope .sc-po-table-wrap {
+.dashboard-theme-scope .sc-po-list-table-wrap {
   display: none;
   overflow-x: auto;
 }
@@ -1139,7 +1139,7 @@
   .dashboard-theme-scope .sc-po-cards {
     display: none;
   }
-  .dashboard-theme-scope .sc-po-table-wrap {
+  .dashboard-theme-scope .sc-po-list-table-wrap {
     display: block;
   }
 }
