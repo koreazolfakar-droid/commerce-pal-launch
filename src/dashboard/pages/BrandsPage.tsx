@@ -1104,7 +1104,7 @@ export default function BrandsPage() {
                             <div
                               role="menu"
                               aria-label={"Actions for " + product.name}
-                              className="fixed inset-x-3 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-[80] max-h-[70dvh] overflow-y-auto rounded-2xl border border-border bg-card p-2 shadow-2xl lg:absolute lg:inset-x-auto lg:bottom-auto lg:end-12 lg:top-1/2 lg:z-50 lg:max-h-none lg:w-52 lg:-translate-y-1/2 lg:overflow-hidden lg:rounded-xl lg:p-1.5 lg:shadow-xl"
+                              className="fixed inset-x-3 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-[80] max-h-[70dvh] overflow-y-auto rounded-2xl border border-border bg-card p-2 shadow-2xl lg:absolute lg:inset-x-auto lg:bottom-auto lg:end-12 lg:top-1/2 lg:max-h-none lg:w-52 lg:-translate-y-1/2 lg:overflow-hidden lg:rounded-xl lg:p-1.5 lg:shadow-xl"
                             >
                               <div className="px-2.5 pb-2 pt-1 lg:hidden">
                                 <div className="mx-auto mb-3 h-1 w-9 rounded-full bg-muted-foreground/30" />

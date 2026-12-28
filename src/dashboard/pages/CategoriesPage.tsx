@@ -763,9 +763,10 @@ export default function CategoriesPage() {
       )}
 
       <div className="grid items-start gap-4 lg:grid-cols-[320px_minmax(0,1fr)] xl:grid-cols-[340px_minmax(0,1fr)]">
+        {/* A sticky panel holds its open menu's backdrop: raise both over the page beside it. */}
         <section
           id="category-list"
-          className="sc-catalog-master self-start scroll-mt-[6.5rem] rounded-xl border border-border bg-card lg:sticky lg:top-[6.5rem]"
+          className="sc-catalog-master self-start scroll-mt-[6.5rem] rounded-xl border border-border bg-card lg:sticky lg:top-[6.5rem] lg:has-[[role=menu]]:z-10"
         >
           {listCategories.length ? (
             <CategoryList
@@ -970,7 +971,7 @@ export default function CategoriesPage() {
 
             <section
               id="category-products"
-              className="sc-catalog-card scroll-mt-5 overflow-hidden"
+              className="sc-catalog-card scroll-mt-5"
             >
               <div className="sc-catalog-card-head">
                 <div>
@@ -1093,7 +1094,7 @@ export default function CategoriesPage() {
                             <div
                               role="menu"
                               aria-label={"Actions for " + product.name}
-                              className="fixed inset-x-3 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-[80] max-h-[70dvh] overflow-y-auto rounded-2xl border border-border bg-card p-2 shadow-2xl lg:absolute lg:inset-x-auto lg:bottom-auto lg:end-12 lg:top-1/2 lg:z-50 lg:max-h-none lg:w-52 lg:-translate-y-1/2 lg:overflow-hidden lg:rounded-xl lg:p-1.5 lg:shadow-xl"
+                              className="fixed inset-x-3 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-[80] max-h-[70dvh] overflow-y-auto rounded-2xl border border-border bg-card p-2 shadow-2xl lg:absolute lg:inset-x-auto lg:bottom-auto lg:end-12 lg:top-1/2 lg:max-h-none lg:w-52 lg:-translate-y-1/2 lg:overflow-hidden lg:rounded-xl lg:p-1.5 lg:shadow-xl"
                             >
                               <div className="px-2.5 pb-2 pt-1 lg:hidden">
                                 <div className="mx-auto mb-3 h-1 w-9 rounded-full bg-muted" />

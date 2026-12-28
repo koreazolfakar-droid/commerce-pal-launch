@@ -27,7 +27,10 @@ export default function CatalogRowActions({
 
   useEffect(() => {
     if (!open) return;
-    menu.current?.querySelector<HTMLButtonElement>('[role="menuitem"]')?.focus();
+    // Under one of the last rows the end of the menu would lie below the window: show
+    // it whole. Focus must not scroll as well, that would stop the page halfway.
+    menu.current?.querySelector<HTMLButtonElement>('[role="menuitem"]')?.focus({ preventScroll: true });
+    menu.current?.scrollIntoView({ block: "nearest" });
   }, [open]);
   const close = () => { setOpen(false); trigger.current?.focus(); };
   const run = (action: () => void) => {

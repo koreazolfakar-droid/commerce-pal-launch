@@ -91,7 +91,8 @@ function CategoryRow({
         </span>
       </button>
 
-      <div className="absolute end-2 top-1/2 -translate-y-1/2">
+      {/* Centred with margins: a transform here would trap the fixed menu inside this box. */}
+      <div className="absolute inset-y-0 end-2 my-auto h-fit">
         {reorderMode ? (
           <div className="flex gap-1">
             <button
