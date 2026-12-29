@@ -1,6 +1,13 @@
 /*
  * Space Call dashboard — design system layer.
  *
+ * Tokens: canvas (--background) around one work panel (--card), ink text
+ * (--foreground), three text roles (foreground, muted-foreground, --ds-faint),
+ * one accent (--primary) for links, focus and selection, and an ink primary
+ * button (--ds-ink). Radii: 8 controls, 12 cards, 14 the work frame. Spacing
+ * stays on a 4px grid. Older token families (--dashboard-*, --sc-command-*,
+ * --sc-redesign-*) are mapped onto these roles below.
+ *
  * Loaded after every other dashboard stylesheet. It gives the whole admin one
  * calm, product-grade look: neutral greys, one blue for actions, flat
  * surfaces with hairline borders, 14px text and restrained weights.
@@ -13,27 +20,82 @@
 
 /* ------------------------------------------------------------------ tokens */
 
-/* Light palette. Dark mode keeps the site-wide "Deep Space Night" tokens. */
+/* Light palette: a cool grey canvas around one white work panel, ink text,
+   one blue for links, focus and selection, and an ink primary button. */
 html:not(.dark) .dashboard-theme-scope {
-  --background: oklch(0.975 0.003 264);
-  --surface: oklch(0.965 0.003 264);
-  --foreground: oklch(0.21 0.01 264);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.21 0.01 264);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.21 0.01 264);
-  --primary: oklch(0.52 0.165 259);
-  --primary-foreground: oklch(0.99 0.002 259);
-  --secondary: oklch(0.962 0.003 264);
-  --secondary-foreground: oklch(0.27 0.01 264);
-  --muted: oklch(0.962 0.003 264);
-  --muted-foreground: oklch(0.51 0.012 264);
-  --accent: oklch(0.955 0.014 259);
-  --accent-foreground: oklch(0.42 0.13 259);
-  --border: oklch(0.915 0.004 264);
-  --input: oklch(0.865 0.006 264);
-  --ring: oklch(0.52 0.165 259);
+  --background: #f3f4f6;
+  --surface: #f7f8fa;
+  --foreground: #121418;
+  --card: #ffffff;
+  --card-foreground: #121418;
+  --popover: #ffffff;
+  --popover-foreground: #121418;
+  --primary: #2b59e8;
+  --primary-foreground: #ffffff;
+  --secondary: #f5f6f8;
+  --secondary-foreground: #262a31;
+  --muted: #f5f6f8;
+  --muted-foreground: #5d6370;
+  --accent: #edf1fe;
+  --accent-foreground: #2448c4;
+  --border: #e5e7eb;
+  --input: #dcdfe4;
+  --ring: #2b59e8;
 
+  --ds-ink: #121418;
+  --ds-ink-foreground: #ffffff;
+  --ds-ink-hover: #2a2e35;
+  --ds-line-soft: #eff0f3;
+  --ds-hover: #f6f7f9;
+  --ds-faint: #878d98;
+
+  --color-slate-50: #f7f8fa;
+  --color-slate-100: #f1f2f4;
+  --color-slate-200: #e5e7eb;
+  --color-slate-300: #d3d6dc;
+  --color-slate-400: #9aa0aa;
+  --color-slate-500: #707682;
+  --color-slate-600: #555b66;
+  --color-slate-700: #3e434c;
+  --color-slate-800: #2a2e35;
+  --color-slate-900: #1b1e23;
+  --color-slate-950: #121418;
+}
+
+/* Dark palette: neutral near-black, not navy, so product photos keep their
+   own colours. Same roles as light. */
+.dark .dashboard-theme-scope {
+  --background: #0a0b0d;
+  --surface: #0f1013;
+  --foreground: #eceef2;
+  --card: #121317;
+  --card-foreground: #eceef2;
+  --popover: #17181c;
+  --popover-foreground: #eceef2;
+  --primary: #7c9cff;
+  --primary-foreground: #0a0b0d;
+  --secondary: #191b1f;
+  --secondary-foreground: #d6d9df;
+  --muted: #191b1f;
+  --muted-foreground: #a2a8b3;
+  --accent: #1b2236;
+  --accent-foreground: #b9c9ff;
+  --border: #25272d;
+  --input: #30333a;
+  --ring: #7c9cff;
+
+  --ds-ink: #eceef2;
+  --ds-ink-foreground: #0a0b0d;
+  --ds-ink-hover: #ffffff;
+  --ds-line-soft: #1d1f24;
+  --ds-hover: #17191d;
+  --ds-faint: #737985;
+}
+
+/* Every older token family on the dashboard reads from the roles above, so
+   one change re-tunes every screen. */
+html:not(.dark) .dashboard-theme-scope,
+.dark .dashboard-theme-scope {
   --color-background: var(--background);
   --color-surface: var(--surface);
   --color-foreground: var(--foreground);
@@ -53,18 +115,32 @@ html:not(.dark) .dashboard-theme-scope {
   --color-input: var(--input);
   --color-ring: var(--ring);
 
-  /* Legacy screens hard-code Tailwind's slate scale; make it a neutral grey. */
-  --color-slate-50: oklch(0.982 0.002 264);
-  --color-slate-100: oklch(0.962 0.003 264);
-  --color-slate-200: oklch(0.915 0.004 264);
-  --color-slate-300: oklch(0.865 0.006 264);
-  --color-slate-400: oklch(0.7 0.01 264);
-  --color-slate-500: oklch(0.56 0.012 264);
-  --color-slate-600: oklch(0.47 0.012 264);
-  --color-slate-700: oklch(0.38 0.012 264);
-  --color-slate-800: oklch(0.29 0.012 264);
-  --color-slate-900: oklch(0.22 0.01 264);
-  --color-slate-950: oklch(0.16 0.01 264);
+  --dashboard-accent: var(--color-primary);
+  --dashboard-canvas: var(--color-card);
+  --dashboard-surface: var(--color-card);
+  --dashboard-stroke: var(--color-border);
+  --dashboard-line: var(--color-border);
+  --dashboard-soft: var(--color-muted);
+  --dashboard-heading: var(--color-foreground);
+  --dashboard-muted: var(--color-muted-foreground);
+  --dashboard-focus-ring: var(--color-ring);
+
+  --sc-redesign-canvas: var(--color-card);
+  --sc-redesign-surface: var(--color-card);
+  --sc-redesign-surface-raised: var(--color-card);
+  --sc-redesign-line: var(--color-border);
+  --sc-redesign-muted: var(--color-muted-foreground);
+  --sc-redesign-accent-soft: var(--color-accent);
+
+  --sc-command-canvas: var(--color-background);
+  --sc-command-ink: var(--color-foreground);
+  --sc-command-secondary: var(--color-muted-foreground);
+  --sc-command-line: var(--color-border);
+  --sc-command-hover: color-mix(in oklab, var(--color-foreground) 6%, var(--color-background));
+  --sc-command-selected: var(--color-card);
+  --sc-command-active: var(--color-foreground);
+  --sc-command-mark: var(--ds-ink);
+  --sc-command-mark-ink: var(--ds-ink-foreground);
 }
 
 /* One accent hue. Indigo, violet and purple accents become the brand blue. */
@@ -114,9 +190,11 @@ html:not(.dark) .dashboard-theme-scope {
 
   /* Geometry and depth */
   --pro-radius-control: 8px;
-  --pro-radius-card: 10px;
-  --pro-shadow-card: 0 1px 2px oklch(0.2 0.01 264 / 0.05);
-  --pro-shadow-raised: 0 1px 2px oklch(0.2 0.01 264 / 0.06), 0 4px 12px -4px oklch(0.2 0.01 264 / 0.08);
+  --pro-radius-card: 12px;
+  --pro-radius-frame: 14px;
+  --pro-shadow-card: none;
+  --pro-shadow-frame: 0 1px 2px rgb(18 20 24 / 0.05);
+  --pro-shadow-raised: 0 1px 2px rgb(18 20 24 / 0.06), 0 8px 24px -8px rgb(18 20 24 / 0.16);
   --dashboard-card-radius: var(--pro-radius-card);
   --dashboard-panel-radius: var(--pro-radius-card);
   --dashboard-radius-panel: var(--pro-radius-card);
@@ -128,24 +206,43 @@ html:not(.dark) .dashboard-theme-scope {
   background: var(--color-background);
 }
 .dark .dashboard-theme-scope {
-  --pro-shadow-card: 0 1px 2px oklch(0.08 0.03 268 / 0.5);
-  --pro-shadow-raised: 0 1px 2px oklch(0.08 0.03 268 / 0.5), 0 8px 20px -8px oklch(0.05 0.03 268 / 0.7);
+  --pro-shadow-frame: none;
+  --pro-shadow-raised: 0 1px 2px rgb(0 0 0 / 0.5), 0 12px 28px -10px rgb(0 0 0 / 0.7);
 }
 
 /* ------------------------------------------------------------------- shell */
 
-.dashboard-theme-scope .dashboard-desktop-content,
-.dashboard-theme-scope .dashboard-main {
+/* The frame: menu and top bar sit on the grey canvas, and the page sits in
+   one white panel with a hairline and a 14px radius (Linear, Vercel). */
+.dashboard-theme-scope .dashboard-desktop-content {
   background: var(--color-background);
   background-image: none;
+}
+.dashboard-theme-scope .dashboard-main {
+  min-height: calc(100dvh - 64px);
+  margin: 0 8px 8px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--pro-radius-frame);
+  background: var(--color-card);
+  background-image: none;
+  box-shadow: var(--pro-shadow-frame);
+}
+@media (max-width: 1023px) {
+  .dashboard-theme-scope .dashboard-main {
+    min-height: calc(100dvh - 56px);
+    margin: 0;
+    border-inline: 0;
+    border-block-end: 0;
+    border-radius: 18px 18px 0 0;
+  }
 }
 
 .dashboard-theme-scope .dashboard-header {
   min-height: 56px;
   height: auto;
   padding-block: 8px;
-  background: var(--color-card);
-  border-block-end: 1px solid var(--color-border);
+  background: var(--color-background);
+  border-block-end: 0;
   backdrop-filter: none;
   box-shadow: none;
 }
@@ -159,27 +256,30 @@ html:not(.dark) .dashboard-theme-scope {
 .dashboard-theme-scope .dashboard-command-trigger {
   min-height: 36px;
   padding-block: 6px;
-  border-color: transparent;
+  border-color: var(--color-border);
   border-radius: var(--pro-radius-control);
-  background: var(--color-muted);
+  background: var(--color-card);
   box-shadow: none;
   font-size: 13px;
 }
 .dashboard-theme-scope .dashboard-command-trigger:hover {
-  border-color: var(--color-border);
+  border-color: var(--color-input);
   box-shadow: none;
 }
-.dashboard-theme-scope .dashboard-header :is(.dashboard-toolbar-button, .dashboard-theme-toggle) {
+.dashboard-theme-scope .dashboard-header :is(.dashboard-toolbar-button, .dashboard-theme-toggle, .dashboard-menu-trigger) {
   width: 36px;
   height: 36px;
+  border-color: transparent;
   border-radius: var(--pro-radius-control);
+  background: transparent;
 }
-.dashboard-theme-scope .dashboard-header :is(.dashboard-toolbar-button, .dashboard-theme-toggle):hover {
-  background: var(--color-muted);
+.dashboard-theme-scope .dashboard-header :is(.dashboard-toolbar-button, .dashboard-theme-toggle, .dashboard-menu-trigger):hover {
+  background: var(--sc-command-hover);
   border-color: transparent;
 }
 .dashboard-theme-scope .dashboard-lang-switch {
   min-height: 32px;
+  border-color: transparent;
   border-radius: 6px;
   background: transparent;
 }
@@ -236,8 +336,8 @@ html:not(.dark) .dashboard-theme-scope {
 .dashboard-theme-scope .dashboard-page-title {
   font-size: 1.5rem;
   font-weight: 600;
-  line-height: 1.25;
-  letter-spacing: -0.015em;
+  line-height: 1.3;
+  letter-spacing: 0;
 }
 .dashboard-theme-scope .dashboard-page-description {
   max-width: 62ch;
@@ -344,22 +444,28 @@ html:not(.dark) .dashboard-theme-scope {
 
 /* ------------------------------------------------------------------ tables */
 
+/* Header rows have no fill; a hairline under them and lighter lines between
+   rows keep long lists easy to scan (Stripe, Polaris). */
 .dashboard-theme-scope table thead,
 .dashboard-theme-scope table thead tr {
-  background: var(--color-muted);
+  background: transparent;
 }
 .dashboard-theme-scope table th {
-  color: var(--color-muted-foreground);
+  color: var(--ds-faint);
   font-size: 12px;
   font-weight: 500;
   letter-spacing: 0;
   text-transform: none;
+  border-block-end: 1px solid var(--color-border);
+}
+.dashboard-theme-scope table tbody td {
+  border-block-end-color: var(--ds-line-soft);
 }
 .dashboard-theme-scope table tbody tr {
   transition: background-color 100ms ease;
 }
 .dashboard-theme-scope table tbody tr:hover {
-  background: color-mix(in oklab, var(--color-muted) 60%, transparent);
+  background: var(--ds-hover);
 }
 
 /* Small all-caps labels with wide tracking read as a template; use sentence case. */
@@ -376,34 +482,52 @@ html:not(.dark) .dashboard-theme-scope {
 
 /* -------------------------------------------------------- buttons & inputs */
 
+/* Buttons: one height, one radius. Primary is ink (black by day, white by
+   night) like Linear and Vercel; blue stays for links, focus and selection. */
 .dashboard-theme-scope .dashboard-button {
+  min-height: var(--dashboard-control-height);
   border-radius: var(--pro-radius-control);
-  border-color: var(--color-input);
-  box-shadow: 0 1px 0 oklch(0.2 0.01 264 / 0.04);
+  border-color: var(--color-border);
+  background-color: var(--color-card);
+  box-shadow: 0 1px 1px rgb(18 20 24 / 0.04);
   font-weight: 500;
   transform: none;
   filter: none;
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
 }
 .dashboard-theme-scope .dashboard-button:hover:not(:disabled) {
-  background-color: var(--color-muted);
+  background-color: var(--ds-hover);
+  border-color: var(--color-input);
   transform: none;
 }
+.dashboard-theme-scope .dashboard-button:active:not(:disabled) {
+  transform: translateY(0.5px);
+}
+.dashboard-theme-scope .dashboard-button:focus-visible {
+  outline: 2px solid var(--color-ring);
+  outline-offset: 2px;
+}
 .dashboard-theme-scope :is(.dashboard-button-primary, .dashboard-product-ai-start-button) {
-  border-color: transparent;
-  background: var(--color-primary);
+  border-color: var(--ds-ink);
+  background: var(--ds-ink);
   background-image: none;
-  color: var(--color-primary-foreground);
-  box-shadow: 0 1px 0 oklch(0.2 0.01 264 / 0.08);
+  color: var(--ds-ink-foreground);
+  box-shadow: none;
   filter: none;
   transform: none;
 }
 .dashboard-theme-scope :is(.dashboard-button-primary, .dashboard-product-ai-start-button):hover:not(:disabled) {
-  background: color-mix(in oklab, var(--color-primary) 88%, black);
+  border-color: var(--ds-ink-hover);
+  background: var(--ds-ink-hover);
+  color: var(--ds-ink-foreground);
   filter: none;
   transform: none;
 }
+.dashboard-theme-scope :is(.dashboard-button-primary, .dashboard-product-ai-start-button) svg {
+  color: currentColor;
+}
 .dashboard-theme-scope :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="color"]):not([type="range"]), select, textarea) {
-  border-color: var(--color-input);
+  border-color: var(--color-border);
   border-radius: var(--pro-radius-control);
   background-color: var(--color-card);
   box-shadow: none;
