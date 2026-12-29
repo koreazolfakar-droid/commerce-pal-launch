@@ -7,10 +7,14 @@ import tsconfigPaths from "vite-tsconfig-paths";
 import { defineConfig } from "vite";
 
 const APP_VERSION = new Date().toISOString().replace(/[-:TZ.]/g, "").slice(0, 14);
+const isStagingBuild = process.env.CLOUDFLARE_STAGING === "1";
 
 export default defineConfig({
   plugins: [
-    cloudflare({ configPath: "./wrangler.jsonc", viteEnvironment: { name: "ssr" } }),
+    cloudflare({
+      configPath: isStagingBuild ? "./wrangler.staging.jsonc" : "./wrangler.jsonc",
+      viteEnvironment: { name: "ssr" },
+    }),
     tanstackStart({
       router: { autoCodeSplitting: true },
       // Preserve the hardened production request wrapper rather than bypassing it.

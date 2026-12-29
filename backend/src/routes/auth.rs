@@ -6,7 +6,10 @@ use axum::{
 use serde::{Deserialize, Serialize};
 use tracing::warn;
 
-use crate::state::AppState;
+use crate::{
+    state::AppState,
+    upstream::{MAX_UPSTREAM_RESPONSE_BYTES, read_bounded_json},
+};
 
 #[derive(Debug, Deserialize)]
 struct SupabaseUser {
@@ -84,10 +87,12 @@ async fn verify_with_supabase(state: &AppState, token: &str) -> Result<SupabaseU
         return Err(AuthError::AuthUnavailable);
     }
 
-    response.json::<SupabaseUser>().await.map_err(|error| {
-        warn!(%error, "Supabase Auth returned an invalid user payload");
-        AuthError::AuthUnavailable
-    })
+    read_bounded_json::<SupabaseUser>(response, MAX_UPSTREAM_RESPONSE_BYTES)
+        .await
+        .map_err(|error| {
+            warn!(%error, "Supabase Auth returned an invalid user payload");
+            AuthError::AuthUnavailable
+        })
 }
 
 #[derive(Debug)]

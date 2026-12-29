@@ -132,7 +132,7 @@ fn validate_database_url(database_url: &str) -> Result<(), ConfigError> {
         return Err(ConfigError::DatabaseTlsRequired);
     }
 
-    if !matches!(ssl_modes[0], "require" | "verify-ca" | "verify-full") {
+    if !matches!(ssl_modes[0], "verify-ca" | "verify-full") {
         return Err(ConfigError::DatabaseTlsRequired);
     }
 
@@ -180,7 +180,7 @@ pub enum ConfigError {
     InvalidDatabaseUrlScheme,
 
     #[error(
-        "DATABASE_URL must explicitly require TLS with sslmode=require, verify-ca, or verify-full"
+        "DATABASE_URL must verify the server certificate with sslmode=verify-ca or sslmode=verify-full"
     )]
     DatabaseTlsRequired,
 }
@@ -190,8 +190,8 @@ mod tests {
     use super::{ConfigError, validate_database_url};
 
     #[test]
-    fn accepts_explicit_secure_postgres_ssl_modes() {
-        for mode in ["require", "verify-ca", "verify-full"] {
+    fn accepts_postgres_modes_that_verify_the_server_certificate() {
+        for mode in ["verify-ca", "verify-full"] {
             let url =
                 format!("postgresql://user:password@db.example.com:5432/postgres?sslmode={mode}");
             assert!(validate_database_url(&url).is_ok());
@@ -202,6 +202,7 @@ mod tests {
     fn rejects_missing_or_insecure_ssl_modes() {
         for url in [
             "postgresql://user:password@db.example.com:5432/postgres",
+            "postgresql://user:password@db.example.com:5432/postgres?sslmode=require",
             "postgresql://user:password@db.example.com:5432/postgres?sslmode=disable",
             "postgresql://user:password@db.example.com:5432/postgres?sslmode=prefer",
             "postgresql://user:password@db.example.com:5432/postgres?sslmode=requirement",
