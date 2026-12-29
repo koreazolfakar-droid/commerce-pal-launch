@@ -505,23 +505,20 @@ test("device labels prefer brand and model, then the custom name, then type and 
 
 const routesSource = read("src/dashboard/config/routes.tsx");
 
-test("existing navigation groups are unchanged and Repairs comes last", () => {
+test("navigation groups keep every destination, ordered by daily use, and Repairs comes last", () => {
   const block = routesSource.match(/const NAVIGATION_GROUPS[^=]*=\s*(\[[\s\S]+?\n\]);/);
   assert.ok(block, "NAVIGATION_GROUPS not found");
   const groups = Function(`"use strict"; return (${block[1]});`)();
   assert.deepEqual(groups.slice(0, 6), [
-    { label: "Overview", items: ["Dashboard", "Analytics"] },
+    { label: "Daily work", items: ["Dashboard", "Orders", "Point of sale", "Messages"] },
     {
-      label: "Sales & customers",
-      items: ["Point of sale", "Orders", "Invoices", "Customers", "Messages", "Sales"],
+      label: "Products & stock",
+      items: ["Products", "Add New Product", "Inventory", "Categories", "Brands", "Collections"],
     },
+    { label: "Customers & reports", items: ["Customers", "Invoices", "Sales", "Analytics"] },
     {
-      label: "Stock & purchasing",
-      items: ["Inventory", "Purchase Orders", "Receiving", "Suppliers", "Procurement"],
-    },
-    {
-      label: "Catalog",
-      items: ["Add New Product", "Products", "Brands", "Collections", "Categories"],
+      label: "Purchasing & suppliers",
+      items: ["Purchase Orders", "Receiving", "Suppliers", "Procurement"],
     },
     {
       label: "Storefront & marketing",

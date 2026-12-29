@@ -51,18 +51,17 @@ type DashboardRouteDefinition = {
 /** The only list that decides a destination's group and position. The sidebar,
  * the drawer, the command center and "Related sections" all read it. */
 const NAVIGATION_GROUPS: { label: string; items: string[] }[] = [
-  { label: "Overview", items: ["Dashboard", "Analytics"] },
+  // Grouped by how often the shop uses them: the daily work first, the
+  // storefront and administration last (folded until opened).
+  { label: "Daily work", items: ["Dashboard", "Orders", "Point of sale", "Messages"] },
   {
-    label: "Sales & customers",
-    items: ["Point of sale", "Orders", "Invoices", "Customers", "Messages", "Sales"],
+    label: "Products & stock",
+    items: ["Products", "Add New Product", "Inventory", "Categories", "Brands", "Collections"],
   },
+  { label: "Customers & reports", items: ["Customers", "Invoices", "Sales", "Analytics"] },
   {
-    label: "Stock & purchasing",
-    items: ["Inventory", "Purchase Orders", "Receiving", "Suppliers", "Procurement"],
-  },
-  {
-    label: "Catalog",
-    items: ["Add New Product", "Products", "Brands", "Collections", "Categories"],
+    label: "Purchasing & suppliers",
+    items: ["Purchase Orders", "Receiving", "Suppliers", "Procurement"],
   },
   {
     label: "Storefront & marketing",

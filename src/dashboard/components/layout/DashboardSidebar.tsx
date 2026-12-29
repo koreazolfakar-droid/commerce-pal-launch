@@ -12,6 +12,7 @@ import { useLanguage } from "@/dashboard/i18n";
 import { activeDashboardNavigationItem, preloadDashboardRoute } from "@/dashboard/config/routes";
 import { SITE_URL } from "@/lib/storeConfig";
 import DashboardBrandMark from "@/dashboard/components/layout/DashboardBrandMark";
+import DashboardNewMenu, { NewMenuPlusIcon } from "@/dashboard/components/layout/DashboardNewMenu";
 import {
   BarChart3,
   Boxes,
@@ -105,17 +106,11 @@ const uniqueNavigationSections = (() => {
     .filter((section) => section.items.length > 0);
 })();
 
-const dailyRoutes = ["/dashboard", "/dashboard/pos", "/dashboard/orders", "/dashboard/messages", "/dashboard/inventory"];
-const dailyItems = dailyRoutes.flatMap((href) =>
-  uniqueNavigationSections.flatMap((section) => section.items.filter((item) => item.href === href)),
-);
-const mobileSections = [
-  { label: "Daily shortcuts", items: dailyItems },
-  ...uniqueNavigationSections.map((section) => ({
-    ...section,
-    items: section.items.filter((item) => !dailyRoutes.includes(item.href)),
-  })).filter((section) => section.items.some((item) => !unavailableDashboardRoutes.has(item.href))),
-];
+// The first group is the daily work, so phones and desktops share one order.
+const mobileSections = uniqueNavigationSections;
+
+// Rarely used groups start folded until the person opens them once.
+const DEFAULT_CLOSED_SECTIONS = ["Storefront & marketing", "Administration"];
 
 function Logo() {
   return (
@@ -147,8 +142,9 @@ export default function Sidebar({
   const unread = useQuery({
     queryKey: ["support-unread", user?.id],
     queryFn: loadSupportUnreadCount,
-    enabled: mobileOpen && Boolean(user?.id),
+    enabled: Boolean(user?.id),
     staleTime: 5000,
+    refetchInterval: 10000,
     retry: false,
     gcTime: 0,
   });
@@ -159,7 +155,12 @@ export default function Sidebar({
   const [closedSections, setClosedSections] = useState<string[]>([]);
   useEffect(() => {
     try {
-      const saved = JSON.parse(readPreference("dashboard:closed-sections") ?? "[]");
+      const stored = readPreference("dashboard:closed-sections");
+      if (stored === null) {
+        setClosedSections(DEFAULT_CLOSED_SECTIONS);
+        return;
+      }
+      const saved = JSON.parse(stored);
       if (Array.isArray(saved)) setClosedSections(saved.filter((v) => typeof v === "string"));
     } catch {
       /* ignore malformed preference */
@@ -258,6 +259,30 @@ export default function Sidebar({
             <X className="size-5" />
           </button>
         </div>
+        <div className="dashboard-sidebar-create px-3 pt-1">
+          <DashboardNewMenu
+            placement="sidebar"
+            onNavigate={() => setMobileOpen(false)}
+            trigger={({ open, toggle, menuId }) => (
+              <button
+                type="button"
+                onClick={toggle}
+                aria-haspopup="menu"
+                aria-expanded={open}
+                aria-controls={open ? menuId : undefined}
+                aria-label={t("Create something new")}
+                title={t("Create something new")}
+                className="dashboard-sidebar-new-product flex min-h-10 w-full items-center gap-2.5 rounded-lg px-3 text-[13px] font-semibold"
+              >
+                <NewMenuPlusIcon />
+                <span className="dashboard-sidebar-label flex-1 text-start">{t("New")}</span>
+                <span className="dashboard-sidebar-label dashboard-sidebar-create-hint" aria-hidden="true">
+                  {t("Quick product")}
+                </span>
+              </button>
+            )}
+          />
+        </div>
         <nav aria-label={t("Workspace navigation")} className="dashboard-sidebar-scroll flex-1 overflow-y-auto overscroll-contain px-3 py-4 scrollbar-none lg:py-5">
           {(smallSidebar ? mobileSections : uniqueNavigationSections)
             .map((section) => ({
@@ -310,8 +335,8 @@ export default function Sidebar({
                         />
                         <>
                           <span className="dashboard-sidebar-label min-w-0 flex-1 truncate">{t(item.label)}</span>
-                            {smallSidebar && item.href === "/dashboard/messages" && !unread.isError && (unread.data ?? 0) > 0 && (
-                              <span className="rounded-full bg-primary px-2 py-0.5 text-xs font-bold text-primary-foreground">
+                            {item.href === "/dashboard/messages" && !unread.isError && (unread.data ?? 0) > 0 && (
+                              <span aria-label={String(unread.data) + " " + t("Unread messages")} className="dashboard-sidebar-badge rounded-full bg-primary px-2 py-0.5 text-xs font-bold text-primary-foreground">
                                 {(unread.data ?? 0) > 99 ? "99+" : unread.data}
                               </span>
                             )}
@@ -334,21 +359,6 @@ export default function Sidebar({
         </nav>
         <div className="dashboard-sidebar-footer p-3">
           <div className="dashboard-sidebar-shortcuts mb-3">
-              <button
-                type="button"
-                onClick={() => {
-                  void preloadDashboardRoute("/dashboard/products/new");
-                  navigate("/dashboard/products/new");
-                  setMobileOpen(false);
-                }}
-                aria-label={t("Quick product")}
-                title={t("Quick product")}
-                className="dashboard-sidebar-new-product flex min-h-11 w-full items-center gap-2.5 rounded-lg px-3 text-[13px] font-semibold"
-              >
-                <PackagePlus className="size-[18px]" strokeWidth={1.8} />
-                <span className="dashboard-sidebar-label flex-1 text-start">{t("Quick product")}</span>
-                <span className="dashboard-sidebar-label" aria-hidden="true">+</span>
-              </button>
               <button
                 type="button"
                 onClick={() => window.open(SITE_URL, "_blank", "noopener,noreferrer")}

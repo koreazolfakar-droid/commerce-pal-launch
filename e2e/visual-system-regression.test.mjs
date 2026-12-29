@@ -136,7 +136,11 @@ test("dashboard command navigation keeps five reachable mobile actions and conte
   for (const label of ["Dashboard", "Orders", "Products"])
     assert.match(dashboard, new RegExp(`label: "${label}", href: "`));
   assert.match(dashboard, /\{t\("More"\)\}/);
-  assert.match(dashboard, /label: "Messages", href: "\/dashboard\/messages", icon: MessageCircle/);
+  // Messages moved from the bottom bar to the top bar, with its unread count;
+  // the centre place is the "New" menu.
+  assert.match(dashboard, /dashboard-header-messages/);
+  assert.match(dashboard, /navigate\("\/dashboard\/messages"\)/);
+  assert.match(dashboard, /<DashboardNewMenu\s+placement="sheet"/);
   assert.doesNotMatch(dashboard, /label: "Add", href: "\/dashboard\/products\/new"/);
   assert.match(dashboard, /dashboard-sidebar-new-product/);
   assert.match(dashboard, /dashboard-sidebar-store/);
@@ -147,13 +151,15 @@ test("dashboard command navigation keeps five reachable mobile actions and conte
   assert.match(workspace, /\.dark \.dashboard-theme-scope \{/);
   assert.match(workspace, /\[dir="rtl"\]/);
   assert.match(workspace, /prefers-reduced-motion: reduce/);
-  assert.match(routes, /label: "Overview"/);
-  assert.match(routes, /label: "Sales & customers"/);
-  assert.match(routes, /label: "Stock & purchasing"/);
+  assert.match(routes, /label: "Daily work"/);
+  assert.match(routes, /label: "Products & stock"/);
+  assert.match(routes, /label: "Customers & reports"/);
+  assert.match(routes, /label: "Purchasing & suppliers"/);
   assert.match(routes, /label: "Administration"/);
-  assert.match(translations, /Overview: "نظرة عامة"/);
-  assert.match(translations, /"Sales & customers": "المبيعات والعملاء"/);
-  assert.match(translations, /"Stock & purchasing": "المخزون والمشتريات"/);
+  assert.match(translations, /"Daily work": "العمل اليومي"/);
+  assert.match(translations, /"Products & stock": "المنتجات والمخزون"/);
+  assert.match(translations, /"Customers & reports": "العملاء والتقارير"/);
+  assert.match(translations, /"Purchasing & suppliers": "الشراء والموردون"/);
   assert.match(translations, /Administration: "الإدارة والإعدادات"/);
 });
 

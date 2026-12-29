@@ -1,7 +1,7 @@
 import DashboardCommandCenter from "@/dashboard/components/layout/DashboardCommandCenter";
 import DashboardBrandMark from "@/dashboard/components/layout/DashboardBrandMark";
 import { useDashboardIdentity } from "@/dashboard/contexts/DashboardIdentityContext";
-import { activeDashboardNavigationItem, normalizeDashboardPath } from "@/dashboard/config/routes";
+import { activeDashboardNavigationItem, normalizeDashboardPath, preloadDashboardRoute } from "@/dashboard/config/routes";
 import { signOutDashboard } from "@/dashboard/data/catalog";
 import { useLanguage } from "@/dashboard/i18n";
 import { useTheme } from "@/dashboard/contexts/ThemeContext";
@@ -11,6 +11,7 @@ import {
   FileText,
   LockKeyhole,
   LogOut,
+  MessageCircle,
   Menu,
   Moon,
   Settings2,
@@ -18,10 +19,16 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { useLocation } from "wouter";
+import { useQuery } from "@tanstack/react-query";
+import { useCustomerAuth } from "@/components/customer-auth/CustomerAuthProvider";
+import { loadSupportUnreadCount } from "@/lib/supportChat";
 
 export default function Header({ onMenu }: { onMenu: () => void }) {
   const { lang, setLang, t } = useLanguage();
   const { theme, toggleTheme } = useTheme();
+  const { user } = useCustomerAuth();
+  const unread = useQuery({ queryKey: ["support-unread", user?.id], queryFn: loadSupportUnreadCount, enabled: Boolean(user?.id), staleTime: 5000, refetchInterval: 10000, retry: false, gcTime: 0 });
+  const unreadCount = unread.isError ? 0 : (unread.data ?? 0);
   const { enabled: auth0Enabled, logoutAuth0 } = useDashboardAuth0();
   const [profileOpen, setProfileOpen] = useState(false);
   const [location, navigate] = useLocation();
@@ -92,6 +99,26 @@ export default function Header({ onMenu }: { onMenu: () => void }) {
         <div id="dashboard-page-actions-slot" className="dashboard-header-page-actions" />
       )}
       <div className="dashboard-header-actions flex shrink-0 items-center gap-1 sm:gap-2.5">
+        {/* Phones: Messages lives here, beside search, with its unread count. */}
+        <button
+          type="button"
+          onTouchStart={() => void preloadDashboardRoute("/dashboard/messages")}
+          onClick={() => {
+            void preloadDashboardRoute("/dashboard/messages");
+            navigate("/dashboard/messages");
+          }}
+          className="dashboard-icon-button dashboard-toolbar-button dashboard-header-messages relative grid size-10 place-items-center rounded-lg text-muted-foreground lg:hidden"
+          aria-label={unreadCount > 0 ? `${t("Messages")}, ${unreadCount} ${t("Unread messages")}` : t("Messages")}
+          aria-current={normalizeDashboardPath(location).startsWith("/dashboard/messages") ? "page" : undefined}
+          title={t("Messages")}
+        >
+          <MessageCircle className="size-[18px]" />
+          {unreadCount > 0 && (
+            <span aria-hidden="true" className="absolute -end-0.5 -top-0.5 grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground">
+              {unreadCount > 99 ? "99+" : unreadCount}
+            </span>
+          )}
+        </button>
         <button
           onClick={() => navigate("/dashboard/activity")}
           className="dashboard-icon-button dashboard-toolbar-button hidden size-10 place-items-center rounded-lg text-muted-foreground transition hover:bg-card hover:text-foreground sm:grid"

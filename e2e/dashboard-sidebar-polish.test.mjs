@@ -64,9 +64,11 @@ test("sidebar navigation renders each destination only once across all groups", 
   assert.match(sidebar, /const uniqueNavigationSections = \(\(\) =>/);
   assert.match(sidebar, /const seen = new Set<string>\(\)/);
   assert.match(sidebar, /if \(seen\.has\(item\.href\)\) return false/);
-  assert.match(sidebar, /uniqueNavigationSections\.flatMap/);
+  // Phones and desktops share the same de-duplicated, daily-first groups.
+  assert.match(sidebar, /const mobileSections = uniqueNavigationSections;/);
   assert.match(sidebar, /smallSidebar \? mobileSections : uniqueNavigationSections/);
-  assert.match(css, /--sc-side-accent: var\(--color-primary\)/);
+  assert.match(css, /--sc-side-active: var\(--color-card\)/);
   assert.match(css, /dashboard-sidebar-action\[aria-current="page"\]::before/);
-  assert.match(css, /text-transform: uppercase/);
+  // Group labels are sentence case, never tracked capitals.
+  assert.doesNotMatch(css, /text-transform: uppercase/);
 });

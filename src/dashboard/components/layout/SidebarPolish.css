@@ -1,6 +1,8 @@
 /*
  * Space Call dashboard navigation.
- * A quiet, neutral sidebar: white surface, hairline divider, grey selection.
+ * The sidebar sits on the grey canvas beside the white work panel. The page
+ * you are on is a raised white chip with a hairline (Linear); "New" is the one
+ * ink button at the top.
  * Every colour comes from the semantic tokens, so dark mode follows by itself.
  * Navigation targets, roles, permissions and accordion behaviour stay in the
  * React component; this file is visual only.
@@ -10,16 +12,16 @@
  *            bottom bar, so the work area keeps the whole screen.
  */
 .dashboard-theme-scope .dashboard-sidebar.sidebar-polished {
-  --sc-side-bg: var(--color-card);
-  --sc-side-text: color-mix(in oklab, var(--color-foreground) 86%, var(--color-card));
+  --sc-side-bg: var(--color-background);
+  --sc-side-text: color-mix(in oklab, var(--color-foreground) 80%, var(--color-background));
   --sc-side-subtle: var(--color-muted-foreground);
   --sc-side-line: var(--color-border);
-  --sc-side-hover: color-mix(in oklab, var(--color-foreground) 5%, var(--color-card));
-  --sc-side-active: color-mix(in oklab, var(--color-foreground) 8.5%, var(--color-card));
+  --sc-side-hover: color-mix(in oklab, var(--color-foreground) 6%, var(--color-background));
+  --sc-side-active: var(--color-card);
   --sc-side-focus: var(--color-ring);
   color: var(--sc-side-text);
   background: var(--sc-side-bg);
-  border-inline-end: 1px solid var(--sc-side-line);
+  border-inline-end: 0;
   box-shadow: none;
   font-size: 13px;
   letter-spacing: 0;
@@ -29,7 +31,7 @@
 .dashboard-theme-scope .sidebar-polished .dashboard-sidebar-brand {
   min-height: 56px;
   padding-inline: 14px 10px;
-  border-block-end: 1px solid var(--sc-side-line);
+  border-block-end: 0;
   background: transparent;
   gap: 8px;
 }
@@ -165,18 +167,18 @@
 .dashboard-theme-scope .sidebar-polished .dashboard-sidebar-action[aria-current="page"] {
   background: var(--sc-side-active);
   border: 0;
-  box-shadow: none;
+  box-shadow: 0 0 0 1px var(--sc-side-line), 0 1px 2px rgb(18 20 24 / 0.06);
   color: var(--color-foreground);
   font-weight: 600;
 }
 [dir="rtl"] .dashboard-theme-scope .sidebar-polished .dashboard-sidebar-action[aria-current="page"] {
-  box-shadow: none;
+  box-shadow: 0 0 0 1px var(--sc-side-line), 0 1px 2px rgb(18 20 24 / 0.06);
 }
 .dashboard-theme-scope .sidebar-polished .dashboard-sidebar-action[aria-current="page"]::before {
   display: none;
 }
 .dashboard-theme-scope .sidebar-polished .dashboard-sidebar-action[aria-current="page"] .dashboard-sidebar-item-icon {
-  color: var(--color-foreground);
+  color: var(--color-primary);
 }
 .dashboard-theme-scope .sidebar-polished .dashboard-sidebar-status {
   color: var(--sc-side-subtle);
@@ -199,27 +201,35 @@
   gap: 2px;
   margin-block-end: 0;
 }
+/* "New": the one ink button. It opens product, sale, purchase and repair. */
 .dashboard-theme-scope .sidebar-polished .dashboard-sidebar-new-product {
-  min-height: 34px;
-  padding-inline: 10px;
-  border: 1px solid var(--sc-side-line);
-  border-radius: 6px;
-  background: var(--sc-side-bg);
-  box-shadow: 0 1px 0 color-mix(in oklab, var(--color-foreground) 5%, transparent);
-  color: var(--color-foreground);
-  font-size: 13px;
-  font-weight: 550;
+  min-height: 36px;
+  padding-inline: 12px;
+  border: 1px solid var(--ds-ink);
+  border-radius: 8px;
+  background: var(--ds-ink);
+  box-shadow: none;
+  color: var(--ds-ink-foreground);
+  font-size: 13.5px;
+  font-weight: 600;
 }
 .dashboard-theme-scope .sidebar-polished .dashboard-sidebar-new-product:hover {
-  background: var(--sc-side-hover);
+  background: var(--ds-ink-hover);
+  border-color: var(--ds-ink-hover);
   filter: none;
 }
 .dashboard-theme-scope .sidebar-polished .dashboard-sidebar-new-product svg {
-  color: var(--sc-side-subtle);
+  color: currentColor;
 }
-.dashboard-theme-scope .sidebar-polished .dashboard-sidebar-new-product > span[aria-hidden="true"] {
-  color: var(--sc-side-subtle);
+.dashboard-theme-scope .sidebar-polished .dashboard-sidebar-create-hint {
+  color: color-mix(in oklab, var(--ds-ink-foreground) 62%, transparent);
+  font-size: 11.5px;
   font-weight: 500;
+}
+.dashboard-theme-scope .sidebar-polished .dashboard-sidebar-create {
+  position: relative;
+  z-index: 2;
+  padding-block-end: 6px;
 }
 .dashboard-theme-scope .sidebar-polished .dashboard-sidebar-store {
   min-height: 34px;
@@ -376,130 +386,6 @@
 }
 
 
-/* Professional navigation refinement: restrained blue accent, clear hierarchy,
-   and a single active treatment instead of decorative dashboard gradients. */
-.dashboard-theme-scope .dashboard-sidebar.sidebar-polished {
-  --sc-side-accent: var(--color-primary);
-  --sc-side-active: color-mix(in oklab, var(--color-primary) 8%, var(--color-card));
-  --sc-side-hover: color-mix(in oklab, var(--color-foreground) 4%, var(--color-card));
-  background: var(--color-card);
-  border-inline-end-color: color-mix(in oklab, var(--color-border) 82%, transparent);
-}
-
-.dashboard-theme-scope .sidebar-polished .dashboard-sidebar-brand {
-  min-height: 64px;
-  padding-inline: 16px 12px;
-}
-
-.dashboard-theme-scope .sidebar-polished .dashboard-brand-mark {
-  inline-size: 32px;
-  block-size: 32px;
-  flex-basis: 32px;
-  border-radius: 8px;
-  background: var(--color-primary);
-  color: var(--color-primary-foreground);
-}
-
-.dashboard-theme-scope .sidebar-polished .dashboard-brand-mark span {
-  font-size: 0.75rem;
-  letter-spacing: -0.04em;
-}
-
-.dashboard-theme-scope .sidebar-polished .dashboard-sidebar-scroll {
-  padding: 16px 10px;
-}
-
-.dashboard-theme-scope .sidebar-polished .dashboard-sidebar-group {
-  margin-block-end: 12px;
-}
-
-.dashboard-theme-scope .sidebar-polished .dashboard-sidebar-group + .dashboard-sidebar-group {
-  padding-block-start: 10px;
-  border-block-start: 1px solid color-mix(in oklab, var(--color-border) 72%, transparent);
-}
-
-.dashboard-theme-scope .sidebar-polished .dashboard-sidebar-section {
-  min-height: 28px;
-  padding-inline: 11px;
-  color: var(--color-muted-foreground);
-  font-size: 0.75rem;
-  font-weight: 650;
-  letter-spacing: 0.075em;
-  text-transform: uppercase;
-}
-
-.dashboard-theme-scope .sidebar-polished .dashboard-sidebar-section svg {
-  opacity: 0.55;
-}
-
-.dashboard-theme-scope .sidebar-polished .dashboard-sidebar-items {
-  gap: 3px;
-}
-
-.dashboard-theme-scope .sidebar-polished .dashboard-sidebar-action {
-  position: relative;
-  min-height: 39px;
-  padding-inline: 11px;
-  border-radius: 7px;
-  color: color-mix(in oklab, var(--color-foreground) 82%, var(--color-card));
-  font-size: 13px;
-  font-weight: 500;
-}
-
-.dashboard-theme-scope .sidebar-polished .dashboard-sidebar-action .dashboard-sidebar-item-icon {
-  inline-size: 18px;
-  block-size: 18px;
-  flex-basis: 18px;
-  color: var(--color-muted-foreground);
-}
-
-.dashboard-theme-scope .sidebar-polished .dashboard-sidebar-action[aria-current="page"] {
-  position: relative;
-  background: var(--sc-side-active);
-  color: var(--color-primary);
-  font-weight: 650;
-}
-
-.dashboard-theme-scope .sidebar-polished .dashboard-sidebar-action[aria-current="page"]::before {
-  content: "";
-  position: absolute;
-  inset-block: 8px;
-  inset-inline-start: 0;
-  inline-size: 3px;
-  border-radius: 0 3px 3px 0;
-  background: var(--sc-side-accent);
-  display: block;
-}
-
-[dir="rtl"] .dashboard-theme-scope .sidebar-polished .dashboard-sidebar-action[aria-current="page"]::before {
-  border-radius: 3px 0 0 3px;
-}
-
-.dashboard-theme-scope .sidebar-polished .dashboard-sidebar-action[aria-current="page"] .dashboard-sidebar-item-icon {
-  color: var(--sc-side-accent);
-}
-
-.dashboard-theme-scope .sidebar-polished .dashboard-sidebar-footer {
-  padding: 12px 10px max(12px, env(safe-area-inset-bottom));
-}
-
-.dashboard-theme-scope .sidebar-polished .dashboard-sidebar-new-product {
-  min-height: 40px;
-  border-color: color-mix(in oklab, var(--color-primary) 24%, var(--color-border));
-  background: color-mix(in oklab, var(--color-primary) 5%, var(--color-card));
-  color: var(--color-primary);
-  font-weight: 600;
-  box-shadow: none;
-}
-
-.dashboard-theme-scope .sidebar-polished .dashboard-sidebar-new-product svg {
-  color: var(--color-primary);
-}
-
-.dashboard-theme-scope .sidebar-polished .dashboard-sidebar-store {
-  min-height: 38px;
-}
-
 @media (min-width: 1024px) {
   .dashboard-theme-scope .dashboard-sidebar.sidebar-polished {
     width: var(--dashboard-integrated-sidebar-width);
@@ -507,9 +393,6 @@
 }
 
 @media (max-width: 1023px) {
-  .dashboard-theme-scope .sidebar-polished .dashboard-sidebar-scroll {
-    padding: 12px 10px;
-  }
   .dashboard-theme-scope .sidebar-polished .dashboard-sidebar-action {
     min-height: 44px;
   }
@@ -530,4 +413,100 @@
   block-size: 100%;
   object-fit: contain;
   display: block;
+}
+
+/* ------------------------------------------------------------- "New" menu */
+.dashboard-theme-scope .dashboard-new-menu {
+  position: relative;
+}
+.dashboard-theme-scope .dashboard-new-menu-list {
+  display: grid;
+  gap: 2px;
+  padding: 6px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-popover);
+  box-shadow: var(--pro-shadow-raised);
+  color: var(--color-foreground);
+}
+.dashboard-theme-scope .dashboard-new-menu.is-sidebar .dashboard-new-menu-list {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-start: calc(100% + 6px);
+  z-index: 60;
+}
+.dashboard-theme-scope .dashboard-new-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding-inline: 8px 10px;
+  border-radius: 8px;
+  color: var(--color-foreground);
+  font-size: 13.5px;
+  font-weight: 500;
+  transition: background-color 120ms ease;
+}
+.dashboard-theme-scope .dashboard-new-menu-item:is(:hover, :focus-visible) {
+  background: var(--ds-hover);
+  outline: none;
+}
+.dashboard-theme-scope .dashboard-new-menu-item:focus-visible {
+  box-shadow: 0 0 0 2px var(--color-ring);
+}
+.dashboard-theme-scope .dashboard-new-menu-icon {
+  display: grid;
+  place-items: center;
+  inline-size: 30px;
+  block-size: 30px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  color: var(--color-muted-foreground);
+}
+.dashboard-theme-scope .dashboard-new-menu-title {
+  padding: 6px 10px 8px;
+  color: var(--color-muted-foreground);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+/* Phones: a bottom sheet over a dimmed page, above the bottom bar. */
+.dashboard-theme-scope .dashboard-new-menu.is-sheet {
+  display: flex;
+  height: 100%;
+}
+.dashboard-theme-scope .dashboard-new-menu-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgb(10 11 13 / 0.4);
+}
+.dashboard-theme-scope .dashboard-new-menu.is-sheet .dashboard-new-menu-list {
+  position: fixed;
+  inset-inline: 8px;
+  inset-block-end: calc(76px + env(safe-area-inset-bottom));
+  z-index: 61;
+  padding: 8px;
+  border-radius: 16px;
+}
+.dashboard-theme-scope .dashboard-new-menu.is-sheet .dashboard-new-menu-item {
+  min-height: 48px;
+  font-size: 14.5px;
+}
+.dashboard-theme-scope .dashboard-mobile-nav-create-icon {
+  background: var(--ds-ink);
+  color: var(--ds-ink-foreground);
+}
+.dashboard-theme-scope .dashboard-mobile-nav-create[aria-expanded="true"] .dashboard-mobile-nav-create-icon {
+  background: var(--ds-ink-hover);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .dashboard-theme-scope .dashboard-new-menu-list {
+    animation: dashboard-new-menu-in 140ms ease-out;
+  }
+}
+@keyframes dashboard-new-menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
 }
