@@ -141,6 +141,11 @@ try {
   // "Needs you" and the stock alerts both open the out-of-stock list.
   await page.getByRole("button", { name: "Out of stock", exact: false }).first().click();
   await attention;
+  // The stock-alert row below opens the same list.
+  await page.goto(`${origin}/dashboard`);
+  const attentionRow = page.waitForURL(/attention=out/);
+  await page.locator(".dashboard-attention-row").first().click();
+  await attentionRow;
   await page.getByRole("button", { name: "Search workspace", exact: true }).click();
   const command = page.getByRole("dialog", { name: "Workspace command center", exact: true });
   const search = command.getByRole("combobox", { name: "Search workspace", exact: true });

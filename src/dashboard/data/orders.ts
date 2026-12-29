@@ -186,7 +186,8 @@ export async function loadDashboardOrderStats(): Promise<DashboardOrderStats> {
   return loadOrderStats();
 }
 
-/** Open orders not paid yet (cancelled ones left out), for "Needs you". */
+/** Orders not paid yet, cancelled ones left out (nothing is left to collect
+ * on them), for "Needs you". The amount adds up the first 1000 rows. */
 export async function loadDashboardUnpaidOrders(): Promise<{ count: number; total: number }> {
   await requireDashboardStaff();
   const { data, count, error } = await supabase

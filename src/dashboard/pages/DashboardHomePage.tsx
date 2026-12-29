@@ -27,6 +27,7 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
+  ReferenceDot,
   ReferenceLine,
   ResponsiveContainer,
   Tooltip,
@@ -692,7 +693,8 @@ export function DashboardReport({ analyticsView = false }: { analyticsView?: boo
   // ---------------------------------------------------------------- home
   // The approved mockup (restructure-mockup.mjs, homeDesk / homePhone).
   if (!analyticsView) {
-    const today = new Date().toLocaleDateString(locale, {
+    // Levantine month names on the date line, as in the mockup ("كانون الأول").
+    const today = new Date().toLocaleDateString(ar ? "ar-LB-u-nu-latn" : locale, {
       weekday: "long",
       day: "numeric",
       month: "long",
@@ -737,6 +739,28 @@ export function DashboardReport({ analyticsView = false }: { analyticsView?: boo
       previous: previous?.trend[index]?.[chartMetric] ?? null,
     }));
     const hiddenProducts = Math.max(0, snapshot.productCount - snapshot.activeProductCount);
+    const lastPoint = chartData.length ? chartData[chartData.length - 1] : null;
+    // Five evenly spaced dates under the chart, the last one included.
+    const homeTicks =
+      chartData.length > 5
+        ? [0, 1, 2, 3, 4].map(
+            (step) => chartData[Math.round((step * (chartData.length - 1)) / 4)].date,
+          )
+        : chartData.map((point) => point.date);
+    const paymentLabel = (value: string) => {
+      const key = value.toLowerCase();
+      if (ar && key === "unpaid") return "غير مدفوع";
+      if (ar && key === "paid") return "مدفوع";
+      return t(statusLabel(key));
+    };
+    const shortPeriod =
+      snapshotPeriod === 1
+        ? ar
+          ? "اليوم"
+          : "Today"
+        : ar
+          ? `${integer(snapshotPeriod)} ${snapshotPeriod === 7 ? "أيام" : "يوم"}`
+          : `${snapshotPeriod} days`;
     const exportReport = () =>
       downloadCsv(`space-call-report-${snapshotPeriod}d.csv`, [
         ["Metric", "Value", "Period start", "Period end"],
@@ -787,6 +811,7 @@ export function DashboardReport({ analyticsView = false }: { analyticsView?: boo
               className="dashboard-button sc-home-ghost"
               onClick={exportReport}
               aria-label={t("Export report")}
+              data-place="head"
             >
               <Download className="size-[15px]" aria-hidden="true" />
               {t("Export")}
@@ -838,7 +863,11 @@ export function DashboardReport({ analyticsView = false }: { analyticsView?: boo
             ) : null}
           </div>
           {needsYou.length ? (
-            <ul className="sc-ov-needs-list sc-home-needs-list" data-count={needsYou.length}>
+            <ul
+              className="sc-ov-needs-list sc-home-needs-list"
+              data-count={needsYou.length}
+              style={{ "--needs-count": needsYou.length } as React.CSSProperties}
+            >
               {needsYou.map(({ key, count, title, detail, href, icon: Icon, tone }) => (
                 <li key={key}>
                   <button
@@ -934,6 +963,28 @@ export function DashboardReport({ analyticsView = false }: { analyticsView?: boo
                       : "No orders in this period.",
                   )}
                 </EmptyState>
+              ) : chartData.length < 2 ? (
+                // "Today" is one day: a line needs two points, so show one bar.
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart
+                    accessibilityLayer
+                    data={chartData}
+                    margin={{ top: 8, right: 12, left: 12, bottom: 0 }}
+                  >
+                    <CartesianGrid vertical={false} stroke="var(--ds-line-soft)" />
+                    <XAxis {...xAxisProps} />
+                    <YAxis hide domain={[0, "auto"]} />
+                    {tooltip}
+                    <Bar
+                      dataKey={chartMetric}
+                      name={t(chartMetric === "revenue" ? "Revenue" : "Orders")}
+                      fill="var(--dashboard-accent)"
+                      radius={[4, 4, 0, 0]}
+                      maxBarSize={48}
+                      isAnimationActive={false}
+                    />
+                  </BarChart>
+                </ResponsiveContainer>
               ) : (
                 <ResponsiveContainer width="100%" height="100%">
                   <AreaChart
@@ -948,7 +999,12 @@ export function DashboardReport({ analyticsView = false }: { analyticsView?: boo
                       </linearGradient>
                     </defs>
                     <CartesianGrid vertical={false} stroke="var(--ds-line-soft)" />
-                    <XAxis {...xAxisProps} />
+                    <XAxis
+                      {...xAxisProps}
+                      interval={0}
+                      ticks={homeTicks}
+                      padding={{ left: 4, right: 4 }}
+                    />
                     <YAxis hide domain={[0, "auto"]} />
                     {tooltip}
                     <Area
@@ -981,6 +1037,17 @@ export function DashboardReport({ analyticsView = false }: { analyticsView?: boo
                       }}
                       isAnimationActive={false}
                     />
+                    {lastPoint ? (
+                      <ReferenceDot
+                        x={lastPoint.date}
+                        y={lastPoint[chartMetric]}
+                        r={4}
+                        fill="var(--color-card)"
+                        stroke="var(--dashboard-accent)"
+                        strokeWidth={2}
+                        ifOverflow="visible"
+                      />
+                    ) : null}
                   </AreaChart>
                 </ResponsiveContainer>
               )}
@@ -1051,7 +1118,16 @@ export function DashboardReport({ analyticsView = false }: { analyticsView?: boo
               </div>
             </div>
             <div className="dashboard-panel sc-home-kpi">
-              <p className="sc-home-label">{ar ? "متوسط الطلب" : "Average order"}</p>
+              <p
+                className="sc-home-label"
+                title={
+                  ar
+                    ? "المبيعات المدفوعة مقسومة على عدد الطلبات بالفترة"
+                    : "Paid sales divided by the orders in the period"
+                }
+              >
+                {ar ? "المبيعات لكل طلب" : "Sales per order"}
+              </p>
               <div className="sc-home-kpi-row">
                 <span className="sc-home-kpi-value" dir="ltr">
                   {money(averageOrder)}
@@ -1128,13 +1204,22 @@ export function DashboardReport({ analyticsView = false }: { analyticsView?: boo
                           </span>
                           <span className="sc-home-muted">
                             <bdi dir="ltr">#{order.orderNumber}</bdi>
+                            {" · "}
+                            <time dateTime={order.createdAt}>
+                              {new Date(order.createdAt).toLocaleString(locale, {
+                                month: "short",
+                                day: "numeric",
+                                hour: "2-digit",
+                                minute: "2-digit",
+                              })}
+                            </time>
                           </span>
                         </span>
                         <span className="sc-home-order-status">
                           <StatusPill value={order.status} tones={ORDER_STATUS_TONES} />
                         </span>
                         <span className="sc-home-order-pay">
-                          {t(statusLabel(order.paymentStatus.toLowerCase()))}
+                          {paymentLabel(order.paymentStatus)}
                         </span>
                         <span className="sc-home-order-total" dir="ltr">
                           {money(order.total, order.currency || "USD")}
@@ -1152,7 +1237,9 @@ export function DashboardReport({ analyticsView = false }: { analyticsView?: boo
           <section className="dashboard-panel sc-home-box" aria-labelledby="sc-home-top-title">
             <div className="sc-home-box-head">
               <h2 id="sc-home-top-title">{ar ? "الأكثر مبيعاً" : t("Top selling products")}</h2>
-              <span className="sc-home-muted">{periodLabel}</span>
+              <span className="sc-home-muted" title={periodLabel}>
+                {shortPeriod}
+              </span>
             </div>
             {snapshot.topProducts.length ? (
               <ol className="sc-home-top">
@@ -1293,6 +1380,16 @@ export function DashboardReport({ analyticsView = false }: { analyticsView?: boo
               </>
             ) : null}
           </span>
+          {/* Phones have no room for Export beside the period; it sits here. */}
+          <button
+            type="button"
+            disabled={loading || refreshing || period !== snapshotPeriod || Boolean(error)}
+            className="dashboard-button sc-home-ghost sc-home-foot-export"
+            onClick={exportReport}
+          >
+            <Download className="size-[15px]" aria-hidden="true" />
+            {t("Export report")}
+          </button>
           <button
             type="button"
             onClick={() => void load(true)}

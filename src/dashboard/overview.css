@@ -1676,3 +1676,49 @@
   flex: none;
   width: auto;
 }
+/* Review fixes: the task row fills its width; Export is an outlined .btn;
+   box headers line up; Export moves to the foot on phones. */
+.dashboard-theme-scope .sc-home-needs-list[data-count] {
+  grid-template-columns: repeat(var(--needs-count, 5), minmax(0, 1fr));
+}
+.dashboard-theme-scope .sc-home .sc-home-export {
+  border-color: var(--color-border);
+  background: var(--color-card);
+  color: var(--color-foreground);
+}
+.dashboard-theme-scope .sc-home .sc-home-box-head {
+  min-height: 0;
+}
+.dashboard-theme-scope .sc-home .sc-home-box-head .sc-ov-link {
+  min-height: 0;
+  padding: 0;
+}
+.dashboard-theme-scope .sc-home .sc-home-foot-export {
+  display: none;
+}
+.dashboard-theme-scope .sc-home-stats dd {
+  white-space: nowrap;
+}
+.dashboard-theme-scope .sc-home-foot > :first-child {
+  margin-inline-end: auto;
+}
+@media (max-width: 1279px) {
+  .dashboard-theme-scope .sc-home-needs-list[data-count] {
+    grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+  }
+}
+@media (max-width: 767px) {
+  .dashboard-theme-scope .sc-home-needs-list[data-count] {
+    display: block;
+  }
+  .dashboard-theme-scope .sc-home .sc-home-foot-export {
+    display: inline-flex;
+    min-height: 44px;
+  }
+  .dashboard-theme-scope .sc-home-foot {
+    flex-wrap: wrap;
+  }
+  .dashboard-theme-scope .sc-home-foot > :first-child {
+    flex-basis: 100%;
+  }
+}

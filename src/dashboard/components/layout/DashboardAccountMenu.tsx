@@ -32,9 +32,12 @@ import { useLocation } from "wouter";
 export default function DashboardAccountMenu({
   placement,
   onNavigate,
+  closeWhen = false,
 }: {
   placement: "sidebar" | "phone";
   onNavigate?: () => void;
+  /** Close when the drawer that holds the menu closes. */
+  closeWhen?: boolean;
 }) {
   const { lang, setLang, t } = useLanguage();
   const { theme, toggleTheme } = useTheme();
@@ -48,6 +51,10 @@ export default function DashboardAccountMenu({
   const roleLabel = identity.role
     ? t(identity.role === "admin" ? "Administrator" : "Editor")
     : t("Staff");
+
+  useEffect(() => {
+    if (closeWhen) setOpen(false);
+  }, [closeWhen]);
 
   useEffect(() => {
     if (!open) return;
@@ -97,7 +104,11 @@ export default function DashboardAccountMenu({
       className="dashboard-account"
       data-placement={placement}
       onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+        // Safari and Firefox on macOS don't focus a clicked button, so a click
+        // inside the menu blurs with no relatedTarget: only close when focus
+        // really moved elsewhere. Clicks outside close it from mousedown.
+        if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget))
+          setOpen(false);
       }}
     >
       <button
@@ -152,7 +163,6 @@ export default function DashboardAccountMenu({
             type="button"
             role="menuitem"
             className="dashboard-account-item dashboard-theme-toggle"
-            aria-pressed={theme === "dark"}
             onClick={() => toggleTheme()}
           >
             {theme === "dark" ? (

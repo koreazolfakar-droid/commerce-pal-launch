@@ -140,12 +140,16 @@ export async function loadDashboardHomePreviousPeriod(
 ): Promise<{ totalSales: number; orders: number; trend: DashboardHomeTrendPoint[] }> {
   await requireDashboardStaff();
 
-  const currentStart = new Date();
+  // The same elapsed time, `days` earlier: today so far against yesterday up
+  // to the same hour, so a period that is still running is not set against a
+  // finished one.
+  const now = new Date();
+  const currentStart = new Date(now);
   currentStart.setUTCDate(currentStart.getUTCDate() - (days - 1));
   currentStart.setUTCHours(0, 0, 0, 0);
-  const end = new Date(currentStart.getTime() - 1);
-  const start = new Date(currentStart);
-  start.setUTCDate(start.getUTCDate() - days);
+  const shift = days * 24 * 60 * 60 * 1000;
+  const start = new Date(currentStart.getTime() - shift);
+  const end = new Date(now.getTime() - shift);
 
   const { data, error } = await looseSupabase.rpc("get_dashboard_home_snapshot", {
     p_start: start.toISOString(),

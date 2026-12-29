@@ -1,6 +1,6 @@
 import { preloadDashboardRoute } from "@/dashboard/config/routes";
 import { useLanguage } from "@/dashboard/i18n";
-import { LayoutDashboard, Menu, Package, ShoppingBag } from "lucide-react";
+import { Ellipsis, House, Package, ShoppingBag } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { loadDashboardOrderStats } from "@/dashboard/data/orders";
 import DashboardNewMenu, { NewMenuPlusIcon } from "@/dashboard/components/layout/DashboardNewMenu";
@@ -22,16 +22,22 @@ export default function MobileBottomNav({ onMore, open }: { onMore: () => void; 
   const newOrders = orderStats.data?.new ?? 0;
   const items = [
     // The section is "Dashboard"; its full name does not fit a sixth of a 320px screen.
-    { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard, short: "Home" },
+    { label: "Dashboard", href: "/dashboard", icon: House, short: "Home" },
     { label: "Orders", href: "/dashboard/orders", icon: ShoppingBag },
     { label: "Products", href: "/dashboard/products", icon: Package },
   ];
-  const renderItem = ({ label, href, icon: Icon, short }: (typeof items)[number] & { short?: string }) => {
+  const renderItem = ({
+    label,
+    href,
+    icon: Icon,
+    short,
+  }: (typeof items)[number] & { short?: string }) => {
     const active =
       href === "/dashboard"
         ? location === href || location === "/dashboard/"
         : href === "/dashboard/products"
-          ? location === href || (location.startsWith(href + "/") && !location.startsWith("/dashboard/products/new"))
+          ? location === href ||
+            (location.startsWith(href + "/") && !location.startsWith("/dashboard/products/new"))
           : location.startsWith(href);
     return (
       <button
@@ -98,7 +104,7 @@ export default function MobileBottomNav({ onMore, open }: { onMore: () => void; 
           className={`dashboard-mobile-nav-item flex min-w-0 flex-col items-center justify-center gap-1 px-1 text-[11px] font-medium ${open ? "is-active text-primary" : "text-muted-foreground"}`}
         >
           <span className="dashboard-mobile-nav-icon grid size-9 place-items-center rounded-xl">
-            <Menu className="size-[22px]" strokeWidth={1.7} />
+            <Ellipsis className="size-[22px]" strokeWidth={1.7} />
           </span>
           <span>{t("More")}</span>
         </button>

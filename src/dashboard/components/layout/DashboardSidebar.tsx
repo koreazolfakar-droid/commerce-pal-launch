@@ -19,6 +19,7 @@ import DashboardNewMenu, { NewMenuPlusIcon } from "@/dashboard/components/layout
 import {
   BarChart3,
   Boxes,
+  House,
   Search,
   ClipboardList,
   ClipboardPlus,
@@ -91,6 +92,11 @@ const iconMap: Record<string, typeof LayoutDashboard> = {
   ClipboardPlus,
   Shapes,
   ShieldCheck,
+};
+
+/** Sidebar-only names from the approved mockup; page titles keep theirs. */
+const SIDEBAR_LABELS: Record<string, string> = {
+  "/dashboard/products": "All products",
 };
 
 // Keep one canonical destination in the sidebar even if the route registry
@@ -249,15 +255,17 @@ export default function Sidebar({
   const footerSections = visibleSections.filter((section) => section.label === "Administration");
 
   const renderItem = (item: (typeof visibleSections)[number]["items"][number]) => {
-    const Icon = iconMap[item.icon] ?? LayoutDashboard;
+    // The mockup draws Home as a house.
+    const Icon = item.href === "/dashboard" ? House : (iconMap[item.icon] ?? LayoutDashboard);
+    const label = SIDEBAR_LABELS[item.href] ?? item.label;
     const active = isActive(item.href);
     const badge = badgeFor(item.href);
     return (
       <button
         key={item.href}
         type="button"
-        aria-label={badge ? `${t(item.label)}, ${badge.value} ${badge.label}` : t(item.label)}
-        title={t(item.label)}
+        aria-label={badge ? `${t(label)}, ${badge.value} ${badge.label}` : t(label)}
+        title={t(label)}
         aria-current={active ? "page" : undefined}
         onMouseEnter={() => void preloadDashboardRoute(item.href)}
         onFocus={() => void preloadDashboardRoute(item.href)}
@@ -274,7 +282,7 @@ export default function Sidebar({
           strokeWidth={1.8}
           aria-hidden="true"
         />
-        <span className="dashboard-sidebar-label min-w-0 flex-1 truncate">{t(item.label)}</span>
+        <span className="dashboard-sidebar-label min-w-0 flex-1 truncate">{t(label)}</span>
         {badge ? (
           <span
             aria-hidden="true"
@@ -317,7 +325,7 @@ export default function Sidebar({
             {!section.untitled ? (
               <span className="dashboard-sidebar-label">{t(section.label)}</span>
             ) : null}
-            {hidden.length > 0 && !collapsed ? (
+            {hidden.length > 0 && !collapsed && (expanded || moreCount > 0) ? (
               <button
                 type="button"
                 className="dashboard-sidebar-more"
@@ -363,7 +371,11 @@ export default function Sidebar({
         className={`dashboard-sidebar sidebar-polished fixed inset-y-0 start-0 z-50 flex w-[min(90vw,336px)] flex-col overscroll-contain pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] transition-transform duration-200 ${mobileOpen ? "max-lg:translate-x-0" : lang === "ar" ? "max-lg:translate-x-full" : "max-lg:-translate-x-full"}`}
       >
         <div className="dashboard-sidebar-brand flex items-center gap-1">
-          <DashboardAccountMenu placement="sidebar" onNavigate={() => setMobileOpen(false)} />
+          <DashboardAccountMenu
+            placement="sidebar"
+            closeWhen={smallSidebar && !mobileOpen}
+            onNavigate={() => setMobileOpen(false)}
+          />
           <button
             type="button"
             onClick={onToggleCollapsed}
@@ -417,7 +429,8 @@ export default function Sidebar({
           className="dashboard-sidebar-search flex items-center"
           onClick={() => {
             setMobileOpen(false);
-            openDashboardSearch();
+            // Open once the drawer has closed, so focus returns to the page.
+            requestAnimationFrame(() => openDashboardSearch());
           }}
           aria-label={t("Search workspace")}
           title={t("Search workspace")}

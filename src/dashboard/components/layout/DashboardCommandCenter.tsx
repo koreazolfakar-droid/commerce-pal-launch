@@ -84,8 +84,11 @@ export default function DashboardCommandCenter({ variant = "field" }: { variant?
         }
       }
     };
+    // A click on a search field is an explicit ask, so only a modal dialog
+    // (never the chat panel or the closing drawer) stops it.
     const external = () => {
-      if (document.querySelector('[role="dialog"]')) return;
+      if (document.querySelector('[role="dialog"][aria-modal="true"]:not(#dashboard-sidebar-navigation)'))
+        return;
       setQuery("");
       setOpen(true);
     };

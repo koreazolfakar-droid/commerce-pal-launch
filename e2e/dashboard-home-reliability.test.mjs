@@ -133,8 +133,14 @@ const choosePeriod = (tree, days) =>
     tree,
     (node) => node.type === "button" && node.props["data-period"] === days,
   ).props.onClick();
-// The home page names the period its figures belong to on its root.
-const reportPeriod = (tree) => tree.props["data-report-period"];
+// The home page names the period its figures belong to on its root, and the
+// same words show on the page (the top-sellers note's title).
+const reportPeriod = (tree) => {
+  const period = tree.props["data-report-period"];
+  const shown = find(tree, (node) => node.props.className === "sc-home-muted" && node.props.title === period);
+  assert.ok(shown, "the period is shown on the page: " + period);
+  return period;
+};
 const settle = async () => { await Promise.resolve(); await Promise.resolve(); };
 
 function snapshot(days, sales = 300) {

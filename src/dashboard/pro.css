@@ -1442,3 +1442,12 @@ html:not(.dark) .dashboard-theme-scope :where([class~="bg-slate-100"][class~="te
     min-height: 44px;
   }
 }
+/* Phone top bar: 36px-looking icons with 44px touch targets. */
+@media (max-width: 1023px) {
+  .dashboard-theme-scope .dashboard-command-trigger[data-variant="icon"],
+  .dashboard-theme-scope .dashboard-header-messages {
+    inline-size: 44px;
+    block-size: 44px;
+    min-height: 44px;
+  }
+}

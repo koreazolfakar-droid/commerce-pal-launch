@@ -130,7 +130,6 @@ test("dashboard command navigation keeps five reachable mobile actions and conte
   ]);
 
   assert.match(dashboard, /<MobileBottomNav onMore=/);
-  // Six equal places: the register joined the five earlier destinations.
   // Approved mockup: Home, Orders, New, Products, More.
   assert.match(dashboard, /dashboard-mobile-nav-grid grid min-h-\[64px\] grid-cols-5/);
   // The point of sale is "New sale" in the New sheet (and stays in More).

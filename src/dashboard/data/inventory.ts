@@ -424,7 +424,7 @@ export async function loadInventorySummary(threshold = 10): Promise<InventorySum
   });
 
   throwIfError(error as never, "Loading inventory summary failed");
-  const summary = data?.[0];
+  const summary = Array.isArray(data) ? data[0] : (data as InventorySummaryRow | null);
 
   return {
     totalUnits: Number(summary?.total_units ?? 0),

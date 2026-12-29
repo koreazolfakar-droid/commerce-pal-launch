@@ -36,7 +36,7 @@ test("all dashboard navigation and disclosure behavior remains intact", () => {
   assert.match(sidebar, /index < limit \|\| item\.href === activeHref/);
   assert.match(sidebar, /navigate\(item\.href\)/);
   assert.match(sidebar, /aria-current=\{active \? "page" : undefined\}/);
-  assert.match(sidebar, /title=\{t\(item\.label\)\}/);
+  assert.match(sidebar, /title=\{t\(label\)\}/);
   assert.match(sidebar, /onClick=\{\(\) => window\.open\(SITE_URL, "_blank", "noopener,noreferrer"\)\}/);
   assert.match(routes, /path: "\/dashboard\/products\/new"/);
 });

@@ -49,7 +49,8 @@ async function assertHeaderBrand(src) {
   assert.ok(await header.evaluate((el) => el.scrollWidth <= el.clientWidth + 1), "header overflows");
   const search = header.locator('button[aria-label="Search workspace"]');
   assert.ok(await search.isVisible(), "search stays visible");
-  assert.ok((await search.boundingBox()).width >= 36, "search stays touchable");
+  const box = await search.boundingBox();
+  assert.ok(box.width >= 44 && box.height >= 44, "search stays touchable (44px)");
 }
 
 try {
