@@ -2,7 +2,7 @@ import { CONDITION_LABELS, productCondition, readCatalogDetails, type CatalogDet
 import { usedPhoneProducts } from "@/lib/usedPhones";
 import { publicSupabase } from "@/integrations/supabase/publicClient";
 import type { Json, Tables } from "@/integrations/supabase/types";
-import type { StoreCollection, StoreProduct } from "@/lib/storeTypes";
+import type { StoreCollection, StoreCollectionCovers, StoreProduct } from "@/lib/storeTypes";
 import { buildCatalogIndex, categoryDefinition } from "@/lib/taxonomy";
 import { productSearchScore, textSearchScore } from "@/lib/searchRanking";
 import { specificationGroups } from "@/lib/productSpecifications";
@@ -1310,6 +1310,37 @@ export async function fetchCollections(first = 100): Promise<StoreCollection[]> 
 
   const rows = assertResult(collectionResult, "collections");
   return rows.map(mapCollection);
+}
+
+/**
+ * The picture of the first product that has one, in the order of the collection's
+ * page. Apart from the collections themselves: every page of the store loads those.
+ */
+export async function fetchCollectionCovers(first = 100): Promise<StoreCollectionCovers> {
+  const result = await publicSupabase
+    .from("store_collections")
+    // "!inner" skips products without a picture.
+    .select(
+      "id,cover:store_collection_products(product:store_products!inner(images:store_product_images!inner(url,thumbnail_url)))",
+    )
+    .eq("is_active", true)
+    .eq("cover.product.status", "active")
+    .order("sort_order", { referencedTable: "cover" })
+    .order("product_id", { referencedTable: "cover" })
+    .limit(1, { referencedTable: "cover" })
+    .order("is_primary", { referencedTable: "cover.product.images", ascending: false })
+    .order("sort_order", { referencedTable: "cover.product.images" })
+    .limit(1, { referencedTable: "cover.product.images" })
+    .order("sort_order", { ascending: true })
+    .order("title", { ascending: true })
+    .limit(Math.max(0, first));
+
+  const covers: StoreCollectionCovers = {};
+  for (const { id, cover } of assertResult(result, "collection covers")) {
+    const image = cover[0]?.product.images[0];
+    if (image) covers[id] = { url: image.url, thumbnailUrl: image.thumbnail_url || undefined };
+  }
+  return covers;
 }
 
 const SMALL_COLLECTION_FAST_PATH_MAX = 12;
