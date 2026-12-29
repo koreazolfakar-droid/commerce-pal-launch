@@ -10,6 +10,7 @@ import {
   fetchCatalogProducts,
   fetchCatalogPreviewProducts,
   fetchCollectionByHandle,
+  fetchCollectionCovers,
   fetchCollections,
   fetchHomepageProducts,
   fetchHomepageConfiguredProducts,
@@ -164,6 +165,15 @@ export const collectionsQueryOptions = () =>
     staleTime: BRAND_COLLECTION_STALE_TIME,
     retry: QUERY_RETRY_COUNT,
     retryDelay,
+  });
+
+/** Only for the page that lists the collections. It works without them, so one try is enough. */
+export const collectionCoversQueryOptions = () =>
+  queryOptions({
+    queryKey: ["supabase", "collection-covers"],
+    queryFn: () => fetchCollectionCovers(500),
+    staleTime: BRAND_COLLECTION_STALE_TIME,
+    retry: false,
   });
 
 export const navigationCatalogQueryOptions = () =>

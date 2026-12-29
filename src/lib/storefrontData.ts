@@ -1,5 +1,5 @@
 import * as nativeStore from "@/lib/nativeStore";
-import type { StoreCollection, StoreProduct } from "@/lib/storeTypes";
+import type { StoreCollection, StoreCollectionCovers, StoreProduct } from "@/lib/storeTypes";
 
 /**
  * Native Space Call storefront gateway.
@@ -38,6 +38,10 @@ export function fetchProductByHandle(handle: string): Promise<StoreProduct | nul
 
 export function fetchCollections(first = 100): Promise<StoreCollection[]> {
   return nativeStore.fetchCollections(first);
+}
+
+export function fetchCollectionCovers(first = 100): Promise<StoreCollectionCovers> {
+  return nativeStore.fetchCollectionCovers(first);
 }
 
 export function fetchCollectionByHandle(

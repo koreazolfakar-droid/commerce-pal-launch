@@ -4,7 +4,7 @@
 //   node e2e/helpers/prepare-commerce-stack.mjs && bun run test:collections
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { after, before, beforeEach, describe, test } from "node:test";
+import { after, afterEach, before, beforeEach, describe, test } from "node:test";
 import sharp from "sharp";
 
 import { BASE_URL, customerPage, snap, startCareUi } from "./care/ui-harness.mjs";
@@ -423,6 +423,116 @@ test("from an empty form to the store and back: create, fill, order, publish, de
     "the products stay",
   );
   await close(page);
+});
+
+describe("the Collections page of the store", () => {
+  const shot = (name) => `${BASE_URL}/storage/v1/object/${name}.png`;
+  const tile = (page, item) => page.locator(`main a[href="/collections/${item.handle}"]`);
+  const wantsPictures = (url) => decodeURIComponent(url).includes("store_product_images");
+  const shopper = async (options) => {
+    const page = await customerPage(ui.browser, null, options);
+    page.setDefaultTimeout(20_000);
+    page.failures = [];
+    page.on("pageerror", (error) => page.failures.push(error.message));
+    await page.route(/collection-fixture|\/storage\/v1\/object\//, (route) =>
+      route.request().url().includes("broken")
+        ? route.fulfill({ status: 404, body: "" })
+        : route.fulfill({ contentType: "image/png", body: tallPicture }),
+    );
+    return page;
+  };
+  const link = (item, indexes) =>
+    sql`insert into public.store_collection_products ${sql(
+      indexes.map((index, sort_order) => ({
+        collection_id: item.id,
+        product_id: products[index],
+        sort_order,
+      })),
+    )}`;
+  let borrowed, own, drafted, full, empty;
+
+  beforeEach(async () => {
+    const image = { thumbnail_url: null, sort_order: 0, is_primary: true };
+    // Number 0 has no picture, number 58 is a draft.
+    await sql`insert into public.store_product_images ${sql([
+      { ...image, product_id: products[2], url: shot("other"), is_primary: false },
+      {
+        ...image,
+        product_id: products[2],
+        url: shot("main"),
+        thumbnail_url: shot("small"),
+        sort_order: 1,
+      },
+      { ...image, product_id: products[3], url: shot("full"), thumbnail_url: shot("broken") },
+      { ...image, product_id: products[58], url: shot("draft") },
+    ])}`;
+    borrowed = await collection("Borrowed");
+    own = await collection("Own", { image_url: PICTURE });
+    drafted = await collection("Drafted");
+    full = await collection("Full");
+    empty = await collection("Nothing");
+    await link(borrowed, [0, 2, 3]);
+    await link(own, [2]);
+    await link(drafted, [58, 2]);
+    await link(full, [3]);
+  });
+  afterEach(() => sql`delete from public.store_product_images where product_id = any(${products})`);
+
+  test("shows the collection's own picture, else the first one of its products", async () => {
+    for (const options of [{ lang: "en" }, { lang: "ar", mobile: true }]) {
+      const page = await shopper(options);
+      await page.goto(`${BASE_URL}/collections`, { waitUntil: "domcontentloaded" });
+      for (const [item, src] of [
+        [borrowed, shot("small")],
+        [own, PICTURE],
+        [drafted, shot("small")],
+        // Its small picture is gone, so the full one takes its place.
+        [full, shot("full")],
+      ]) {
+        const image = tile(page, item).locator(`img[src="${src}"]`);
+        await image.scrollIntoViewIfNeeded({ timeout: 90_000 });
+        await image.evaluate((node) => node.decode());
+        assert.equal(await tile(page, item).locator("img").count(), 1, item.title);
+        // Tall as it is, the picture stays inside its tile.
+        const [inner, outer] = [await image.boundingBox(), await tile(page, item).boundingBox()];
+        assert.ok(inner.height < outer.height && inner.width <= outer.width, item.title);
+      }
+      assert.equal(await tile(page, empty).locator("img").count(), 0);
+      assert.equal(await tile(page, empty).locator("svg").count(), 1);
+      const wide = () => document.documentElement.scrollWidth - innerWidth;
+      assert.ok((await page.evaluate(wide)) <= 0);
+      await snap(page, `store-collections-${options.lang}`);
+      await close(page);
+    }
+  });
+
+  test("sends the pictures with the page, and asks for them on no other page", async () => {
+    const html = await (await fetch(`${BASE_URL}/collections`)).text();
+    assert.ok(html.includes(`src="${shot("small")}"`));
+
+    const page = await shopper();
+    const asked = [];
+    await page.route(
+      (url) => url.pathname.endsWith("/store_collections") && wantsPictures(url.href),
+      (route) => {
+        asked.push(route.request().url());
+        return route.abort("connectionreset");
+      },
+    );
+    // The pictures of the server stay: the browser neither drops nor asks for them.
+    await page.goto(`${BASE_URL}/collections`, { waitUntil: "networkidle" });
+    assert.equal(await tile(page, borrowed).locator(`img[src="${shot("small")}"]`).count(), 1);
+    await page.goto(`${BASE_URL}/about`, { waitUntil: "networkidle" });
+    assert.deepEqual(asked, []);
+
+    // Without the pictures the page still lists every collection.
+    await page.locator('header a[href="/collections"]').first().click();
+    await tile(page, own).locator("img").waitFor();
+    await tile(page, borrowed).locator("svg").waitFor();
+    assert.ok(asked.length);
+    assert.equal(await page.locator(`main a[href*="${prefix.toLowerCase()}"]`).count(), 5);
+    await close(page);
+  });
 });
 
 describe("products of a collection", () => {
@@ -926,7 +1036,7 @@ describe("the list", () => {
           [shot("main"), PICTURE, null, null],
           as,
         );
-        // The store shows only a picture that was chosen for the collection.
+        // Staff can still find it, to choose a better picture.
         await main(page)
           .getByRole("button", { name: /^No own image/ })
           .click();

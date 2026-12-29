@@ -1,19 +1,28 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useSuspenseQuery } from "@tanstack/react-query";
+import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
+import { Layers3 } from "lucide-react";
 
 import { BottomNav } from "@/components/BottomNav";
+import { ProductImage } from "@/components/ProductImage";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { collectionTitle } from "@/lib/collectionText";
 import { useLanguage } from "@/lib/i18n";
-import { collectionsQueryOptions } from "@/lib/queries";
+import { collectionCoversQueryOptions, collectionsQueryOptions } from "@/lib/queries";
 import { absoluteUrl, canonicalLink, jsonLd } from "@/lib/seo";
 import { STORE_NAME } from "@/lib/storeConfig";
 import type { StoreCollection } from "@/lib/storeTypes";
 import { displayCollections } from "@/lib/taxonomy";
 
 export const Route = createFileRoute("/collections/")({
-  loader: ({ context }) => context.queryClient.ensureQueryData(collectionsQueryOptions()),
+  loader: async ({ context }) => {
+    const [collections, covers] = await Promise.all([
+      context.queryClient.ensureQueryData(collectionsQueryOptions()),
+      // The page lists the collections without pictures too.
+      context.queryClient.ensureQueryData(collectionCoversQueryOptions()).catch(() => null),
+    ]);
+    return { collections, covers };
+  },
   head: ({ loaderData }) => ({
     meta: [
       { title: `All Collections — ${STORE_NAME}` },
@@ -42,8 +51,8 @@ export const Route = createFileRoute("/collections/")({
             "@context": "https://schema.org",
             "@type": "ItemList",
             name: `${STORE_NAME} collections`,
-            numberOfItems: loaderData.length,
-            itemListElement: loaderData.map((collection, index) => ({
+            numberOfItems: loaderData.collections.length,
+            itemListElement: loaderData.collections.map((collection, index) => ({
               "@type": "ListItem",
               position: index + 1,
               name: collection.title,
@@ -101,10 +110,17 @@ function CollectionsIndex() {
 
 function CollectionGrid({ collections }: { collections: StoreCollection[] }) {
   const { language } = useLanguage();
+  // Start from what the server sent, or its pictures vanish until the browser has its own.
+  const { covers: sentCovers } = Route.useLoaderData();
+  const { data: covers } = useQuery({
+    ...collectionCoversQueryOptions(),
+    initialData: sentCovers ?? undefined,
+  });
   return (
     <div className="mt-4 grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4">
       {collections.map((collection) => {
         const title = collectionTitle(collection, language);
+        const cover = covers?.[collection.id];
         return (
           <Link
             key={collection.id}
@@ -113,7 +129,7 @@ function CollectionGrid({ collections }: { collections: StoreCollection[] }) {
             className="flex flex-col overflow-hidden rounded-lg border bg-card shadow-card transition-shadow hover:shadow-card-hover"
           >
             <div className="aspect-4/3 bg-surface">
-              {collection.image && (
+              {collection.image ? (
                 <img
                   src={collection.image.url}
                   alt={title}
@@ -123,6 +139,17 @@ function CollectionGrid({ collections }: { collections: StoreCollection[] }) {
                   height={360}
                   className="h-full w-full object-cover"
                 />
+              ) : cover ? (
+                <ProductImage
+                  url={cover.thumbnailUrl}
+                  fallbackUrl={cover.url}
+                  alt=""
+                  className="aspect-4/3"
+                />
+              ) : (
+                <span className="grid h-full place-items-center text-muted-foreground/50">
+                  <Layers3 aria-hidden="true" className="size-10" strokeWidth={1.25} />
+                </span>
               )}
             </div>
             <div className="p-4">

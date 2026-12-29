@@ -89,3 +89,6 @@ export interface StoreCollection {
   seoDescription?: string;
   image: { url: string; altText: string | null } | null;
 }
+
+/** By collection id: a picture of its products, for a collection without its own. */
+export type StoreCollectionCovers = Record<string, { url: string; thumbnailUrl?: string }>;
