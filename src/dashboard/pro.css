@@ -526,6 +526,17 @@ html:not(.dark) .dashboard-theme-scope,
 .dashboard-theme-scope :is(.dashboard-button-primary, .dashboard-product-ai-start-button) svg {
   color: currentColor;
 }
+/* Pages that build their main action with Tailwind's bg-primary get the same
+   ink button, so every screen has one primary style in both themes. Small
+   chips and badges that use bg-primary (counts, dots) keep the accent. */
+.dashboard-theme-scope .dashboard-main :is(button, a)[class~="bg-primary"]:not([class*="rounded-full"]):not([class*="size-"]) {
+  border-color: var(--ds-ink);
+  background-color: var(--ds-ink);
+  color: var(--ds-ink-foreground);
+}
+.dashboard-theme-scope .dashboard-main :is(button, a)[class~="bg-primary"]:not([class*="rounded-full"]):not([class*="size-"]):hover:not(:disabled) {
+  background-color: var(--ds-ink-hover);
+}
 .dashboard-theme-scope :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="color"]):not([type="range"]), select, textarea) {
   border-color: var(--color-border);
   border-radius: var(--pro-radius-control);

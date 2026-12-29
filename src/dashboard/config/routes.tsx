@@ -52,7 +52,7 @@ type DashboardRouteDefinition = {
  * the drawer, the command center and "Related sections" all read it. */
 const NAVIGATION_GROUPS: { label: string; items: string[] }[] = [
   // Grouped by how often the shop uses them: the daily work first, the
-  // storefront and administration last (folded until opened).
+  // storefront and administration last.
   { label: "Daily work", items: ["Dashboard", "Orders", "Point of sale", "Messages"] },
   {
     label: "Products & stock",

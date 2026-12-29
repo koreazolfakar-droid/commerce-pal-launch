@@ -109,9 +109,6 @@ const uniqueNavigationSections = (() => {
 // The first group is the daily work, so phones and desktops share one order.
 const mobileSections = uniqueNavigationSections;
 
-// Rarely used groups start folded until the person opens them once.
-const DEFAULT_CLOSED_SECTIONS = ["Storefront & marketing", "Administration"];
-
 function Logo() {
   return (
     <div className="dashboard-brand flex min-w-0 items-center gap-2.5">
@@ -155,12 +152,7 @@ export default function Sidebar({
   const [closedSections, setClosedSections] = useState<string[]>([]);
   useEffect(() => {
     try {
-      const stored = readPreference("dashboard:closed-sections");
-      if (stored === null) {
-        setClosedSections(DEFAULT_CLOSED_SECTIONS);
-        return;
-      }
-      const saved = JSON.parse(stored);
+      const saved = JSON.parse(readPreference("dashboard:closed-sections") ?? "[]");
       if (Array.isArray(saved)) setClosedSections(saved.filter((v) => typeof v === "string"));
     } catch {
       /* ignore malformed preference */
@@ -262,6 +254,7 @@ export default function Sidebar({
         <div className="dashboard-sidebar-create px-3 pt-1">
           <DashboardNewMenu
             placement="sidebar"
+            closeWhen={smallSidebar && !mobileOpen}
             onNavigate={() => setMobileOpen(false)}
             trigger={({ open, toggle, menuId }) => (
               <button
@@ -276,9 +269,6 @@ export default function Sidebar({
               >
                 <NewMenuPlusIcon />
                 <span className="dashboard-sidebar-label flex-1 text-start">{t("New")}</span>
-                <span className="dashboard-sidebar-label dashboard-sidebar-create-hint" aria-hidden="true">
-                  {t("Quick product")}
-                </span>
               </button>
             )}
           />
@@ -336,7 +326,7 @@ export default function Sidebar({
                         <>
                           <span className="dashboard-sidebar-label min-w-0 flex-1 truncate">{t(item.label)}</span>
                             {item.href === "/dashboard/messages" && !unread.isError && (unread.data ?? 0) > 0 && (
-                              <span aria-label={String(unread.data) + " " + t("Unread messages")} className="dashboard-sidebar-badge rounded-full bg-primary px-2 py-0.5 text-xs font-bold text-primary-foreground">
+                              <span aria-label={String(unread.data) + " " + t("Unread messages")} className="dashboard-sidebar-badge dashboard-sidebar-label rounded-full bg-primary px-2 py-0.5 text-xs font-bold text-primary-foreground">
                                 {(unread.data ?? 0) > 99 ? "99+" : unread.data}
                               </span>
                             )}

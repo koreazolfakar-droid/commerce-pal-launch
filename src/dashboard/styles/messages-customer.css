@@ -1003,7 +1003,8 @@
     display: flex;
     flex: 1 1 0%;
     flex-direction: column;
-    width: 100%;
+    /* auto, not 100%: the framed panel keeps its 8px margins inside the column. */
+    width: auto;
     max-width: none;
     min-height: 0;
     padding: 1.25rem;

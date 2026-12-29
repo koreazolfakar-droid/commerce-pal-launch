@@ -73,7 +73,7 @@
 
 /* Groups */
 .dashboard-theme-scope .sidebar-polished .dashboard-sidebar-scroll {
-  padding: 10px 8px;
+  padding: 10px 8px 16px;
   scrollbar-width: thin;
   scrollbar-color: color-mix(in oklab, var(--color-foreground) 18%, transparent) transparent;
   scroll-padding-block: 10px;
@@ -221,15 +221,22 @@
 .dashboard-theme-scope .sidebar-polished .dashboard-sidebar-new-product svg {
   color: currentColor;
 }
-.dashboard-theme-scope .sidebar-polished .dashboard-sidebar-create-hint {
-  color: color-mix(in oklab, var(--ds-ink-foreground) 62%, transparent);
-  font-size: 11.5px;
-  font-weight: 500;
-}
 .dashboard-theme-scope .sidebar-polished .dashboard-sidebar-create {
   position: relative;
   z-index: 2;
   padding-block-end: 6px;
+  padding-inline: 8px;
+}
+/* The icon rail is 64px wide: the menu opens beside the button at full width. */
+@media (min-width: 1024px) {
+  .dashboard-theme-scope[data-sidebar-collapsed="true"] .sidebar-polished .dashboard-new-menu.is-sidebar .dashboard-new-menu-list {
+    inset-inline-end: auto;
+    inline-size: 232px;
+  }
+}
+.dark .dashboard-theme-scope .dashboard-sidebar.sidebar-polished {
+  --sc-side-active: #1a1b1f;
+  --sc-side-line: #2a2c31;
 }
 .dashboard-theme-scope .sidebar-polished .dashboard-sidebar-store {
   min-height: 34px;
@@ -492,7 +499,11 @@
   min-height: 48px;
   font-size: 14.5px;
 }
+/* Same box as the other bottom-bar icons (40 x 28), so every label lines up. */
 .dashboard-theme-scope .dashboard-mobile-nav-create-icon {
+  inline-size: 40px;
+  block-size: 28px;
+  border-radius: 9px;
   background: var(--ds-ink);
   color: var(--ds-ink-foreground);
 }

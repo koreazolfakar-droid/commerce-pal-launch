@@ -63,7 +63,7 @@ export default function MobileBottomNav({ onMore, open }: { onMore: () => void; 
               aria-controls={menuOpen ? menuId : undefined}
               className="dashboard-mobile-nav-item dashboard-mobile-nav-create flex h-full w-full min-w-0 flex-col items-center justify-center gap-1 px-1 text-[11px] font-medium text-muted-foreground"
             >
-              <span className="dashboard-mobile-nav-create-icon grid size-10 place-items-center rounded-xl">
+              <span className="dashboard-mobile-nav-create-icon grid size-9 place-items-center rounded-xl">
                 <NewMenuPlusIcon />
               </span>
               <span className="max-w-full truncate">{t("New")}</span>
