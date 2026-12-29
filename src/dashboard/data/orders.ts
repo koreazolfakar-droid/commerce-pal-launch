@@ -179,6 +179,30 @@ type DashboardOrderStatsRpcRow = {
   cancelled_count: number | string;
 };
 
+/** Counts per order status for the whole store, for the home page's
+ * "Needs you" row (same RPC the Orders page uses for its tabs). */
+export async function loadDashboardOrderStats(): Promise<DashboardOrderStats> {
+  await requireDashboardStaff();
+  return loadOrderStats();
+}
+
+/** Open orders not paid yet (cancelled ones left out), for "Needs you". */
+export async function loadDashboardUnpaidOrders(): Promise<{ count: number; total: number }> {
+  await requireDashboardStaff();
+  const { data, count, error } = await supabase
+    .from("store_orders")
+    .select("total", { count: "exact" })
+    .eq("payment_status", "unpaid")
+    .neq("status", "cancelled")
+    .limit(1000);
+  throwIfError(error, "Loading unpaid orders failed");
+  const rows = (data ?? []) as { total: number | string | null }[];
+  return {
+    count: count ?? rows.length,
+    total: rows.reduce((sum, row) => sum + (Number(row.total) || 0), 0),
+  };
+}
+
 async function loadOrderStats(): Promise<DashboardOrderStats> {
   const { data, error } = await looseSupabase.rpc("get_dashboard_order_stats");
   throwIfError(error, "Loading order stats failed");

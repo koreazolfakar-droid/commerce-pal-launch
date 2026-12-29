@@ -16,6 +16,9 @@ import {
   RefreshCw,
   ShoppingBag,
   Users,
+  MessageCircle,
+  CreditCard,
+  Layers3,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -32,14 +35,30 @@ import {
 } from "recharts";
 import { toast } from "@/dashboard/lib/toast";
 import { useLocation } from "wouter";
-import { loadDashboardHomeSnapshot, type DashboardHomeSnapshot } from "@/dashboard/data/home";
+import {
+  loadDashboardHomePreviousPeriod,
+  loadDashboardHomeSnapshot,
+  loadDashboardProductThumbnails,
+  type DashboardHomeSnapshot,
+  type DashboardHomeTrendPoint,
+} from "@/dashboard/data/home";
+import {
+  loadDashboardOrderStats,
+  loadDashboardUnpaidOrders,
+  type DashboardOrderStats,
+} from "@/dashboard/data/orders";
+import { useQuery } from "@tanstack/react-query";
+import { useCustomerAuth } from "@/components/customer-auth/CustomerAuthProvider";
+import { loadSupportUnreadCount } from "@/lib/supportChat";
 import { MONEY_LOCALE, dashboardLocale } from "@/dashboard/lib/format";
 
-type ReportPeriod = 7 | 30 | 90;
+type ReportPeriod = 1 | 7 | 30 | 90;
 type ChartMetric = "revenue" | "orders";
 type Tone = "success" | "warning" | "danger" | "info" | "neutral";
 
 const REPORT_PERIODS: ReportPeriod[] = [7, 30, 90];
+/** The home page also offers "Today", as in the approved mockup. */
+const HOME_PERIODS: ReportPeriod[] = [1, 7, 30, 90];
 
 const ORDER_STATUS_TONES: Record<string, Tone> = {
   new: "info",
@@ -212,6 +231,7 @@ function KpiCard({
   trend,
   sparkId,
   featured = false,
+  change = null,
 }: {
   icon: typeof BarChart3;
   label: string;
@@ -220,6 +240,8 @@ function KpiCard({
   trend?: number[];
   sparkId?: string;
   featured?: boolean;
+  /** How this period compares with the one before it, when it is known. */
+  change?: { text: string; tone: "up" | "down" | "flat" } | null;
 }) {
   const { t } = useLanguage();
   return (
@@ -231,6 +253,11 @@ function KpiCard({
         </span>
       </div>
       <div className="dashboard-kpi-value">{value}</div>
+      {change ? (
+        <div className="sc-ov-change" data-tone={change.tone}>
+          {change.text}
+        </div>
+      ) : null}
       <div className="dashboard-kpi-detail">{t(detail)}</div>
       {trend && sparkId ? <Sparkline id={sparkId} values={trend} /> : null}
     </div>
@@ -277,7 +304,8 @@ function EmptyState({ children }: { children: React.ReactNode }) {
 export default function DashboardHomePage({ analyticsView = false }: { analyticsView?: boolean }) {
   return (
     <div className="dashboard-home-page sc-ov-page">
-      <PageTitle eyebrow="Space Call" title={analyticsView ? "Analytics" : "Dashboard"} />
+      {/* Home draws its own heading (date line, title, period, export). */}
+      {analyticsView ? <PageTitle eyebrow="Space Call" title="Analytics" /> : null}
       <DashboardReport analyticsView={analyticsView} />
       {!analyticsView && <DashboardWorkTools />}
     </div>
@@ -299,15 +327,79 @@ export function DashboardReport({ analyticsView = false }: { analyticsView?: boo
   const [snapshotPeriod, setSnapshotPeriod] = useState<ReportPeriod>(30);
   const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
   const requestId = useRef(0);
-  const periodLabel = t(
-    snapshotPeriod === 7 ? "Last 7 days" : snapshotPeriod === 90 ? "Last 90 days" : "Last 30 days",
-  );
+  const periodLabel =
+    snapshotPeriod === 1
+      ? lang === "ar"
+        ? "اليوم"
+        : "Today"
+      : t(
+          snapshotPeriod === 7
+            ? "Last 7 days"
+            : snapshotPeriod === 90
+              ? "Last 90 days"
+              : "Last 30 days",
+        );
   const [, navigate] = useLocation();
   const [snapshot, setSnapshot] = useState<DashboardHomeSnapshot | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
   const [chartMetric, setChartMetric] = useState<ChartMetric>("revenue");
+  // Extras around the report: they never block it, and a failure only hides them.
+  const [previous, setPrevious] = useState<{
+    totalSales: number;
+    orders: number;
+    trend: DashboardHomeTrendPoint[];
+  } | null>(null);
+  const [orderStats, setOrderStats] = useState<DashboardOrderStats | null>(null);
+  const [unpaid, setUnpaid] = useState<{ count: number; total: number } | null>(null);
+  const [thumbs, setThumbs] = useState<Record<string, string>>({});
+  const { user } = useCustomerAuth();
+  const unread = useQuery({
+    queryKey: ["support-unread", user?.id],
+    queryFn: loadSupportUnreadCount,
+    enabled: Boolean(user?.id) && !analyticsView,
+    staleTime: 5000,
+    refetchInterval: 10000,
+    retry: false,
+    gcTime: 0,
+  });
+  const unreadCount = unread.isError ? 0 : (unread.data ?? 0);
+
+  useEffect(() => {
+    if (!updatedAt) return;
+    let current = true;
+    setPrevious(null);
+    void loadDashboardHomePreviousPeriod(snapshotPeriod)
+      .then((value) => current && setPrevious(value))
+      .catch(() => current && setPrevious(null));
+    if (!analyticsView) {
+      void loadDashboardOrderStats()
+        .then((value) => current && setOrderStats(value))
+        .catch(() => current && setOrderStats(null));
+      void loadDashboardUnpaidOrders()
+        .then((value) => current && setUnpaid(value))
+        .catch(() => current && setUnpaid(null));
+    }
+    return () => {
+      current = false;
+    };
+  }, [analyticsView, snapshotPeriod, updatedAt]);
+
+  // Pictures for the top sellers; a failure only leaves the grey tiles.
+  const topProductIds = (snapshot?.topProducts ?? [])
+    .map((product) => product.productId ?? "")
+    .join(",");
+  useEffect(() => {
+    if (analyticsView || !topProductIds) return;
+    let current = true;
+    void loadDashboardProductThumbnails(topProductIds.split(","))
+      .then((value) => current && setThumbs(value))
+      .catch(() => undefined);
+    return () => {
+      current = false;
+    };
+  }, [analyticsView, topProductIds]);
 
   const load = useCallback(
     async (manual = false) => {
@@ -376,9 +468,11 @@ export function DashboardReport({ analyticsView = false }: { analyticsView?: boo
     };
   }, [snapshot, chartMetric]);
 
+  const homeHeading = analyticsView ? null : <h1 className="sc-home-title">{t("Dashboard")}</h1>;
   if (loading && !snapshot) {
     return (
       <div className="sc-ov space-y-5" aria-busy="true">
+        {homeHeading}
         <div role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
           <RefreshCw className="size-4 animate-spin text-primary" />
           {t("Loading live dashboard data…")}
@@ -404,22 +498,25 @@ export function DashboardReport({ analyticsView = false }: { analyticsView?: boo
 
   if (error && !snapshot) {
     return (
-      <div role="alert" className="sc-ov-alert" data-tone="danger">
-        <AlertTriangle className="size-5 shrink-0" aria-hidden="true" />
-        <div className="min-w-0 flex-1 break-words">
-          <p className="font-semibold">{t("Dashboard data could not be loaded.")}</p>
-          <p className="mt-1">{error}</p>
+      <>
+        {homeHeading}
+        <div role="alert" className="sc-ov-alert" data-tone="danger">
+          <AlertTriangle className="size-5 shrink-0" aria-hidden="true" />
+          <div className="min-w-0 flex-1 break-words">
+            <p className="font-semibold">{t("Dashboard data could not be loaded.")}</p>
+            <p className="mt-1">{error}</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => void load(true)}
+            disabled={refreshing}
+            aria-busy={refreshing}
+            className="dashboard-button shrink-0"
+          >
+            {refreshing ? t("Loading live dashboard data…") : t("Retry")}
+          </button>
         </div>
-        <button
-          type="button"
-          onClick={() => void load(true)}
-          disabled={refreshing}
-          aria-busy={refreshing}
-          className="dashboard-button shrink-0"
-        >
-          {refreshing ? t("Loading live dashboard data…") : t("Retry")}
-        </button>
-      </div>
+      </>
     );
   }
 
@@ -442,6 +539,78 @@ export function DashboardReport({ analyticsView = false }: { analyticsView?: boo
     },
   ].filter((row) => row.value > 0);
   const topProductRevenue = Math.max(0, ...snapshot.topProducts.map((product) => product.revenue));
+  const percent = new Intl.NumberFormat(locale, {
+    maximumFractionDigits: 0,
+    signDisplay: "exceptZero",
+  });
+  const comparedWith = (current: number, before: number | undefined) => {
+    if (before === undefined || previous === null) return null;
+    if (before <= 0)
+      return current > 0
+        ? { text: t("New activity vs the previous period"), tone: "up" as const }
+        : null;
+    const change = ((current - before) / before) * 100;
+    const rounded = Math.round(change);
+    return {
+      text: `${percent.format(rounded)}% ${t("vs the previous period")}`,
+      tone: rounded > 0 ? ("up" as const) : rounded < 0 ? ("down" as const) : ("flat" as const),
+    };
+  };
+  const ar = lang === "ar";
+  // "Needs you", as in the approved mockup: new orders, unpaid orders, out of
+  // stock, low stock, unread messages. Only what has something waiting shows.
+  const needsYou = analyticsView
+    ? []
+    : [
+        {
+          key: "new",
+          count: orderStats?.new ?? 0,
+          title: ar ? "طلبات جديدة" : "New orders",
+          detail: ar ? "بانتظار التأكيد" : "Waiting to be confirmed",
+          href: "/dashboard/orders?status=new",
+          icon: ShoppingBag,
+          tone: "info" as Tone,
+        },
+        {
+          key: "unpaid",
+          count: unpaid?.count ?? 0,
+          title: ar ? "طلبات غير مدفوعة" : "Unpaid orders",
+          detail: unpaid
+            ? `${money(unpaid.total)} ${ar ? "لسا ما انقبضت" : "not collected yet"}`
+            : "",
+          href: "/dashboard/orders?payment=unpaid",
+          icon: CreditCard,
+          tone: "warning" as Tone,
+        },
+        {
+          key: "out",
+          count: snapshot.outOfStockVariants,
+          title: ar ? "نفد من المخزون" : "Out of stock",
+          detail: ar ? "منتجات كمّيتها صفر" : "Items at zero",
+          href: "/dashboard/inventory?attention=out",
+          icon: AlertTriangle,
+          tone: "danger" as Tone,
+        },
+        {
+          key: "low",
+          count: snapshot.lowStockVariants,
+          title: ar ? "مخزون منخفض" : "Low stock",
+          detail: ar ? "بين 1 و10 قطع" : "1 to 10 units left",
+          href: "/dashboard/inventory?attention=low",
+          icon: Layers3,
+          tone: "warning" as Tone,
+        },
+        {
+          key: "messages",
+          count: unreadCount,
+          title: ar ? "رسائل جديدة" : "New messages",
+          detail: ar ? "من العملاء" : "From customers",
+          href: "/dashboard/messages",
+          icon: MessageCircle,
+          tone: "info" as Tone,
+        },
+      ].filter((item) => item.count > 0);
+  const needsTotal = needsYou.reduce((sum, item) => sum + item.count, 0);
   const hasChartData = snapshot.trend.some((point) => point[chartMetric] > 0);
   const formatMetric = (value: number) =>
     chartMetric === "revenue" ? money(value) : integer(Math.round(value * 10) / 10);
@@ -519,6 +688,628 @@ export function DashboardReport({ analyticsView = false }: { analyticsView?: boo
       }
     />
   );
+
+  // ---------------------------------------------------------------- home
+  // The approved mockup (restructure-mockup.mjs, homeDesk / homePhone).
+  if (!analyticsView) {
+    const today = new Date().toLocaleDateString(locale, {
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+    });
+    const signed = new Intl.NumberFormat(locale, {
+      maximumFractionDigits: 1,
+      signDisplay: "exceptZero",
+    });
+    /** "+18.4%" against the period before, or null when there is nothing to compare. */
+    const percentChange = (current: number, before: number | undefined) => {
+      if (before === undefined || before <= 0) return null;
+      const change = Math.round(((current - before) / before) * 1000) / 10;
+      return {
+        text: `${signed.format(change)}%`,
+        tone: change > 0 ? "up" : change < 0 ? "down" : "flat",
+      } as const;
+    };
+    const metricValue = chartMetric === "revenue" ? snapshot.totalSales : snapshot.ordersLast30Days;
+    const metricBefore =
+      previous === null
+        ? undefined
+        : chartMetric === "revenue"
+          ? previous.totalSales
+          : previous.orders;
+    const heroChange = percentChange(metricValue, metricBefore);
+    const averageOrder = snapshot.ordersLast30Days
+      ? snapshot.totalSales / snapshot.ordersLast30Days
+      : 0;
+    const averageBefore =
+      previous && previous.orders ? previous.totalSales / previous.orders : undefined;
+    const orderDifference = previous === null ? null : snapshot.ordersLast30Days - previous.orders;
+    const beforeLabel =
+      snapshotPeriod === 1
+        ? ar
+          ? "عن مبارح"
+          : "vs yesterday"
+        : ar
+          ? `عن الـ ${integer(snapshotPeriod)} يوم اللي قبل`
+          : `vs the previous ${integer(snapshotPeriod)} days`;
+    const chartData = snapshot.trend.map((point, index) => ({
+      ...point,
+      previous: previous?.trend[index]?.[chartMetric] ?? null,
+    }));
+    const hiddenProducts = Math.max(0, snapshot.productCount - snapshot.activeProductCount);
+    const exportReport = () =>
+      downloadCsv(`space-call-report-${snapshotPeriod}d.csv`, [
+        ["Metric", "Value", "Period start", "Period end"],
+        ["Paid sales (USD)", snapshot.totalSales, snapshot.periodStart, snapshot.periodEnd],
+        ["Orders in period", snapshot.ordersLast30Days, snapshot.periodStart, snapshot.periodEnd],
+        ["Customers (current)", snapshot.customerCount, "", ""],
+        ["Products (current)", snapshot.productCount, "", ""],
+        ["Units on hand (current)", snapshot.totalUnits, "", ""],
+        ["Low-stock variants (current)", snapshot.lowStockVariants, "", ""],
+        ["Out-of-stock variants (current)", snapshot.outOfStockVariants, "", ""],
+      ]);
+    return (
+      <div
+        className="sc-ov sc-home"
+        aria-busy={loading || refreshing}
+        data-report-period={periodLabel}
+      >
+        <header className="dashboard-overview-header sc-home-head">
+          <div className="min-w-0">
+            <p className="sc-home-date">{today}</p>
+            <h1 className="sc-home-title">{t("Dashboard")}</h1>
+          </div>
+          <div className="dashboard-overview-tools sc-home-tools">
+            <div role="group" aria-label={t("Report period")} className="sc-ov-segment sc-home-seg">
+              {HOME_PERIODS.map((days) => (
+                <button
+                  key={days}
+                  type="button"
+                  data-period={days}
+                  aria-pressed={period === days}
+                  aria-label={days === 1 ? (ar ? "اليوم" : "Today") : t(`Last ${days} days`)}
+                  disabled={refreshing}
+                  onClick={() => setPeriod(days)}
+                >
+                  {days === 1
+                    ? ar
+                      ? "اليوم"
+                      : "Today"
+                    : ar
+                      ? `${integer(days)} ${days === 7 ? "أيام" : "يوم"}`
+                      : `${days} days`}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              disabled={loading || refreshing || period !== snapshotPeriod || Boolean(error)}
+              className="dashboard-button sc-home-ghost"
+              onClick={exportReport}
+              aria-label={t("Export report")}
+            >
+              <Download className="size-[15px]" aria-hidden="true" />
+              {t("Export")}
+            </button>
+          </div>
+        </header>
+
+        {loading || refreshing ? (
+          <div role="status" className="sc-ov-alert" data-tone="neutral">
+            <RefreshCw className="size-4 shrink-0 animate-spin" aria-hidden="true" />
+            <p>
+              {ar
+                ? "جارٍ تحديث التقرير… الأرقام المعروضة من آخر تحديث ناجح."
+                : "Updating report… Showing the last successfully loaded figures."}
+            </p>
+          </div>
+        ) : null}
+        {error ? (
+          <div role="alert" className="sc-ov-alert" data-tone="warning">
+            <AlertTriangle className="size-5 shrink-0" aria-hidden="true" />
+            <div className="min-w-0 flex-1 break-words">
+              <p className="font-semibold">
+                {ar
+                  ? "تعذّر تحديث التقرير. الأرقام أدناه من آخر تحديث ناجح."
+                  : "Report update failed. Figures below are from the last successful update."}
+              </p>
+              <p className="mt-1">{error}</p>
+            </div>
+            <button
+              type="button"
+              className="dashboard-button shrink-0"
+              disabled={loading || refreshing}
+              onClick={() => void load(true)}
+            >
+              {t("Retry")}
+            </button>
+          </div>
+        ) : null}
+
+        <section className="sc-ov-needs sc-home-needs" aria-labelledby="sc-ov-needs-title">
+          <div className="sc-home-section-head">
+            <h2 id="sc-ov-needs-title" className="sc-ov-needs-title">
+              {t("Needs you")}
+            </h2>
+            {needsTotal ? (
+              <span className="sc-home-muted">
+                {ar ? `${integer(needsTotal)} أشيا` : `${integer(needsTotal)} items`}
+              </span>
+            ) : null}
+          </div>
+          {needsYou.length ? (
+            <ul className="sc-ov-needs-list sc-home-needs-list" data-count={needsYou.length}>
+              {needsYou.map(({ key, count, title, detail, href, icon: Icon, tone }) => (
+                <li key={key}>
+                  <button
+                    type="button"
+                    className="sc-ov-needs-item sc-home-need"
+                    data-tone={tone}
+                    onClick={() => navigate(href)}
+                  >
+                    <span className="sc-ov-needs-icon" aria-hidden="true">
+                      <Icon className="size-4" />
+                    </span>
+                    <span className="sc-home-need-copy">
+                      <span className="sc-home-need-title">
+                        {integer(count)} {title}
+                      </span>
+                      {detail ? <span className="sc-home-need-detail">{detail}</span> : null}
+                    </span>
+                    <ChevronRight
+                      className="sc-ov-row-chevron dashboard-directional"
+                      aria-hidden="true"
+                    />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="sc-ov-needs-clear">
+              <CircleCheck className="size-4" aria-hidden="true" />
+              {t("Nothing is waiting for you right now.")}
+            </p>
+          )}
+        </section>
+
+        <div className="sc-home-main">
+          <section className="dashboard-panel sc-home-hero" aria-labelledby="sc-home-hero-title">
+            <div className="sc-home-hero-head">
+              <div className="min-w-0">
+                <h2 id="sc-home-hero-title" className="sc-home-label">
+                  {chartMetric === "revenue" ? t("Paid sales") : t("Orders")}
+                </h2>
+                <div className="sc-home-hero-value">
+                  <span dir="ltr" className="sc-home-big">
+                    {chartMetric === "revenue"
+                      ? money(snapshot.totalSales)
+                      : integer(snapshot.ordersLast30Days)}
+                  </span>
+                  {heroChange ? (
+                    <span className="sc-home-pill" data-tone={heroChange.tone}>
+                      <bdi dir="ltr">{heroChange.text}</bdi>
+                    </span>
+                  ) : null}
+                </div>
+                {metricBefore !== undefined ? (
+                  <p className="sc-home-muted">
+                    {beforeLabel} (
+                    <bdi dir="ltr">
+                      {chartMetric === "revenue" ? money(metricBefore) : integer(metricBefore)}
+                    </bdi>
+                    )
+                  </p>
+                ) : (
+                  <p className="sc-home-muted">{periodLabel}</p>
+                )}
+              </div>
+              <div
+                role="group"
+                aria-label={t("Chart metric")}
+                className="sc-ov-segment sc-home-seg"
+              >
+                {(["revenue", "orders"] as ChartMetric[]).map((metric) => (
+                  <button
+                    key={metric}
+                    type="button"
+                    aria-pressed={chartMetric === metric}
+                    onClick={() => setChartMetric(metric)}
+                  >
+                    {t(metric === "revenue" ? "Revenue" : "Orders")}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div
+              className="dashboard-chart sc-ov-chart sc-home-chart"
+              dir="ltr"
+              role={hasChartData ? "figure" : undefined}
+              aria-label={chartSummary || undefined}
+            >
+              {!hasChartData ? (
+                <EmptyState>
+                  {t(
+                    chartMetric === "revenue"
+                      ? "No sales in this period."
+                      : "No orders in this period.",
+                  )}
+                </EmptyState>
+              ) : (
+                <ResponsiveContainer width="100%" height="100%">
+                  <AreaChart
+                    accessibilityLayer
+                    data={chartData}
+                    margin={{ top: 8, right: 12, left: 12, bottom: 0 }}
+                  >
+                    <defs>
+                      <linearGradient id="sc-home-fill" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0" stopColor="var(--dashboard-accent)" stopOpacity={0.16} />
+                        <stop offset="1" stopColor="var(--dashboard-accent)" stopOpacity={0} />
+                      </linearGradient>
+                    </defs>
+                    <CartesianGrid vertical={false} stroke="var(--ds-line-soft)" />
+                    <XAxis {...xAxisProps} />
+                    <YAxis hide domain={[0, "auto"]} />
+                    {tooltip}
+                    <Area
+                      type="monotone"
+                      dataKey="previous"
+                      name={ar ? "الفترة اللي قبل" : "Previous period"}
+                      stroke="var(--color-muted-foreground)"
+                      strokeOpacity={0.7}
+                      strokeWidth={1.5}
+                      strokeDasharray="3 4"
+                      fill="none"
+                      dot={false}
+                      activeDot={false}
+                      connectNulls
+                      isAnimationActive={false}
+                    />
+                    <Area
+                      type="monotone"
+                      dataKey={chartMetric}
+                      name={t(chartMetric === "revenue" ? "Revenue" : "Orders")}
+                      stroke="var(--dashboard-accent)"
+                      strokeWidth={2.2}
+                      fill="url(#sc-home-fill)"
+                      dot={false}
+                      activeDot={{
+                        r: 4,
+                        fill: "var(--color-card)",
+                        stroke: "var(--dashboard-accent)",
+                        strokeWidth: 2,
+                      }}
+                      isAnimationActive={false}
+                    />
+                  </AreaChart>
+                </ResponsiveContainer>
+              )}
+            </div>
+            <dl className="sc-home-stats">
+              <div>
+                <dt>{t("Daily average")}</dt>
+                <dd>{formatMetric(trendSummary.average)}</dd>
+              </div>
+              <div>
+                <dt>{t("Best day")}</dt>
+                <dd>
+                  {trendSummary.best ? (
+                    <>
+                      <bdi>{formatMetric(trendSummary.best[chartMetric])}</bdi>{" "}
+                      <span className="sc-home-muted">
+                        {chartDate(trendSummary.best, locale, { month: "short", day: "numeric" })}
+                      </span>
+                    </>
+                  ) : (
+                    "—"
+                  )}
+                </dd>
+              </div>
+              <div>
+                <dt>
+                  {chartMetric === "revenue"
+                    ? ar
+                      ? "أيام فيها مبيعات"
+                      : "Days with sales"
+                    : ar
+                      ? "أيام فيها طلبات"
+                      : "Days with orders"}
+                </dt>
+                <dd>
+                  {ar
+                    ? `${integer(trendSummary.activeDays)} من ${integer(trendSummary.days)}`
+                    : `${integer(trendSummary.activeDays)} of ${integer(trendSummary.days)}`}
+                </dd>
+              </div>
+            </dl>
+          </section>
+
+          <div className="sc-home-kpis dashboard-home-primary-metrics">
+            <div className="dashboard-panel sc-home-kpi">
+              <p className="sc-home-label">{t("Orders")}</p>
+              <div className="sc-home-kpi-row">
+                <span className="sc-home-kpi-value">{integer(snapshot.ordersLast30Days)}</span>
+                {orderDifference !== null ? (
+                  <span
+                    className="sc-home-pill"
+                    data-tone={orderDifference > 0 ? "up" : orderDifference < 0 ? "down" : "flat"}
+                  >
+                    {orderDifference === 0 ? (
+                      ar ? (
+                        "متل قبل"
+                      ) : (
+                        "Same as before"
+                      )
+                    ) : (
+                      <>
+                        <bdi dir="ltr">{signed.format(orderDifference)}</bdi>{" "}
+                        {ar ? "عن قبل" : "vs before"}
+                      </>
+                    )}
+                  </span>
+                ) : null}
+              </div>
+            </div>
+            <div className="dashboard-panel sc-home-kpi">
+              <p className="sc-home-label">{ar ? "متوسط الطلب" : "Average order"}</p>
+              <div className="sc-home-kpi-row">
+                <span className="sc-home-kpi-value" dir="ltr">
+                  {money(averageOrder)}
+                </span>
+                {(() => {
+                  const change = percentChange(averageOrder, averageBefore);
+                  return change ? (
+                    <span className="sc-home-pill" data-tone={change.tone}>
+                      <bdi dir="ltr">{change.text}</bdi>
+                    </span>
+                  ) : null;
+                })()}
+              </div>
+            </div>
+            <div className="dashboard-panel sc-home-kpi">
+              <p className="sc-home-label">{t("Customers")}</p>
+              <div className="sc-home-kpi-row">
+                <span className="sc-home-kpi-value">{integer(snapshot.customerCount)}</span>
+                <span className="sc-home-pill" data-tone="plain">
+                  {ar ? "مسجّلين" : "Registered"}
+                </span>
+              </div>
+            </div>
+            <div className="dashboard-panel sc-home-kpi">
+              <p className="sc-home-label">{ar ? "منتجات نشطة" : "Active products"}</p>
+              <div className="sc-home-kpi-row">
+                <span className="sc-home-kpi-value">
+                  {ar
+                    ? `${integer(snapshot.activeProductCount)} من ${integer(snapshot.productCount)}`
+                    : `${integer(snapshot.activeProductCount)} of ${integer(snapshot.productCount)}`}
+                </span>
+                {hiddenProducts ? (
+                  <span className="sc-home-pill" data-tone="plain">
+                    {ar
+                      ? `${integer(hiddenProducts)} مش منشور`
+                      : `${integer(hiddenProducts)} not live`}
+                  </span>
+                ) : null}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="sc-home-lower">
+          <section className="dashboard-panel sc-home-box" aria-labelledby="sc-home-orders-title">
+            <div className="sc-home-box-head">
+              <h2 id="sc-home-orders-title">{ar ? "آخر الطلبات" : t("Recent orders")}</h2>
+              <button
+                type="button"
+                className="sc-ov-link"
+                onClick={() => navigate("/dashboard/orders")}
+              >
+                {t("All orders")}
+                <ChevronRight className="size-3.5 dashboard-directional" aria-hidden="true" />
+              </button>
+            </div>
+            {snapshot.recentOrders.length ? (
+              <ul className="sc-home-orders">
+                {snapshot.recentOrders.map((order) => {
+                  const name = customerNameLabel(order.customer, lang) || "—";
+                  return (
+                    <li key={order.id}>
+                      <button
+                        type="button"
+                        onClick={() => navigate(`/dashboard/orders/${order.id}`)}
+                        className="dashboard-recent-order-row sc-home-order"
+                      >
+                        <span className="sc-home-avatar" aria-hidden="true">
+                          {name.trim().charAt(0).toUpperCase() || "#"}
+                        </span>
+                        <span className="sc-home-order-main">
+                          <span className="sc-home-order-name">
+                            <bdi>{name}</bdi>
+                          </span>
+                          <span className="sc-home-muted">
+                            <bdi dir="ltr">#{order.orderNumber}</bdi>
+                          </span>
+                        </span>
+                        <span className="sc-home-order-status">
+                          <StatusPill value={order.status} tones={ORDER_STATUS_TONES} />
+                        </span>
+                        <span className="sc-home-order-pay">
+                          {t(statusLabel(order.paymentStatus.toLowerCase()))}
+                        </span>
+                        <span className="sc-home-order-total" dir="ltr">
+                          {money(order.total, order.currency || "USD")}
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : (
+              <EmptyState>{t("No orders exist yet. New orders will appear here.")}</EmptyState>
+            )}
+          </section>
+
+          <section className="dashboard-panel sc-home-box" aria-labelledby="sc-home-top-title">
+            <div className="sc-home-box-head">
+              <h2 id="sc-home-top-title">{ar ? "الأكثر مبيعاً" : t("Top selling products")}</h2>
+              <span className="sc-home-muted">{periodLabel}</span>
+            </div>
+            {snapshot.topProducts.length ? (
+              <ol className="sc-home-top">
+                {snapshot.topProducts.map((product) => (
+                  <li key={product.productId ?? product.title}>
+                    <span className="sc-home-thumb" aria-hidden="true">
+                      {product.productId && thumbs[product.productId] ? (
+                        <img
+                          src={thumbs[product.productId]}
+                          alt=""
+                          loading="lazy"
+                          referrerPolicy="no-referrer"
+                        />
+                      ) : (
+                        <Package className="size-4" />
+                      )}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span dir="auto" className="sc-home-top-title">
+                        {product.title}
+                      </span>
+                      <span className="sc-home-bar" aria-hidden="true">
+                        <span
+                          style={{
+                            width: `${topProductRevenue ? Math.max(2, (product.revenue / topProductRevenue) * 100) : 0}%`,
+                          }}
+                        />
+                      </span>
+                    </span>
+                    <span className="sc-home-top-figures">
+                      <span dir="ltr">{money(product.revenue)}</span>
+                      <span className="sc-home-muted">
+                        {integer(product.quantity)} {t("sold")}
+                      </span>
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            ) : (
+              <EmptyState>{t("No sales data yet.")}</EmptyState>
+            )}
+          </section>
+        </div>
+
+        {/* Everything the old page offered stays, under the mockup's layout. */}
+        <div className="sc-home-extras">
+          <Panel
+            title="Stock alerts"
+            subtitle="Needs attention"
+            className="dashboard-attention-panel sc-ov-area-attention"
+          >
+            {stockIssues.length ? (
+              <ul className="sc-ov-list">
+                {stockIssues.map((row) => (
+                  <li key={row.key}>
+                    <button
+                      type="button"
+                      onClick={() => navigate(`/dashboard/inventory?attention=${row.key}`)}
+                      className="dashboard-attention-row sc-ov-alert-row"
+                    >
+                      <span className="sc-ov-status-dot" data-tone={row.tone} aria-hidden="true" />
+                      <span className="min-w-0 flex-1">
+                        <span className="sc-ov-row-title">{t(row.label)}</span>
+                        <span className="sc-ov-muted">{t(row.detail)}</span>
+                      </span>
+                      <span className="sc-ov-count" data-tone={row.tone}>
+                        {integer(row.value)}
+                      </span>
+                      <ChevronRight
+                        className="sc-ov-row-chevron dashboard-directional"
+                        aria-hidden="true"
+                      />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <div className="sc-ov-all-clear">
+                <CircleCheck className="size-5" aria-hidden="true" />
+                <p>{t("No low-stock or out-of-stock variants.")}</p>
+              </div>
+            )}
+          </Panel>
+          <Panel
+            title="Top brands"
+            subtitle={`${t("By completed sale value")} · ${periodLabel}`}
+            className="sc-ov-area-brands"
+          >
+            {snapshot.topBrands.length ? (
+              <ul className="sc-ov-brands">
+                {snapshot.topBrands.map((brand) => (
+                  <li key={brand.brandId}>
+                    <span className="sc-ov-rank-line">
+                      <span className="sc-ov-row-title truncate">{brand.name}</span>
+                      <span className="sc-ov-rank-value">{brand.share}%</span>
+                    </span>
+                    <span className="sc-ov-meter" aria-hidden="true">
+                      <span style={{ width: `${Math.min(100, Math.max(0, brand.share))}%` }} />
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <EmptyState>{t("No brand sales data yet.")}</EmptyState>
+            )}
+          </Panel>
+          <details className="dashboard-panel dashboard-stock-summary sc-ov-area-totals">
+            <summary>
+              {t("Stock and catalog totals")}
+              <ChevronDown size={18} aria-hidden="true" />
+            </summary>
+            <dl className="sc-ov-totals dashboard-home-secondary-metrics">
+              {[
+                { label: "Units on hand", value: snapshot.totalUnits },
+                { label: "Low stock", value: snapshot.lowStockVariants },
+                { label: "Out of stock", value: snapshot.outOfStockVariants },
+                { label: "Visible brands", value: snapshot.visibleBrandCount },
+              ].map((item) => (
+                <div key={item.label}>
+                  <dt>{t(item.label)}</dt>
+                  <dd>{integer(item.value)}</dd>
+                </div>
+              ))}
+            </dl>
+          </details>
+        </div>
+
+        <footer className="sc-home-foot">
+          <span>
+            {rangeLabel}
+            {updatedAt ? (
+              <>
+                {" · "}
+                <time dateTime={updatedAt.toISOString()}>
+                  {t(error ? "Last successful update" : "Updated")}{" "}
+                  {updatedAt.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" })}
+                </time>
+              </>
+            ) : null}
+          </span>
+          <button
+            type="button"
+            onClick={() => void load(true)}
+            disabled={loading || refreshing}
+            className="dashboard-button sc-home-ghost"
+            aria-label={t("Refresh")}
+          >
+            <RefreshCw
+              className={`size-[15px] ${loading || refreshing ? "animate-spin" : ""}`}
+              aria-hidden="true"
+            />
+            {t("Refresh")}
+          </button>
+        </footer>
+      </div>
+    );
+  }
 
   return (
     <div className="sc-ov" aria-busy={loading || refreshing}>
@@ -627,6 +1418,43 @@ export function DashboardReport({ analyticsView = false }: { analyticsView?: boo
         </div>
       ) : null}
 
+      {!analyticsView && (
+        <section className="sc-ov-needs" aria-labelledby="sc-ov-needs-title">
+          <h3 id="sc-ov-needs-title" className="sc-ov-needs-title">
+            {t("Needs you")}
+          </h3>
+          {needsYou.length ? (
+            <ul className="sc-ov-needs-list">
+              {needsYou.map(({ key, count, title: label, href, icon: Icon, tone }) => (
+                <li key={key}>
+                  <button
+                    type="button"
+                    className="sc-ov-needs-item"
+                    data-tone={tone}
+                    onClick={() => navigate(href)}
+                  >
+                    <span className="sc-ov-needs-icon" aria-hidden="true">
+                      <Icon className="size-4" />
+                    </span>
+                    <span className="sc-ov-needs-count">{integer(count)}</span>
+                    <span className="sc-ov-needs-label">{t(label)}</span>
+                    <ChevronRight
+                      className="sc-ov-row-chevron dashboard-directional"
+                      aria-hidden="true"
+                    />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="sc-ov-needs-clear">
+              <CircleCheck className="size-4" aria-hidden="true" />
+              {t("Nothing is waiting for you right now.")}
+            </p>
+          )}
+        </section>
+      )}
+
       <div className="sc-ov-kpis dashboard-overview-metrics dashboard-home-primary-metrics">
         <KpiCard
           icon={BarChart3}
@@ -636,6 +1464,7 @@ export function DashboardReport({ analyticsView = false }: { analyticsView?: boo
           trend={snapshot.trend.map((point) => point.revenue)}
           sparkId="sc-ov-spark-revenue"
           featured
+          change={comparedWith(snapshot.totalSales, previous?.totalSales)}
         />
         <KpiCard
           icon={ShoppingBag}
@@ -644,6 +1473,7 @@ export function DashboardReport({ analyticsView = false }: { analyticsView?: boo
           detail={periodLabel}
           trend={snapshot.trend.map((point) => point.orders)}
           sparkId="sc-ov-spark-orders"
+          change={comparedWith(snapshot.ordersLast30Days, previous?.orders)}
         />
         <KpiCard
           icon={Users}

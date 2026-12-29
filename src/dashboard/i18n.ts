@@ -78,7 +78,7 @@ export const translations: Record<Language, Record<string, string>> = {
     Marketing: "التسويق",
     Management: "الإدارة",
     System: "النظام",
-    Dashboard: "لوحة التحكم",
+    Dashboard: "الرئيسية",
     Orders: "الطلبات",
     Sales: "المبيعات",
     Products: "المنتجات",

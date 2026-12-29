@@ -19,7 +19,12 @@ import {
 type Result = Omit<WorkspaceSearchResult, "group"> & { group: string; translate?: boolean };
 const recentKey = "spacecall-recent-sections";
 
-export default function DashboardCommandCenter() {
+/** Opens the one command center from anywhere (the sidebar's search field). */
+export function openDashboardSearch() {
+  window.dispatchEvent(new CustomEvent("dashboard:open-search"));
+}
+
+export default function DashboardCommandCenter({ variant = "field" }: { variant?: "field" | "icon" } = {}) {
   const { t, lang } = useLanguage();
   const { role } = useDashboardIdentity();
   const { capabilities: careCapabilities } = useCareAccess();
@@ -79,8 +84,17 @@ export default function DashboardCommandCenter() {
         }
       }
     };
+    const external = () => {
+      if (document.querySelector('[role="dialog"]')) return;
+      setQuery("");
+      setOpen(true);
+    };
     window.addEventListener("keydown", keyboard);
-    return () => window.removeEventListener("keydown", keyboard);
+    window.addEventListener("dashboard:open-search", external);
+    return () => {
+      window.removeEventListener("keydown", keyboard);
+      window.removeEventListener("dashboard:open-search", external);
+    };
   }, []);
   useEffect(() => {
     if (!open) return;
@@ -177,18 +191,23 @@ export default function DashboardCommandCenter() {
           setOpen(true);
         }}
         className="dashboard-command-trigger"
+        data-variant={variant}
         aria-label={t("Search workspace")}
         aria-haspopup="dialog"
         aria-expanded={open}
       >
-        <Search className="size-4 shrink-0" />
-        <span className="min-w-0 flex-1 truncate text-start text-xs sm:text-sm">
-          <span className="sm:hidden">{lang === "ar" ? "بحث" : "Search"}</span>
-          <span className="hidden sm:inline">{t("Search sections, products, orders…")}</span>
-        </span>
-        <kbd className="hidden items-center gap-1 rounded-md border border-border px-1.5 py-0.5 text-[10px] sm:flex">
-          <Command className="size-3" />K
-        </kbd>
+        <Search className={variant === "icon" ? "size-5 shrink-0" : "size-4 shrink-0"} />
+        {variant === "field" ? (
+          <>
+            <span className="min-w-0 flex-1 truncate text-start text-xs sm:text-sm">
+              <span className="sm:hidden">{lang === "ar" ? "بحث" : "Search"}</span>
+              <span className="hidden sm:inline">{t("Search sections, products, orders…")}</span>
+            </span>
+            <kbd className="hidden items-center gap-1 rounded-md border border-border px-1.5 py-0.5 text-[10px] sm:flex">
+              <Command className="size-3" />K
+            </kbd>
+          </>
+        ) : null}
       </button>
       {open &&
         createPortal(

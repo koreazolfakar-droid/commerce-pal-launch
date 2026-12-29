@@ -1,19 +1,29 @@
 import { preloadDashboardRoute } from "@/dashboard/config/routes";
 import { useLanguage } from "@/dashboard/i18n";
-import { LayoutDashboard, Menu, Package, ShoppingBag, Store } from "lucide-react";
+import { LayoutDashboard, Menu, Package, ShoppingBag } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { loadDashboardOrderStats } from "@/dashboard/data/orders";
 import DashboardNewMenu, { NewMenuPlusIcon } from "@/dashboard/components/layout/DashboardNewMenu";
 import { useLocation } from "wouter";
 
 export default function MobileBottomNav({ onMore, open }: { onMore: () => void; open: boolean }) {
   const { t } = useLanguage();
   const [location, navigate] = useLocation();
-  // Messages moved to the top bar (with its unread count); its place here is
-  // the centre "New" button, which opens product, sale, purchase and repair.
+  // Five places, as in the approved mockup: Home, Orders, New, Products, More.
+  // Messages sits in the top bar; the point of sale is "New sale" in the New
+  // sheet and stays in the More drawer.
+  const orderStats = useQuery({
+    queryKey: ["dashboard-order-stats"],
+    queryFn: loadDashboardOrderStats,
+    staleTime: 30000,
+    refetchInterval: 60000,
+    retry: false,
+  });
+  const newOrders = orderStats.data?.new ?? 0;
   const items = [
     // The section is "Dashboard"; its full name does not fit a sixth of a 320px screen.
     { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard, short: "Home" },
     { label: "Orders", href: "/dashboard/orders", icon: ShoppingBag },
-    { label: "POS", href: "/dashboard/pos", icon: Store },
     { label: "Products", href: "/dashboard/products", icon: Package },
   ];
   const renderItem = ({ label, href, icon: Icon, short }: (typeof items)[number] & { short?: string }) => {
@@ -34,11 +44,19 @@ export default function MobileBottomNav({ onMore, open }: { onMore: () => void; 
         }}
         className={`dashboard-mobile-nav-item flex min-w-0 flex-col items-center justify-center gap-1 px-1 text-[11px] font-medium ${active ? "is-active text-primary" : "text-muted-foreground"}`}
         aria-current={active ? "page" : undefined}
+        aria-label={
+          href === "/dashboard/orders" && newOrders > 0
+            ? `${t(short ?? label)}, ${newOrders} ${t("New orders to confirm")}`
+            : undefined
+        }
       >
         <span
           className={`dashboard-mobile-nav-icon relative grid size-9 place-items-center rounded-xl ${active ? "bg-accent" : ""}`}
         >
-          <Icon className="size-[18px]" strokeWidth={active ? 2.2 : 1.8} />
+          <Icon className="size-[22px]" strokeWidth={active ? 2 : 1.7} />
+          {href === "/dashboard/orders" && newOrders > 0 ? (
+            <span className="dashboard-mobile-nav-badge">{newOrders > 99 ? "99+" : newOrders}</span>
+          ) : null}
         </span>
         <span className="max-w-full truncate">{t(short ?? label)}</span>
       </button>
@@ -50,7 +68,7 @@ export default function MobileBottomNav({ onMore, open }: { onMore: () => void; 
       className="dashboard-mobile-nav fixed inset-x-0 bottom-0 z-40 border-t border-border/90 bg-card/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_28px_rgba(15,23,42,.08)] backdrop-blur-lg lg:hidden"
       aria-label={t("Main navigation")}
     >
-      <div className="dashboard-mobile-nav-grid grid min-h-[68px] grid-cols-6">
+      <div className="dashboard-mobile-nav-grid grid min-h-[64px] grid-cols-5">
         {items.slice(0, 2).map(renderItem)}
         <DashboardNewMenu
           placement="sheet"
@@ -61,12 +79,13 @@ export default function MobileBottomNav({ onMore, open }: { onMore: () => void; 
               aria-haspopup="menu"
               aria-expanded={menuOpen}
               aria-controls={menuOpen ? menuId : undefined}
-              className="dashboard-mobile-nav-item dashboard-mobile-nav-create flex h-full w-full min-w-0 flex-col items-center justify-center gap-1 px-1 text-[11px] font-medium text-muted-foreground"
+              aria-label={t("Create something new")}
+              title={t("New")}
+              className="dashboard-mobile-nav-item dashboard-mobile-nav-create flex h-full w-full min-w-0 flex-col items-center justify-center px-1"
             >
-              <span className="dashboard-mobile-nav-create-icon grid size-9 place-items-center rounded-xl">
+              <span className="dashboard-mobile-nav-create-icon grid place-items-center">
                 <NewMenuPlusIcon />
               </span>
-              <span className="max-w-full truncate">{t("New")}</span>
             </button>
           )}
         />
@@ -79,7 +98,7 @@ export default function MobileBottomNav({ onMore, open }: { onMore: () => void; 
           className={`dashboard-mobile-nav-item flex min-w-0 flex-col items-center justify-center gap-1 px-1 text-[11px] font-medium ${open ? "is-active text-primary" : "text-muted-foreground"}`}
         >
           <span className="dashboard-mobile-nav-icon grid size-9 place-items-center rounded-xl">
-            <Menu className="size-[18px]" />
+            <Menu className="size-[22px]" strokeWidth={1.7} />
           </span>
           <span>{t("More")}</span>
         </button>

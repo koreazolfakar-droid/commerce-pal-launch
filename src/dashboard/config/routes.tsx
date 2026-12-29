@@ -21,6 +21,8 @@ export type DashboardNavigationItem = {
 export type DashboardNavigationSection = {
   label: string;
   items: DashboardNavigationItem[];
+  visible?: number;
+  untitled?: boolean;
 };
 
 type LazyPage = {
@@ -50,21 +52,31 @@ type DashboardRouteDefinition = {
 
 /** The only list that decides a destination's group and position. The sidebar,
  * the drawer, the command center and "Related sections" all read it. */
-const NAVIGATION_GROUPS: { label: string; items: string[] }[] = [
+const NAVIGATION_GROUPS: {
+  label: string;
+  items: string[];
+  /** How many items show before the group's "+N" toggle; the rest stay one tap away. */
+  visible?: number;
+  /** The daily group and the footer group show no heading. */
+  untitled?: boolean;
+}[] = [
   // Grouped by how often the shop uses them: the daily work first, the
   // storefront and administration last.
-  { label: "Daily work", items: ["Dashboard", "Orders", "Point of sale", "Messages"] },
+  { label: "Daily work", untitled: true, items: ["Dashboard", "Orders", "Point of sale", "Messages"] },
   {
     label: "Products & stock",
-    items: ["Products", "Add New Product", "Inventory", "Categories", "Brands", "Collections"],
+    visible: 4,
+    items: ["Products", "Inventory", "Categories", "Collections", "Brands", "Add New Product"],
   },
   { label: "Customers & reports", items: ["Customers", "Invoices", "Sales", "Analytics"] },
   {
     label: "Purchasing & suppliers",
-    items: ["Purchase Orders", "Receiving", "Suppliers", "Procurement"],
+    visible: 2,
+    items: ["Purchase Orders", "Suppliers", "Receiving", "Procurement"],
   },
   {
     label: "Storefront & marketing",
+    visible: 2,
     items: [
       "Homepage",
       "Deals",
@@ -80,10 +92,16 @@ const NAVIGATION_GROUPS: { label: string; items: string[] }[] = [
       "Reviews",
     ],
   },
-  { label: "Administration", items: ["Users", "Activity logs", "Security", "Billing settings", "Settings"] },
   // Space Call Care. Shown only to Care staff: navigation consumers filter
   // these items with canSeeCareHref and drop the group when none remain.
-  { label: "Repairs", items: ["Repairs", "New repair", "Repair setup", "Repair settings"] },
+  { label: "Repairs", visible: 1, items: ["Repairs", "New repair", "Repair setup", "Repair settings"] },
+  // Pinned to the bottom of the sidebar, under Settings.
+  {
+    label: "Administration",
+    untitled: true,
+    visible: 1,
+    items: ["Settings", "Users", "Security", "Activity logs", "Billing settings"],
+  },
 ];
 
 const DASHBOARD_ROUTE_CHUNK_RELOAD_KEY = "space-call:dashboard-route-chunk-reload";
@@ -923,6 +941,8 @@ export function preloadDashboardRoute(pathname: string) {
 export const dashboardNavigationSections: DashboardNavigationSection[] = NAVIGATION_GROUPS.map(
   (group) => ({
     label: group.label,
+    visible: group.visible,
+    untitled: group.untitled,
     items: group.items
       .map((label) => routes.find((route) => route.navigation?.label === label && route.path))
       .filter((route): route is DashboardRouteDefinition => Boolean(route))

@@ -11,12 +11,15 @@ import { navSections } from "@/dashboard/config/navigation";
 import { useLanguage } from "@/dashboard/i18n";
 import { activeDashboardNavigationItem, preloadDashboardRoute } from "@/dashboard/config/routes";
 import { SITE_URL } from "@/lib/storeConfig";
-import DashboardBrandMark from "@/dashboard/components/layout/DashboardBrandMark";
+import DashboardAccountMenu from "@/dashboard/components/layout/DashboardAccountMenu";
+import { openDashboardSearch } from "@/dashboard/components/layout/DashboardCommandCenter";
+import { loadDashboardOrderStats } from "@/dashboard/data/orders";
+import { loadInventorySummary } from "@/dashboard/data/inventory";
 import DashboardNewMenu, { NewMenuPlusIcon } from "@/dashboard/components/layout/DashboardNewMenu";
 import {
   BarChart3,
   Boxes,
-  ChevronDown,
+  Search,
   ClipboardList,
   ClipboardPlus,
   ExternalLink,
@@ -109,17 +112,6 @@ const uniqueNavigationSections = (() => {
 // The first group is the daily work, so phones and desktops share one order.
 const mobileSections = uniqueNavigationSections;
 
-function Logo() {
-  return (
-    <div className="dashboard-brand flex min-w-0 items-center gap-2.5">
-      <DashboardBrandMark />
-      <div className="dashboard-sidebar-brand-copy min-w-0">
-        <div className="dashboard-brand-name truncate">Space Call</div>
-      </div>
-    </div>
-  );
-}
-
 export default function Sidebar({
   mobileOpen,
   setMobileOpen,
@@ -149,21 +141,54 @@ export default function Sidebar({
   useDashboardDialogFocus(mobileOpen, sidebarRef, () => setMobileOpen(false));
   const [smallSidebar, setSmallSidebar] = useState(false);
   const collapsed = desktopCollapsed && !smallSidebar;
-  const [closedSections, setClosedSections] = useState<string[]>([]);
+  const orderStats = useQuery({
+    queryKey: ["dashboard-order-stats"],
+    queryFn: loadDashboardOrderStats,
+    staleTime: 30000,
+    refetchInterval: 60000,
+    retry: false,
+  });
+  const stock = useQuery({
+    queryKey: ["dashboard-inventory-summary", 10],
+    queryFn: () => loadInventorySummary(10),
+    staleTime: 300000,
+    retry: false,
+  });
+  const badgeFor = (
+    href: string,
+  ): { value: number; tone: "accent" | "soft"; label: string } | null => {
+    if (href === "/dashboard/orders" && orderStats.data?.new)
+      return { value: orderStats.data.new, tone: "accent", label: t("New orders to confirm") };
+    if (href === "/dashboard/messages" && !unread.isError && (unread.data ?? 0) > 0)
+      return { value: unread.data ?? 0, tone: "accent", label: t("Unread messages") };
+    if (
+      href === "/dashboard/inventory" &&
+      stock.data &&
+      stock.data.lowCount + stock.data.outCount > 0
+    )
+      return {
+        value: stock.data.lowCount + stock.data.outCount,
+        tone: "soft",
+        label: t("Low or out of stock"),
+      };
+    return null;
+  };
+  // Groups show their first few items; "+N" opens the rest and stays open.
+  const [expandedSections, setExpandedSections] = useState<string[]>([]);
   useEffect(() => {
     try {
-      const saved = JSON.parse(readPreference("dashboard:closed-sections") ?? "[]");
-      if (Array.isArray(saved)) setClosedSections(saved.filter((v) => typeof v === "string"));
+      const saved = JSON.parse(readPreference("dashboard:expanded-sections") ?? "[]");
+      if (Array.isArray(saved)) setExpandedSections(saved.filter((v) => typeof v === "string"));
     } catch {
       /* ignore malformed preference */
     }
   }, []);
   const toggleSection = (label: string) =>
-    setClosedSections((current) => {
+    setExpandedSections((current) => {
       const next = current.includes(label)
         ? current.filter((v) => v !== label)
         : [...current, label];
-      writePreference("dashboard:closed-sections", JSON.stringify(next));
+      writePreference("dashboard:expanded-sections", JSON.stringify(next));
       return next;
     });
   useEffect(() => {
@@ -211,10 +236,117 @@ export default function Sidebar({
     };
   }, [mobileOpen]);
 
+  const visibleSections = (smallSidebar ? mobileSections : uniqueNavigationSections)
+    .map((section) => ({
+      ...section,
+      items: section.items
+        .filter((item) => canSeeCareHref(item.href, careAccess.capabilities))
+        .filter((item) => !unavailableDashboardRoutes.has(item.href))
+        .filter((item) => item.href !== "/dashboard/users" || identity.role === "admin"),
+    }))
+    .filter((section) => section.items.length > 0);
+  const mainSections = visibleSections.filter((section) => section.label !== "Administration");
+  const footerSections = visibleSections.filter((section) => section.label === "Administration");
+
+  const renderItem = (item: (typeof visibleSections)[number]["items"][number]) => {
+    const Icon = iconMap[item.icon] ?? LayoutDashboard;
+    const active = isActive(item.href);
+    const badge = badgeFor(item.href);
+    return (
+      <button
+        key={item.href}
+        type="button"
+        aria-label={badge ? `${t(item.label)}, ${badge.value} ${badge.label}` : t(item.label)}
+        title={t(item.label)}
+        aria-current={active ? "page" : undefined}
+        onMouseEnter={() => void preloadDashboardRoute(item.href)}
+        onFocus={() => void preloadDashboardRoute(item.href)}
+        onTouchStart={() => void preloadDashboardRoute(item.href)}
+        onClick={() => {
+          void preloadDashboardRoute(item.href);
+          navigate(item.href);
+          setMobileOpen(false);
+        }}
+        className="dashboard-sidebar-action group flex w-full items-center text-start"
+      >
+        <Icon
+          className="dashboard-sidebar-item-icon shrink-0"
+          strokeWidth={1.8}
+          aria-hidden="true"
+        />
+        <span className="dashboard-sidebar-label min-w-0 flex-1 truncate">{t(item.label)}</span>
+        {badge ? (
+          <span
+            aria-hidden="true"
+            className="dashboard-sidebar-badge dashboard-sidebar-label"
+            data-tone={badge.tone}
+          >
+            {badge.value > 99 ? "99+" : badge.value}
+          </span>
+        ) : null}
+        {["/dashboard/marketing", "/dashboard/coupons", "/dashboard/reviews"].includes(
+          item.href,
+        ) ? (
+          <span className="dashboard-sidebar-status dashboard-sidebar-label">
+            {t("Not connected")}
+          </span>
+        ) : null}
+      </button>
+    );
+  };
+
+  const renderSection = (section: (typeof visibleSections)[number]) => {
+    const limit = section.visible ?? section.items.length;
+    const expanded = collapsed || expandedSections.includes(section.label);
+    const hidden = section.items.slice(limit);
+    const shown = expanded
+      ? section.items
+      : section.items.filter((item, index) => index < limit || item.href === activeHref);
+    const moreCount = hidden.filter((item) => item.href !== activeHref).length;
+    const listId = `dashboard-nav-${section.label.replace(/[^a-z]/gi, "").toLowerCase()}`;
+    return (
+      <section
+        key={section.label}
+        className="dashboard-sidebar-group"
+        data-untitled={section.untitled ? "true" : undefined}
+        data-active-section={section.items.some((item) => isActive(item.href)) ? "true" : undefined}
+        aria-label={t(section.label)}
+      >
+        {!section.untitled || hidden.length > 0 ? (
+          <div className="dashboard-sidebar-section dashboard-sidebar-group-heading">
+            {!section.untitled ? (
+              <span className="dashboard-sidebar-label">{t(section.label)}</span>
+            ) : null}
+            {hidden.length > 0 && !collapsed ? (
+              <button
+                type="button"
+                className="dashboard-sidebar-more"
+                aria-expanded={expanded}
+                aria-controls={listId}
+                aria-label={
+                  expanded
+                    ? `${t("Show less")}: ${t(section.label)}`
+                    : `${t("Show")} ${moreCount} ${t("more")}: ${t(section.label)}`
+                }
+                onClick={() => toggleSection(section.label)}
+              >
+                {expanded ? t("Less") : `+${moreCount}`}
+              </button>
+            ) : null}
+          </div>
+        ) : null}
+        <div id={listId} className="dashboard-sidebar-items">
+          {shown.map(renderItem)}
+        </div>
+      </section>
+    );
+  };
+
   return (
     <>
       {mobileOpen && (
         <button
+          type="button"
           aria-label={t("Close menu")}
           onClick={() => setMobileOpen(false)}
           className="dashboard-navigation-backdrop fixed inset-0 z-40 touch-none bg-slate-950/55 backdrop-blur-[2px] lg:hidden"
@@ -228,30 +360,34 @@ export default function Sidebar({
         aria-modal={mobileOpen ? true : undefined}
         aria-label={t("Navigation")}
         tabIndex={-1}
-        className={`dashboard-sidebar sidebar-polished fixed inset-y-0 start-0 z-50 flex w-[min(90vw,336px)] flex-col overscroll-contain pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] text-white transition-transform duration-200 ${mobileOpen ? "max-lg:translate-x-0" : lang === "ar" ? "max-lg:translate-x-full" : "max-lg:-translate-x-full"}`}
+        className={`dashboard-sidebar sidebar-polished fixed inset-y-0 start-0 z-50 flex w-[min(90vw,336px)] flex-col overscroll-contain pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] transition-transform duration-200 ${mobileOpen ? "max-lg:translate-x-0" : lang === "ar" ? "max-lg:translate-x-full" : "max-lg:-translate-x-full"}`}
       >
-        <div className="dashboard-sidebar-brand flex min-h-14 items-center justify-between gap-3 px-5">
-          <Logo />
+        <div className="dashboard-sidebar-brand flex items-center gap-1">
+          <DashboardAccountMenu placement="sidebar" onNavigate={() => setMobileOpen(false)} />
           <button
             type="button"
             onClick={onToggleCollapsed}
             aria-label={t(collapsed ? "Expand navigation" : "Collapse navigation")}
             title={t(collapsed ? "Expand navigation" : "Collapse navigation")}
             aria-expanded={!collapsed}
-            className="dashboard-sidebar-collapse grid size-10 shrink-0 place-items-center rounded-lg text-slate-300 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-400"
+            className="dashboard-sidebar-collapse grid size-8 shrink-0 place-items-center rounded-lg"
           >
-            {collapsed ? <PanelLeftOpen className="size-5" /> : <PanelLeftClose className="size-5" />}
+            {collapsed ? (
+              <PanelLeftOpen className="size-[18px]" />
+            ) : (
+              <PanelLeftClose className="size-[18px]" />
+            )}
           </button>
           <button
             type="button"
             onClick={() => setMobileOpen(false)}
             aria-label={t("Close navigation")}
-            className="dashboard-sidebar-close grid size-10 shrink-0 place-items-center rounded-lg text-slate-300 transition-colors hover:bg-white/10 hover:text-white lg:hidden"
+            className="dashboard-sidebar-close grid size-10 shrink-0 place-items-center rounded-lg lg:hidden"
           >
             <X className="size-5" />
           </button>
         </div>
-        <div className="dashboard-sidebar-create px-3 pt-1">
+        <div className="dashboard-sidebar-create">
           <DashboardNewMenu
             placement="sidebar"
             closeWhen={smallSidebar && !mobileOpen}
@@ -265,101 +401,58 @@ export default function Sidebar({
                 aria-controls={open ? menuId : undefined}
                 aria-label={t("Create something new")}
                 title={t("Create something new")}
-                className="dashboard-sidebar-new-product flex min-h-10 w-full items-center gap-2.5 rounded-lg px-3 text-[13px] font-semibold"
+                className="dashboard-sidebar-new-product flex w-full items-center"
               >
                 <NewMenuPlusIcon />
-                <span className="dashboard-sidebar-label flex-1 text-start">{t("New")}</span>
+                <span className="dashboard-sidebar-label">{t("New")}</span>
+                <span className="dashboard-sidebar-new-hint dashboard-sidebar-label">
+                  {t("Product, sale, purchase")}
+                </span>
               </button>
             )}
           />
         </div>
-        <nav aria-label={t("Workspace navigation")} className="dashboard-sidebar-scroll flex-1 overflow-y-auto overscroll-contain px-3 py-4 scrollbar-none lg:py-5">
-          {(smallSidebar ? mobileSections : uniqueNavigationSections)
-            .map((section) => ({
-              ...section,
-              items: section.items.filter((item) => canSeeCareHref(item.href, careAccess.capabilities)),
-            }))
-            .filter((section) => section.items.length > 0)
-            .map((section) => (
-            <section key={section.label} className="dashboard-sidebar-group mb-5"
-              data-active-section={section.items.some((item) => isActive(item.href)) ? "true" : undefined}>
-              <button
-                  type="button"
-                  onClick={() => toggleSection(section.label)}
-                  aria-expanded={!closedSections.includes(section.label)}
-                  className="dashboard-sidebar-section dashboard-sidebar-group-heading mb-2 flex min-h-9 w-full items-center justify-between rounded-lg px-3 py-2 text-[11px] font-semibold text-slate-400 hover:text-white"
-                >
-                  <span>{t(section.label)}</span>
-                  <ChevronDown
-                    aria-hidden="true"
-                    className={`size-3.5 transition-transform duration-150 ${closedSections.includes(section.label) ? "-rotate-90" : ""}`}
-                  />
-                </button>
-              <div className="dashboard-sidebar-items">
-                {section.items
-                  .filter((item) => !unavailableDashboardRoutes.has(item.href))
-                  .filter((item) => collapsed || !closedSections.includes(section.label) || item.href === activeHref)
-                  .filter((item) => item.href !== "/dashboard/users" || identity.role === "admin")
-                  .map((item) => {
-                    const Icon = iconMap[item.icon] ?? LayoutDashboard;
-                    const active = isActive(item.href);
-                    return (
-                      <button
-                        key={item.href}
-                        aria-label={t(item.label)}
-                        title={t(item.label)}
-                        aria-current={active ? "page" : undefined}
-                        onMouseEnter={() => void preloadDashboardRoute(item.href)}
-                        onFocus={() => void preloadDashboardRoute(item.href)}
-                        onTouchStart={() => void preloadDashboardRoute(item.href)}
-                        onClick={() => {
-                          void preloadDashboardRoute(item.href);
-                          navigate(item.href);
-                          setMobileOpen(false);
-                        }}
-                        className="dashboard-sidebar-action group flex min-h-11 w-full items-center gap-3 rounded-lg px-3 py-2.5 text-start text-[13px] font-medium transition-colors duration-150"
-                      >
-                        <Icon
-                          className="dashboard-sidebar-item-icon size-[18px] shrink-0"
-                          strokeWidth={1.8}
-                        />
-                        <>
-                          <span className="dashboard-sidebar-label min-w-0 flex-1 truncate">{t(item.label)}</span>
-                            {item.href === "/dashboard/messages" && !unread.isError && (unread.data ?? 0) > 0 && (
-                              <span aria-label={String(unread.data) + " " + t("Unread messages")} className="dashboard-sidebar-badge dashboard-sidebar-label rounded-full bg-primary px-2 py-0.5 text-xs font-bold text-primary-foreground">
-                                {(unread.data ?? 0) > 99 ? "99+" : unread.data}
-                              </span>
-                            )}
-                            {[
-                              "/dashboard/marketing",
-                              "/dashboard/coupons",
-                              "/dashboard/reviews",
-                            ].includes(item.href) ? (
-                              <span className="dashboard-sidebar-status dashboard-sidebar-label ms-auto rounded px-1.5 py-0.5 text-[10px]">
-                                {t("Not connected")}
-                              </span>
-                            ) : null}
-                        </>
-                      </button>
-                    );
-                  })}
-              </div>
-            </section>
-          ))}
+        <button
+          type="button"
+          className="dashboard-sidebar-search flex items-center"
+          onClick={() => {
+            setMobileOpen(false);
+            openDashboardSearch();
+          }}
+          aria-label={t("Search workspace")}
+          title={t("Search workspace")}
+          aria-haspopup="dialog"
+        >
+          <Search className="size-4 shrink-0" aria-hidden="true" />
+          <span className="dashboard-sidebar-label flex-1 truncate text-start">
+            {t("Search everything")}
+          </span>
+          <kbd className="dashboard-sidebar-label" dir="ltr">
+            Ctrl K
+          </kbd>
+        </button>
+        <nav
+          aria-label={t("Workspace navigation")}
+          className="dashboard-sidebar-scroll flex-1 overflow-y-auto overscroll-contain scrollbar-none"
+        >
+          {mainSections.map(renderSection)}
         </nav>
         <div className="dashboard-sidebar-footer p-3">
-          <div className="dashboard-sidebar-shortcuts mb-3">
-              <button
-                type="button"
-                onClick={() => window.open(SITE_URL, "_blank", "noopener,noreferrer")}
-                aria-label={t("Open store")}
-                title={t("Open store")}
-                className="dashboard-sidebar-store flex min-h-11 w-full items-center gap-2.5 rounded-lg px-3 text-[12px] font-medium"
-              >
-                <ExternalLink className="size-4" />
-                <span className="dashboard-sidebar-label flex-1 text-start">{t("Open store")}</span>
-              </button>
-          </div>
+          {footerSections.map(renderSection)}
+          <button
+            type="button"
+            onClick={() => window.open(SITE_URL, "_blank", "noopener,noreferrer")}
+            aria-label={t("Open store")}
+            title={t("Open store")}
+            className="dashboard-sidebar-action dashboard-sidebar-store flex w-full items-center text-start"
+          >
+            <ExternalLink
+              className="dashboard-sidebar-item-icon shrink-0"
+              strokeWidth={1.8}
+              aria-hidden="true"
+            />
+            <span className="dashboard-sidebar-label flex-1 truncate">{t("Open store")}</span>
+          </button>
         </div>
       </aside>
     </>

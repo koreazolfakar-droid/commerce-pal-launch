@@ -313,12 +313,18 @@ describe("work and record pages", { concurrency: 2 }, () => {
   }
 });
 
-test("the phone bar holds every main place, POS included, and covers no save button", async () => {
+test("the phone bar reaches every main place, POS and messages included, and covers no save button", async () => {
   const page = await open({ lang: "ar", phone: true });
   await visit(page, "orders");
   const bar = page.locator(".dashboard-mobile-nav");
-  for (const label of ["الرئيسية", "الكاشير", "الطلبات", "المنتجات", "الرسائل", "المزيد"])
+  // Approved mockup: Home, Orders, New, Products, More. Messages sits in the
+  // top bar; the point of sale is "New sale" in the New sheet (and in More).
+  for (const label of ["الرئيسية", "الطلبات", "المنتجات", "المزيد"])
     await bar.getByText(label, { exact: true }).waitFor();
+  await page.locator(".dashboard-header-messages").waitFor();
+  await bar.getByRole("button", { name: "إنشاء جديد" }).click();
+  await page.getByRole("menuitem", { name: /بيع بالكاشير/ }).waitFor();
+  await page.keyboard.press("Escape");
   for (const [path, button] of [
     [`purchase-orders/new`, "حفظ مسودة أمر الشراء"],
     [`purchase-orders/${ids.draft}/edit`, "حفظ تعديلات المسودة"],

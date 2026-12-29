@@ -130,8 +130,38 @@ function normalizeSnapshot(value: unknown): DashboardHomeSnapshot {
   };
 }
 
+/** Paid sales and order count for the window just before the last `days`
+ * days, from the same server function and window length, so the home page
+ * can say how the current period compares. */
+export type DashboardReportDays = 1 | 7 | 30 | 90;
+
+export async function loadDashboardHomePreviousPeriod(
+  days: DashboardReportDays = 30,
+): Promise<{ totalSales: number; orders: number; trend: DashboardHomeTrendPoint[] }> {
+  await requireDashboardStaff();
+
+  const currentStart = new Date();
+  currentStart.setUTCDate(currentStart.getUTCDate() - (days - 1));
+  currentStart.setUTCHours(0, 0, 0, 0);
+  const end = new Date(currentStart.getTime() - 1);
+  const start = new Date(currentStart);
+  start.setUTCDate(start.getUTCDate() - days);
+
+  const { data, error } = await looseSupabase.rpc("get_dashboard_home_snapshot", {
+    p_start: start.toISOString(),
+    p_end: end.toISOString(),
+  });
+  throwIfError(error, "Loading the previous period failed");
+  const snapshot = normalizeSnapshot(data);
+  return {
+    totalSales: snapshot.totalSales,
+    orders: snapshot.ordersLast30Days,
+    trend: snapshot.trend,
+  };
+}
+
 export async function loadDashboardHomeSnapshot(
-  days: 7 | 30 | 90 = 30,
+  days: DashboardReportDays = 30,
 ): Promise<DashboardHomeSnapshot> {
   await requireDashboardStaff();
 
@@ -152,4 +182,33 @@ export async function loadDashboardHomeSnapshot(
   }
 
   return snapshot;
+}
+
+/** The first picture of each product, for the home page's lists. */
+export async function loadDashboardProductThumbnails(
+  productIds: string[],
+): Promise<Record<string, string>> {
+  const ids = [...new Set(productIds.filter(Boolean))];
+  if (!ids.length) return {};
+  await requireDashboardStaff();
+  const { data, error } = await looseSupabase
+    .from("store_product_images")
+    .select("product_id,url,is_primary,sort_order")
+    .in("product_id", ids);
+  throwIfError(error, "Loading product pictures failed");
+  const rows = ((data ?? []) as {
+    product_id: string;
+    url: string | null;
+    is_primary: boolean | null;
+    sort_order: number | null;
+  }[])
+    .filter((row) => row.url)
+    .sort(
+      (a, b) =>
+        Number(Boolean(b.is_primary)) - Number(Boolean(a.is_primary)) ||
+        (a.sort_order ?? 0) - (b.sort_order ?? 0),
+    );
+  const thumbs: Record<string, string> = {};
+  for (const row of rows) thumbs[row.product_id] ??= row.url as string;
+  return thumbs;
 }

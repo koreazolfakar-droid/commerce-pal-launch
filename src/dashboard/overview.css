@@ -1031,3 +1031,648 @@
     font-size: 1.375rem;
   }
 }
+
+/* ------------------------------------------------------------------------
+   Home, as in the approved mockup (restructure-mockup.mjs, homeDesk and
+   homePhone). Sizes are the mockup's: title 22/600, hero figure 34/500,
+   KPI figure 22/500, boxes radius 12, buttons and segments 32px.
+   ------------------------------------------------------------------------ */
+.dashboard-theme-scope .sc-home {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  --home-good: #177245;
+  --home-good-soft: #e7f4ec;
+  --home-bad: #c0352a;
+  --home-bad-soft: #fcebea;
+  --home-warn: #9a5b06;
+  --home-warn-soft: #fcf1df;
+  --home-info: var(--color-primary);
+  --home-info-soft: var(--color-accent);
+}
+.dark .dashboard-theme-scope .sc-home {
+  --home-good: #5bd08f;
+  --home-good-soft: rgb(91 208 143 / 0.13);
+  --home-bad: #ff8378;
+  --home-bad-soft: rgb(255 131 120 / 0.13);
+  --home-warn: #f0b459;
+  --home-warn-soft: rgb(240 180 89 / 0.13);
+  --home-info-soft: rgb(124 156 255 / 0.13);
+}
+.dashboard-theme-scope .sc-home-muted {
+  color: var(--ds-faint);
+  font-size: 12px;
+}
+.dashboard-theme-scope .sc-home-label {
+  color: var(--color-muted-foreground);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+/* Header: date line over the title; period segment and a quiet export. */
+.dashboard-theme-scope .sc-home-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+}
+.dashboard-theme-scope .sc-home-date {
+  color: var(--ds-faint);
+  font-size: 12px;
+}
+.dashboard-theme-scope .sc-home-title {
+  color: var(--color-foreground);
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.dashboard-theme-scope .sc-home-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-inline-start: auto;
+}
+.dashboard-theme-scope .sc-home .sc-home-seg {
+  display: inline-flex;
+  gap: 0;
+  padding: 2px;
+  border: 1px solid var(--color-border);
+  border-radius: 9px;
+  background: var(--color-muted);
+}
+.dashboard-theme-scope .sc-home .sc-home-seg > button {
+  display: grid;
+  place-items: center;
+  height: 26px;
+  min-height: 26px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--color-muted-foreground);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+.dashboard-theme-scope .sc-home .sc-home-seg > button[aria-pressed="true"] {
+  border-color: var(--color-border);
+  background: var(--color-card);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
+  color: var(--color-foreground);
+}
+.dashboard-theme-scope .sc-home .sc-home-ghost {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 32px;
+  min-height: 32px;
+  padding: 0 12px;
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+  color: var(--color-muted-foreground);
+  font-size: 13px;
+}
+.dashboard-theme-scope .sc-home .sc-home-ghost:hover:not(:disabled) {
+  background: var(--ds-hover);
+  color: var(--color-foreground);
+}
+
+/* Needs you: five compact cards in one row. */
+.dashboard-theme-scope .sc-home-section-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-block-end: 10px;
+}
+.dashboard-theme-scope .sc-home .sc-ov-needs-title {
+  color: var(--color-foreground);
+  font-size: 14px;
+  font-weight: 600;
+}
+.dashboard-theme-scope .sc-home-needs-list {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+}
+.dashboard-theme-scope .sc-home-need {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  inline-size: 100%;
+  padding: 12px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-card);
+  color: var(--color-foreground);
+  text-align: start;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+.dashboard-theme-scope .sc-home-need:hover {
+  border-color: var(--color-input);
+  background: var(--ds-hover);
+}
+.dashboard-theme-scope .sc-home-need:focus-visible {
+  outline: 2px solid var(--color-ring);
+  outline-offset: 2px;
+}
+.dashboard-theme-scope .sc-home .sc-ov-needs-icon {
+  display: grid;
+  place-items: center;
+  inline-size: 30px;
+  block-size: 30px;
+  flex: none;
+  border-radius: 8px;
+  background: var(--home-info-soft);
+  color: var(--home-info);
+}
+.dashboard-theme-scope .sc-home-need[data-tone="warning"] .sc-ov-needs-icon {
+  background: var(--home-warn-soft);
+  color: var(--home-warn);
+}
+.dashboard-theme-scope .sc-home-need[data-tone="danger"] .sc-ov-needs-icon {
+  background: var(--home-bad-soft);
+  color: var(--home-bad);
+}
+.dashboard-theme-scope .sc-home-need-copy {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.dashboard-theme-scope .sc-home-need-title {
+  overflow: hidden;
+  font-size: 13.5px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dashboard-theme-scope .sc-home-need-detail {
+  overflow: hidden;
+  color: var(--ds-faint);
+  font-size: 11.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dashboard-theme-scope .sc-home-need .sc-ov-row-chevron {
+  inline-size: 15px;
+  block-size: 15px;
+  margin-block-start: 6px;
+  color: var(--ds-faint);
+}
+
+/* Hero chart card and the 300px column of four numbers. */
+.dashboard-theme-scope .sc-home-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 14px;
+}
+.dashboard-theme-scope .sc-home .dashboard-panel {
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-card);
+  box-shadow: none;
+}
+.dashboard-theme-scope .sc-home-hero {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 0;
+}
+.dashboard-theme-scope .sc-home-hero-head {
+  display: flex;
+  align-items: flex-end;
+  gap: 28px;
+  padding: 18px 20px 4px;
+}
+.dashboard-theme-scope .sc-home-hero-head > .sc-home-seg {
+  margin-inline-start: auto;
+}
+.dashboard-theme-scope .sc-home-hero-value {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+.dashboard-theme-scope .sc-home-big {
+  color: var(--color-foreground);
+  font-size: 34px;
+  font-weight: 500;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+.dashboard-theme-scope .sc-home-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 6px;
+  background: var(--color-muted);
+  color: var(--color-muted-foreground);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.dashboard-theme-scope .sc-home-pill::before {
+  content: "";
+  inline-size: 6px;
+  block-size: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.dashboard-theme-scope .sc-home-pill[data-tone="up"] {
+  background: var(--home-good-soft);
+  color: var(--home-good);
+}
+.dashboard-theme-scope .sc-home-pill[data-tone="down"] {
+  background: var(--home-bad-soft);
+  color: var(--home-bad);
+}
+.dashboard-theme-scope .sc-home-pill[data-tone="plain"] {
+  padding: 0;
+  background: transparent;
+}
+.dashboard-theme-scope .sc-home-pill[data-tone="plain"]::before {
+  background: var(--ds-faint);
+}
+.dashboard-theme-scope .sc-home .sc-home-chart {
+  height: 250px;
+  min-height: 0;
+  margin: 0;
+  padding: 4px 8px 0;
+}
+.dashboard-theme-scope .sc-home-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0;
+  border-block-start: 1px solid var(--ds-line-soft);
+}
+.dashboard-theme-scope .sc-home-stats > div {
+  padding: 12px 20px;
+}
+.dashboard-theme-scope .sc-home-stats > div + div {
+  border-inline-start: 1px solid var(--ds-line-soft);
+}
+.dashboard-theme-scope .sc-home-stats dt {
+  color: var(--ds-faint);
+  font-size: 11.5px;
+}
+.dashboard-theme-scope .sc-home-stats dd {
+  margin: 0;
+  color: var(--color-foreground);
+  font-size: 15px;
+  font-weight: 500;
+}
+.dashboard-theme-scope .sc-home-kpis {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.dashboard-theme-scope .sc-home-kpi {
+  flex: 1;
+  padding: 14px 16px;
+}
+.dashboard-theme-scope .sc-home-kpi-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-block-start: 2px;
+}
+.dashboard-theme-scope .sc-home-kpi-value {
+  color: var(--color-foreground);
+  font-size: 22px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Recent orders and top sellers. */
+.dashboard-theme-scope .sc-home-lower {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  gap: 14px;
+}
+.dashboard-theme-scope .sc-home-box {
+  min-width: 0;
+  padding: 0;
+  overflow: hidden;
+}
+.dashboard-theme-scope .sc-home-box-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 18px;
+  border-block-end: 1px solid var(--ds-line-soft);
+}
+.dashboard-theme-scope .sc-home-box-head h2 {
+  color: var(--color-foreground);
+  font-size: 14px;
+  font-weight: 600;
+}
+.dashboard-theme-scope .sc-home-box-head > :last-child {
+  margin-inline-start: auto;
+}
+.dashboard-theme-scope .sc-home .sc-ov-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--color-primary);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+.dashboard-theme-scope .sc-home-orders > li + li {
+  border-block-start: 1px solid var(--ds-line-soft);
+}
+.dashboard-theme-scope .sc-home-order {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) auto minmax(5rem, auto) minmax(5.5rem, auto);
+  align-items: center;
+  gap: 14px;
+  inline-size: 100%;
+  padding: 10px 14px;
+  color: var(--color-foreground);
+  text-align: start;
+}
+.dashboard-theme-scope .sc-home-order:hover {
+  background: var(--ds-hover);
+}
+.dashboard-theme-scope .sc-home-order:focus-visible {
+  outline: 2px solid var(--color-ring);
+  outline-offset: -2px;
+}
+.dashboard-theme-scope .sc-home-avatar {
+  display: grid;
+  place-items: center;
+  inline-size: 34px;
+  block-size: 34px;
+  border-radius: 8px;
+  background: var(--color-muted);
+  color: var(--color-muted-foreground);
+  font-size: 13px;
+  font-weight: 600;
+}
+.dashboard-theme-scope .sc-home-order-main {
+  display: grid;
+  min-width: 0;
+}
+.dashboard-theme-scope .sc-home-order-main .sc-home-muted {
+  justify-self: start;
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+.dashboard-theme-scope .sc-home-order-main,
+.dashboard-theme-scope .sc-home-order-name {
+  line-height: 1.4;
+}
+.dashboard-theme-scope .sc-home-order-name {
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dashboard-theme-scope .sc-home-order-pay {
+  color: var(--color-muted-foreground);
+  font-size: 12px;
+}
+.dashboard-theme-scope .sc-home-order-total {
+  font-weight: 500;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+.dashboard-theme-scope .sc-home-top {
+  padding: 6px 8px;
+}
+.dashboard-theme-scope .sc-home-top > li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 7px 10px;
+}
+.dashboard-theme-scope .sc-home-thumb {
+  display: grid;
+  place-items: center;
+  inline-size: 40px;
+  block-size: 40px;
+  flex: none;
+  overflow: hidden;
+  border-radius: 9px;
+  background: var(--color-muted);
+  color: var(--ds-faint);
+}
+.dashboard-theme-scope .sc-home-thumb img {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: contain;
+}
+.dashboard-theme-scope .sc-home-top-title {
+  display: block;
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dashboard-theme-scope .sc-home-bar {
+  display: block;
+  inline-size: 100%;
+  block-size: 4px;
+  margin-block-start: 6px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--ds-line-soft);
+}
+.dashboard-theme-scope .sc-home-bar > span {
+  display: block;
+  block-size: 100%;
+  border-radius: 2px;
+  background: var(--color-primary);
+}
+.dashboard-theme-scope .sc-home-top-figures {
+  display: grid;
+  text-align: end;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+/* What the old page offered, kept below the mockup's layout. */
+.dashboard-theme-scope .sc-home-extras {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: start;
+  gap: 14px;
+}
+.dashboard-theme-scope .sc-home-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--ds-faint);
+  font-size: 12px;
+}
+
+@media (max-width: 1279px) {
+  .dashboard-theme-scope .sc-home-needs-list {
+    grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+  }
+  .dashboard-theme-scope .sc-home-extras {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 1100px) {
+  .dashboard-theme-scope .sc-home-main,
+  .dashboard-theme-scope .sc-home-lower {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .dashboard-theme-scope .sc-home-kpis {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Phone (homePhone): date + segment, sales card, task list, 2x2 numbers. */
+@media (max-width: 767px) {
+  .dashboard-theme-scope .sc-home {
+    gap: 16px;
+  }
+  .dashboard-theme-scope .sc-home-head {
+    flex-wrap: nowrap;
+  }
+  .dashboard-theme-scope .sc-home-head .sc-home-title {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .dashboard-theme-scope .sc-home-head > div:first-child {
+    flex: 1;
+  }
+  .dashboard-theme-scope .sc-home-tools .sc-home-ghost {
+    display: none;
+  }
+  .dashboard-theme-scope .sc-home .sc-home-seg > button {
+    min-height: 32px;
+    height: 32px;
+  }
+  /* Order on phones: sales card first, then the tasks, then the numbers. */
+  .dashboard-theme-scope .sc-home-main {
+    display: contents;
+  }
+  .dashboard-theme-scope .sc-home-hero {
+    order: 1;
+  }
+  .dashboard-theme-scope .sc-home-needs {
+    order: 2;
+  }
+  .dashboard-theme-scope .sc-home-kpis {
+    order: 3;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .dashboard-theme-scope .sc-home-lower,
+  .dashboard-theme-scope .sc-home-extras,
+  .dashboard-theme-scope .sc-home-foot {
+    order: 4;
+  }
+  .dashboard-theme-scope .sc-home-extras {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .dashboard-theme-scope .sc-home-hero-head {
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 16px 16px 0;
+  }
+  .dashboard-theme-scope .sc-home-hero-head > .sc-home-seg {
+    order: -1;
+    margin-inline-start: 0;
+  }
+  .dashboard-theme-scope .sc-home-big {
+    font-size: 30px;
+  }
+  .dashboard-theme-scope .sc-home .sc-home-chart {
+    height: 130px;
+  }
+  .dashboard-theme-scope .sc-home-stats > div {
+    padding: 10px 12px;
+  }
+  /* The tasks become one list in one box. */
+  .dashboard-theme-scope .sc-home-needs-list {
+    display: block;
+    overflow: hidden;
+    border: 1px solid var(--color-border);
+    border-radius: 12px;
+  }
+  .dashboard-theme-scope .sc-home-needs-list > li + li {
+    border-block-start: 1px solid var(--ds-line-soft);
+  }
+  .dashboard-theme-scope .sc-home-need {
+    align-items: center;
+    gap: 12px;
+    min-height: 56px;
+    padding: 11px 14px;
+    border: 0;
+    border-radius: 0;
+  }
+  .dashboard-theme-scope .sc-home .sc-ov-needs-icon {
+    inline-size: 32px;
+    block-size: 32px;
+    border-radius: 9px;
+  }
+  .dashboard-theme-scope .sc-home-need .sc-ov-row-chevron {
+    margin: 0;
+  }
+  .dashboard-theme-scope .sc-home-kpi {
+    padding: 12px 14px;
+  }
+  .dashboard-theme-scope .sc-home-kpi .sc-home-label {
+    color: var(--ds-faint);
+    font-size: 11.5px;
+  }
+  .dashboard-theme-scope .sc-home-kpi-row {
+    flex-wrap: wrap;
+  }
+  .dashboard-theme-scope .sc-home-kpi-value {
+    font-size: 20px;
+  }
+  .dashboard-theme-scope .sc-home-order {
+    grid-template-columns: 34px minmax(0, 1fr) auto;
+    gap: 10px;
+  }
+  .dashboard-theme-scope .sc-home-order-status,
+  .dashboard-theme-scope .sc-home-order-pay {
+    display: none;
+  }
+  .dashboard-theme-scope .sc-home-foot .sc-home-ghost {
+    min-height: 44px;
+  }
+}
+.dashboard-theme-scope .sc-home .sc-ov-pill {
+  min-height: 22px;
+  border-radius: 6px;
+}
+.dashboard-theme-scope .sc-home .sc-home-order {
+  min-height: 0;
+  padding: 10px 14px;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.dashboard-theme-scope .sc-home-date {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (max-width: 767px) {
+  .dashboard-theme-scope .sc-home .sc-home-head .sc-home-seg > button {
+    padding: 0 8px;
+  }
+}
+.dashboard-theme-scope .sc-home .sc-home-head {
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+}
+.dashboard-theme-scope .sc-home .sc-home-tools {
+  display: flex;
+  flex: none;
+  width: auto;
+}

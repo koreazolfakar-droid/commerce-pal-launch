@@ -505,23 +505,28 @@ test("device labels prefer brand and model, then the custom name, then type and 
 
 const routesSource = read("src/dashboard/config/routes.tsx");
 
-test("navigation groups keep every destination, ordered by daily use, and Repairs comes last", () => {
+test("navigation groups keep every destination, ordered by daily use, and Repairs closes the main list", () => {
   const block = routesSource.match(/const NAVIGATION_GROUPS[^=]*=\s*(\[[\s\S]+?\n\]);/);
   assert.ok(block, "NAVIGATION_GROUPS not found");
   const groups = Function(`"use strict"; return (${block[1]});`)();
-  assert.deepEqual(groups.slice(0, 6), [
-    { label: "Daily work", items: ["Dashboard", "Orders", "Point of sale", "Messages"] },
+  // Approved mockup: each group shows its first `visible` items and "+N" opens
+  // the rest, so every destination stays in the list.
+  assert.deepEqual(groups, [
+    { label: "Daily work", untitled: true, items: ["Dashboard", "Orders", "Point of sale", "Messages"] },
     {
       label: "Products & stock",
-      items: ["Products", "Add New Product", "Inventory", "Categories", "Brands", "Collections"],
+      visible: 4,
+      items: ["Products", "Inventory", "Categories", "Collections", "Brands", "Add New Product"],
     },
     { label: "Customers & reports", items: ["Customers", "Invoices", "Sales", "Analytics"] },
     {
       label: "Purchasing & suppliers",
-      items: ["Purchase Orders", "Receiving", "Suppliers", "Procurement"],
+      visible: 2,
+      items: ["Purchase Orders", "Suppliers", "Receiving", "Procurement"],
     },
     {
       label: "Storefront & marketing",
+      visible: 2,
       items: [
         "Homepage",
         "Deals",
@@ -537,16 +542,15 @@ test("navigation groups keep every destination, ordered by daily use, and Repair
         "Reviews",
       ],
     },
+    { label: "Repairs", visible: 1, items: ["Repairs", "New repair", "Repair setup", "Repair settings"] },
+    // Pinned to the sidebar footer, under the main list.
     {
       label: "Administration",
-      items: ["Users", "Activity logs", "Security", "Billing settings", "Settings"],
+      untitled: true,
+      visible: 1,
+      items: ["Settings", "Users", "Security", "Activity logs", "Billing settings"],
     },
   ]);
-  assert.deepEqual(groups[6], {
-    label: "Repairs",
-    items: ["Repairs", "New repair", "Repair setup", "Repair settings"],
-  });
-  assert.equal(groups.length, 7);
 });
 
 test("existing dashboard paths are unchanged", () => {

@@ -79,7 +79,17 @@ function harness() {
       loadDashboardHomeSnapshot(period) {
         return new Promise((resolve, reject) => requests.push({ period, resolve, reject }));
       },
+      // The comparison and pictures never block the report; leave them pending.
+      loadDashboardHomePreviousPeriod: () => new Promise(() => {}),
+      loadDashboardProductThumbnails: () => new Promise(() => {}),
     },
+    "@/dashboard/data/orders": {
+      loadDashboardOrderStats: () => new Promise(() => {}),
+      loadDashboardUnpaidOrders: () => new Promise(() => {}),
+    },
+    "@tanstack/react-query": { useQuery: () => ({ data: 0, isError: false }) },
+    "@/components/customer-auth/CustomerAuthProvider": { useCustomerAuth: () => ({ user: null }) },
+    "@/lib/supportChat": { loadSupportUnreadCount: async () => 0 },
   };
   const module = { exports: {} };
   new Function("require", "module", "exports", compiled)(
@@ -114,7 +124,8 @@ function* elements(tree) {
 const find = (tree, match) => [...elements(tree)].find(match);
 const button = (tree, label) => find(tree, (node) =>
   node.type === "button" &&
-  (Array.isArray(node.props.children) ? node.props.children : [node.props.children]).includes(label),
+  (node.props["aria-label"] === label ||
+    (Array.isArray(node.props.children) ? node.props.children : [node.props.children]).includes(label)),
 );
 // The report period is a segmented control: one pressed button per supported range.
 const choosePeriod = (tree, days) =>
@@ -122,7 +133,8 @@ const choosePeriod = (tree, days) =>
     tree,
     (node) => node.type === "button" && node.props["data-period"] === days,
   ).props.onClick();
-const reportPeriod = (tree) => find(tree, (node) => node.props.label === "Orders")?.props.detail;
+// The home page names the period its figures belong to on its root.
+const reportPeriod = (tree) => tree.props["data-report-period"];
 const settle = async () => { await Promise.resolve(); await Promise.resolve(); };
 
 function snapshot(days, sales = 300) {

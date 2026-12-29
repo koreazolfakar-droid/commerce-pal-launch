@@ -91,10 +91,11 @@ try {
   });
   await page.setViewportSize({ width: 1968, height: 872 });
   await page.goto(`${origin}/dashboard/billing-settings`);
-  const save = page.locator('#dashboard-page-actions-slot button[type="submit"]');
+  // Page actions sit in the page heading (there is no top bar on wide screens).
+  const save = page.locator('.dashboard-page-actions button[type="submit"]').first();
   await save.click();
   await page.waitForTimeout(1500);
-  if (!saved) failures.push("billing settings: Save in the top bar did not submit the form");
+  if (!saved) failures.push("billing settings: Save in the page heading did not submit the form");
 } finally {
   await browser.close();
 }

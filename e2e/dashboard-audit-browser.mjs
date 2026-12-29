@@ -2,6 +2,7 @@
 // Start the dev server first; this script never writes to Supabase.
 import { createDashboardBrowser } from "./helpers/dashboard-browser.mjs";
 import assert from "node:assert/strict";
+import { switchDashboardLanguage, toggleDashboardTheme } from "./helpers/dashboard-account.mjs";
 const { browser, context, id } = await createDashboardBrowser();
 const page = await context.newPage();
 const errors = [];
@@ -55,11 +56,11 @@ try {
   assert.equal(await page.getByRole("button", { name: "Users", exact: true }).count(), 0);
   await page.keyboard.press("Escape");
   assert.equal(await page.getByRole("dialog", { name: "Navigation" }).count(), 0);
-  await page.getByRole("button", { name: "AR", exact: true }).click();
+  await switchDashboardLanguage(page);
   await page.getByRole("heading", { name: "العملاء", exact: true }).waitFor();
   assert.equal(await page.evaluate(() => document.documentElement.dir), "rtl");
 
-  await page.getByRole("button", { name: "EN", exact: true }).click();
+  await switchDashboardLanguage(page);
   await page.getByRole("button", { name: "Add customer", exact: true }).click();
   const modal = page.getByRole("dialog", { name: "Add customer" });
   await modal.waitFor();
@@ -157,7 +158,8 @@ try {
       const root = document.querySelector(".dashboard-theme-scope");
       const sidebar = document.querySelector("#dashboard-sidebar-navigation");
       const content = document.querySelector(".dashboard-desktop-content");
-      const menu = document.querySelector(".dashboard-menu-trigger");
+      // Wide screens have no top bar; the drawer is opened from "More" on phones.
+      const menu = document.querySelector(".dashboard-header");
       const mobileNav = document.querySelector(".dashboard-mobile-nav");
       if (!root || !sidebar || !content || !menu || !mobileNav) return null;
       const side = sidebar.getBoundingClientRect();
@@ -235,8 +237,8 @@ try {
     await assertDrawerNavigation("English drawer navigation at " + width);
   }
   await page.setViewportSize({ width: 1024, height: 900 });
-  await page.getByRole("button", { name: "AR", exact: true }).click();
-  await page.getByRole("button", { name: "التبديل إلى الوضع الداكن", exact: true }).click();
+  await switchDashboardLanguage(page);
+  await toggleDashboardTheme(page);
   await assertIntegratedSidebar("Permanent Arabic desktop sidebar at 1024");
   for (const path of renderRoutes) {
     await page.goto(origin + "/dashboard/" + path, { waitUntil: "domcontentloaded" });

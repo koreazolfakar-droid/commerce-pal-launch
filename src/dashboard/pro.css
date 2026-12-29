@@ -284,9 +284,121 @@ html:not(.dark) .dashboard-theme-scope,
   background: transparent;
 }
 @media (min-width: 1024px) {
+  /* No top bar on wide screens: the panel starts 8px from the top, like the
+     approved mockup (.app padding 8, .ph/.body padding 20px 28px). */
   .dashboard-theme-scope .dashboard-main {
-    padding: 24px 32px 64px;
+    min-height: calc(100dvh - 16px);
+    margin: 8px 8px 8px 0;
+    padding: 20px 28px 28px;
   }
+  [dir="rtl"] .dashboard-theme-scope .dashboard-main {
+    margin: 8px 0 8px 8px;
+  }
+}
+
+/* Phone top bar: logo (account menu), page title, search, messages. */
+.dashboard-theme-scope .dashboard-phone-top {
+  min-height: 56px;
+  padding-block: 0;
+}
+.dashboard-theme-scope .dashboard-phone-title {
+  color: var(--color-foreground);
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.dashboard-theme-scope .dashboard-header-search {
+  max-width: none;
+}
+.dashboard-theme-scope .dashboard-command-trigger[data-variant="icon"] {
+  display: grid;
+  place-items: center;
+  inline-size: 36px;
+  block-size: 36px;
+  min-height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--color-muted-foreground);
+}
+.dashboard-theme-scope .dashboard-header-messages {
+  color: var(--color-muted-foreground);
+}
+.dashboard-theme-scope :is(.dashboard-command-trigger[data-variant="icon"], .dashboard-header-messages):hover {
+  background: var(--ds-hover);
+  color: var(--color-foreground);
+}
+.dashboard-theme-scope .dashboard-header-dot {
+  position: absolute;
+  inset-block-start: 7px;
+  inset-inline-end: 7px;
+  inline-size: 8px;
+  block-size: 8px;
+  border-radius: 50%;
+  background: var(--color-primary);
+  box-shadow: 0 0 0 2px var(--color-background);
+}
+
+/* The account menu trigger: the brand row in the sidebar, the logo on phones. */
+.dashboard-theme-scope .dashboard-account {
+  position: relative;
+  min-width: 0;
+}
+.dashboard-theme-scope .dashboard-account[data-placement="sidebar"] {
+  flex: 1;
+}
+.dashboard-theme-scope .dashboard-brand-tile {
+  display: grid;
+  place-items: center;
+  inline-size: 28px;
+  block-size: 28px;
+  flex: none;
+  overflow: hidden;
+  border-radius: 8px;
+}
+.dashboard-theme-scope .dashboard-brand-tile .dashboard-brand-mark {
+  inline-size: 28px;
+  block-size: 28px;
+  border-radius: 8px;
+}
+.dashboard-theme-scope .dashboard-brand-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  inline-size: 100%;
+  min-height: 40px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  color: var(--color-foreground);
+  text-align: start;
+}
+.dashboard-theme-scope .dashboard-brand-row:hover {
+  background: var(--ds-hover);
+}
+.dashboard-theme-scope .dashboard-brand-row .dashboard-brand-name {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 14.5px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dashboard-theme-scope .dashboard-brand-chevron {
+  inline-size: 16px;
+  block-size: 16px;
+  margin-inline-start: auto;
+  color: var(--ds-faint);
+}
+.dashboard-theme-scope .dashboard-phone-logo {
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+}
+.dashboard-theme-scope .dashboard-account-menu[data-placement="sidebar"],
+.dashboard-theme-scope .dashboard-account-menu[data-placement="phone"] {
+  inset-inline-start: 0;
+  inset-inline-end: auto;
 }
 
 /* Bottom bar (below 1024px). On tablets keep it compact and centred. */
@@ -334,7 +446,7 @@ html:not(.dark) .dashboard-theme-scope,
 }
 .dashboard-theme-scope .dashboard-main h1,
 .dashboard-theme-scope .dashboard-page-title {
-  font-size: 1.5rem;
+  font-size: 22px;
   font-weight: 600;
   line-height: 1.3;
   letter-spacing: 0;
@@ -451,7 +563,8 @@ html:not(.dark) .dashboard-theme-scope,
   background: transparent;
 }
 .dashboard-theme-scope table th {
-  color: var(--ds-faint);
+  /* Muted, not faint: header labels must keep 4.5:1 contrast. */
+  color: var(--color-muted-foreground);
   font-size: 12px;
   font-weight: 500;
   letter-spacing: 0;
@@ -1178,4 +1291,154 @@ html:not(.dark) .dashboard-theme-scope :where([class~="text-slate-400"]:not(svg)
 }
 html:not(.dark) .dashboard-theme-scope :where([class~="bg-slate-100"][class~="text-slate-500"]) {
   color: #475569;
+}
+
+/* ------------------------------------------------------------------------
+   Approved mockup: phone shell (.pt .pmain .bnav .fab .bd) and the quiet
+   "Related sections" row under a page.
+   ------------------------------------------------------------------------ */
+.dashboard-theme-scope .dashboard-related-links[data-placement="footer"] {
+  margin-block-start: 32px;
+  padding-block-start: 14px;
+  border-block-start: 1px solid var(--ds-line-soft);
+}
+@media (max-width: 1023px) {
+  .dashboard-theme-scope .dashboard-main {
+    padding: 16px 14px 110px;
+  }
+  /* The top bar names the page; the heading stays for screen readers. */
+  .dashboard-theme-scope .dashboard-page-heading .dashboard-page-title {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .dashboard-theme-scope .dashboard-page-description {
+    display: none;
+  }
+  .dashboard-theme-scope .dashboard-mobile-nav {
+    background: var(--color-card);
+    border-block-start: 1px solid var(--color-border);
+    box-shadow: none;
+    backdrop-filter: none;
+  }
+  .dashboard-theme-scope .dashboard-mobile-nav-grid {
+    min-height: 64px;
+    padding-block: 4px;
+  }
+  .dashboard-theme-scope .dashboard-mobile-nav-item {
+    gap: 3px;
+    color: var(--ds-faint);
+    font-size: 11px;
+    font-weight: 500;
+  }
+  .dashboard-theme-scope .dashboard-mobile-nav-item.is-active {
+    color: var(--color-foreground);
+    font-weight: 500;
+  }
+  .dashboard-theme-scope .dashboard-mobile-nav-icon {
+    position: relative;
+    inline-size: 28px;
+    block-size: 24px;
+    background: transparent;
+  }
+  .dashboard-theme-scope .dashboard-mobile-nav-item.is-active .dashboard-mobile-nav-icon {
+    background: transparent;
+    color: var(--color-primary);
+  }
+  .dashboard-theme-scope .dashboard-mobile-nav-badge {
+    position: absolute;
+    inset-block-start: -5px;
+    inset-inline-start: calc(50% + 4px);
+    display: grid;
+    place-items: center;
+    min-width: 17px;
+    height: 17px;
+    padding: 0 4px;
+    border-radius: 9px;
+    background: var(--color-primary);
+    color: var(--color-primary-foreground);
+    font-size: 11px;
+    font-weight: 600;
+  }
+  .dashboard-theme-scope .dashboard-mobile-nav-create-icon {
+    inline-size: 48px;
+    block-size: 48px;
+    border-radius: 14px;
+    margin-block-start: -4px;
+  }
+  .dashboard-theme-scope .dashboard-mobile-nav-create-icon svg {
+    inline-size: 22px;
+    block-size: 22px;
+  }
+}
+
+/* ------------------------------------------------------------------------
+   Approved mockup: page header (.ph h1 .count .acts .btn .btn.ghost).
+   One row: 22px title with a grey count, actions at the far end, 32px
+   buttons; secondary actions are quiet ghost buttons.
+   ------------------------------------------------------------------------ */
+.dashboard-theme-scope .dashboard-page-header {
+  align-items: center;
+  margin-block-end: 20px;
+}
+.dashboard-theme-scope .dashboard-page-count {
+  margin-inline-start: 6px;
+  color: var(--ds-faint);
+  font-size: 14px;
+  font-weight: 400;
+}
+@media (min-width: 1024px) {
+  .dashboard-theme-scope .dashboard-page-header .dashboard-page-description {
+    display: none;
+  }
+}
+.dashboard-theme-scope .dashboard-page-actions {
+  gap: 8px;
+}
+@media (min-width: 1024px) and (pointer: fine) {
+  .dashboard-theme-scope .dashboard-page-actions :is(.dashboard-button, .dashboard-button-primary) {
+    min-height: 32px;
+    height: 32px;
+    padding: 0 12px;
+    gap: 7px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+  .dashboard-theme-scope .dashboard-page-actions .dashboard-button:not(.dashboard-button-primary) {
+    border-color: transparent;
+    background: transparent;
+    color: var(--color-muted-foreground);
+    box-shadow: none;
+  }
+  .dashboard-theme-scope .dashboard-page-actions .dashboard-button:not(.dashboard-button-primary):hover:not(:disabled) {
+    background: var(--ds-hover);
+    color: var(--color-foreground);
+  }
+  .dashboard-theme-scope .dashboard-page-actions .dashboard-button svg {
+    inline-size: 15px;
+    block-size: 15px;
+  }
+}
+@media (max-width: 1023px) {
+  .dashboard-theme-scope .dashboard-page-header {
+    margin-block-end: 12px;
+  }
+  .dashboard-theme-scope .dashboard-page-header:not(:has(.dashboard-page-actions > *)) {
+    display: none;
+  }
+}
+
+/* Touch screens keep 44px targets everywhere (WCAG 2.5.5). */
+@media (pointer: coarse), (max-width: 1023px) {
+  .dashboard-theme-scope {
+    --dashboard-control-height: 2.75rem;
+  }
+  .dashboard-theme-scope :is(.dashboard-button, .dashboard-button-primary) {
+    min-height: 44px;
+  }
 }

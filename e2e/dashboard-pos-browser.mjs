@@ -4,6 +4,7 @@
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import { createDashboardBrowser } from "./helpers/dashboard-browser.mjs";
+import { switchDashboardLanguage, toggleDashboardTheme } from "./helpers/dashboard-account.mjs";
 
 const origin = process.env.SPACE_CALL_DASHBOARD_ORIGIN || "http://127.0.0.1:5173";
 const shots = process.env.SPACE_CALL_POS_SCREENSHOTS || "";
@@ -412,7 +413,7 @@ try {
 
   // 8. Arabic, right to left.
   await page.setViewportSize({ width: 1280, height: 860 });
-  await page.getByRole("button", { name: "AR", exact: true }).click();
+  await switchDashboardLanguage(page);
   await page.getByRole("heading", { name: "نقطة البيع" }).waitFor();
   assert.equal(await page.evaluate(() => document.documentElement.dir || document.body.dir), "rtl");
   await noHorizontalOverflow(page, "arabic");

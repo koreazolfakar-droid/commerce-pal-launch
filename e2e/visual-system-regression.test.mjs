@@ -131,8 +131,13 @@ test("dashboard command navigation keeps five reachable mobile actions and conte
 
   assert.match(dashboard, /<MobileBottomNav onMore=/);
   // Six equal places: the register joined the five earlier destinations.
-  assert.match(dashboard, /dashboard-mobile-nav-grid grid min-h-\[68px\] grid-cols-6/);
-  assert.match(dashboard, /label: "POS", href: "\/dashboard\/pos", icon: Store/);
+  // Approved mockup: Home, Orders, New, Products, More.
+  assert.match(dashboard, /dashboard-mobile-nav-grid grid min-h-\[64px\] grid-cols-5/);
+  // The point of sale is "New sale" in the New sheet (and stays in More).
+  assert.match(
+    await source("src/dashboard/components/layout/DashboardNewMenu.tsx"),
+    /href: "\/dashboard\/pos"/,
+  );
   for (const label of ["Dashboard", "Orders", "Products"])
     assert.match(dashboard, new RegExp(`label: "${label}", href: "`));
   assert.match(dashboard, /\{t\("More"\)\}/);
@@ -157,9 +162,9 @@ test("dashboard command navigation keeps five reachable mobile actions and conte
   assert.match(routes, /label: "Purchasing & suppliers"/);
   assert.match(routes, /label: "Administration"/);
   assert.match(translations, /"Daily work": "العمل اليومي"/);
-  assert.match(translations, /"Products & stock": "المنتجات والمخزون"/);
-  assert.match(translations, /"Customers & reports": "العملاء والتقارير"/);
-  assert.match(translations, /"Purchasing & suppliers": "الشراء والموردون"/);
+  assert.match(translations, /"Products & stock": "المنتجات"/);
+  assert.match(translations, /"Customers & reports": "العملاء والأرقام"/);
+  assert.match(translations, /"Purchasing & suppliers": "المشتريات"/);
   assert.match(translations, /Administration: "الإدارة والإعدادات"/);
 });
 

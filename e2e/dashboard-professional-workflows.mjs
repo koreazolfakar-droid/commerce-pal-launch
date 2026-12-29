@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { createDashboardBrowser } from "./helpers/dashboard-browser.mjs";
+import { switchDashboardLanguage, toggleDashboardTheme } from "./helpers/dashboard-account.mjs";
 const { browser, context, id } = await createDashboardBrowser();
 const origin = process.env.SPACE_CALL_DASHBOARD_ORIGIN || "http://localhost:5173";
 const errors = [],
@@ -291,8 +292,8 @@ try {
     window.dispatchEvent(new Event("online"));
   });
   await go("collections");
-  await page.getByRole("button", { name: "AR", exact: true }).click();
-  await page.getByRole("button", { name: "التبديل إلى الوضع الداكن", exact: true }).click();
+  await switchDashboardLanguage(page);
+  await toggleDashboardTheme(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole("heading", { name: "المجموعات", exact: true }).waitFor();
   await page.waitForFunction(

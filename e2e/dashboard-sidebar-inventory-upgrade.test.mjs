@@ -18,7 +18,8 @@ test("compact sidebar preserves permissions, navigation and persistent preferenc
   assert.ok(app.includes('writePreference("dashboard:sidebar-collapsed", String(next))'));
   assert.ok(app.includes('data-sidebar-collapsed={sidebarCollapsed ? "true" : undefined}'));
   assert.ok(css.includes("--dashboard-integrated-sidebar-width: 64px"));
-  assert.match(sidebar, /collapsed \|\| !closedSections\.includes\(section\.label\)/);
+  // A collapsed rail shows every item; otherwise "+N" opens the rest of a group.
+  assert.match(sidebar, /const expanded = collapsed \|\| expandedSections\.includes\(section\.label\)/);
   assert.ok(sidebar.includes('identity.role === "admin"'));
   assert.ok(sidebar.includes("!unavailableDashboardRoutes.has(item.href)"));
   assert.ok(sidebar.includes('t(collapsed ? "Expand navigation" : "Collapse navigation")'));

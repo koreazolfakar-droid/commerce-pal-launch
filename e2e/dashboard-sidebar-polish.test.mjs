@@ -29,8 +29,11 @@ test("all dashboard navigation and disclosure behavior remains intact", () => {
   assert.match(sidebar, /section\.items[\s\S]*?\.filter\(\(item\) => !unavailableDashboardRoutes\.has\(item\.href\)\)/);
   assert.match(sidebar, /item\.href !== "\/dashboard\/users" \|\| identity\.role === "admin"/);
   assert.match(sidebar, /toggleSection\(section\.label\)/);
-  assert.match(sidebar, /aria-expanded=\{!closedSections\.includes\(section\.label\)\}/);
-  assert.match(sidebar, /writePreference\("dashboard:closed-sections", JSON\.stringify\(next\)\)/);
+  // Approved mockup: each group shows its first items and a "+N" toggle for the rest.
+  assert.match(sidebar, /aria-expanded=\{expanded\}/);
+  assert.match(sidebar, /writePreference\("dashboard:expanded-sections", JSON\.stringify\(next\)\)/);
+  // The active page always shows, even when it sits behind "+N".
+  assert.match(sidebar, /index < limit \|\| item\.href === activeHref/);
   assert.match(sidebar, /navigate\(item\.href\)/);
   assert.match(sidebar, /aria-current=\{active \? "page" : undefined\}/);
   assert.match(sidebar, /title=\{t\(item\.label\)\}/);
