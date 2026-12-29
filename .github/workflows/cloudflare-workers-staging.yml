@@ -13,6 +13,7 @@ on:
       - "tsconfig*.json"
       - "vite.cloudflare.config.ts"
       - "wrangler.jsonc"
+      - "wrangler.staging.jsonc"
       - "e2e/cloudflare-*.mjs"
       - ".github/workflows/**"
   workflow_dispatch:
@@ -47,10 +48,10 @@ jobs:
           node scripts/security-gate.mjs
           bun audit --audit-level=high
       - name: Build Cloudflare SSR Worker without deploying
-        run: bun run build:cloudflare
+        run: CLOUDFLARE_STAGING=1 bun run build:cloudflare
       - name: Start Cloudflare workerd preview and run read-only smoke tests
         run: |
-          ./node_modules/.bin/vite preview --config vite.cloudflare.config.ts --host 127.0.0.1 --port 4173 > /tmp/space-call-cloudflare-preview.log 2>&1 &
+          CLOUDFLARE_STAGING=1 ./node_modules/.bin/vite preview --config vite.cloudflare.config.ts --host 127.0.0.1 --port 4173 > /tmp/space-call-cloudflare-preview.log 2>&1 &
           PREVIEW_PID=$!
           trap 'kill "$PREVIEW_PID" 2>/dev/null || true' EXIT
           node --test --test-concurrency=1 e2e/cloudflare-worker-runtime.smoke.mjs || {

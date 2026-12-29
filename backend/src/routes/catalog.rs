@@ -7,7 +7,10 @@ use axum::{
 use serde::{Deserialize, Serialize};
 use tracing::warn;
 
-use crate::state::AppState;
+use crate::{
+    state::AppState,
+    upstream::{MAX_UPSTREAM_RESPONSE_BYTES, read_bounded_json},
+};
 
 const DEFAULT_LIMIT: i64 = 24;
 const MAX_LIMIT: i64 = 500;
@@ -149,13 +152,11 @@ pub async fn list_cards(
 
     if !response.status().is_success() {
         let status = response.status();
-        let body = response.text().await.unwrap_or_default();
-        warn!(%status, body = %body, "Supabase catalog card returned an unexpected status");
+        warn!(%status, "Supabase catalog card returned an unexpected status");
         return Err(CatalogError::Unavailable);
     }
 
-    response
-        .json::<Vec<PublicCatalogCard>>()
+    read_bounded_json::<Vec<PublicCatalogCard>>(response, MAX_UPSTREAM_RESPONSE_BYTES)
         .await
         .map(Json)
         .map_err(|error| {
@@ -241,8 +242,7 @@ async fn query_supabase(state: &AppState, limit: i64) -> Result<Vec<PublicProduc
         return Err(CatalogError::Unavailable);
     }
 
-    response
-        .json::<Vec<PublicProduct>>()
+    read_bounded_json::<Vec<PublicProduct>>(response, MAX_UPSTREAM_RESPONSE_BYTES)
         .await
         .map_err(|error| {
             warn!(%error, "Supabase public catalog returned an invalid payload");
