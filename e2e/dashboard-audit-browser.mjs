@@ -47,7 +47,8 @@ try {
   await page.goto(origin + "/dashboard/customers");
   await page.getByRole("heading", { name: "Customers", exact: true }).waitFor({ timeout: 30000 });
   await page.getByText("Test Customer", { exact: true }).waitFor();
-  assert.equal(await page.locator(".dashboard-responsive-table").count(), 1);
+  // One list for the screen's width: rows on phones, the table on wide screens.
+  assert.equal(await page.locator(".sc-customer-rows, .sc-customers .sc-table").count(), 1);
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth);
   assert.equal(overflow, false);
 

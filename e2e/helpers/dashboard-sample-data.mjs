@@ -172,7 +172,12 @@ const customers = [
   order_count: orders,
   total_spent: spent,
   status: index === 4 ? "blocked" : index === 3 ? "vip" : "active",
-  is_vip: index === 3,
+  // The customers page: orders as in its approved picture, tags, a note, an address.
+  total_orders: [2, 2, 1, 3, 0][index],
+  tags: index === 3 ? ["جملة"] : [],
+  internal_notes: index === 3 ? "بيفضّل التوصيل بعد الضهر" : null,
+  default_address: index === 3 ? "Riad El Solh Street, Bldg 12" : null,
+  is_vip: index === 0 || index === 3,
   is_blocked: index === 4,
   city: ["Beirut", "Jounieh", "Tripoli", "Saida", "Zahle"][index],
   created_at: iso(60 - index * 9),
@@ -753,6 +758,52 @@ const json = (body, total) => ({
   body: JSON.stringify(body),
 });
 
+/** One customer's orders by phone, newest first; Nour also has two older ones. */
+const customerOrders = (args) => {
+  const customer = customers.find((row) => row.id === args.p_customer_id);
+  const own = orders.filter((order) => order.customer_phone === customer?.phone);
+  const older =
+    customer?.name === "Nour Abi Nader"
+      ? [
+          ["60336-23401", 1149, 44],
+          ["60336-23377", 732, 71],
+        ].map(([number, total, days], index) => ({
+          ...own[0],
+          id: uuid(611 + index),
+          order_number: number,
+          public_order_number: number,
+          status: "delivered",
+          payment_status: "paid",
+          total,
+          subtotal: total,
+          created_at: iso(days),
+          updated_at: iso(days),
+        }))
+      : [];
+  return [...own, ...older].slice(args.p_offset, args.p_offset + args.p_limit);
+};
+rpcs.get_store_customer_orders_page = customerOrders;
+
+/** The customers list in the order it asks for, with its own filters. */
+function customerRows(rows, params) {
+  let kept = rows;
+  const atLeast = params.get("total_orders")?.match(/^gte\.(\d+)$/);
+  if (atLeast) kept = kept.filter((row) => row.total_orders >= Number(atLeast[1]));
+  const words = params.get("or")?.match(/name\.ilike\.%(.*?)%/)?.[1]?.toLowerCase();
+  if (words)
+    kept = kept.filter((row) =>
+      [row.name, row.phone, row.email, row.city].some((value) =>
+        value?.toLowerCase().includes(words),
+      ),
+    );
+  const [column, direction] = (params.get("order") ?? "").split(",")[0].split(".");
+  if (!column || column === "id") return kept;
+  return [...kept].sort((a, b) => {
+    const [x, y] = direction === "desc" ? [b[column], a[column]] : [a[column], b[column]];
+    return x === y ? 0 : (x ?? "") > (y ?? "") ? 1 : -1;
+  });
+}
+
 /** Applies the plain eq., neq. and in.() filters of a request to made-up rows. */
 function filterRows(rows, params) {
   let kept = rows;
@@ -797,5 +848,7 @@ export function dashboardSampleData(url, request) {
     url.searchParams.get("product_id") === `eq.${products[2].id}` &&
     (url.searchParams.get("select") || "").includes("store_variant_expected_costs");
   const filtered = managed ? managedVariants : filterRows(rows, url.searchParams);
+  const kept = filterRows(rows, url.searchParams);
+  const filtered = name === "store_customers" ? customerRows(kept, url.searchParams) : kept;
   return json(single ? (filtered[0] ?? null) : filtered, filtered.length);
 }
