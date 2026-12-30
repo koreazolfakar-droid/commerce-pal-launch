@@ -570,7 +570,13 @@ const rpcs = {
     done_count: 0,
     cancelled_count: 1,
   }),
-  get_dashboard_order_serial_assignments: () => [],
+  get_dashboard_order_serial_assignments: (args) => {
+    const lines = orderItems.filter((item) => item.order_id === args.p_order_id);
+    return orderSerials.filter((serial) => lines.some((line) => line.id === serial.lineId));
+  },
+  get_billing_settings: () => billingSettings,
+  list_invoices: (args) => listInvoices(args),
+  get_invoice: (args) => invoices.find((invoice) => invoice.id === args.p_invoice_id) ?? null,
   support_inbox_unread: () => 2,
   search_collection_products: collectionProducts,
   dashboard_inventory_products_page: inventoryPage,
@@ -580,6 +586,161 @@ const rpcs = {
     low_count: 3,
     out_count: 1,
   }),
+};
+
+// Devices and warranty of two orders: one phone waits for its scan, one is sold.
+Object.assign(orderItems.find((item) => item.order_id === orders[2].id), {
+  warranty_snapshot: { type: "local", provider: "Space Call", duration: 12, unit: "months", start: "sale", terms: "" },
+});
+Object.assign(orderItems.find((item) => item.order_id === orders[4].id), {
+  warranty_snapshot: { type: "international", provider: "Apple", duration: 12, unit: "months", start: "activation", terms: "Screen damage is not covered." },
+  warranty_sale_date: orders[4].created_at.slice(0, 10),
+});
+const orderSerials = [
+  [2, "RN14P-000212", "356789100000212", null],
+  [4, "IP16P-000441", "356789100000441", iso(8)],
+].map(([order, serialNumber, imei1, soldAt], index) => ({
+  id: uuid(690 + index),
+  lineId: orderItems.find((item) => item.order_id === orders[order].id).id,
+  serialNumber,
+  imei1,
+  imei2: null,
+  verifiedAt: soldAt,
+  soldAt,
+  releasedAt: null,
+  cancellationReturnAt: null,
+  releaseReason: null,
+}));
+
+const billingSettings = {
+  businessName: "Space Call",
+  taxNumber: "123456-601",
+  businessAddress: "Hamra, Beirut",
+  businessPhone: "+961 1 000 000",
+  secondaryCurrency: "LBP",
+  exchangeRate: 89500,
+  secondaryRounding: 1000,
+  taxEnabled: true,
+  taxRate: 11,
+  taxInclusive: true,
+  taxLabel: "TVA",
+  invoicePrefix: "INV",
+  creditNotePrefix: "CN",
+  maxCashierDiscountPercent: 20,
+  maxCashierPayOutUsd: 50,
+  requireOpenShift: true,
+  footerEn: "Thank you for choosing Space Call",
+  footerAr: "شكرًا لاختياركم Space Call",
+  version: 1,
+  updatedAt: iso(20),
+  canEdit: true,
+};
+// kind, status, channel, customer, products, paid, days ago
+const invoices = [
+  ["invoice", "unpaid", "web", "Rami Haddad", [0, 3], 0, 0.4],
+  ["invoice", "partial", "web", "Lea Khoury", [2, 4], 200, 1.2],
+  ["credit_note", "refunded", "pos", "Omar Saleh", [6], 219, 2.1],
+  ["invoice", "paid", "pos", "Walk-in customer", [6, 3], 243.99, 2.4],
+  ["invoice", "refunded", "pos", "Nour Abi Nader", [2], 329, 5.3],
+  ["invoice", "paid", "web", "Karim Jaber", [1], 1099, 8.2],
+  ["invoice", "void", "web", "Lea Khoury", [5], 0, 11.6],
+].map(([kind, status, channel, customerName, lines, paidTotal, days], index) => {
+  const total = Math.round(lines.reduce((sum, line) => sum + products[line].base_price, 0) * 100) / 100;
+  const note = kind === "credit_note";
+  return {
+    id: uuid(1101 + index),
+    kind,
+    number: note ? "CN-000009" : `INV-${String(148 - index).padStart(6, "0")}`,
+    orderId: orders[index % orders.length].id,
+    orderNumber: orders[index % orders.length].public_order_number,
+    originalInvoiceId: note ? uuid(1104) : null,
+    originalNumber: note ? "INV-000145" : null,
+    channel,
+    status,
+    customerName,
+    customerTaxNumber: null,
+    currency: "USD",
+    secondaryCurrency: "LBP",
+    exchangeRate: 89500,
+    subtotal: total,
+    discountTotal: 0,
+    shippingTotal: 0,
+    taxLabel: "TVA",
+    taxRate: 11,
+    taxInclusive: true,
+    taxTotal: Math.round((total - total / 1.11) * 100) / 100,
+    total,
+    paidTotal,
+    creditedTotal: index === 3 ? 219 : status === "refunded" && !note ? total : 0,
+    changeTotal: 0,
+    notes: null,
+    reason: note ? "Customer changed their mind" : status === "void" ? "Entered twice" : null,
+    shiftId: null,
+    issuedAt: iso(days),
+    version: 1,
+    lines: lines.map((line, position) => ({
+      id: uuid(1120 + index * 5 + position),
+      position,
+      productId: products[line].id,
+      variantId: variants[line].id,
+      title: products[line].title,
+      variantTitle: line < 3 ? "Black" : null,
+      sku: products[line].sku,
+      quantity: 1,
+      unitPrice: products[line].base_price,
+      discountTotal: 0,
+      lineTotal: products[line].base_price,
+      allocatedTotal: products[line].base_price,
+      taxTotal: 0,
+      returnedQuantity: (index === 3 && position === 0) || (status === "refunded" && !note) ? 1 : 0,
+      serials: line === 1 ? ["356789100000441"] : [],
+      refundedTotal: 0,
+      refundedTax: 0,
+      returnedSerials: [],
+    })),
+    payments: paidTotal
+      ? [
+          {
+            id: uuid(1160 + index),
+            kind: note ? "refund" : "payment",
+            method: index === 1 ? "whish" : "cash",
+            currency: "USD",
+            amount: paidTotal,
+            amountUsd: paidTotal,
+            exchangeRate: 89500,
+            reference: index === 1 ? "WH-88213" : null,
+            createdAt: iso(days),
+          },
+        ]
+      : [],
+    creditNotes:
+      index === 3 ? [{ id: uuid(1103), number: "CN-000009", total: 219, issuedAt: iso(2.1) }] : [],
+  };
+});
+const listInvoices = (args) => {
+  const search = (args.p_search ?? "").toLowerCase();
+  const rows = invoices.filter(
+    (row) =>
+      (!args.p_kind || row.kind === args.p_kind) &&
+      (!args.p_status || row.status === args.p_status) &&
+      (!args.p_channel || row.channel === args.p_channel) &&
+      (!args.p_from || row.issuedAt >= args.p_from) &&
+      (!args.p_to || row.issuedAt < args.p_to) &&
+      `${row.number} ${row.customerName} ${row.orderNumber}`.toLowerCase().includes(search),
+  );
+  const sum = (kept, value) =>
+    Math.round(kept.reduce((all, row) => all + value(row), 0) * 100) / 100;
+  const sold = rows.filter((row) => row.kind === "invoice" && row.status !== "void");
+  return {
+    total: rows.length,
+    summary: {
+      invoiced: sum(sold, (row) => row.total),
+      credited: sum(rows.filter((row) => row.kind === "credit_note"), (row) => row.total),
+      outstanding: sum(sold, (row) => row.total - row.paidTotal),
+      tax: sum(sold, (row) => row.taxTotal),
+    },
+    rows: rows.slice(args.p_offset ?? 0, (args.p_offset ?? 0) + (args.p_limit ?? 25)),
+  };
 };
 
 const json = (body, total) => ({

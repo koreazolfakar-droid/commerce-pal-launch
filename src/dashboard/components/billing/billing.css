@@ -286,3 +286,82 @@
     display: none;
   }
 }
+
+/* Taking or giving back money: what is due, how it is paid, the amounts so far. */
+.dashboard-theme-scope .te-sums {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+  gap: 10px 16px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--sc-sub);
+  font-variant-numeric: tabular-nums;
+}
+.dashboard-theme-scope .te-amount {
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.dashboard-theme-scope .te-amount.is-owed {
+  color: var(--sc-warn);
+}
+.dashboard-theme-scope .te-methods {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+.dashboard-theme-scope .te-method.te-method {
+  display: flex;
+  min-width: 0;
+  min-height: 58px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 6px 2px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--color-card);
+  color: var(--color-foreground);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.25;
+  text-align: center;
+}
+.dashboard-theme-scope .te-method > svg {
+  width: 17px;
+  height: 17px;
+  color: var(--sc-ink2);
+}
+.dashboard-theme-scope .te-method:hover {
+  background: var(--ds-hover);
+}
+.dashboard-theme-scope .te-method[aria-checked="true"] {
+  border-color: var(--color-primary);
+  background: var(--color-accent);
+  color: var(--color-primary);
+}
+.dashboard-theme-scope .te-method[aria-checked="true"] > svg {
+  color: inherit;
+}
+.dashboard-theme-scope .te-method:focus-visible {
+  outline: 2px solid var(--color-ring);
+  outline-offset: 2px;
+}
+.dashboard-theme-scope .sc-field.te-field {
+  height: 44px;
+}
+.dashboard-theme-scope .te-field > input.sc-field-input {
+  font-size: 17px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.dashboard-theme-scope .sc-btn.sc-btn.te-add {
+  min-height: 44px;
+  padding-inline: 18px;
+}
+.dashboard-theme-scope .te-list > li {
+  min-height: 40px;
+  border-block-start: 1px solid var(--ds-line-soft);
+  font-size: 13.5px;
+}

@@ -91,6 +91,7 @@ jobs:
           node e2e/dashboard-catalog-browser.mjs
           node e2e/dashboard-product-variants-browser.mjs
           node e2e/dashboard-collections-browser.mjs
+          node e2e/dashboard-order-invoice-browser.mjs
           node e2e/dashboard-pos-browser.mjs
           node e2e/dashboard-receiving-scan-browser.mjs
           node e2e/dashboard-receiving-terms-browser.mjs

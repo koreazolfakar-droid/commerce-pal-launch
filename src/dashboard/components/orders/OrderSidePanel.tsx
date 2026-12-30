@@ -22,6 +22,7 @@ import { useLanguage } from "@/dashboard/i18n";
 import { formatDateTime, formatDayMonth, formatMoney, formatTime } from "@/dashboard/lib/format";
 import {
   customerNameLabel,
+  earlierOrders,
   orderSourceLabel,
   paymentMethodLabel,
 } from "@/dashboard/lib/orderLabels";
@@ -50,15 +51,6 @@ const NEXT_STEP: Partial<Record<DashboardOrderStatus, string>> = {
   delivered: "Mark delivered",
   done: "Mark DONE",
 };
-
-/** "3 طلبات قبل" / "3 earlier orders", or nothing for a first order. */
-function earlierOrders(count: number | null, ar: boolean) {
-  if (!count) return "";
-  if (!ar) return `${count} earlier ${count === 1 ? "order" : "orders"}`;
-  if (count === 1) return "طلب قبل";
-  if (count === 2) return "طلبين قبل";
-  return `${count} ${count <= 10 ? "طلبات" : "طلب"} قبل`;
-}
 
 /**
  * The chosen order beside the list on wide screens: who ordered, what, the

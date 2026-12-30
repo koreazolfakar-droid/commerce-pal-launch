@@ -1,5 +1,6 @@
 import {
   customerNameLabel,
+  earlierOrders,
   orderSourceLabel,
   paymentMethodLabel,
 } from "@/dashboard/lib/orderLabels";
@@ -8,28 +9,32 @@ import { useDashboardRecordLabel } from "@/dashboard/lib/recordLabel";
 import "@/dashboard/styles/order-detail.css";
 import { downloadDashboardOrderInvoice, OrderDeviceDetails } from "@/dashboard/components/orders/OrderDeviceDetails";
 import { StatusBadge } from "@/dashboard/components/orders/OrderListPresentation";
+import RecordPage, { RecordCard, RecordSkeleton } from "@/dashboard/components/orders/RecordPage";
+import Thumb from "@/dashboard/components/page/Thumb";
 import DashboardConfirmDialog from "@/dashboard/components/DashboardConfirmDialog";
 import { dashboardListHref } from "@/dashboard/lib/listContext";
-import { formatDateTime, formatMoney } from "@/dashboard/lib/format";
+import { formatDateTime, formatDayMonth, formatMoney, formatTime } from "@/dashboard/lib/format";
 import { OrderDeliveryLocation } from "@/dashboard/components/orders/OrderDeliveryLocation";
 import { useLanguage } from "@/dashboard/i18n";
 import {
-  AlertTriangle,
-  ArrowLeft,
   Check,
+  ChevronDown,
+  ChevronRight,
+  Copy,
+  CreditCard,
   FileDown,
-  Info,
   Loader2,
   Lock,
-  Package,
+  MessageCircle,
+  Phone,
   RefreshCw,
-  Send,
   X,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { toast } from "@/dashboard/lib/toast";
+import { localizeMessage, toast } from "@/dashboard/lib/toast";
 import { Link, useLocation } from "wouter";
 import {
+  countPreviousCustomerOrders,
   getDashboardOrder,
   isPosOrder,
   nextOrderStatus,
@@ -56,72 +61,25 @@ const ORDER_FLOW = [
   "done",
 ] as const satisfies readonly DashboardOrderStatus[];
 
-function Card({
-  title,
-  subtitle,
-  aside,
-  children,
-  labelledBy,
-}: {
-  title: string;
-  subtitle?: React.ReactNode;
-  aside?: React.ReactNode;
-  children: React.ReactNode;
-  labelledBy: string;
-}) {
-  return (
-    <section className="sc-od-card" aria-labelledby={labelledBy}>
-      <div className="sc-od-card-head">
-        <div className="min-w-0">
-          <h2 id={labelledBy} className="sc-od-card-title">
-            {title}
-          </h2>
-          {subtitle ? <p className="sc-od-card-sub">{subtitle}</p> : null}
-        </div>
-        {aside}
-      </div>
-      {children}
-    </section>
-  );
-}
-
+/** The seven stages as one strip; phones show them as a bar with the words above it. */
 function OrderProgress({ order }: { order: DashboardOrderDetail }) {
   const { t, lang } = useLanguage();
   const ar = lang === "ar";
-  const cancelled = order.status === "cancelled";
   const orderIndex = ORDER_FLOW.indexOf(order.status as (typeof ORDER_FLOW)[number]);
   const next = nextOrderStatus(order.status);
   return (
-    <>
-      <p className="sc-od-progress-text" aria-live="polite">
-        {cancelled ? (
-          <strong>{t(orderStatusLabel(order.status))}</strong>
-        ) : (
-          <>
-            <strong>{t(orderStatusLabel(order.status))}</strong>{" "}
-            <span className="sc-od-num">
-              {ar
-                ? `· المرحلة ${orderIndex + 1} من ${ORDER_FLOW.length}`
-                : `· Step ${orderIndex + 1} of ${ORDER_FLOW.length}`}
-            </span>
-            {next ? (
-              <>
-                {" "}
-                {ar ? "· التالي:" : "· Next:"} {t(orderStatusLabel(next))}
-              </>
-            ) : null}
-          </>
-        )}
+    <div className="sc-od-progress">
+      <p aria-live="polite">
+        <strong>{t(orderStatusLabel(order.status))}</strong>{" "}
+        {ar
+          ? `· المرحلة ${orderIndex + 1} من ${ORDER_FLOW.length}`
+          : `· Step ${orderIndex + 1} of ${ORDER_FLOW.length}`}
+        {next ? ` ${ar ? "· التالي:" : "· Next:"} ${t(orderStatusLabel(next))}` : null}
       </p>
-      <ol
-        className="sc-od-steps"
-        data-cancelled={cancelled ? "true" : undefined}
-        aria-label={ar ? "مراحل الطلب" : "Order stages"}
-      >
+      <ol aria-label={ar ? "مراحل الطلب" : "Order stages"}>
         {ORDER_FLOW.map((step, stepIndex) => {
-          const state = cancelled
-            ? "todo"
-            : stepIndex < orderIndex
+          const state =
+            stepIndex < orderIndex || (stepIndex === orderIndex && step === "done")
               ? "done"
               : stepIndex === orderIndex
                 ? "current"
@@ -129,25 +87,89 @@ function OrderProgress({ order }: { order: DashboardOrderDetail }) {
           return (
             <li
               key={step}
-              className="sc-od-step"
               data-state={state}
-              aria-current={state === "current" ? "step" : undefined}
+              aria-current={stepIndex === orderIndex ? "step" : undefined}
             >
-              <span className="sc-od-dot" aria-hidden="true">
-                {state === "done" ? <Check strokeWidth={3} /> : null}
-              </span>
-              <span className="sc-od-step-label">
+              {state === "done" ? <Check aria-hidden="true" /> : null}
+              <span>
                 {t(orderStatusLabel(step))}
                 {state === "done" ? (
                   <span className="sr-only">{ar ? " (مكتملة)" : " (completed)"}</span>
                 ) : null}
               </span>
+              {stepIndex < ORDER_FLOW.length - 1 ? (
+                <ChevronRight className="sc-stage-arrow dashboard-directional" aria-hidden="true" />
+              ) : null}
             </li>
           );
         })}
       </ol>
-    </>
+    </div>
   );
+}
+
+type OrderEvent = { key: string; at: string; text: string; detail?: string };
+
+/** What is known to have happened to the order, newest first. */
+function orderEvents(order: DashboardOrderDetail, ar: boolean): OrderEvent[] {
+  const version = `${ar ? "الإصدار" : "Version"} ${order.version}`;
+  const changed = Date.parse(order.updatedAt) - Date.parse(order.createdAt) > 1000;
+  const source = orderSourceLabel(order.source, ar ? "ar" : "en");
+  const events: OrderEvent[] = [
+    {
+      key: "placed",
+      at: order.createdAt,
+      text: ar ? "انطلب الطلب" : "Order placed",
+      detail: changed ? source : `${source} · ${version}`,
+    },
+  ];
+  if (order.completedAt)
+    events.push({
+      key: "completed",
+      at: order.completedAt,
+      text: ar ? "اكتمل الطلب" : "Order completed",
+    });
+  for (const item of order.items) {
+    for (const serial of item.serials) {
+      const detail = [item.title, serial.imei1 || serial.serialNumber].filter(Boolean).join(" · ");
+      if (serial.verifiedAt)
+        events.push({
+          key: `${serial.id}-verified`,
+          at: serial.verifiedAt,
+          text: ar ? "انفحص الجهاز" : "Device verified",
+          detail,
+        });
+      if (serial.cancellationReturnAt)
+        events.push({
+          key: `${serial.id}-received`,
+          at: serial.cancellationReturnAt,
+          text: ar ? "رجع الجهاز قبل الإلغاء" : "Device received for cancellation",
+          detail,
+        });
+      if (serial.releasedAt)
+        events.push({
+          key: `${serial.id}-released`,
+          at: serial.releasedAt,
+          text:
+            serial.releaseReason === "customer_return"
+              ? ar
+                ? "رجع الجهاز من العميل"
+                : "Device returned"
+              : ar
+                ? "انلغى حجز الجهاز"
+                : "Reservation released",
+          detail,
+        });
+    }
+  }
+  if (changed)
+    events.push({
+      key: "updated",
+      at: order.updatedAt,
+      text: ar ? "آخر تعديل" : "Last change",
+      detail: version,
+    });
+  return events.sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
 }
 
 function paymentStatusOptions(status: DashboardPaymentStatus): DashboardPaymentStatus[] {
@@ -165,6 +187,8 @@ export default function OrderDetailPage({ id }: { id: string }) {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [cancelOrderId, setCancelOrderId] = useState<string | null>(null);
+  const [confirmPaid, setConfirmPaid] = useState(false);
+  const [earlier, setEarlier] = useState<number | null>(null);
   const mutationOrderId = useRef<string | null>(null);
   const mounted = useRef(true);
   const [error, setError] = useState("");
@@ -210,6 +234,22 @@ export default function OrderDetailPage({ id }: { id: string }) {
       requestVersion.current += 1;
     };
   }, [load]);
+
+  // "2 earlier orders" beside the customer; the page works without it.
+  const customerUserId = order?.id === id ? order.customerUserId : null;
+  const placedAt = order?.id === id ? order.createdAt : "";
+  useEffect(() => {
+    setEarlier(null);
+    setConfirmPaid(false);
+    if (!customerUserId) return;
+    let current = true;
+    void countPreviousCustomerOrders({ id, customerUserId, createdAt: placedAt })
+      .then((count) => current && setEarlier(count))
+      .catch(() => undefined);
+    return () => {
+      current = false;
+    };
+  }, [id, customerUserId, placedAt]);
 
   const nextStatus = useMemo(
     () => (order?.id === id ? nextOrderStatus(order.status) : null),
@@ -327,102 +367,62 @@ export default function OrderDetailPage({ id }: { id: string }) {
 
   const ar = lang === "ar";
   const backToOrders = () => navigate(dashboardListHref("/dashboard/orders"));
+  const frame = {
+    title: order?.id === id ? <bdi dir="ltr">#{order.publicOrderNumber}</bdi> : null,
+    word: ar ? "الطلب" : "Order",
+    onBack: backToOrders,
+    backLabel: t("Back to orders"),
+  };
 
   if (loading && (!order || order.id !== id)) {
     return (
-      <div className="sc-od" role="status" aria-busy="true">
-        <span className="sr-only">{t("Loading order details…")}</span>
-        <div className="sc-od-header" aria-hidden="true">
-          <div className="sc-od-heading">
-            <div className="sc-od-skel size-10" />
-            <div className="grid gap-2 pt-1">
-              <div className="sc-od-skel h-6 w-48" />
-              <div className="sc-od-skel h-4 w-64 max-w-[60vw]" />
-            </div>
-          </div>
-          <div className="flex gap-2">
-            <div className="sc-od-skel h-10 w-24" />
-            <div className="sc-od-skel h-10 w-32" />
-          </div>
-        </div>
-        <div className="sc-od-grid" aria-hidden="true">
-          <div className="sc-od-col">
-            <div className="sc-od-card grid gap-3 p-4">
-              <div className="sc-od-skel h-4 w-28" />
-              <div className="sc-od-skel h-5 w-full" />
-            </div>
-            <div className="sc-od-card grid gap-3 p-4">
-              <div className="sc-od-skel h-4 w-20" />
-              <div className="flex items-center gap-3">
-                <div className="sc-od-skel size-12" />
-                <div className="grid flex-1 gap-2">
-                  <div className="sc-od-skel h-4 w-3/5" />
-                  <div className="sc-od-skel h-3 w-2/5" />
-                </div>
-              </div>
-            </div>
-            <div className="sc-od-card grid gap-3 p-4">
-              <div className="sc-od-skel h-4 w-24" />
-              <div className="sc-od-skel h-4 w-full" />
-              <div className="sc-od-skel h-4 w-full" />
-            </div>
-          </div>
-          <div className="sc-od-col">
-            <div className="sc-od-card grid gap-3 p-4">
-              <div className="sc-od-skel h-4 w-24" />
-              <div className="sc-od-skel h-4 w-40" />
-            </div>
-            <div className="sc-od-card grid gap-3 p-4">
-              <div className="sc-od-skel h-4 w-20" />
-              <div className="sc-od-skel h-16 w-full" />
-            </div>
-          </div>
-        </div>
-      </div>
+      <RecordPage {...frame} busy>
+        <RecordSkeleton label={t("Loading order details…")} />
+      </RecordPage>
     );
   }
 
   if (error && (!order || order.id !== id)) {
     const notFound = error.includes("not found");
     return (
-      <div className="sc-od">
-        <div className="sc-od-card" role="alert">
-          <div className="sc-od-state">
-            <h2>{notFound ? t("Order not found.") : t("Order could not be loaded.")}</h2>
-            <p>{error}</p>
-            <div className="sc-od-actions">
-              <button type="button" onClick={backToOrders} className="sc-od-btn">
-                <ArrowLeft className="rtl:-scale-x-100" /> {t("Back to orders")}
-              </button>
-              <button type="button" onClick={() => void load()} className="sc-od-btn is-primary">
-                <RefreshCw /> {t("Retry")}
-              </button>
-            </div>
+      <RecordPage {...frame}>
+        <div className="sc-box sc-empty" role="alert">
+          <div>
+            <h2 className="sc-side-title">
+              {notFound ? t("Order not found.") : t("Order could not be loaded.")}
+            </h2>
+            <p>{localizeMessage(error)}</p>
+          </div>
+          <div className="sc-side-row">
+            <button type="button" onClick={backToOrders} className="sc-btn">
+              {t("Back to orders")}
+            </button>
+            <button type="button" onClick={() => void load()} className="sc-btn is-primary">
+              <RefreshCw aria-hidden="true" /> {t("Retry")}
+            </button>
           </div>
         </div>
-      </div>
+      </RecordPage>
     );
   }
 
   if (!order || order.id !== id) {
     return (
-      <div className="sc-od">
-        <div className="sc-od-card">
-          <div className="sc-od-state">
-            <h2>{t("Order not found.")}</h2>
+      <RecordPage {...frame}>
+        <div className="sc-box sc-empty">
+          <div>
+            <h2 className="sc-side-title">{t("Order not found.")}</h2>
             <p>
               {ar
                 ? "ربما حُذف هذا الطلب أو أن الرابط غير صحيح. ابحث عنه في قائمة الطلبات."
                 : "It may have been removed, or the link is wrong. Look it up in the orders list."}
             </p>
-            <div className="sc-od-actions">
-              <button type="button" onClick={backToOrders} className="sc-od-btn is-primary">
-                <ArrowLeft className="rtl:-scale-x-100" /> {t("Back to orders")}
-              </button>
-            </div>
           </div>
+          <button type="button" onClick={backToOrders} className="sc-btn is-primary">
+            {t("Back to orders")}
+          </button>
         </div>
-      </div>
+      </RecordPage>
     );
   }
 
@@ -447,346 +447,428 @@ export default function OrderDetailPage({ id }: { id: string }) {
   const itemSummary = ar
     ? `${order.items.length} ${order.items.length === 1 ? "صنف" : "أصناف"} · ${unitCount} ${unitCount === 1 ? "قطعة" : "قطع"}`
     : `${order.items.length} line item${order.items.length === 1 ? "" : "s"} · ${unitCount} unit${unitCount === 1 ? "" : "s"}`;
+  const busy = saving || loading;
+  const unpaid = order.paymentStatus === "unpaid";
+  const canRecordPayment = unpaid && !posOrder && order.status !== "cancelled";
+  const name = customerNameLabel(order.customerName, lang) || t("Unnamed customer");
+  const chatLabel = ar ? "فتح محادثة العميل" : "Open the customer's chat";
+  const openChat = () =>
+    navigate(`/dashboard/messages?customer=${encodeURIComponent(order.customerUserId ?? "")}`);
+  const deliveryTypeText =
+    order.deliveryType === "free"
+      ? t("Free Delivery")
+      : order.deliveryType === "paid"
+        ? t("Paid Delivery")
+        : ar
+          ? "لسا ما تحدّد"
+          : "Not set yet";
+  const recordPayment = (
+    <button
+      type="button"
+      className="sc-link"
+      disabled={busy}
+      onClick={() => setConfirmPaid(true)}
+    >
+      {ar ? "سجّل دفعة" : "Record payment"}
+    </button>
+  );
 
   return (
-    <div className="sc-od">
-      <header className="sc-od-header">
-        <div className="sc-od-heading">
-          <button
-            type="button"
-            onClick={backToOrders}
-            className="sc-od-back"
-            aria-label={t("Back to orders")}
-            title={t("Back to orders")}
-          >
-            <ArrowLeft className="size-4" aria-hidden="true" />
-          </button>
-          <div className="min-w-0">
-            <div className="sc-od-title-row">
-              <h1 className="sc-od-title">
-                {ar ? "الطلب " : "Order "}
-                <bdi dir="ltr">#{order.publicOrderNumber}</bdi>
-              </h1>
-              <StatusBadge status={orderStatusLabel(order.status)} />
-              <StatusBadge status={paymentStatusLabel(order.paymentStatus)} />
-            </div>
-            <p className="sc-od-meta">
-              {t("Placed")}{" "}
-              <span className="sc-od-num">{formatDateTime(order.createdAt, lang)}</span> {t("by")}{" "}
-              <strong>
-                <bdi>{customerNameLabel(order.customerName, lang)}</bdi>
-              </strong>
-            </p>
-          </div>
+    <RecordPage
+      {...frame}
+      busy={busy}
+      pills={
+        <>
+          <StatusBadge status={orderStatusLabel(order.status)} />
+          <StatusBadge status={paymentStatusLabel(order.paymentStatus)} />
+        </>
+      }
+      meta={
+        <time dateTime={order.createdAt} title={formatDateTime(order.createdAt, lang)}>
+          {formatDayMonth(order.createdAt, lang)}
+          {ar ? "، " : ", "}
+          {formatTime(order.createdAt, lang)} · {ar ? "من " : ""}
+          {orderSourceLabel(order.source, lang)}
+        </time>
+      }
+      menuLabel={ar ? "إجراءات أكثر للطلب" : "More order actions"}
+      menu={[
+        {
+          key: "refresh",
+          label: t("Refresh"),
+          icon: RefreshCw,
+          disabled: busy,
+          onSelect: () => void load(),
+        },
+        {
+          key: "copy",
+          label: t("Copy order #"),
+          icon: Copy,
+          onSelect: () => {
+            navigator.clipboard
+              .writeText(order.publicOrderNumber)
+              .then(() => toast.success(`Order #${order.publicOrderNumber} copied.`))
+              .catch(() => toast.error("Unable to copy order number."));
+          },
+        },
+        order.customerPhone
+          ? {
+              key: "call",
+              label: t("Call customer"),
+              icon: Phone,
+              href: `tel:${order.customerPhone}`,
+            }
+          : null,
+        canCancel && {
+          key: "cancel",
+          label: t("Cancel order"),
+          icon: X,
+          danger: true,
+          disabled: busy,
+          onSelect: () => setCancelOrderId(order.id),
+        },
+      ]}
+      actions={
+        canDownloadInvoice || nextStatus ? (
+          <>
+            {canDownloadInvoice ? (
+              <button
+                type="button"
+                className="sc-btn"
+                onClick={() =>
+                  void downloadDashboardOrderInvoice(order, lang === "ar" ? "ar" : "en").catch(
+                    (cause: unknown) =>
+                      toast.error(
+                        cause instanceof Error
+                          ? cause.message
+                          : ar
+                            ? "تعذّر تنزيل الفاتورة."
+                            : "Invoice download failed.",
+                      ),
+                  )
+                }
+              >
+                <FileDown aria-hidden="true" />
+                {ar ? "تنزيل الفاتورة" : "Download invoice"}
+              </button>
+            ) : null}
+            {nextStatus ? (
+              <button
+                type="button"
+                onClick={() => void changeStatus(nextStatus)}
+                disabled={saving || loading || !canAdvanceStatus}
+                title={
+                  !canAdvanceStatus
+                    ? t("Mark the payment as paid before completing this order.")
+                    : undefined
+                }
+                aria-describedby={!canAdvanceStatus ? "sc-od-done-hint" : undefined}
+                className="sc-btn is-primary"
+              >
+                {saving ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}
+                {nextStatus === "confirmed"
+                  ? t("Confirm order")
+                  : nextStatus === "processing"
+                    ? t("Start processing")
+                    : nextStatus === "ready"
+                      ? t("Mark ready")
+                      : nextStatus === "out_for_delivery"
+                        ? t("Out for delivery")
+                        : nextStatus === "delivered"
+                          ? t("Mark delivered")
+                          : t("Mark DONE")}
+              </button>
+            ) : null}
+          </>
+        ) : null
+      }
+    >
+      {order.status === "cancelled" ? (
+        <div className="sc-notice" data-tone="bad">
+          <X aria-hidden="true" />
+          <span className="grow">
+            {ar
+              ? "أُلغي هذا الطلب وأُعيدت كمياته المحجوزة إلى المخزون."
+              : "This order was cancelled and its reserved stock was returned."}
+          </span>
         </div>
-
-        <div className="sc-od-actions is-page">
-          <button
-            type="button"
-            onClick={() => void load()}
-            disabled={loading || saving}
-            className="sc-od-btn"
-          >
-            <RefreshCw className={loading ? "animate-spin" : ""} aria-hidden="true" />
-            {t("Refresh")}
-          </button>
-          {canDownloadInvoice ? (
-            <button
-              type="button"
-              className="sc-od-btn"
-              onClick={() =>
-                void downloadDashboardOrderInvoice(order, lang === "ar" ? "ar" : "en").catch(
-                  (cause: unknown) =>
-                    toast.error(
-                      cause instanceof Error
-                        ? cause.message
-                        : ar
-                          ? "تعذّر تنزيل الفاتورة."
-                          : "Invoice download failed.",
-                    ),
-                )
-              }
-            >
-              <FileDown aria-hidden="true" />
-              {lang === "ar" ? "تنزيل الفاتورة" : "Download invoice"}
-            </button>
-          ) : null}
-          {canCancel ? (
-            <button
-              type="button"
-              onClick={() => setCancelOrderId(order.id)}
-              disabled={saving || loading}
-              className="sc-od-btn is-danger"
-            >
-              <X aria-hidden="true" /> {t("Cancel order")}
-            </button>
-          ) : null}
-          {nextStatus ? (
-            <button
-              type="button"
-              onClick={() => void changeStatus(nextStatus)}
-              disabled={saving || loading || !canAdvanceStatus}
-              title={
-                !canAdvanceStatus
-                  ? t("Mark the payment as paid before completing this order.")
-                  : undefined
-              }
-              aria-describedby={!canAdvanceStatus ? "sc-od-done-hint" : undefined}
-              className="sc-od-btn is-primary"
-            >
-              {saving ? (
-                <Loader2 className="animate-spin" aria-hidden="true" />
-              ) : nextStatus === "delivered" ? (
-                <Check aria-hidden="true" />
-              ) : (
-                <Send className="rtl:-scale-x-100" aria-hidden="true" />
-              )}
-              {nextStatus === "confirmed"
-                ? t("Confirm order")
-                : nextStatus === "processing"
-                  ? t("Start processing")
-                  : nextStatus === "ready"
-                    ? t("Mark ready")
-                    : nextStatus === "out_for_delivery"
-                      ? t("Out for delivery")
-                      : nextStatus === "delivered"
-                        ? t("Mark delivered")
-                        : t("Mark DONE")}
-            </button>
-          ) : null}
+      ) : (
+        <OrderProgress order={order} />
+      )}
+      {!canAdvanceStatus ? (
+        <div className="sc-notice">
+          <CreditCard aria-hidden="true" />
+          <span className="grow" id="sc-od-done-hint">
+            {t("Mark the payment as paid before completing this order.")}
+          </span>
+          {canRecordPayment ? recordPayment : null}
         </div>
-      </header>
+      ) : null}
+      {error ? (
+        <div className="sc-notice" role="status">
+          <span className="grow">
+            {t("Last refresh warning:")} {localizeMessage(error)}
+          </span>
+          <button type="button" className="sc-link" disabled={busy} onClick={() => void load()}>
+            {t("Retry")}
+          </button>
+        </div>
+      ) : null}
 
       <div className="sc-od-grid">
-        <div className="sc-od-col">
-          <Card labelledBy="sc-od-progress" title={t("Order status")}>
-            <div className="sc-od-card-body">
-              <OrderProgress order={order} />
-              {order.status === "cancelled" ? (
-                <div className="sc-od-note is-danger">
-                  <X aria-hidden="true" />
-                  {ar
-                    ? "أُلغي هذا الطلب وأُعيدت كمياته المحجوزة إلى المخزون."
-                    : "This order was cancelled and its reserved stock was returned."}
-                </div>
-              ) : !canAdvanceStatus ? (
-                <div className="sc-od-note is-warning" id="sc-od-done-hint">
-                  <AlertTriangle aria-hidden="true" />
-                  {t("Mark the payment as paid before completing this order.")}
-                </div>
-              ) : null}
-            </div>
-          </Card>
-
-          <Card labelledBy="sc-od-items" title={t("Order items")} subtitle={itemSummary}>
-            {order.items.length ? (
-              <ul className="sc-od-items mt-3">
-                {order.items.map((item) => (
-                  <li key={item.id} className="sc-od-item">
-                    <div className="sc-od-item-row">
-                      <div className="sc-od-thumb">
-                        {item.imageUrl ? (
-                          <img src={item.imageUrl} alt="" loading="lazy" />
+        <RecordCard
+          title={t("Products")}
+          aside={<span className="sc-muted">{itemSummary}</span>}
+          className="is-lines"
+          flush
+        >
+          {order.items.length ? (
+            <ul className="sc-od-lines">
+              {order.items.map((item) => (
+                <li key={item.id}>
+                  <div className="sc-od-line">
+                    <Thumb src={item.imageUrl} size={48} />
+                    <div className="grow">
+                      <span className="sc-od-line-title" dir="auto">
+                        {item.productId ? (
+                          <Link href={`/dashboard/products/${item.productId}`}>{item.title}</Link>
                         ) : (
-                          <Package className="size-5" aria-hidden="true" />
+                          item.title
                         )}
-                      </div>
-                      <div className="min-w-0">
-                        <div className="sc-od-item-title">
-                          {item.productId ? (
-                            <Link href={`/dashboard/products/${item.productId}`}>{item.title}</Link>
-                          ) : (
-                            item.title
-                          )}
-                        </div>
-                        {shownVariantTitle(item.variantTitle) || item.sku ? (
-                          <div className="sc-od-item-meta">
-                            {shownVariantTitle(item.variantTitle) ? (
-                              <span>{item.variantTitle}</span>
-                            ) : null}
-                            {item.sku ? <bdi dir="ltr">SKU {item.sku}</bdi> : null}
-                          </div>
-                        ) : null}
-                      </div>
-                      <div className="sc-od-item-price">
-                        <div className="sc-od-item-total">{money(item.lineTotal)}</div>
-                        <div className="sc-od-item-unit">
-                          <bdi dir="ltr">
-                            {money(item.unitPrice)} × {item.quantity}
-                          </bdi>
-                        </div>
-                      </div>
+                      </span>
+                      {shownVariantTitle(item.variantTitle) || item.sku ? (
+                        <span className="sc-sub-line">
+                          {shownVariantTitle(item.variantTitle) ? (
+                            <bdi>{item.variantTitle}</bdi>
+                          ) : null}
+                          {shownVariantTitle(item.variantTitle) && item.sku ? " · " : null}
+                          {item.sku ? <bdi dir="ltr">SKU {item.sku}</bdi> : null}
+                        </span>
+                      ) : null}
                     </div>
-                    <div className="sc-od-item-extra">
-                      <OrderDeviceDetails item={item} order={order} onSaved={load} />
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <div className="sc-od-state">
-                <p>{t("No order items found.")}</p>
-              </div>
-            )}
-          </Card>
-
-          <Card labelledBy="sc-od-payment" title={t("Payment")}>
-            <div className="sc-od-card-body">
-              <dl className="sc-od-rows">
-                <div>
-                  <dt>{t("Subtotal")}</dt>
-                  <dd>{money(order.subtotal)}</dd>
-                </div>
-                <div>
-                  <dt>{t("Shipping")}</dt>
-                  <dd>
-                    {order.deliveryType === "free" && order.shippingTotal === 0 ? (
-                      <span className="sc-od-muted">{t("Free Delivery")} · </span>
-                    ) : null}
-                    <bdi dir="ltr">{money(order.shippingTotal)}</bdi>
-                  </dd>
-                </div>
-                {order.discountTotal > 0 ? (
-                  <div className="is-discount">
-                    <dt>{t("Discount")}</dt>
-                    <dd>-{money(order.discountTotal)}</dd>
+                    <bdi dir="ltr" className="sc-od-line-unit">
+                      {item.quantity} × {money(item.unitPrice)}
+                    </bdi>
+                    <bdi dir="ltr" className="sc-od-line-total">
+                      {money(item.lineTotal)}
+                    </bdi>
                   </div>
-                ) : null}
-                <div className="is-total">
-                  <dt>{t("Total")}</dt>
-                  <dd>{money(order.total)}</dd>
-                </div>
-              </dl>
-            </div>
-            <div className="sc-od-section">
-              <div className="sc-od-payment-row">
-                <div className="sc-od-field">
-                  <span>{ar ? "طريقة الدفع" : "Payment method"}</span>
-                  <div className="sc-od-static">
-                    {paymentMethodLabel(order.paymentMethod, lang)}
-                  </div>
-                </div>
-                <label className="sc-od-field">
-                  <span>{t("Payment status")}</span>
-                  <select
-                    aria-label={t("Payment status")}
-                    value={order.paymentStatus}
-                    onChange={(event) =>
-                      void changePayment(event.target.value as DashboardPaymentStatus)
-                    }
-                    disabled={saving || loading || posOrder}
-                    className="sc-od-input"
-                  >
-                    {allowedPaymentStatuses.map((value) => (
-                      <option key={value} value={value}>
-                        {t(paymentStatusLabel(value))}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                  <OrderDeviceDetails item={item} order={order} onSaved={load} />
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="sc-od-card-body sc-muted">{t("No order items found.")}</p>
+          )}
+          <div className="sc-od-totals">
+            <div className="sc-sums">
+              <div>
+                <span>{t("Subtotal")}</span>
+                <bdi dir="ltr">{money(order.subtotal)}</bdi>
               </div>
-              {posOrder ? (
-                <div className="sc-od-note">
-                  <Lock aria-hidden="true" />
-                  {posLockedNote}
+              <div>
+                <span>{t("Delivery")}</span>
+                <bdi>{order.shippingTotal > 0 ? money(order.shippingTotal) : deliveryTypeText}</bdi>
+              </div>
+              {order.discountTotal > 0 ? (
+                <div>
+                  <span>{t("Discount")}</span>
+                  <bdi dir="ltr">-{money(order.discountTotal)}</bdi>
                 </div>
               ) : null}
+              <div className="is-total">
+                <span>{ar ? "المجموع" : "Total"}</span>
+                <bdi dir="ltr">{money(order.total)}</bdi>
+              </div>
             </div>
-          </Card>
-        </div>
+          </div>
+        </RecordCard>
 
         <div className="sc-od-col">
-          <Card labelledBy="sc-od-customer" title={t("Customer")}>
-            <div className="sc-od-card-body">
-              <div className="sc-od-contact">
+          <RecordCard title={t("Customer")}>
+            <div className="sc-side-row">
+              <span className="sc-avatar" aria-hidden="true">
+                {name.trim().charAt(0).toUpperCase() || "#"}
+              </span>
+              <div className="grow">
                 <Link
                   href={`/dashboard/customers?search=${encodeURIComponent(order.customerPhone || order.customerEmail || order.customerName)}`}
-                  className="sc-od-link sc-od-name"
+                  className="sc-od-name sc-one-line"
                 >
-                  <bdi>{customerNameLabel(order.customerName, lang)}</bdi>
+                  <bdi>{name}</bdi>
                 </Link>
-                {order.customerPhone ? (
-                  <a href={`tel:${order.customerPhone}`} className="sc-od-num">
-                    <bdi dir="ltr">{order.customerPhone}</bdi>
-                  </a>
-                ) : null}
-                {order.customerEmail ? (
-                  <a
-                    href={`mailto:${order.customerEmail}`}
-                    className="sc-od-truncate"
-                    title={order.customerEmail}
-                  >
-                    {order.customerEmail}
-                  </a>
-                ) : null}
+                <span className="sc-sub-line">
+                  {order.customerPhone ? <bdi dir="ltr">{order.customerPhone}</bdi> : null}
+                  {order.customerPhone && earlier ? " · " : null}
+                  {earlierOrders(earlier, ar)}
+                </span>
               </div>
+              {order.customerUserId ? (
+                <button
+                  type="button"
+                  className="sc-btn is-icon"
+                  aria-label={chatLabel}
+                  title={chatLabel}
+                  onClick={openChat}
+                >
+                  <MessageCircle aria-hidden="true" />
+                </button>
+              ) : null}
+              {order.customerPhone ? (
+                <a
+                  className="sc-btn is-icon"
+                  href={`tel:${order.customerPhone}`}
+                  aria-label={t("Call customer")}
+                  title={t("Call customer")}
+                >
+                  <Phone aria-hidden="true" />
+                </a>
+              ) : null}
             </div>
-          </Card>
+            {order.customerEmail ? (
+              <a
+                className="sc-od-email"
+                href={`mailto:${order.customerEmail}`}
+                title={order.customerEmail}
+              >
+                <bdi>{order.customerEmail}</bdi>
+              </a>
+            ) : null}
+            <h3 className="sc-side-label">{ar ? "عنوان التوصيل" : "Delivery address"}</h3>
+            <address className="sc-od-address">
+              {order.deliveryAddress ? (
+                <bdi>{order.deliveryAddress}</bdi>
+              ) : (
+                <span className="sc-muted">{t("No delivery address provided.")}</span>
+              )}
+              {order.city ? (
+                <span className="sc-sub-line">
+                  <bdi>{order.city}</bdi>
+                </span>
+              ) : null}
+            </address>
+            <OrderDeliveryLocation value={order.deliveryLocation} />
+          </RecordCard>
 
-          <Card labelledBy="sc-od-delivery" title={t("Delivery")}>
-            <div className="sc-od-card-body grid gap-3">
-              <address className="sc-od-address">
-                {order.deliveryAddress || (
-                  <span className="sc-od-muted">{t("No delivery address provided.")}</span>
-                )}
-                {order.city ? (
-                  <>
-                    <br />
-                    <span className="sc-od-muted">{order.city}</span>
-                  </>
-                ) : null}
-              </address>
+          {order.notes || order.customerReference ? (
+            <RecordCard title={t("Notes & reference")}>
+              {order.notes ? (
+                <p className="sc-od-notes">
+                  <bdi>{order.notes}</bdi>
+                </p>
+              ) : null}
+              {order.customerReference ? (
+                <p className="sc-muted">
+                  {t("Reference:")} <bdi>{order.customerReference}</bdi>
+                </p>
+              ) : null}
+            </RecordCard>
+          ) : null}
 
-              <OrderDeliveryLocation value={order.deliveryLocation} />
+          <RecordCard title={t("Payment")}>
+            <div
+              className="sc-notice"
+              data-tone={unpaid ? undefined : order.paymentStatus === "paid" ? "good" : "neutral"}
+            >
+              <CreditCard aria-hidden="true" />
+              <span className="grow">
+                {t(paymentStatusLabel(order.paymentStatus))} ·{" "}
+                {paymentMethodLabel(order.paymentMethod, lang)}
+              </span>
+              {canRecordPayment ? recordPayment : null}
             </div>
+            <label className="sc-od-field">
+              <span>{t("Payment status")}</span>
+              <span className="sc-od-select">
+                <select
+                  aria-label={t("Payment status")}
+                  value={order.paymentStatus}
+                  onChange={(event) =>
+                    void changePayment(event.target.value as DashboardPaymentStatus)
+                  }
+                  disabled={saving || loading || posOrder}
+                >
+                  {allowedPaymentStatuses.map((value) => (
+                    <option key={value} value={value}>
+                      {t(paymentStatusLabel(value))}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown aria-hidden="true" />
+              </span>
+            </label>
+            {posOrder ? (
+              <div className="sc-od-note">
+                <Lock aria-hidden="true" />
+                {posLockedNote}
+              </div>
+            ) : null}
+          </RecordCard>
 
-            <div className="sc-od-section">
-              <h3 className="sc-od-section-label">{t("Delivery fee")}</h3>
-              <div className="sc-od-fee-form">
-                <label className="sc-od-field">
-                  <span>{ar ? "النوع" : "Type"}</span>
-                  <select
-                    value={deliveryType}
-                    onChange={(event) =>
-                      setDeliveryType(
-                        event.target.value as Exclude<DashboardDeliveryType, "pending">,
-                      )
-                    }
-                    disabled={!canEditDelivery || saving || loading}
-                    className="sc-od-input"
-                  >
-                    <option value="free">{t("Free Delivery")}</option>
-                    <option value="paid">{t("Paid Delivery")}</option>
-                  </select>
-                </label>
-
-                <label className="sc-od-field">
-                  <span>{t("Fee")}</span>
-                  <input
-                    type="number"
-                    min="0"
-                    max="10000"
-                    step="0.01"
-                    inputMode="decimal"
-                    dir="ltr"
-                    value={deliveryType === "free" ? "0" : deliveryFee}
-                    onChange={(event) => setDeliveryFee(event.target.value)}
-                    disabled={!canEditDelivery || saving || loading || deliveryType === "free"}
-                    className="sc-od-input"
-                  />
-                </label>
-
+          <RecordCard title={t("Delivery fee")}>
+            {canEditDelivery ? (
+              <>
+                <div className="sc-od-fee">
+                  <label className="sc-od-field">
+                    <span>{ar ? "النوع" : "Type"}</span>
+                    <span className="sc-od-select">
+                      <select
+                        value={deliveryType}
+                        onChange={(event) =>
+                          setDeliveryType(
+                            event.target.value as Exclude<DashboardDeliveryType, "pending">,
+                          )
+                        }
+                        disabled={saving || loading}
+                      >
+                        <option value="free">{t("Free Delivery")}</option>
+                        <option value="paid">{t("Paid Delivery")}</option>
+                      </select>
+                      <ChevronDown aria-hidden="true" />
+                    </span>
+                  </label>
+                  <label className="sc-od-field">
+                    <span>{t("Fee")}</span>
+                    <input
+                      type="number"
+                      min="0"
+                      max="10000"
+                      step="0.01"
+                      inputMode="decimal"
+                      dir="ltr"
+                      value={deliveryType === "free" ? "0" : deliveryFee}
+                      onChange={(event) => setDeliveryFee(event.target.value)}
+                      disabled={saving || loading || deliveryType === "free"}
+                    />
+                  </label>
+                </div>
                 <button
                   type="button"
                   onClick={() => void changeDelivery()}
-                  disabled={!canEditDelivery || saving || loading || !deliveryChanged}
-                  className="sc-od-btn"
+                  disabled={saving || loading || !deliveryChanged}
+                  className="sc-btn is-tall mt-2.5 w-full"
                 >
                   {t("Save delivery")}
                 </button>
-              </div>
-
-              {!canEditDelivery ? (
+                <p className="sc-muted mt-2">
+                  {order.deliveryType === "pending"
+                    ? ar
+                      ? "نوع التوصيل لسا ما تحدّد. "
+                      : "Delivery is not set yet. "
+                    : null}
+                  {ar
+                    ? "فيك تعدّل الرسوم لحد ما يندفع الطلب."
+                    : "The fee can change until the order is paid."}
+                </p>
+              </>
+            ) : (
+              <>
+                <div className="sc-sums is-plain">
+                  <div>
+                    <span>{deliveryTypeText}</span>
+                    <bdi dir="ltr">{money(order.shippingTotal)}</bdi>
+                  </div>
+                </div>
                 <div className="sc-od-note">
                   <Lock aria-hidden="true" />
                   {posOrder
@@ -795,48 +877,28 @@ export default function OrderDetailPage({ id }: { id: string }) {
                         "Delivery pricing locks after payment or when the order reaches a final stage.",
                       )}
                 </div>
-              ) : (
-                <div className="sc-od-note">
-                  <Info aria-hidden="true" />
-                  {t("Server-controlled fee. Changes are version-checked and audited.")}
-                </div>
-              )}
-            </div>
-          </Card>
-
-          {order.notes || order.customerReference ? (
-            <Card labelledBy="sc-od-notes" title={t("Notes & reference")}>
-              <div className="sc-od-card-body grid gap-2">
-                {order.customerReference ? (
-                  <dl className="sc-od-rows">
-                    <div>
-                      <dt>{t("Reference:")}</dt>
-                      <dd>
-                        <bdi>{order.customerReference}</bdi>
-                      </dd>
-                    </div>
-                  </dl>
-                ) : null}
-                {order.notes ? <p className="sc-od-notes">{order.notes}</p> : null}
-              </div>
-            </Card>
-          ) : null}
-
-          <Card labelledBy="sc-od-info" title={ar ? "معلومات الطلب" : "Order info"}>
-            <div className="sc-od-card-body">
-              <dl className="sc-od-rows">
-                <div>
-                  <dt>{ar ? "المصدر" : "Source"}</dt>
-                  <dd>{orderSourceLabel(order.source, lang)}</dd>
-                </div>
-                <div>
-                  <dt>{ar ? "الإصدار" : "Version"}</dt>
-                  <dd>{order.version}</dd>
-                </div>
-              </dl>
-            </div>
-          </Card>
+              </>
+            )}
+          </RecordCard>
         </div>
+
+        <RecordCard title={ar ? "سجل الطلب" : "Activity"} className="is-log">
+          <ol className="sc-od-log">
+            {orderEvents(order, ar).map((event) => (
+              <li key={event.key}>
+                <span className="grow">
+                  <span className="sc-strong">{event.text}</span>
+                  {event.detail ? (
+                    <span className="sc-sub-line">
+                      <bdi>{event.detail}</bdi>
+                    </span>
+                  ) : null}
+                </span>
+                <time dateTime={event.at}>{formatDateTime(event.at, lang)}</time>
+              </li>
+            ))}
+          </ol>
+        </RecordCard>
       </div>
 
       <DashboardConfirmDialog
@@ -852,15 +914,19 @@ export default function OrderDetailPage({ id }: { id: string }) {
         onClose={() => { if (!saving && !loading) setCancelOrderId(null); }}
         onConfirm={() => { if (cancelOrderId === id) void changeStatus("cancelled"); }}
       />
-
-      {error ? (
-        <div className="sc-od-note is-warning" role="status">
-          <AlertTriangle aria-hidden="true" />
-          <span>
-            {t("Last refresh warning:")} {error}
-          </span>
-        </div>
-      ) : null}
-    </div>
+      <DashboardConfirmDialog
+        open={confirmPaid && canRecordPayment}
+        title={ar ? "تسجيل الدفعة؟" : "Record the payment?"}
+        description={
+          ar
+            ? `رح يتسجّل المبلغ كامل (${money(order.total)}) كمدفوع للطلب #${order.publicOrderNumber}.`
+            : `The full amount (${money(order.total)}) of order #${order.publicOrderNumber} will be marked as paid.`
+        }
+        confirmLabel={ar ? "سجّل الدفعة" : "Record payment"}
+        pending={saving}
+        onClose={() => setConfirmPaid(false)}
+        onConfirm={() => void changePayment("paid").finally(() => setConfirmPaid(false))}
+      />
+    </RecordPage>
   );
 }

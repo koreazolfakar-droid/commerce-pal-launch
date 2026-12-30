@@ -20,7 +20,7 @@ export function OrderDeliveryLocation({
 
   if (!coordinates) {
     return (
-      <p data-testid="order-location-missing" className="sc-od-muted m-0 text-xs">
+      <p data-testid="order-location-missing" className="sc-muted">
         {t("Customer did not share a map location.")}
       </p>
     );
@@ -43,7 +43,7 @@ export function OrderDeliveryLocation({
           {t("Delivery pin")}
         </strong>
         {coordinates.accuracy !== null ? (
-          <span className="sc-od-num">
+          <span className="sc-muted">
             {t("Location accuracy")}: <bdi dir="ltr">±{Math.round(coordinates.accuracy)} m</bdi>
           </span>
         ) : null}
@@ -52,18 +52,18 @@ export function OrderDeliveryLocation({
       <iframe
         src={orderLocationMapUrl(coordinates)}
         title={t("Delivery map")}
-        className={compact ? "h-40" : "h-48 sm:h-56"}
+        className={compact ? "h-40" : "h-44"}
         loading="lazy"
         referrerPolicy="no-referrer"
         allowFullScreen
       />
 
-      <div className="sc-od-actions">
+      <div className="sc-od-location-links">
         <a
           href={orderLocationDirectionsUrl(coordinates)}
           target="_blank"
           rel="noopener noreferrer"
-          className="sc-od-btn"
+          className="sc-btn"
           data-testid="order-location-directions"
         >
           <Navigation aria-hidden="true" />
@@ -72,14 +72,14 @@ export function OrderDeliveryLocation({
         <button
           type="button"
           onClick={() => void copyCoordinates()}
-          className="sc-od-btn"
+          className="sc-btn"
           data-testid="order-location-copy"
         >
           <Copy aria-hidden="true" />
           {t("Copy coordinates")}
         </button>
       </div>
-      <p className="sc-od-muted sc-od-num m-0 text-xs">
+      <p className="sc-muted">
         <bdi dir="ltr">{formatOrderCoordinates(coordinates)}</bdi>
       </p>
     </section>

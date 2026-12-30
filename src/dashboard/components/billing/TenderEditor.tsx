@@ -110,6 +110,12 @@ export function TenderEditor({
           selected.currency,
           settings.exchangeRate,
           settings.secondaryRounding,
+        ).filter(
+          // A payment or refund of an exact amount takes no larger notes: there is no change.
+          (value) =>
+            mode === "sale" ||
+            (selected.currency === "USD" ? value : value / settings.exchangeRate) <=
+              remainingUsd + summary.tolerance,
         )
       : [];
   const typed = parseAmount(input);
@@ -125,15 +131,15 @@ export function TenderEditor({
 
   return (
     <div className="grid gap-4">
-      <div className="grid grid-cols-2 gap-3 rounded-xl border border-border bg-muted/40 p-3 sm:grid-cols-3">
+      <div className="te-sums">
         <div>
-          <div className="text-[11px] text-muted-foreground">
+          <div className="sc-muted">
             {mode === "exact" ? (ar ? "المبلغ" : "Amount") : ar ? "المطلوب" : "Due"}
           </div>
-          <div className="text-xl font-bold tabular-nums text-foreground" data-testid="tender-due">
+          <div className="te-amount" data-testid="tender-due">
             {formatMoney(amountDue)}
           </div>
-          <div className="text-[11px] tabular-nums text-muted-foreground">
+          <div className="sc-sub-line">
             {formatMoney(
               fromUsd(amountDue, settings.exchangeRate, settings.secondaryRounding),
               secondary,
@@ -141,14 +147,14 @@ export function TenderEditor({
           </div>
         </div>
         <div>
-          <div className="text-[11px] text-muted-foreground">{ar ? "المتبقي" : "Remaining"}</div>
+          <div className="sc-muted">{ar ? "المتبقي" : "Remaining"}</div>
           <div
-            className={`text-xl font-bold tabular-nums ${remainingUsd > 0 ? "text-amber-600 dark:text-amber-400" : "text-emerald-600 dark:text-emerald-400"}`}
+            className={`te-amount ${remainingUsd > 0 ? "is-owed" : "sc-good"}`}
             data-testid="tender-remaining"
           >
             {formatMoney(remainingUsd)}
           </div>
-          <div className="text-[11px] tabular-nums text-muted-foreground">
+          <div className="sc-sub-line">
             {formatMoney(
               fromUsd(remainingUsd, settings.exchangeRate, settings.secondaryRounding),
               secondary,
@@ -156,17 +162,12 @@ export function TenderEditor({
           </div>
         </div>
         {mode === "sale" ? (
-          <div className="col-span-2 sm:col-span-1">
-            <div className="text-[11px] text-muted-foreground">
-              {ar ? "الباقي للزبون" : "Change"}
-            </div>
-            <div
-              className="text-xl font-bold tabular-nums text-foreground"
-              data-testid="tender-change"
-            >
+          <div className="is-change">
+            <div className="sc-muted">{ar ? "الباقي للزبون" : "Change"}</div>
+            <div className="te-amount" data-testid="tender-change">
               {formatMoney(summary.change)}
             </div>
-            <div className="text-[11px] tabular-nums text-muted-foreground">
+            <div className="sc-sub-line">
               {formatMoney(
                 fromUsd(summary.change, settings.exchangeRate, settings.secondaryRounding),
                 secondary,
@@ -179,7 +180,7 @@ export function TenderEditor({
       <div
         role="radiogroup"
         aria-label={ar ? "طريقة الدفع" : "Payment method"}
-        className="grid grid-cols-5 gap-2"
+        className="te-methods"
       >
         {options.map((option) => {
           const Icon = option.icon;
@@ -191,13 +192,9 @@ export function TenderEditor({
               role="radio"
               aria-checked={active}
               onClick={() => choose(option)}
-              className={`flex min-h-[64px] flex-col items-center justify-center gap-1 rounded-xl border px-1 text-center text-[11px] font-semibold transition ${
-                active
-                  ? "border-primary bg-primary text-primary-foreground"
-                  : "border-border bg-card text-foreground hover:bg-muted"
-              }`}
+              className="te-method"
             >
-              <Icon className="size-[18px]" aria-hidden="true" />
+              <Icon aria-hidden="true" />
               <span>
                 {METHOD_LABELS[option.method][lang]}
                 {option.method === "cash" ? ` ${currencyLabel(option.currency)}` : ""}
@@ -215,7 +212,7 @@ export function TenderEditor({
         }}
       >
         <div className="flex gap-2">
-          <label className="relative min-w-0 flex-1" dir="ltr">
+          <label className="sc-field te-field grow" dir="ltr">
             <span className="sr-only">{ar ? "المبلغ" : "Amount"}</span>
             <input
               ref={inputRef}
@@ -224,41 +221,42 @@ export function TenderEditor({
               value={input}
               onChange={(event) => setInput(event.target.value)}
               onFocus={(event) => event.currentTarget.select()}
-              className="h-12 w-full rounded-xl border border-border bg-card pe-14 ps-3 text-lg font-semibold tabular-nums text-foreground outline-none focus:border-primary focus:ring-4 focus:ring-primary/15"
+              className="sc-field-input"
               dir="ltr"
               data-testid="tender-amount"
             />
-            <span className="pointer-events-none absolute end-3 top-1/2 -translate-y-1/2 text-xs font-bold text-muted-foreground">
-              {currencyLabel(selected.currency)}
-            </span>
+            <span className="sc-muted">{currencyLabel(selected.currency)}</span>
           </label>
           <button
             type="submit"
             disabled={!(typed > 0) || nonCashTooMuch || exactTooMuch}
-            className="dashboard-button h-12 shrink-0 px-4"
+            className="sc-btn te-add"
           >
             {ar ? "إضافة" : "Add"}
           </button>
         </div>
         {selected.method !== "cash" ? (
-          <input
-            value={reference}
-            onChange={(event) => setReference(event.target.value)}
-            maxLength={120}
-            placeholder={ar ? "مرجع العملية (اختياري)" : "Reference (optional)"}
-            className="h-10 rounded-xl border border-border bg-card px-3 text-sm text-foreground outline-none focus:border-primary"
-            dir="ltr"
-          />
+          <label className="sc-field">
+            <input
+              value={reference}
+              onChange={(event) => setReference(event.target.value)}
+              maxLength={120}
+              aria-label={ar ? "مرجع العملية (اختياري)" : "Reference (optional)"}
+              placeholder={ar ? "مرجع العملية (اختياري)" : "Reference (optional)"}
+              className="sc-field-input"
+              dir={reference ? "ltr" : undefined}
+            />
+          </label>
         ) : null}
         {nonCashTooMuch ? (
-          <p className="text-xs text-rose-600 dark:text-rose-400">
+          <p className="sc-bad text-xs">
             {ar
               ? "هذه الطريقة لا يمكن أن تتجاوز المبلغ المتبقي."
               : "This method cannot exceed the remaining amount."}
           </p>
         ) : null}
         {exactTooMuch ? (
-          <p className="text-xs text-rose-600 dark:text-rose-400">
+          <p className="sc-bad text-xs">
             {ar ? "المبلغ أكبر من المطلوب." : "The amount is more than required."}
           </p>
         ) : null}
@@ -269,7 +267,7 @@ export function TenderEditor({
                 key={value}
                 type="button"
                 onClick={() => add(value)}
-                className="h-10 rounded-lg border border-border bg-card px-3 text-sm font-semibold tabular-nums text-foreground hover:bg-muted"
+                className="sc-btn tabular-nums"
               >
                 {formatMoney(value, selected.currency)}
               </button>
@@ -279,36 +277,30 @@ export function TenderEditor({
       </form>
 
       {tenders.length ? (
-        <ul
-          className="divide-y divide-border rounded-xl border border-border"
-          aria-label={ar ? "الدفعات" : "Payments"}
-        >
+        <ul className="te-list" aria-label={ar ? "الدفعات" : "Payments"}>
           {tenders.map((tender) => (
-            <li
-              key={tender.id}
-              className="flex items-center justify-between gap-3 px-3 py-2 text-sm"
-            >
-              <span className="min-w-0 truncate text-foreground">
+            <li key={tender.id} className="sc-side-row">
+              <span className="grow truncate">
                 {METHOD_LABELS[tender.method][lang]}
                 {tender.method === "cash" ? ` ${currencyLabel(tender.currency)}` : ""}
                 {tender.reference ? (
-                  <span className="text-muted-foreground" dir="ltr">
+                  <span className="sc-muted" dir="ltr">
                     {" "}
                     · {tender.reference}
                   </span>
                 ) : null}
               </span>
               <span className="flex items-center gap-2">
-                <span className="font-semibold tabular-nums text-foreground">
+                <span className="sc-strong tabular-nums">
                   {formatMoney(tender.amount, tender.currency)}
                 </span>
                 <button
                   type="button"
                   onClick={() => onChange(tenders.filter((entry) => entry.id !== tender.id))}
                   aria-label={ar ? "حذف الدفعة" : "Remove payment"}
-                  className="grid size-9 place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"
+                  className="sc-btn is-icon is-ghost"
                 >
-                  <Trash2 className="size-4" />
+                  <Trash2 aria-hidden="true" />
                 </button>
               </span>
             </li>
