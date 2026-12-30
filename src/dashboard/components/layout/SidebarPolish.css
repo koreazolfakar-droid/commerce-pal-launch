@@ -382,14 +382,6 @@
     grid-template-columns: minmax(0, 1fr) 44px;
     gap: 6px;
   }
-  .dashboard-theme-scope .sidebar-polished .dashboard-sidebar-store {
-    justify-content: center;
-    padding-inline: 0;
-    border: 1px solid var(--sc-side-line);
-  }
-  .dashboard-theme-scope .sidebar-polished .dashboard-sidebar-store .dashboard-sidebar-label {
-    display: none;
-  }
 }
 
 

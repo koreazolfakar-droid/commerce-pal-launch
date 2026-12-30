@@ -5,6 +5,32 @@ const now = Date.UTC(2026, 11, 20, 10, 0, 0);
 const iso = (daysAgo) => new Date(now - daysAgo * day).toISOString();
 const uuid = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 
+// Product pictures drawn here (an <img> needs a URL), served by dashboardSampleData.
+const art = {
+  phone: (a, b) =>
+    `<rect x="26" y="10" width="38" height="70" rx="8" fill="url(#g)"/><rect x="26" y="10" width="38" height="70" rx="8" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="2"/><circle cx="56" cy="20" r="5" fill="#000" fill-opacity=".45"/>`,
+  plug: () =>
+    `<rect x="34" y="17" width="5" height="12" rx="2" fill="#9aa3af"/><rect x="51" y="17" width="5" height="12" rx="2" fill="#9aa3af"/><rect x="25" y="28" width="40" height="42" rx="8" fill="url(#g)" stroke="#000" stroke-opacity=".08"/>`,
+  cable: () =>
+    `<circle cx="45" cy="45" r="21" fill="none" stroke="#fff" stroke-width="6"/><circle cx="45" cy="45" r="24" fill="none" stroke="#000" stroke-opacity=".1"/><circle cx="45" cy="45" r="18" fill="none" stroke="#000" stroke-opacity=".1"/>`,
+  buds: () =>
+    `<rect x="21" y="28" width="48" height="34" rx="16" fill="url(#g)" stroke="#000" stroke-opacity=".08"/>`,
+};
+const artwork = [
+  ["phone", "#2b3442", "#8fa3c4"],
+  ["phone", "#3b3a39", "#c9c3b8"],
+  ["phone", "#173a63", "#55a7de"],
+  ["plug", "#eef1f5", "#ffffff"],
+  ["cable", "#e7ecf3", "#cfd8e6"],
+  ["plug", "#2a2f37", "#59626f"],
+  ["buds", "#dfe4ec", "#f7f9fc"],
+  ["cable", "#e7ecf3", "#cfd8e6"],
+].map(
+  ([kind, a, b]) =>
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 90 90"><defs><linearGradient id="g" x1="0" y1="0" x2=".4" y2="1"><stop offset="0" stop-color="${b}"/><stop offset="1" stop-color="${a}"/></linearGradient></defs>${art[kind](a, b)}</svg>`,
+);
+const picture = (index) => `/__sample-art/${index}.svg`;
+
 const brands = [
   {
     id: uuid(101),
@@ -42,7 +68,7 @@ const brands = [
     id: uuid(105),
     name: "UGREEN",
     slug: "ugreen",
-    is_visible: false,
+    is_visible: true,
     logo_url: null,
     href: "/brands/ugreen",
   },
@@ -166,18 +192,55 @@ const orders = orderStatus.map((status, index) => ({
   order_number: `60336-2343${index}`,
   public_order_number: `60336-2343${index}`,
   status,
-  payment_status: status === "delivered" ? "paid" : "pending",
+  payment_status: status === "delivered" ? "paid" : "unpaid",
   payment_method: index % 2 ? "cash_on_delivery" : "whish",
   customer_name: customers[index % 4].name,
   customer_phone: customers[index % 4].phone,
   customer_email: customers[index % 4].email,
   total: [1151, 24.99, 353.99, 329, 1099, 12][index],
   subtotal: [1149, 24.99, 351.99, 329, 1099, 12][index],
-  shipping_total: 2,
+  shipping_total: index % 2 ? 0 : 2,
+  delivery_type: index % 2 ? "free" : "paid",
+  delivery_address: "Hamra, Main street",
+  delivery_location: null,
+  city: "Beirut",
+  notes: index === 0 ? "Call before delivery" : null,
+  source: "website",
+  version: 1,
+  customer_user_id: uuid(551 + (index % 4)),
+  customer_reference: null,
+  completed_at: null,
   discount_total: 0,
   currency: "USD",
   created_at: iso(index * 2 + 0.3),
   updated_at: iso(index * 2),
+}));
+// Which products each order holds, as in the approved pictures.
+const orderLines = [[0, 3], [3], [2, 4], [2], [1], [4]];
+const orderItems = orderLines.flatMap((lines, order) =>
+  lines.map((product, line) => ({
+    id: uuid(650 + order * 10 + line),
+    order_id: orders[order].id,
+    product_id: products[product].id,
+    variant_id: variants[product].id,
+    title: products[product].title,
+    variant_title: product < 3 ? "Black" : null,
+    sku: products[product].sku,
+    unit_price: order === 0 && line === 1 ? 2 : products[product].base_price,
+    quantity: 1,
+    line_total: order === 0 && line === 1 ? 2 : products[product].base_price,
+    options: {},
+    created_at: orders[order].created_at,
+  })),
+);
+const productImages = products.map((product, index) => ({
+  id: uuid(1001 + index),
+  product_id: product.id,
+  url: picture(index),
+  is_primary: true,
+  sort_order: 0,
+  alt: product.title,
+  created_at: product.created_at,
 }));
 const suppliers = [
   {
@@ -243,7 +306,12 @@ const productName = (product) => product.title;
 const brandName = (id) => brands.find((brand) => brand.id === id)?.name ?? "";
 const categoryName = (id) => categories.find((category) => category.id === id)?.name ?? "";
 
-const home = (args) => ({
+const home = (args) => {
+  // The period before the current one, asked for by the comparison: other figures.
+  const before = args?.p_end && Date.parse(args.p_end) < Date.now() - day / 2;
+  return { ...homeNow(args), ...(before ? { totalSales: 2419.1, ordersLast30Days: 4 } : {}) };
+};
+const homeNow = (args) => ({
   periodStart: args?.p_start ?? iso(29),
   periodEnd: args?.p_end ?? iso(0),
   totalSales: 2864.48,
@@ -266,8 +334,12 @@ const home = (args) => ({
     createdAt: order.created_at,
   })),
   trend: Array.from({ length: 30 }, (_, index) => {
-    const date = new Date(now - (29 - index) * day).toISOString().slice(0, 10);
-    const revenue = Math.round((80 + 70 * Math.sin(index / 3) + (index % 7) * 25) * 100) / 100;
+    const end = args?.p_end ? Date.parse(args.p_end) : now;
+    const date = new Date(end - (29 - index) * day).toISOString().slice(0, 10);
+    const wave = end < Date.now() - day / 2 ? 0.78 : 1;
+    const shift = wave === 1 ? index : index + 5;
+    const revenue =
+      Math.round((150 + shift * 3 + 28 * Math.sin(shift / 1.9)) * wave * 100) / 100;
     return { date, label: date.slice(5), revenue, orders: Math.max(0, Math.round(revenue / 90)) };
   }),
   topProducts: products.slice(0, 4).map((product, index) => ({
@@ -280,7 +352,7 @@ const home = (args) => ({
     brandId: brand.id,
     name: brand.name,
     revenue: [1840, 1099, 520, 329][index],
-    share: [0.48, 0.29, 0.14, 0.09][index],
+    share: [48, 29, 14, 9][index],
   })),
 });
 
@@ -291,7 +363,7 @@ const inventoryPage = () =>
     brand: brandName(product.brand_id),
     category_id: product.category_id,
     category: categoryName(product.category_id),
-    image: "",
+    image: picture(index),
     product_stock: product.stock_quantity,
     product_status: product.status,
     total_count: products.length,
@@ -301,7 +373,7 @@ const inventoryPage = () =>
         variant_title: variants[index].title,
         sku: product.sku,
         barcode: product.barcode,
-        image: "",
+        image: picture(index),
         stock: product.stock_quantity,
         track_inventory: true,
         variant_active: true,
@@ -317,6 +389,8 @@ const tables = {
   store_product_variants: variants,
   store_customers: customers,
   store_orders: orders,
+  store_order_items: orderItems,
+  store_product_images: productImages,
   store_suppliers: suppliers,
   store_purchase_orders: purchaseOrders,
   store_procurement_locations: locations,
@@ -335,6 +409,8 @@ const rpcs = {
     done_count: 0,
     cancelled_count: 1,
   }),
+  get_dashboard_order_serial_assignments: () => [],
+  support_inbox_unread: () => 2,
   dashboard_inventory_products_page: inventoryPage,
   dashboard_inventory_summary: () => ({
     total_units: 72,
@@ -354,7 +430,26 @@ const json = (body, total) => ({
   body: JSON.stringify(body),
 });
 
+/** Applies the plain eq., neq. and in.() filters of a request to made-up rows. */
+function filterRows(rows, params) {
+  let kept = rows;
+  for (const [key, value] of params) {
+    if (!rows.length || !(key in rows[0])) continue;
+    const [, op, operand] = value.match(/^(eq|neq|in)\.(.*)$/) ?? [];
+    if (op === "eq") kept = kept.filter((row) => String(row[key]) === operand);
+    if (op === "neq") kept = kept.filter((row) => String(row[key]) !== operand);
+    if (op === "in") {
+      const wanted = new Set(operand.replace(/^\(|\)$/g, "").split(",").map((id) => id.replaceAll('"', "")));
+      kept = kept.filter((row) => wanted.has(String(row[key])));
+    }
+  }
+  return kept;
+}
+
 export function dashboardSampleData(url, request) {
+  const drawing = url.pathname.match(/^\/__sample-art\/(\d+)\.svg$/);
+  if (drawing)
+    return { status: 200, contentType: "image/svg+xml", body: artwork[Number(drawing[1])] ?? "" };
   const match = url.pathname.match(/\/rest\/v1\/(rpc\/)?([a-z0-9_]+)$/);
   if (!match) return undefined;
   const [, rpc, name] = match;
@@ -373,10 +468,7 @@ export function dashboardSampleData(url, request) {
   if (!rows || (request.method() !== "GET" && request.method() !== "HEAD")) return undefined;
   if (Number(url.searchParams.get("offset") || 0) > 0) return json([], rows.length);
   const single = (request.headers().accept || "").includes("application/vnd.pgrst.object");
-  // Honour a plain id filter so detail pages open the right row.
-  const idFilter = url.searchParams.get("id");
-  const filtered = idFilter?.startsWith("eq.")
-    ? rows.filter((row) => row.id === idFilter.slice(3))
-    : rows;
+  // Honour plain filters so detail pages and filtered lists show the right rows.
+  const filtered = filterRows(rows, url.searchParams);
   return json(single ? (filtered[0] ?? null) : filtered, filtered.length);
 }

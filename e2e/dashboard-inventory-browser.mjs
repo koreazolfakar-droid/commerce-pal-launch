@@ -289,11 +289,12 @@ try {
       await page.setViewportSize({ width, height: 700 });
       await page.evaluate(() => window.scrollTo(0, 700));
       await page.waitForTimeout(150);
-      const gap = await page.evaluate(
-        () =>
-          document.querySelector(".sc-inv-toolbar").getBoundingClientRect().top -
-          document.querySelector(".dashboard-header").getBoundingClientRect().bottom,
-      );
+      // Wide screens have no top bar, so the search sticks to the screen's edge.
+      const gap = await page.evaluate(() => {
+        const header = document.querySelector(".dashboard-header");
+        const edge = header.getClientRects().length ? header.getBoundingClientRect().bottom : 0;
+        return document.querySelector(".sc-inv-toolbar").getBoundingClientRect().top - edge;
+      });
       assert.ok(gap >= -4 && gap <= 0.5, `search sticks under the header at ${width}px (${gap}px)`);
       await shot(`en-${width}-scrolled`);
     }

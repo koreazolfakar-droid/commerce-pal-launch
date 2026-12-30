@@ -23,7 +23,7 @@ export function PageTitle({ eyebrow, title, description, badge, count }: PageTit
         <h1 className="dashboard-page-title min-w-0 break-words text-foreground">
           <bdi>{t(title)}</bdi>
           {typeof count === "number" ? (
-            <span className="dashboard-page-count">
+            <span className="dashboard-page-count" aria-hidden="true">
               {count.toLocaleString(lang === "ar" ? "ar-LB-u-nu-latn" : "en-US")}
             </span>
           ) : null}

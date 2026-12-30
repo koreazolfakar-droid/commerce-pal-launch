@@ -579,7 +579,7 @@ try {
   await chatPage.getByTestId("support-message-send").click();
   await chatPage.getByText(prefix + " mobile chat", { exact: true }).waitFor({ timeout: 20000 });
   await page.goto("http://localhost:5173/dashboard");
-  await page.getByRole("navigation", { name: "Workspace navigation" }).getByRole("button", { name: "Messages", exact: true }).click({ timeout: 60000 });
+  await page.getByRole("navigation", { name: "Workspace navigation" }).getByRole("button", { name: /^Messages(, \d+ Unread messages)?$/ }).click({ timeout: 60000 });
   await page.waitForURL("**/dashboard/messages");
   await page.getByRole("button", { name: new RegExp(buyer.id.slice(0, 8)) }).click({ timeout: 60000 });
   await page.getByTestId("support-customer-profile").waitFor({ state: "hidden" });

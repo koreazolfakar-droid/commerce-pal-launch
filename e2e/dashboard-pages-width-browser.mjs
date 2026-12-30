@@ -1,6 +1,7 @@
 /* Every dashboard page uses the whole area beside the navigation: no centred
- * column with empty sides, no sideways scrolling, and no row spent on the title:
- * wide screens keep the page name and its actions in the top bar. */
+ * column with empty sides, no sideways scrolling, and no empty row above the title.
+ * Wide screens have no top bar: the page is a panel 8px from the screen's edges with
+ * 20px above and 28px beside its content, as in the approved design. */
 import { createDashboardBrowser } from "./helpers/dashboard-browser.mjs";
 
 const origin = process.env.SPACE_CALL_ORIGIN || "http://127.0.0.1:4173";
@@ -49,7 +50,7 @@ try {
       });
       const at = `${route} at ${size.width}px`;
       if (size.width >= 1536) {
-        // The content itself, not only the heading, starts right under the bar.
+        // The content itself, not only the heading, starts right at the panel's top.
         const first = await page.evaluate(() => {
           const top = document.querySelector(".dashboard-header").getBoundingClientRect().bottom;
           const boxes = [...document.querySelectorAll("#dashboard-main *")]
@@ -57,12 +58,12 @@ try {
             .filter((box) => box.width > 40 && box.height > 10);
           return Math.round(Math.min(...boxes.map((box) => box.top)) - top);
         });
-        if (first > 24) failures.push(`${at}: content starts ${first}px below the top bar`);
+        if (first > 30) failures.push(`${at}: content starts ${first}px down`);
       }
       // A visible scrollbar may take a few pixels of the area.
       if (m.unused > 16) failures.push(`${at}: ${m.unused}px of the content area is unused`);
       if (m.overflow > 0) failures.push(`${at}: scrolls sideways by ${m.overflow}px`);
-      if (size.width >= 1024 && m.gutter > 20) failures.push(`${at}: side gutter ${m.gutter}px`);
+      if (size.width >= 1024 && m.gutter > 28) failures.push(`${at}: side gutter ${m.gutter}px`);
       if (size.width >= 1024 && m.titleTop > 72)
         failures.push(`${at}: title starts ${m.titleTop}px down`);
     }

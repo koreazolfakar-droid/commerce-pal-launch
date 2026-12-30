@@ -41,7 +41,7 @@
 }
 .dashboard-theme-scope .sc-inv-toolbar {
   position: sticky;
-  inset-block-start: 67px;
+  inset-block-start: var(--dashboard-top);
   z-index: 10;
   row-gap: 0.625rem;
   border-block-end: 1px solid var(--sc-inv-line);
@@ -973,9 +973,6 @@
 @media (max-width: 767px) {
   .dashboard-theme-scope .sc-inv-page {
     --sc-inv-indent: 0.75rem;
-  }
-  .dashboard-theme-scope .sc-inv-toolbar {
-    inset-block-start: 62px;
   }
   /* Opened filters would cover half of a phone if they stuck too. */
   .dashboard-theme-scope .sc-inv-toolbar.is-expanded {

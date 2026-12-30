@@ -165,7 +165,7 @@ try {
     await page.waitForURL(url => url.pathname === "/dashboard/messages");
     await page.goto(origin + "/dashboard");
     await page.getByRole("button", { name: "More", exact: true }).click();
-    await sidebar.getByRole("button", { name: "Products", exact: true }).click();
+    await sidebar.getByRole("button", { name: "All products", exact: true }).click();
     await page.waitForURL(url => url.pathname === "/dashboard/products");
     assert.equal(await sidebar.getAttribute("role"), null, "drawer should close");
   }

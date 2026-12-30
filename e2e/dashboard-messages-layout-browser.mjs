@@ -95,18 +95,20 @@ try {
   // Wide screen: the workspace fills the area beside the navigation and ends above the fold.
   const main = await box(page, ".dashboard-desktop-content");
   const shell = await box(page, ".scm-shell");
+  // The panel stands 8px from the edge and keeps 28px beside its content.
   assert.ok(
-    shell.x - main.x <= 32 && main.end - shell.end <= 32,
+    shell.x - main.x <= 32 && main.end - shell.end <= 38,
     "Unused columns beside the chat: " + JSON.stringify({ main, shell }),
   );
-  const topBar = await box(page, ".dashboard-header");
+  // Wide screens have no top bar, so the chats start at the top of the window.
+  assert.equal(await page.locator(".dashboard-header").isVisible(), false);
   assert.ok(
-    shell.y - topBar.bottom <= 32,
-    "The title must not take a row above the chats, " + (shell.y - topBar.bottom) + "px used",
+    shell.y >= 0 && shell.y <= 32,
+    "The title must not take a row above the chats, " + shell.y + "px used",
   );
   await page.locator(".scm-list").getByRole("heading", { name: "Messages", exact: true }).waitFor();
   assert.ok(
-    900 - shell.bottom >= 0 && 900 - shell.bottom <= 32,
+    900 - shell.bottom >= 0 && 900 - shell.bottom <= 38,
     "The chat must end at the bottom of the screen, ended at " + shell.bottom,
   );
   assert.equal(

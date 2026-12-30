@@ -674,7 +674,7 @@ describe("technician scope and Arabic phones", () => {
       );
       assert.ok(narrowest > 0.8, `${path} squeezes a card cell to ${Math.round(narrowest * 100)}%`);
       if (path === "/dashboard/care") {
-        await page.getByRole("button", { name: "فتح قائمة لوحة التحكم" }).click();
+        await page.getByRole("button", { name: "المزيد", exact: true }).click();
         await sidebar(page).getByText("الصيانة", { exact: true }).first().waitFor();
         await snap(page, "admin-mobile-ar-sidebar-care");
       }

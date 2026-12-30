@@ -287,6 +287,7 @@ html:not(.dark) .dashboard-theme-scope,
   /* No top bar on wide screens: the panel starts 8px from the top, like the
      approved mockup (.app padding 8, .ph/.body padding 20px 28px). */
   .dashboard-theme-scope .dashboard-main {
+    width: calc(100% - 8px);
     min-height: calc(100dvh - 16px);
     margin: 8px 8px 8px 0;
     padding: 20px 28px 28px;
@@ -330,6 +331,8 @@ html:not(.dark) .dashboard-theme-scope,
   color: var(--color-foreground);
 }
 .dashboard-theme-scope .dashboard-header-dot {
+  /* On the icon's corner, whatever the size of the button around it. */
+  margin: calc((100% - 36px) / 2);
   position: absolute;
   inset-block-start: 7px;
   inset-inline-end: 7px;

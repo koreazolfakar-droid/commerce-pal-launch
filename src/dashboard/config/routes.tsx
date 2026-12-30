@@ -68,7 +68,7 @@ const NAVIGATION_GROUPS: {
     visible: 4,
     items: ["Products", "Inventory", "Categories", "Collections", "Brands", "Add New Product"],
   },
-  { label: "Customers & reports", items: ["Customers", "Invoices", "Sales", "Analytics"] },
+  { label: "Customers & reports", visible: 3, items: ["Customers", "Invoices", "Sales", "Analytics"] },
   {
     label: "Purchasing & suppliers",
     visible: 2,

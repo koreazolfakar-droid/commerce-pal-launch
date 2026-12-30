@@ -59,6 +59,24 @@ export function formatDate(value: string | number | Date, lang: DashboardLanguag
   });
 }
 
+/** Day and month, e.g. "20 ديسمبر", with the year only when it is not this year. */
+export function formatDayMonth(value: string | number | Date, lang: DashboardLanguage | string) {
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return String(value);
+  return date.toLocaleDateString(dashboardLocale(lang), {
+    month: "short",
+    day: "numeric",
+    ...(date.getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" }),
+  });
+}
+
+/** Hour and minute, e.g. "02:48 PM". */
+export function formatTime(value: string | number | Date, lang: DashboardLanguage | string) {
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return String(value);
+  return date.toLocaleTimeString(dashboardLocale(lang), { hour: "2-digit", minute: "2-digit" });
+}
+
 /** Recent times as "2h ago"; older ones as "Nov 28", with the year when it is not this year. */
 export function formatShortTime(
   value: string | number | Date,

@@ -19,6 +19,7 @@ import DashboardNewMenu, { NewMenuPlusIcon } from "@/dashboard/components/layout
 import {
   BarChart3,
   Boxes,
+  Calculator,
   House,
   Search,
   ClipboardList,
@@ -31,9 +32,11 @@ import {
   Images,
   Layers3,
   LayoutDashboard,
+  LayoutGrid,
   LockKeyhole,
   Mail,
   Megaphone,
+  MessageCircle,
   Menu,
   Package,
   PackagePlus,
@@ -41,17 +44,22 @@ import {
   PanelLeftOpen,
   PanelsTopLeft,
   Receipt,
+  ReceiptText,
   SearchCheck,
   Settings2,
   Shapes,
   ShieldCheck,
   ShoppingBag,
+  Sparkles,
   Star,
   Store,
+  Tag,
   Tags,
   TicketPercent,
+  Truck,
   UserCog,
   Users,
+  UsersRound,
   Wrench,
   X,
 } from "lucide-react";
@@ -97,6 +105,27 @@ const iconMap: Record<string, typeof LayoutDashboard> = {
 /** Sidebar-only names from the approved mockup; page titles keep theirs. */
 const SIDEBAR_LABELS: Record<string, string> = {
   "/dashboard/products": "All products",
+  "/dashboard/categories": "Categories & brands",
+  "/dashboard/sales": "Sales & analytics",
+  "/dashboard/purchase-orders": "Purchase orders & receiving",
+  "/dashboard/homepage": "Homepage & banners",
+  "/dashboard/promotions": "Offers & coupons",
+  "/dashboard/settings": "Settings & users",
+};
+
+/** The mockup's icons, where they differ from the route registry's. */
+const SIDEBAR_ICONS: Record<string, typeof LayoutDashboard> = {
+  "/dashboard": House,
+  "/dashboard/pos": Calculator,
+  "/dashboard/messages": MessageCircle,
+  "/dashboard/inventory": Layers3,
+  "/dashboard/categories": Tag,
+  "/dashboard/collections": LayoutGrid,
+  "/dashboard/invoices": ReceiptText,
+  "/dashboard/purchase-orders": Truck,
+  "/dashboard/suppliers": UsersRound,
+  "/dashboard/homepage": Store,
+  "/dashboard/promotions": Sparkles,
 };
 
 // Keep one canonical destination in the sidebar even if the route registry
@@ -255,9 +284,12 @@ export default function Sidebar({
   const footerSections = visibleSections.filter((section) => section.label === "Administration");
 
   const renderItem = (item: (typeof visibleSections)[number]["items"][number]) => {
-    // The mockup draws Home as a house.
-    const Icon = item.href === "/dashboard" ? House : (iconMap[item.icon] ?? LayoutDashboard);
-    const label = SIDEBAR_LABELS[item.href] ?? item.label;
+    const Icon = SIDEBAR_ICONS[item.href] ?? iconMap[item.icon] ?? LayoutDashboard;
+    // Only administrators have the users page the combined name mentions.
+    const label =
+      item.href === "/dashboard/settings" && identity.role !== "admin"
+        ? item.label
+        : (SIDEBAR_LABELS[item.href] ?? item.label);
     const active = isActive(item.href);
     const badge = badgeFor(item.href);
     return (

@@ -381,15 +381,19 @@ test("a sale at the counter on an Arabic phone: amounts readable, change due sho
 test("the sidebar opens at the current section and shows it as current", async () => {
   const page = await open();
   await page.setViewportSize({ width: 1280, height: 720 });
-  await visit(page, "settings");
-  const seen = await page
-    .locator('.dashboard-sidebar-scroll [aria-current="page"]')
-    .evaluate((item) => {
-      const list = item.closest(".dashboard-sidebar-scroll").getBoundingClientRect();
-      const { top, bottom } = item.getBoundingClientRect();
-      return top >= list.top && bottom <= list.bottom;
-    });
-  assert.ok(seen, "Settings is scrolled out of the sidebar");
+  // The last destination of the scrolling list, and Settings in the footer below it.
+  for (const path of ["seo", "settings"]) {
+    await visit(page, path);
+    const seen = await page
+      .locator('#dashboard-sidebar-navigation [aria-current="page"]')
+      .evaluate((item) => {
+        const area = item.closest(".dashboard-sidebar-scroll") ?? item.closest("aside");
+        const list = area.getBoundingClientRect();
+        const { top, bottom } = item.getBoundingClientRect();
+        return bottom > top && top >= list.top && bottom <= Math.min(list.bottom, innerHeight);
+      });
+    assert.ok(seen, `${path} is scrolled out of the sidebar`);
+  }
   await page.context().close();
 });
 
@@ -419,7 +423,10 @@ async function useMenu(page, name, at) {
   assert.deepEqual(await outOfReach(), [], `${at}: entries of "${name}" out of reach`);
   assert.ok((await menu.boundingBox()).width >= 200, `${at}: the menu is squeezed`);
   // Below the see-through backdrop the bar at the top still lies over the list.
-  const covered = await page.locator(".dashboard-header").evaluate((header) => {
+  // Wide screens have no such bar: search and the account menu are in the sidebar.
+  const wide = page.viewportSize().width >= 1024;
+  assert.equal(await page.locator(".dashboard-header").isVisible(), !wide, `${at}: top bar`);
+  const covered = !wide && await page.locator(".dashboard-header").evaluate((header) => {
     const { left, top, width, height } = header.getBoundingClientRect();
     return [0.05, 0.15, 0.25, 0.5, 0.75, 0.95].some((part) => {
       const layers = document.elementsFromPoint(left + width * part, top + height / 2);

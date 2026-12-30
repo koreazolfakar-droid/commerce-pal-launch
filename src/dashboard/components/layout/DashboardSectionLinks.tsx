@@ -47,7 +47,13 @@ export default function DashboardSectionLinks({ part = "crumb" }: { part?: "crum
   const { capabilities: careCapabilities } = useCareAccess();
   const recordLabel = useCurrentRecordLabel();
   const path = normalizeDashboardPath(location);
-  const current = activeDashboardNavigationItem(path);
+  const active = activeDashboardNavigationItem(path);
+  // Adding a product is one step inside the products list, though the menu
+  // also has its own entry for it.
+  const current =
+    active?.href === "/dashboard/products/new"
+      ? (navigation.find((item) => item.href === "/dashboard/products") ?? active)
+      : active;
   const section = current?.href.replace("/dashboard/", "").replace(/\/new$/, "");
   const related = section
     ? (workflows.find(
@@ -74,7 +80,11 @@ export default function DashboardSectionLinks({ part = "crumb" }: { part?: "crum
   if (part === "related") {
     if (detail) return null;
     return (
-      <nav aria-label={t("Related sections")} className="dashboard-related-links" data-placement="footer">
+      <nav
+        aria-label={t("Related sections")}
+        className="dashboard-related-links"
+        data-placement="footer"
+      >
         <span>{t("Related sections")}</span>
         {links.map(
           (item) =>
