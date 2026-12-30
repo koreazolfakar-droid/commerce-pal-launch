@@ -833,12 +833,15 @@ html:not(.dark) .dashboard-theme-scope :is(
 .dark .dashboard-theme-scope {
   --dashboard-accent: var(--color-primary);
 }
+
+/* Dark: the main button is the light ink one, as in the approved pictures. */
 .dark .dashboard-theme-scope :is(.dashboard-button-primary, .dashboard-product-ai-start-button) {
-  background: var(--color-primary);
-  color: var(--color-primary-foreground);
+  border-color: var(--ds-ink);
+  background: var(--ds-ink);
+  color: var(--ds-ink-foreground);
 }
 .dark .dashboard-theme-scope :is(.dashboard-button-primary, .dashboard-product-ai-start-button):hover:not(:disabled) {
-  background: color-mix(in oklab, var(--color-primary) 88%, white);
+  background: var(--ds-ink-hover);
 }
 
 /* ── Product editor, lighter (2026-12-27) ───────────────────────────────

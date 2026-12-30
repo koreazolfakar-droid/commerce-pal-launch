@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ClipboardCopy, ClipboardPaste, CheckCircle2 } from "lucide-react";
 import { useLanguage } from "@/dashboard/i18n";
 import {
@@ -17,16 +17,25 @@ export default function ProductSpecificationImportPanel({
   values,
   onChange,
   onAddCustom,
+  openSignal = 0,
 }: {
   template: ProductSpecificationTemplate;
   values: ProductSpecificationValues;
   onChange: (key: string, value: string) => void;
   /** Rows whose label matches no field can be kept as the product's own rows. */
   onAddCustom?: (rows: Array<{ name: string; value: string }>) => void;
+  /** Each new number opens the paste box from elsewhere on the page. */
+  openSignal?: number;
 }) {
   const { lang } = useLanguage();
   const ar = lang === "ar";
   const [expanded, setExpanded] = useState(false);
+  // Only a new press opens the box; coming back with another category does not.
+  const [seenSignal, setSeenSignal] = useState(openSignal);
+  if (openSignal !== seenSignal) {
+    setSeenSignal(openSignal);
+    if (openSignal) setExpanded(true);
+  }
   const [source, setSource] = useState("");
   const [overwrite, setOverwrite] = useState(false);
   const [excluded, setExcluded] = useState<Set<string>>(new Set());

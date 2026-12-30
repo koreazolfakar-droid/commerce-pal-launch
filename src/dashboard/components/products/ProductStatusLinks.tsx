@@ -2,13 +2,24 @@ import { useEffect, useState } from "react";
 import { loadDashboardProductStatusCounts, type DashboardProductStatusCounts } from "@/dashboard/data/catalog";
 
 /** Real product counts per status; each one opens the product list filtered by it. */
-export default function ProductStatusLinks({ ar, revision }: { ar: boolean; revision: number }) {
+export default function ProductStatusLinks({
+  ar,
+  revision,
+  onCounts,
+}: {
+  ar: boolean;
+  revision: number;
+  /** The same numbers, for the "Resume drafts" row above. */
+  onCounts?: (counts: DashboardProductStatusCounts | null) => void;
+}) {
   const [counts, setCounts] = useState<DashboardProductStatusCounts | null>(null);
   useEffect(() => {
     let cancelled = false;
     loadDashboardProductStatusCounts()
       .then((next) => {
-        if (!cancelled) setCounts(next);
+        if (cancelled) return;
+        setCounts(next);
+        onCounts?.(next);
       })
       // The links still work without their numbers.
       .catch(() => {
@@ -17,7 +28,7 @@ export default function ProductStatusLinks({ ar, revision }: { ar: boolean; revi
     return () => {
       cancelled = true;
     };
-  }, [revision]);
+  }, [onCounts, revision]);
 
   const links = [
     { key: "all", href: "/dashboard/products", label: ar ? "الكل" : "All" },

@@ -1,11 +1,9 @@
 /*
- * Product editor (/dashboard/products/new and /dashboard/products/:id).
- *
- * Rounded cards on a light page. From 1024px there are two independent columns:
- * photos, basic information and the detail sections in the main one; price,
- * stock, payment, publishing and organization in the side one. Below 1024px the
- * columns dissolve into one ordered list, and up to 600px every field has its
- * own row. Heights always follow the content.
+ * Product editor (/dashboard/products/new and /dashboard/products/:id), as in
+ * the approved mockup: the form beside a 300px column with what is missing, the
+ * store card and the tools. The buttons stay in the page's top row on wide
+ * screens. Phones get one ordered list without boxes, a bar with the way back
+ * on top and the two save buttons at the bottom.
  *
  * Every rule is scoped to the editor root (.pf-editor) so nothing leaks into
  * other dashboard pages.
@@ -14,279 +12,222 @@
 /* ---------------------------------------------------------------- tokens */
 
 .dashboard-theme-scope .pf-editor {
-  --pf-gap: 0.75rem;
-  --pf-pad: 1rem;
-  --pf-row: 0.875rem;
-  --pf-control: 2.75rem;
-  --pf-radius-card: 1.125rem;
-  --pf-radius-field: 0.75rem;
-  --pf-line: color-mix(in oklab, var(--color-border) 85%, transparent);
-  --pf-field-line: color-mix(in oklab, var(--color-input) 88%, var(--color-card));
-  --pf-label: color-mix(in oklab, var(--color-foreground) 74%, var(--color-muted-foreground));
-  --pf-tint: color-mix(in oklab, var(--color-primary) 9%, var(--color-card));
-  --pf-shadow: 0 1px 2px rgb(12 24 46 / 0.04), 0 10px 24px -20px rgb(12 24 46 / 0.22);
-  /* The dashboard's bottom navigation, which the save bar sits above. */
-  --pf-nav: calc(4.5rem + env(safe-area-inset-bottom, 0px));
-  display: flow-root;
+  --pf-gap: 14px;
+  --pf-pad: 18px;
+  --pf-row: 14px;
+  --pf-control: 36px;
+  --pf-line: var(--color-border);
+  --pf-field-line: var(--color-border);
+  --pf-label: var(--sc-ink2);
+  --pf-tint: var(--color-accent);
+  display: flex;
+  flex-direction: column;
 }
 
-.dark .dashboard-theme-scope .pf-editor {
-  --pf-shadow: 0 1px 2px rgb(3 6 16 / 0.4);
-  --pf-tint: color-mix(in oklab, var(--color-primary) 18%, var(--color-card));
-}
-
-@media (max-width: 600px) {
+@media (max-width: 1023px), (pointer: coarse) {
   .dashboard-theme-scope .pf-editor {
-    --pf-row: 0.75rem;
+    --pf-control: 44px;
   }
 }
 
-@media (min-width: 640px) {
-  .dashboard-theme-scope .pf-editor {
-    --pf-gap: 1rem;
-    --pf-pad: 1.25rem;
+/* On phones the editor has its own top bar and its own buttons at the bottom,
+ * so the dashboard's bars step aside until the person goes back. */
+@media (max-width: 1023px) {
+  .dashboard-theme-scope:has(.pf-editor) :is(.dashboard-phone-top, .dashboard-mobile-nav),
+  .dashboard-theme-scope .dashboard-main:has(.pf-editor) .dashboard-section-links {
+    display: none;
   }
-}
 
-@media (min-width: 1024px) {
-  .dashboard-theme-scope .pf-editor {
-    --pf-nav: 0px;
-  }
-}
-
-/* A mouse needs less height than a finger. */
-@media (min-width: 1024px) and (pointer: fine) {
-  .dashboard-theme-scope .pf-editor {
-    --pf-control: 2.5rem;
-  }
-}
-
-/* The save bar keeps its own space at the end of the form, so the page itself
- * needs only the height of the bottom navigation after it. */
-.dashboard-theme-scope .dashboard-main:has(.pf-editor) {
-  padding-block-end: calc(4.875rem + env(safe-area-inset-bottom, 0px));
-}
-
-@media (min-width: 1024px) {
   .dashboard-theme-scope .dashboard-main:has(.pf-editor) {
-    padding-block-end: 1rem;
+    min-height: 100dvh;
+    padding-block: 0;
+    border: 0;
+    border-radius: 0;
   }
 }
 
 /* ----------------------------------------------------------- page header */
 
 .dashboard-theme-scope .pf-editor .pf-header {
-  display: grid;
-  gap: 0.5rem;
-  margin-block-end: 0.75rem;
-}
-
-.dashboard-theme-scope .pf-editor .pf-title-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.25rem 1rem;
-}
-
-/* The name wraps beside the back button, never under it. */
-.dashboard-theme-scope .pf-editor .pf-title {
-  display: grid;
-  min-inline-size: 0;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: center;
-  column-gap: 0.75rem;
-}
-
-.dashboard-theme-scope .pf-editor .pf-title > div {
+  position: sticky;
+  z-index: 30;
+  inset-block-start: 0;
   display: flex;
   min-inline-size: 0;
-  flex-wrap: wrap;
+  min-block-size: 56px;
   align-items: center;
-  gap: 0.125rem 0.625rem;
+  gap: 10px;
+  margin-block: 0;
+  padding-block: 0;
+  background: var(--color-card);
 }
 
-.dashboard-theme-scope .pf-editor .pf-title-row .dashboard-page-title {
-  font-size: 1.25rem;
-  font-weight: 700;
+.dashboard-theme-scope .pf-editor .pf-header .dashboard-page-title {
+  flex: 0 1 auto;
+  min-inline-size: 0;
+  overflow: hidden;
+  font-size: 22px;
+  font-weight: 600;
   line-height: 1.35;
-}
-
-@media (min-width: 640px) {
-  .dashboard-theme-scope .pf-editor .pf-title-row .dashboard-page-title {
-    font-size: 1.5rem;
-  }
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .dashboard-theme-scope .pf-editor .pf-back {
-  display: grid;
-  inline-size: 2.5rem;
-  block-size: 2.5rem;
-  place-items: center;
-  border: 1px solid var(--pf-line);
-  border-radius: 999px;
-  background: var(--color-card);
-  color: var(--color-foreground);
-  transition: background-color 0.15s ease;
+  display: none;
 }
 
-.dashboard-theme-scope .pf-editor .pf-back:hover {
-  background: var(--color-muted);
+.dashboard-theme-scope .pf-editor .pf-saved[data-problem] {
+  color: var(--sc-bad);
 }
 
-.dashboard-theme-scope .pf-editor .pf-title-meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0 0.5rem;
-  color: var(--color-muted-foreground);
-  font-size: 0.75rem;
-}
-
-.dashboard-theme-scope .pf-editor .pf-toolbar {
-  display: flex;
-  flex-flow: row wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem 1rem;
-}
-
-.dashboard-theme-scope .pf-editor .pf-actions {
-  display: flex;
+/* The time gives way before the name does. */
+.dashboard-theme-scope .pf-editor .pf-saved {
+  flex: 0 1000 auto;
   min-inline-size: 0;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.375rem;
-}
-
-.dashboard-theme-scope .pf-editor :is(.pf-pill, .pf-quiet, .pf-actions > button, .pf-actions .dashboard-button) {
-  display: inline-flex;
-  min-block-size: 2.25rem;
-  align-items: center;
-  justify-content: center;
-  gap: 0.375rem;
-  padding-block: 0;
-  padding-inline: 0.875rem;
-  border: 1px solid var(--pf-line);
-  border-radius: 999px;
-  background: var(--color-card);
-  box-shadow: none;
-  color: var(--color-foreground);
-  font-size: 0.8125rem;
-  font-weight: 500;
+  overflow: hidden;
+  color: var(--color-muted-foreground);
+  font-size: 13px;
+  text-overflow: ellipsis;
   white-space: nowrap;
-  transition:
-    background-color 0.15s ease,
-    border-color 0.15s ease;
 }
 
-.dashboard-theme-scope .pf-editor button.pf-quiet.pf-quiet {
-  padding-inline: 0.625rem;
-  border-color: transparent;
-  background: transparent;
-}
-
-.dashboard-theme-scope .pf-editor :is(.pf-pill, button.pf-quiet.pf-quiet, .pf-actions > button, .pf-actions .dashboard-button):hover:not(:disabled) {
-  background: var(--color-muted);
-}
-
-.dashboard-theme-scope .pf-editor :is(.pf-pill, .pf-quiet):disabled {
-  opacity: 0.6;
-}
-
-.dashboard-theme-scope .pf-editor .pf-quiet-accent {
-  color: var(--color-primary);
-}
-
-.dashboard-theme-scope .pf-editor :is(.pf-back, .pf-pill, .pf-quiet, .pf-label-action, .pf-link, .pf-status-links a, .pf-tabs button, .pf-drawer-close, .pf-gallery button, .pf-gallery-more button, .pf-confirm-button):focus-visible {
-  outline: 2px solid var(--color-ring);
-  outline-offset: 2px;
-}
-
-.dashboard-theme-scope .pf-editor .pf-status-links {
+.dashboard-theme-scope .pf-editor.pf-editor .pf-header > .pf-header-tools {
   display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 0.125rem 0;
-  color: var(--color-muted-foreground);
-  font-size: 0.8125rem;
+  inline-size: auto;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  margin-inline-start: auto;
 }
 
-.dashboard-theme-scope .pf-editor .pf-status-links a {
-  color: var(--color-primary);
-  font-variant-numeric: tabular-nums;
-}
-
-.dashboard-theme-scope .pf-editor .pf-status-links a:hover {
-  text-decoration: underline;
-  text-underline-offset: 4px;
-}
-
-.dashboard-theme-scope .pf-editor .pf-status-links bdi {
-  color: var(--color-muted-foreground);
-}
-
-.dashboard-theme-scope .pf-editor .pf-status-links > span {
-  margin-inline-end: 0.375rem;
-}
-
-.dashboard-theme-scope .pf-editor .pf-status-links a + a {
-  margin-inline-start: 0.625rem;
-  padding-inline-start: 0.625rem;
-  border-inline-start: 1px solid var(--color-border);
-}
-
-@media (max-width: 479px) {
-  .dashboard-theme-scope .pf-editor .pf-status-links {
-    font-size: 0.75rem;
+@media (min-width: 1024px) {
+  .dashboard-theme-scope #dashboard-main:has(.pf-editor) > .dashboard-section-links {
+    margin-block-end: 0;
   }
 
-  .dashboard-theme-scope .pf-editor .pf-status-links a + a {
-    margin-inline-start: 0.375rem;
-    padding-inline-start: 0.375rem;
+  /* The save buttons take the end of this row: see "save bar". */
+  .dashboard-theme-scope .pf-editor .pf-header {
+    min-block-size: 48px;
+    margin-inline: -28px;
+    padding-inline: 28px calc(28px + var(--pf-actions));
   }
 
-  .dashboard-theme-scope .pf-editor :is(.pf-pill, .pf-actions > button, .pf-actions .dashboard-button) {
-    padding-inline: 0.625rem;
+  .dashboard-theme-scope .pf-editor {
+    --pf-actions: 14.75rem;
   }
+
+  [dir="rtl"] .dashboard-theme-scope .pf-editor {
+    --pf-actions: 12.75rem;
+  }
+
+  .dashboard-theme-scope .pf-editor[data-mode="edit"] {
+    --pf-actions: 21.5rem;
+  }
+
+  [dir="rtl"] .dashboard-theme-scope .pf-editor[data-mode="edit"] {
+    --pf-actions: 19.5rem;
+  }
+}
+
+@media (max-width: 1023px) {
+  .dashboard-theme-scope .pf-editor .pf-header {
+    margin-inline: -14px;
+    padding-inline: 14px;
+    background: var(--color-background);
+  }
+
+  /* The page's own rounded edge, under the bar. */
+  .dashboard-theme-scope .pf-editor .pf-header::after {
+    content: "";
+    position: absolute;
+    inset-block-start: 100%;
+    inset-inline: 0;
+    block-size: 18px;
+    background:
+      radial-gradient(circle at 18px 18px, transparent 17.5px, var(--color-background) 18px) 0 0 /
+        18px 18px no-repeat,
+      radial-gradient(circle at 0 18px, transparent 17.5px, var(--color-background) 18px) 100% 0 /
+        18px 18px no-repeat;
+    pointer-events: none;
+  }
+
+  .dashboard-theme-scope .pf-editor .pf-header .dashboard-page-title {
+    font-size: 17px;
+  }
+
+  .dashboard-theme-scope .pf-editor .pf-back {
+    display: grid;
+    flex: none;
+    inline-size: 44px;
+    block-size: 44px;
+    margin-inline: -12px -8px;
+    place-items: center;
+    border-radius: 10px;
+    color: var(--color-foreground);
+  }
+
+  .dashboard-theme-scope .pf-editor .pf-back > svg {
+    inline-size: 20px;
+    block-size: 20px;
+  }
+
+  .dashboard-theme-scope .pf-editor :is(.pf-saved, .pf-preview-button > span) {
+    display: none;
+  }
+
+  .dashboard-theme-scope .pf-editor.pf-editor .pf-header > .pf-header-tools {
+    margin-inline-end: -10px;
+  }
+
+  .dashboard-theme-scope .pf-editor .pf-preview-button.pf-preview-button.pf-preview-button {
+    inline-size: 44px;
+    min-block-size: 44px;
+    justify-content: center;
+    padding: 0;
+  }
+
 }
 
 /* --------------------------------------------- progress strip and drawer */
 
-.dashboard-theme-scope .pf-editor .pf-heading {
-  margin-block-end: var(--pf-gap);
+.dashboard-theme-scope .pf-editor .pf-strip {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  padding: 16px;
+  border: 1px solid var(--pf-line);
+  border-radius: 12px;
+  background: var(--color-card);
+  font-size: 13.5px;
 }
 
-.dashboard-theme-scope .pf-editor .pf-strip {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.125rem 1.25rem;
-  padding: 0.25rem 0.5rem;
-  padding-inline-start: 1rem;
-  border: 1px solid var(--pf-line);
-  border-radius: var(--pf-radius-card);
-  background: var(--color-card);
-  color: var(--color-foreground);
-  font-size: 0.8125rem;
+.dashboard-theme-scope .pf-editor .pf-strip-title {
+  font-size: 13.5px;
+  font-weight: 600;
 }
 
 .dashboard-theme-scope .pf-editor .pf-strip-setup {
-  display: inline-flex;
-  min-block-size: 2.25rem;
-  align-items: center;
-  gap: 0.5rem;
-  font-weight: 600;
-  white-space: nowrap;
+  color: var(--color-muted-foreground);
+  font-size: 13px;
+}
+
+.dashboard-theme-scope .pf-editor .pf-strip-setup[data-ready] {
+  color: var(--sc-good);
+}
+
+.dashboard-theme-scope .pf-editor .pf-strip-word {
+  display: none;
 }
 
 .dashboard-theme-scope .pf-editor .pf-strip-bar {
-  display: block;
-  inline-size: 5rem;
-  block-size: 0.3125rem;
+  grid-column: 1 / -1;
+  grid-row: 2;
+  block-size: 6px;
+  margin-block: 10px 8px;
   overflow: hidden;
-  border-radius: 999px;
-  background: var(--color-muted);
+  border-radius: 3px;
+  background: var(--sc-art);
 }
 
 .dashboard-theme-scope .pf-editor .pf-strip-bar > span {
@@ -297,54 +238,129 @@
   transition: inline-size 0.25s ease;
 }
 
-.dashboard-theme-scope .pf-editor .pf-strip-counts {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.375rem;
-  color: #047857;
-  white-space: nowrap;
+.dashboard-theme-scope .pf-editor .pf-steps {
+  grid-column: 1 / -1;
 }
 
-.dark .dashboard-theme-scope .pf-editor .pf-strip-counts {
-  color: #6ee7b7;
-}
-
-.dashboard-theme-scope .pf-editor .pf-strip-counts[data-blocked="true"] {
-  color: var(--color-foreground);
-}
-
-.dashboard-theme-scope .pf-editor .pf-strip-counts[data-blocked="true"] > svg {
-  color: #e11d48;
-}
-
-.dashboard-theme-scope .pf-editor .pf-strip-actions {
+.dashboard-theme-scope .pf-editor .pf-steps button {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0 0.25rem;
-  margin-inline-start: auto;
+  inline-size: 100%;
+  min-block-size: 31px;
+  align-items: center;
+  gap: 10px;
+  border-radius: 6px;
+  color: var(--color-foreground);
+  text-align: start;
 }
 
-/* On phones the two buttons take the second line, start to end. */
-@media (max-width: 639px) {
+.dashboard-theme-scope .pf-editor .pf-steps button[data-complete="true"] {
+  color: var(--sc-ink2);
+}
+
+.dashboard-theme-scope .pf-editor .pf-steps button:hover .pf-step-name {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.dashboard-theme-scope .pf-editor .pf-step-mark {
+  display: grid;
+  flex: none;
+  inline-size: 18px;
+  block-size: 18px;
+  place-items: center;
+  border: 1.5px solid var(--color-border);
+  border-radius: 50%;
+}
+
+.dashboard-theme-scope .pf-editor [data-complete="true"] > .pf-step-mark {
+  border-color: transparent;
+  background: var(--sc-good);
+  color: var(--color-card);
+}
+
+.dashboard-theme-scope .pf-editor .pf-step-mark > svg.lucide {
+  inline-size: 11px;
+  block-size: 11px;
+  stroke-width: 2.6;
+}
+
+.dashboard-theme-scope .pf-editor .pf-step-name {
+  flex: 1;
+}
+
+.dashboard-theme-scope .pf-editor .pf-step-required {
+  color: var(--sc-bad);
+  font-size: 12px;
+}
+
+.dashboard-theme-scope .pf-editor .pf-strip-open {
+  grid-column: 1 / -1;
+  grid-row: 4;
+  justify-self: start;
+  margin-block-start: 8px;
+  border-radius: 6px;
+  color: var(--color-primary);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.dashboard-theme-scope .pf-editor :is(.pf-strip-open, .pf-ai-text button):hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.dashboard-theme-scope
+  .pf-editor
+  :is(
+    .pf-back,
+    .pf-steps button,
+    .pf-strip-open,
+    .pf-tool,
+    .pf-more-fields,
+    .pf-ai-text button,
+    .pf-label-action,
+    .pf-link,
+    .pf-status-links a,
+    .pf-tabs button,
+    .pf-drawer-close,
+    .pf-gallery button,
+    .pf-gallery-more button,
+    .pf-confirm-button
+  ):focus-visible {
+  outline: 2px solid var(--color-ring);
+  outline-offset: 2px;
+}
+
+/* One list below the two columns: the count and the bar, without the steps. */
+@media (max-width: 1199px) {
   .dashboard-theme-scope .pf-editor .pf-strip {
-    justify-content: space-between;
-    padding-inline: 0.875rem;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+  }
+
+  .dashboard-theme-scope .pf-editor :is(.pf-strip-title, .pf-steps) {
+    display: none;
+  }
+
+  .dashboard-theme-scope .pf-editor .pf-strip-word {
+    display: inline;
+  }
+
+  .dashboard-theme-scope .pf-editor .pf-strip-setup {
+    color: var(--sc-ink2);
+  }
+
+  .dashboard-theme-scope .pf-editor .pf-strip-open {
+    grid-column: 2;
+    grid-row: 1;
+    margin: 0;
   }
 
   .dashboard-theme-scope .pf-editor .pf-strip-bar {
-    inline-size: 3rem;
-  }
-
-  .dashboard-theme-scope .pf-editor .pf-strip-actions {
-    inline-size: 100%;
-    justify-content: space-between;
-    margin-inline: 0;
-    border-block-start: 1px solid var(--pf-line);
-  }
-
-  .dashboard-theme-scope .pf-editor .pf-strip-actions button.pf-quiet.pf-quiet {
-    margin-inline: -0.5rem;
-    padding-inline: 0.5rem;
+    block-size: 5px;
+    margin-block: 8px 0;
   }
 }
 
@@ -441,14 +457,15 @@
 }
 
 /*
- * One list on phones and tablets. The columns give way to their cards, so price
- * and stock come right after the basic information, before the folded details.
+ * One list on phones and tablets: what is missing, the model name, the photos,
+ * the name, the price, then the folded rows and the tools.
  */
 .dashboard-theme-scope .pf-editor .pf-essentials {
   display: flex;
   flex-direction: column;
   gap: var(--pf-gap);
   min-inline-size: 0;
+  padding-block: 14px;
   reading-flow: flex-visual;
 }
 
@@ -456,23 +473,47 @@
   display: contents;
 }
 
-.dashboard-theme-scope .pf-editor .pf-column-side > * {
-  order: 1;
+.dashboard-theme-scope .pf-editor .pf-strip {
+  order: -4;
 }
 
-.dashboard-theme-scope .pf-editor .pf-column > .pf-group-details {
+.dashboard-theme-scope .pf-editor #product-preview {
+  order: -3;
+}
+
+.dashboard-theme-scope .pf-editor .pf-column > .pf-ai {
+  order: -2;
+}
+
+.dashboard-theme-scope .pf-editor .pf-column > #product-media {
+  order: -1;
+}
+
+.dashboard-theme-scope .pf-editor .pf-column-side > :is(.pf-tools, .pf-payment) {
   order: 2;
 }
 
-.dashboard-theme-scope .pf-editor .pf-column > .pf-group-listing {
-  order: 3;
+.dashboard-theme-scope .pf-editor .pf-column > .pf-group-details {
+  order: 1;
 }
 
-@media (min-width: 900px) {
+.dashboard-theme-scope .pf-editor .pf-column > .pf-group-listing {
+  order: 1;
+}
+
+@media (max-width: 1199px) {
+  .dashboard-theme-scope .pf-editor .pf-card.pf-store-card {
+    display: none;
+  }
+}
+
+@media (min-width: 1200px) {
   .dashboard-theme-scope .pf-editor .pf-essentials {
     display: grid;
-    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) 300px;
     align-items: start;
+    gap: 20px;
+    padding-block: 5px 20px;
   }
 
   .dashboard-theme-scope .pf-editor .pf-column {
@@ -482,14 +523,25 @@
     gap: var(--pf-gap);
   }
 
-  .dashboard-theme-scope .pf-editor .pf-column > * {
-    order: 0;
+  .dashboard-theme-scope .pf-editor .pf-column-side {
+    position: sticky;
+    inset-block-start: 53px;
+    max-block-size: calc(100dvh - 61px);
+    gap: 12px;
+    overflow-y: auto;
+    scrollbar-width: thin;
   }
-}
 
-@media (min-width: 1280px) {
-  .dashboard-theme-scope .pf-editor .pf-essentials {
-    grid-template-columns: minmax(0, 1.75fr) minmax(24rem, 1fr);
+  .dashboard-theme-scope .pf-editor .pf-column-side > * {
+    flex: none;
+  }
+
+  .dashboard-theme-scope .pf-editor .pf-column > *,
+  .dashboard-theme-scope
+    .pf-editor
+    .pf-column
+    > :is(.pf-ai, #product-media, .pf-group-details, .pf-group-listing) {
+    order: 0;
   }
 }
 
@@ -501,19 +553,18 @@
   grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: var(--pf-row);
-  padding: var(--pf-pad);
+  padding: 0 var(--pf-pad) 16px;
   border: 1px solid var(--pf-line);
-  border-radius: var(--pf-radius-card);
+  border-radius: 12px;
   background: var(--color-card);
-  box-shadow: var(--pf-shadow);
 }
 
-.dashboard-theme-scope .pf-editor :is(.pf-card, .pf-block):focus-visible {
+.dashboard-theme-scope .pf-editor :is(.pf-card, .pf-block, .pf-fields):focus-visible {
   outline: 2px solid var(--color-ring);
   outline-offset: 2px;
 }
 
-.dashboard-theme-scope .pf-editor :is(.pf-block, .pf-stack) {
+.dashboard-theme-scope .pf-editor .pf-block {
   display: grid;
   min-inline-size: 0;
   grid-template-columns: minmax(0, 1fr);
@@ -523,63 +574,286 @@
 .dashboard-theme-scope .pf-editor .pf-card-head {
   display: flex;
   min-inline-size: 0;
-  flex-wrap: wrap;
+  min-block-size: 50px;
   align-items: center;
-  gap: 0.25rem 0.625rem;
-}
-
-.dashboard-theme-scope .pf-editor .pf-card-icon {
-  display: grid;
-  flex: none;
-  inline-size: 2rem;
-  block-size: 2rem;
-  place-items: center;
-  border-radius: 0.625rem;
-  background: var(--pf-tint);
-  color: var(--color-primary);
-}
-
-.dashboard-theme-scope .pf-editor .pf-card-icon > svg {
-  inline-size: 1.0625rem;
-  block-size: 1.0625rem;
+  gap: 10px;
+  margin-inline: calc(-1 * var(--pf-pad));
+  padding-inline: var(--pf-pad);
+  border-block-end: 1px solid var(--ds-line-soft);
 }
 
 .dashboard-theme-scope .pf-editor .pf-card-title {
   margin: 0;
+  margin-inline-end: auto;
   color: var(--color-foreground);
-  font-size: 0.9375rem;
-  font-weight: 650;
+  font-size: 14px;
+  font-weight: 600;
   line-height: 1.4;
 }
 
 .dashboard-theme-scope .pf-editor .pf-block-note {
-  margin-inline-start: auto;
   color: var(--color-muted-foreground);
-  font-size: 0.75rem;
-  font-weight: 500;
+  font-size: 12px;
 }
 
-/* A second level inside a card, such as the description. */
 .dashboard-theme-scope .pf-editor .pf-block-title {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 0.375rem 0.75rem;
-  color: var(--pf-label);
-  font-size: 0.8125rem;
-  font-weight: 500;
+  gap: 6px 12px;
 }
 
 .dashboard-theme-scope .pf-editor .pf-hint {
   color: var(--color-muted-foreground);
-  font-size: 0.75rem;
+  font-size: 12px;
   line-height: 1.6;
+}
+
+/* Fill from the model name. */
+.dashboard-theme-scope .pf-editor .pf-ai {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px var(--pf-pad);
+  background: var(--sc-sub);
+}
+
+.dashboard-theme-scope .pf-editor .pf-ai-icon {
+  display: grid;
+  flex: none;
+  inline-size: 34px;
+  block-size: 34px;
+  place-items: center;
+  border-radius: 9px;
+  background: var(--sc-info-soft);
+  color: var(--color-primary);
+}
+
+.dashboard-theme-scope .pf-editor .pf-ai-icon > svg {
+  inline-size: 17px;
+  block-size: 17px;
+}
+
+.dashboard-theme-scope .pf-editor .pf-ai-text {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.dashboard-theme-scope .pf-editor .pf-ai-text > h2 {
+  font-size: 13.5px;
+  font-weight: 500;
+}
+
+.dashboard-theme-scope .pf-editor .pf-ai-text > p {
+  color: var(--color-muted-foreground);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.dashboard-theme-scope .pf-editor .pf-ai-text button {
+  border-radius: 4px;
+  color: var(--sc-ink2);
+  text-decoration: underline;
+  text-decoration-color: var(--color-border);
+  text-underline-offset: 4px;
+}
+
+.dashboard-theme-scope .pf-editor .pf-ai.pf-ai > input[type="text"] {
+  flex: 0 1 240px;
+  inline-size: 240px;
+}
+
+/* How it looks in the store. */
+.dashboard-theme-scope .pf-editor .pf-store-card {
+  gap: 8px;
+  padding: 14px;
+}
+
+.dashboard-theme-scope .pf-editor .pf-store-card > p {
+  color: var(--color-muted-foreground);
+  font-size: 12px;
+}
+
+.dashboard-theme-scope .pf-editor .pf-store-card > div {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.dashboard-theme-scope .pf-editor .pf-store-art {
+  display: grid;
+  flex: none;
+  inline-size: 64px;
+  block-size: 64px;
+  overflow: hidden;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  place-items: center;
+  border-radius: 14px;
+  background: var(--sc-art);
+  color: var(--ds-faint);
+}
+
+.dashboard-theme-scope .pf-editor .pf-store-art > img {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: contain;
+}
+
+.dashboard-theme-scope .pf-editor .pf-store-text {
+  display: grid;
+  min-inline-size: 0;
+}
+
+.dashboard-theme-scope .pf-editor .pf-store-text > span {
+  overflow: hidden;
+  display: -webkit-box;
+  font-weight: 500;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.dashboard-theme-scope .pf-editor .pf-store-text > [data-empty] {
+  color: var(--color-muted-foreground);
+}
+
+.dashboard-theme-scope .pf-editor .pf-store-text b {
+  font-weight: 600;
+}
+
+.dashboard-theme-scope .pf-editor .pf-store-text s {
+  margin-inline-start: 5px;
+  color: var(--color-muted-foreground);
+  font-size: 12px;
+}
+
+/* The tools: one row each, with where it leads. */
+.dashboard-theme-scope .pf-editor .pf-tools {
+  gap: 0;
+  padding: 6px;
+}
+
+.dashboard-theme-scope .pf-editor .pf-tool {
+  display: flex;
+  inline-size: 100%;
+  block-size: auto;
+  min-block-size: 37px;
+  align-items: center;
+  gap: 10px;
+  padding-inline: 10px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--sc-ink2);
+  font-size: 13.5px;
+  font-weight: 400;
+  text-align: start;
+}
+
+.dashboard-theme-scope .pf-editor .pf-tool:hover:not(:disabled) {
+  background: var(--ds-hover);
+  color: var(--color-foreground);
+}
+
+.dashboard-theme-scope .pf-editor .pf-tool > svg {
+  flex: none;
+  inline-size: 16px;
+  block-size: 16px;
+}
+
+.dashboard-theme-scope .pf-editor .pf-tool > span {
+  flex: 1;
+}
+
+.dashboard-theme-scope .pf-editor .pf-tool > svg:last-child {
+  inline-size: 14px;
+  block-size: 14px;
+  color: var(--ds-faint);
+}
+
+.dashboard-theme-scope .pf-editor .pf-status-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  margin-block-start: 6px;
+  padding: 8px 10px 6px;
+  border-block-start: 1px solid var(--ds-line-soft);
+  color: var(--color-muted-foreground);
+  font-size: 12px;
+}
+
+.dashboard-theme-scope .pf-editor .pf-status-links a {
+  border-radius: 4px;
+  color: var(--sc-ink2);
+}
+
+.dashboard-theme-scope .pf-editor .pf-status-links a:hover {
+  color: var(--color-primary);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+/* Below two columns nothing is boxed: headings, fields and rows on the page. */
+@media (max-width: 767px) {
+  .dashboard-theme-scope .pf-editor {
+    --pf-gap: 12px;
+    --pf-pad: 0px;
+    --pf-row: 12px;
+  }
+
+  .dashboard-theme-scope .pf-editor .pf-card {
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+  }
+
+  .dashboard-theme-scope .pf-editor :is(.pf-basics, .pf-commerce, #product-media) > .pf-card-head {
+    display: none;
+  }
+
+  .dashboard-theme-scope .pf-editor .pf-ai {
+    gap: 10px;
+    padding: 12px;
+    border: 1px solid var(--pf-line);
+    border-radius: 12px;
+    background: var(--sc-sub);
+  }
+
+  .dashboard-theme-scope .pf-editor .pf-ai-icon {
+    inline-size: 18px;
+    block-size: 18px;
+    background: none;
+    color: var(--color-foreground);
+  }
+
+  .dashboard-theme-scope
+    .pf-editor
+    :is(.pf-ai-text > p, .pf-ai-text > h2 > span, .pf-ai.pf-ai > input[type="text"]) {
+    display: none;
+  }
+
+  .dashboard-theme-scope .pf-editor .pf-tools {
+    margin-block-start: 8px;
+  }
+
+  .dashboard-theme-scope .pf-editor .pf-tool {
+    min-block-size: 44px;
+    padding-inline: 2px;
+  }
+
+  .dashboard-theme-scope .pf-editor .pf-status-links {
+    align-items: baseline;
+    padding-inline: 2px;
+  }
+
+  .dashboard-theme-scope .pf-editor .pf-status-links a {
+    padding-block: 6px;
+  }
 }
 
 /* ------------------------------------------------------ folded sections */
 
-/* Folded sections are rows of one card, not cards of their own. */
+/* A folded section is one row: its name, a hint, and what it lets you do. */
 .dashboard-theme-scope .pf-editor .pf-group {
   gap: 0;
   padding: 0;
@@ -587,108 +861,251 @@
 
 .dashboard-theme-scope .pf-editor .pf-group-title {
   margin: 0;
-  padding: 0.875rem var(--pf-pad) 0.5rem;
+  padding: 14px var(--pf-pad) 6px;
   color: var(--color-foreground);
-  font-size: 0.9375rem;
-  font-weight: 650;
+  font-size: 14px;
+  font-weight: 600;
 }
 
 .dashboard-theme-scope .pf-editor .pf-group .dashboard-editor-panel {
   overflow: visible;
   border-width: 0;
-  border-radius: 0;
+  border-radius: 12px;
   background: transparent;
   box-shadow: none;
 }
 
 .dashboard-theme-scope .pf-editor .pf-group > .dashboard-editor-panel:not(:first-child) {
-  border-block-start: 1px solid var(--pf-line);
+  border-block-start: 1px solid var(--ds-line-soft);
+  border-radius: 0;
 }
 
-.dashboard-theme-scope .pf-editor .pf-group > .dashboard-editor-panel:first-child > summary {
-  border-start-start-radius: var(--pf-radius-card);
-  border-start-end-radius: var(--pf-radius-card);
-}
-
-.dashboard-theme-scope .pf-editor .pf-group > .dashboard-editor-panel:last-child:not([open]) > summary {
-  border-end-start-radius: var(--pf-radius-card);
-  border-end-end-radius: var(--pf-radius-card);
-}
-
-.dashboard-theme-scope .pf-editor .pf-group .dashboard-editor-panel > summary.dashboard-editor-panel-heading {
-  min-block-size: 3.25rem;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  padding: 0.5rem var(--pf-pad);
+.dashboard-theme-scope
+  .pf-editor
+  .pf-group
+  .dashboard-editor-panel
+  > summary.dashboard-editor-panel-heading {
+  display: flex;
+  min-block-size: 50px;
+  align-items: center;
+  gap: 12px;
+  padding: 0 var(--pf-pad);
   border-block-end: 0;
+  border-radius: 12px;
   background: transparent;
-  transition: background-color 0.15s ease;
+  list-style: none;
 }
 
-.dashboard-theme-scope .pf-editor .pf-group .dashboard-editor-panel > summary.dashboard-editor-panel-heading:hover {
-  background: color-mix(in oklab, var(--color-muted) 55%, transparent);
+.dashboard-theme-scope
+  .pf-editor
+  .pf-group
+  .dashboard-editor-panel
+  > summary.dashboard-editor-panel-heading:hover {
+  background: var(--sc-sub);
 }
 
-.dashboard-theme-scope .pf-editor .pf-group .dashboard-editor-panel > summary.dashboard-editor-panel-heading:focus-visible {
+.dashboard-theme-scope
+  .pf-editor
+  .pf-group
+  .dashboard-editor-panel
+  > summary.dashboard-editor-panel-heading:focus-visible {
   outline: 2px solid var(--color-ring);
   outline-offset: -3px;
 }
 
-.dashboard-theme-scope .pf-editor .pf-group .dashboard-editor-panel > summary.dashboard-editor-panel-heading > .pf-card-icon {
-  grid-column: 1;
-}
-
-.dashboard-theme-scope .pf-editor .pf-group .dashboard-editor-panel > summary.dashboard-editor-panel-heading > .pf-panel-title {
+.dashboard-theme-scope
+  .pf-editor
+  .pf-group
+  .dashboard-editor-panel
+  > summary.dashboard-editor-panel-heading
+  > .pf-panel-title {
   display: flex;
+  flex: 1;
+  min-inline-size: 0;
   flex-wrap: wrap;
-  grid-column: 2;
   align-items: baseline;
-  gap: 0 0.5rem;
-  font-size: 0.875rem;
+  gap: 0 10px;
+  font-size: 14px;
   font-weight: 600;
   line-height: 1.4;
 }
 
-.dashboard-theme-scope .pf-editor .pf-group .dashboard-editor-panel > summary.dashboard-editor-panel-heading::after {
-  grid-column: 3;
-  grid-row: 1;
+.dashboard-theme-scope
+  .pf-editor
+  .pf-group:is(.pf-group-details, .pf-group-listing)
+  .pf-panel-title.pf-panel-title {
+  font-weight: 500;
+}
+
+.dashboard-theme-scope .pf-editor .pf-panel-action {
+  display: inline-flex;
+  flex: none;
+  block-size: 28px;
+  align-items: center;
+  gap: 6px;
+  padding-inline: 10px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-card);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.dashboard-theme-scope .pf-editor .pf-panel-action > svg {
+  inline-size: 14px;
+  block-size: 14px;
+}
+
+/* The arrow points into the row, and down once it is open. A row with a button
+ * shows it only when it is open. */
+.dashboard-theme-scope
+  .pf-editor
+  .pf-group
+  .dashboard-editor-panel
+  > summary.dashboard-editor-panel-heading::after {
+  flex: none;
+  inline-size: 7px;
+  block-size: 7px;
+  margin-inline: 4px;
+  border: 0 solid var(--ds-faint);
+  border-block-start-width: 1.5px;
+  border-inline-end-width: 1.5px;
+  transform: rotate(45deg);
+}
+
+.dashboard-theme-scope
+  .pf-editor
+  .pf-group
+  .dashboard-editor-panel[open]
+  > summary.dashboard-editor-panel-heading::after {
+  transform: rotate(135deg);
+}
+
+[dir="rtl"]
+  .dashboard-theme-scope
+  .pf-editor
+  .pf-group
+  .dashboard-editor-panel
+  > summary.dashboard-editor-panel-heading::after {
+  transform: rotate(-45deg);
+}
+
+[dir="rtl"]
+  .dashboard-theme-scope
+  .pf-editor
+  .pf-group
+  .dashboard-editor-panel[open]
+  > summary.dashboard-editor-panel-heading::after {
+  transform: rotate(-135deg);
+}
+
+@media (min-width: 768px) {
+  .dashboard-theme-scope
+    .pf-editor
+    .dashboard-editor-panel:not([open])
+    > summary.dashboard-editor-panel-heading:has(> .pf-panel-action)::after,
+  .dashboard-theme-scope .pf-editor .dashboard-editor-panel[open] > summary > .pf-panel-action {
+    display: none;
+  }
 }
 
 .dashboard-theme-scope .pf-editor .pf-group .dashboard-editor-panel :where(.p-5) {
-  padding: 0.375rem var(--pf-pad) var(--pf-pad);
+  padding: 4px var(--pf-pad) 18px;
 }
 
 .dashboard-theme-scope .pf-editor .pf-group .dashboard-editor-panel .dashboard-custom-specs {
-  padding: 0.875rem var(--pf-pad) var(--pf-pad);
+  padding: 14px var(--pf-pad) 18px;
+}
+
+@media (max-width: 767px) {
+  .dashboard-theme-scope .pf-editor .pf-card.pf-group {
+    margin-block-start: -12px;
+  }
+
+  .dashboard-theme-scope .pf-editor .pf-commerce + .pf-group {
+    margin-block-start: 0;
+  }
+
+  .dashboard-theme-scope .pf-editor .pf-group-title {
+    padding-block: 22px 2px;
+    color: var(--color-muted-foreground);
+    font-size: 12px;
+    font-weight: 500;
+  }
+
+  .dashboard-theme-scope .pf-editor .pf-group > .dashboard-editor-panel.dashboard-editor-panel {
+    border: 0;
+    border-block-end: 1px solid var(--ds-line-soft);
+    border-radius: 0;
+  }
+
+  .dashboard-theme-scope
+    .pf-editor
+    .pf-group
+    .dashboard-editor-panel
+    > summary.dashboard-editor-panel-heading {
+    min-block-size: 48px;
+    padding-inline: 2px;
+    border-radius: 6px;
+  }
+
+  .dashboard-theme-scope
+    .pf-editor
+    .pf-group
+    .dashboard-editor-panel
+    > summary
+    > .pf-panel-title.pf-panel-title.pf-panel-title {
+    font-weight: 500;
+  }
+
+  .dashboard-theme-scope .pf-editor :is(.pf-panel-action, .pf-panel-title > span + span) {
+    display: none;
+  }
 }
 
 /* --------------------------------------------------------------- fields */
 
-.dashboard-theme-scope .pf-editor :is(.pf-card, .pf-group) :is(input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [type="range"]), select) {
+.dashboard-theme-scope
+  .pf-editor
+  :is(.pf-card, .pf-group)
+  :is(
+    input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [type="range"]),
+    select
+  ) {
   inline-size: 100%;
   min-inline-size: 0;
   block-size: var(--pf-control);
   min-block-size: 0;
   padding-block: 0;
-  padding-inline: 0.875rem;
+  padding-inline: 11px;
   border: 1px solid var(--pf-field-line);
-  border-radius: var(--pf-radius-field);
+  border-radius: 8px;
   background-color: var(--color-card);
-  font-size: 0.875rem;
+  font-size: 13.5px;
   text-overflow: ellipsis;
 }
 
-.dashboard-theme-scope .pf-editor :is(.pf-card, .pf-group) :is(input, select, textarea):not(:disabled):hover {
+.dashboard-theme-scope
+  .pf-editor
+  :is(.pf-card, .pf-group)
+  :is(input, select, textarea):not(:disabled):hover {
   border-color: color-mix(in oklab, var(--color-input) 60%, var(--color-muted-foreground));
 }
 
-.dashboard-theme-scope .pf-editor :is(.pf-card, .pf-group) :is(input, select, textarea):focus-visible {
+.dashboard-theme-scope
+  .pf-editor
+  :is(.pf-card, .pf-group)
+  :is(input, select, textarea):focus-visible {
   border-color: var(--color-ring);
   outline: 2px solid var(--color-ring);
   outline-offset: 0;
   box-shadow: 0 0 0 4px color-mix(in oklab, var(--color-ring) 16%, transparent);
 }
 
-.dashboard-theme-scope .pf-editor :is(.pf-card, .pf-group) :is(input, textarea)[aria-invalid="true"] {
+.dashboard-theme-scope
+  .pf-editor
+  :is(.pf-card, .pf-group)
+  :is(input, textarea)[aria-invalid="true"] {
   border-color: var(--color-rose-500, #f43f5e);
 }
 
@@ -703,7 +1120,7 @@
   padding: 0.75rem 0.875rem;
   field-sizing: content;
   border: 1px solid var(--pf-field-line);
-  border-radius: var(--pf-radius-field);
+  border-radius: 8px;
   font-size: 0.875rem;
   line-height: 1.6;
 }
@@ -731,16 +1148,18 @@
 
 /* 16px text on touch screens stops iOS from zooming into a field. */
 @media (max-width: 1023px), (pointer: coarse) {
-  .dashboard-theme-scope .pf-editor :is(.pf-card, .pf-group)
+  .dashboard-theme-scope
+    .pf-editor
+    :is(.pf-card, .pf-group)
     :is(input:not([type="checkbox"], [type="radio"]), select, textarea) {
     font-size: 1rem;
   }
 }
 
 /* Every label takes one line of the same height, so fields line up in rows. */
-.dashboard-theme-scope .pf-editor :is(.pf-card, .pf-group) :is(label, .pf-readout > span, .pf-type-field > label) {
+.dashboard-theme-scope .pf-editor :is(.pf-card, .pf-group) :is(label, .pf-type-field > label) {
   color: var(--pf-label);
-  font-size: 0.8125rem;
+  font-size: 12.5px;
   font-weight: 500;
 }
 
@@ -750,14 +1169,24 @@
   font-weight: 500;
 }
 
-.dashboard-theme-scope .pf-editor .pf-card:not(.pf-group) :is(.pf-label-row, label > span:first-child:not(.sr-only), .pf-readout > span, .pf-type-field > label) {
+.dashboard-theme-scope
+  .pf-editor
+  .pf-card:not(.pf-group)
+  :is(.pf-label-row, label > span:first-child:not(.sr-only), .pf-type-field > label) {
   block-size: auto;
   min-block-size: 1.25rem;
   margin-block-end: 0;
   line-height: 1.25rem;
 }
 
-.dashboard-theme-scope .pf-editor .pf-card:not(.pf-group) :is(label:not(.pf-check, .pf-label-row > label, .pf-type-field > label), .dashboard-select-field, .pf-type-field) {
+.dashboard-theme-scope
+  .pf-editor
+  .pf-card:not(.pf-group)
+  :is(
+    label:not(.pf-check, .pf-label-row > label, .pf-type-field > label),
+    .dashboard-select-field,
+    .pf-type-field
+  ) {
   display: grid;
   min-inline-size: 0;
   align-content: start;
@@ -809,8 +1238,14 @@
 }
 
 /* An empty field already shows the example inside it, and an error comes first. */
-.dashboard-theme-scope .pf-editor label:focus-within:has(> :is(input, textarea):placeholder-shown) > .dashboard-field-hint.dashboard-field-hint,
-.dashboard-theme-scope .pf-editor label:focus-within:has(> [aria-invalid="true"]) > .dashboard-field-hint.dashboard-field-hint {
+.dashboard-theme-scope
+  .pf-editor
+  label:focus-within:has(> :is(input, textarea):placeholder-shown)
+  > .dashboard-field-hint.dashboard-field-hint,
+.dashboard-theme-scope
+  .pf-editor
+  label:focus-within:has(> [aria-invalid="true"])
+  > .dashboard-field-hint.dashboard-field-hint {
   display: none;
 }
 
@@ -832,12 +1267,16 @@
 }
 
 /*
- * One field on each row by default. Two share a row only when the screen is
- * wider than a phone and each keeps the given width, and never more than two.
+ * One field on each row by default. Wide screens put the type, the brand and
+ * the category in one row, and the price and stock fields four in a row.
  */
-.dashboard-theme-scope .pf-editor :is(#product-information, #product-pricing, #product-inventory) > .grid,
+.dashboard-theme-scope .pf-editor #product-information > .grid,
 .dashboard-theme-scope .pf-editor .pf-pair,
-.dashboard-theme-scope .pf-editor .pf-group .dashboard-editor-panel :is(.grid[class~="sm:grid-cols-2"]) {
+.dashboard-theme-scope
+  .pf-editor
+  .pf-group
+  .dashboard-editor-panel
+  :is(.grid[class~="sm:grid-cols-2"]) {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-items: start;
@@ -849,81 +1288,188 @@
 }
 
 @media (min-width: 601px) {
-  .dashboard-theme-scope .pf-editor #product-information > .grid,
-  .dashboard-theme-scope .pf-editor .pf-group .dashboard-editor-panel :is(.grid[class~="sm:grid-cols-2"]) {
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, max(12rem, 50% - var(--pf-row))), 1fr));
-  }
-
-  /* Codes are long, so they pair up only where each one fits whole. */
-  .dashboard-theme-scope .pf-editor #product-inventory > .pf-stack {
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, max(14rem, 50% - var(--pf-row))), 1fr));
-  }
-
-  /* Amounts and quantities are short, so they pair up in the side column too. */
-  .dashboard-theme-scope .pf-editor :is(#product-pricing, #product-inventory) > .grid,
+  .dashboard-theme-scope
+    .pf-editor
+    .pf-group
+    .dashboard-editor-panel
+    :is(.grid[class~="sm:grid-cols-2"]),
   .dashboard-theme-scope .pf-editor .pf-pair:has(> :nth-child(2)) {
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, max(10rem, 50% - var(--pf-row))), 1fr));
+    grid-template-columns: repeat(
+      auto-fit,
+      minmax(min(100%, max(12rem, 50% - var(--pf-row))), 1fr)
+    );
   }
 }
 
-.dashboard-theme-scope .pf-editor #product-inventory > .pf-stack > .pf-check {
+.dashboard-theme-scope .pf-editor .pf-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
+  align-items: start;
+  gap: 12px;
+  border-radius: 8px;
+}
+
+.dashboard-theme-scope .pf-editor .pf-fields > p {
   grid-column: 1 / -1;
 }
 
-/* A wide main column fits the type, the brand and the category in one row. */
-@media (min-width: 1280px) {
-  .dashboard-theme-scope .pf-editor #product-information {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    column-gap: var(--pf-row);
-  }
+.dashboard-theme-scope .pf-editor .pf-extra {
+  display: contents;
+}
 
-  .dashboard-theme-scope .pf-editor #product-information > * {
-    grid-column: 1 / -1;
-  }
+.dashboard-theme-scope .pf-editor #product-information {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  column-gap: 12px;
+}
 
-  .dashboard-theme-scope .pf-editor #product-information > .pf-type-field {
-    grid-column: span 1;
-  }
+.dashboard-theme-scope .pf-editor #product-information > * {
+  grid-column: 1 / -1;
+}
 
-  .dashboard-theme-scope .pf-editor #product-information > .grid {
-    grid-column: span 2;
-  }
+.dashboard-theme-scope .pf-editor #product-information > .pf-type-field {
+  grid-column: span 1;
+}
 
-  .dashboard-theme-scope .pf-editor #product-information > .pf-type-note {
-    order: 1;
-  }
+.dashboard-theme-scope .pf-editor #product-information > .grid {
+  grid-column: span 2;
+  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.dashboard-theme-scope .pf-editor #product-information > .pf-type-note {
+  order: 1;
+}
+
+.dashboard-theme-scope .pf-editor .pf-more-fields {
+  display: none;
+}
+
+.dashboard-theme-scope .pf-editor .pf-profit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 16px;
+  color: var(--color-muted-foreground);
+  font-size: 12px;
 }
 
 .dashboard-theme-scope .pf-editor .pf-profit > div {
   padding: 0;
 }
 
+.dashboard-theme-scope .pf-editor .pf-profit > div:empty {
+  display: none;
+}
+
 .dashboard-theme-scope .pf-editor .pf-profit-details > summary {
-  color: var(--color-foreground);
+  border-radius: 4px;
   cursor: pointer;
-  font-size: 0.8125rem;
-  font-weight: 500;
-  line-height: 1.75rem;
+}
+
+.dashboard-theme-scope .pf-editor .pf-profit-details > summary > span + span {
+  margin-inline-start: 16px;
+}
+
+.dashboard-theme-scope .pf-editor .pf-profit-details[open] {
+  min-inline-size: min(24rem, 100%);
+}
+
+@media (max-width: 767px) {
+  /* As drawn: the type beside the brand, the price beside the quantity. */
+  .dashboard-theme-scope .pf-editor #product-information {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 10px;
+  }
+
+  .dashboard-theme-scope .pf-editor #product-information > .grid {
+    display: contents;
+  }
+
+  .dashboard-theme-scope .pf-editor #product-information > .grid > :last-child:not(:only-child) {
+    grid-column: 1 / -1;
+  }
+
+  .dashboard-theme-scope .pf-editor .pf-commerce {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 10px;
+  }
+
+  .dashboard-theme-scope .pf-editor .pf-commerce > :not(.pf-fields),
+  .dashboard-theme-scope .pf-editor .pf-commerce[data-more] > .pf-fields,
+  .dashboard-theme-scope .pf-editor .pf-commerce > .pf-fields:only-of-type {
+    grid-column: 1 / -1;
+  }
+
+  .dashboard-theme-scope .pf-editor .pf-commerce:not([data-more]) .pf-extra {
+    display: none;
+  }
+
+  .dashboard-theme-scope .pf-editor .pf-commerce:not([data-more]) > .pf-profit {
+    display: none;
+  }
+
+  .dashboard-theme-scope .pf-editor .pf-card.pf-payment {
+    padding: 14px 0 0;
+  }
+
+  .dashboard-theme-scope .pf-editor .pf-more-fields {
+    display: flex;
+    min-block-size: 48px;
+    align-items: center;
+    justify-content: space-between;
+    padding-inline: 2px;
+    border-block-end: 1px solid var(--ds-line-soft);
+    font-size: 14px;
+    font-weight: 500;
+    text-align: start;
+  }
+
+  .dashboard-theme-scope .pf-editor .pf-more-fields > svg {
+    inline-size: 16px;
+    block-size: 16px;
+    color: var(--ds-faint);
+    transition: rotate 0.15s ease;
+  }
+
+  .dashboard-theme-scope .pf-editor .pf-more-fields[aria-expanded="true"] > svg {
+    rotate: 90deg;
+  }
+
+  /* Opened: the row stays above the fields it opened. */
+  .dashboard-theme-scope .pf-editor .pf-commerce[data-more] > .pf-more-fields {
+    order: -1;
+  }
+}
+
+@media (max-width: 767px) {
+  [dir="rtl"] .dashboard-theme-scope .pf-editor .pf-more-fields[aria-expanded="true"] > svg {
+    rotate: -90deg;
+  }
 }
 
 .dashboard-theme-scope .pf-editor .pf-check {
   display: flex;
-  min-block-size: 2.75rem;
+  min-block-size: var(--pf-control);
   align-items: center;
-  gap: 0.625rem;
-  padding-inline: 0.875rem;
-  border: 1px solid var(--pf-line);
-  border-radius: var(--pf-radius-field);
+  align-self: end;
+  gap: 8px;
   line-height: 1.35;
+}
+
+.dashboard-theme-scope .pf-editor .pf-fields .pf-check {
+  margin-block-start: 25px;
 }
 
 .dashboard-theme-scope .pf-editor .pf-card .pf-check {
   color: var(--color-foreground);
+  font-size: 13px;
+  font-weight: 400;
 }
 
-.dashboard-theme-scope .pf-editor .pf-check:has(:checked) {
-  border-color: color-mix(in oklab, var(--color-primary) 40%, var(--color-border));
-  background: var(--pf-tint);
+@media (max-width: 767px) {
+  .dashboard-theme-scope .pf-editor .pf-fields .pf-check {
+    margin-block-start: 0;
+  }
 }
 
 .dashboard-theme-scope .pf-editor .pf-inline-create {
@@ -1004,8 +1550,8 @@
 .dashboard-theme-scope .pf-editor .pf-type-control > svg {
   position: absolute;
   inset-block-start: calc(50% - 0.5rem);
-  inset-inline-start: 0.875rem;
-  color: var(--color-primary);
+  inset-inline-start: 11px;
+  color: var(--color-foreground);
   pointer-events: none;
 }
 
@@ -1017,9 +1563,9 @@
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
-  padding-inline: 2.5rem 0.75rem;
+  padding-inline: 35px 11px;
   border: 1px solid var(--pf-field-line);
-  border-radius: var(--pf-radius-field);
+  border-radius: 8px;
   background-color: var(--color-card);
   color: var(--color-foreground);
   font-size: 0.875rem;
@@ -1125,7 +1671,7 @@
   flex-wrap: wrap;
   align-items: flex-start;
   gap: var(--pf-row);
-  border-radius: var(--pf-radius-field);
+  border-radius: 8px;
 }
 
 .dashboard-theme-scope .pf-editor .pf-gallery[data-dragging="true"] {
@@ -1282,44 +1828,145 @@
   background: var(--pf-tint);
 }
 
-/* No photo yet: one drop area, as tall as its words. */
+/* No photo yet: the drop area with the places that wait for photos beside it. */
+.dashboard-theme-scope .pf-editor .pf-gallery-empty {
+  display: grid;
+  flex-wrap: nowrap;
+  block-size: 148px;
+  grid-template-columns: 2fr repeat(3, 1fr);
+  align-items: stretch;
+  gap: 10px;
+}
+
+/* On wide screens the library link sits in the card's head instead. */
+@media (min-width: 768px) {
+  .dashboard-theme-scope .pf-editor :is(.pf-gallery-empty > .pf-gallery-library, .pf-gallery-library-item) {
+    display: none;
+  }
+}
+
 .dashboard-theme-scope .pf-editor .pf-gallery-empty > button {
   display: grid;
-  inline-size: 100%;
+  align-content: center;
   justify-items: center;
-  gap: 0.25rem;
-  padding: 1.5rem 1rem;
-  border: 1.5px dashed color-mix(in oklab, var(--color-input) 70%, var(--color-muted-foreground));
-  border-radius: 0.875rem;
-  background: color-mix(in oklab, var(--color-muted) 45%, var(--color-card));
+  gap: 6px;
+  padding: 10px;
+  border: 1.5px dashed var(--color-border);
+  border-radius: 12px;
+  background: var(--sc-sub);
   text-align: center;
-  transition:
-    background-color 0.15s ease,
-    border-color 0.15s ease;
+}
+
+.dashboard-theme-scope .pf-editor .pf-gallery-empty > span {
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  color: var(--ds-faint);
+}
+
+.dashboard-theme-scope .pf-editor .pf-gallery-empty > span > svg {
+  inline-size: 20px;
+  block-size: 20px;
 }
 
 .dashboard-theme-scope .pf-editor .pf-gallery-empty-icon {
   display: grid;
-  inline-size: 2.5rem;
-  block-size: 2.5rem;
-  margin-block-end: 0.25rem;
+  inline-size: 36px;
+  block-size: 36px;
   place-items: center;
-  border-radius: 999px;
-  background: var(--pf-tint);
-  color: var(--color-primary);
+  border: 1px solid var(--color-border);
+  border-radius: 9px;
+  background: var(--color-card);
+}
+
+.dashboard-theme-scope .pf-editor .pf-gallery-empty-icon > svg {
+  inline-size: 18px;
+  block-size: 18px;
 }
 
 .dashboard-theme-scope .pf-editor .pf-gallery-empty-title {
-  color: var(--color-primary);
-  font-size: 0.875rem;
-  font-weight: 600;
+  font-size: 13.5px;
+  font-weight: 500;
+}
+
+.dashboard-theme-scope .pf-editor .pf-gallery-empty-title > span {
+  display: none;
 }
 
 .dashboard-theme-scope .pf-editor .pf-gallery-empty-hint {
-  max-inline-size: 26rem;
   color: var(--color-muted-foreground);
-  font-size: 0.75rem;
-  line-height: 1.6;
+  font-size: 12px;
+}
+
+@media (max-width: 767px) {
+  .dashboard-theme-scope .pf-editor .pf-gallery-empty {
+    display: flex;
+    gap: 8px;
+    block-size: auto;
+    margin-inline: -14px;
+    padding-inline: 14px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .dashboard-theme-scope .pf-editor .pf-gallery-empty > :is(button, span) {
+    inline-size: 120px;
+    block-size: 120px;
+    flex: none;
+    border-radius: 14px;
+  }
+
+  .dashboard-theme-scope .pf-editor .pf-gallery-empty > .pf-gallery-library {
+    border: 1px solid var(--color-border);
+    background: none;
+    color: var(--sc-ink2);
+    font-size: 12px;
+  }
+
+  .dashboard-theme-scope .pf-editor .pf-gallery-empty > .pf-gallery-library > svg {
+    inline-size: 20px;
+    block-size: 20px;
+    color: var(--color-muted-foreground);
+  }
+
+  .dashboard-theme-scope .pf-editor .pf-gallery-empty:has(> .pf-gallery-library) > span:last-child {
+    display: none;
+  }
+
+  .dashboard-theme-scope .pf-editor .pf-gallery-empty-icon {
+    inline-size: 24px;
+    block-size: 24px;
+    border: 0;
+    background: none;
+  }
+
+  .dashboard-theme-scope .pf-editor .pf-gallery-empty-icon > svg {
+    inline-size: 20px;
+    block-size: 20px;
+  }
+
+  .dashboard-theme-scope
+    .pf-editor
+    :is(.pf-gallery-empty-hint, .pf-gallery-empty-title > span:first-child) {
+    display: none;
+  }
+
+  .dashboard-theme-scope .pf-editor .pf-gallery-empty-title {
+    color: var(--sc-ink2);
+    font-size: 12px;
+    font-weight: 400;
+  }
+
+  .dashboard-theme-scope .pf-editor .pf-gallery-empty-title > span:last-child {
+    display: inline;
+  }
+}
+
+@media (min-width: 768px) {
+  .dashboard-theme-scope .pf-editor .pf-gallery-empty-title > span:first-child {
+    display: inline;
+  }
 }
 
 .dashboard-theme-scope .pf-editor .pf-gallery-loading {
@@ -1349,7 +1996,9 @@
   gap: 0.375rem;
 }
 
-.dashboard-theme-scope .pf-editor :is(.pf-photo-actions button, .pf-gallery-upload, .pf-confirm-button, .pf-photo-alt-save) {
+.dashboard-theme-scope
+  .pf-editor
+  :is(.pf-photo-actions button, .pf-gallery-upload, .pf-confirm-button, .pf-photo-alt-save) {
   display: inline-flex;
   min-inline-size: 2.75rem;
   min-block-size: 2.5rem;
@@ -1391,11 +2040,25 @@
   }
 }
 
-.dashboard-theme-scope .pf-editor :is(.pf-photo-actions button, .pf-gallery-upload, .pf-confirm-button, .pf-photo-alt-save):hover:not(:disabled) {
+.dashboard-theme-scope
+  .pf-editor
+  :is(
+    .pf-photo-actions button,
+    .pf-gallery-upload,
+    .pf-confirm-button,
+    .pf-photo-alt-save
+  ):hover:not(:disabled) {
   background: var(--color-muted);
 }
 
-.dashboard-theme-scope .pf-editor :is(.pf-photo-actions button, .pf-gallery-upload, .pf-confirm-button, .pf-photo-alt-save):disabled {
+.dashboard-theme-scope
+  .pf-editor
+  :is(
+    .pf-photo-actions button,
+    .pf-gallery-upload,
+    .pf-confirm-button,
+    .pf-photo-alt-save
+  ):disabled {
   opacity: 0.45;
 }
 
@@ -1414,7 +2077,9 @@
   color: var(--color-primary-foreground);
 }
 
-.dashboard-theme-scope .pf-editor :is(.pf-confirm-button.is-primary, .pf-gallery-upload):hover:not(:disabled) {
+.dashboard-theme-scope
+  .pf-editor
+  :is(.pf-confirm-button.is-primary, .pf-gallery-upload):hover:not(:disabled) {
   background: color-mix(in oklab, var(--color-primary) 88%, black);
 }
 
@@ -1473,33 +2138,33 @@
   }
 }
 
-.dashboard-theme-scope .pf-editor :is(.pf-measurement, .pf-readout) {
+.dashboard-theme-scope .pf-editor .pf-measurement {
   display: grid;
   min-inline-size: 0;
   align-content: start;
-  gap: 0.375rem;
+  gap: 6px;
 }
 
-/* A calculated value: same height as a field, without a field's box. */
-.dashboard-theme-scope .pf-editor .pf-readout output {
-  display: flex;
-  min-block-size: var(--pf-control);
-  align-items: center;
-  padding-inline: 0.875rem;
-  border-radius: var(--pf-radius-field);
-  background: var(--color-muted);
-  color: var(--color-foreground);
-  font-size: 0.875rem;
-  font-weight: 500;
+.dashboard-theme-scope .pf-editor .pf-readout > output[data-in-stock="true"] {
+  color: var(--sc-good);
 }
 
-.dashboard-theme-scope .pf-editor .pf-readout output[data-in-stock="true"] {
-  background: color-mix(in oklab, #10b981 12%, var(--color-card));
-  color: #047857;
+.dashboard-theme-scope .pf-editor .pf-payment {
+  gap: 10px;
+  padding: 14px;
 }
 
-.dark .dashboard-theme-scope .pf-editor .pf-readout output[data-in-stock="true"] {
-  color: #6ee7b7;
+.dashboard-theme-scope .pf-editor .pf-payment > .pf-card-head {
+  min-block-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.dashboard-theme-scope .pf-editor .pf-payment .pf-card-title {
+  color: var(--color-muted-foreground);
+  font-size: 12px;
+  font-weight: 400;
 }
 
 .dashboard-theme-scope .pf-editor .pf-payment ul {
@@ -1598,212 +2263,216 @@
 /* ------------------------------------------------------------- save bar */
 
 /*
- * Ends the form and sticks to the bottom of the view while the form is longer
- * than the screen. It is part of the flow, so it never covers the last field.
+ * One set of buttons. On wide screens it stays in the page's top row; on phones
+ * it ends the form and sticks to the bottom of the view. It always has its own
+ * place in the flow, so it never covers the last field.
  */
 .dashboard-theme-scope .pf-editor .pf-savebar {
   position: sticky;
-  z-index: 30;
-  inset-block-end: calc(var(--pf-nav) + 0.375rem);
+  z-index: 31;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 0.25rem 0.375rem;
-  padding: 0.5rem;
-  border: 1px solid var(--color-border);
-  border-radius: 1.375rem;
-  background: var(--color-card);
-  box-shadow:
-    0 1px 2px rgb(12 24 46 / 0.05),
-    0 12px 32px -12px rgb(12 24 46 / 0.24);
+  gap: 8px;
 }
 
 .dashboard-theme-scope .pf-editor .pf-savebar-state {
   display: flex;
   min-inline-size: 0;
-  flex: 1 0 100%;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 0 0.75rem;
-  padding-inline: 0.5rem;
+  gap: 0 12px;
+  color: var(--color-muted-foreground);
+  font-size: 12px;
 }
 
 .dashboard-theme-scope .pf-editor .pf-savebar-dirty {
   display: inline-flex;
   align-items: center;
-  gap: 0.5rem;
-  color: var(--color-muted-foreground);
-  font-size: 0.75rem;
-  font-weight: 500;
-  line-height: 1.25rem;
+  gap: 8px;
   white-space: nowrap;
 }
 
 .dashboard-theme-scope .pf-editor .pf-savebar-dirty::before {
   content: "";
-  inline-size: 0.5rem;
-  block-size: 0.5rem;
-  border-radius: 999px;
-  background: var(--color-input);
+  inline-size: 7px;
+  block-size: 7px;
+  border-radius: 50%;
+  background: var(--color-border);
 }
 
 .dashboard-theme-scope .pf-editor .pf-savebar-dirty[data-dirty="true"] {
-  color: var(--color-foreground);
+  color: var(--sc-ink2);
 }
 
 .dashboard-theme-scope .pf-editor .pf-savebar-dirty[data-dirty="true"]::before {
-  background: #d97706;
-  box-shadow: 0 0 0 3px rgb(217 119 6 / 0.18);
+  background: var(--sc-warn);
 }
 
 .dashboard-theme-scope .pf-editor .pf-savebar-dirty[data-saving="true"]::before {
   background: var(--color-primary);
-  box-shadow: 0 0 0 3px color-mix(in oklab, var(--color-primary) 18%, transparent);
 }
 
 .dashboard-theme-scope .pf-editor .pf-savebar-autosave {
   margin: 0;
-  color: var(--color-muted-foreground);
-  font-size: 0.75rem;
 }
 
 .dashboard-theme-scope .pf-editor .pf-savebar-quiet {
   display: flex;
   flex: none;
-  gap: 0.125rem;
+}
+
+.dashboard-theme-scope .pf-editor .pf-savebar-quiet:empty {
+  display: none;
+}
+
+.dashboard-theme-scope .pf-editor .pf-savebar-quiet .pf-quiet-short {
+  display: none;
+}
+
+.dashboard-theme-scope .pf-editor .pf-savebar :is(.pf-quiet, .pf-savebar-actions > button) {
+  min-block-size: 32px;
+  gap: 6px;
+  padding: 0 12px;
+  border-radius: 8px;
+  box-shadow: none;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.dashboard-theme-scope .pf-editor .pf-savebar .pf-quiet {
+  display: inline-flex;
+  align-items: center;
+  color: var(--sc-ink2);
+}
+
+.dashboard-theme-scope .pf-editor .pf-savebar .pf-quiet:hover:not(:disabled) {
+  background: var(--ds-hover);
+}
+
+.dashboard-theme-scope .pf-editor .pf-savebar .pf-quiet:disabled {
+  opacity: 0.6;
+}
+
+.dashboard-theme-scope .pf-editor .pf-savebar button > svg:not(.animate-spin) {
+  display: none;
 }
 
 .dashboard-theme-scope .pf-editor .pf-savebar-actions {
   display: flex;
   min-inline-size: 0;
-  flex: 1 1 0;
-  gap: 0.375rem;
+  gap: 8px;
 }
 
-.dashboard-theme-scope .pf-editor .pf-savebar-actions > button {
-  min-inline-size: 0;
-  min-block-size: 2.75rem;
-  flex: 1 1 auto;
-  padding: 0.25rem 0.75rem;
-  border-radius: 999px;
-  line-height: 1.15;
+@media (min-width: 1024px) {
+  /* First in view, last in the reading order: it sits over the header's end. */
+  .dashboard-theme-scope .pf-editor .pf-savebar {
+    order: -1;
+    inset-block-start: 8px;
+    align-self: flex-end;
+    margin-block: -40px 8px;
+  }
+
+  .dashboard-theme-scope .pf-editor .pf-header {
+    order: -2;
+  }
 }
 
-.dashboard-theme-scope .pf-editor .pf-savebar-actions > button > svg {
-  flex: none;
+@media (max-width: 1023px) {
+  .dashboard-theme-scope .pf-editor .pf-savebar {
+    inset-block-end: 0;
+    flex-wrap: wrap;
+    margin-inline: -14px;
+    padding: 10px 14px calc(10px + env(safe-area-inset-bottom, 0px));
+    border-block-start: 1px solid var(--color-border);
+    background: var(--color-card);
+  }
+
+  .dashboard-theme-scope .pf-editor .pf-savebar-state {
+    flex: 1 0 100%;
+  }
+
+  .dashboard-theme-scope .pf-editor .pf-savebar-actions {
+    flex: 1;
+  }
+
+  .dashboard-theme-scope .pf-editor .pf-savebar :is(.pf-quiet, .pf-savebar-actions > button) {
+    min-block-size: 44px;
+    font-size: 13.5px;
+  }
+
+  .dashboard-theme-scope .pf-editor .pf-savebar-actions > button {
+    min-inline-size: 0;
+    flex: 1;
+  }
+
+  .dashboard-theme-scope .pf-editor .pf-savebar-actions > button:last-child {
+    flex: 1.4;
+  }
 }
 
-/* Phones: one row of buttons with the save state on a thin line above it, only
- * when there is something to say. */
-@media (max-width: 639px) {
+/* On wide screens the header says this beside the name; phones only need it
+ * while something is not saved. */
+@media (min-width: 1024px) {
+  .dashboard-theme-scope .pf-editor .pf-savebar-state {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
+@media (max-width: 1023px) {
   .dashboard-theme-scope .pf-editor .pf-savebar-state[data-quiet="true"] {
     position: absolute;
     inline-size: 1px;
     block-size: 1px;
     overflow: hidden;
-    padding: 0;
     clip-path: inset(50%);
   }
+}
 
-  .dashboard-theme-scope .pf-editor .pf-savebar-quiet button.pf-quiet.pf-quiet {
-    min-inline-size: 2.75rem;
-    min-block-size: 2.75rem;
-    flex-direction: column;
-    gap: 0.0625rem;
-    padding-inline: 0.25rem;
-    border-radius: 0.875rem;
-    color: var(--color-muted-foreground);
-    font-size: 0.75rem;
-    line-height: 1.2;
-  }
-
-  .dashboard-theme-scope .pf-editor .pf-savebar-actions > button {
-    padding-inline: 0.5rem;
-    font-size: 0.8125rem;
-  }
-
-  .dashboard-theme-scope .pf-editor .pf-savebar-quiet .pf-quiet-label {
+/* A saved product has three buttons: the narrowest phones need shorter words. */
+@media (max-width: 479px) {
+  .dashboard-theme-scope .pf-editor .pf-savebar .pf-quiet-label {
     position: absolute;
     inline-size: 1px;
     block-size: 1px;
     overflow: hidden;
     clip-path: inset(50%);
-    white-space: nowrap;
-  }
-}
-
-/* The narrowest phones: a long label takes two lines inside its button. */
-@media (max-width: 389px) {
-  .dashboard-theme-scope .pf-editor .pf-savebar-actions > button {
-    flex-basis: 0;
-    text-wrap: balance;
-    white-space: normal;
-  }
-}
-
-/* A saved product has two more buttons: their labels need the icons' room. */
-@media (max-width: 479px) {
-  .dashboard-theme-scope .pf-editor .pf-savebar-actions > button > svg:not(.animate-spin) {
-    display: none;
-  }
-}
-
-@media (min-width: 640px) {
-  .dashboard-theme-scope .pf-editor .pf-savebar {
-    padding-inline-start: 0.75rem;
-  }
-
-  .dashboard-theme-scope .pf-editor .pf-savebar-state {
-    flex: 1 1 8rem;
-  }
-
-  .dashboard-theme-scope .pf-editor .pf-savebar-dirty {
-    font-size: 0.8125rem;
   }
 
   .dashboard-theme-scope .pf-editor .pf-savebar-quiet .pf-quiet-short {
-    display: none;
+    display: inline;
   }
 
-  .dashboard-theme-scope .pf-editor .pf-savebar-actions {
-    flex: none;
-  }
-
-  .dashboard-theme-scope .pf-editor .pf-savebar-actions > button {
-    padding-inline: 1.25rem;
-  }
-}
-
-@media (min-width: 1024px) {
-  .dashboard-theme-scope .pf-editor .pf-savebar {
-    inset-block-end: 0.75rem;
+  .dashboard-theme-scope .pf-editor .pf-savebar :is(.pf-quiet, .pf-savebar-actions > button) {
+    padding-inline: 8px;
   }
 }
 
 /* A phone on its side has little height: the bar takes a thinner row. */
 @media (max-height: 480px) and (max-width: 1023px) {
   .dashboard-theme-scope .pf-editor .pf-savebar {
-    padding-block: 0.25rem;
+    padding-block: 4px;
   }
 
-  .dashboard-theme-scope .pf-editor .pf-savebar-actions > button {
-    min-block-size: 2.5rem;
+  .dashboard-theme-scope .pf-editor .pf-savebar :is(.pf-quiet, .pf-savebar-actions > button) {
+    min-block-size: 40px;
   }
 }
 
 /* A field reached by keyboard or by a link stops clear of the header and bar. */
-.dashboard-theme-scope .pf-editor :is(input, select, textarea, button, summary, [data-product-section], [tabindex="-1"]) {
-  scroll-margin-block: 5.5rem calc(var(--pf-nav) + 6.5rem);
+.dashboard-theme-scope
+  .pf-editor
+  :is(input, select, textarea, button, summary, [data-product-section], [tabindex="-1"]) {
+  scroll-margin-block: 5rem 6rem;
 }
 
-/* Messages rise above the save bar, so a notice never covers Publish. */
-body:has(.pf-savebar) [data-sonner-toaster][data-y-position="bottom"] {
-  bottom: 5.5rem !important;
-}
-
+/* Messages rise above the phone's save bar, so a notice never covers Publish. */
 @media (max-width: 1023px) {
   body:has(.pf-savebar) [data-sonner-toaster][data-y-position="bottom"] {
-    bottom: calc(10rem + env(safe-area-inset-bottom)) !important;
+    bottom: calc(6rem + env(safe-area-inset-bottom)) !important;
   }
 }
 
@@ -1817,7 +2486,9 @@ body:has(.pf-savebar) [data-sonner-toaster][data-y-position="bottom"] {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .dashboard-theme-scope .pf-editor :is(
+  .dashboard-theme-scope
+    .pf-editor
+    :is(
       .pf-back,
       .pf-pill,
       .pf-quiet,
@@ -1827,5 +2498,52 @@ body:has(.pf-savebar) [data-sonner-toaster][data-y-position="bottom"] {
       .pf-photo-actions button
     ) {
     transition: none;
+  }
+}
+
+/* ------------------------------------------------- small fixes after checks */
+
+/* Amounts stay left to right but line up with the page's reading side. */
+[dir="rtl"] .dashboard-theme-scope .pf-editor :is(#product-pricing, #product-inventory) input:is([type="number"], [inputmode]) {
+  text-align: right;
+}
+
+.dashboard-theme-scope .pf-editor #product-inventory input[type="checkbox"] {
+  inline-size: 16px;
+  block-size: 16px;
+  accent-color: var(--color-primary);
+}
+
+/* A choice not made yet reads like an empty field. */
+.dashboard-theme-scope .pf-editor .pf-commerce select:has(> option[value=""]:checked) {
+  color: var(--color-muted-foreground);
+}
+
+/* A group whose rows do not apply to this type has nothing to show. */
+.dashboard-theme-scope .pf-editor .pf-group:not(:has(details)) {
+  display: none;
+}
+
+.dashboard-theme-scope .pf-editor .pf-kind-hint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  color: var(--color-muted-foreground);
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+
+/* Between 1024px and 1279px the name needs the room of the word beside the eye. */
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .dashboard-theme-scope .pf-editor .pf-preview-button.pf-preview-button.pf-preview-button {
+    inline-size: 32px;
+    justify-content: center;
+    padding: 0;
+  }
+
+  .dashboard-theme-scope .pf-editor .pf-preview-button > span {
+    display: none;
   }
 }

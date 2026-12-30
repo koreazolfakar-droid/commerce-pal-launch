@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { useLanguage } from "@/dashboard/i18n";
+import { formatMoney } from "@/dashboard/lib/format";
 import { latinNumberInput } from "@/lib/numberInput";
 import {
   CONDITION_LABELS,
@@ -23,6 +24,7 @@ export function EditorInput({
   min,
   max,
   step,
+  placeholder,
 }: {
   label: string;
   value: string | number | null;
@@ -31,6 +33,7 @@ export function EditorInput({
   min?: number;
   max?: number;
   step?: number;
+  placeholder?: string;
 }) {
   return (
     <label className={labelClass}>
@@ -38,6 +41,7 @@ export function EditorInput({
       <input
         className={inputClass}
         value={value ?? ""}
+        placeholder={placeholder}
         onChange={(event) =>
           onChange(min === undefined ? event.target.value : latinNumberInput(event.target.value))
         }
@@ -298,6 +302,7 @@ export function ProfitDetails({
   actualCost,
   onChange,
   beside,
+  part = "all",
 }: {
   price: string;
   compareAt: string;
@@ -306,6 +311,8 @@ export function ProfitDetails({
   onChange: (value: string) => void;
   /** A field that shares the cost's row, such as the supplier. */
   beside?: ReactNode;
+  /** The product form shows the fields and what they add up to in two places. */
+  part?: "all" | "fields" | "summary";
 }) {
   const { lang } = useLanguage();
   const ar = lang === "ar";
@@ -313,12 +320,9 @@ export function ProfitDetails({
   const expected = optionalNumber(expectedCost);
   const basis = actualCost && actualCost > 0 ? actualCost : expected;
   const metrics = priceMetrics(optionalNumber(price), optionalNumber(compareAt), basis);
-  const money = (value: number) =>
-    new Intl.NumberFormat(ar ? "ar-LB" : "en", { style: "currency", currency: "USD" }).format(
-      value,
-    );
+  const money = (value: number) => formatMoney(value);
   const percent = (value: number) =>
-    new Intl.NumberFormat(ar ? "ar-LB" : "en", {
+    new Intl.NumberFormat("en-US", {
       style: "percent",
       maximumFractionDigits: 1,
     }).format(value / 100);
@@ -341,43 +345,71 @@ export function ProfitDetails({
       metrics.markup === null ? null : percent(metrics.markup),
     ],
   ];
+  const costField = (
+    <EditorInput
+      label={label("Expected unit cost (optional)", "التكلفة")}
+      placeholder={label("Optional", "اختياري")}
+      min={0}
+      max={9999999999.99}
+      step={0.01}
+      value={expectedCost}
+      onChange={onChange}
+    />
+  );
+  if (part === "fields")
+    return (
+      <>
+        {costField}
+        {beside}
+      </>
+    );
   return (
     <div className="space-y-3 px-5 pb-5">
-      <div className="pf-pair">
-        <EditorInput
-          label={label("Expected unit cost (optional)", "تكلفة الوحدة المتوقعة (اختياري)")}
-          min={0}
-          max={9999999999.99}
-          step={0.01}
-          value={expectedCost}
-          onChange={onChange}
-        />
-        {beside}
-      </div>
+      {part === "all" ? (
+        <div className="pf-pair">
+          {costField}
+          {beside}
+        </div>
+      ) : null}
       {rows.some(([, value]) => value !== null) ? (
         <details className="pf-profit-details">
           <summary>
-            {metrics.profit !== null
-              ? <>{label("Profit", "الربح")} <bdi dir="ltr">{money(metrics.profit)}</bdi>{metrics.margin !== null ? <> · <bdi dir="ltr">{percent(metrics.margin)}</bdi></> : null}</>
-              : metrics.discount !== null ? <>{label("Discount", "الخصم")} <bdi dir="ltr">{percent(metrics.discount)}</bdi></>
-                : label("Cost details", "تفاصيل التكلفة")}
+            {metrics.profit !== null ? (
+              <span>
+                {label("Profit", "الربح")} <bdi dir="ltr">{money(metrics.profit)}</bdi>
+                {metrics.margin !== null ? (
+                  <>
+                    {" "}
+                    · <bdi dir="ltr">{percent(metrics.margin)}</bdi>
+                  </>
+                ) : null}
+              </span>
+            ) : metrics.discount === null ? (
+              <span>{label("Cost details", "تفاصيل التكلفة")}</span>
+            ) : null}
+            {metrics.discount !== null ? (
+              <span>
+                {label("Discount shown", "الخصم الظاهر")}{" "}
+                <bdi dir="ltr">{percent(metrics.discount)}</bdi>
+              </span>
+            ) : null}
           </summary>
-        <dl className="mt-2 grid gap-2 rounded-lg border border-border bg-muted/30 p-3 text-xs">
-          {rows.map(([title, value]) =>
-            value === null ? null : (
-              <div key={title} className="flex justify-between gap-3">
-                <dt>{title}</dt>
-                <dd dir="ltr">{value}</dd>
-              </div>
-            ),
-          )}
-        </dl>
-        <p className="mt-2 text-xs text-muted-foreground">
-          {label(
-            "Margin uses receiving cost when available. Shipping and taxes are excluded.",
-            "يُحسب الهامش وفق تكلفة الاستلام عند توفرها، دون الشحن والضرائب.",
-          )}
-        </p>
+          <dl className="mt-2 grid gap-2 rounded-lg border border-border bg-muted/30 p-3 text-xs">
+            {rows.map(([title, value]) =>
+              value === null ? null : (
+                <div key={title} className="flex justify-between gap-3">
+                  <dt>{title}</dt>
+                  <dd dir="ltr">{value}</dd>
+                </div>
+              ),
+            )}
+          </dl>
+          <p className="mt-2 text-xs text-muted-foreground">
+            {label(
+              "Margin uses receiving cost when available. Shipping and taxes are excluded.",
+              "يُحسب الهامش وفق تكلفة الاستلام عند توفرها، دون الشحن والضرائب.",
+            )}
+          </p>
         </details>
       ) : null}
       {metrics.profit !== null && metrics.profit < 0 ? (
@@ -386,7 +418,7 @@ export function ProfitDetails({
         </p>
       ) : metrics.margin !== null && metrics.margin < 10 ? (
         <p role="status" className="text-xs font-semibold text-amber-800 dark:text-amber-300">
-          {label("Gross margin is below 10%.", "هامش الربح الإجمالي أقل من ١٠٪.")}
+          {label("Gross margin is below 10%.", "هامش الربح الإجمالي أقل من 10%.")}
         </p>
       ) : null}
     </div>

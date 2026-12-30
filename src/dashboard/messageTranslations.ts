@@ -6,6 +6,20 @@
  */
 export const messageTranslationsAr: Record<string, string> = {
   // Catalog
+  "Product saved.": "انحفظ المنتج.",
+  "Product and collections saved.": "انحفظ المنتج والمجموعات.",
+  "The product will be removed from the live storefront but kept in the dashboard, including its variants, media, inventory history and order references.":
+    "المنتج بيختفي من المتجر وبيضل بالداشبورد مع نسخه وصوره وسجل مخزونه وطلباته.",
+  "Archive product": "أرشف المنتج",
+  "Archiving...": "عم نأرشف…",
+  "Safe deletion is allowed only when the product has no protected stock, order references or inventory history. Otherwise the server will reject the deletion and the product will remain unchanged.":
+    "الحذف بيمشي بس إذا المنتج ما إلو مخزون ولا طلبات ولا سجل حركة. غير هيك بينرفض الحذف وبيضل المنتج متل ما هو.",
+  "Delete permanently": "احذف نهائياً",
+  "Delete variant": "احذف النسخة",
+  "This is the primary image. After deletion, the next image in the gallery will become primary automatically.":
+    "هيدي الصورة الرئيسية. بعد الحذف بتصير الصورة اللي بعدها هي الرئيسية لحالها.",
+  "The image will be removed from this product and its owned media file will be cleaned up when possible.":
+    "الصورة بتنشال من هالمنتج، وملفها بينحذف إذا ما حدا غيره عم يستعمله.",
   "Add at least one product.": "أضف منتجاً واحداً على الأقل.",
   "All active primary product images already have card thumbnails.":
     "كل صور المنتجات الرئيسية النشطة عندها صور مصغّرة.",
@@ -399,6 +413,12 @@ const NO_RESULT = "لم يصل تأكيد من الخادم. حدّث الصفح
 
 /** Messages that carry a number or a name: "$1" is what the English text had there. */
 export const messagePatternsAr: readonly (readonly [RegExp, string])[] = [
+  [
+    /^"(.+)" will be permanently removed\. The server will reject deletion when protected inventory or order history requires the variant to be preserved\.$/,
+    "النسخة ⁨$1⁩ بتنحذف نهائياً. إذا إلها مخزون أو طلبات بينرفض الحذف وبتضل متل ما هي.",
+  ],
+  [/^Saving product failed: (.+)$/, "تعذّر حفظ المنتج: ⁨$1⁩"],
+  [/^Creating brand failed: (.+)$/, "تعذّر إنشاء العلامة التجارية: ⁨$1⁩"],
   [/^Order #(\S+) copied\.$/, "تم نسخ رقم الطلب ‎#$1."],
   [/^PO (.+) approved\.$/, "تمت الموافقة على أمر الشراء ⁨$1⁩."],
   [/^PO (.+) cancelled\.$/, "تم إلغاء أمر الشراء ⁨$1⁩."],

@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useLanguage } from "@/dashboard/i18n";
 import { checkDashboardProductImport, importDashboardProducts } from "@/dashboard/data/catalog";
 import { downloadCsv } from "@/dashboard/lib/exportCsv";
@@ -15,10 +15,13 @@ import {
 export default function ProductCsvImport({
   categories,
   onImported,
+  onBusyChange,
 }: {
   categories: Array<{ id: string; slug: string; name: string }>;
   /** Drafts were saved, so a list beside this form can reload. */
   onImported?: () => void;
+  /** True while rows are being checked or saved. */
+  onBusyChange?: (busy: boolean) => void;
 }) {
   const { lang } = useLanguage();
   const ar = lang === "ar";
@@ -29,6 +32,10 @@ export default function ProductCsvImport({
   const [problem, setProblem] = useState<ProductCsvError | null>(null);
   const [saved, setSaved] = useState(0);
   const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    onBusyChange?.(busy);
+    return () => onBusyChange?.(false);
+  }, [busy, onBusyChange]);
   const lock = useRef(false);
   const check = useMemo(
     () => (csv && mapping ? validateProductCsv(csv.body, mapping, categories) : null),

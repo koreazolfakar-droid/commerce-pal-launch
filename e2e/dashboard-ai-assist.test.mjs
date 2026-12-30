@@ -131,7 +131,7 @@ test("dashboard AI grounds research and validates structured output", () => {
   assert.match(panel, /disabled=\{blocked\}/);
   assert.match(panel, /onApply\(patch\)/);
   assert.doesNotMatch(panel, /if \(action === "research_fill"/);
-  assert.match(panel, /const openPanel = \(\) =>/);
+  assert.match(panel, /const openPanel = \(typed = ""\) =>/);
   assert.match(panel, /createPortal/);
   assert.match(panel, /document\.body/);
   assert.match(panel, /typeof document !== "undefined"/);

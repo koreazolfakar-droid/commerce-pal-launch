@@ -1,27 +1,30 @@
 import { useId, useState } from "react";
-import { Search, type LucideIcon } from "lucide-react";
+import { Plus, Search } from "lucide-react";
+import Pill from "@/dashboard/components/page/Pill";
 import { useLanguage } from "@/dashboard/i18n";
 import { latinNumberInput } from "@/lib/numberInput";
 import { productFormExample } from "@/lib/productFormExamples";
 
-/** The heading of one product section: an icon, its name and an optional note. */
+/** The heading of one product section: its name, a "done" mark and an optional note. */
 export function SectionHead({
-  icon: Icon,
   title,
   note,
+  complete,
   children,
 }: {
-  icon: LucideIcon;
   title: string;
   note?: React.ReactNode;
+  /** Shows the green "Done" mark. */
+  complete?: boolean;
   /** Controls at the end of the heading. */
   children?: React.ReactNode;
 }) {
+  const { lang } = useLanguage();
   return (
     <div className="pf-card-head">
-      <span className="pf-card-icon"><Icon aria-hidden="true" /></span>
       <h3 className="pf-card-title">{title}</h3>
       {note ? <span className="pf-block-note">{note}</span> : null}
+      {complete ? <Pill tone="good">{lang === "ar" ? "مكتمل" : "Done"}</Pill> : null}
       {children}
     </div>
   );
@@ -33,32 +36,36 @@ export function OptionalPanel({
   subtitle,
   children,
   defaultOpen,
-  icon: Icon,
+  action,
 }: {
   id: string;
   title: string;
   subtitle?: string;
   children: React.ReactNode;
   defaultOpen: boolean;
-  icon?: LucideIcon;
+  /** What opening the row lets you do, drawn like a small button on wide screens. */
+  action?: string;
 }) {
   const { t } = useLanguage();
   return (
     <details
       id={id}
       data-product-section={id}
-      tabIndex={-1}
       className="dashboard-editor-panel group min-w-0 overflow-hidden rounded-2xl border border-border bg-card shadow-sm"
       open={defaultOpen}
     >
       <summary className="dashboard-editor-panel-heading cursor-pointer border-b border-border px-5 py-4 text-sm font-semibold text-foreground focus-visible:outline-2 focus-visible:outline-primary">
-        {Icon ? <span className="pf-card-icon"><Icon aria-hidden="true" /></span> : null}
         <span className="pf-panel-title min-w-0">
           <span>{t(title)}</span>
           {subtitle ? (
             <span className="text-xs font-normal text-muted-foreground">{t(subtitle)}</span>
           ) : null}
         </span>
+        {action ? (
+          <span className="pf-panel-action" aria-hidden="true">
+            <Plus /> {action}
+          </span>
+        ) : null}
       </summary>
       {children}
     </details>
@@ -85,6 +92,7 @@ export function Field({
   error,
   required,
   dir,
+  placeholder,
 }: {
   label: string;
   value: string;
@@ -100,6 +108,8 @@ export function Field({
   required?: boolean;
   /** Codes such as SKU and barcode always read left to right. */
   dir?: "ltr";
+  /** Shown instead of the example, such as "Scan or type". */
+  placeholder?: string;
 }) {
   const { t, lang } = useLanguage();
   const key = exampleKey ?? fieldKey ?? "";
@@ -126,7 +136,7 @@ export function Field({
         data-product-field={fieldKey}
         aria-invalid={Boolean(error)}
         aria-describedby={describedBy}
-        placeholder={example ? (lang === "ar" ? "مثال: " : "e.g. ") + example : undefined}
+        placeholder={example ? (placeholder ?? (lang === "ar" ? "مثال: " : "e.g. ") + example) : placeholder}
         inputMode={type === "number" ? (fieldKey === "stock" ? "numeric" : "decimal") : undefined}
         autoComplete={type === "number" ? "off" : undefined}
         dir={type === "number" ? "ltr" : dir}

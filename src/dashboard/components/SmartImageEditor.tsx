@@ -80,6 +80,7 @@ type EditorOptions = {
 };
 
 type EditorRequest = {
+  id: number;
   source: File | string;
   options: EditorOptions;
   resolve: (file: File | null) => void;
@@ -553,10 +554,12 @@ function SmartImageEditorDialog({
 
 export function useSmartImageEditor() {
   const [request, setRequest] = useState<EditorRequest | null>(null);
+  const nextId = useRef(0);
 
   const edit = useCallback((source: File | string, options: EditorOptions = {}) => {
     return new Promise<File | null>((resolve) => {
-      setRequest({ source, options, resolve });
+      nextId.current += 1;
+      setRequest({ id: nextId.current, source, options, resolve });
     });
   }, []);
 
@@ -568,7 +571,8 @@ export function useSmartImageEditor() {
   }, []);
 
   const dialog: ReactNode = request ? (
-    <SmartImageEditorDialog request={request} onDone={finish} />
+    // A new picture starts from scratch, also when several are waiting.
+    <SmartImageEditorDialog key={request.id} request={request} onDone={finish} />
   ) : null;
 
   return {

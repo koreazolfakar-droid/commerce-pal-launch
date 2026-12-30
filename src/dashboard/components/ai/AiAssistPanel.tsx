@@ -5,6 +5,7 @@ import "./AiAssistPanel.css";
 import {
   AlertTriangle,
   Check,
+  ChevronRight,
   ExternalLink,
   Loader2,
   Search,
@@ -126,17 +127,19 @@ function suggestionIssue({
 
 export default function AiAssistPanel({
   entity,
-  query,
+  query: currentQuery,
   currentData,
   fields,
   categoryTemplates = [],
   context,
   onApply,
   compact = false,
+  row = false,
   triggerLabel = "AI Assist",
   showSeoAction = true,
   disabled = false,
   openSignal = 0,
+  openQuery = "",
 }: {
   entity: DashboardAiEntity;
   query: string;
@@ -146,15 +149,19 @@ export default function AiAssistPanel({
   context?: Record<string, unknown>;
   onApply: (patch: Record<string, string>) => void;
   compact?: boolean;
+  /** One line of a list of tools, with an arrow at its end. */
+  row?: boolean;
   triggerLabel?: string;
   showSeoAction?: boolean;
   disabled?: boolean;
   /** Increment to open the assistant from another control (e.g. a page-level AI card). */
   openSignal?: number;
+  /** The model name typed beside that control; the product's own name when empty. */
+  openQuery?: string;
 }) {
   const { t, lang } = useLanguage();
   const [open, setOpen] = useState(false);
-  const [researchQuery, setResearchQuery] = useState(query);
+  const [researchQuery, setResearchQuery] = useState(currentQuery);
   const [sourceText, setSourceText] = useState("");
   const [referenceUrlText, setReferenceUrlText] = useState("");
   const [fillMode, setFillMode] = useState<"empty" | "all">("empty");
@@ -171,12 +178,13 @@ export default function AiAssistPanel({
   const panelRef = useDashboardModal(() => setOpen(false), open);
   const queryInputRef = useRef<HTMLInputElement>(null);
   const requestIdRef = useRef(0);
-  const lastOpenedQueryRef = useRef(query);
+  const lastOpenedQueryRef = useRef(currentQuery);
   const returnFocusRef = useRef<HTMLElement | null>(null);
   const lastOpenSignalRef = useRef(openSignal);
   const dialogTitleId = useId();
 
-  const openPanel = () => {
+  const openPanel = (typed = "") => {
+    const query = typed.trim() || currentQuery;
     const active = typeof document !== "undefined" ? document.activeElement : null;
     returnFocusRef.current = active instanceof HTMLElement && active !== document.body ? active : null;
     requestIdRef.current += 1;
@@ -230,7 +238,7 @@ export default function AiAssistPanel({
   useEffect(() => {
     if (openSignal === lastOpenSignalRef.current) return;
     lastOpenSignalRef.current = openSignal;
-    if (!disabled && !open) openPanel();
+    if (!disabled && !open) openPanel(openQuery);
     // openPanel only reads the latest props; re-running on its identity would reopen the dialog.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [openSignal]);
@@ -455,15 +463,16 @@ export default function AiAssistPanel({
         ref={triggerRef}
         type="button"
         disabled={disabled}
-        onClick={openPanel}
+        onClick={() => openPanel()}
         className={
-          compact
+          row ? "pf-tool" : compact
             ? "inline-flex h-9 items-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50 px-3 text-[10px] font-bold text-indigo-700 transition hover:bg-indigo-100"
             : "inline-flex h-10 items-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50 px-3.5 text-[10px] font-bold text-indigo-700 transition hover:bg-indigo-100"
         }
       >
-        <Sparkles className="size-3.5" />
-        {t(triggerLabel)}
+        <Sparkles aria-hidden="true" className={row ? undefined : "size-3.5"} />
+        {row ? <span>{t(triggerLabel)}</span> : t(triggerLabel)}
+        {row ? <ChevronRight className="dashboard-directional" aria-hidden="true" /> : null}
       </button>
 
       {open && typeof document !== "undefined"
