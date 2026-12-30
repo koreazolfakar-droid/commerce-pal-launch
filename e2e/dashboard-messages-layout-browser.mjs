@@ -196,6 +196,16 @@ try {
       [true, true, true],
       "Overflow at " + width + ": " + JSON.stringify(size),
     );
+    // The chat's height follows the window through its resize listener, a frame later.
+    await page
+      .waitForFunction(
+        (limit) =>
+          document.querySelector("[data-support-staff-thread] form").getBoundingClientRect()
+            .bottom <= limit,
+        height,
+        { timeout: 2000 },
+      )
+      .catch(() => {});
     const form = await box(page, "[data-support-staff-thread] form");
     assert.ok(form.bottom <= height, "The reply box stays on screen at " + width);
   }

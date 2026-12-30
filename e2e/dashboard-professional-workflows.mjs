@@ -135,7 +135,12 @@ try {
   await page.getByRole("button", { name: "Save view", exact: true }).click();
   await page.getByLabel("View name", { exact: true }).fill("Stock follow-up");
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await page.getByRole("button", { name: "Drafts", exact: true }).click();
+  await page
+    .getByRole("navigation", { name: "Product status", exact: true })
+    .getByRole("button", { name: /^All/ })
+    .click();
+  await page.getByRole("button", { name: "Low stock", exact: true }).click();
+  assert.equal(new URL(page.url()).searchParams.get("stock"), "low");
   await page.getByRole("button", { name: "Stock follow-up", exact: true }).click();
   assert.equal(new URL(page.url()).searchParams.get("stock"), "out");
   await page.reload();

@@ -545,6 +545,7 @@ export const dashboardUiArabic: Record<string, string> = {
   "Add customer": "إضافة عميل",
   Phone: "الهاتف",
   "Low stock": "مخزون منخفض",
+  "Choose a filter first, then save it as a view.": "اختار فلتر أول، وبعدين احفظو كعرض.",
   Name: "الاسم",
   Email: "البريد الإلكتروني",
   City: "المدينة",

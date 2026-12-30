@@ -4,22 +4,35 @@ import DashboardConfirmDialog from "@/dashboard/components/DashboardConfirmDialo
 import { useDashboardQueryState } from "@/dashboard/hooks/useDashboardQueryState";
 import { downloadCsv } from "@/dashboard/lib/exportCsv";
 import { PageHeader } from "@/dashboard/components/layout/PageTitle";
+import Dialog from "@/dashboard/components/page/Dialog";
+import FilterPanel from "@/dashboard/components/page/FilterPanel";
+import FilterSelect from "@/dashboard/components/page/FilterSelect";
+import MoreMenu from "@/dashboard/components/page/MoreMenu";
+import Pill from "@/dashboard/components/page/Pill";
+import Thumb from "@/dashboard/components/page/Thumb";
 import { useLanguage } from "@/dashboard/i18n";
+import { readPreference, writePreference } from "@/dashboard/lib/preferenceStorage";
 import {
-  Archive,
-  Download,
+  Check,
   ChevronLeft,
   ChevronRight,
   Copy,
-  Filter,
+  Download,
+  ExternalLink,
+  LayoutGrid,
+  Link2,
+  List,
   Loader2,
   Package,
   Pencil,
   Plus,
   RefreshCw,
   Search,
+  TriangleAlert,
+  Upload,
+  X,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "@/dashboard/lib/toast";
 import { useLocation } from "wouter";
 
@@ -40,16 +53,42 @@ type StatusFilter = "All" | ProductStatus;
 type StockFilter = "all" | "low" | "out" | "available";
 type SortMode = "updated" | "name" | "price-asc" | "price-desc" | "stock-asc" | "stock-desc";
 
-function StatusPill({ status }: { status: DashboardProduct["status"] }) {
+const ProductCsvImport = lazy(() => import("@/dashboard/components/products/ProductCsvImport"));
+const BulkPriceDialog = lazy(() =>
+  import("@/dashboard/components/products/ProductBulkDialogs").then((module) => ({
+    default: module.BulkPriceDialog,
+  })),
+);
+const BulkStockDialog = lazy(() =>
+  import("@/dashboard/components/products/ProductBulkDialogs").then((module) => ({
+    default: module.BulkStockDialog,
+  })),
+);
+
+const VIEW_KEY = "dashboard:products-view";
+const STATUS_TONES = { Active: "good", Draft: "warn", Archived: "neutral" } as const;
+
+function StatusPill({ status }: { status: ProductStatus }) {
   const { t } = useLanguage();
-  const tone =
-    status === "Active"
-      ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300"
-      : status === "Draft"
-        ? "bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300"
-        : "bg-muted text-muted-foreground";
+  return <Pill tone={STATUS_TONES[status]}>{t(status)}</Pill>;
+}
+
+/** The count with a small bar: a scale for the eye, full from about 32 units. */
+function StockCell({ stock }: { stock: number }) {
+  const { lang } = useLanguage();
+  const state = stock <= 0 ? "out" : stock <= 10 ? "low" : "good";
   return (
-    <span className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${tone}`}>{t(status)}</span>
+    <span className="sc-stock" data-stock={state}>
+      <b>{stock}</b>
+      <span className="sc-bar" aria-hidden="true">
+        <i style={{ width: `${Math.min(100, Math.max(0, stock) * 3 + 4)}%` }} />
+      </span>
+      {state === "good" ? null : (
+        <span className="sc-stock-word">
+          {state === "out" ? (lang === "ar" ? "نفد" : "Out") : lang === "ar" ? "منخفض" : "Low"}
+        </span>
+      )}
+    </span>
   );
 }
 
@@ -77,6 +116,16 @@ export default function ProductsPage() {
     null,
   );
   const [error, setError] = useState("");
+  const [bulkEdit, setBulkEdit] = useState<{
+    kind: "price" | "stock";
+    products: DashboardProduct[];
+  } | null>(null);
+  const [importing, setImporting] = useState(false);
+  const [selecting, setSelecting] = useState(false);
+  const [view, setView] = useState<"list" | "grid">("list");
+  useEffect(() => {
+    if (readPreference(VIEW_KEY) === "grid") setView("grid");
+  }, []);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [search, setSearch] = useDashboardQueryState<string>("search", "");
   const [status, setStatus] = useDashboardQueryState<StatusFilter>("status", "All", [
@@ -85,7 +134,11 @@ export default function ProductsPage() {
     "Draft",
     "Archived",
   ]);
-  const [brandId, setBrandId] = useDashboardQueryState<string>("brand", "");
+  // Several brands at once, kept in the address as a comma list. A link or a
+  // saved view with one brand still works.
+  const [brandParam, setBrandParam] = useDashboardQueryState<string>("brand", "");
+  const brandIds = useMemo(() => brandParam.split(",").filter(Boolean), [brandParam]);
+  const setBrandIds = (ids: string[]) => setBrandParam(ids.join(","));
   const [categoryId, setCategoryId] = useDashboardQueryState<string>("category", "");
   const [stock, setStock] = useDashboardQueryState<StockFilter>("stock", "all", [
     "all",
@@ -152,7 +205,7 @@ export default function ProductsPage() {
       )
         return false;
       if (status !== "All" && product.status !== status) return false;
-      if (brandId && product.brandId !== brandId) return false;
+      if (brandIds.length && !brandIds.includes(product.brandId ?? "")) return false;
       if (categoryId && product.categoryId !== categoryId) return false;
       if (stock === "out" && product.stock !== 0) return false;
       if (stock === "low" && !(product.stock > 0 && product.stock <= 10)) return false;
@@ -168,7 +221,7 @@ export default function ProductsPage() {
       if (sort === "stock-desc") return b.stock - a.stock;
       return 0;
     });
-  }, [brandId, catalog, categoryId, search, sort, status, stock]);
+  }, [brandIds, catalog, categoryId, search, sort, status, stock]);
 
   const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
   const currentPage = Math.min(page, pageCount);
@@ -182,12 +235,12 @@ export default function ProductsPage() {
     }
   }, [someVisibleSelected, allVisibleSelected, loading]);
   const hasFilters = Boolean(
-    search || status !== "All" || brandId || categoryId || stock !== "all",
+    search || status !== "All" || brandIds.length || categoryId || stock !== "all",
   );
   const resetFilters = () => {
     setSearch("");
     setStatus("All");
-    setBrandId("");
+    setBrandParam("");
     setCategoryId("");
     setStock("all");
     setPage(1);
@@ -275,20 +328,229 @@ export default function ProductsPage() {
   const drafts = catalog.filter((product) => product.status === "Draft").length;
   const archived = catalog.filter((product) => product.status === "Archived").length;
   const lowStock = catalog.filter((product) => product.stock > 0 && product.stock <= 10).length;
+  const outOfStock = catalog.filter((product) => product.stock <= 0).length;
+
+  const ar = lang === "ar";
+  const known = !loading && !error;
+  const locked = working || loading || Boolean(error) || pendingBulk !== null || bulkEdit !== null;
+  const categoryName = (id: string) => {
+    const category = categories.find((row) => row.id === id);
+    return category ? (ar && category.nameAr ? category.nameAr : category.name) : "—";
+  };
+  const stockName: Record<StockFilter, string> = {
+    all: t("All stock"),
+    available: t("In stock"),
+    low: t("Low stock"),
+    out: t("Out of stock"),
+  };
+  const filterCount =
+    Number(brandIds.length > 0) + Number(Boolean(categoryId)) + Number(stock !== "all");
+  const toggle = (id: string) =>
+    setSelected((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  const changeView = (next: "list" | "grid") => {
+    setView(next);
+    writePreference(VIEW_KEY, next);
+  };
+  const clearSelection = () => {
+    setSelected(new Set());
+    setSelecting(false);
+  };
+  const editSelected = (kind: "price" | "stock") =>
+    setBulkEdit({ kind, products: catalog.filter((product) => selected.has(product.id)) });
+  const copyLink = (product: DashboardProduct) =>
+    navigator.clipboard
+      .writeText(`${window.location.origin}/product/${encodeURIComponent(product.handle)}`)
+      .then(() => toast.success(ar ? "انتسخ رابط المنتج." : "Product link copied."))
+      .catch(() => toast.error(ar ? "ما قدرنا ننسخ الرابط." : "The link could not be copied."));
+  /** "3 colours", or the number of versions when no colour is named. */
+  const versions = (product: DashboardProduct) => {
+    const colors = product.colorCount ?? 0;
+    const count = colors || product.variantCount;
+    if (ar) {
+      if (colors) return count === 1 ? "لون واحد" : count <= 10 ? `${count} ألوان` : `${count} لون`;
+      return count <= 1 ? "نسخة واحدة" : count <= 10 ? `${count} نسخ` : `${count} نسخة`;
+    }
+    const word = colors ? "colour" : "version";
+    return `${count} ${count === 1 ? word : `${word}s`}`;
+  };
+  const versionsTitle = (product: DashboardProduct) => `${product.variantCount} ${t("variants")}`;
+
+  const checkbox = (product: DashboardProduct) => (
+    <input
+      type="checkbox"
+      className="sc-check"
+      aria-label={`${t("Select product")}: ${product.name}`}
+      disabled={locked}
+      checked={selected.has(product.id)}
+      onChange={() => toggle(product.id)}
+    />
+  );
+  const rowMenu = (product: DashboardProduct) => (
+    <MoreMenu
+      label={ar ? `إجراءات ${product.name}` : `Actions for ${product.name}`}
+      triggerClassName="sc-btn is-icon is-ghost"
+      items={[
+        {
+          key: "edit",
+          label: t("Edit"),
+          icon: Pencil,
+          onSelect: () => navigate(`/dashboard/products/${product.id}`),
+        },
+        {
+          key: "duplicate",
+          label: t("Duplicate"),
+          icon: Copy,
+          disabled: locked,
+          onSelect: () => void duplicate(product),
+        },
+        product.status === "Active" && {
+          key: "view",
+          label: ar ? "افتحو بالمتجر" : "View in store",
+          icon: ExternalLink,
+          href: `/product/${encodeURIComponent(product.handle)}`,
+          external: true,
+        },
+        {
+          key: "link",
+          label: ar ? "انسخ رابط المنتج" : "Copy product link",
+          icon: Link2,
+          title: product.handle,
+          onSelect: () => void copyLink(product),
+        },
+      ]}
+    />
+  );
+  const filterFields = (
+    <>
+      <fieldset className="sc-choices">
+        <legend>{t("Brand")}</legend>
+        <div className="sc-choices-list">
+          {brands.map((brand) => (
+            <label key={brand.id}>
+              <input
+                type="checkbox"
+                className="sc-check"
+                checked={brandIds.includes(brand.id)}
+                onChange={() => {
+                  setBrandIds(
+                    brandIds.includes(brand.id)
+                      ? brandIds.filter((id) => id !== brand.id)
+                      : [...brandIds, brand.id],
+                  );
+                  setPage(1);
+                }}
+              />
+              <bdi>{brand.name}</bdi>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <label className="sc-field-line">
+        <span>{t("Category")}</span>
+        <select
+          aria-label={t("Category")}
+          value={categoryId}
+          onChange={(event) => {
+            setCategoryId(event.target.value);
+            setPage(1);
+          }}
+        >
+          <option value="">{t("All categories")}</option>
+          {categories.map((category) => (
+            <option key={category.id} value={category.id}>
+              {ar && category.nameAr ? category.nameAr : category.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="sc-field-line">
+        <span>{t("Stock")}</span>
+        <select
+          aria-label={t("Stock")}
+          value={stock}
+          onChange={(event) => {
+            setStock(event.target.value as StockFilter);
+            setPage(1);
+          }}
+        >
+          <option value="all">{t("All stock")}</option>
+          <option value="available">{t("In stock")}</option>
+          <option value="low">
+            {t("Low stock")}
+            {known ? ` (${lowStock})` : ""}
+          </option>
+          <option value="out">
+            {t("Out of stock")}
+            {known ? ` (${outOfStock})` : ""}
+          </option>
+        </select>
+      </label>
+    </>
+  );
+  const sortSelect = (
+    <FilterSelect<SortMode>
+      label={t("Sort by")}
+      value={sort}
+      options={[
+        { value: "updated", label: t("Recently updated") },
+        { value: "name", label: t("Name A–Z") },
+        { value: "price-asc", label: t("Price ↑") },
+        { value: "price-desc", label: t("Price ↓") },
+        { value: "stock-asc", label: t("Stock ↑") },
+        { value: "stock-desc", label: t("Stock ↓") },
+      ]}
+      onChange={setSort}
+    />
+  );
+  const emptyState = (
+    <div className="sc-empty">
+      <Package className="size-8" aria-hidden="true" />
+      <p>
+        {t(
+          hasFilters
+            ? "No products match the current filters."
+            : "Your catalog is ready for its first product.",
+        )}
+      </p>
+      <div className="sc-inline">
+        {hasFilters && (
+          <button type="button" onClick={resetFilters} className="sc-btn is-tall">
+            {t("Clear filters")}
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={() => navigate("/dashboard/products/new")}
+          className="sc-btn is-tall is-primary"
+        >
+          <Plus aria-hidden="true" /> {t("Add product")}
+        </button>
+      </div>
+    </div>
+  );
 
   return (
-    <div className="sc-list-page" aria-busy={loading || working}>
+    <div
+      className="sc-page has-late-actions sc-products"
+      aria-busy={loading || working}
+      data-selecting={selecting || selected.size > 0 || undefined}
+    >
       <DashboardConfirmDialog
         open={pendingBulk !== null}
-        title={lang === "ar" ? "تأكيد تحديث حالة المنتجات" : "Confirm product status update"}
+        title={ar ? "تأكيد تحديث حالة المنتجات" : "Confirm product status update"}
         description={
           pendingBulk
-            ? lang === "ar"
+            ? ar
               ? `سيتم تغيير حالة ${pendingBulk.ids.length} منتج محدّد إلى ${t(pendingBulk.status)}، بما فيها التحديدات في الصفحات الأخرى. المنتجات النشطة تظهر في المتجر، والمسودات والمؤرشفة مخفية.`
               : `${pendingBulk.ids.length} selected products will move to ${pendingBulk.status}, including selections on other pages. Active products appear in the store; drafts and archived products stay hidden.`
             : ""
         }
-        confirmLabel={lang === "ar" ? "تحديث الحالة" : "Update status"}
+        confirmLabel={ar ? "تحديث الحالة" : "Update status"}
         pending={working}
         destructive={pendingBulk?.status === "Archived"}
         onClose={() => {
@@ -296,518 +558,508 @@ export default function ProductsPage() {
         }}
         onConfirm={() => void bulkStatus()}
       />
+      <Suspense fallback={null}>
+        {bulkEdit?.kind === "price" ? (
+          <BulkPriceDialog
+            products={bulkEdit.products}
+            onClose={() => setBulkEdit(null)}
+            onSaved={() => void load()}
+          />
+        ) : null}
+        {bulkEdit?.kind === "stock" ? (
+          <BulkStockDialog
+            products={bulkEdit.products}
+            onClose={() => setBulkEdit(null)}
+            onSaved={() => void load()}
+          />
+        ) : null}
+        {importing ? (
+          <Dialog
+            wide
+            title={ar ? "استيراد منتجات" : "Import products"}
+            onClose={() => setImporting(false)}
+          >
+            <ProductCsvImport categories={categories} onImported={() => void load()} />
+          </Dialog>
+        ) : null}
+      </Suspense>
+
       <PageHeader
         eyebrow="Commerce / Product management"
         title="Products"
         description="Products, variants, stock and how they appear in your store."
+        count={known ? catalog.length : null}
       >
         <button
-          onClick={() => void load()}
-          disabled={loading || working}
-          className="dashboard-button"
+          type="button"
+          className="sc-btn is-ghost"
+          disabled={!known}
+          onClick={() => setImporting(true)}
         >
-          <RefreshCw className={`size-4 ${loading ? "animate-spin" : ""}`} /> {t("Refresh")}
+          <Upload aria-hidden="true" />
+          {ar ? "استيراد" : "Import"}
         </button>
         <button
           type="button"
           onClick={exportResults}
-          disabled={loading || Boolean(error) || !filtered.length}
-          className="dashboard-button"
+          disabled={!known || !filtered.length}
+          aria-label={t("Export results")}
+          className="sc-btn is-ghost"
         >
-          <Download className="size-4" />
-          {t("Export results")}
+          <Download aria-hidden="true" />
+          {t("Export")}
         </button>
         <button
+          type="button"
           onClick={() => navigate("/dashboard/products/new")}
-          // Below 1024px the floating "Add product" button covers this.
-          className="dashboard-button dashboard-button-primary max-lg:hidden"
+          className="sc-btn is-primary"
         >
-          <Plus className="size-4" /> {t("Add product")}
+          <Plus aria-hidden="true" /> {t("New product")}
         </button>
       </PageHeader>
 
-      <button
-        onClick={() => navigate("/dashboard/products/new")}
-        aria-label={t("Add product")}
-        className="dashboard-mobile-create dashboard-bottom-float fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] end-4 z-40 flex min-h-12 items-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-lg transition-colors hover:bg-primary/90 lg:hidden"
-      >
-        <Plus className="size-4" /> {t("Add product")}
-      </button>
-
-      <div className="sc-list-panel is-attached dashboard-filter-panel">
+      <div className="sc-tabs-row dashboard-filter-panel">
         <ListStatusTabs<StatusFilter>
           label="Product status"
           value={status}
-          onChange={setStatus}
+          onChange={(value) => {
+            setStatus(value);
+            setPage(1);
+          }}
           tabs={[
-            { value: "All", label: "All", count: loading || error ? null : catalog.length },
-            { value: "Active", label: "Active", count: loading || error ? null : active },
-            { value: "Draft", label: "Draft", count: loading || error ? null : drafts },
-            { value: "Archived", label: "Archived", count: loading || error ? null : archived },
+            { value: "All", label: "All", count: known ? catalog.length : null },
+            { value: "Active", label: "Active", count: known ? active : null },
+            { value: "Draft", label: "Draft", count: known ? drafts : null },
+            { value: "Archived", label: "Archived", count: known ? archived : null },
           ]}
         />
-        <div className="sc-list-toolbar dashboard-catalog-filters">
-          <label className="sc-list-search dashboard-catalog-search">
-            <span className="sr-only">{t("Search products...")}</span>
-            <Search aria-hidden="true" />
-            <input
-              type="search"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder={t("Product, brand, SKU, barcode or handle")}
-              className="sc-list-control"
-            />
-          </label>
-          <div className="sc-list-filters overflow-x-auto">
-            <Select label={t("Brand")} value={brandId} onChange={setBrandId}>
-              <option value="">{t("All brands")}</option>
-              {brands.map((brand) => (
-                <option key={brand.id} value={brand.id}>
-                  {brand.name}
-                </option>
-              ))}
-            </Select>
-            <Select label={t("Category")} value={categoryId} onChange={setCategoryId}>
-              <option value="">{t("All categories")}</option>
-              {categories.map((category) => (
-                <option key={category.id} value={category.id}>
-                  {lang === "ar" && category.nameAr ? category.nameAr : category.name}
-                </option>
-              ))}
-            </Select>
-            <Select
-              label={t("Stock")}
-              value={stock}
-              onChange={(value) => setStock(value as StockFilter)}
-            >
-              <option value="all">{t("All stock")}</option>
-              <option value="available">{t("In stock")}</option>
-              <option value="low">
-                {t("Low stock")}
-                {loading || error ? "" : ` (${lowStock})`}
-              </option>
-              <option value="out">{t("Out of stock")}</option>
-            </Select>
-            <Select
-              label={t("Sort by")}
-              value={sort}
-              onChange={(value) => setSort(value as SortMode)}
-            >
-              <option value="updated">{t("Recently updated")}</option>
-              <option value="name">{t("Name A–Z")}</option>
-              <option value="price-asc">{t("Price ↑")}</option>
-              <option value="price-desc">{t("Price ↓")}</option>
-              <option value="stock-asc">{t("Stock ↑")}</option>
-              <option value="stock-desc">{t("Stock ↓")}</option>
-            </Select>
-          </div>
-          <DashboardListViews
-            scope="products"
-            keys={["status", "brand", "category", "stock", "sort", "pageSize"]}
-            presets={[
-              { name: "Drafts", query: "status=Draft" },
-              { name: "Low stock", query: "stock=low" },
-              { name: "Out of stock", query: "stock=out" },
-            ]}
+        <DashboardListViews
+          quiet
+          scope="products"
+          keys={["status", "brand", "category", "stock", "sort", "pageSize"]}
+          presets={[
+            {
+              name: "Low stock",
+              query: "stock=low",
+              icon: TriangleAlert,
+              count: known ? lowStock : null,
+            },
+            {
+              name: "Out of stock",
+              query: "stock=out",
+              icon: X,
+              count: known ? outOfStock : null,
+            },
+          ]}
+        />
+      </div>
+
+      <div className="sc-tools dashboard-catalog-filters">
+        <label className="sc-search dashboard-catalog-search">
+          <span className="sr-only">{t("Search products...")}</span>
+          <Search aria-hidden="true" />
+          <input
+            type="search"
+            value={search}
+            onChange={(event) => {
+              setSearch(event.target.value);
+              setPage(1);
+            }}
+            placeholder={
+              ar ? "ابحث بالاسم، العلامة، SKU أو الباركود" : "Name, brand, SKU or barcode"
+            }
           />
-        </div>
-        <div className="sc-list-statusbar">
-          <div className="dashboard-selection-note text-xs text-muted-foreground">
-            <span role="status">
-              <Filter className="inline size-3.5" /> {filtered.length} {t("results")} ·{" "}
-              {selected.size} {t("selected across pages")}
-            </span>
-            {hasFilters && (
-              <button type="button" onClick={resetFilters} className="dashboard-inline-action">
-                {t("Clear filters")}
-              </button>
-            )}
-            {!!selected.size && (
-              <button
-                type="button"
-                onClick={() => setSelected(new Set())}
-                disabled={working || loading || Boolean(error) || pendingBulk !== null}
-                className="dashboard-inline-action"
-              >
-                {t("Clear selection")}
-              </button>
-            )}
-          </div>
-          {selected.size ? (
-            <div className="flex flex-wrap gap-2">
-              <BulkButton
-                disabled={working || loading || Boolean(error) || pendingBulk !== null}
-                onClick={() => requestBulkStatus("Active")}
-              >
-                {t("Activate")}
-              </BulkButton>
-              <BulkButton
-                disabled={working || loading || Boolean(error) || pendingBulk !== null}
-                onClick={() => requestBulkStatus("Draft")}
-              >
-                {t("Move to draft")}
-              </BulkButton>
-              <BulkButton
-                disabled={working || loading || Boolean(error) || pendingBulk !== null}
-                onClick={() => requestBulkStatus("Archived")}
-              >
-                <Archive className="size-3.5" /> {t("Archive")}
-              </BulkButton>
-            </div>
-          ) : null}
+        </label>
+        <FilterPanel label={ar ? "فلترة" : "Filters"} count={filterCount}>
+          {filterFields}
+        </FilterPanel>
+        <div className="sc-only-wide">{sortSelect}</div>
+        <div
+          className="sc-seg is-icons sc-only-wide"
+          role="group"
+          aria-label={ar ? "طريقة العرض" : "Layout"}
+        >
+          <button
+            type="button"
+            aria-pressed={view === "list"}
+            aria-label={ar ? "لائحة" : "List"}
+            title={ar ? "لائحة" : "List"}
+            onClick={() => changeView("list")}
+          >
+            <List aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            aria-pressed={view === "grid"}
+            aria-label={ar ? "شبكة" : "Grid"}
+            title={ar ? "شبكة" : "Grid"}
+            onClick={() => changeView("grid")}
+          >
+            <LayoutGrid aria-hidden="true" />
+          </button>
         </div>
       </div>
 
+      {hasFilters ? (
+        <div className="sc-chips">
+          {brandIds.length ? (
+            <FilterChip onRemove={() => setBrandIds([])}>
+              {t("Brand")}:{" "}
+              {brandIds
+                .map((id) => brands.find((brand) => brand.id === id)?.name ?? "—")
+                .join(ar ? "، " : ", ")}
+            </FilterChip>
+          ) : null}
+          {categoryId ? (
+            <FilterChip onRemove={() => setCategoryId("")}>
+              {t("Category")}: {categoryName(categoryId)}
+            </FilterChip>
+          ) : null}
+          {stock !== "all" ? (
+            <FilterChip onRemove={() => setStock("all")}>
+              {t("Stock")}: {stockName[stock]}
+            </FilterChip>
+          ) : null}
+          <button type="button" onClick={resetFilters} className="sc-link">
+            {t("Clear filters")}
+          </button>
+          <span role="status" className="sc-muted sc-chips-end">
+            {filtered.length} {t("results")}
+          </span>
+        </div>
+      ) : null}
+
+      {/* Phones: the count, choosing several, and the order of the list. */}
+      <div className="sc-phone-line">
+        <span className="sc-muted">
+          {filtered.length} {t("products")}
+        </span>
+        <button
+          type="button"
+          className="sc-link"
+          aria-pressed={selecting || selected.size > 0}
+          disabled={locked && !selecting}
+          onClick={() => (selecting || selected.size ? clearSelection() : setSelecting(true))}
+        >
+          {selecting || selected.size ? t("Cancel") : ar ? "تحديد" : "Select"}
+        </button>
+        {sortSelect}
+      </div>
+
       {loading ? (
-        <div className="grid min-h-72 place-items-center rounded-2xl border border-border bg-card">
-          <div role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
+        <div className="sc-box dashboard-catalog-panel">
+          <div role="status" className="sc-empty">
             <Loader2 className="size-6 animate-spin text-primary" aria-hidden="true" />
             <span>{t("Loading products...")}</span>
           </div>
         </div>
       ) : error ? (
-        <div
-          role="alert"
-          className="rounded-2xl border border-rose-100 bg-rose-50 p-5 text-sm font-semibold text-rose-700"
-        >
-          <p>{error}</p>
-          <button onClick={() => void load()} className="dashboard-button mt-3">
+        <div role="alert" className="sc-notice" data-tone="bad">
+          <span className="grow">{error}</span>
+          <button type="button" onClick={() => void load()} className="sc-btn">
             {t("Retry")}
           </button>
         </div>
       ) : (
-        <div className="dashboard-catalog-panel overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
-          <div
-            className="hidden overflow-x-auto md:block"
-            role="region"
-            aria-label={t("Products")}
-            tabIndex={0}
-          >
-            <table className="w-full min-w-[980px] text-start">
-              <thead>
-                <tr className="sc-list-thead-row">
-                  <th className="px-4 py-3">
-                    <input
-                      ref={selectAllRef}
-                      type="checkbox"
-                      aria-label={t("Select visible")}
-                      checked={allVisibleSelected}
-                      onChange={toggleAll}
-                      disabled={working || loading || Boolean(error) || pendingBulk !== null}
-                    />
-                  </th>
-                  <th className="px-3 py-3">{t("Product")}</th>
-                  <th className="px-3 py-3">{t("SKU")}</th>
-                  <th className="px-3 py-3">{t("Category")}</th>
-                  <th className="whitespace-nowrap px-3 py-3">{t("Variants")}</th>
-                  <th className="px-3 py-3">{t("Price")}</th>
-                  <th className="px-3 py-3">{t("Stock")}</th>
-                  <th className="px-3 py-3">{t("Status")}</th>
-                  <th className="px-4 py-3" />
-                </tr>
-              </thead>
-              <tbody>
-                {visible.map((product) => (
-                  <tr
-                    key={product.id}
-                    className="border-b border-border/50 transition-colors hover:bg-muted/55"
-                  >
-                    <td className="px-4 py-3.5">
-                      <input
-                        type="checkbox"
-                        aria-label={`${t("Select product")}: ${product.name}`}
-                        disabled={working || loading || Boolean(error) || pendingBulk !== null}
-                        checked={selected.has(product.id)}
-                        onChange={() =>
-                          setSelected((current) => {
-                            const next = new Set(current);
-                            if (next.has(product.id)) next.delete(product.id);
-                            else next.add(product.id);
-                            return next;
-                          })
-                        }
-                      />
-                    </td>
-                    <td className="w-full min-w-64 max-w-0 px-3 py-3.5">
-                      <button
-                        onClick={() => navigate(`/dashboard/products/${product.id}`)}
-                        className="flex w-full min-w-0 items-center gap-3 text-start"
-                      >
-                        <div className="grid size-11 shrink-0 place-items-center overflow-hidden rounded-xl bg-slate-100">
-                          {product.image ? (
-                            <img
-                              src={product.image}
-                              alt=""
-                              className="size-full object-contain"
-                              loading="lazy"
-                              decoding="async"
-                            />
-                          ) : (
-                            <Package className="size-4 text-slate-400" />
-                          )}
-                        </div>
-                        <div className="min-w-0">
-                          <div
-                            dir="auto"
-                            className="truncate text-sm font-semibold text-foreground rtl:text-right"
-                          >
-                            {product.name}
-                          </div>
-                          <div
-                            dir="auto"
-                            className="mt-0.5 truncate text-xs text-muted-foreground rtl:text-right"
-                          >
-                            {product.brand || t("No brand")} · {product.handle}
-                          </div>
-                        </div>
-                      </button>
-                    </td>
-                    <td className="whitespace-nowrap px-3 py-3.5 font-mono text-xs text-muted-foreground">
-                      {product.sku || "—"}
-                    </td>
-                    <td className="whitespace-nowrap px-3 py-3.5 text-[13px] text-muted-foreground">
-                      {categoryLabel(product) || "—"}
-                    </td>
-                    <td className="px-3 py-3.5 text-[13px] tabular-nums text-foreground">
-                      {product.variantCount}
-                    </td>
-                    <td className="whitespace-nowrap px-3 py-3.5 text-[13px] font-semibold tabular-nums text-foreground">
-                      {money(product.price)}
-                    </td>
-                    <td
-                      className={`px-3 py-3.5 text-[13px] font-semibold tabular-nums ${product.stock === 0 ? "text-rose-600" : product.stock <= 10 ? "text-amber-600" : "text-foreground"}`}
-                    >
-                      {product.stock}
-                    </td>
-                    <td className="px-3 py-3.5">
-                      <StatusPill status={product.status} />
-                    </td>
-                    <td className="px-4 py-3.5">
-                      <div className="flex justify-end gap-1">
-                        <button
-                          onClick={() => void duplicate(product)}
-                          disabled={working || loading || Boolean(error) || pendingBulk !== null}
-                          aria-label={`${t("Duplicate")}: ${product.name}`}
-                          className="grid size-8 place-items-center rounded-lg text-slate-500 hover:bg-slate-100"
-                          title={t("Duplicate")}
-                        >
-                          <Copy className="size-3.5" />
-                        </button>
-                        <button
-                          onClick={() => navigate(`/dashboard/products/${product.id}`)}
-                          className="grid size-8 place-items-center rounded-lg text-indigo-600 hover:bg-indigo-50"
-                          title={t("Edit")}
-                          aria-label={`${t("Edit")}: ${product.name}`}
-                        >
-                          <Pencil className="size-3.5" />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-
-          <div className="divide-y divide-border/70 md:hidden">
-            <div className="flex items-center justify-between px-4 py-3 text-[10px] text-slate-400">
-              <label className="flex items-center gap-2">
-                <input
-                  ref={mobileSelectAllRef}
-                  type="checkbox"
-                  checked={allVisibleSelected}
-                  onChange={toggleAll}
-                  disabled={working || pendingBulk !== null}
-                />{" "}
-                {t("Select visible")}
-              </label>
-              <span>
-                {filtered.length} {t("products")}
-              </span>
-            </div>
-            {visible.map((product) => (
-              <div key={product.id} className="p-4">
-                <div className="flex items-start gap-3">
-                  <label className="dashboard-check-hit mt-3">
-                    <input
-                      type="checkbox"
-                      aria-label={`${t("Select product")}: ${product.name}`}
-                      disabled={working || loading || Boolean(error) || pendingBulk !== null}
-                      checked={selected.has(product.id)}
-                      onChange={() =>
-                        setSelected((current) => {
-                          const next = new Set(current);
-                          if (next.has(product.id)) next.delete(product.id);
-                          else next.add(product.id);
-                          return next;
-                        })
-                      }
-                    />
-                  </label>
-                  <button
-                    onClick={() => navigate(`/dashboard/products/${product.id}`)}
-                    className="flex min-w-0 flex-1 items-start gap-3 text-start"
-                  >
-                    <div className="grid size-14 shrink-0 place-items-center overflow-hidden rounded-xl bg-slate-100">
-                      {product.image ? (
-                        <img
-                          src={product.image}
-                          alt=""
-                          className="size-full object-contain"
-                          loading="lazy"
-                          decoding="async"
-                        />
-                      ) : (
-                        <Package className="size-5 text-slate-400" />
-                      )}
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <div
-                        dir="auto"
-                        className="line-clamp-2 text-sm font-semibold text-foreground rtl:text-right"
-                      >
-                        {product.name}
-                      </div>
-                      <div className="mt-1 truncate text-[10px] text-slate-400">
-                        {product.brand || t("No brand")} ·{" "}
-                        {categoryLabel(product) || t("Uncategorized")}
-                      </div>
-                      <div className="mt-2 flex flex-wrap items-center gap-2 text-[10px]">
-                        <StatusPill status={product.status} />
-                        <span className="font-bold text-slate-700">{money(product.price)}</span>
-                        <span
-                          className={
-                            product.stock <= 10 ? "font-bold text-rose-600" : "text-slate-500"
-                          }
-                        >
-                          {product.stock} {t("stock")}
-                        </span>
-                        <span className="text-slate-400">
-                          {product.variantCount} {t("variants")}
-                        </span>
-                      </div>
-                    </div>
-                  </button>
-                  <button
-                    onClick={() => void duplicate(product)}
-                    disabled={working || loading || Boolean(error) || pendingBulk !== null}
-                    aria-label={`${t("Duplicate")}: ${product.name}`}
-                    className="grid size-9 shrink-0 place-items-center rounded-xl border border-slate-200 text-slate-500"
-                  >
-                    <Copy className="size-4" />
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-          {filtered.length > 0 && (
-            <div className="dashboard-catalog-footer">
-              <span role="status">
-                {(currentPage - 1) * pageSize + 1}–
-                {Math.min(currentPage * pageSize, filtered.length)} {t("of")} {filtered.length}{" "}
-                {t("products")}
-              </span>
-              <label>
-                {t("Rows per page")}
-                <select
-                  value={pageSize}
-                  onChange={(event) => setPageSize(Number(event.target.value))}
-                >
-                  <option value={20}>20</option>
-                  <option value={50}>50</option>
-                  <option value={100}>100</option>
-                </select>
-              </label>
-              <div>
-                <button
-                  type="button"
-                  className="dashboard-button"
-                  aria-label={t("Previous page")}
-                  disabled={currentPage <= 1}
-                  onClick={() => setPage(currentPage - 1)}
-                >
-                  <ChevronLeft className="dashboard-directional size-4" />
-                </button>
-                <span>
-                  {currentPage} / {pageCount}
-                </span>
-                <button
-                  type="button"
-                  className="dashboard-button"
-                  aria-label={t("Next page")}
-                  disabled={currentPage >= pageCount}
-                  onClick={() => setPage(currentPage + 1)}
-                >
-                  <ChevronRight className="dashboard-directional size-4" />
-                </button>
-              </div>
-            </div>
-          )}
-          {!filtered.length ? (
-            <div className="flex flex-col items-center gap-3 p-10 text-center text-sm text-slate-400">
-              <Package className="size-8 opacity-50" />
-              {t(
-                hasFilters
-                  ? "No products match the current filters."
-                  : "Your catalog is ready for its first product.",
-              )}
-              {hasFilters && (
-                <button type="button" onClick={resetFilters} className="dashboard-button">
-                  {t("Clear filters")}
-                </button>
-              )}
+        <div className="sc-box sc-table-box dashboard-catalog-panel" data-view={view}>
+          {selected.size ? (
+            <div className="sc-bulk">
               <button
-                onClick={() => navigate("/dashboard/products/new")}
-                className="dashboard-button dashboard-button-primary flex min-h-11 items-center gap-2 rounded-lg px-4 text-sm font-semibold"
+                type="button"
+                className="sc-check-button"
+                aria-label={ar ? "شيل التحديد عن الكل" : "Unselect all"}
+                disabled={locked}
+                onClick={clearSelection}
               >
-                <Plus className="size-4" /> {t("Add product")}
+                <Check aria-hidden="true" />
+              </button>
+              <b role="status">
+                {selected.size} {ar ? "محدّدين" : "selected"}
+                <span className="sr-only"> {t("selected across pages")}</span>
+              </b>
+              <BulkStatusMenu disabled={locked} onPick={requestBulkStatus} />
+              <button
+                type="button"
+                className="sc-btn"
+                disabled={locked}
+                onClick={() => editSelected("price")}
+              >
+                {ar ? "تعديل السعر" : "Edit price"}
+              </button>
+              <button
+                type="button"
+                className="sc-btn"
+                disabled={locked}
+                onClick={() => editSelected("stock")}
+              >
+                {ar ? "تعديل المخزون" : "Edit stock"}
+              </button>
+              <button
+                type="button"
+                className="sc-btn"
+                disabled={locked}
+                onClick={() => requestBulkStatus("Archived")}
+              >
+                {t("Archive")}
+              </button>
+              <button
+                type="button"
+                className="sc-link sc-bulk-end"
+                disabled={locked}
+                onClick={clearSelection}
+              >
+                {t("Clear selection")}
               </button>
             </div>
           ) : null}
+
+          {visible.length && view === "list" ? (
+            <div
+              className="sc-wide-list overflow-x-auto"
+              role="region"
+              aria-label={t("Products")}
+              tabIndex={0}
+            >
+              <table className="sc-table">
+                <thead>
+                  <tr>
+                    <th className="sc-check-cell">
+                      <input
+                        ref={selectAllRef}
+                        type="checkbox"
+                        className="sc-check"
+                        aria-label={t("Select visible")}
+                        checked={allVisibleSelected}
+                        onChange={toggleAll}
+                        disabled={locked}
+                      />
+                    </th>
+                    <th>{t("Product")}</th>
+                    <th>{t("Category")}</th>
+                    <th>{t("Stock")}</th>
+                    <th>{ar ? "النسخ" : "Versions"}</th>
+                    <th>{t("Status")}</th>
+                    <th className="is-end">{t("Price")}</th>
+                    <th>
+                      <span className="sr-only">{ar ? "إجراءات" : "Actions"}</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {visible.map((product) => (
+                    <tr key={product.id} aria-selected={selected.has(product.id)}>
+                      <td className="sc-check-cell">{checkbox(product)}</td>
+                      <td className="sc-product-cell">
+                        <button
+                          type="button"
+                          onClick={() => navigate(`/dashboard/products/${product.id}`)}
+                          className="sc-side-row"
+                          title={product.handle}
+                        >
+                          <Thumb src={product.image} size={44} />
+                          <span className="grow">
+                            <span dir="auto" className="sc-one-line sc-strong">
+                              {product.name}
+                            </span>
+                            <span className="sc-sub-line">
+                              <bdi dir={product.brand ? "ltr" : undefined}>
+                                {[product.brand || t("No brand"), product.sku]
+                                  .filter(Boolean)
+                                  .join(" · ")}
+                              </bdi>
+                            </span>
+                          </span>
+                        </button>
+                      </td>
+                      <td className="sc-ink2 whitespace-nowrap">{categoryLabel(product) || "—"}</td>
+                      <td>
+                        <StockCell stock={product.stock} />
+                      </td>
+                      <td
+                        className="sc-ink2 whitespace-nowrap text-[12px]"
+                        title={versionsTitle(product)}
+                      >
+                        {versions(product)}
+                      </td>
+                      <td>
+                        <StatusPill status={product.status} />
+                      </td>
+                      <td className="is-end sc-strong whitespace-nowrap">
+                        <bdi dir="ltr">{money(product.price)}</bdi>
+                      </td>
+                      <td className="sc-menu-cell">{rowMenu(product)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : null}
+
+          {visible.length ? (
+            <>
+              <label className="sc-select-all">
+                <input
+                  ref={mobileSelectAllRef}
+                  type="checkbox"
+                  className="sc-check"
+                  checked={allVisibleSelected}
+                  onChange={toggleAll}
+                  disabled={locked}
+                />
+                {t("Select visible")}
+              </label>
+              <ul className={view === "grid" ? "sc-product-grid" : "sc-product-rows"}>
+                {visible.map((product) => (
+                  <li key={product.id} data-selected={selected.has(product.id) || undefined}>
+                    <span className="sc-row-check">{checkbox(product)}</span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        selecting
+                          ? toggle(product.id)
+                          : navigate(`/dashboard/products/${product.id}`)
+                      }
+                      className="sc-product-open"
+                    >
+                      <Thumb src={product.image} size={56} />
+                      <span className="grow">
+                        <span dir="auto" className="sc-one-line sc-strong">
+                          {product.name}
+                        </span>
+                        <span className="sc-sub-line">
+                          <bdi>{product.brand || t("No brand")}</bdi> ·{" "}
+                          {categoryLabel(product) || t("Uncategorized")}
+                        </span>
+                        <span className="sc-product-facts" title={versionsTitle(product)}>
+                          <bdi dir="ltr" className="font-semibold">
+                            {money(product.price)}
+                          </bdi>
+                          <span
+                            className="sc-stock-text"
+                            data-stock={
+                              product.stock <= 0 ? "out" : product.stock <= 10 ? "low" : undefined
+                            }
+                          >
+                            {product.stock <= 0
+                              ? ar
+                                ? "نفد"
+                                : "Out of stock"
+                              : ar
+                                ? `${product.stock} بالمخزون`
+                                : `${product.stock} in stock`}
+                          </span>
+                          {product.status === "Active" ? null : (
+                            <StatusPill status={product.status} />
+                          )}
+                        </span>
+                      </span>
+                    </button>
+                    {rowMenu(product)}
+                  </li>
+                ))}
+              </ul>
+              <div className="sc-foot is-inside dashboard-catalog-footer">
+                <span role="status">
+                  {t("Showing")} {(currentPage - 1) * pageSize + 1}–
+                  {Math.min(currentPage * pageSize, filtered.length)} {t("of")} {filtered.length}
+                </span>
+                <button
+                  type="button"
+                  className="sc-btn is-ghost"
+                  disabled={loading || working}
+                  onClick={() => void load()}
+                >
+                  <RefreshCw aria-hidden="true" /> {t("Refresh")}
+                </button>
+                <div className="sc-foot-end">
+                  <label className="sc-page-size">
+                    <select
+                      aria-label={t("Rows per page")}
+                      value={pageSize}
+                      onChange={(event) => {
+                        setPageSize(Number(event.target.value));
+                        setPage(1);
+                      }}
+                    >
+                      <option value={20}>20</option>
+                      <option value={50}>50</option>
+                      <option value={100}>100</option>
+                    </select>
+                    {ar ? "بالصفحة" : "per page"}
+                  </label>
+                  {pageCount > 1 ? (
+                    <>
+                      <button
+                        type="button"
+                        className="sc-btn is-icon"
+                        aria-label={t("Previous page")}
+                        disabled={currentPage <= 1}
+                        onClick={() => setPage(currentPage - 1)}
+                      >
+                        <ChevronLeft className="dashboard-directional" aria-hidden="true" />
+                      </button>
+                      <span dir="ltr">
+                        {currentPage} / {pageCount}
+                      </span>
+                      <button
+                        type="button"
+                        className="sc-btn is-icon"
+                        aria-label={t("Next page")}
+                        disabled={currentPage >= pageCount}
+                        onClick={() => setPage(currentPage + 1)}
+                      >
+                        <ChevronRight className="dashboard-directional" aria-hidden="true" />
+                      </button>
+                    </>
+                  ) : null}
+                </div>
+              </div>
+            </>
+          ) : (
+            emptyState
+          )}
         </div>
       )}
     </div>
   );
 }
 
-function Select({
-  label,
-  value,
-  onChange,
-  children,
-}: {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  children: React.ReactNode;
-}) {
+function FilterChip({ children, onRemove }: { children: React.ReactNode; onRemove: () => void }) {
+  const { lang } = useLanguage();
   return (
-    <label className="sc-list-select is-plain">
-      <span className="sr-only">{label}</span>
-      <select
-        aria-label={label}
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        className="sc-list-control"
+    <span className="sc-chip">
+      <span className="sc-chip-text">{children}</span>
+      <button
+        type="button"
+        onClick={onRemove}
+        aria-label={lang === "ar" ? "شيل هالفلتر" : "Remove this filter"}
       >
-        {children}
-      </select>
-    </label>
+        <X aria-hidden="true" />
+      </button>
+    </span>
   );
 }
 
-function BulkButton({
-  children,
-  onClick,
+/** "Change status": live or draft. Archiving has its own button beside it. */
+function BulkStatusMenu({
   disabled,
+  onPick,
 }: {
-  children: React.ReactNode;
-  onClick: () => void;
-  disabled?: boolean;
+  disabled: boolean;
+  onPick: (status: ProductStatus) => void;
 }) {
+  const { t, lang } = useLanguage();
   return (
-    <button onClick={onClick} disabled={disabled} className="sc-list-bulk-button">
-      {children}
-    </button>
+    <MoreMenu
+      label={lang === "ar" ? "تغيير الحالة" : "Change status"}
+      text={lang === "ar" ? "تغيير الحالة" : "Change status"}
+      triggerClassName="sc-btn"
+      align="start"
+      disabled={disabled}
+      items={[
+        { key: "active", label: t("Activate"), onSelect: () => onPick("Active") },
+        { key: "draft", label: t("Move to draft"), onSelect: () => onPick("Draft") },
+      ]}
+    />
   );
 }

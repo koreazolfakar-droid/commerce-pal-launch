@@ -599,7 +599,7 @@ export async function adjustInventoryDelta(
 }
 
 export async function setInventoryStock(
-  row: InventoryRow,
+  row: Pick<InventoryRow, "productId" | "variantId" | "stock">,
   stock: number,
   note = "Inventory dashboard stock set",
 ) {

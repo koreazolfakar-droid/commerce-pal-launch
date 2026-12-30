@@ -21,6 +21,8 @@ export default function MoreMenu({
   triggerClassName = "sc-btn is-icon",
   align = "end",
   up = false,
+  text,
+  disabled = false,
 }: {
   label: string;
   items: (MoreMenuItem | false | null | undefined)[];
@@ -28,6 +30,9 @@ export default function MoreMenu({
   align?: "start" | "end";
   /** Opens above the button, for menus at the bottom of a panel. */
   up?: boolean;
+  /** Words on the button instead of the dots. */
+  text?: string;
+  disabled?: boolean;
 }) {
   const shown = items.filter((item): item is MoreMenuItem => Boolean(item));
   const [open, setOpen] = useState(false);
@@ -40,9 +45,7 @@ export default function MoreMenu({
     root.current
       ?.querySelector<HTMLElement>('[role="menuitem"]:not([disabled])')
       ?.focus({ preventScroll: true });
-    root.current
-      ?.querySelector<HTMLElement>('[role="menu"]')
-      ?.scrollIntoView({ block: "nearest" });
+    root.current?.querySelector<HTMLElement>('[role="menu"]')?.scrollIntoView({ block: "nearest" });
     const outside = (event: PointerEvent) => {
       if (!root.current?.contains(event.target as Node)) setOpen(false);
     };
@@ -97,13 +100,14 @@ export default function MoreMenu({
         type="button"
         className={triggerClassName}
         aria-label={label}
-        title={label}
+        title={text ? undefined : label}
+        disabled={disabled}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
         onClick={() => setOpen((current) => !current)}
       >
-        <MoreHorizontal aria-hidden="true" />
+        {text ?? <MoreHorizontal aria-hidden="true" />}
       </button>
       {open ? (
         <div

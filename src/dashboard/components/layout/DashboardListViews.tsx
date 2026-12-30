@@ -1,19 +1,24 @@
 import { useEffect, useId, useState } from "react";
 import { useLocation, useSearch } from "wouter";
-import { BookmarkPlus, Check, X } from "lucide-react";
+import { BookmarkPlus, Check, X, type LucideIcon } from "lucide-react";
+import { toast } from "@/dashboard/lib/toast";
 import { useLanguage } from "@/dashboard/i18n";
 import { readPreference, writePreference } from "@/dashboard/lib/preferenceStorage";
 
 type View = { name: string; query: string };
+type Preset = View & { icon?: LucideIcon; count?: number | null };
 export default function DashboardListViews({
   scope,
   keys,
   presets = [],
+  quiet = false,
 }: {
   scope: string;
   keys: readonly string[];
   /** Leave out when the page already offers these filters, for example as tabs. */
-  presets?: View[];
+  presets?: Preset[];
+  /** Plain links beside the page's tabs instead of a row of buttons. */
+  quiet?: boolean;
 }) {
   const { t } = useLanguage();
   const [path, navigate] = useLocation();
@@ -72,9 +77,13 @@ export default function DashboardListViews({
   const replaces = saved.some((view) => view.name === trimmedName);
   const limitText = t("You can keep up to 5 saved views. Remove one to save another.");
   if (!hasViews && !filterQuery) return null;
+  const presetAt = (index: number): Preset | undefined => presets[index];
   return (
-    <section className="dashboard-list-views" aria-label={t("List views")}>
-      {hasViews && (
+    <section
+      className={`dashboard-list-views${quiet ? " is-quiet" : ""}`}
+      aria-label={t("List views")}
+    >
+      {hasViews && !quiet && (
         <span className="text-xs font-semibold text-muted-foreground">{t("Views")}</span>
       )}
       {[...presets, ...saved].map((view, index) => (
@@ -89,8 +98,16 @@ export default function DashboardListViews({
             aria-pressed={active(view)}
             title={index < presets.length ? t(view.name) : view.name}
           >
-            {active(view) && <Check className="dashboard-view-check size-3.5" aria-hidden="true" />}
+            {active(view) && !quiet && (
+              <Check className="dashboard-view-check size-3.5" aria-hidden="true" />
+            )}
+            <PresetIcon icon={presetAt(index)?.icon} />
             {index < presets.length ? t(view.name) : view.name}
+            {typeof presetAt(index)?.count === "number" ? (
+              <span className="dashboard-view-count" aria-hidden="true">
+                {presetAt(index)?.count}
+              </span>
+            ) : null}
           </button>
           {index >= presets.length && (
             <button
@@ -106,13 +123,17 @@ export default function DashboardListViews({
       <button
         type="button"
         className="dashboard-save-view"
-        disabled={!filterQuery}
+        disabled={!quiet && !filterQuery}
         onClick={() => {
+          if (!filterQuery) {
+            toast.info(t("Choose a filter first, then save it as a view."));
+            return;
+          }
           setName("");
           setEditing(true);
         }}
       >
-        <BookmarkPlus className="size-3.5" />
+        {quiet ? <span aria-hidden="true">+</span> : <BookmarkPlus className="size-3.5" />}
         {t("Save view")}
       </button>
       {editing && (
@@ -161,4 +182,8 @@ export default function DashboardListViews({
       )}
     </section>
   );
+}
+
+function PresetIcon({ icon: Icon }: { icon?: LucideIcon }) {
+  return Icon ? <Icon className="size-3.5" aria-hidden="true" /> : null;
 }

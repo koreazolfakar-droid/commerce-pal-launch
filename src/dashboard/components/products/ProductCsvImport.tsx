@@ -14,8 +14,11 @@ import {
 
 export default function ProductCsvImport({
   categories,
+  onImported,
 }: {
   categories: Array<{ id: string; slug: string; name: string }>;
+  /** Drafts were saved, so a list beside this form can reload. */
+  onImported?: () => void;
 }) {
   const { lang } = useLanguage();
   const ar = lang === "ar";
@@ -98,6 +101,7 @@ export default function ProductCsvImport({
     setProblem(null);
     try {
       setSaved(await importDashboardProducts(check.rows));
+      onImported?.();
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : "Import failed.";
       const match = /CSV row (\d+): (?<detail>.*)/i.exec(message);

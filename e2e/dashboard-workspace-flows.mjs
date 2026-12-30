@@ -100,7 +100,9 @@ try {
   assert.ok(csv.includes("Phone 44"));
   assert.ok(!csv.includes("Phone 43"));
   await page.getByRole("button", { name: "Clear filters", exact: true }).click();
+  await page.getByRole("button", { name: "Filters", exact: true }).click();
   await page.getByLabel("Stock", { exact: true }).selectOption("low");
+  await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Phone 00", exact: false }).first().waitFor();
   assert.equal(
     await page.getByRole("button", { name: "Phone 01", exact: false }).count(),
