@@ -24,10 +24,10 @@ function Section({
   children: ReactNode;
 }) {
   return (
-    <section className="sc-col-section" data-area={area} aria-label={title}>
+    <section className="sc-box sc-col-section" data-area={area} aria-label={title}>
       <div className="sc-col-section-head">
-        <h2 className="sc-catalog-card-title">{title}</h2>
-        {text ? <p className="sc-catalog-card-sub">{text}</p> : null}
+        <h2>{title}</h2>
+        {text ? <p className="sc-muted">{text}</p> : null}
       </div>
       <div className="sc-col-section-body">{children}</div>
     </section>
@@ -105,7 +105,7 @@ export default function CollectionDetails({
           />
         </Section>
 
-        <Section area="general" title={tr("General information", "معلومات عامة")}>
+        <Section area="general" title={tr("Page address", "عنوان الصفحة")}>
           <CollectionTextField
             {...field("handle")}
             label={t("Handle")}
@@ -120,30 +120,20 @@ export default function CollectionDetails({
           />
           {form.handle.trim() !== saved.handle && !errors.handle ? (
             <p role="status" className="sc-col-warning">
-              <AlertTriangle className="size-4" aria-hidden="true" />
+              <AlertTriangle aria-hidden="true" />
               <span>
                 {tr(
                   "The current address stops working after you save:",
                   "سيتوقف العنوان الحالي بعد الحفظ:",
                 )}{" "}
-                <bdi dir="ltr">/collections/{saved.handle}</bdi>{" "}
+                <bdi dir="ltr">/collections/{saved.handle}</bdi>
                 {tr(
-                  "Shared links and search results that use it will not open.",
-                  "ولن تفتح الروابط المشاركة ونتائج البحث التي تستعمله.",
+                  ". Shared links and search results that use it will not open.",
+                  " ولن تفتح الروابط المشاركة ونتائج البحث التي تستعمله.",
                 )}
               </span>
             </p>
           ) : null}
-        </Section>
-
-        <Section area="media" title={tr("Image", "الصورة")}>
-          <CollectionImageField
-            value={form.imageUrl}
-            title={tr(form.title, form.titleAr || form.title)}
-            error={field("imageUrl").error}
-            onChange={field("imageUrl").onChange}
-            onBlur={field("imageUrl").onBlur}
-          />
         </Section>
 
         <Section
@@ -154,7 +144,6 @@ export default function CollectionDetails({
             "ما يقرأه الناس في نتائج البحث وفي الروابط المشاركة.",
           )}
         >
-          <CollectionSearchPreview input={form} />
           <CollectionTextField
             {...field("seoTitle")}
             label={t("SEO title")}
@@ -183,9 +172,6 @@ export default function CollectionDetails({
                   )
             }
           />
-        </Section>
-
-        <Section area="featured" title={tr("Featured placement", "العرض المميز")}>
           <CollectionSwitch
             label={t("Featured")}
             checked={form.isFeatured}
@@ -202,6 +188,20 @@ export default function CollectionDetails({
                   )
             }
           />
+        </Section>
+
+        <Section area="media" title={tr("Image", "الصورة")}>
+          <CollectionImageField
+            value={form.imageUrl}
+            title={tr(form.title, form.titleAr || form.title)}
+            error={field("imageUrl").error}
+            onChange={field("imageUrl").onChange}
+            onBlur={field("imageUrl").onBlur}
+          />
+        </Section>
+
+        <Section area="preview" title={tr("Preview of the search result", "معاينة نتيجة البحث")}>
+          <CollectionSearchPreview input={form} />
         </Section>
       </div>
     </fieldset>

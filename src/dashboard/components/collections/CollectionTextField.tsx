@@ -77,14 +77,14 @@ export default function CollectionTextField({
         </span>
       </div>
       {multiline ? (
-        <textarea {...props} rows={4} className="sc-catalog-input is-area" />
+        <textarea {...props} rows={4} className="sc-col-input is-area" />
       ) : prefix ? (
         <div className="sc-col-affix" dir="ltr">
           <span aria-hidden="true">{prefix}</span>
-          <input {...props} className="sc-catalog-input" />
+          <input {...props} className="sc-col-input" />
         </div>
       ) : (
-        <input {...props} className="sc-catalog-input" />
+        <input {...props} className="sc-col-input" />
       )}
       {error ? (
         <p id={`${id}-error`} role="alert" className="sc-col-error">

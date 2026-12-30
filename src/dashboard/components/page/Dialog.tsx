@@ -10,6 +10,7 @@ export default function Dialog({
   busy = false,
   typed = false,
   wide = false,
+  closeLabel,
   onClose,
   footer,
   children,
@@ -21,6 +22,8 @@ export default function Dialog({
   /** Something was typed: a press outside must not throw it away. */
   typed?: boolean;
   wide?: boolean;
+  /** The X button's name, where "Close" alone does not say what closes. */
+  closeLabel?: string;
   onClose: () => void;
   footer?: ReactNode;
   children: ReactNode;
@@ -56,7 +59,7 @@ export default function Dialog({
           <button
             type="button"
             className="sc-btn is-icon is-ghost"
-            aria-label={t("Close")}
+            aria-label={closeLabel ?? t("Close")}
             disabled={busy}
             onClick={close}
           >

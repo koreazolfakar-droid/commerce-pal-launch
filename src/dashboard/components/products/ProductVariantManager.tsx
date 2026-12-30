@@ -1,22 +1,48 @@
-import { ConditionFields, EditorInput, ProfitDetails, WarrantyFields } from "@/dashboard/components/products/AdvancedProductFields";
-import { EMPTY_CATALOG_DETAILS, generateVariantOptions, optionalNumber, productCondition, type CatalogDetails } from "@/lib/advancedProduct";
+import "@/dashboard/styles/product-variants.css";
+import {
+  ConditionFields,
+  EditorInput,
+  ProfitDetails,
+  WarrantyFields,
+} from "@/dashboard/components/products/AdvancedProductFields";
+import {
+  EMPTY_CATALOG_DETAILS,
+  generateVariantOptions,
+  optionalNumber,
+  productCondition,
+  type CatalogDetails,
+} from "@/lib/advancedProduct";
 import { latinNumberInput } from "@/lib/numberInput";
 import { useLanguage } from "@/dashboard/i18n";
 import { useDashboardUnsavedChanges } from "@/dashboard/hooks/useDashboardUnsavedChanges";
-import { useDashboardModal } from "@/dashboard/hooks/useDashboardModal";
+import { useMediaQuery } from "@/dashboard/hooks/useMediaQuery";
 import {
   ArrowDown,
   ArrowUp,
+  ChevronDown,
   Image as ImageIcon,
+  Layers,
   Loader2,
   Pencil,
   Plus,
   Trash2,
   UploadCloud,
-  X,
 } from "lucide-react";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { toast } from "@/dashboard/lib/toast";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import { localizeMessage, toast } from "@/dashboard/lib/toast";
+import Dialog from "@/dashboard/components/page/Dialog";
+import MoreMenu from "@/dashboard/components/page/MoreMenu";
+import Pill from "@/dashboard/components/page/Pill";
+import Thumb from "@/dashboard/components/page/Thumb";
 import DashboardConfirmDialog from "@/dashboard/components/DashboardConfirmDialog";
 import ProductColorPicker from "@/dashboard/components/products/ProductColorPicker";
 import { VariantOptionInput } from "@/dashboard/components/products/VariantOptionInput";
@@ -41,6 +67,7 @@ import {
   writeVariantOption,
   type VariantOptionField,
 } from "@/dashboard/lib/variantOptionFields";
+import { productColorName, productSwatchColor } from "@/lib/productColorPalette";
 import { localizedVariantOptions } from "@/lib/productOptionDisplay";
 
 import {
@@ -120,9 +147,12 @@ function draftFromVariant(variant: DashboardProductVariant): VariantDraft {
     isActive: variant.isActive,
     baseOptions: { ...variant.options },
     details: {
-      ...EMPTY_CATALOG_DETAILS, ...variant.details,
+      ...EMPTY_CATALOG_DETAILS,
+      ...variant.details,
       condition: variant.details?.condition || productCondition(variant.options.condition) || "",
-      modelNumber: variant.details?.modelNumber || optionText(variant.options, ["Model Number", "model number"]),
+      modelNumber:
+        variant.details?.modelNumber ||
+        optionText(variant.options, ["Model Number", "model number"]),
     },
     warrantyOverride: variant.warrantyOverride === true,
     expectedCost: variant.expectedCost == null ? "" : String(variant.expectedCost),
@@ -135,7 +165,13 @@ function otherOptionNames(
   shownKeys: readonly string[],
 ) {
   return otherVariantOptionNames(sources, shownKeys).filter(
-    (name) => !(/^title$/i.test(name) && sources.every((options) => /^(?:default(?:\s+title)?)?$/i.test(readVariantOption(options, name)))),
+    (name) =>
+      !(
+        /^title$/i.test(name) &&
+        sources.every((options) =>
+          /^(?:default(?:\s+title)?)?$/i.test(readVariantOption(options, name)),
+        )
+      ),
   );
 }
 
@@ -170,7 +206,10 @@ function buildInput(
   const details = { ...draft.details };
   if (!draft.warrantyOverride) delete (details as Partial<CatalogDetails>).warranty;
   return {
-    details: draft.warrantyOverride || draft.details.condition || draft.details.modelNumber ? details : null,
+    details:
+      draft.warrantyOverride || draft.details.condition || draft.details.modelNumber
+        ? details
+        : null,
     expectedCost: optionalNumber(draft.expectedCost),
     title: draft.title.trim() || variantTitleFromOptions(options, fields) || "Default",
     sku: draft.sku,
@@ -194,7 +233,7 @@ function formatMoney(value: number) {
 export default function ProductVariantManager({
   productId,
   productType = null,
-  productImageSources = [],
+  productImageSources: imageSources,
   onCountChange,
   onSingleVariantChange,
   onBusyChange,
@@ -209,9 +248,24 @@ export default function ProductVariantManager({
 }) {
   const { t, lang } = useLanguage();
   const ar = lang === "ar";
+  /** Phones have no pencil in the row: the name opens the window and says so. */
+  const nameEdits = useMediaQuery("(max-width: 1023px)");
+  const productImageSources = [...new Set(imageSources?.filter(Boolean))];
   const [selectedVariants, setSelectedVariants] = useState<string[]>([]);
   const [bulkPrice, setBulkPrice] = useState("");
+  const [generating, setGenerating] = useState(false);
+  const generatorId = useId();
   const [dimensionText, setDimensionText] = useState("");
+  /** The names "Generate and save" would add. Empty while the text is not complete yet. */
+  const generated = useMemo(() => {
+    try {
+      return generateVariantOptions(dimensionText).map((entry) =>
+        Object.values(entry).join(" / ").slice(0, 180),
+      );
+    } catch {
+      return [];
+    }
+  }, [dimensionText]);
   const [generationPrice, setGenerationPrice] = useState("");
   const [customOptionName, setCustomOptionName] = useState("");
   const [customOptionValue, setCustomOptionValue] = useState("");
@@ -229,6 +283,8 @@ export default function ProductVariantManager({
   const mutationLockRef = useRef(false);
   const imageLockRef = useRef(false);
   const reorderLockRef = useRef(false);
+  const listRef = useRef<HTMLDivElement>(null);
+  const movedRef = useRef<string | null>(null);
   const savedDraftRef = useRef<VariantDraft>(EMPTY_DRAFT);
   const imageEditGenerationRef = useRef(0);
   const [pendingImageFile, setPendingImageFile] = useState<File | null>(null);
@@ -249,17 +305,40 @@ export default function ProductVariantManager({
   // A product without a known type keeps the general fields in the folded section.
   const foldedFields = typeFields ? [] : GENERAL_VARIANT_OPTION_FIELDS;
   const shownOptionKeys = [...typeOptionKeys, ...foldedFields.map((field) => field.key)];
-  const otherOptions = otherOptionNames([editing?.options ?? {}, draft.baseOptions], shownOptionKeys);
-  const setOption = (key: string, value: string) =>
-    setDraft((current) => ({ ...current, baseOptions: writeVariantOption(current.baseOptions, key, value) }));
-  const dirtyVariant = open && (
-    JSON.stringify(draft) !== JSON.stringify(savedDraftRef.current) || pendingImageFile !== null
+  const otherOptions = otherOptionNames(
+    [editing?.options ?? {}, draft.baseOptions],
+    shownOptionKeys,
   );
+  const setOption = (key: string, value: string) =>
+    setDraft((current) => ({
+      ...current,
+      baseOptions: writeVariantOption(current.baseOptions, key, value),
+    }));
+  const dirtyVariant =
+    open &&
+    (JSON.stringify(draft) !== JSON.stringify(savedDraftRef.current) || pendingImageFile !== null);
   useDashboardUnsavedChanges(dirtyVariant);
   useLayoutEffect(() => {
-    onBusyChange?.(loading || saving || uploading || imageBusy || reordering || deletingVariantId !== null || dirtyVariant);
+    onBusyChange?.(
+      loading ||
+        saving ||
+        uploading ||
+        imageBusy ||
+        reordering ||
+        deletingVariantId !== null ||
+        dirtyVariant,
+    );
     return () => onBusyChange?.(false);
-  }, [onBusyChange, loading, saving, uploading, imageBusy, reordering, deletingVariantId, dirtyVariant]);
+  }, [
+    onBusyChange,
+    loading,
+    saving,
+    uploading,
+    imageBusy,
+    reordering,
+    deletingVariantId,
+    dirtyVariant,
+  ]);
   const fileRef = useRef<HTMLInputElement>(null);
   const imageEditor = useSmartImageEditor();
   const onCountChangeRef = useRef(onCountChange);
@@ -295,6 +374,16 @@ export default function ProductVariantManager({
   useEffect(() => {
     void load();
   }, [load]);
+
+  // A row that moves drops the keyboard focus: give it back to the same menu.
+  useLayoutEffect(() => {
+    const moved = movedRef.current;
+    if (!moved || (document.activeElement && document.activeElement !== document.body)) return;
+    movedRef.current = null;
+    listRef.current
+      ?.querySelector<HTMLElement>(`[data-variant="${moved}"] [aria-haspopup="menu"]`)
+      ?.focus({ preventScroll: true });
+  }, [variants]);
 
   const openCreate = () => {
     if (saving || uploading || imageBusy || reordering || deletingVariantId) return;
@@ -343,8 +432,12 @@ export default function ProductVariantManager({
     } else if (/^(?:storage|capacity)$/i.test(name) && !showStorage) {
       setExtraFields((current) => ({ ...current, storage: true }));
       setDraft((current) => ({ ...current, storage: value }));
-    } else if (!otherVariantOptionNames([{ [name]: value }], [...shownOptionKeys, ...otherOptions]).length) {
-      toast.error(ar ? "لهذا الخيار خانة خاصة به فوق." : "This option already has its own field above.");
+    } else if (
+      !otherVariantOptionNames([{ [name]: value }], [...shownOptionKeys, ...otherOptions]).length
+    ) {
+      toast.error(
+        ar ? "لهذا الخيار خانة خاصة به فوق." : "This option already has its own field above.",
+      );
       return;
     } else {
       setOption(name, value);
@@ -364,10 +457,16 @@ export default function ProductVariantManager({
     setOpen(false);
   };
 
-  const variantDialogRef = useDashboardModal(requestCloseVariant, open);
-
   const save = async () => {
-    if (saving || mutationLockRef.current || uploading || imageBusy || reordering || deletingVariantId) return;
+    if (
+      saving ||
+      mutationLockRef.current ||
+      uploading ||
+      imageBusy ||
+      reordering ||
+      deletingVariantId
+    )
+      return;
     let input: DashboardProductVariantInput;
     try {
       input = buildInput(draft, typeFields ?? []);
@@ -384,9 +483,14 @@ export default function ProductVariantManager({
     mutationLockRef.current = true;
     setSaving(true);
     try {
-      const [saved] = await saveAdvancedVariantBatch(productId, [{
-        id: editing?.id, stockBaseline: editing?.stock, imageBaseline: editing?.imageUrl, input,
-      }]);
+      const [saved] = await saveAdvancedVariantBatch(productId, [
+        {
+          id: editing?.id,
+          stockBaseline: editing?.stock,
+          imageBaseline: editing?.imageUrl,
+          input,
+        },
+      ]);
       if (!saved) throw new Error("Variant save returned no row.");
       const next = [...variants.filter((variant) => variant.id !== saved.id), saved].sort(
         (a, b) => a.sortOrder - b.sortOrder || a.createdAt.localeCompare(b.createdAt),
@@ -408,27 +512,43 @@ export default function ProductVariantManager({
   };
 
   const saveBatch = async (mode: "generate" | "price") => {
-    if (saving || mutationLockRef.current || uploading || imageBusy || reordering || deletingVariantId || open) return;
+    if (
+      saving ||
+      mutationLockRef.current ||
+      uploading ||
+      imageBusy ||
+      reordering ||
+      deletingVariantId ||
+      open
+    )
+      return;
     const price = optionalNumber(mode === "generate" ? generationPrice : bulkPrice);
     if (price === null || !Number.isFinite(price) || price <= 0) {
       toast.error(ar ? "أدخل سعر بيع أكبر من صفر." : "Enter a selling price greater than zero.");
       return;
     }
     try {
-      const batch = mode === "price"
-        ? variants.filter((variant) => selectedVariants.includes(variant.id)).map((variant) => ({
-            id: variant.id,
-            stockBaseline: variant.stock,
-            imageBaseline: variant.imageUrl,
-            input: buildInput({ ...draftFromVariant(variant), price: String(price) }),
-          }))
-        : generateVariantOptions(dimensionText).map((entry, index) => ({
-            input: {
-              ...buildInput({ ...EMPTY_DRAFT, price: String(price), sortOrder: (variants.length + index) * 10 }),
-              title: Object.values(entry).join(" / ").slice(0, 180),
-              options: entry,
-            },
-          }));
+      const batch =
+        mode === "price"
+          ? variants
+              .filter((variant) => selectedVariants.includes(variant.id))
+              .map((variant) => ({
+                id: variant.id,
+                stockBaseline: variant.stock,
+                imageBaseline: variant.imageUrl,
+                input: buildInput({ ...draftFromVariant(variant), price: String(price) }),
+              }))
+          : generateVariantOptions(dimensionText).map((entry, index) => ({
+              input: {
+                ...buildInput({
+                  ...EMPTY_DRAFT,
+                  price: String(price),
+                  sortOrder: (variants.length + index) * 10,
+                }),
+                title: Object.values(entry).join(" / ").slice(0, 180),
+                options: entry,
+              },
+            }));
       if (!batch.length) return;
       mutationLockRef.current = true;
       setSaving(true);
@@ -446,7 +566,8 @@ export default function ProductVariantManager({
   };
 
   const remove = async () => {
-    if (!deleteTarget || deletingVariantId || saving || uploading || imageBusy || reordering) return;
+    if (!deleteTarget || deletingVariantId || saving || uploading || imageBusy || reordering)
+      return;
     if (!canDelete) {
       toast.error(t("Only admins can permanently delete variants."));
       setDeleteTarget(null);
@@ -476,6 +597,7 @@ export default function ProductVariantManager({
     [next[index], next[target]] = [next[target], next[index]];
     const normalized = next.map((row, position) => ({ ...row, sortOrder: position * 10 }));
     reorderLockRef.current = true;
+    movedRef.current = variant.id;
     setReordering(true);
     publishState(normalized);
     try {
@@ -492,7 +614,16 @@ export default function ProductVariantManager({
   };
 
   const upload = async (file?: File, successMessage?: string) => {
-    if (!file || !editing || imageLockRef.current || uploading || saving || reordering || deletingVariantId) return;
+    if (
+      !file ||
+      !editing ||
+      imageLockRef.current ||
+      uploading ||
+      saving ||
+      reordering ||
+      deletingVariantId
+    )
+      return;
     imageLockRef.current = true;
     setUploading(true);
     try {
@@ -522,7 +653,8 @@ export default function ProductVariantManager({
   };
 
   const clearImage = async () => {
-    if (!editing || imageLockRef.current || uploading || saving || reordering || deletingVariantId) return;
+    if (!editing || imageLockRef.current || uploading || saving || reordering || deletingVariantId)
+      return;
     imageLockRef.current = true;
     setImageBusy(true);
     try {
@@ -542,388 +674,608 @@ export default function ProductVariantManager({
     }
   };
 
+  const locked = saving || uploading || imageBusy || reordering || deletingVariantId !== null;
+  const allSelected =
+    variants.length > 0 && variants.every((variant) => selectedVariants.includes(variant.id));
+  const optionName = (name: string) => localizedVariantOptions([{ name, value: "" }], lang)[0].name;
+
   if (loading) {
     return (
-      <div className="grid min-h-36 place-items-center" role="status" aria-live="polite">
-        <div className="flex items-center gap-2 text-[11px] font-semibold text-slate-500">
-          <Loader2 className="size-5 animate-spin text-indigo-500" />
-          {t("Loading variants…")}
-        </div>
+      <div className="pv pf-variants" role="status" aria-live="polite">
+        <span className="sr-only">{t("Loading variants…")}</span>
+        {[0, 1, 2].map((row) => (
+          <div key={row} className="pv-skeleton" aria-hidden="true">
+            <i />
+            <i />
+          </div>
+        ))}
       </div>
     );
   }
 
   if (loadError) {
     return (
-      <div className="m-5 rounded-2xl border border-rose-100 bg-rose-50 p-4">
-        <div className="text-[11px] font-bold text-rose-700">
-          {t("Variants could not be loaded.")}
+      <div className="pv pf-variants">
+        <div role="alert" className="sc-notice" data-tone="bad">
+          <span className="grow">
+            <b className="sc-strong">{t("Variants could not be loaded.")}</b>{" "}
+            {localizeMessage(loadError, lang)}
+          </span>
+          <button type="button" onClick={() => void load()} className="sc-btn">
+            {t("Retry")}
+          </button>
         </div>
-        <div className="mt-1 break-words text-[10px] leading-5 text-rose-600">{loadError}</div>
-        <button
-          type="button"
-          onClick={() => void load()}
-          className="mt-3 h-9 rounded-xl border border-rose-200 bg-white px-3 text-[10px] font-bold text-rose-700"
-        >
-          {t("Retry")}
-        </button>
       </div>
     );
   }
 
   return (
-    <div className="pf-variants px-5 py-5">
+    <div className="pv pf-variants">
       {imageEditor.dialog}
-      <div className="mb-4 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-        <div>
-          <div className="text-[12px] font-bold text-slate-700">
-            {variants.length} {t("variant")} {variants.length === 1 ? "" : "s"}
-          </div>
-          <div className="mt-1 text-[10px] text-muted-foreground">
+      <div className="pv-head">
+        <div className="grow">
+          <b className="sc-strong">{variantCount(variants.length, ar)}</b>
+          <p className="sc-muted">
             {t("Stock changes are recorded in inventory history automatically.")}
-          </div>
+          </p>
         </div>
         <button
           type="button"
-          onClick={openCreate}
-          disabled={saving || uploading || imageBusy || reordering || deletingVariantId !== null}
-          className="flex h-9 items-center justify-center gap-2 rounded-xl bg-indigo-50 px-3 text-[10px] font-bold text-indigo-700"
+          className="sc-btn is-ghost"
+          aria-expanded={generating}
+          aria-controls={generatorId}
+          onClick={() => setGenerating((current) => !current)}
         >
-          <Plus className="size-3.5" /> {t("Add variant")}
+          <Layers aria-hidden="true" />
+          {ar ? "توليد مجموعة نسخ" : "Generate variant combinations"}
+        </button>
+        <button type="button" onClick={openCreate} disabled={locked} className="sc-btn">
+          <Plus aria-hidden="true" /> {t("Add variant")}
         </button>
       </div>
 
-      <details className="mb-3 rounded-lg border border-border px-3 py-2">
-        <summary className="min-h-6 cursor-pointer text-xs leading-6 font-semibold">{ar ? "توليد مجموعات المتغيرات" : "Generate variant combinations"}</summary>
-        <label className="mt-3 grid gap-1 text-xs">
-          {ar ? "خيار في كل سطر، وافصل القيم بفواصل" : "One option per line, with comma-separated values"}
-          <textarea className="rounded-lg border border-input bg-background p-2" value={dimensionText} maxLength={4000}
-            onChange={(event) => setDimensionText(event.target.value)} placeholder={variantGeneratorExample(productType?.id)} />
-        </label>
-        <div className="mt-2 flex flex-wrap items-end gap-2">
-          <EditorInput label={ar ? "سعر البيع" : "Selling price"} value={generationPrice} min={0.01} step={0.01} onChange={setGenerationPrice} />
-          <button type="button" disabled={saving || !dimensionText.trim()} onClick={() => void saveBatch("generate")} className="dashboard-button min-h-10 rounded-lg border border-border px-3 text-xs font-semibold">{ar ? "توليد وحفظ" : "Generate and save"}</button>
-        </div>
-      </details>
-      {selectedVariants.length ? (
-        <div className="mb-4 flex flex-wrap items-end gap-2 rounded-lg border border-border p-3">
-          <EditorInput label={ar ? "سعر المتغيرات المحددة" : "Price for selected variants"} value={bulkPrice} min={0.01} step={0.01} onChange={setBulkPrice} />
-          <button type="button" disabled={saving} onClick={() => void saveBatch("price")} className="dashboard-button min-h-10 rounded-lg border border-border px-3 text-xs font-semibold">{ar ? "تطبيق السعر" : "Apply price"} ({selectedVariants.length})</button>
+      {generating ? (
+        <div id={generatorId} className="pv-generator">
+          <label className="pv-field">
+            <span>
+              {ar
+                ? "خيار بكل سطر، وافصل القيم بفواصل"
+                : "One option per line, with comma-separated values"}
+            </span>
+            <textarea
+              value={dimensionText}
+              maxLength={4000}
+              rows={3}
+              dir={dimensionText ? "auto" : "ltr"}
+              onChange={(event) => setDimensionText(event.target.value)}
+              placeholder={variantGeneratorExample(productType?.id)}
+            />
+          </label>
+          <div className="pv-generator-foot">
+            <EditorInput
+              label={ar ? "سعر البيع" : "Selling price"}
+              value={generationPrice}
+              min={0.01}
+              step={0.01}
+              onChange={setGenerationPrice}
+            />
+            <button
+              type="button"
+              disabled={locked || !dimensionText.trim()}
+              onClick={() => void saveBatch("generate")}
+              className="sc-btn is-tall"
+            >
+              {ar ? "توليد وحفظ" : "Generate and save"}
+            </button>
+          </div>
+          {generated.length ? (
+            <p className="pv-preview" role="status">
+              <span>
+                {ar
+                  ? `رح ينضاف ${variantCount(generated.length, ar)}:`
+                  : `Adds ${variantCount(generated.length, ar)}:`}
+              </span>
+              {generated.slice(0, 6).map((title) => (
+                <bdi key={title}>{title}</bdi>
+              ))}
+              {generated.length > 6 ? <span dir="ltr">+{generated.length - 6}</span> : null}
+            </p>
+          ) : null}
         </div>
       ) : null}
-      <div className="space-y-2">
-        {variants.map((variant, index) => {
-          const color = optionText(variant.options, ["color", "Color", "colour"]);
-          const storage = optionText(variant.options, [
-            "storage",
-            "Storage",
-            "capacity",
-            "Capacity",
-          ]);
-          return (
-            <div
-              key={variant.id}
-              className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-3 sm:grid-cols-[56px_minmax(0,1fr)_auto] sm:items-center"
-            >
-              <label className="inline-flex items-center gap-2 text-xs text-muted-foreground sm:col-span-full">
-                <input type="checkbox" checked={selectedVariants.includes(variant.id)}
-                  onChange={(event) => setSelectedVariants((current) => event.target.checked
-                    ? [...current, variant.id] : current.filter((value) => value !== variant.id))} />
-                {ar ? "تحديد للتعديل الجماعي" : "Select for bulk edit"}
+
+      {variants.length ? (
+        <div className="pv-table" ref={listRef}>
+          {selectedVariants.length ? (
+            <div className="sc-bulk pv-bulk">
+              <input
+                type="checkbox"
+                className="sc-check"
+                checked={allSelected}
+                aria-label={ar ? "تحديد كل النسخ" : "Select all variants"}
+                onChange={() =>
+                  setSelectedVariants(allSelected ? [] : variants.map((variant) => variant.id))
+                }
+              />
+              <b role="status">
+                {ar ? `المحدد: ${selectedVariants.length}` : `${selectedVariants.length} selected`}
+              </b>
+              <label className="pv-bulk-price">
+                <span>{ar ? "سعر النسخ المحددة" : "Price for selected variants"}</span>
+                <input
+                  value={bulkPrice}
+                  inputMode="decimal"
+                  dir="ltr"
+                  autoComplete="off"
+                  onChange={(event) => setBulkPrice(latinNumberInput(event.target.value))}
+                />
               </label>
-              <div className="grid size-14 place-items-center overflow-hidden rounded-xl bg-slate-50">
-                {variant.imageUrl ? (
-                  <img src={variant.imageUrl} alt="" className="size-full object-contain" />
-                ) : (
-                  <ImageIcon className="size-5 text-slate-300" />
-                )}
-              </div>
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <div className="truncate text-[12px] font-bold text-slate-700">
-                    {variant.title}
-                  </div>
-                  <span
-                    className={`rounded-full px-2 py-0.5 text-[9px] font-bold ${
-                      variant.isActive
-                        ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300"
-                        : "bg-slate-100 text-slate-500"
-                    }`}
-                  >
-                    {variant.isActive ? t("Active") : t("Inactive")}
-                  </span>
-                </div>
-                <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-[10px] text-muted-foreground">
-                  {color ? (
-                    <span>
-                      {t("Color:")} {color}
-                    </span>
-                  ) : null}
-                  {storage ? (
-                    <span>
-                      {t("Storage:")} {storage}
-                    </span>
-                  ) : null}
-                  {localizedVariantOptions(
-                    otherOptionNames([variant.options], []).map((name) => ({
-                      name, value: readVariantOption(variant.options, name),
-                    })),
-                    lang,
-                  ).map((option) => (
-                    <span key={option.name}>{`${option.name}: ${option.value}`}</span>
-                  ))}
-                  <span>
-                    {t("SKU:")} {variant.sku || "—"}
-                  </span>
-                  <span>
-                    {t("Stock:")} {variant.stock}
-                  </span>
-                  <span>{formatMoney(variant.price)}</span>
-                </div>
-              </div>
-              <div className="flex items-center justify-end gap-1">
-                <button
-                  type="button"
-                  onClick={() => void move(variant, -1)}
-                  disabled={index === 0 || reordering || saving || uploading || imageBusy || deletingVariantId !== null}
-                  className="grid size-8 place-items-center rounded-lg text-slate-400 hover:bg-slate-50 disabled:opacity-25"
-                  aria-label={t("Move variant up")}
-                >
-                  <ArrowUp className="size-3.5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void move(variant, 1)}
-                  disabled={index === variants.length - 1 || reordering || saving || uploading || imageBusy || deletingVariantId !== null}
-                  className="grid size-8 place-items-center rounded-lg text-slate-400 hover:bg-slate-50 disabled:opacity-25"
-                  aria-label={t("Move variant down")}
-                >
-                  <ArrowDown className="size-3.5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => openEdit(variant)}
-                  disabled={reordering || saving || uploading || imageBusy || deletingVariantId !== null}
-                  className="grid size-8 place-items-center rounded-lg text-indigo-600 hover:bg-indigo-50"
-                  aria-label={`Edit ${variant.title}`}
-                >
-                  <Pencil className="size-3.5" />
-                </button>
-                {canDelete ? (
-                  <button
-                    type="button"
-                    onClick={() => setDeleteTarget(variant)}
-                    disabled={deletingVariantId !== null || reordering || saving || uploading || imageBusy}
-                    className="grid size-8 place-items-center rounded-lg text-rose-500 hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-40"
-                    aria-label={`Delete ${variant.title}`}
-                  >
-                    <Trash2 className="size-3.5" />
-                  </button>
-                ) : null}
-              </div>
+              <button
+                type="button"
+                disabled={locked}
+                onClick={() => void saveBatch("price")}
+                className="sc-btn"
+              >
+                {ar ? "تطبيق السعر" : "Apply price"} ({selectedVariants.length})
+              </button>
+              <button
+                type="button"
+                className="sc-link sc-bulk-end"
+                disabled={locked}
+                onClick={() => setSelectedVariants([])}
+              >
+                {ar ? "مسح التحديد" : "Clear selection"}
+              </button>
             </div>
-          );
-        })}
-        {!variants.length ? (
-          <div className="rounded-2xl border border-dashed border-slate-200 py-10 text-center text-[11px] text-muted-foreground">
+          ) : (
+            <div className="pv-row pv-columns">
+              <input
+                type="checkbox"
+                className="sc-check"
+                checked={false}
+                aria-label={ar ? "تحديد كل النسخ" : "Select all variants"}
+                onChange={() => setSelectedVariants(variants.map((variant) => variant.id))}
+              />
+              <span className="pv-column-name">{ar ? "النسخة" : "Variant"}</span>
+              <span className="pv-stock">{t("Stock")}</span>
+              <span className="pv-status">{t("Status")}</span>
+              <span className="pv-price">{t("Price")}</span>
+            </div>
+          )}
+          <ul>
+            {variants.map((variant, index) => {
+              const color = optionText(variant.options, ["color", "Color", "colour"]);
+              const storage = optionText(variant.options, [
+                "storage",
+                "Storage",
+                "capacity",
+                "Capacity",
+              ]);
+              const swatch = color ? productSwatchColor(color) : null;
+              const editLabel = ar ? `تعديل ${variant.title}` : `Edit ${variant.title}`;
+              const chosen = selectedVariants.includes(variant.id);
+              const level = !variant.trackInventory
+                ? "good"
+                : variant.stock <= 0
+                  ? "out"
+                  : variant.stock <= 10
+                    ? "low"
+                    : "good";
+              return (
+                <li
+                  key={variant.id}
+                  data-variant={variant.id}
+                  data-selected={chosen || undefined}
+                  className="pv-row"
+                >
+                  <label className="pv-pick">
+                    <input
+                      type="checkbox"
+                      className="sc-check"
+                      aria-label={
+                        ar
+                          ? `تحديد للتعديل الجماعي: ${variant.title}`
+                          : `Select for bulk edit: ${variant.title}`
+                      }
+                      checked={chosen}
+                      onChange={(event) =>
+                        setSelectedVariants((current) =>
+                          event.target.checked
+                            ? [...current, variant.id]
+                            : current.filter((value) => value !== variant.id),
+                        )
+                      }
+                    />
+                  </label>
+                  <Thumb src={variant.imageUrl} size={44} />
+                  <div className="pv-name">
+                    <button
+                      type="button"
+                      className="sc-row-button"
+                      aria-label={nameEdits ? editLabel : undefined}
+                      onClick={() => openEdit(variant)}
+                      disabled={locked}
+                    >
+                      <bdi>{variant.title}</bdi>
+                    </button>
+                    <span className="pv-facts">
+                      {color ? (
+                        <span className="pv-color">
+                          <i
+                            aria-hidden="true"
+                            data-unknown={swatch ? undefined : true}
+                            style={swatch ? { backgroundColor: swatch } : undefined}
+                          />
+                          <bdi>{productColorName(color, ar ? "ar" : "en")}</bdi>
+                        </span>
+                      ) : null}
+                      {storage ? <bdi>{storage}</bdi> : null}
+                      {localizedVariantOptions(
+                        otherOptionNames([variant.options], []).map((name) => ({
+                          name,
+                          value: readVariantOption(variant.options, name),
+                        })),
+                        lang,
+                      ).map((option) => (
+                        <span key={option.name}>{`${option.name}: ${option.value}`}</span>
+                      ))}
+                      <span>
+                        SKU: <bdi dir="ltr">{variant.sku || "—"}</bdi>
+                      </span>
+                    </span>
+                  </div>
+                  <span className="pv-sums">
+                    <span className="pv-stock">
+                      <span className="sc-stock" data-stock={level}>
+                        <span className="pv-word">{t("Stock:")}</span>
+                        <b>{variant.stock}</b>
+                        {level === "good" ? null : (
+                          <span className="sc-stock-word">
+                            {level === "out" ? (ar ? "نفد" : "Out") : ar ? "منخفض" : "Low"}
+                          </span>
+                        )}
+                      </span>
+                    </span>
+                    <span className="pv-status" data-on={variant.isActive}>
+                      <Pill tone={variant.isActive ? "good" : "neutral"}>
+                        {variant.isActive ? t("Active") : t("Inactive")}
+                      </Pill>
+                    </span>
+                    <span className="pv-price">
+                      <bdi dir="ltr">{formatMoney(variant.price)}</bdi>
+                      {variant.compareAt != null && variant.compareAt > variant.price ? (
+                        <s dir="ltr">{formatMoney(variant.compareAt)}</s>
+                      ) : null}
+                    </span>
+                  </span>
+                  <span className="pv-actions">
+                    <button
+                      type="button"
+                      onClick={() => openEdit(variant)}
+                      disabled={locked}
+                      className="sc-btn is-icon is-ghost pv-edit"
+                      aria-label={editLabel}
+                    >
+                      <Pencil aria-hidden="true" />
+                    </button>
+                    <MoreMenu
+                      label={ar ? `إجراءات ${variant.title}` : `Actions for ${variant.title}`}
+                      triggerClassName="sc-btn is-icon is-ghost"
+                      items={[
+                        {
+                          key: "edit",
+                          label: t("Edit variant"),
+                          icon: Pencil,
+                          disabled: locked,
+                          onSelect: () => openEdit(variant),
+                        },
+                        {
+                          key: "up",
+                          label: t("Move variant up"),
+                          icon: ArrowUp,
+                          disabled: index === 0 || locked,
+                          onSelect: () => void move(variant, -1),
+                        },
+                        {
+                          key: "down",
+                          label: t("Move variant down"),
+                          icon: ArrowDown,
+                          disabled: index === variants.length - 1 || locked,
+                          onSelect: () => void move(variant, 1),
+                        },
+                        canDelete && {
+                          key: "delete",
+                          label: ar ? `حذف ${variant.title}` : `Delete ${variant.title}`,
+                          icon: Trash2,
+                          danger: true,
+                          disabled: locked,
+                          onSelect: () => setDeleteTarget(variant),
+                        },
+                      ]}
+                    />
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ) : (
+        <div className="sc-empty pv-empty">
+          <Layers className="size-7" aria-hidden="true" />
+          <p>
             {t(
               "No variants yet. Add one or save the product pricing fields to create a default variant.",
             )}
-          </div>
-        ) : null}
-      </div>
+          </p>
+        </div>
+      )}
 
+      {/* No `typed` here: a press outside, X and Escape all ask before text is lost. */}
       {open ? (
-        <div
-          className="fixed inset-0 z-[80] overflow-y-auto bg-slate-950/40 p-4 sm:p-8"
-          role="presentation"
-          onClick={(event) => {
-            if (event.target === event.currentTarget) requestCloseVariant();
-          }}
-        >
-          <div
-            className="mx-auto w-full max-w-3xl rounded-2xl bg-white p-5 shadow-2xl"
-            ref={variantDialogRef}
-            tabIndex={-1}
-            role="dialog"
-            aria-modal="true"
-            aria-label={t(editing ? "Edit variant" : "Add variant")}
-            onClick={(event) => event.stopPropagation()}
-          >
-            <div className="mb-5 flex items-center justify-between">
-              <div>
-                <div className="text-lg font-bold text-slate-800">
-                  {editing ? t("Edit variant") : t("Add variant")}
-                </div>
-                <div className="mt-1 text-[11px] text-muted-foreground">
-                  {typeFields && productType
-                    ? ar
-                      ? `الخانات حسب نوع المنتج: ${productType.labelAr}`
-                      : `Fields for this product type: ${productType.label}`
-                    : t(
-                        "Color, storage, identifiers, price, stock and image are stored on the real variant row.",
-                      )}
-                </div>
-              </div>
+        <Dialog
+          wide
+          title={t(editing ? "Edit variant" : "Add variant")}
+          closeLabel={t("Close variant editor")}
+          subtitle={
+            typeFields && productType
+              ? ar
+                ? `الخانات حسب نوع المنتج: ${productType.labelAr}`
+                : `Fields for this product type: ${productType.label}`
+              : t(
+                  "Color, storage, identifiers, price, stock and image are stored on the real variant row.",
+                )
+          }
+          busy={saving || uploading || imageBusy}
+          onClose={requestCloseVariant}
+          footer={
+            <>
               <button
                 type="button"
                 onClick={requestCloseVariant}
                 disabled={saving || uploading || imageBusy}
-                aria-label={t("Close variant editor")}
-                className="grid size-8 place-items-center rounded-lg text-slate-400 hover:bg-slate-50"
+                className="sc-btn is-tall"
               >
-                <X className="size-4" />
+                {t("Cancel")}
               </button>
-            </div>
+              <button
+                type="button"
+                onClick={() => void save()}
+                disabled={saving || uploading || imageBusy || reordering}
+                aria-busy={saving}
+                className="sc-btn is-tall is-primary"
+              >
+                {saving ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}{" "}
+                {t("Save variant")}
+              </button>
+            </>
+          }
+        >
+          <fieldset
+            disabled={saving || uploading || imageBusy || reordering}
+            className="pv pv-editor"
+          >
+            <div className="pv-main">
+              <Group title={ar ? "الاسم والخيارات" : "Name and options"}>
+                <div className="pv-fields">
+                  <Field
+                    wide
+                    label={t("Variant title")}
+                    value={draft.title}
+                    placeholder={
+                      ar
+                        ? "إذا تركته فاضي بينكتب من الخيارات"
+                        : "Written from the options when empty"
+                    }
+                    onChange={(value) => setDraft((current) => ({ ...current, title: value }))}
+                  />
+                  {showColor ? (
+                    <div className="pv-wide">
+                      <ProductColorPicker
+                        value={draft.color}
+                        imageSources={[draft.imageUrl, ...productImageSources]}
+                        imageFile={pendingImageFile}
+                        onChange={(value) => setDraft((current) => ({ ...current, color: value }))}
+                      />
+                    </div>
+                  ) : null}
+                  {showStorage ? (
+                    productType?.variantOption ? (
+                      <VariantOptionInput
+                        label={
+                          ar ? productType.variantOption.labelAr : productType.variantOption.label
+                        }
+                        value={draft.storage}
+                        suggestions={variantStorageSuggestions(productType.id)}
+                        active={activeOption === "storage"}
+                        onActivate={() => setActiveOption("storage")}
+                        onChange={(value) =>
+                          setDraft((current) => ({ ...current, storage: value }))
+                        }
+                      />
+                    ) : (
+                      <Field
+                        label={t("Storage / capacity")}
+                        value={draft.storage}
+                        onChange={(value) =>
+                          setDraft((current) => ({ ...current, storage: value }))
+                        }
+                        placeholder={t("e.g. 256GB")}
+                      />
+                    )
+                  ) : null}
+                  {(typeFields ?? []).map((field) => (
+                    <VariantOptionInput
+                      key={field.key}
+                      label={ar ? field.labelAr : field.label}
+                      value={readVariantOption(draft.baseOptions, field.key)}
+                      suggestions={field.suggestions}
+                      active={activeOption === field.key}
+                      onActivate={() => setActiveOption(field.key)}
+                      onChange={(value) => setOption(field.key, value)}
+                    />
+                  ))}
+                </div>
+              </Group>
 
-            <fieldset disabled={saving || uploading || imageBusy || reordering} className="min-w-0">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field
-                label={t("Variant title")}
-                value={draft.title}
-                onChange={(value) => setDraft((current) => ({ ...current, title: value }))}
-              />
-              {showColor ? (
-                <div className="sm:col-span-2">
-                  <ProductColorPicker
-                    value={draft.color}
-                    imageSources={[draft.imageUrl, ...productImageSources]}
-                    imageFile={pendingImageFile}
-                    onChange={(value) => setDraft((current) => ({ ...current, color: value }))}
+              <Group title={ar ? "السعر والمخزون" : "Price and stock"}>
+                <div className="pv-fields">
+                  <Field
+                    label={t("Price")}
+                    type="number"
+                    value={draft.price}
+                    onChange={(value) => setDraft((current) => ({ ...current, price: value }))}
+                  />
+                  <Field
+                    label={t("Compare-at price")}
+                    type="number"
+                    value={draft.compareAt}
+                    placeholder={ar ? "اختياري" : "Optional"}
+                    onChange={(value) => setDraft((current) => ({ ...current, compareAt: value }))}
+                  />
+                  <Field
+                    label={t("Stock")}
+                    type="number"
+                    integer
+                    value={draft.stock}
+                    onChange={(value) => setDraft((current) => ({ ...current, stock: value }))}
+                  />
+                  <Field
+                    label={t("SKU")}
+                    code
+                    value={draft.sku}
+                    onChange={(value) => setDraft((current) => ({ ...current, sku: value }))}
+                  />
+                  <Field
+                    wide
+                    label={t("Barcode")}
+                    code
+                    value={draft.barcode}
+                    onChange={(value) => setDraft((current) => ({ ...current, barcode: value }))}
+                  />
+                  <CheckField
+                    label={t("Track inventory")}
+                    checked={draft.trackInventory}
+                    onChange={(checked) =>
+                      setDraft((current) => ({ ...current, trackInventory: checked }))
+                    }
+                  />
+                  <CheckField
+                    label={t("Allow backorder")}
+                    checked={draft.allowBackorder}
+                    onChange={(checked) =>
+                      setDraft((current) => ({ ...current, allowBackorder: checked }))
+                    }
                   />
                 </div>
-              ) : null}
-              {showStorage ? (
-                productType?.variantOption ? (
-                  <VariantOptionInput
-                    label={ar ? productType.variantOption.labelAr : productType.variantOption.label}
-                    value={draft.storage}
-                    suggestions={variantStorageSuggestions(productType.id)}
-                    active={activeOption === "storage"}
-                    onActivate={() => setActiveOption("storage")}
-                    onChange={(value) => setDraft((current) => ({ ...current, storage: value }))}
+              </Group>
+
+              <details
+                className="pv-fold"
+                open={moreOptionsOpen}
+                onToggle={(event) => setMoreOptionsOpen(event.currentTarget.open)}
+              >
+                <summary>
+                  {ar ? "الحالة والخيارات الإضافية" : "Condition and additional options"}
+                  <ChevronDown aria-hidden="true" />
+                </summary>
+                <div className="pv-fold-body">
+                  <ConditionFields
+                    value={draft.details}
+                    onChange={(details) => setDraft((current) => ({ ...current, details }))}
                   />
-                ) : (
-                  <Field
-                    label={t("Storage / capacity")}
-                    value={draft.storage}
-                    onChange={(value) => setDraft((current) => ({ ...current, storage: value }))}
-                    placeholder={t("e.g. 256GB")}
+                  {foldedFields.length || otherOptions.length ? (
+                    <div className="pv-fields">
+                      {foldedFields.map((field) => (
+                        <EditorInput
+                          key={field.key}
+                          label={ar ? field.labelAr : field.label}
+                          value={readVariantOption(draft.baseOptions, field.key)}
+                          maxLength={160}
+                          onChange={(value) => setOption(field.key, value)}
+                        />
+                      ))}
+                      {otherOptions.map((name) => (
+                        <EditorInput
+                          key={name}
+                          label={optionName(name)}
+                          value={readVariantOption(draft.baseOptions, name)}
+                          maxLength={160}
+                          onChange={(value) => setOption(name, value)}
+                        />
+                      ))}
+                    </div>
+                  ) : null}
+                  <div className="pv-custom">
+                    <EditorInput
+                      label={ar ? "اسم الخيار المخصص" : "Custom option name"}
+                      value={customOptionName}
+                      maxLength={64}
+                      onChange={setCustomOptionName}
+                    />
+                    <EditorInput
+                      label={ar ? "قيمة الخيار المخصص" : "Custom option value"}
+                      value={customOptionValue}
+                      maxLength={160}
+                      onChange={setCustomOptionValue}
+                    />
+                    <button
+                      type="button"
+                      disabled={!customOptionName.trim() || !customOptionValue.trim()}
+                      className="sc-btn is-tall"
+                      onClick={addCustomOption}
+                    >
+                      {ar ? "إضافة خيار" : "Add option"}
+                    </button>
+                  </div>
+                </div>
+              </details>
+              <details className="pv-fold">
+                <summary>
+                  {ar ? "الربح والكفالة" : "Profit and warranty"}
+                  <ChevronDown aria-hidden="true" />
+                </summary>
+                <div className="pv-fold-body">
+                  <ProfitDetails
+                    price={draft.price}
+                    compareAt={draft.compareAt}
+                    expectedCost={draft.expectedCost}
+                    actualCost={editing?.averageCost}
+                    onChange={(expectedCost) =>
+                      setDraft((current) => ({ ...current, expectedCost }))
+                    }
                   />
-                )
-              ) : null}
-              {(typeFields ?? []).map((field) => (
-                <VariantOptionInput
-                  key={field.key}
-                  label={ar ? field.labelAr : field.label}
-                  value={readVariantOption(draft.baseOptions, field.key)}
-                  suggestions={field.suggestions}
-                  active={activeOption === field.key}
-                  onActivate={() => setActiveOption(field.key)}
-                  onChange={(value) => setOption(field.key, value)}
-                />
-              ))}
-              <Field
-                label={t("SKU")}
-                value={draft.sku}
-                onChange={(value) => setDraft((current) => ({ ...current, sku: value }))}
-              />
-              <Field
-                label={t("Barcode")}
-                value={draft.barcode}
-                onChange={(value) => setDraft((current) => ({ ...current, barcode: value }))}
-              />
-              <Field
-                label={t("Price")}
-                type="number"
-                value={draft.price}
-                onChange={(value) => setDraft((current) => ({ ...current, price: value }))}
-              />
-              <Field
-                label={t("Compare-at price")}
-                type="number"
-                value={draft.compareAt}
-                onChange={(value) => setDraft((current) => ({ ...current, compareAt: value }))}
-              />
-              <Field
-                label={t("Stock")}
-                type="number"
-                integer
-                value={draft.stock}
-                onChange={(value) => setDraft((current) => ({ ...current, stock: value }))}
-              />
+                  <CheckField
+                    label={ar ? "كفالة خاصة بهالنسخة" : "Override product warranty"}
+                    checked={draft.warrantyOverride}
+                    onChange={(warrantyOverride) =>
+                      setDraft((current) => ({ ...current, warrantyOverride }))
+                    }
+                  />
+                  {draft.warrantyOverride ? (
+                    <WarrantyFields
+                      value={draft.details.warranty}
+                      onChange={(warranty) =>
+                        setDraft((current) => ({
+                          ...current,
+                          details: { ...current.details, warranty },
+                        }))
+                      }
+                    />
+                  ) : null}
+                </div>
+              </details>
             </div>
 
-            <details
-              className="mt-4 rounded-lg border border-border"
-              open={moreOptionsOpen}
-              onToggle={(event) => setMoreOptionsOpen(event.currentTarget.open)}
-            >
-              <summary className="cursor-pointer p-3 text-sm font-semibold">{ar ? "الحالة والخيارات الإضافية" : "Condition and additional options"}</summary>
-              <ConditionFields value={draft.details} onChange={(details) => setDraft((current) => ({ ...current, details }))} />
-              <div className="grid gap-3 px-5 pb-5 sm:grid-cols-2">
-                {foldedFields.map((field) => (
-                  <EditorInput key={field.key} label={ar ? field.labelAr : field.label} value={readVariantOption(draft.baseOptions, field.key)} maxLength={160} onChange={(value) => setOption(field.key, value)} />
-                ))}
-                {otherOptions.map((name) => (
-                  <EditorInput key={name} label={localizedVariantOptions([{ name, value: "" }], lang)[0].name} value={readVariantOption(draft.baseOptions, name)} maxLength={160} onChange={(value) => setOption(name, value)} />
-                ))}
-                <EditorInput label={ar ? "اسم الخيار المخصص" : "Custom option name"} value={customOptionName} maxLength={64} onChange={setCustomOptionName} />
-                <EditorInput label={ar ? "قيمة الخيار المخصص" : "Custom option value"} value={customOptionValue} maxLength={160} onChange={setCustomOptionValue} />
-                <button type="button" disabled={!customOptionName.trim() || !customOptionValue.trim()} className="dashboard-button min-h-10 rounded-lg border border-border text-xs" onClick={addCustomOption}>{ar ? "إضافة خيار" : "Add option"}</button>
-              </div>
-            </details>
-            <details className="mt-4 rounded-lg border border-border p-3">
-              <summary className="cursor-pointer text-sm font-semibold">{ar ? "الربح والكفالة" : "Profit and warranty"}</summary>
-              <div className="mt-3">
-                <ProfitDetails price={draft.price} compareAt={draft.compareAt} expectedCost={draft.expectedCost} actualCost={editing?.averageCost} onChange={(expectedCost) => setDraft((current) => ({ ...current, expectedCost }))} />
-                <CheckField label={ar ? "كفالة مستقلة للمتغير" : "Override product warranty"} checked={draft.warrantyOverride} onChange={(warrantyOverride) => setDraft((current) => ({ ...current, warrantyOverride }))} />
-                {draft.warrantyOverride ? <WarrantyFields value={draft.details.warranty} onChange={(warranty) => setDraft((current) => ({ ...current, details: { ...current.details, warranty } }))} /> : null}
-              </div>
-            </details>
-            {productImageSources.length ? (
-              <label className="mt-4 grid gap-1 text-xs">
-                {ar ? "ربط صورة من معرض المنتج" : "Link an image from the product gallery"}
-                <select className="rounded-lg border border-input bg-background p-2" value={productImageSources.includes(draft.imageUrl) ? draft.imageUrl : ""}
-                  onChange={(event) => setDraft((current) => ({ ...current, imageUrl: event.target.value }))}>
-                  <option value="">{ar ? "اختر صورة" : "Select an image"}</option>
-                  {productImageSources.map((url, index) => <option key={url} value={url}>{ar ? "صورة" : "Image"} {index + 1}</option>)}
-                </select>
-              </label>
-            ) : null}
-            <div className="mt-4 grid gap-2 sm:grid-cols-3">
-              <CheckField
-                label={t("Track inventory")}
-                checked={draft.trackInventory}
-                onChange={(checked) =>
-                  setDraft((current) => ({ ...current, trackInventory: checked }))
-                }
-              />
-              <CheckField
-                label={t("Allow backorder")}
-                checked={draft.allowBackorder}
-                onChange={(checked) =>
-                  setDraft((current) => ({ ...current, allowBackorder: checked }))
-                }
-              />
-              <CheckField
-                label={t("Active variant")}
-                checked={draft.isActive}
-                onChange={(checked) => setDraft((current) => ({ ...current, isActive: checked }))}
-              />
-            </div>
-
-            <div className="mt-5 rounded-2xl border border-slate-200 p-4">
-              <div className="mb-3 text-[11px] font-bold text-slate-600">{t("Variant image")}</div>
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-                <div className="grid size-24 place-items-center overflow-hidden rounded-xl bg-slate-50">
+            <div className="pv-side">
+              <Group title={t("Variant image")}>
+                <div className="pv-image">
                   {draft.imageUrl ? (
-                    <img src={draft.imageUrl} alt="" className="size-full object-contain" />
+                    <img src={draft.imageUrl} alt="" />
                   ) : (
-                    <ImageIcon className="size-6 text-slate-300" />
+                    <ImageIcon aria-hidden="true" />
                   )}
                 </div>
-                <div className="flex flex-wrap gap-2">
+                <div className="pv-image-actions">
                   <input
                     ref={fileRef}
                     type="file"
@@ -952,12 +1304,12 @@ export default function ProductVariantManager({
                     type="button"
                     onClick={() => fileRef.current?.click()}
                     disabled={!editing || uploading || imageBusy || saving || reordering}
-                    className="flex h-9 items-center gap-2 rounded-xl border border-slate-200 px-3 text-[10px] font-bold text-slate-600 disabled:cursor-not-allowed disabled:opacity-40"
+                    className="sc-btn is-wide"
                   >
                     {uploading ? (
-                      <Loader2 className="size-3.5 animate-spin" />
+                      <Loader2 className="animate-spin" aria-hidden="true" />
                     ) : (
-                      <UploadCloud className="size-3.5" />
+                      <UploadCloud aria-hidden="true" />
                     )}
                     {editing ? t("Upload / replace") : t("Save variant first")}
                   </button>
@@ -984,7 +1336,7 @@ export default function ProductVariantManager({
                             });
                         }}
                         disabled={uploading || imageBusy || saving || reordering}
-                        className="h-9 rounded-xl border border-indigo-200 px-3 text-[10px] font-bold text-indigo-600 disabled:opacity-50"
+                        className="sc-btn"
                       >
                         {t("Adjust")}
                       </button>
@@ -992,69 +1344,90 @@ export default function ProductVariantManager({
                         type="button"
                         onClick={() => void clearImage()}
                         disabled={uploading || imageBusy || saving || reordering}
-                        className="h-9 rounded-xl border border-rose-100 px-3 text-[10px] font-bold text-rose-600"
+                        className="sc-btn is-ghost is-danger"
                       >
                         {t("Clear image")}
                       </button>
                     </>
                   ) : null}
                 </div>
-              </div>
-              {pendingImageFile ? (
-                <div className="mt-3 space-y-2">
-                  <ImageOptimizationPreview
-                    files={[pendingImageFile]}
-                    resolution={imageResolution}
-                    onResolutionChange={(value) => {
-                      setImageResolution(value);
-                      setProductImageResolution(value);
-                    }}
-                    title={t("Variant image compression preview")}
-                    compact
-                  />
-                  <div className="flex justify-end gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setPendingImageFile(null)}
-                      disabled={uploading || imageBusy || saving || reordering}
-                      className="h-8 rounded-lg border border-slate-200 bg-white px-2.5 text-[9px] font-bold text-slate-600"
-                    >
-                      {t("Cancel")}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => void upload(pendingImageFile)}
-                      disabled={uploading || imageBusy || saving || reordering}
-                      className="h-8 rounded-lg bg-[#5968ea] px-2.5 text-[9px] font-bold text-white disabled:opacity-50"
-                    >
-                      {t("Confirm & upload")}
-                    </button>
+                {pendingImageFile ? (
+                  <div className="pv-pending">
+                    <ImageOptimizationPreview
+                      files={[pendingImageFile]}
+                      resolution={imageResolution}
+                      onResolutionChange={(value) => {
+                        setImageResolution(value);
+                        setProductImageResolution(value);
+                      }}
+                      title={t("Variant image compression preview")}
+                      compact
+                    />
+                    <div className="pv-image-actions">
+                      <button
+                        type="button"
+                        onClick={() => setPendingImageFile(null)}
+                        disabled={uploading || imageBusy || saving || reordering}
+                        className="sc-btn"
+                      >
+                        {t("Cancel")}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void upload(pendingImageFile)}
+                        disabled={uploading || imageBusy || saving || reordering}
+                        className="sc-btn is-wide"
+                      >
+                        {t("Confirm & upload")}
+                      </button>
+                    </div>
                   </div>
-                </div>
-              ) : null}
+                ) : null}
+                {productImageSources.length ? (
+                  <div
+                    className="pv-gallery"
+                    role="group"
+                    aria-label={
+                      ar ? "ربط صورة من صور المنتج" : "Link an image from the product gallery"
+                    }
+                  >
+                    <span className="sc-muted" aria-hidden="true">
+                      {ar ? "أو اختار من صور المنتج" : "Or pick one of the product's photos"}
+                    </span>
+                    {productImageSources.map((url, index) => {
+                      const linked = draft.imageUrl === url;
+                      return (
+                        <button
+                          key={url}
+                          type="button"
+                          aria-pressed={linked}
+                          aria-label={`${ar ? "صورة" : "Image"} ${index + 1}`}
+                          onClick={() =>
+                            setDraft((current) => ({ ...current, imageUrl: linked ? "" : url }))
+                          }
+                        >
+                          <img src={url} alt="" loading="lazy" decoding="async" />
+                        </button>
+                      );
+                    })}
+                  </div>
+                ) : null}
+              </Group>
+              <Group title={ar ? "الظهور بالمتجر" : "In the store"}>
+                <CheckField
+                  label={t("Active variant")}
+                  checked={draft.isActive}
+                  onChange={(checked) => setDraft((current) => ({ ...current, isActive: checked }))}
+                />
+                <p className="sc-muted">
+                  {ar
+                    ? "النسخة غير النشطة ما بتظهر للزبائن."
+                    : "Shoppers do not see an inactive variant."}
+                </p>
+              </Group>
             </div>
-
-            </fieldset>
-            <div className="mt-5 flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={requestCloseVariant}
-                disabled={saving || uploading || imageBusy}
-                className="h-10 rounded-xl border border-slate-200 px-4 text-[11px] font-bold text-slate-600"
-              >
-                {t("Cancel")}
-              </button>
-              <button
-                type="button"
-                onClick={() => void save()}
-                disabled={saving || uploading || imageBusy || reordering}
-                className="flex h-10 items-center gap-2 rounded-xl bg-[#5968ea] px-4 text-[11px] font-bold text-white disabled:opacity-50"
-              >
-                {saving ? <Loader2 className="size-4 animate-spin" /> : null} {t("Save variant")}
-              </button>
-            </div>
-          </div>
-        </div>
+          </fieldset>
+        </Dialog>
       ) : null}
 
       <DashboardConfirmDialog
@@ -1092,6 +1465,23 @@ export default function ProductVariantManager({
   );
 }
 
+/** "3 variants", with the Arabic plural forms. */
+function variantCount(count: number, ar: boolean) {
+  if (!ar) return `${count} ${count === 1 ? "variant" : "variants"}`;
+  if (count === 1) return "نسخة واحدة";
+  if (count === 2) return "نسختين";
+  return `${count} ${count >= 3 && count <= 10 ? "نسخ" : "نسخة"}`;
+}
+
+function Group({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="pv-group">
+      <h3>{title}</h3>
+      {children}
+    </section>
+  );
+}
+
 function Field({
   label,
   value,
@@ -1099,6 +1489,8 @@ function Field({
   type = "text",
   placeholder,
   integer = false,
+  code = false,
+  wide = false,
 }: {
   label: string;
   value: string;
@@ -1106,22 +1498,25 @@ function Field({
   type?: string;
   placeholder?: string;
   integer?: boolean;
+  /** SKU and barcode read left to right in both languages. */
+  code?: boolean;
+  wide?: boolean;
 }) {
   const { t } = useLanguage();
+  const number = type === "number";
   return (
-    <label className="block">
-      <span className="mb-1.5 block text-[11px] font-bold text-slate-600">{t(label)}</span>
+    <label className={`pv-field${wide ? " pv-wide" : ""}`}>
+      <span>{t(label)}</span>
       <input
         value={value}
-        type={type === "number" ? "text" : type}
+        type={number ? "text" : type}
         placeholder={placeholder}
         onChange={(event) =>
-          onChange(type === "number" ? latinNumberInput(event.target.value) : event.target.value)
+          onChange(number ? latinNumberInput(event.target.value) : event.target.value)
         }
-        inputMode={type === "number" ? (integer ? "numeric" : "decimal") : undefined}
-        dir={type === "number" ? "ltr" : undefined}
-        autoComplete={type === "number" ? "off" : undefined}
-        className="h-11 w-full rounded-xl border border-slate-200 px-3 text-base outline-none focus:border-indigo-400"
+        inputMode={number ? (integer ? "numeric" : "decimal") : undefined}
+        dir={value && (number || code) ? "ltr" : undefined}
+        autoComplete={number ? "off" : undefined}
       />
     </label>
   );
@@ -1138,9 +1533,10 @@ function CheckField({
 }) {
   const { t } = useLanguage();
   return (
-    <label className="flex items-center gap-2 rounded-xl border border-slate-200 px-3 py-3 text-[11px] font-semibold text-slate-600">
+    <label className="pv-check">
       <input
         type="checkbox"
+        className="sc-check"
         checked={checked}
         onChange={(event) => onChange(event.target.checked)}
       />

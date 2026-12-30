@@ -382,7 +382,101 @@ const inventoryPage = () =>
     ],
   }));
 
+// Collections, and the products in each (numbers of `products`).
+const collectionMembers = [[0, 1, 2, 6], [3, 5, 4, 7], [6, 0, 3], [], [2]];
+const collections = [
+  ["New arrivals", "وصل حديثاً", "new-arrivals", true, true, "The latest phones and accessories."],
+  ["Fast charging", "شحن سريع", "fast-charging", true, false, "Chargers and cables that charge fast."],
+  ["Gifts under $250", "هدايا تحت 250$", "gifts-under-250", true, true, ""],
+  ["Back to school", null, "back-to-school", false, false, ""],
+  ["Xiaomi deals", "عروض شاومي", "xiaomi-deals", true, false, "Offers on Xiaomi phones."],
+].map(([title, title_ar, handle, is_active, is_featured, description], index) => {
+  const members = collectionMembers[index];
+  return {
+    id: uuid(1101 + index),
+    title,
+    title_ar,
+    handle,
+    description,
+    image_url: index === 0 ? picture(0) : null,
+    sort_order: index,
+    version: 1,
+    is_active,
+    is_featured,
+    seo_title: null,
+    seo_description: null,
+    created_at: iso(50 - index),
+    updated_at: iso(index * 3 + 1),
+    products: [{ count: members.length }],
+    cover: members.length
+      ? [{ product: { images: [{ url: picture(members[0]), thumbnail_url: null }] } }]
+      : [],
+  };
+});
+const collectionProducts = (args) => {
+  const members =
+    collectionMembers[collections.findIndex((row) => row.id === args.p_collection_id)] ?? [];
+  const words = (args.p_search ?? "").toLowerCase().split(/\s+/).filter(Boolean);
+  const inside = args.p_membership === "in";
+  const found = (inside ? members : products.map((_, index) => index)).filter((index) => {
+    const product = products[index];
+    const text = `${product.title} ${product.sku} ${product.barcode}`.toLowerCase();
+    return (
+      (args.p_membership !== "out" || !members.includes(index)) &&
+      (!args.p_brand_id || product.brand_id === args.p_brand_id) &&
+      (!args.p_category_id || product.category_id === args.p_category_id) &&
+      (!args.p_status || product.status === args.p_status) &&
+      words.every((word) => text.includes(word))
+    );
+  });
+  const from = args.p_offset ?? 0;
+  return {
+    total: found.length,
+    items: found.slice(from, from + (args.p_limit ?? 25)).map((index) => ({
+      id: products[index].id,
+      title: products[index].title,
+      title_ar: null,
+      status: products[index].status,
+      published_at: products[index].created_at,
+      sku: products[index].sku,
+      price: products[index].base_price,
+      currency: "USD",
+      stock_quantity: products[index].stock_quantity,
+      track_inventory: true,
+      variant_count: index < 3 ? 3 : 1,
+      image_url: picture(index),
+      is_member: members.includes(index),
+      position: members.includes(index) ? members.indexOf(index) + 1 : null,
+    })),
+  };
+};
+// The variant list of one product (Redmi Note 14 Pro). Only the manager in its
+// editor asks for expected costs, so the other pages keep one version a product.
+const managedVariants = [
+  ["Black / 256GB", "Black", "256GB", 329, 359, 5, true],
+  ["Blue / 256GB", "Blue", "256GB", 329, null, 14, true],
+  ["Natural Titanium / 512GB", "Natural Titanium", "512GB", 389, 419, 0, true],
+  ["White / 128GB", "White", "128GB", 299, null, 3, false],
+].map(([title, color, storage, price, compare, stock, is_active], index) => ({
+  ...variants[2],
+  id: index ? uuid(420 + index) : variants[2].id,
+  title,
+  sku: `SC-1002-${index + 1}`,
+  barcode: `62900000${1200 + index}`,
+  price,
+  compare_at_price: compare,
+  stock_quantity: stock,
+  is_active,
+  allow_backorder: false,
+  sort_order: index * 10,
+  image_url: index === 3 ? null : picture(2 - index),
+  options: { color, storage, ...(index === 2 ? { RAM: "12GB" } : {}) },
+  created_at: iso(30 - index),
+  updated_at: iso(index),
+}));
+
 const tables = {
+  store_collections: collections,
   cms_brands: brands,
   store_categories: categories,
   store_products: products,
@@ -478,6 +572,7 @@ const rpcs = {
   }),
   get_dashboard_order_serial_assignments: () => [],
   support_inbox_unread: () => 2,
+  search_collection_products: collectionProducts,
   dashboard_inventory_products_page: inventoryPage,
   dashboard_inventory_summary: () => ({
     total_units: 72,
@@ -536,6 +631,10 @@ export function dashboardSampleData(url, request) {
   if (Number(url.searchParams.get("offset") || 0) > 0) return json([], rows.length);
   const single = (request.headers().accept || "").includes("application/vnd.pgrst.object");
   // Honour plain filters so detail pages and filtered lists show the right rows.
-  const filtered = filterRows(rows, url.searchParams);
+  const managed =
+    name === "store_product_variants" &&
+    url.searchParams.get("product_id") === `eq.${products[2].id}` &&
+    (url.searchParams.get("select") || "").includes("store_variant_expected_costs");
+  const filtered = managed ? managedVariants : filterRows(rows, url.searchParams);
   return json(single ? (filtered[0] ?? null) : filtered, filtered.length);
 }

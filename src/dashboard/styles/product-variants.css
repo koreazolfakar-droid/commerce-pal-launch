@@ -1,0 +1,654 @@
+/*
+ * Variants of a saved product (pv-*): the list inside "Colours and variants",
+ * the generator, the bulk price bar and the variant window. Rows follow the
+ * product list and fields follow the product editor, which this section and
+ * its window live in (.pf-editor .pf-group), so inputs keep the editor's look.
+ */
+
+/* ------------------------------------------------------------------ list */
+
+.dashboard-theme-scope .pv {
+  font-size: 13.5px;
+  line-height: 1.55;
+  font-variant-numeric: tabular-nums;
+}
+/* Quick fields of a new product: a saved one has none, so no gap for them. */
+.dashboard-theme-scope #product-variants > .grid:empty {
+  display: none;
+}
+.dashboard-theme-scope .pv-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding-block: 10px 14px;
+}
+.dashboard-theme-scope .pv-head > .grow {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+.dashboard-theme-scope .pv-head > .sc-btn[aria-expanded="true"] {
+  background: var(--ds-hover);
+  color: var(--color-foreground);
+}
+.dashboard-theme-scope .pv-generator {
+  display: grid;
+  gap: 12px;
+  margin-block-end: 14px;
+  padding: 14px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--sc-sub);
+}
+.dashboard-theme-scope .pf-editor .pf-group .pv-generator textarea {
+  width: 100%;
+  min-height: 84px;
+  padding: 9px 11px;
+  background: var(--color-card);
+  font-size: 13.5px;
+}
+[dir="rtl"] .dashboard-theme-scope .pv-generator textarea[dir="ltr"] {
+  text-align: right;
+}
+.dashboard-theme-scope .pv-generator-foot {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+.dashboard-theme-scope .pv-generator-foot > label {
+  width: 11rem;
+}
+.dashboard-theme-scope .pv-preview {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  color: var(--color-muted-foreground);
+  font-size: 12px;
+}
+.dashboard-theme-scope .pv-preview > bdi {
+  padding: 2px 8px;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  background: var(--color-card);
+  color: var(--color-foreground);
+}
+
+.dashboard-theme-scope .pv-table {
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+}
+.dashboard-theme-scope .pv-row {
+  display: grid;
+  grid-template-columns: 16px 44px minmax(0, 1fr) 76px 80px 76px 64px;
+  align-items: center;
+  gap: 0 12px;
+  padding: 9px 8px 9px 14px;
+}
+[dir="rtl"] .dashboard-theme-scope .pv-row {
+  padding: 9px 14px 9px 8px;
+}
+.dashboard-theme-scope .pv-table > ul > .pv-row {
+  border-block-start: 1px solid var(--ds-line-soft);
+}
+.dashboard-theme-scope .pv-table > ul > .pv-row:hover {
+  background: var(--ds-hover);
+}
+.dashboard-theme-scope .pv-table > ul > .pv-row:last-child {
+  border-end-start-radius: 9px;
+  border-end-end-radius: 9px;
+}
+.dashboard-theme-scope .pv-table > ul > .pv-row[data-selected] {
+  background: var(--color-accent);
+}
+.dashboard-theme-scope .pv-columns {
+  min-height: 38px;
+  padding-block: 0;
+  color: var(--color-muted-foreground);
+  font-size: 12px;
+  font-weight: 500;
+}
+.dashboard-theme-scope .pv-column-name {
+  grid-column: 2 / 4;
+}
+.dashboard-theme-scope .pv-pick {
+  display: grid;
+  place-items: center;
+}
+.dashboard-theme-scope .pv-name {
+  min-width: 0;
+}
+.dashboard-theme-scope .pf-editor .pv-name > button.sc-row-button {
+  min-height: 0;
+  font-size: 13.5px;
+}
+.dashboard-theme-scope .pv-name > .sc-row-button:hover:not(:disabled) {
+  color: var(--color-primary);
+}
+.dashboard-theme-scope .pv-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 10px;
+  color: var(--color-muted-foreground);
+  font-size: 12px;
+}
+.dashboard-theme-scope .pv-color {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.dashboard-theme-scope .pv-color > i {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-foreground) 25%, transparent);
+}
+.dashboard-theme-scope .pv-color > i[data-unknown] {
+  background: var(--sc-art);
+}
+.dashboard-theme-scope .pv-sums {
+  display: contents;
+}
+.dashboard-theme-scope .pv-word {
+  display: none;
+}
+.dashboard-theme-scope .pv-stock .sc-stock {
+  gap: 6px;
+}
+.dashboard-theme-scope .pv-price {
+  display: grid;
+  justify-items: end;
+  font-weight: 500;
+  text-align: end;
+}
+.dashboard-theme-scope .pv-columns > .pv-price {
+  font-weight: inherit;
+}
+.dashboard-theme-scope .pv-price > s {
+  color: var(--color-muted-foreground);
+  font-size: 12px;
+  font-weight: 400;
+}
+.dashboard-theme-scope .pv-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+.dashboard-theme-scope .pv-empty {
+  min-height: 11rem;
+  border: 1px dashed var(--color-border);
+  border-radius: 10px;
+}
+.dashboard-theme-scope .pv-bulk {
+  min-height: 44px;
+  border-radius: 9px 9px 0 0;
+}
+.dashboard-theme-scope .pv-bulk-price {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.dashboard-theme-scope .pf-editor .pf-group .pv-bulk .pv-bulk-price > input[inputmode] {
+  width: 92px;
+  inline-size: 92px;
+  height: 28px;
+  block-size: 28px;
+}
+
+.dashboard-theme-scope .pv-skeleton {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-block: 10px;
+}
+.dashboard-theme-scope .pv-skeleton > i {
+  height: 12px;
+  width: min(16rem, 50%);
+  border-radius: 6px;
+  background: var(--sc-art);
+  animation: pv-pulse 1.4s ease-in-out infinite;
+}
+.dashboard-theme-scope .pv-skeleton > i:first-child {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+}
+@keyframes pv-pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+/* ---------------------------------------------------------------- window */
+
+.dashboard-theme-scope .sc-dialog.is-wide:has(.pv-editor) {
+  max-width: 920px;
+  max-height: min(860px, calc(100dvh - 32px));
+}
+.dashboard-theme-scope .sc-dialog-body:has(> .pv-editor) {
+  padding: 0;
+}
+.dashboard-theme-scope .pv-editor {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr) 264px;
+}
+.dashboard-theme-scope .pv-main {
+  min-width: 0;
+  border-inline-end: 1px solid var(--ds-line-soft);
+}
+/* The picture stays beside the fields while they scroll. */
+.dashboard-theme-scope .pv-side {
+  position: sticky;
+  inset-block-start: 0;
+  align-self: start;
+  min-width: 0;
+}
+.dashboard-theme-scope .pv-group {
+  display: grid;
+  gap: 12px;
+  padding: 16px 18px;
+}
+.dashboard-theme-scope :is(.pv-group + .pv-group, .pv-fold) {
+  border-block-start: 1px solid var(--ds-line-soft);
+}
+.dashboard-theme-scope .pv-group > h3 {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.dashboard-theme-scope .pv-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 14px 12px;
+}
+.dashboard-theme-scope .pv-wide {
+  grid-column: 1 / -1;
+}
+.dashboard-theme-scope .pv-field {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+  line-height: 20px;
+}
+/* The suggestions take a row of their own, so the field beside them stays put. */
+.dashboard-theme-scope .pv-option {
+  min-width: 0;
+}
+.dashboard-theme-scope .pv-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-block-start: 8px;
+}
+.dashboard-theme-scope .pv-suggestions > button {
+  min-width: 0;
+  min-height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--color-border);
+  border-radius: 7px;
+  background: var(--color-card);
+  color: var(--color-foreground);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+.dashboard-theme-scope .pv-suggestions > button:hover {
+  background: var(--ds-hover);
+}
+.dashboard-theme-scope .pv-suggestions > button[aria-pressed="true"] {
+  border-color: var(--color-primary);
+  background: var(--color-accent);
+  color: var(--color-primary);
+}
+.dashboard-theme-scope :is(.pv-suggestions, .pv-gallery) > button:focus-visible {
+  outline: 2px solid var(--color-ring);
+  outline-offset: 2px;
+}
+.dashboard-theme-scope .pf-editor .pv-check {
+  display: flex;
+  min-height: 32px;
+  align-items: center;
+  gap: 8px;
+  color: var(--color-foreground);
+  font-size: 13px;
+  font-weight: 400;
+  cursor: pointer;
+}
+/* Amounts stay left to right but line up with the page's reading side. */
+[dir="rtl"] .dashboard-theme-scope .pv input[dir="ltr"] {
+  text-align: right;
+}
+
+.dashboard-theme-scope .pv-fold > summary {
+  display: flex;
+  min-height: 48px;
+  align-items: center;
+  justify-content: space-between;
+  padding-inline: 18px;
+  font-size: 14px;
+  font-weight: 600;
+  list-style: none;
+  cursor: pointer;
+}
+.dashboard-theme-scope .pv-fold > summary::-webkit-details-marker {
+  display: none;
+}
+.dashboard-theme-scope .pv-fold > summary:hover {
+  background: var(--ds-hover);
+}
+.dashboard-theme-scope .pv-fold > summary:focus-visible {
+  outline: 2px solid var(--color-ring);
+  outline-offset: -3px;
+}
+.dashboard-theme-scope .pv-fold > summary > svg {
+  width: 16px;
+  height: 16px;
+  color: var(--color-muted-foreground);
+  transition: transform 0.15s ease;
+}
+.dashboard-theme-scope .pv-fold[open] > summary > svg {
+  transform: rotate(180deg);
+}
+.dashboard-theme-scope .pv-fold-body {
+  display: grid;
+  gap: 14px;
+  padding: 2px 18px 18px;
+}
+/* Condition, profit and warranty come with the padding of a page panel. */
+.dashboard-theme-scope .pf-editor .pf-group .pv-fold-body.pv-fold-body > div:not([class^="pv-"]) {
+  gap: 14px 12px;
+  padding: 0;
+}
+.dashboard-theme-scope .pv-custom {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+  align-items: end;
+  gap: 12px;
+  padding-block-start: 14px;
+  border-block-start: 1px solid var(--ds-line-soft);
+}
+
+/* Colour picker: its name reads like every other label, the chosen colour is a
+   small chip. Also used by the new-product page. */
+.dashboard-theme-scope .dashboard-color-label {
+  color: var(--sc-ink2);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+.dashboard-theme-scope .dashboard-color-picker .dashboard-color-chosen {
+  height: 28px;
+  padding-block: 0;
+  font-weight: 500;
+}
+.dashboard-theme-scope .dashboard-color-chosen > button.dashboard-color-clear[aria-label] {
+  position: relative;
+  display: grid;
+  flex: none;
+  width: 22px;
+  min-width: 0;
+  height: 22px;
+  min-height: 0;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--color-muted-foreground);
+}
+/* 44px to tap around the small cross. */
+.dashboard-theme-scope .dashboard-color-clear::after {
+  content: "";
+  position: absolute;
+  inset: -11px;
+}
+.dashboard-theme-scope .dashboard-color-clear:hover {
+  background: var(--ds-hover);
+  color: var(--color-foreground);
+}
+.dashboard-theme-scope .dashboard-color-clear:focus-visible {
+  outline: 2px solid var(--color-ring);
+}
+
+/* ------------------------------------------------------- the picture side */
+
+.dashboard-theme-scope .pv-image {
+  display: grid;
+  aspect-ratio: 1;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  place-items: center;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--sc-art);
+  color: var(--ds-faint);
+}
+.dashboard-theme-scope .pv-image > img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.dashboard-theme-scope .pv-image > svg {
+  width: 34px;
+  height: 34px;
+}
+.dashboard-theme-scope .pv-image-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.dashboard-theme-scope .pv-image-actions > .is-wide {
+  flex-basis: 100%;
+}
+.dashboard-theme-scope .pv-pending {
+  display: grid;
+  gap: 10px;
+}
+/* The compression figures belong to the picture: no box of their own. */
+.dashboard-theme-scope .pv-pending > div:first-child {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.dashboard-theme-scope .pv-side:has(.pv-pending) {
+  position: static;
+}
+.dashboard-theme-scope .pv-pending .grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+.dashboard-theme-scope .pv-gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(46px, 1fr));
+  gap: 6px;
+}
+.dashboard-theme-scope .pv-gallery > .sc-muted {
+  grid-column: 1 / -1;
+}
+.dashboard-theme-scope .pf-editor .pv-gallery > button[aria-label] {
+  width: 100%;
+  min-width: 0;
+  height: auto;
+  min-height: 0;
+  aspect-ratio: 1;
+  overflow: hidden;
+  padding: 3px;
+  border: 1px solid var(--color-border);
+  border-radius: 9px;
+  background: var(--sc-art);
+}
+.dashboard-theme-scope .pf-editor .pv-gallery > button[aria-pressed="true"] {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 1px var(--color-primary);
+}
+.dashboard-theme-scope .pv-gallery img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+/* Messages keep clear of the window's buttons: on its other side on wide
+   screens (in Arabic they already are), above them on phones. */
+@media (min-width: 1024px) {
+  html:not([dir="rtl"]) body:has(.pv-editor) [data-sonner-toaster][data-y-position="bottom"] {
+    right: auto !important;
+    left: 24px !important;
+  }
+}
+@media (max-width: 1023px) {
+  body:has(.pv-editor) [data-sonner-toaster][data-y-position="bottom"] {
+    bottom: calc(6rem + env(safe-area-inset-bottom, 0px)) !important;
+  }
+}
+
+/* ---------------------------------------------------------------- phones */
+
+@media (max-width: 1023px) {
+  .dashboard-theme-scope .pv-head > .grow {
+    flex-basis: 100%;
+  }
+  .dashboard-theme-scope .pv-generator-foot > .sc-btn,
+  .dashboard-theme-scope .pv-head > .sc-btn {
+    flex: 1 1 auto;
+  }
+  .dashboard-theme-scope .pv-columns {
+    grid-template-columns: 32px minmax(0, 1fr);
+    min-height: 44px;
+  }
+  .dashboard-theme-scope .pv-columns > :is(.pv-stock, .pv-status, .pv-price) {
+    display: none;
+  }
+  .dashboard-theme-scope .pv-column-name {
+    grid-column: 2;
+  }
+  .dashboard-theme-scope .pv-columns > .sc-check {
+    justify-self: center;
+  }
+  .dashboard-theme-scope .pv :is(.pv-pick, .pv-bulk, .pv-columns) > .sc-check {
+    width: 20px;
+    height: 20px;
+  }
+  .dashboard-theme-scope .pv-pick {
+    width: 44px;
+    min-height: 44px;
+  }
+  /* Picture, name and facts, then price and stock on one line, as products do. */
+  .dashboard-theme-scope .pv-table > ul > .pv-row {
+    grid-template:
+      "pick thumb name actions" auto
+      "pick thumb sums actions" auto
+      / 32px 44px minmax(0, 1fr) auto;
+    gap: 2px 12px;
+  }
+  .dashboard-theme-scope .pv-table .pv-row,
+  [dir="rtl"] .dashboard-theme-scope .pv-table .pv-row {
+    padding: 10px 0;
+  }
+  .dashboard-theme-scope .pv-row > .pv-pick {
+    grid-area: pick;
+  }
+  .dashboard-theme-scope .pv-row > .sc-thumb {
+    grid-area: thumb;
+  }
+  .dashboard-theme-scope .pv-row > .pv-name {
+    grid-area: name;
+  }
+  .dashboard-theme-scope .pv-row > .pv-actions {
+    grid-area: actions;
+  }
+  /* The name opens the window, and so does the menu. */
+  .dashboard-theme-scope .pv-actions > .pv-edit.sc-btn,
+  .dashboard-theme-scope .pv-status[data-on="true"] {
+    display: none;
+  }
+  .dashboard-theme-scope .pv-name {
+    position: relative;
+  }
+  .dashboard-theme-scope .pv-name > .sc-row-button::after {
+    content: "";
+    position: absolute;
+    inset: -8px 0;
+  }
+  .dashboard-theme-scope .pv-table {
+    border-width: 1px 0 0;
+    border-radius: 0;
+  }
+  .dashboard-theme-scope .pv-pick,
+  .dashboard-theme-scope .pv-columns > .sc-check {
+    margin-inline-start: -12px;
+  }
+  .dashboard-theme-scope .pv-actions {
+    margin-inline-end: -12px;
+  }
+  .dashboard-theme-scope .pv-sums {
+    grid-area: sums;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 10px;
+  }
+  .dashboard-theme-scope .pv-sums .sc-stock {
+    gap: 5px;
+  }
+  .dashboard-theme-scope .pv-sums .sc-stock > b {
+    min-width: 0;
+  }
+  .dashboard-theme-scope .pv-sums > .pv-price {
+    display: flex;
+    order: -1;
+    align-items: baseline;
+    gap: 6px;
+  }
+  .dashboard-theme-scope .pv-word {
+    display: inline;
+    font-size: 12px;
+  }
+  .dashboard-theme-scope .pv-bulk {
+    border-radius: 0;
+  }
+  .dashboard-theme-scope .pf-editor .pf-group .pv-bulk .pv-bulk-price > input[inputmode] {
+    height: 40px;
+    block-size: 40px;
+  }
+  .dashboard-theme-scope .pv-suggestions > button {
+    min-height: 44px;
+    padding-inline: 14px;
+    font-size: 13px;
+  }
+  .dashboard-theme-scope .pf-editor .pv-check {
+    min-height: 44px;
+  }
+  .dashboard-theme-scope .pf-editor .pv-check > .sc-check {
+    width: 20px;
+    height: 20px;
+  }
+  .dashboard-theme-scope .sc-dialog.is-wide:has(.pv-editor) {
+    max-width: none;
+    max-height: 92dvh;
+  }
+}
+@media (max-width: 767px) {
+  .dashboard-theme-scope .pv-editor {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .dashboard-theme-scope .pv-main {
+    border-inline-end: 0;
+  }
+  .dashboard-theme-scope .pv-side {
+    position: static;
+    border-block-start: 1px solid var(--ds-line-soft);
+  }
+  .dashboard-theme-scope .pv-image {
+    width: 140px;
+  }
+  .dashboard-theme-scope .pv-custom {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .dashboard-theme-scope .pv-custom > .sc-btn {
+    grid-column: 1 / -1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-theme-scope .pv-skeleton > i {
+    animation: none;
+  }
+  .dashboard-theme-scope .pv-fold > summary > svg {
+    transition: none;
+  }
+}
