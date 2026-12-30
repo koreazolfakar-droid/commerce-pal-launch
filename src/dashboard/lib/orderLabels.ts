@@ -4,7 +4,9 @@ import type { DashboardLanguage } from "@/dashboard/lib/format";
 const PAYMENT_METHODS: Record<string, Record<DashboardLanguage, string>> = {
   cash: { en: "Cash", ar: "نقداً" },
   card: { en: "Card", ar: "بطاقة" },
+  cash_on_delivery: { en: "Cash on delivery", ar: "الدفع عند الاستلام" },
   whish: { en: "Whish", ar: "Whish" },
+  whish_money: { en: "Whish", ar: "Whish" },
   transfer: { en: "Transfer", ar: "تحويل" },
 };
 

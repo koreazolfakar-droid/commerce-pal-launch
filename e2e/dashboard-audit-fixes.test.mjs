@@ -49,6 +49,7 @@ for (const page of ["Customers", "Orders"]) {
       filter: "all",
       status: "all",
       paymentStatus: "all",
+      delivery: "all",
       sort: "newest",
       requestVersion: { current: 0 },
       queryKey: "fixture-query",

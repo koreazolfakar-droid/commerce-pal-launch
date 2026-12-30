@@ -1,28 +1,26 @@
 import { useLanguage } from "@/dashboard/i18n";
+import Pill, { type PillTone } from "@/dashboard/components/page/Pill";
 import type { ShoppingBag } from "lucide-react";
+
+/** One tone per state, the same on every page that shows an order. */
+const STATUS_TONES: Record<string, PillTone> = {
+  new: "info",
+  confirmed: "neutral",
+  processing: "warn",
+  ready: "info",
+  "out for delivery": "info",
+  delivered: "good",
+  done: "good",
+  cancelled: "bad",
+  paid: "good",
+  unpaid: "plain",
+  refunded: "neutral",
+  "partially refunded": "neutral",
+};
 
 export function StatusBadge({ status }: { status: string }) {
   const { t } = useLanguage();
-  const normalized = status.toLowerCase();
-  const tone =
-    normalized === "delivered" || normalized === "done" || normalized === "paid"
-      ? "bg-emerald-50 text-emerald-700 ring-emerald-100"
-      : normalized === "processing" || normalized === "confirmed" || normalized === "ready"
-        ? "bg-blue-50 text-blue-700 ring-blue-100"
-        : normalized === "out for delivery"
-          ? "bg-sky-50 text-sky-700 ring-sky-100"
-          : normalized === "cancelled" || normalized === "refunded"
-            ? "bg-rose-50 text-rose-700 ring-rose-100"
-            : "bg-amber-50 text-amber-700 ring-amber-100";
-
-  return (
-    <span
-      className={`inline-flex max-w-full items-center gap-1.5 rounded-full px-2.5 py-1 text-[9px] font-bold ring-1 ${tone}`}
-    >
-      <span className="size-1.5 shrink-0 rounded-full bg-current" />
-      <span className="truncate">{t(status)}</span>
-    </span>
-  );
+  return <Pill tone={STATUS_TONES[status.toLowerCase()] ?? "neutral"}>{t(status)}</Pill>;
 }
 
 export function StatCard({

@@ -5,6 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { looseSupabase } from "@/integrations/supabase/looseClient";
 import type { Tables } from "@/integrations/supabase/types";
 import { getDashboardRole } from "@/dashboard/data/catalog";
+import { loadDashboardProductThumbnails } from "@/dashboard/data/home";
 
 type OrderRow = Tables<"store_orders"> & {
   public_order_number: string;
@@ -40,6 +41,10 @@ export type DashboardOrderListItem = {
   customerEmail: string | null;
   itemSummary: string;
   itemCount: number;
+  /** Order lines (products), whatever their quantities. */
+  lineCount: number;
+  /** Pictures of the first products, for the list. */
+  images: string[];
   total: number;
   currency: string;
   paymentStatus: DashboardPaymentStatus;
@@ -100,6 +105,8 @@ export type DashboardOrderDetail = {
   discountTotal: number;
   total: number;
   source: string;
+  /** The customer's account, when the order was placed signed in. */
+  customerUserId: string | null;
   deliveryType: DashboardDeliveryType;
   deliveryLocation: unknown;
   version: number;
@@ -228,6 +235,7 @@ export async function listDashboardOrders(input?: {
   search?: string;
   status?: "all" | DashboardOrderStatus;
   paymentStatus?: "all" | DashboardPaymentStatus;
+  deliveryType?: "all" | DashboardDeliveryType;
   sort?: DashboardOrdersSort;
   page?: number;
   pageSize?: number;
@@ -241,6 +249,7 @@ export async function listDashboardOrders(input?: {
   const search = input?.search?.trim() ?? "";
   const status = input?.status ?? "all";
   const paymentStatus = input?.paymentStatus ?? "all";
+  const deliveryType = input?.deliveryType ?? "all";
   const sort = input?.sort ?? "newest";
 
   let query = supabase
@@ -252,6 +261,7 @@ export async function listDashboardOrders(input?: {
 
   if (status !== "all") query = query.eq("status", status);
   if (paymentStatus !== "all") query = query.eq("payment_status", paymentStatus);
+  if (deliveryType !== "all") query = query.eq("delivery_type", deliveryType);
 
   const filter = orderSearchFilter(search);
   if (filter.kind === "orderNumber") {
@@ -307,23 +317,28 @@ export async function listDashboardOrders(input?: {
   >[];
 
   const orderIds = rows.map((row) => row.id);
-  let items: Pick<OrderItemRow, "order_id" | "title" | "quantity">[] = [];
+  type ListItemRow = Pick<OrderItemRow, "order_id" | "title" | "quantity" | "product_id">;
+  let items: ListItemRow[] = [];
   if (orderIds.length) {
     const itemResult = await supabase
       .from("store_order_items")
-      .select("order_id,title,quantity")
+      .select("order_id,title,quantity,product_id")
       .in("order_id", orderIds)
       .order("created_at", { ascending: true });
     throwIfError(itemResult.error, "Loading order item summaries failed");
     items = itemResult.data ?? [];
   }
 
-  const itemsByOrder = new Map<string, Pick<OrderItemRow, "order_id" | "title" | "quantity">[]>();
+  const itemsByOrder = new Map<string, ListItemRow[]>();
   for (const item of items) {
     const current = itemsByOrder.get(item.order_id) ?? [];
     current.push(item);
     itemsByOrder.set(item.order_id, current);
   }
+  // Pictures are a help, not the list: a failure leaves the grey tiles.
+  const pictures = await loadDashboardProductThumbnails(
+    items.map((item) => item.product_id ?? ""),
+  ).catch((): Record<string, string> => ({}));
 
   return {
     total: orderResult.count ?? 0,
@@ -346,6 +361,8 @@ export async function listDashboardOrders(input?: {
         customerEmail: row.customer_email,
         itemSummary: preview + (orderItems.length > 2 ? ` +${orderItems.length - 2} more` : ""),
         itemCount,
+        lineCount: orderItems.length,
+        images: orderItems.slice(0, 2).map((item) => pictures[item.product_id ?? ""] ?? ""),
         total: Number(row.total) || 0,
         currency: row.currency,
         paymentStatus: paymentFromRow(row.payment_status),
@@ -380,6 +397,43 @@ export async function listSupportAccountOrders(customerId: string, page = 0, fil
     total: result.count ?? 0,
     hasMore: (result.count ?? 0) > start + size,
   };
+}
+
+/** Every order that matches the list's filters, page after page, for the CSV export. */
+export async function listDashboardOrdersForExport(
+  input: Omit<NonNullable<Parameters<typeof listDashboardOrders>[0]>, "page" | "pageSize">,
+  limit = 5000,
+): Promise<{ orders: DashboardOrderListItem[]; total: number }> {
+  const orders: DashboardOrderListItem[] = [];
+  const seen = new Set<string>();
+  for (let page = 1; ; page += 1) {
+    const next = await listDashboardOrders({ ...input, page, pageSize: 100 });
+    // A new order shifts the pages while they load: never write one twice.
+    for (const order of next.orders) {
+      if (seen.has(order.id)) continue;
+      seen.add(order.id);
+      orders.push(order);
+    }
+    if (next.orders.length < 100 || orders.length >= limit)
+      return { orders: orders.slice(0, limit), total: next.total };
+  }
+}
+
+/** How many orders the same account placed before this one, cancelled ones left out. */
+export async function countPreviousCustomerOrders(
+  order: Pick<DashboardOrderDetail, "id" | "customerUserId" | "createdAt">,
+): Promise<number | null> {
+  if (!order.customerUserId) return null;
+  await requireDashboardStaff();
+  const { count, error } = await supabase
+    .from("store_orders")
+    .select("id", { count: "exact", head: true })
+    .eq("customer_user_id", order.customerUserId)
+    .neq("id", order.id)
+    .neq("status", "cancelled")
+    .lt("created_at", order.createdAt);
+  throwIfError(error, "Counting earlier orders failed");
+  return count ?? 0;
 }
 
 export async function getDashboardOrder(id: string): Promise<DashboardOrderDetail | null> {
@@ -446,6 +500,7 @@ export async function getDashboardOrder(id: string): Promise<DashboardOrderDetai
     discountTotal: Number(order.discount_total) || 0,
     total: Number(order.total) || 0,
     source: order.source,
+    customerUserId: order.customer_user_id ?? null,
     deliveryType:
       order.delivery_type === "paid" || order.delivery_type === "free"
         ? order.delivery_type

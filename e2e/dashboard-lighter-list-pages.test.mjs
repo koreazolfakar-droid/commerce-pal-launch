@@ -5,12 +5,13 @@ import { readFile } from "node:fs/promises";
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), "utf8");
 
 test("orders and products show each status count once, in the tabs", async () => {
-  const [orders, products, tabs] = await Promise.all([
+  const [orders, products, tabs, stages] = await Promise.all([
     read("src/dashboard/pages/OrdersPage.tsx"),
     read("src/dashboard/pages/ProductsPage.tsx"),
     read("src/dashboard/components/layout/ListStatusTabs.tsx"),
+    read("src/dashboard/components/page/StageStrip.tsx"),
   ]);
-  assert.match(orders, /<ListStatusTabs/);
+  assert.match(orders, /<StageStrip/);
   assert.doesNotMatch(orders, /<StatCard/);
   assert.match(products, /<ListStatusTabs<StatusFilter>/);
   assert.doesNotMatch(products, /dashboard-catalog-metrics/);
@@ -18,6 +19,8 @@ test("orders and products show each status count once, in the tabs", async () =>
   assert.match(products, /\{t\("Low stock"\)\}[\s\S]{0,80}lowStock/);
   // Tabs keep the pressed state that tests and screen readers rely on.
   assert.match(tabs, /aria-pressed=\{active\}/);
+  assert.match(stages, /aria-pressed=\{value === all\.value\}/);
+  assert.match(stages, /aria-pressed=\{value === stage\.value\}/);
   // Item counts read as words, not "unit s".
   assert.doesNotMatch(orders, /"s"\}/);
   assert.match(orders, /t\(order\.itemCount === 1 \? "unit" : "units"\)/);
