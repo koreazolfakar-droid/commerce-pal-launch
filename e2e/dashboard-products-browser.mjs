@@ -8,6 +8,7 @@ const origin = process.env.SPACE_CALL_DASHBOARD_ORIGIN || "http://127.0.0.1:4173
 const prices = [];
 const stocks = [];
 let refusePrice = "";
+let refuseStock = false;
 
 function fixtures(url, request) {
   const rpc = url.pathname.match(/\/rpc\/(\w+)$/)?.[1];
@@ -20,6 +21,11 @@ function fixtures(url, request) {
   }
   if (rpc === "set_store_inventory_stock_v2") {
     stocks.push(args);
+    if (refuseStock)
+      return {
+        status: 409,
+        json: { message: "Inventory changed in another session. Refresh and try again." },
+      };
     return { json: [{ new_stock: args.p_stock }] };
   }
   return dashboardSampleData(url, request);
@@ -75,11 +81,32 @@ try {
   await page.getByRole("button", { name: "Edit stock", exact: true }).click();
   const sheet = page.getByRole("dialog", { name: "Edit stock" });
   await sheet.getByRole("spinbutton", { name: /Redmi/ }).fill("15");
+  refuseStock = true;
+  await sheet.getByRole("button", { name: "Save 1 changes" }).click();
+  await sheet.getByText("Stock now: 9.").waitFor();
+  assert.equal(await sheet.getByRole("spinbutton", { name: /Redmi/ }).inputValue(), "15");
+  refuseStock = false;
+  stocks.length = 0;
+  await page.mouse.click(5, 5);
+  assert.ok(await sheet.isVisible(), "a press outside keeps the typed counts");
   await sheet.getByRole("button", { name: "Save 1 changes" }).click();
   await sheet.waitFor({ state: "detached" });
   assert.equal(stocks.length, 1);
   assert.equal(stocks[0].p_stock, 15);
   assert.equal(stocks[0].p_expected_stock, 9);
+
+  assert.equal(
+    await page.evaluate(() => document.activeElement?.textContent?.trim()),
+    "Edit stock",
+    "the keyboard goes back to where it was",
+  );
+
+  // A price that would round to nothing is never offered.
+  await page.getByRole("button", { name: "Edit price", exact: true }).click();
+  await dialog.getByRole("button", { name: "One price", exact: true }).click();
+  await dialog.getByRole("spinbutton").fill("0.001");
+  assert.ok(await dialog.getByRole("button", { name: "Change 0 prices" }).isDisabled());
+  await page.keyboard.press("Escape");
 
   // Status asks first; the grid is remembered.
   await page.getByRole("button", { name: "Change status", exact: true }).click();

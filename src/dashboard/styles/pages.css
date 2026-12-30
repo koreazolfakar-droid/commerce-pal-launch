@@ -247,6 +247,7 @@ html:not(.dark) .dashboard-theme-scope {
   flex: none;
   width: var(--thumb);
   height: var(--thumb);
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   place-items: center;
   overflow: hidden;
   border-radius: calc(var(--thumb) * 0.22);
@@ -969,7 +970,8 @@ html:not(.dark) .dashboard-theme-scope {
 
 /* -------------------------------------------------------- tabs with links */
 
-.dashboard-theme-scope .sc-tabs-row {
+.dashboard-theme-scope .sc-tabs-row.sc-tabs-row {
+  position: static;
   display: flex;
   align-items: flex-end;
   gap: 16px;
@@ -1295,8 +1297,9 @@ html:not(.dark) .dashboard-theme-scope {
   text-align: center;
 }
 .dashboard-theme-scope .sc-foot.is-inside {
+  min-height: 40px;
   margin: 0;
-  padding: 8px 16px;
+  padding: 4px 16px;
   border-block-start: 1px solid var(--ds-line-soft);
 }
 
@@ -1312,7 +1315,7 @@ html:not(.dark) .dashboard-theme-scope {
   font-weight: 500;
 }
 .dashboard-theme-scope .sc-stock-word {
-  font-size: 11.5px;
+  font-size: 12px;
 }
 .dashboard-theme-scope :is(.sc-stock, .sc-stock-text)[data-stock="low"] {
   --stock: var(--sc-warn);
@@ -1385,6 +1388,10 @@ html:not(.dark) .dashboard-theme-scope {
   max-width: 0;
   min-width: 220px;
 }
+/* As drawn: a name keeps its own direction inside the row. */
+.dashboard-theme-scope :is(.sc-product-cell, .sc-product-open) .sc-one-line {
+  inline-size: auto;
+}
 .dashboard-theme-scope .sc-product-cell > button {
   width: 100%;
   gap: 12px;
@@ -1419,7 +1426,7 @@ html:not(.dark) .dashboard-theme-scope {
   margin-block-start: 4px;
 }
 .dashboard-theme-scope .sc-stock-text {
-  font-size: 11.5px;
+  font-size: 12px;
 }
 .dashboard-theme-scope .sc-page-size {
   display: inline-flex;
@@ -1467,6 +1474,16 @@ html:not(.dark) .dashboard-theme-scope {
     height: 130px;
     border-radius: 9px;
   }
+  .dashboard-theme-scope .sc-product-grid .sc-product-facts {
+    padding-inline-end: 34px;
+  }
+  .dashboard-theme-scope .sc-products [data-view="grid"] .sc-select-all {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 16px 0;
+    color: var(--sc-ink2);
+  }
   .dashboard-theme-scope .sc-product-grid .sc-thumb > svg {
     width: 34px;
     height: 34px;
@@ -1508,11 +1525,11 @@ html:not(.dark) .dashboard-theme-scope {
   .dashboard-theme-scope .sc-products > .sc-tools {
     order: 0;
   }
-  .dashboard-theme-scope .sc-products > .sc-tabs-row {
+  .dashboard-theme-scope .sc-products > .sc-tabs-row.sc-tabs-row {
     order: 1;
     align-items: center;
     gap: 8px;
-    margin-inline: -14px;
+    margin: 0 -14px;
     padding-inline: 14px;
     overflow-x: auto;
     border: 0;
@@ -1566,7 +1583,7 @@ html:not(.dark) .dashboard-theme-scope {
     font-size: 13px;
     font-weight: 500;
   }
-  .dashboard-theme-scope .sc-tabs-row .dashboard-view > button {
+  .dashboard-theme-scope .dashboard-list-views.is-quiet.is-quiet .dashboard-view > button {
     height: 30px;
     color: inherit;
     font-weight: 500;
@@ -1655,14 +1672,8 @@ html:not(.dark) .dashboard-theme-scope {
     position: sticky;
     z-index: 20;
     inset-block-start: var(--dashboard-top);
-    flex-wrap: nowrap;
     border-radius: 0;
-    overflow-x: auto;
-    scrollbar-width: none;
     white-space: nowrap;
-  }
-  .dashboard-theme-scope .sc-products .sc-bulk:has(.sc-more-menu) {
-    overflow: visible;
   }
   .dashboard-theme-scope .sc-field-line > select,
   .dashboard-theme-scope .sc-choices-list > label {
@@ -1767,13 +1778,17 @@ html:not(.dark) .dashboard-theme-scope {
   flex: 1;
   min-width: 0;
 }
-.dashboard-theme-scope .sc-field > input {
+.dashboard-theme-scope .sc-field > input.sc-field-input {
   width: 100%;
   min-width: 0;
   height: 100%;
+  min-height: 0;
+  padding: 0;
   border: 0;
+  border-radius: 0;
   outline: none;
   background: transparent;
+  box-shadow: none;
   color: var(--color-foreground);
   font-size: 14px;
 }
@@ -1801,7 +1816,7 @@ html:not(.dark) .dashboard-theme-scope {
   .dashboard-theme-scope .sc-field {
     height: 44px;
   }
-  .dashboard-theme-scope .sc-field > input {
+  .dashboard-theme-scope .sc-field > input.sc-field-input {
     font-size: 16px;
   }
   .dashboard-theme-scope .sc-dialog-foot > .sc-btn {

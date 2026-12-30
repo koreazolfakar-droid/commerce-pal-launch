@@ -6,7 +6,7 @@ import { useLanguage } from "@/dashboard/i18n";
 import { readPreference, writePreference } from "@/dashboard/lib/preferenceStorage";
 
 type View = { name: string; query: string };
-type Preset = View & { icon?: LucideIcon; count?: number | null };
+type Preset = View & { label?: string; icon?: LucideIcon; count?: number | null };
 export default function DashboardListViews({
   scope,
   keys,
@@ -20,7 +20,7 @@ export default function DashboardListViews({
   /** Plain links beside the page's tabs instead of a row of buttons. */
   quiet?: boolean;
 }) {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const [path, navigate] = useLocation();
   const search = useSearch();
   const [saved, setSaved] = useState<View[]>([]);
@@ -102,7 +102,7 @@ export default function DashboardListViews({
               <Check className="dashboard-view-check size-3.5" aria-hidden="true" />
             )}
             <PresetIcon icon={presetAt(index)?.icon} />
-            {index < presets.length ? t(view.name) : view.name}
+            {index < presets.length ? (presetAt(index)?.label ?? t(view.name)) : view.name}
             {typeof presetAt(index)?.count === "number" ? (
               <span className="dashboard-view-count" aria-hidden="true">
                 {presetAt(index)?.count}
@@ -134,14 +134,21 @@ export default function DashboardListViews({
         }}
       >
         {quiet ? <span aria-hidden="true">+</span> : <BookmarkPlus className="size-3.5" />}
-        {t("Save view")}
+        {quiet && lang === "ar" ? "حفظ عرض" : t("Save view")}
       </button>
       {editing && (
         <form
           className="dashboard-view-form"
+          onKeyDown={(event) => {
+            if (event.key === "Escape") setEditing(false);
+          }}
           onSubmit={(event) => {
             event.preventDefault();
-            if (!trimmedName || !filterQuery || (full && !replaces)) return;
+            if (!trimmedName || (full && !replaces)) return;
+            if (!filterQuery) {
+              toast.info(t("Choose a filter first, then save it as a view."));
+              return;
+            }
             persist(
               [
                 ...saved.filter((view) => view.name !== trimmedName),

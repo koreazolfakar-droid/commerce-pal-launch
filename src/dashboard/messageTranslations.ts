@@ -124,6 +124,11 @@ export const messageTranslationsAr: Record<string, string> = {
   "A text field exceeds its limit.": "في حقل نص أطول من الحد المسموح.",
   "Compare-at price is below selling price.": "السعر قبل الخصم أقل من سعر البيع.",
   "Compare-at price must be zero or greater.": "السعر قبل الخصم لازم يكون صفراً أو أكثر.",
+  "invalid variant price or stock": "السعر أو المخزون مش مقبول لهالنسخة.",
+  "This price was changed somewhere else. Check the new one, then try again.":
+    "هالسعر تغيّر من مكان تاني. شوف الجديد وجرّب مرة تانية.",
+  "Unable to load the versions.": "ما قدرنا نجيب النسخ.",
+  "Unable to save.": "ما انحفظ التعديل.",
   "Enter a valid variant price.": "اكتب سعراً صحيحاً للنسخة.",
   "Variant price must be zero or greater.": "سعر النسخة لازم يكون صفراً أو أكثر.",
   "Variant stock must be a non-negative whole number.":

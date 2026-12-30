@@ -8,6 +8,7 @@ export default function Dialog({
   title,
   subtitle,
   busy = false,
+  typed = false,
   wide = false,
   onClose,
   footer,
@@ -17,6 +18,8 @@ export default function Dialog({
   subtitle?: ReactNode;
   /** While a change is being saved the dialog cannot be closed. */
   busy?: boolean;
+  /** Something was typed: a press outside must not throw it away. */
+  typed?: boolean;
   wide?: boolean;
   onClose: () => void;
   footer?: ReactNode;
@@ -33,7 +36,7 @@ export default function Dialog({
       className="sc-dialog-back"
       role="presentation"
       onMouseDown={(event) => {
-        if (event.target === event.currentTarget) close();
+        if (event.target === event.currentTarget && !typed) close();
       }}
     >
       <div

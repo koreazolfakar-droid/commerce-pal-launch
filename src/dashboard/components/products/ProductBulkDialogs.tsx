@@ -5,7 +5,7 @@ import type { DashboardProduct } from "@/dashboard/data/catalog";
 import { setInventoryStock } from "@/dashboard/data/inventory";
 import { useLanguage } from "@/dashboard/i18n";
 import { formatMoney } from "@/dashboard/lib/format";
-import { toast } from "@/dashboard/lib/toast";
+import { localizeMessage, toast } from "@/dashboard/lib/toast";
 import { shownVariantTitle } from "@/dashboard/lib/variantTitle";
 import { broadcastStorefrontRefresh, invalidateNativeStoreCache } from "@/lib/nativeStore";
 import { Loader2 } from "lucide-react";
@@ -42,14 +42,22 @@ function useBulkVariants(products: DashboardProduct[]) {
       current = false;
     };
   }, [ids, attempt]);
-  return { variants, error, reload: () => setAttempt((value) => value + 1) };
+  /** After a refusal: the numbers as they are now, keeping what was typed. */
+  const refresh = async () => {
+    try {
+      setVariants(await loadBulkVariants(ids.split(",")));
+    } catch {
+      // The list already on screen stays; the reason of the refusal is shown.
+    }
+  };
+  return { variants, error, refresh, reload: () => setAttempt((value) => value + 1) };
 }
 
 function LoadState({ error, onRetry }: { error: string; onRetry: () => void }) {
   const { t } = useLanguage();
   return error ? (
     <div className="sc-notice" data-tone="bad" role="alert">
-      <span className="grow">{error}</span>
+      <span className="grow">{localizeMessage(error)}</span>
       <button type="button" className="sc-link" onClick={onRetry}>
         {t("Retry")}
       </button>
@@ -77,11 +85,22 @@ function VersionName({ product, variant }: { product?: DashboardProduct; variant
   );
 }
 
+function NoVersions() {
+  const { lang } = useLanguage();
+  return (
+    <p className="sc-muted py-6">
+      {lang === "ar"
+        ? "هالمنتجات ما إلها نسخ بعد. افتح المنتج واحفظو مرة لينعمل إلو نسخة."
+        : "These products have no versions yet. Open the product and save it once to create one."}
+    </p>
+  );
+}
+
 /** One price rule for every version of the chosen products, shown before it is saved. */
 export function BulkPriceDialog({ products, onClose, onSaved }: Props) {
   const { t, lang } = useLanguage();
   const ar = lang === "ar";
-  const { variants, error, reload } = useBulkVariants(products);
+  const { variants, error, refresh, reload } = useBulkVariants(products);
   const [mode, setMode] = useState<Mode>("up");
   const [amount, setAmount] = useState("");
   const [saving, setSaving] = useState(false);
@@ -93,6 +112,7 @@ export function BulkPriceDialog({ products, onClose, onSaved }: Props) {
     amount.trim() !== "" &&
     Number.isFinite(value) &&
     value > 0 &&
+    (mode !== "set" || cents(value) >= 0.01) &&
     (mode !== "down" || value < 100) &&
     (mode !== "up" || value <= 1000) &&
     value <= 9_999_999;
@@ -110,8 +130,13 @@ export function BulkPriceDialog({ products, onClose, onSaved }: Props) {
           variant,
           price,
           changed: valid && price !== variant.price,
-          // The crossed-out price must stay above the price.
-          blocked: variant.compareAt !== null && price > variant.compareAt,
+          // The crossed-out price must stay above the price, and nothing is free.
+          blocked:
+            valid && price <= 0
+              ? ("zero" as const)
+              : variant.compareAt !== null && price > variant.compareAt
+                ? ("compare" as const)
+                : null,
         };
       }),
     [mode, valid, value, variants],
@@ -156,15 +181,16 @@ export function BulkPriceDialog({ products, onClose, onSaved }: Props) {
           : `${count} product ${count === 1 ? "price" : "prices"} changed.`,
       );
     }
-    setSaving(false);
     if (Object.keys(failed).length) {
       setDone(saved);
       setProblems(failed);
+      await refresh();
       toast.error(
         ar
           ? `${Object.keys(failed).length} منتج ما تغيّر سعرو. السبب مكتوب تحت اسمو.`
           : `${Object.keys(failed).length} products kept their price. The reason is under each name.`,
       );
+      setSaving(false);
     } else onClose();
   };
 
@@ -177,6 +203,7 @@ export function BulkPriceDialog({ products, onClose, onSaved }: Props) {
           : `${products.length} selected products, with all their versions.`
       }
       busy={saving}
+      typed={amount !== ""}
       onClose={onClose}
       footer={
         <>
@@ -209,7 +236,11 @@ export function BulkPriceDialog({ products, onClose, onSaved }: Props) {
               type="button"
               aria-pressed={mode === key}
               disabled={saving}
-              onClick={() => setMode(key)}
+              onClick={() => {
+                // 1000 dollars must never turn into 1000 percent.
+                if ((mode === "set") !== (key === "set")) setAmount("");
+                setMode(key);
+              }}
             >
               {label}
             </button>
@@ -220,6 +251,7 @@ export function BulkPriceDialog({ products, onClose, onSaved }: Props) {
             {mode === "set" ? (ar ? "السعر بالدولار" : "Price in USD") : ar ? "النسبة" : "Percent"}
           </span>
           <input
+            className="sc-field-input"
             type="number"
             inputMode="decimal"
             min="0"
@@ -234,7 +266,9 @@ export function BulkPriceDialog({ products, onClose, onSaved }: Props) {
           <span aria-hidden="true">{mode === "set" ? "$" : "%"}</span>
         </label>
       </div>
-      {variants ? (
+      {variants && !variants.length ? (
+        <NoVersions />
+      ) : variants ? (
         <ul className="sc-lines">
           {plan.map(({ variant, price, changed, blocked }) => (
             <li key={variant.id} className="sc-side-row">
@@ -243,11 +277,15 @@ export function BulkPriceDialog({ products, onClose, onSaved }: Props) {
                 <VersionName product={byId.get(variant.productId)} variant={variant} />
                 {blocked || problems[variant.productId] ? (
                   <span className="sc-sub-line sc-bad">
-                    {blocked
+                    {blocked === "zero"
                       ? ar
-                        ? `أعلى من السعر قبل الخصم (${money(variant.compareAt ?? 0)})، فالمنتج ما رح يتغيّر.`
-                        : `Above the price before discount (${money(variant.compareAt ?? 0)}), so this product stays as it is.`
-                      : problems[variant.productId]}
+                        ? "بيصير السعر صفر، فالمنتج ما رح يتغيّر."
+                        : "The price would become zero, so this product stays as it is."
+                      : blocked
+                        ? ar
+                          ? `أعلى من السعر قبل الخصم (\u2066${money(variant.compareAt ?? 0)}\u2069)، فالمنتج ما رح يتغيّر.`
+                          : `Above the price before discount (${money(variant.compareAt ?? 0)}), so this product stays as it is.`
+                        : localizeMessage(problems[variant.productId])}
                   </span>
                 ) : null}
               </div>
@@ -256,10 +294,15 @@ export function BulkPriceDialog({ products, onClose, onSaved }: Props) {
                   <span className="sc-good">{ar ? "انحفظ" : "Saved"}</span>
                 ) : (
                   <>
-                    <bdi dir="ltr" className={changed && !blocked ? "is-old" : "sc-strong"}>
+                    <bdi
+                      dir="ltr"
+                      className={
+                        changed && !blockedProducts.has(variant.productId) ? "is-old" : "sc-strong"
+                      }
+                    >
                       {money(variant.price)}
                     </bdi>
-                    {changed && !blocked ? (
+                    {changed && !blockedProducts.has(variant.productId) ? (
                       <bdi dir="ltr" className="sc-strong">
                         {money(price)}
                       </bdi>
@@ -281,7 +324,7 @@ export function BulkPriceDialog({ products, onClose, onSaved }: Props) {
 export function BulkStockDialog({ products, onClose, onSaved }: Props) {
   const { t, lang } = useLanguage();
   const ar = lang === "ar";
-  const { variants, error, reload } = useBulkVariants(products);
+  const { variants, error, refresh, reload } = useBulkVariants(products);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const [problems, setProblems] = useState<Record<string, string>>({});
@@ -315,7 +358,6 @@ export function BulkStockDialog({ products, onClose, onSaved }: Props) {
       }
     }
     setDone(saved);
-    setSaving(false);
     if (count) {
       onSaved();
       toast.success(
@@ -326,6 +368,10 @@ export function BulkStockDialog({ products, onClose, onSaved }: Props) {
     }
     if (Object.keys(failed).length) {
       setProblems(failed);
+      // The refused counts are read again, so the next try starts from the truth.
+      await refresh();
+      setDone({});
+      setSaving(false);
       toast.error(
         ar
           ? `${Object.keys(failed).length} نسخة ما انحفظت. السبب مكتوب تحت اسمها.`
@@ -343,6 +389,7 @@ export function BulkStockDialog({ products, onClose, onSaved }: Props) {
           : "Type how many you have now. Every change goes into the stock history."
       }
       busy={saving}
+      typed={Object.keys(drafts).length > 0}
       onClose={onClose}
       footer={
         <>
@@ -361,7 +408,9 @@ export function BulkStockDialog({ products, onClose, onSaved }: Props) {
         </>
       }
     >
-      {variants ? (
+      {variants && !variants.length ? (
+        <NoVersions />
+      ) : variants ? (
         <ul className="sc-lines">
           {variants.map((variant) => {
             const product = byId.get(variant.productId);
@@ -376,16 +425,18 @@ export function BulkStockDialog({ products, onClose, onSaved }: Props) {
                   <VersionName product={product} variant={variant} />
                   {variant.serialTracked || problems[variant.id] ? (
                     <span className={`sc-sub-line${problems[variant.id] ? " sc-bad" : ""}`}>
-                      {problems[variant.id] ??
-                        (ar
+                      {problems[variant.id]
+                        ? `${localizeMessage(problems[variant.id])} ${ar ? `المخزون هلّق ${variant.stock}.` : `Stock now: ${variant.stock}.`}`
+                        : ar
                           ? "مخزونو بيتبع أرقام IMEI، فبيتغيّر من الاستلام والبيع بس."
-                          : "Its stock follows IMEI numbers, so only receiving and sales change it.")}
+                          : "Its stock follows IMEI numbers, so only receiving and sales change it."}
                     </span>
                   ) : null}
                 </div>
                 <label className="sc-field is-count">
                   <span className="sr-only">{ar ? `كمية ${name}` : `Stock of ${name}`}</span>
                   <input
+                    className="sc-field-input"
                     type="number"
                     inputMode="numeric"
                     min="0"

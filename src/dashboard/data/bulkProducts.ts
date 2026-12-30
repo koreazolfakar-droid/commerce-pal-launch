@@ -67,17 +67,25 @@ export async function loadBulkVariants(productIds: string[]): Promise<BulkVarian
 /**
  * New prices for one product's versions, all or none. Everything else goes back
  * exactly as it was read; the stock baseline makes the server keep whatever a
- * sale changed in the meantime.
+ * sale changed in the meantime. A price somebody else changed since the list was
+ * read is never overwritten: the product is refused and shown again as it is now.
  */
 export async function saveBulkPrices(
   productId: string,
   changes: { variant: BulkVariant; price: number }[],
 ): Promise<void> {
+  const now = new Map((await loadBulkVariants([productId])).map((row) => [row.id, row]));
+  const fresh = changes.map(({ variant, price }) => {
+    const current = now.get(variant.id);
+    if (!current || current.price !== variant.price || current.compareAt !== variant.compareAt)
+      throw new Error("This price was changed somewhere else. Check the new one, then try again.");
+    return { variant: current, price };
+  });
   const { error } = await supabase.rpc(
     "save_store_advanced_variants" as never,
     rpcArgs({
       p_product_id: productId,
-      p_batch: changes.map(({ variant: { row }, price }) => ({
+      p_batch: fresh.map(({ variant: { row }, price }) => ({
         id: row.id,
         p_title: row.title,
         p_sku: row.sku ?? "",

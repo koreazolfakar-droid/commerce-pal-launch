@@ -161,9 +161,10 @@ export default function ProductsPage() {
   const selectAllRef = useRef<HTMLInputElement>(null);
   const mobileSelectAllRef = useRef<HTMLInputElement>(null);
 
-  const load = useCallback(async () => {
+  /** `quiet` keeps the list on screen: used after a change saved from it. */
+  const load = useCallback(async (quiet = false) => {
     const request = ++requestId.current;
-    setLoading(true);
+    if (!quiet) setLoading(true);
     try {
       const [products, brandRows, categoryRows] = await Promise.all([
         listDashboardProducts(),
@@ -179,7 +180,7 @@ export default function ProductsPage() {
       setError("");
     } catch (cause) {
       if (request !== requestId.current) return;
-      setError(cause instanceof Error ? cause.message : "Unable to load products.");
+      if (!quiet) setError(cause instanceof Error ? cause.message : "Unable to load products.");
     } finally {
       if (request === requestId.current) setLoading(false);
     }
@@ -207,7 +208,7 @@ export default function ProductsPage() {
       if (status !== "All" && product.status !== status) return false;
       if (brandIds.length && !brandIds.includes(product.brandId ?? "")) return false;
       if (categoryId && product.categoryId !== categoryId) return false;
-      if (stock === "out" && product.stock !== 0) return false;
+      if (stock === "out" && product.stock > 0) return false;
       if (stock === "low" && !(product.stock > 0 && product.stock <= 10)) return false;
       if (stock === "available" && product.stock <= 0) return false;
       return true;
@@ -332,7 +333,7 @@ export default function ProductsPage() {
 
   const ar = lang === "ar";
   const known = !loading && !error;
-  const locked = working || loading || Boolean(error) || pendingBulk !== null || bulkEdit !== null;
+  const locked = working || loading || Boolean(error) || pendingBulk !== null;
   const categoryName = (id: string) => {
     const category = categories.find((row) => row.id === id);
     return category ? (ar && category.nameAr ? category.nameAr : category.name) : "—";
@@ -523,6 +524,9 @@ export default function ProductsPage() {
             {t("Clear filters")}
           </button>
         )}
+        <button type="button" onClick={() => void load()} className="sc-btn is-tall">
+          <RefreshCw aria-hidden="true" /> {t("Refresh")}
+        </button>
         <button
           type="button"
           onClick={() => navigate("/dashboard/products/new")}
@@ -563,14 +567,14 @@ export default function ProductsPage() {
           <BulkPriceDialog
             products={bulkEdit.products}
             onClose={() => setBulkEdit(null)}
-            onSaved={() => void load()}
+            onSaved={() => void load(true)}
           />
         ) : null}
         {bulkEdit?.kind === "stock" ? (
           <BulkStockDialog
             products={bulkEdit.products}
             onClose={() => setBulkEdit(null)}
-            onSaved={() => void load()}
+            onSaved={() => void load(true)}
           />
         ) : null}
         {importing ? (
@@ -579,7 +583,7 @@ export default function ProductsPage() {
             title={ar ? "استيراد منتجات" : "Import products"}
             onClose={() => setImporting(false)}
           >
-            <ProductCsvImport categories={categories} onImported={() => void load()} />
+            <ProductCsvImport categories={categories} onImported={() => void load(true)} />
           </Dialog>
         ) : null}
       </Suspense>
@@ -646,6 +650,7 @@ export default function ProductsPage() {
             },
             {
               name: "Out of stock",
+              label: ar ? "نفد" : undefined,
               query: "stock=out",
               icon: X,
               count: known ? outOfStock : null,
@@ -704,7 +709,7 @@ export default function ProductsPage() {
         <div className="sc-chips">
           {brandIds.length ? (
             <FilterChip onRemove={() => setBrandIds([])}>
-              {t("Brand")}:{" "}
+              {ar ? "العلامة" : t("Brand")}:{" "}
               {brandIds
                 .map((id) => brands.find((brand) => brand.id === id)?.name ?? "—")
                 .join(ar ? "، " : ", ")}
@@ -929,6 +934,7 @@ export default function ProductsPage() {
                         <span className="sc-sub-line">
                           <bdi>{product.brand || t("No brand")}</bdi> ·{" "}
                           {categoryLabel(product) || t("Uncategorized")}
+                          {product.variantCount > 1 ? ` · ${versions(product)}` : ""}
                         </span>
                         <span className="sc-product-facts" title={versionsTitle(product)}>
                           <bdi dir="ltr" className="font-semibold">
