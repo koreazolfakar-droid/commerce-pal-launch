@@ -75,6 +75,8 @@ function harness() {
       MONEY_LOCALE: "en-US",
       dashboardLocale: (lang) => (lang === "ar" ? "ar-u-nu-latn" : "en-US"),
     },
+    "@/dashboard/components/page/Pill": { default: "Pill" },
+    "@/dashboard/hooks/useMediaQuery": { useMediaQuery: () => false },
     "@/dashboard/data/home": {
       loadDashboardHomeSnapshot(period) {
         return new Promise((resolve, reject) => requests.push({ period, resolve, reject }));
@@ -82,6 +84,7 @@ function harness() {
       // The comparison and pictures never block the report; leave them pending.
       loadDashboardHomePreviousPeriod: () => new Promise(() => {}),
       loadDashboardProductThumbnails: () => new Promise(() => {}),
+      loadDashboardOrderThumbnails: () => new Promise(() => {}),
     },
     "@/dashboard/data/orders": {
       loadDashboardOrderStats: () => new Promise(() => {}),

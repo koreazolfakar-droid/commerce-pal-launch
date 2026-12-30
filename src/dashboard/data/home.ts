@@ -216,3 +216,26 @@ export async function loadDashboardProductThumbnails(
   for (const row of rows) thumbs[row.product_id] ??= row.url as string;
   return thumbs;
 }
+
+/** The first pictured product of each order, for lists that show orders. */
+export async function loadDashboardOrderThumbnails(
+  orderIds: string[],
+): Promise<Record<string, string>> {
+  const ids = [...new Set(orderIds.filter(Boolean))];
+  if (!ids.length) return {};
+  await requireDashboardStaff();
+  const { data, error } = await looseSupabase
+    .from("store_order_items")
+    .select("order_id,product_id")
+    .in("order_id", ids)
+    .order("created_at", { ascending: true });
+  throwIfError(error, "Loading order pictures failed");
+  const rows = (data ?? []) as { order_id: string; product_id: string | null }[];
+  const pictures = await loadDashboardProductThumbnails(rows.map((row) => row.product_id ?? ""));
+  const thumbs: Record<string, string> = {};
+  for (const row of rows) {
+    const picture = pictures[row.product_id ?? ""];
+    if (picture) thumbs[row.order_id] ??= picture;
+  }
+  return thumbs;
+}

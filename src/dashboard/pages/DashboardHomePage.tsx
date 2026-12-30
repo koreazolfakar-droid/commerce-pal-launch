@@ -39,6 +39,7 @@ import { useLocation } from "wouter";
 import {
   loadDashboardHomePreviousPeriod,
   loadDashboardHomeSnapshot,
+  loadDashboardOrderThumbnails,
   loadDashboardProductThumbnails,
   type DashboardHomeSnapshot,
   type DashboardHomeTrendPoint,
@@ -51,6 +52,8 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { useCustomerAuth } from "@/components/customer-auth/CustomerAuthProvider";
 import { loadSupportUnreadCount } from "@/lib/supportChat";
+import Pill, { type PillTone } from "@/dashboard/components/page/Pill";
+import { useMediaQuery } from "@/dashboard/hooks/useMediaQuery";
 import { MONEY_LOCALE, dashboardLocale } from "@/dashboard/lib/format";
 
 type ReportPeriod = 1 | 7 | 30 | 90;
@@ -64,7 +67,7 @@ const HOME_PERIODS: ReportPeriod[] = [1, 7, 30, 90];
 const ORDER_STATUS_TONES: Record<string, Tone> = {
   new: "info",
   pending: "warning",
-  confirmed: "info",
+  confirmed: "neutral",
   processing: "warning",
   ready: "warning",
   out_for_delivery: "info",
@@ -85,6 +88,14 @@ function statusLabel(value: string) {
   const text = value.replace(/_/g, " ").trim();
   return text ? text.charAt(0).toUpperCase() + text.slice(1).toLowerCase() : "—";
 }
+
+const PILL_TONES: Record<Tone, PillTone> = {
+  success: "good",
+  warning: "warn",
+  danger: "bad",
+  info: "info",
+  neutral: "neutral",
+};
 
 function StatusPill({ value, tones }: { value: string; tones: Record<string, Tone> }) {
   const { t } = useLanguage();
@@ -355,6 +366,9 @@ export function DashboardReport({ analyticsView = false }: { analyticsView?: boo
   const [orderStats, setOrderStats] = useState<DashboardOrderStats | null>(null);
   const [unpaid, setUnpaid] = useState<{ count: number; total: number } | null>(null);
   const [thumbs, setThumbs] = useState<Record<string, string>>({});
+  const [orderThumbs, setOrderThumbs] = useState<Record<string, string>>({});
+  // Phones show the chart alone in the sales card; its controls sit further down.
+  const phone = useMediaQuery("(max-width: 767px)");
   const { user } = useCustomerAuth();
   const unread = useQuery({
     queryKey: ["support-unread", user?.id],
@@ -401,6 +415,19 @@ export function DashboardReport({ analyticsView = false }: { analyticsView?: boo
       current = false;
     };
   }, [analyticsView, topProductIds]);
+
+  // One product picture for each recent order.
+  const recentOrderIds = (snapshot?.recentOrders ?? []).map((order) => order.id).join(",");
+  useEffect(() => {
+    if (analyticsView || !recentOrderIds) return;
+    let current = true;
+    void loadDashboardOrderThumbnails(recentOrderIds.split(","))
+      .then((value) => current && setOrderThumbs(value))
+      .catch(() => undefined);
+    return () => {
+      current = false;
+    };
+  }, [analyticsView, recentOrderIds]);
 
   const load = useCallback(
     async (manual = false) => {
@@ -560,13 +587,16 @@ export function DashboardReport({ analyticsView = false }: { analyticsView?: boo
   const ar = lang === "ar";
   // "Needs you", as in the approved mockup: new orders, unpaid orders, out of
   // stock, low stock, unread messages. Only what has something waiting shows.
+  /** Arabic counts 2 to 10 in the plural, 1 and 11 up in the singular. */
+  const counted = (count: number, one: string, few: string) =>
+    count >= 2 && count <= 10 ? few : one;
   const needsYou = analyticsView
     ? []
     : [
         {
           key: "new",
           count: orderStats?.new ?? 0,
-          title: ar ? "طلبات جديدة" : "New orders",
+          title: ar ? counted(orderStats?.new ?? 0, "طلب جديد", "طلبات جديدة") : "New orders",
           detail: ar ? "بانتظار التأكيد" : "Waiting to be confirmed",
           href: "/dashboard/orders?status=new",
           icon: ShoppingBag,
@@ -575,10 +605,10 @@ export function DashboardReport({ analyticsView = false }: { analyticsView?: boo
         {
           key: "unpaid",
           count: unpaid?.count ?? 0,
-          title: ar ? "طلبات غير مدفوعة" : "Unpaid orders",
-          detail: unpaid
-            ? `${money(unpaid.total)} ${ar ? "لسا ما انقبضت" : "not collected yet"}`
-            : "",
+          title: ar
+            ? counted(unpaid?.count ?? 0, "طلب غير مدفوع", "طلبات غير مدفوعة")
+            : "Unpaid orders",
+          detail: unpaid ? `${money(unpaid.total)} ${ar ? "ما انقبضت" : "not collected yet"}` : "",
           href: "/dashboard/orders?payment=unpaid",
           icon: CreditCard,
           tone: "warning" as Tone,
@@ -586,7 +616,9 @@ export function DashboardReport({ analyticsView = false }: { analyticsView?: boo
         {
           key: "out",
           count: snapshot.outOfStockVariants,
-          title: ar ? "نفد من المخزون" : "Out of stock",
+          title: ar
+            ? counted(snapshot.outOfStockVariants, "منتج نفد", "منتجات نفدت")
+            : "Out of stock",
           detail: ar ? "منتجات كمّيتها صفر" : "Items at zero",
           href: "/dashboard/inventory?attention=out",
           icon: AlertTriangle,
@@ -604,7 +636,7 @@ export function DashboardReport({ analyticsView = false }: { analyticsView?: boo
         {
           key: "messages",
           count: unreadCount,
-          title: ar ? "رسائل جديدة" : "New messages",
+          title: ar ? counted(unreadCount, "رسالة جديدة", "رسائل جديدة") : "New messages",
           detail: ar ? "من العملاء" : "From customers",
           href: "/dashboard/messages",
           icon: MessageCircle,
@@ -741,12 +773,42 @@ export function DashboardReport({ analyticsView = false }: { analyticsView?: boo
     const hiddenProducts = Math.max(0, snapshot.productCount - snapshot.activeProductCount);
     const lastPoint = chartData.length ? chartData[chartData.length - 1] : null;
     // Five evenly spaced dates under the chart, the last one included.
+    // Phones have room for the first and the last one only.
     const homeTicks =
-      chartData.length > 5
-        ? [0, 1, 2, 3, 4].map(
-            (step) => chartData[Math.round((step * (chartData.length - 1)) / 4)].date,
-          )
-        : chartData.map((point) => point.date);
+      phone && chartData.length > 2
+        ? [chartData[0].date, chartData[chartData.length - 1].date]
+        : chartData.length > 5
+          ? [0, 1, 2, 3, 4].map(
+              (step) => chartData[Math.round((step * (chartData.length - 1)) / 4)].date,
+            )
+          : chartData.map((point) => point.date);
+    // Three quiet lines at the quarters, as in the mockup.
+    const quarterLines = ({
+      offset,
+    }: {
+      offset: { top?: number | string; height?: number | string };
+    }) =>
+      [0.25, 0.5, 0.75].map((part) => Number(offset.top ?? 0) + Number(offset.height ?? 0) * part);
+    // The first and last dates hang inward, so the chart's edges never cut them.
+    const dateTick = ({
+      x,
+      y,
+      payload,
+    }: {
+      x?: number | string;
+      y?: number | string;
+      payload?: { value?: string };
+    }) => {
+      const value = payload?.value ?? "";
+      const anchor =
+        value === homeTicks[0] ? "start" : value === homeTicks.at(-1) ? "end" : "middle";
+      return (
+        <text x={x} y={y} dy="0.71em" textAnchor={anchor} {...axisTick}>
+          {/* The chart is drawn left to right; an Arabic date still reads right to left. */}
+          {ar ? `\u2067${xAxisProps.tickFormatter(value)}\u2069` : xAxisProps.tickFormatter(value)}
+        </text>
+      );
+    };
     const paymentLabel = (value: string) => {
       const key = value.toLowerCase();
       if (ar && key === "unpaid") return "غير مدفوع";
@@ -761,6 +823,59 @@ export function DashboardReport({ analyticsView = false }: { analyticsView?: boo
         : ar
           ? `${integer(snapshotPeriod)} ${snapshotPeriod === 7 ? "أيام" : "يوم"}`
           : `${snapshotPeriod} days`;
+    const metricToggle = (
+      <div role="group" aria-label={t("Chart metric")} className="sc-ov-segment sc-home-seg">
+        {(["revenue", "orders"] as ChartMetric[]).map((metric) => (
+          <button
+            key={metric}
+            type="button"
+            aria-pressed={chartMetric === metric}
+            onClick={() => setChartMetric(metric)}
+          >
+            {t(metric === "revenue" ? "Revenue" : "Orders")}
+          </button>
+        ))}
+      </div>
+    );
+    const trendStats = (
+      <dl className="sc-home-stats">
+        <div>
+          <dt>{t("Daily average")}</dt>
+          <dd>{formatMetric(trendSummary.average)}</dd>
+        </div>
+        <div>
+          <dt>{t("Best day")}</dt>
+          <dd>
+            {trendSummary.best ? (
+              <>
+                <bdi>{formatMetric(trendSummary.best[chartMetric])}</bdi>{" "}
+                <span className="sc-home-muted">
+                  {chartDate(trendSummary.best, locale, { month: "short", day: "numeric" })}
+                </span>
+              </>
+            ) : (
+              "—"
+            )}
+          </dd>
+        </div>
+        <div>
+          <dt>
+            {chartMetric === "revenue"
+              ? ar
+                ? "أيام فيها مبيعات"
+                : "Days with sales"
+              : ar
+                ? "أيام فيها طلبات"
+                : "Days with orders"}
+          </dt>
+          <dd>
+            {ar
+              ? `${integer(trendSummary.activeDays)} من ${integer(trendSummary.days)}`
+              : `${integer(trendSummary.activeDays)} of ${integer(trendSummary.days)}`}
+          </dd>
+        </div>
+      </dl>
+    );
     const exportReport = () =>
       downloadCsv(`space-call-report-${snapshotPeriod}d.csv`, [
         ["Metric", "Value", "Period start", "Period end"],
@@ -808,7 +923,7 @@ export function DashboardReport({ analyticsView = false }: { analyticsView?: boo
             <button
               type="button"
               disabled={loading || refreshing || period !== snapshotPeriod || Boolean(error)}
-              className="dashboard-button sc-home-ghost"
+              className="dashboard-button sc-home-ghost sc-home-export"
               onClick={exportReport}
               aria-label={t("Export report")}
               data-place="head"
@@ -858,7 +973,9 @@ export function DashboardReport({ analyticsView = false }: { analyticsView?: boo
             </h2>
             {needsTotal ? (
               <span className="sc-home-muted">
-                {ar ? `${integer(needsTotal)} أشيا` : `${integer(needsTotal)} items`}
+                {ar
+                  ? `${integer(needsTotal)} ${needsTotal > 10 ? "شي" : "أشيا"}`
+                  : `${integer(needsTotal)} items`}
               </span>
             ) : null}
           </div>
@@ -932,22 +1049,7 @@ export function DashboardReport({ analyticsView = false }: { analyticsView?: boo
                   <p className="sc-home-muted">{periodLabel}</p>
                 )}
               </div>
-              <div
-                role="group"
-                aria-label={t("Chart metric")}
-                className="sc-ov-segment sc-home-seg"
-              >
-                {(["revenue", "orders"] as ChartMetric[]).map((metric) => (
-                  <button
-                    key={metric}
-                    type="button"
-                    aria-pressed={chartMetric === metric}
-                    onClick={() => setChartMetric(metric)}
-                  >
-                    {t(metric === "revenue" ? "Revenue" : "Orders")}
-                  </button>
-                ))}
-              </div>
+              {phone ? null : metricToggle}
             </div>
             <div
               className="dashboard-chart sc-ov-chart sc-home-chart"
@@ -971,7 +1073,11 @@ export function DashboardReport({ analyticsView = false }: { analyticsView?: boo
                     data={chartData}
                     margin={{ top: 8, right: 12, left: 12, bottom: 0 }}
                   >
-                    <CartesianGrid vertical={false} stroke="var(--ds-line-soft)" />
+                    <CartesianGrid
+                      vertical={false}
+                      stroke="var(--ds-line-soft)"
+                      horizontalCoordinatesGenerator={quarterLines}
+                    />
                     <XAxis {...xAxisProps} />
                     <YAxis hide domain={[0, "auto"]} />
                     {tooltip}
@@ -998,11 +1104,16 @@ export function DashboardReport({ analyticsView = false }: { analyticsView?: boo
                         <stop offset="1" stopColor="var(--dashboard-accent)" stopOpacity={0} />
                       </linearGradient>
                     </defs>
-                    <CartesianGrid vertical={false} stroke="var(--ds-line-soft)" />
+                    <CartesianGrid
+                      vertical={false}
+                      stroke="var(--ds-line-soft)"
+                      horizontalCoordinatesGenerator={quarterLines}
+                    />
                     <XAxis
                       {...xAxisProps}
                       interval={0}
                       ticks={homeTicks}
+                      tick={dateTick}
                       padding={{ left: 4, right: 4 }}
                     />
                     <YAxis hide domain={[0, "auto"]} />
@@ -1052,43 +1163,7 @@ export function DashboardReport({ analyticsView = false }: { analyticsView?: boo
                 </ResponsiveContainer>
               )}
             </div>
-            <dl className="sc-home-stats">
-              <div>
-                <dt>{t("Daily average")}</dt>
-                <dd>{formatMetric(trendSummary.average)}</dd>
-              </div>
-              <div>
-                <dt>{t("Best day")}</dt>
-                <dd>
-                  {trendSummary.best ? (
-                    <>
-                      <bdi>{formatMetric(trendSummary.best[chartMetric])}</bdi>{" "}
-                      <span className="sc-home-muted">
-                        {chartDate(trendSummary.best, locale, { month: "short", day: "numeric" })}
-                      </span>
-                    </>
-                  ) : (
-                    "—"
-                  )}
-                </dd>
-              </div>
-              <div>
-                <dt>
-                  {chartMetric === "revenue"
-                    ? ar
-                      ? "أيام فيها مبيعات"
-                      : "Days with sales"
-                    : ar
-                      ? "أيام فيها طلبات"
-                      : "Days with orders"}
-                </dt>
-                <dd>
-                  {ar
-                    ? `${integer(trendSummary.activeDays)} من ${integer(trendSummary.days)}`
-                    : `${integer(trendSummary.activeDays)} of ${integer(trendSummary.days)}`}
-                </dd>
-              </div>
-            </dl>
+            {phone ? null : trendStats}
           </section>
 
           <div className="sc-home-kpis dashboard-home-primary-metrics">
@@ -1110,7 +1185,7 @@ export function DashboardReport({ analyticsView = false }: { analyticsView?: boo
                     ) : (
                       <>
                         <bdi dir="ltr">{signed.format(orderDifference)}</bdi>{" "}
-                        {ar ? "عن قبل" : "vs before"}
+                        {phone ? null : ar ? "عن قبل" : "vs before"}
                       </>
                     )}
                   </span>
@@ -1130,7 +1205,13 @@ export function DashboardReport({ analyticsView = false }: { analyticsView?: boo
               </p>
               <div className="sc-home-kpi-row">
                 <span className="sc-home-kpi-value" dir="ltr">
-                  {money(averageOrder)}
+                  {phone
+                    ? new Intl.NumberFormat(MONEY_LOCALE, {
+                        style: "currency",
+                        currency: "USD",
+                        maximumFractionDigits: 0,
+                      }).format(averageOrder)
+                    : money(averageOrder)}
                 </span>
                 {(() => {
                   const change = percentChange(averageOrder, averageBefore);
@@ -1171,6 +1252,13 @@ export function DashboardReport({ analyticsView = false }: { analyticsView?: boo
           </div>
         </div>
 
+        {phone ? (
+          <section className="dashboard-panel sc-home-trend" aria-label={t("Chart metric")}>
+            {metricToggle}
+            {trendStats}
+          </section>
+        ) : null}
+
         <div className="sc-home-lower">
           <section className="dashboard-panel sc-home-box" aria-labelledby="sc-home-orders-title">
             <div className="sc-home-box-head">
@@ -1195,8 +1283,17 @@ export function DashboardReport({ analyticsView = false }: { analyticsView?: boo
                         onClick={() => navigate(`/dashboard/orders/${order.id}`)}
                         className="dashboard-recent-order-row sc-home-order"
                       >
-                        <span className="sc-home-avatar" aria-hidden="true">
-                          {name.trim().charAt(0).toUpperCase() || "#"}
+                        <span className="sc-home-thumb" data-size="small" aria-hidden="true">
+                          {orderThumbs[order.id] ? (
+                            <img
+                              src={orderThumbs[order.id]}
+                              alt=""
+                              loading="lazy"
+                              referrerPolicy="no-referrer"
+                            />
+                          ) : (
+                            <Package className="size-4" />
+                          )}
                         </span>
                         <span className="sc-home-order-main">
                           <span className="sc-home-order-name">
@@ -1215,14 +1312,25 @@ export function DashboardReport({ analyticsView = false }: { analyticsView?: boo
                             </time>
                           </span>
                         </span>
-                        <span className="sc-home-order-status">
-                          <StatusPill value={order.status} tones={ORDER_STATUS_TONES} />
+                        {/* Columns on wide screens; one line under the name on phones. */}
+                        <span className="sc-home-order-states">
+                          <span className="sc-home-order-status">
+                            <Pill
+                              tone={
+                                PILL_TONES[
+                                  ORDER_STATUS_TONES[order.status.toLowerCase()] ?? "neutral"
+                                ]
+                              }
+                            >
+                              {t(statusLabel(order.status.toLowerCase()))}
+                            </Pill>
+                          </span>
+                          <span className="sc-home-order-pay">
+                            {paymentLabel(order.paymentStatus)}
+                          </span>
                         </span>
-                        <span className="sc-home-order-pay">
-                          {paymentLabel(order.paymentStatus)}
-                        </span>
-                        <span className="sc-home-order-total" dir="ltr">
-                          {money(order.total, order.currency || "USD")}
+                        <span className="sc-home-order-total">
+                          <bdi dir="ltr">{money(order.total, order.currency || "USD")}</bdi>
                         </span>
                       </button>
                     </li>
@@ -1272,7 +1380,7 @@ export function DashboardReport({ analyticsView = false }: { analyticsView?: boo
                     <span className="sc-home-top-figures">
                       <span dir="ltr">{money(product.revenue)}</span>
                       <span className="sc-home-muted">
-                        {integer(product.quantity)} {t("sold")}
+                        {integer(product.quantity)} {ar ? "مبيع" : t("sold")}
                       </span>
                     </span>
                   </li>
