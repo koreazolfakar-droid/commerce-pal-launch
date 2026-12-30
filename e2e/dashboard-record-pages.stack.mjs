@@ -465,6 +465,9 @@ test("the three-dot menus of categories, brands and their products open whole", 
       ]) {
         await page.setViewportSize({ width, height });
         const at = `${path} in ${lang} at ${width}px`;
+        // Phones show the list or one record: go back to the list first.
+        const back = page.getByRole("button", { name: /^(Back to|العودة)/ });
+        if (await back.isVisible()) await back.click();
         for (const { name } of [rows[2], rows[0]]) await useMenu(page, name, at);
         // The first one's product, in the panel beside or below the list.
         await page

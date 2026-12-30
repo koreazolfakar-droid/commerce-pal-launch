@@ -60,7 +60,7 @@ test("relationship tools preserve existing collection memberships and use confir
   assert.match(data, /assigned: false as const/);
   assert.match(data, /store_purchase_order_items/);
   assert.match(data, /store_suppliers/);
-  assert.match(page, /BrandRelationshipPanel key=\{selected.id\}/);
+  assert.match(page, /<BrandRelationshipPanel\s+key=\{selected.id\}/);
   assert.match(page, /Brand quick actions/);
 });
 

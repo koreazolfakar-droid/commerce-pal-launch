@@ -396,6 +396,73 @@ const tables = {
   store_procurement_locations: locations,
 };
 
+// Categories and brands as their own pages read them.
+const catalogText = [
+  ["Phones, tablets and watches from the Galaxy line.", "samsung.png", true],
+  ["iPhone and everything around it.", "apple.svg", true],
+  ["", "anker.svg", false],
+  ["", "xiaomi.svg", false],
+  ["Chargers, cables and hubs.", null, false],
+];
+brands.forEach((brand, index) => {
+  const [description, logo, featured] = catalogText[index];
+  Object.assign(brand, {
+    description,
+    logo_url: logo && `/brand-logos/${logo}`,
+    cover_image_url: null,
+    is_visible: index !== 4,
+    is_featured: featured,
+    sort_order: index + 1,
+    seo_title: index ? null : "Samsung in Lebanon | Space Call",
+    seo_description: null,
+    created_at: iso(90 - index),
+    updated_at: iso(index * 3),
+  });
+});
+categories.forEach((category, index) => {
+  Object.assign(category, {
+    description: index ? "" : "Phones with official warranty and delivery to all of Lebanon.",
+    image_url: null,
+    icon: ["Smartphone", "BatteryCharging", "Cable", "Headphones"][index],
+    sort_order: index + 1,
+    is_featured: index < 2,
+    seo_title: null,
+    seo_description: null,
+    created_at: iso(90 - index),
+    updated_at: iso(index * 3),
+  });
+});
+categories[0].spec_template = {
+  sections: [
+    {
+      title: "Display",
+      titleAr: "الشاشة",
+      fields: [
+        { key: "display_size", label: "Screen size", labelAr: "حجم الشاشة", unit: "inches" },
+        { key: "display_type", label: "Panel technology", labelAr: "نوع الشاشة" },
+      ],
+    },
+    {
+      title: "Performance",
+      titleAr: "الأداء",
+      fields: [{ key: "ram", label: "RAM", labelAr: "الرام", unit: "GB" }],
+    },
+  ],
+};
+tables.store_collections = [
+  { id: uuid(1101), title: "Eid gifts", handle: "eid-gifts", is_active: true },
+  { id: uuid(1102), title: "Back to school", handle: "back-to-school", is_active: false },
+];
+tables.store_collection_products = [
+  { collection_id: uuid(1101), product_id: products[0].id },
+  { collection_id: uuid(1101), product_id: products[6].id },
+  { collection_id: uuid(1102), product_id: products[6].id },
+];
+tables.store_purchase_order_items = [
+  { id: uuid(1201), purchase_order_id: uuid(802), product_id: products[0].id },
+  { id: uuid(1202), purchase_order_id: uuid(802), product_id: products[6].id },
+];
+
 const rpcs = {
   get_dashboard_home_snapshot: home,
   get_dashboard_order_stats: () => ({

@@ -4,66 +4,84 @@ import test from "node:test";
 
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), "utf8");
 
-test("brand and category rows share the same responsive action surface", async () => {
-  const [actions, brands, categories] = await Promise.all([
-    read("src/dashboard/components/CatalogRowActions.tsx"),
+test("brand and category rows share one row and one set of actions", async () => {
+  const [row, brands, categories, css] = await Promise.all([
+    read("src/dashboard/components/catalog/CatalogRow.tsx"),
     read("src/dashboard/components/brands/BrandList.tsx"),
     read("src/dashboard/components/categories/CategoryList.tsx"),
+    read("src/dashboard/styles/categories-brands.css"),
   ]);
 
-  assert.match(actions, /bottom-\[calc\(4\.75rem\+env\(safe-area-inset-bottom\)\)\]/);
-  assert.match(actions, /z-\[60\]/);
-  assert.match(actions, /lg:absolute/);
-  assert.match(actions, /lg:top-11/);
-  assert.match(actions, /aria-haspopup="menu"/);
-
-  assert.match(brands, /CatalogRowActions/);
-  assert.match(categories, /CatalogRowActions/);
-  assert.match(brands, /view === "list" && !reorderMode/);
-  assert.match(brands, /aria-pressed=\{view === value\}/);
-  assert.match(brands, /grid-cols-1 gap-3 @min-\[360px\]:grid-cols-2 @min-\[660px\]:grid-cols-3 @min-\[900px\]:grid-cols-4/);
-  assert.match(brands, /min-h-\[140px\]/);
+  for (const list of [brands, categories]) {
+    assert.match(list, /<CatalogRow\s/);
+    assert.match(list, /useRecordActions\(\)/);
+    for (const action of [
+      "onEdit",
+      "onViewProducts",
+      "onAddProduct",
+      "onToggleFeatured",
+      "onToggleActive",
+      "onDuplicate",
+      "onDelete",
+    ])
+      assert.match(list, new RegExp(`${action}: \\(\\) =>`));
+  }
+  assert.match(row, /aria-current=\{selected \? "true" : undefined\}/);
+  assert.match(brands, /view === "grid" \? "cb-cards" : "cb-rows"/);
   assert.match(brands, /aria-label=\{t\("Add product to"\)/);
   assert.match(brands, /Assign Products/);
-  assert.match(categories, /min-h-\[72px\]/);
-  assert.match(categories, /size-11 shrink-0/);
+  assert.match(
+    css,
+    /\.cb-cards \{\s*display: grid;\s*grid-template-columns: repeat\(auto-fill, minmax\(min\(200px, 100%\), 1fr\)\)/,
+  );
+  // Phones: a row high enough for a finger.
+  assert.match(css, /max-width: 1023px[\s\S]*\.cb-row-open \{\s*gap: 12px;\s*min-height: 64px/);
 });
 
-test("Brands use adaptive master-detail layout while Categories retain their existing navigation", async () => {
-  const [brands, categories] = await Promise.all([
+test("both pages keep the list beside the open record, and one at a time on phones", async () => {
+  const [brands, categories, record, products, css] = await Promise.all([
     read("src/dashboard/pages/BrandsPage.tsx"),
     read("src/dashboard/pages/CategoriesPage.tsx"),
+    read("src/dashboard/components/catalog/useCatalogRecord.ts"),
+    read("src/dashboard/components/catalog/CatalogProducts.tsx"),
+    read("src/dashboard/styles/categories-brands.css"),
   ]);
 
-  assert.match(brands, /xl:grid-cols-\[minmax\(0,0\.7fr\)_minmax\(0,1fr\)\]/);
-  assert.doesNotMatch(brands, /lg:sticky lg:top-\[6\.5rem\]/);
+  assert.match(css, /min-width: 1024px[\s\S]*grid-template-columns: 300px minmax\(0, 1fr\)/);
+  assert.match(css, /min-width: 1240px[\s\S]*grid-template-columns: 340px minmax\(0, 1fr\)/);
+  assert.match(css, /\.cb-split\[data-open\] > \.cb-master \{\s*display: none/);
+  assert.match(record, /const single = !beside \|\| grid/);
+  assert.match(record, /window\.history\.back\(\)/);
+
+  for (const page of [brands, categories]) {
+    assert.match(page, /useCatalogRecord\(\s*view === "grid"/);
+    assert.match(page, /className="cb-split"/);
+    assert.match(page, /requestDelete\(selected\)/);
+    assert.match(page, /aria-busy=\{deleting\}/);
+    assert.match(page, /<CatalogProducts\s/);
+    assert.match(page, /tab === "products" \?/);
+  }
   assert.match(brands, /id="brand-list"/);
   assert.match(brands, /id="brand-details"/);
   assert.match(brands, /Back to brands/);
-  assert.match(brands, /visibleProducts\.map/);
-  assert.match(brands, /brand-relationships-details/);
+  assert.match(brands, /<BrandRelationshipPanel/);
   assert.match(brands, /Assign Products/);
   assert.match(brands, /Delete Brand/);
-  assert.match(brands, /requestDelete\(selected\)/);
-  assert.match(brands, /aria-busy=\{deleting\}/);
-
-  assert.match(categories, /lg:grid-cols-\[320px_minmax\(0,1fr\)\]/);
-  assert.match(categories, /xl:grid-cols-\[340px_minmax\(0,1fr\)\]/);
-  assert.match(categories, /lg:sticky lg:top-\[6\.5rem\]/);
-  assert.match(categories, /window\.innerWidth < 1024/);
   assert.match(categories, /id="category-list"/);
   assert.match(categories, /id="category-details"/);
   assert.match(categories, /Back to categories/);
-  assert.match(categories, /selected\.image/);
-  assert.match(categories, /CategoryGlyph slug=\{selected\.slug\}/);
+  assert.match(categories, /Delete Category/);
+  assert.match(products, /visibleProducts = products\.slice/);
+  assert.match(products, /visibleProducts\.map/);
 });
 
-
 test("catalog editors and brand marks stay visually consistent across viewports", async () => {
-  const [brandMark, brandForm, categoryForm] = await Promise.all([
+  const [brandMark, brandForm, categoryForm, shell, css] = await Promise.all([
     read("src/dashboard/components/brands/BrandMark.tsx"),
     read("src/dashboard/components/brands/BrandForm.tsx"),
     read("src/dashboard/components/categories/CategoryForm.tsx"),
+    read("src/dashboard/components/catalog/CatalogFormDialog.tsx"),
+    read("src/dashboard/styles/categories-brands.css"),
   ]);
 
   assert.match(brandMark, /imageShape/);
@@ -71,29 +89,39 @@ test("catalog editors and brand marks stay visually consistent across viewports"
   assert.match(brandMark, /max-h-\[52%\] max-w-\[90%\]/);
   assert.match(brandMark, /setImageFailed\(false\)/);
 
-  for (const form of [brandForm, categoryForm]) {
-    assert.match(form, /sticky bottom-0 grid grid-cols-2 gap-2/);
-    assert.match(form, /sm:flex sm:justify-end/);
-    assert.match(form, /w-full.*sm:w-auto/);
-  }
+  // One form for both: the body scrolls between a fixed head and the save buttons.
+  for (const form of [brandForm, categoryForm]) assert.match(form, /<CatalogFormDialog\s/);
+  assert.match(shell, /className="cb-form-body"[\s\S]*className="sc-dialog-foot"/);
+  assert.match(css, /\.cb-form-body \{[^}]*overflow-y: auto/);
+  assert.match(css, /max-width: 1023px[\s\S]*\.cb-form-dialog \{[^}]*height: 100dvh/);
 
-  assert.match(categoryForm, /CategoryGlyph slug=\{draft\.slug \|\| draft\.name \|\| "category"\}/);
+  assert.match(categoryForm, /slug: draft\.slug \|\| draft\.name \|\| "category"/);
 });
 
 test("brand editor and action menus use theme tokens and accessible controls", async () => {
-  const [form, actions, list, page] = await Promise.all([
+  const [form, shell, toggle, menu, list, page, css] = await Promise.all([
     read("src/dashboard/components/brands/BrandForm.tsx"),
-    read("src/dashboard/components/CatalogRowActions.tsx"),
+    read("src/dashboard/components/catalog/CatalogFormDialog.tsx"),
+    read("src/dashboard/components/catalog/CatalogSwitch.tsx"),
+    read("src/dashboard/components/page/MoreMenu.tsx"),
     read("src/dashboard/components/brands/BrandList.tsx"),
     read("src/dashboard/pages/BrandsPage.tsx"),
+    read("src/dashboard/styles/categories-brands.css"),
   ]);
-  assert.match(form, /role="switch"/);
-  assert.match(form, /aria-checked=\{checked\}/);
-  assert.match(form, /bg-card\/95/);
-  assert.match(actions, /onKeyDown/);
-  assert.match(actions, /event.key === "Escape"/);
-  assert.match(list, /await onBulkUpdate\?\.\(checkedIds, patch\)/);
-  assert.match(page, /const selected = listBrands\.find/);
-  assert.match(page, /visibleProducts = assignedProducts\.slice/);
+  assert.match(form, /<CatalogSwitch\s/);
+  assert.match(toggle, /role="switch"/);
+  assert.match(toggle, /aria-checked=\{checked\}/);
+  assert.match(shell, /role="dialog"[\s\S]*aria-modal="true"/);
+  assert.match(shell, /useDashboardModal\(requestClose, !covered\)/);
+  assert.match(css, /\.cb-form-section \{[^}]*border: 1px solid var\(--color-border\)/);
+  for (const source of [form, shell, toggle, list, page])
+    assert.doesNotMatch(source, /slate-|indigo-|font-black|#[0-9a-f]{6}/i);
+  assert.match(menu, /onKeyDown/);
+  assert.match(menu, /event.key === "Escape"/);
+  assert.match(list, /await onBulkUpdate\(checkedIds, patch\)/);
+  assert.match(
+    page,
+    /filteredBrands\.find\(\(brand\) => brand\.id === record\.item\) \?\? filteredBrands\[0\]/,
+  );
   assert.match(page, /return saved.length === ids.length/);
 });

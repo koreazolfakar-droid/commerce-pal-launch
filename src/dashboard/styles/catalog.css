@@ -1,5 +1,5 @@
 /*
- * Catalog area: Collections, Collection detail, Categories, Brands.
+ * Catalog area: Collections and Collection detail.
  * Builds on list-pages.css (sc-list-*): one panel holds tabs, toolbar and
  * rows. Neutral surfaces, 1px borders, 13px controls, 12px minimum text,
  * primary colour only for the primary action and the active state.
@@ -482,7 +482,7 @@
   font-size: 0.8125rem;
 }
 
-/* ---------- Categories and Brands workspaces ---------- */
+/* ---------- Lists ---------- */
 
 /* Old surfaces: drop the soft drop shadows and the 1rem radius. */
 .dashboard-theme-scope .sc-catalog :is(.rounded-2xl) {
@@ -495,97 +495,6 @@
 /* Tabs + toolbar for the master list (status counts live in the tabs). */
 .dashboard-theme-scope .sc-catalog .sc-list-panel {
   margin-block-end: 1rem;
-}
-.dashboard-theme-scope .sc-catalog-tools {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem;
-  margin-inline-start: auto;
-}
-.dashboard-theme-scope .sc-catalog-summary {
-  color: var(--sc-cat-quiet);
-  font-size: 0.75rem;
-}
-.dashboard-theme-scope .sc-catalog-summary b {
-  color: var(--sc-cat-ink);
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-
-/* Storefront tiles (Categories): a compact strip, not a hero block. */
-.dashboard-theme-scope .sc-catalog-storefront summary {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem 1rem;
-  padding: 0.75rem 1rem;
-  cursor: pointer;
-  list-style: none;
-}
-.dashboard-theme-scope .sc-catalog-storefront summary::-webkit-details-marker {
-  display: none;
-}
-.dashboard-theme-scope .sc-catalog-storefront summary:focus-visible {
-  outline: 2px solid var(--color-ring);
-  outline-offset: -2px;
-  border-radius: var(--sc-cat-radius);
-}
-.dashboard-theme-scope .sc-catalog-storefront .sc-catalog-chevron {
-  width: 1rem;
-  height: 1rem;
-  color: var(--sc-cat-quiet);
-  transition: transform 0.15s ease;
-}
-.dashboard-theme-scope .sc-catalog-storefront[open] .sc-catalog-chevron {
-  transform: rotate(180deg);
-}
-.dashboard-theme-scope .sc-catalog-storefront-body {
-  padding: 0.25rem 1rem 1rem;
-  border-block-start: 1px solid var(--sc-cat-line);
-}
-
-/* Master list rows (Categories, Brands): selected row uses a neutral fill
-   and a primary edge instead of a tinted card with a coloured shadow. */
-.dashboard-theme-scope .sc-catalog-master {
-  padding: 0.375rem;
-}
-.dashboard-theme-scope .sc-catalog-master-row {
-  position: relative;
-  border: 1px solid transparent;
-  border-radius: var(--sc-cat-radius-sm);
-  background: transparent;
-  transition: background-color 0.15s ease;
-}
-.dashboard-theme-scope .sc-catalog-master-row:hover {
-  background: color-mix(in oklab, var(--color-muted) 50%, transparent);
-}
-.dashboard-theme-scope .sc-catalog-master-row.is-selected {
-  border-color: var(--sc-cat-line);
-  background: var(--color-muted);
-}
-.dashboard-theme-scope .sc-catalog-master-row.is-selected::before {
-  content: "";
-  position: absolute;
-  inset-block: 0.625rem;
-  inset-inline-start: -1px;
-  width: 2px;
-  border-radius: 2px;
-  background: var(--color-primary);
-}
-
-/* Field labels in detail summaries: sentence case, readable. */
-.dashboard-theme-scope .sc-catalog-field-label {
-  color: var(--sc-cat-quiet);
-  font-size: 0.75rem;
-  font-weight: 500;
-}
-.dashboard-theme-scope .sc-catalog-field-value {
-  margin-block-start: 0.125rem;
-  color: var(--sc-cat-ink);
-  font-size: 0.8125rem;
-  font-weight: 500;
 }
 
 /* ---------- Phones ---------- */
@@ -648,16 +557,10 @@
   .dashboard-theme-scope .sc-catalog-detail-title {
     font-size: 1.25rem;
   }
-  .dashboard-theme-scope .sc-catalog-storefront-body {
-    padding-inline: 0.75rem;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .dashboard-theme-scope :is(.sc-catalog-skeleton-thumb, .sc-catalog-skeleton-line) {
     animation: none;
-  }
-  .dashboard-theme-scope .sc-catalog-storefront .sc-catalog-chevron {
-    transition: none;
   }
 }

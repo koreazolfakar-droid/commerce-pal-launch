@@ -2,12 +2,13 @@ import { Building2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { CatalogBrand } from "@/dashboard/data/brands";
 
+/** A brand's logo on a white tile, its initials when it has none. */
 export default function BrandMark({
   brand,
-  className = "size-11",
+  size = 40,
 }: {
-  brand: CatalogBrand;
-  className?: string;
+  brand: Pick<CatalogBrand, "name" | "logo">;
+  size?: number;
 }) {
   const [imageFailed, setImageFailed] = useState(false);
   const [imageShape, setImageShape] = useState<"square" | "wide" | "tall">("square");
@@ -22,27 +23,25 @@ export default function BrandMark({
     .slice(0, 2)
     .map((part) => part[0]?.toUpperCase())
     .join("");
+  const logo = brand.logo && !imageFailed ? brand.logo : "";
 
   return (
     <span
-      className={
-        "grid shrink-0 place-items-center overflow-hidden rounded-xl border border-slate-100 bg-white text-[12px] font-black text-slate-600 shadow-sm sm:text-[11px] " +
-        className
-      }
+      className={`cb-mark is-brand${logo ? " has-logo" : ""}`}
+      style={{ "--mark": `${size}px` } as React.CSSProperties}
     >
-      {brand.logo && !imageFailed ? (
+      {logo ? (
         <img
-          src={brand.logo}
+          src={logo}
           loading="lazy"
           decoding="async"
-          alt={`${brand.name} logo`}
+          alt=""
           className={
-            "object-contain transition-transform " +
-            (imageShape === "wide"
+            imageShape === "wide"
               ? "max-h-[52%] max-w-[90%]"
               : imageShape === "tall"
                 ? "max-h-[82%] max-w-[62%]"
-                : "max-h-[76%] max-w-[76%]")
+                : "max-h-[76%] max-w-[76%]"
           }
           onLoad={(event) => {
             const image = event.currentTarget;
@@ -52,9 +51,9 @@ export default function BrandMark({
           onError={() => setImageFailed(true)}
         />
       ) : initials ? (
-        initials
+        <span aria-hidden="true">{initials}</span>
       ) : (
-        <Building2 className="size-4" />
+        <Building2 aria-hidden="true" />
       )}
     </span>
   );

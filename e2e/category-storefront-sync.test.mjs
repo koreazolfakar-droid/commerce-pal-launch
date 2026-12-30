@@ -75,10 +75,10 @@ test("empty managed category routes render instead of returning 404", async () =
 });
 
 test("dashboard exposes the same category artwork with editable custom overrides", async () => {
-  const [dashboard, list, preview, form, glyph] = await Promise.all([
+  const [dashboard, list, mark, form, glyph] = await Promise.all([
     read("src/dashboard/pages/CategoriesPage.tsx"),
     read("src/dashboard/components/categories/CategoryList.tsx"),
-    read("src/dashboard/components/categories/CategoryPreview.tsx"),
+    read("src/dashboard/components/categories/CategoryMark.tsx"),
     read("src/dashboard/components/categories/CategoryForm.tsx"),
     read("src/components/CategoryGlyph.tsx"),
   ]);
@@ -86,19 +86,20 @@ test("dashboard exposes the same category artwork with editable custom overrides
   assert.match(dashboard, /id="storefront-category-grid"/);
   assert.match(dashboard, /Storefront Category Grid/);
   assert.match(dashboard, /onClick=\{\(\) => openEdit\(category\)\}/);
-  assert.match(dashboard, /category\.image/);
-  assert.match(dashboard, /<CategoryGlyph\s+slug=\{category\.slug\}/);
+  // The grid, the list, the open category and its home page preview draw one mark.
+  assert.match(dashboard, /<CategoryMark category=\{category\}/);
+  assert.match(dashboard, /<CategoryMark category=\{selected\}/);
   assert.match(dashboard, /Add Category/);
 
-  assert.match(list, /category\.image \?/);
-  assert.match(list, /<CategoryGlyph\s+slug=\{category\.slug\}/);
-  assert.match(preview, /<CategoryGlyph\s+slug=\{category\.slug\}/);
+  assert.match(list, /<CategoryMark category=\{category\}/);
+  assert.match(mark, /category\.image \?/);
+  assert.match(mark, /<CategoryGlyph\s+slug=\{category\.slug\}/);
 
   assert.match(form, /Storefront category image/);
   assert.match(form, /Storefront default/);
   assert.match(form, /Use custom image/);
   assert.match(form, /Restore default/);
-  assert.match(form, /slug=\{draft\.slug \|\| draft\.name \|\| "category"\}/);
+  assert.match(form, /slug: draft\.slug \|\| draft\.name \|\| "category"/);
 
   assert.match(glyph, /category-3d-sprite\.webp/);
 });

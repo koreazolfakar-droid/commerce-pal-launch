@@ -1,37 +1,35 @@
-import "@/dashboard/styles/catalog.css";
-import { PageHeader, PageTitle } from "@/dashboard/components/layout/PageTitle";
-import ListStatusTabs from "@/dashboard/components/layout/ListStatusTabs";
-import { useLanguage } from "@/dashboard/i18n";
-import DashboardModal from "@/dashboard/components/DashboardModal";
-import {
-  Check,
-  ChevronDown,
-  Eye,
-  Download,
-  Globe2,
-  GripVertical,
-  Loader2,
-  MoreHorizontal,
-  MoveRight,
-  Pencil,
-  Plus,
-  RotateCcw,
-  SearchX,
-  Trash2,
-  Upload,
-  X,
-} from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { toast } from "@/dashboard/lib/toast";
-import { useLocation } from "wouter";
-import BrandAssignmentDialog from "@/dashboard/components/brands/BrandAssignmentDialog";
+import "@/dashboard/styles/categories-brands.css";
 import BrandForm, { type BrandImageChange } from "@/dashboard/components/brands/BrandForm";
 import BrandList from "@/dashboard/components/brands/BrandList";
 import BrandMark from "@/dashboard/components/brands/BrandMark";
-import BrandPreview from "@/dashboard/components/brands/BrandPreview";
-import BrandToolbar from "@/dashboard/components/brands/BrandToolbar";
 import BrandRelationshipPanel from "@/dashboard/components/brands/BrandRelationshipPanel";
-import { BrandCatalogAlerts, BrandImportDialog, BrandSalesPanel, BrandWorkspaceInsights, downloadBrandsCsv } from "@/dashboard/components/brands/BrandWorkspaceInsights";
+import {
+  BrandDuplicates,
+  BrandImportDialog,
+  BrandSalesPanel,
+  BrandWorkspaceInsights,
+  downloadBrandsCsv,
+} from "@/dashboard/components/brands/BrandWorkspaceInsights";
+import AssignProductsDialog from "@/dashboard/components/catalog/AssignProductsDialog";
+import { CatalogFacts, HomepagePreview } from "@/dashboard/components/catalog/CatalogDetails";
+import CatalogProducts from "@/dashboard/components/catalog/CatalogProducts";
+import { useRecordActions } from "@/dashboard/components/catalog/CatalogRow";
+import {
+  CatalogLoadError,
+  CatalogSaving,
+  CatalogSkeleton,
+} from "@/dashboard/components/catalog/CatalogStates";
+import CatalogSwitch from "@/dashboard/components/catalog/CatalogSwitch";
+import { CatalogFilterChip, CatalogTools } from "@/dashboard/components/catalog/CatalogTools";
+import MoveProductDialog from "@/dashboard/components/catalog/MoveProductDialog";
+import ReorderList from "@/dashboard/components/catalog/ReorderList";
+import { useCatalogRecord } from "@/dashboard/components/catalog/useCatalogRecord";
+import DashboardListViews from "@/dashboard/components/layout/DashboardListViews";
+import ListStatusTabs from "@/dashboard/components/layout/ListStatusTabs";
+import { PageHeader } from "@/dashboard/components/layout/PageTitle";
+import Dialog from "@/dashboard/components/page/Dialog";
+import MoreMenu from "@/dashboard/components/page/MoreMenu";
+import { useDashboardIdentity } from "@/dashboard/contexts/DashboardIdentityContext";
 import {
   assignProductsToDashboardBrand,
   countProductsAssignedToValidBrands,
@@ -40,93 +38,103 @@ import {
   deleteDashboardBrand,
   getBrandProductCount,
   getProductsForBrand,
+  importDashboardBrands,
   loadBrandsWorkspace,
+  productBelongsToBrand,
   reorderDashboardBrands,
   updateDashboardBrand,
   updateDashboardBrandVisibility,
-  importDashboardBrands,
-  type BrandBulkPatch,
   uploadDashboardBrandImage,
+  type BrandBulkPatch,
   type CatalogBrand,
 } from "@/dashboard/data/brands";
 import type { DashboardProduct } from "@/dashboard/data/catalog";
-import { buildBrandProductIndex, filterAndSortBrands, moveBrand } from "@/dashboard/lib/brandWorkspace";
+import { useDashboardQueryState } from "@/dashboard/hooks/useDashboardQueryState";
+import { useLanguage } from "@/dashboard/i18n";
+import {
+  buildBrandProductIndex,
+  filterAndSortBrands,
+  getBrandHealth,
+  moveBrand,
+} from "@/dashboard/lib/brandWorkspace";
+import {
+  CATALOG_HOMEPAGE,
+  CATALOG_SORTS,
+  CATALOG_STATUSES,
+  type CatalogHomepage,
+  type CatalogSort,
+  type CatalogStatus,
+  type CatalogView,
+  productCategoryName,
+  productCountText,
+} from "@/dashboard/lib/catalogRecords";
+import { readPreference, writePreference } from "@/dashboard/lib/preferenceStorage";
+import { toast } from "@/dashboard/lib/toast";
+import {
+  ArrowLeft,
+  Check,
+  Download,
+  Globe2,
+  GripVertical,
+  Loader2,
+  Pencil,
+  Plus,
+  Star,
+  Trash2,
+  TriangleAlert,
+  Upload,
+} from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 type EditState = {
   mode: "create" | "edit";
   brand: CatalogBrand;
 };
-
-function ProductStatus({ status }: { status: DashboardProduct["status"] }) {
-  const { t } = useLanguage();
-  return (
-    <span className={"sc-catalog-status " + (status === "Active" ? "is-on" : status === "Draft" ? "is-draft" : "is-off")}>{t(status)}</span>
-  );
-}
-
-function Toggle({
-  title,
-  description,
-  checked,
-  onChange,
-}: {
-  title: string;
-  description: string;
-  checked: boolean;
-  onChange: (next: boolean) => void;
-}) {
-  const { t } = useLanguage();
-  return (
-    <button
-      type="button"
-      onClick={() => onChange(!checked)}
-      role="switch"
-      aria-checked={checked}
-      aria-label={t(title)}
-      className="flex w-full items-center justify-between gap-4 rounded-xl border border-border bg-card px-3.5 py-3 text-start transition hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-    >
-      <span className="min-w-0">
-        <span className="block text-sm font-bold text-foreground">{t(title)}</span>
-        <span className="mt-0.5 block text-xs leading-4 text-muted-foreground">{t(description)}</span>
-      </span>
-      <span
-        className={
-          "relative h-6 w-11 shrink-0 rounded-full transition " +
-          (checked ? "bg-primary" : "bg-muted-foreground/30")
-        }
-      >
-        <span
-          className={
-            "absolute top-1 size-4 rounded-full bg-white shadow-sm transition-all " +
-            (checked ? "end-1" : "start-1")
-          }
-        />
-      </span>
-    </button>
-  );
-}
+type Tab = "products" | "health" | "relations" | "sales" | "details";
+const TABS: readonly Tab[] = ["products", "health", "relations", "sales", "details"];
+type Health = "all" | "review";
+const HEALTH: readonly Health[] = ["all", "review"];
+const VIEW_KEY = "dashboard:brands-view";
 
 export default function BrandsPage() {
   const { t, lang } = useLanguage();
-  const [, navigate] = useLocation();
+  const ar = lang === "ar";
+  const { role } = useDashboardIdentity();
+  const canDelete = role === "admin";
   const [brands, setBrands] = useState<CatalogBrand[]>([]);
   const [products, setProducts] = useState<DashboardProduct[]>([]);
-  const [selectedId, setSelectedId] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [query, setQuery] = useState("");
-  const [statusFilter, setStatusFilter] = useState("all");
-  const [homepageFilter, setHomepageFilter] = useState("all");
-  const [sortMode, setSortMode] = useState("order");
+  const [query, setQuery] = useDashboardQueryState<string>("search", "");
+  const [statusFilter, setStatusFilter] = useDashboardQueryState<CatalogStatus>(
+    "status",
+    "all",
+    CATALOG_STATUSES,
+  );
+  const [homepageFilter, setHomepageFilter] = useDashboardQueryState<CatalogHomepage>(
+    "homepage",
+    "all",
+    CATALOG_HOMEPAGE,
+  );
+  const [healthFilter, setHealthFilter] = useDashboardQueryState<Health>("health", "all", HEALTH);
+  const [sortMode, setSortMode] = useDashboardQueryState<CatalogSort>(
+    "sort",
+    "order",
+    CATALOG_SORTS,
+  );
+  const [tab, setTab] = useDashboardQueryState<Tab>("tab", "products", TABS);
+  const [view, setView] = useState<CatalogView>("list");
+  useEffect(() => {
+    if (readPreference(VIEW_KEY) === "grid") setView("grid");
+  }, []);
   const [editing, setEditing] = useState<EditState | null>(null);
   const [importOpen, setImportOpen] = useState(false);
-  const [assignmentOpen, setAssignmentOpen] = useState(false);
+  const [assignTarget, setAssignTarget] = useState<CatalogBrand | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<CatalogBrand | null>(null);
   const [deleteDestination, setDeleteDestination] = useState("unbranded");
   const [deleting, setDeleting] = useState(false);
   const [moveProduct, setMoveProduct] = useState<DashboardProduct | null>(null);
   const [moveDestination, setMoveDestination] = useState("");
-  const [productMenuId, setProductMenuId] = useState<string | null>(null);
   const [reorderMode, setReorderMode] = useState(false);
   const [reorderDraft, setReorderDraft] = useState<CatalogBrand[]>([]);
   const mutationLock = useRef(false);
@@ -141,11 +149,6 @@ export default function BrandsPage() {
         if (cancelled) return;
         setBrands(workspace.brands);
         setProducts(workspace.products);
-        setSelectedId((current) =>
-          current && workspace.brands.some((brand) => brand.id === current)
-            ? current
-            : workspace.brands[0]?.id || "",
-        );
         setError("");
       })
       .catch((cause) => {
@@ -160,8 +163,6 @@ export default function BrandsPage() {
       cancelled = true;
     };
   }, [loadVersion]);
-
-
 
   const patchProductBrandAssignments = (productIds: string[], destination: CatalogBrand | null) => {
     const ids = new Set(productIds);
@@ -193,8 +194,6 @@ export default function BrandsPage() {
     );
   };
 
-
-
   const activeCount = useMemo(() => brands.filter((brand) => brand.active).length, [brands]);
   const featuredCount = useMemo(() => brands.filter((brand) => brand.featured).length, [brands]);
   const assignedValidCount = useMemo(
@@ -204,29 +203,58 @@ export default function BrandsPage() {
 
   const productIndex = useMemo(() => buildBrandProductIndex(products), [products]);
 
-  const filteredBrands = useMemo(
-    () => filterAndSortBrands(brands, productIndex, query, statusFilter, homepageFilter, sortMode),
-    [brands, productIndex, query, statusFilter, homepageFilter, sortMode],
+  const needsReview = useMemo(
+    () =>
+      new Set(
+        brands
+          .filter((brand) =>
+            getBrandHealth(brand, productIndex.get(brand.id)?.count ?? 0).some(
+              (item) => !item.complete,
+            ),
+          )
+          .map((brand) => brand.id),
+      ),
+    [brands, productIndex],
   );
+  const filteredBrands = useMemo(() => {
+    const rows = filterAndSortBrands(
+      brands,
+      productIndex,
+      query,
+      statusFilter,
+      homepageFilter,
+      sortMode,
+    );
+    return healthFilter === "review" ? rows.filter((brand) => needsReview.has(brand.id)) : rows;
+  }, [
+    brands,
+    productIndex,
+    query,
+    statusFilter,
+    homepageFilter,
+    sortMode,
+    healthFilter,
+    needsReview,
+  ]);
 
-  const listBrands = reorderMode ? reorderDraft : filteredBrands;
-  const selected = listBrands.find((brand) => brand.id === selectedId) ?? listBrands[0];
+  const record = useCatalogRecord(view === "grid", (id) => brands.some((brand) => brand.id === id));
+  // One view at a time shows what was opened; beside the list, the first match
+  // stands in until something is chosen.
+  const selected = record.single
+    ? brands.find((brand) => brand.id === record.item)
+    : (filteredBrands.find((brand) => brand.id === record.item) ?? filteredBrands[0]);
   const assignedProducts = useMemo(
     () => (selected ? getProductsForBrand(products, selected) : []),
     [products, selected],
   );
-  const [productPagination, setProductPagination] = useState({ brandId: "", page: 0 });
-  const productBrandId = selected?.id ?? "";
-  if (productPagination.brandId !== productBrandId) setProductPagination({ brandId: productBrandId, page: 0 });
-  const productPageCount = Math.max(1, Math.ceil(assignedProducts.length / 12));
-  const productPage = Math.min(productPagination.brandId === productBrandId ? productPagination.page : 0, productPageCount - 1);
-  const visibleProducts = assignedProducts.slice(productPage * 12, (productPage + 1) * 12);
-  const changeProductPage = (page: number) => { setProductMenuId(null); setProductPagination({ brandId: productBrandId, page }); };
-  const selectFromOverview = (brand: CatalogBrand) => {
-    if (!filteredBrands.some((item) => item.id === brand.id)) resetFilters();
-    setSelectedId(brand.id);
-    setProductMenuId(null);
-    window.requestAnimationFrame(() => document.getElementById("brand-details")?.scrollIntoView({ block: "start", behavior: "smooth" }));
+  /** Another brand, opened from a ranking or a notice: also when a filter hides it. */
+  const openBrand = (id: string) => {
+    if (!brands.some((brand) => brand.id === id)) {
+      toast.error(ar ? "هالعلامة مش موجودة بالكتالوج هلّق." : "Brand is not in the current catalog");
+      return;
+    }
+    if (!filteredBrands.some((brand) => brand.id === id)) resetFilters();
+    record.select(id);
   };
 
   const openCreate = () => {
@@ -248,7 +276,7 @@ export default function BrandsPage() {
 
   const openEdit = (brand: CatalogBrand) => {
     if (mutationLock.current) return;
-    setSelectedId(brand.id);
+    if (!record.single) record.select(brand.id);
     setEditing({ mode: "edit", brand: { ...brand } });
   };
 
@@ -305,8 +333,7 @@ export default function BrandsPage() {
           product.brandId === saved.id ? { ...product, brand: saved.name } : product,
         ),
       );
-      if (editing?.mode === "create") resetFilters();
-      setSelectedId(saved.id);
+      if (editing?.mode === "create") showRecord(saved.id);
 
       toast.success(
         optimized.length
@@ -348,9 +375,19 @@ export default function BrandsPage() {
     setBusy(true);
     try {
       const created = await importDashboardBrands(rows);
-      setBrands((current) => [...current, ...created.filter((brand) => !current.some((item) => item.id === brand.id))]);
-      if (created.length) { resetFilters(); setSelectedId(created[0].id); }
-      if (created.length !== rows.length) { toast.error(lang === "ar" ? "تحقق من نتائج الاستيراد قبل المحاولة مرة أخرى" : "Check import results before retrying."); return false; }
+      setBrands((current) => [
+        ...current,
+        ...created.filter((brand) => !current.some((item) => item.id === brand.id)),
+      ]);
+      if (created.length) showRecord(created[0].id);
+      if (created.length !== rows.length) {
+        toast.error(
+          lang === "ar"
+            ? "تحقق من نتائج الاستيراد قبل المحاولة مرة أخرى"
+            : "Check import results before retrying.",
+        );
+        return false;
+      }
       toast.success(lang === "ar" ? "تم استيراد العلامات" : "Brands imported successfully");
       return true;
     } catch (cause) {
@@ -371,7 +408,11 @@ export default function BrandsPage() {
       const byId = new Map(saved.map((brand) => [brand.id, brand]));
       setBrands((current) => current.map((brand) => byId.get(brand.id) ?? brand));
       if (saved.length !== ids.length) {
-        toast.error(lang === "ar" ? "لم يتم تحديث جميع العلامات. تحقق من الصلاحيات." : "Some brands were not updated. Check permissions.");
+        toast.error(
+          lang === "ar"
+            ? "لم يتم تحديث جميع العلامات. تحقق من الصلاحيات."
+            : "Some brands were not updated. Check permissions.",
+        );
       } else {
         toast.success(lang === "ar" ? "تم تحديث العلامات المحددة" : "Selected brands updated");
       }
@@ -405,8 +446,7 @@ export default function BrandsPage() {
     try {
       const created = await createDashboardBrand(duplicate);
       setBrands((current) => [...current, created].sort((a, b) => a.order - b.order));
-      resetFilters();
-      setSelectedId(created.id);
+      showRecord(created.id);
       toast.success("Brand duplicated without its products.");
     } catch (cause) {
       toast.error(cause instanceof Error ? cause.message : "Brand duplication failed.");
@@ -417,7 +457,7 @@ export default function BrandsPage() {
   };
 
   const requestDelete = (brand: CatalogBrand, destinationId = "unbranded") => {
-    if (mutationLock.current) return;
+    if (mutationLock.current || !canDelete) return;
     if (brands.length <= 1) {
       toast.error("Keep at least one brand in the catalog.");
       return;
@@ -446,11 +486,7 @@ export default function BrandsPage() {
 
       setBrands(remainingBrands);
       reassignProductsFromBrand(deletedBrandId, destination);
-      setSelectedId((current) =>
-        current === deletedBrandId || !remainingBrands.some((brand) => brand.id === current)
-          ? remainingBrands[0]?.id || ""
-          : current,
-      );
+      if (record.item === deletedBrandId) record.close();
       setDeleteTarget(null);
       toast.success("Brand deleted safely. Product assignments were preserved.");
     } catch (cause) {
@@ -463,17 +499,17 @@ export default function BrandsPage() {
   };
 
   const assignProducts = async (productIds: string[]) => {
-    if (!selected || mutationLock.current) return;
+    if (!assignTarget || mutationLock.current) return;
     mutationLock.current = true;
     setBusy(true);
     try {
-      await assignProductsToDashboardBrand(productIds, selected.id);
-      patchProductBrandAssignments(productIds, selected);
-      setAssignmentOpen(false);
+      await assignProductsToDashboardBrand(productIds, assignTarget.id);
+      patchProductBrandAssignments(productIds, assignTarget);
+      setAssignTarget(null);
       toast.success(
         productIds.length === 1
-          ? "Product assigned to " + selected.name + "."
-          : productIds.length + " products assigned to " + selected.name + ".",
+          ? "Product assigned to " + assignTarget.name + "."
+          : productIds.length + " products assigned to " + assignTarget.name + ".",
       );
     } catch (cause) {
       toast.error(cause instanceof Error ? cause.message : "Product assignment failed.");
@@ -490,7 +526,6 @@ export default function BrandsPage() {
     try {
       await assignProductsToDashboardBrand([product.id], null);
       patchProductBrandAssignments([product.id], null);
-      setProductMenuId(null);
       toast.success(product.name + " moved to Unbranded.");
     } catch (cause) {
       toast.error(cause instanceof Error ? cause.message : "Removing product from brand failed.");
@@ -565,10 +600,12 @@ export default function BrandsPage() {
       const positions = new Map(normalized.map((brand) => [brand.id, brand.order]));
       // Reordering changes positions only; edits made since opening the draft stay intact.
       setBrands((current) =>
-        current.map((brand) => ({
-          ...brand,
-          order: positions.get(brand.id) ?? brand.order,
-        })).sort((a, b) => a.order - b.order),
+        current
+          .map((brand) => ({
+            ...brand,
+            order: positions.get(brand.id) ?? brand.order,
+          }))
+          .sort((a, b) => a.order - b.order),
       );
       setReorderMode(false);
       setReorderDraft([]);
@@ -582,796 +619,610 @@ export default function BrandsPage() {
     }
   };
 
-  const scrollToProducts = (brand?: CatalogBrand) => {
-    if (brand) setSelectedId(brand.id);
-    window.setTimeout(() => {
-      document
-        .getElementById("brand-products")
-        ?.scrollIntoView({ behavior: "smooth", block: "start" });
-    }, 20);
-  };
-
   const resetFilters = () => {
     setQuery("");
     setStatusFilter("all");
     setHomepageFilter("all");
+    setHealthFilter("all");
     setSortMode("order");
   };
+  /** A new brand is shown even when the filters would hide it from the list. */
+  const showRecord = (id: string) => {
+    resetFilters();
+    record.select(id);
+  };
+  const changeView = (next: CatalogView) => {
+    setView(next);
+    writePreference(VIEW_KEY, next);
+    record.select("");
+  };
 
-  if (loading) {
-    return (
-      <div role="status" aria-label={lang === "ar" ? "جارٍ تحميل العلامات التجارية" : "Loading brands"} className="sc-catalog grid min-h-[360px] place-items-center rounded-xl border border-border bg-card">
-        <Loader2 className="size-6 animate-spin text-primary" aria-hidden="true" />
-      </div>
-    );
-  }
-
-  if (error) {
-    return (
-      <div role="alert" className="sc-catalog rounded-xl border border-destructive/30 bg-destructive/10 p-6 text-sm text-destructive dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-200">
-        <p className="font-semibold">{lang === "ar" ? "تعذّر تحميل العلامات التجارية." : "Brands could not be loaded."}</p>
-        <p className="mt-1 break-words text-xs">{error}</p>
-        <button type="button" onClick={() => setLoadVersion((current) => current + 1)} className="mt-4 min-h-10 rounded-xl border border-current px-4 font-semibold">
-          {lang === "ar" ? "إعادة المحاولة" : "Retry"}
-        </button>
-      </div>
-    );
-  }
-
-  if (!brands.length) {
-    return (
-      <div className="sc-catalog">
-        <div className="mb-6">
-          <PageTitle eyebrow="Commerce / Catalog" title="Brands" description="Manage Space Call brands, identity, visibility, order, SEO, and product assignments." />
-        </div>
-        <div className="grid min-h-[320px] place-items-center rounded-xl border border-dashed border-border bg-card p-8 text-center">
-          <div>
-            <Globe2 className="mx-auto size-8 text-muted-foreground" />
-            <h2 className="mt-4 text-sm font-semibold text-foreground">{t("No brands yet")}</h2>
-            <p className="mt-1 text-xs text-muted-foreground">
-              {t("Create the first brand for the Space Call catalog.")}
-            </p>
-            <button
-              type="button"
-              onClick={openCreate}
-              className="dashboard-button dashboard-button-primary mt-4"
-            >
-              <Plus className="size-4" />
-              {t("Add Brand")}
-            </button>
-          </div>
-        </div>
-        {editing && (
-          <BrandForm
-            brand={editing.brand}
-            brands={brands}
-            mode={editing.mode}
-            onClose={() => {
-              if (!mutationLock.current) setEditing(null);
-            }}
-            onSave={saveBrand}
-          />
-        )}
-        <button type="button" onClick={() => setImportOpen(true)} className="sc-catalog-button mt-3">{lang === "ar" ? "استيراد CSV" : "Import CSV"}</button>
-        {importOpen && <BrandImportDialog brands={brands} onClose={() => setImportOpen(false)} onImport={importBrands} />}
-      </div>
-    );
-  }
+  const recordActions = useRecordActions();
+  const known = !loading && !error;
+  const listing = known && brands.length > 0;
+  const productCount = (brand: CatalogBrand) => productIndex.get(brand.id)?.count ?? 0;
+  const actions = {
+    canDelete,
+    onEdit: openEdit,
+    onViewProducts: (brand: CatalogBrand) => {
+      setTab("products");
+      record.select(brand.id);
+    },
+    onAddProduct: setAssignTarget,
+    onToggleFeatured: (brand: CatalogBrand) =>
+      void toggleBrand(brand, { featured: !brand.featured }),
+    onToggleActive: (brand: CatalogBrand) => void toggleBrand(brand, { active: !brand.active }),
+    onDuplicate: (brand: CatalogBrand) => void duplicateBrand(brand),
+    onDelete: (brand: CatalogBrand) => requestDelete(brand),
+  };
+  const deleteCount = deleteTarget ? getBrandProductCount(products, deleteTarget) : 0;
+  const filterCount = Number(homepageFilter !== "all") + Number(healthFilter !== "all");
+  const summary = ar
+    ? `${assignedValidCount} منتج مرتبط · ${featuredCount} مميّزة`
+    : `${assignedValidCount} products assigned · ${featuredCount} featured`;
+  const importButton = (
+    <button
+      type="button"
+      className="sc-btn is-ghost"
+      disabled={!known}
+      onClick={() => setImportOpen(true)}
+    >
+      <Upload aria-hidden="true" />
+      {ar ? "استيراد" : "Import CSV"}
+    </button>
+  );
 
   return (
-    <div className="sc-catalog pb-4 sm:pb-8" aria-busy={busy}>
-      {busy && (
-        <p role="status" className="mb-3 flex items-center gap-2 rounded-lg border border-border bg-muted/50 px-3 py-2 text-[13px] text-muted-foreground">
-          <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-          {lang === "ar" ? "جارٍ حفظ التعديلات…" : "Saving changes…"}
-        </p>
-      )}
-      <fieldset disabled={busy} className="m-0 min-w-0 border-0 p-0">
-      {!reorderMode && (
-        <button
-          type="button"
-          onClick={openCreate}
-          aria-label={t("Add Brand")}
-          className="dashboard-bottom-float fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] end-4 z-40 flex h-12 items-center gap-2 rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-[0_6px_16px_rgba(0,0,0,.18)] transition active:scale-95 lg:hidden"
+    <>
+      {busy ? <CatalogSaving label={ar ? "عم نحفظ…" : "Saving changes…"} /> : null}
+      <fieldset
+        disabled={busy}
+        aria-busy={loading || busy}
+        className={`sc-page sc-products cb-page${reorderMode ? "" : " has-late-actions"}`}
+        data-reorder={reorderMode || undefined}
+        data-record={(record.single && record.open) || undefined}
+      >
+        <PageHeader
+          eyebrow="Commerce / Catalog"
+          title="Brands"
+          description="Manage Space Call brands, identity, visibility, order, SEO, and product assignments."
+          count={known ? brands.length : null}
         >
-          <Plus className="size-4" aria-hidden="true" /> {t("Add Brand")}
-        </button>
-      )}
-      <PageHeader eyebrow="Commerce / Catalog" title="Brands" description="Manage Space Call brands, identity, visibility, order, SEO, and product assignments.">
-          {!reorderMode ? (
+          {reorderMode ? (
             <>
               <button
                 type="button"
-                onClick={startReorder}
-                className="dashboard-button"
-              >
-                <GripVertical className="size-4" aria-hidden="true" />
-                {t("Reorder")}
-              </button>
-              <button
-                type="button"
-                onClick={openCreate}
-                className="dashboard-button dashboard-button-primary max-lg:hidden"
-              >
-                <Plus className="size-4" aria-hidden="true" />
-                {t("Add Brand")}
-              </button>
-            </>
-          ) : (
-            <>
-              <button
-                type="button"
+                className="sc-btn"
                 onClick={() => {
                   setReorderMode(false);
                   setReorderDraft([]);
                 }}
-                className="dashboard-button"
               >
                 {t("Cancel")}
               </button>
               <button
                 type="button"
-                onClick={saveReorder}
-                className="dashboard-button dashboard-button-primary"
+                className="sc-btn is-primary"
+                onClick={() => void saveReorder()}
               >
-                <Check className="size-4" aria-hidden="true" />
+                <Check aria-hidden="true" />
                 {t("Save Order")}
               </button>
             </>
-          )}
-      </PageHeader>
-
-      {!reorderMode && (
-        <div className="sc-list-panel">
-          <ListStatusTabs
-            label={lang === "ar" ? "حالة العلامات التجارية" : "Brand status"}
-            value={statusFilter}
-            onChange={setStatusFilter}
-            tabs={[
-              { value: "all", label: "All brands", count: brands.length },
-              { value: "active", label: "Active", count: activeCount },
-              { value: "hidden", label: "Hidden", count: brands.length - activeCount },
-            ]}
-          />
-          <BrandToolbar
-            query={query}
-            onQueryChange={setQuery}
-            status={statusFilter}
-            homepage={homepageFilter}
-            onHomepageChange={setHomepageFilter}
-            sort={sortMode}
-            onSortChange={setSortMode}
-            onReset={resetFilters}
-          />
-          <div className="sc-list-statusbar">
-            <span className="sc-catalog-summary">
-              {lang === "ar" ? (
-                <>
-                  <b>{assignedValidCount.toLocaleString()}</b> منتجاً مرتبطاً · <b>{featuredCount.toLocaleString()}</b> مميزة في الرئيسية
-                </>
-              ) : (
-                <>
-                  <b>{assignedValidCount.toLocaleString()}</b> products assigned · <b>{featuredCount.toLocaleString()}</b> featured on the homepage
-                </>
-              )}
-            </span>
-            <span className="flex flex-wrap items-center gap-1">
-              <button type="button" onClick={() => setImportOpen(true)} className="sc-list-text-button inline-flex items-center gap-1.5"><Upload className="size-3.5" aria-hidden="true" />{lang === "ar" ? "استيراد CSV" : "Import CSV"}</button>
-              <button type="button" disabled={!filteredBrands.length} onClick={() => downloadBrandsCsv(filteredBrands, (brand) => productIndex.get(brand.id)?.count ?? 0)} className="sc-list-text-button inline-flex items-center gap-1.5"><Download className="size-3.5" aria-hidden="true" />{lang === "ar" ? "تصدير النتائج CSV" : "Export results CSV"}</button>
-            </span>
-          </div>
-        </div>
-      )}
-
-      {!reorderMode && (
-        <div className="mb-4 space-y-2">
-          <BrandCatalogAlerts brands={brands} counts={(brand) => productIndex.get(brand.id)?.count ?? 0} onSelect={selectFromOverview} onMerge={(source, destination) => requestDelete(source, destination.id)} />
-          <BrandSalesPanel onSelect={(id) => { const brand = brands.find((item) => item.id === id); if (!brand) { toast.error(lang === "ar" ? "العلامة غير موجودة في الكتالوج الحالي" : "Brand is not in the current catalog"); return; } selectFromOverview(brand); }} />
-        </div>
-      )}
-
-      {reorderMode && (
-        <div role="status" className="mb-3 flex items-start gap-3 rounded-xl border border-border bg-card p-3.5">
-          <GripVertical className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-          <div>
-            <div className="text-[13px] font-semibold text-foreground">{t("Reorder Brands")}</div>
-            <div className="mt-0.5 text-xs leading-5 text-muted-foreground">
-              {t("Use Up and Down controls on any screen size. Save Order normalizes positions.")} {lang === "ar" ? "أو اسحب المقبض لترتيب العلامات." : "Or drag the handle to reorder."}
-            </div>
-          </div>
-        </div>
-      )}
-
-      <div className={reorderMode ? "space-y-4" : "grid min-w-0 gap-4 xl:grid-cols-[minmax(0,0.7fr)_minmax(0,1fr)] xl:items-start"}>
-        <section
-          id="brand-list"
-          className="min-w-0 scroll-mt-[6.5rem] rounded-xl border border-border bg-card p-2.5 sm:p-3"
-        >
-          {listBrands.length ? (
-            <BrandList
-              brands={listBrands}
-              filterKey={JSON.stringify([query, statusFilter, homepageFilter, sortMode, reorderMode])}
-              selectedId={selected?.id || ""}
-              getProductCount={(brand) => productIndex.get(brand.id)?.count ?? 0}
-              reorderMode={reorderMode}
-              onSelect={(brand) => {
-                setSelectedId(brand.id);
-                setProductMenuId(null);
-                if (typeof window !== "undefined" && !reorderMode && window.innerWidth < 1280) {
-                  window.requestAnimationFrame(() => {
-                    document.getElementById("brand-details")?.scrollIntoView({
-                      behavior: "smooth",
-                      block: "start",
-                    });
-                  });
-                }
-              }}
-              onEdit={openEdit}
-              onViewProducts={scrollToProducts}
-              onAddProduct={(brand) => {
-                setSelectedId(brand.id);
-                setAssignmentOpen(true);
-              }}
-              onToggleFeatured={(brand) => toggleBrand(brand, { featured: !brand.featured })}
-              onToggleActive={(brand) => toggleBrand(brand, { active: !brand.active })}
-              onDuplicate={duplicateBrand}
-              onDelete={requestDelete}
-              onMove={moveReorderItem}
-              onBulkUpdate={bulkUpdate}
-              onDropBrand={dropReorderItem}
-            />
           ) : (
-            <div className="grid min-h-56 place-items-center p-5 text-center">
-              <div>
-                <SearchX className="mx-auto size-7 text-muted-foreground" />
-                <div className="mt-3 text-sm font-bold text-foreground">
-                  {t("No brands match these filters")}
-                </div>
-                <button
-                  type="button"
-                  onClick={resetFilters}
-                  className="mt-3 inline-flex items-center gap-1.5 text-xs font-bold text-primary"
-                >
-                  <RotateCcw className="size-3.5" />
-                  {t("Reset filters")}
-                </button>
-              </div>
-            </div>
-          )}
-        </section>
-
-        {selected && !reorderMode && (
-          <div id="brand-details" className="min-w-0 scroll-mt-[6.5rem] space-y-4">
-            <div className="xl:hidden">
+            <>
               <button
                 type="button"
-                onClick={() =>
-                  document.getElementById("brand-list")?.scrollIntoView({
-                    behavior: "smooth",
-                    block: "start",
-                  })
-                }
-                className="sc-catalog-button"
+                className="sc-btn is-ghost"
+                disabled={!listing}
+                onClick={startReorder}
               >
-                <ChevronDown className="size-3.5 rotate-90 rtl:-rotate-90" aria-hidden="true" />
-                {t("Back to brands")}
+                <GripVertical aria-hidden="true" />
+                {t("Reorder")}
               </button>
-            </div>
-            <section className="sc-catalog-card p-4 sm:p-5">
-              <div className="flex flex-col gap-3">
-                <div className="flex min-w-0 items-start gap-3">
-                  <BrandMark brand={selected} className="size-12" />
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h2 className="min-w-0 break-words text-lg font-semibold tracking-tight text-foreground">
-                        {selected.name}
-                      </h2>
-                      <span
-                        className={"sc-catalog-status " + (selected.active ? "is-on" : "is-off")}
-                      >
-                        {selected.active ? t("Active") : t("Hidden")}
-                      </span>
-                      {selected.featured && (
-                        <span className="sc-catalog-flag">
-                          {t("Featured")}
-                        </span>
-                      )}
-                    </div>
-                    <p className="mt-1 break-all text-[13px] text-muted-foreground">
-                      <bdi dir="ltr">/{selected.slug}</bdi> · <span className="tabular-nums">{assignedProducts.length}</span> {t("assigned products")}
-                    </p>
-                  </div>
-                </div>
+              {importButton}
+              <button
+                type="button"
+                className="sc-btn is-ghost"
+                disabled={!listing || !filteredBrands.length}
+                aria-label={ar ? "تصدير النتائج CSV" : "Export results CSV"}
+                onClick={() => downloadBrandsCsv(filteredBrands, productCount)}
+              >
+                <Download aria-hidden="true" />
+                {t("Export")}
+              </button>
+              <button
+                type="button"
+                className="sc-btn is-primary cb-add"
+                disabled={!known}
+                onClick={openCreate}
+              >
+                <Plus aria-hidden="true" />
+                {t("Add Brand")}
+              </button>
+            </>
+          )}
+        </PageHeader>
 
-                <div className="flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    onClick={() => requestDelete(selected)}
-                    className="sc-catalog-button is-danger"
-                  >
-                    <Trash2 className="size-3.5" />
-                    {t("Delete Brand")}
-                  </button>
-                </div>
-              </div>
-
-              <div className="mt-5 grid min-w-0 gap-3">
-                <div className="min-w-0 rounded-lg border border-border bg-muted/30 p-4">
-                  <div className="sc-catalog-field-label">
-                    {t("Description")}
-                  </div>
-                  <p className="mt-1 break-words text-[13px] leading-5 text-foreground">
-                    {selected.description || t("No description has been added for this brand yet.")}
-                  </p>
-                  <div className="mt-4 grid grid-cols-2 gap-3">
-                    <div>
-                      <div className="sc-catalog-field-label">
-                        {t("Status")}
-                      </div>
-                      <div className="sc-catalog-field-value">
-                        {selected.active ? t("Active") : t("Hidden")}
-                      </div>
-                    </div>
-                    <div>
-                      <div className="sc-catalog-field-label">
-                        {t("Homepage")}
-                      </div>
-                      <div className="sc-catalog-field-value">
-                        {selected.featured ? t("Featured") : t("Not Featured")}
-                      </div>
-                    </div>
-                    <div>
-                      <div className="sc-catalog-field-label">
-                        {t("Sort Order")}
-                      </div>
-                      <div className="sc-catalog-field-value">
-                        {selected.order}
-                      </div>
-                    </div>
-                    <div>
-                      <div className="sc-catalog-field-label">
-                        {t("Website")}
-                      </div>
-                      <div className="sc-catalog-field-value truncate" dir="ltr">
-                        {selected.website || "—"}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="space-y-2.5">
-                  <Toggle
-                    checked={selected.active}
-                    onChange={(active) => toggleBrand(selected, { active })}
-                    title={t("Active")}
-                    description="Available for storefront brand browsing"
-                  />
-                  <Toggle
-                    checked={selected.featured}
-                    onChange={(featured) => toggleBrand(selected, { featured })}
-                    title={t("Featured")}
-                    description="Show this brand in homepage sections"
-                  />
-                  {!selected.active && selected.featured && (
-                    <div className="rounded-xl bg-amber-500/10 px-3 py-2 text-xs leading-4 text-amber-700 dark:text-amber-300">
-                      {t(
-                        "Hidden status takes precedence. Featured remains saved but is not effectively visible.",
-                      )}
-                    </div>
-                  )}
-                </div>
-              </div>
+        {loading ? (
+          <CatalogSkeleton label={ar ? "عم نحمّل العلامات التجارية" : "Loading brands"} />
+        ) : error ? (
+          <CatalogLoadError
+            title={ar ? "ما قدرنا نحمّل العلامات التجارية." : "Brands could not be loaded."}
+            error={error}
+            onRetry={() => setLoadVersion((current) => current + 1)}
+          />
+        ) : !brands.length ? (
+          <div className="sc-box sc-empty">
+            <Globe2 className="size-8" aria-hidden="true" />
+            <p className="sc-strong">{t("No brands yet")}</p>
+            <p>{t("Create the first brand for the Space Call catalog.")}</p>
+            <button type="button" className="sc-btn is-tall is-primary" onClick={openCreate}>
+              <Plus aria-hidden="true" />
+              {t("Add Brand")}
+            </button>
+          </div>
+        ) : reorderMode ? (
+          <>
+            <p role="status" className="sc-muted cb-order-note">
+              {ar
+                ? "اسحب المسكة أو استعمل السهمين. هيك بيصير ترتيب العلامات بالمتجر."
+                : "Drag the handle, or use the Up and Down controls. Customers see this order in the store."}
+            </p>
+            <section id="brand-list" className="sc-box" aria-label={t("Reorder Brands")}>
+              <ReorderList
+                items={reorderDraft}
+                nameOf={(brand) => brand.name}
+                mark={(brand) => <BrandMark brand={brand} size={36} />}
+                onMove={moveReorderItem}
+                onDrop={dropReorderItem}
+              />
             </section>
+          </>
+        ) : (
+          <>
+            <div className="sc-tabs-row">
+              <ListStatusTabs<CatalogStatus>
+                label={ar ? "حالة العلامات التجارية" : "Brand status"}
+                value={statusFilter}
+                onChange={setStatusFilter}
+                tabs={[
+                  { value: "all", label: "All", count: brands.length },
+                  { value: "active", label: "Active", count: activeCount },
+                  { value: "hidden", label: "Hidden", count: brands.length - activeCount },
+                ]}
+              />
+              <DashboardListViews
+                quiet
+                scope="brands"
+                keys={["search", "status", "homepage", "health", "sort"]}
+                presets={[
+                  {
+                    name: ar ? "ناقصها بيانات" : "Need review",
+                    query: "health=review",
+                    icon: TriangleAlert,
+                    count: needsReview.size,
+                  },
+                  {
+                    name: "Featured on homepage",
+                    label: ar ? "مميّزة بالرئيسية" : undefined,
+                    query: "homepage=featured",
+                    icon: Star,
+                    count: featuredCount,
+                  },
+                ]}
+              />
+            </div>
 
-            <nav aria-label={lang === "ar" ? "أدوات العلامة السريعة" : "Brand quick actions"} className="sc-catalog-quick flex gap-1 overflow-x-auto rounded-xl border border-border bg-card p-1.5">
-              {[
-                { label: lang === "ar" ? "تعديل وSEO" : "Edit & SEO", action: () => openEdit(selected) },
-                { label: lang === "ar" ? "ربط المنتجات" : "Assign products", action: () => setAssignmentOpen(true) },
-                { label: lang === "ar" ? "المخزون والاكتمال" : "Stock & health", action: () => document.getElementById("brand-insights")?.scrollIntoView({ block: "start", behavior: "smooth" }) },
-                { label: lang === "ar" ? "المبيعات" : "Sales", action: () => { const panel = document.getElementById("brand-sales"); if (panel instanceof HTMLDetailsElement) panel.open = true; panel?.scrollIntoView({ block: "start", behavior: "smooth" }); } },
-                { label: lang === "ar" ? "المجموعات والموردون" : "Collections & suppliers", action: () => { const details = document.getElementById("brand-relationships-details"); if (details instanceof HTMLDetailsElement) details.open = true; document.getElementById("brand-relationships")?.scrollIntoView({ block: "start", behavior: "smooth" }); } },
-                { label: lang === "ar" ? "المعاينة" : "Preview", action: () => document.getElementById("brand-homepage-preview")?.scrollIntoView({ block: "start", behavior: "smooth" }) },
-                { label: lang === "ar" ? "تصدير" : "Export CSV", action: () => downloadBrandsCsv([selected], () => assignedProducts.length) },
-              ].map(({ label, action }) => <button type="button" key={label} onClick={action} className="min-h-10 shrink-0 whitespace-nowrap rounded-lg px-3 text-[13px] font-medium text-muted-foreground transition hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-primary">{label}</button>)}
-            </nav>
-            <BrandRelationshipPanel key={selected.id} brand={selected} products={assignedProducts} />
-            <BrandWorkspaceInsights brand={selected} products={assignedProducts} onEdit={() => openEdit(selected)} onExport={() => downloadBrandsCsv([selected], () => assignedProducts.length)} />
+            <CatalogTools
+              searchLabel={t("Search Brands")}
+              placeholder={ar ? "ابحث عن علامة، منتج أو SKU" : "Search brands, products or SKU"}
+              query={query}
+              onQueryChange={setQuery}
+              homepage={homepageFilter}
+              onHomepageChange={setHomepageFilter}
+              sort={sortMode}
+              onSortChange={setSortMode}
+              filterCount={filterCount}
+              extraFilters={
+                <label className="sc-field-line">
+                  <span>{ar ? "بيانات العلامة" : "Brand details"}</span>
+                  <select
+                    value={healthFilter}
+                    onChange={(event) => setHealthFilter(event.target.value as Health)}
+                  >
+                    <option value="all">{ar ? "الكل" : "All"}</option>
+                    <option value="review">
+                      {ar ? "ناقصها بيانات أو منتجات" : "Missing details or products"}
+                    </option>
+                  </select>
+                </label>
+              }
+              addLabel={t("Add Brand")}
+              onAdd={openCreate}
+            />
 
-            <section
-              id="brand-products"
-              className="sc-catalog-card @container min-w-0 scroll-mt-[6.5rem]"
-            >
-              <div className="flex flex-col gap-3 border-b border-border p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
-                <div>
-                  <div className="sc-catalog-card-title">
-                    {t("Products by")} {selected.name}{" "}
-                    <span className="sc-list-tab-count ms-1 inline-block">{assignedProducts.length}</span>
-                  </div>
-                  <div className="mt-1 text-xs text-muted-foreground">
-                    {t(
-                      "Each product belongs to one brand.",
-                    )}
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setAssignmentOpen(true)}
-                  className="flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-primary px-3 text-xs font-bold text-primary-foreground"
-                >
-                  <Plus className="size-3.5" />
-                  {t("Assign Products")}
+            {query || statusFilter !== "all" || filterCount ? (
+              <div className="sc-chips">
+                {homepageFilter !== "all" ? (
+                  <CatalogFilterChip onRemove={() => setHomepageFilter("all")}>
+                    {t("Homepage")}:{" "}
+                    {homepageFilter === "featured" ? t("Featured") : t("Not Featured")}
+                  </CatalogFilterChip>
+                ) : null}
+                {healthFilter !== "all" ? (
+                  <CatalogFilterChip onRemove={() => setHealthFilter("all")}>
+                    {ar ? "ناقصها بيانات" : "Need review"}
+                  </CatalogFilterChip>
+                ) : null}
+                <button type="button" onClick={resetFilters} className="sc-link">
+                  {t("Clear filters")}
                 </button>
+                <span role="status" className="sc-muted sc-chips-end">
+                  {ar
+                    ? `${filteredBrands.length} من ${brands.length}`
+                    : `${filteredBrands.length} of ${brands.length} shown`}
+                </span>
               </div>
+            ) : null}
 
-              {assignedProducts.length ? (
-                <div className="divide-y divide-border">
-                  {visibleProducts.map((product) => (
-                    <div
-                      key={product.id}
-                      className="relative grid gap-3 p-4 @min-[720px]:grid-cols-[minmax(0,1.5fr)_minmax(90px,.8fr)_80px_80px_82px_36px] @min-[720px]:items-center @min-[720px]:px-5"
-                    >
-                      <div className="flex min-w-0 items-center gap-3 pe-12 @min-[720px]:pe-0">
-                        <div className="grid size-14 shrink-0 place-items-center overflow-hidden rounded-lg border border-border bg-muted/40 @min-[720px]:size-10">
-                          {product.image ? (
-                            <img
-                              src={product.image}
-                              loading="lazy"
-                              decoding="async"
-                              alt=""
-                              className="h-full w-full object-contain p-1.5 @min-[720px]:p-1"
-                            />
-                          ) : (
-                            <div className="text-xs font-bold text-muted-foreground">
-                              {t("No image")}
-                            </div>
-                          )}
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <div className="line-clamp-2 text-[13px] font-semibold leading-5 text-foreground @min-[720px]:truncate @min-[720px]:text-sm @min-[720px]:leading-normal">
-                            {product.name}
-                          </div>
-                          <div className="mt-1 truncate text-xs font-medium text-muted-foreground @min-[720px]:text-xs">
-                            {product.category || t("Uncategorized")}
-                          </div>
-                        </div>
-                      </div>
+            <BrandDuplicates
+              brands={brands}
+              canMerge={canDelete}
+              onSelect={(brand) => openBrand(brand.id)}
+              onMerge={(source, destination) => requestDelete(source, destination.id)}
+            />
 
-                      <div className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-lg bg-muted/30 p-3 @min-[720px]:contents">
-                        <div className="min-w-0">
-                          <div className="sc-catalog-field-label @min-[720px]:hidden">
-                            {t("SKU")}
-                          </div>
-                          <div className="mt-1 truncate font-mono text-xs font-semibold text-foreground @min-[720px]:mt-0 @min-[720px]:text-xs @min-[720px]:font-normal @min-[720px]:text-muted-foreground">
-                            {product.sku || "—"}
-                          </div>
-                        </div>
-
-                        <div className="min-w-0">
-                          <div className="sc-catalog-field-label @min-[720px]:hidden">
-                            {t("Price")}
-                          </div>
-                          <div className="mt-1 text-sm font-semibold text-foreground @min-[720px]:mt-0 @min-[720px]:text-xs @min-[720px]:font-bold">
-                            {"$" + product.price.toLocaleString()}
-                          </div>
-                        </div>
-
-                        <div className="min-w-0">
-                          <div className="sc-catalog-field-label @min-[720px]:hidden">
-                            {t("Stock")}
-                          </div>
-                          <div
-                            className={
-                              "mt-1 text-sm font-semibold @min-[720px]:mt-0 @min-[720px]:text-xs @min-[720px]:font-bold " +
-                              (product.stock < 10 ? "text-rose-600 dark:text-rose-300" : "text-foreground")
-                            }
-                          >
-                            {product.stock}
-                          </div>
-                        </div>
-
-                        <div className="min-w-0">
-                          <div className="sc-catalog-field-label @min-[720px]:hidden">
-                            {t("Status")}
-                          </div>
-                          <div className="mt-1 @min-[720px]:mt-0">
-                            <ProductStatus status={product.status} />
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="absolute end-3 top-3 @min-[720px]:static">
-                        <button
-                          type="button"
-                          aria-label={lang === "ar" ? "إجراءات " + product.name : "Actions for " + product.name}
-                          onClick={() =>
-                            setProductMenuId((current) =>
-                              current === product.id ? null : product.id,
-                            )
-                          }
-                          className="grid size-11 place-items-center rounded-xl text-muted-foreground transition hover:bg-muted lg:size-8 lg:rounded-lg"
-                        >
-                          <MoreHorizontal className="size-4" />
-                        </button>
-
-                        {productMenuId === product.id && (
-                          <>
-                            <button
-                              aria-label={t("Close product actions")}
-                              className="fixed inset-0 z-[70] cursor-default bg-slate-950/20 lg:bg-transparent"
-                              onClick={() => setProductMenuId(null)}
-                            />
-
-                            <div
-                              role="menu"
-                              aria-label={"Actions for " + product.name}
-                              className="fixed inset-x-3 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-[80] max-h-[70dvh] overflow-y-auto rounded-2xl border border-border bg-card p-2 shadow-2xl lg:absolute lg:inset-x-auto lg:bottom-auto lg:end-12 lg:top-1/2 lg:max-h-none lg:w-52 lg:-translate-y-1/2 lg:overflow-hidden lg:rounded-xl lg:p-1.5 lg:shadow-xl"
-                            >
-                              <div className="px-2.5 pb-2 pt-1 lg:hidden">
-                                <div className="mx-auto mb-3 h-1 w-9 rounded-full bg-muted-foreground/30" />
-                                <div className="truncate text-sm font-semibold text-foreground">
-                                  {product.name}
-                                </div>
-                                <div className="mt-0.5 text-xs text-muted-foreground">
-                                  {t("Product actions")}
-                                </div>
-                              </div>
-
-                              <button
-                                type="button"
-                                role="menuitem"
-                                onClick={() => {
-                                  setProductMenuId(null);
-                                  navigate("/dashboard/products/" + product.id);
-                                }}
-                                className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2.5 text-start text-sm font-semibold text-foreground hover:bg-muted/50 lg:min-h-0 lg:gap-2 lg:rounded-lg lg:px-2.5 lg:py-2 lg:text-xs"
-                              >
-                                <Eye className="size-4 text-muted-foreground lg:size-3.5" />
-                                {t("View Product")}
-                              </button>
-
-                              <button
-                                type="button"
-                                role="menuitem"
-                                onClick={() => {
-                                  setProductMenuId(null);
-                                  navigate("/dashboard/products/" + product.id);
-                                }}
-                                className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2.5 text-start text-sm font-semibold text-foreground hover:bg-muted/50 lg:min-h-0 lg:gap-2 lg:rounded-lg lg:px-2.5 lg:py-2 lg:text-xs"
-                              >
-                                <Pencil className="size-4 text-muted-foreground lg:size-3.5" />
-                                {t("Edit Product")}
-                              </button>
-
-                              <button
-                                type="button"
-                                role="menuitem"
-                                onClick={() => {
-                                  setProductMenuId(null);
-                                  setMoveProduct(product);
-                                  setMoveDestination("");
-                                }}
-                                className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2.5 text-start text-sm font-semibold text-foreground hover:bg-muted/50 lg:min-h-0 lg:gap-2 lg:rounded-lg lg:px-2.5 lg:py-2 lg:text-xs"
-                              >
-                                <MoveRight className="size-4 text-muted-foreground lg:size-3.5" />
-                                {t("Move to Brand")}
-                              </button>
-
-                              <div className="my-1 border-t border-border" />
-
-                              <button
-                                type="button"
-                                role="menuitem"
-                                onClick={() => removeProductFromBrand(product)}
-                                className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2.5 text-start text-sm font-semibold text-amber-700 dark:text-amber-300 hover:bg-amber-500/10 lg:min-h-0 lg:gap-2 lg:rounded-lg lg:px-2.5 lg:py-2 lg:text-xs"
-                              >
-                                <X className="size-4 lg:size-3.5" />
-                                {t("Remove from Brand")}
-                              </button>
-                            </div>
-                          </>
-                        )}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="grid min-h-52 place-items-center p-6 text-center">
-                  <div>
-                    <BrandMark brand={selected} className="mx-auto size-12" />
-                    <div className="mt-3 text-sm font-bold text-foreground">
-                      {t("No products are assigned to")} {selected.name} {t("yet.")}
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setAssignmentOpen(true)}
-                      className="mt-3 inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-primary/30 bg-primary/10 px-3 text-xs font-bold text-primary"
-                    >
-                      <Plus className="size-3.5" />
-                      {t("Assign Products")}
+            <div className="cb-split" data-view={view} data-open={record.open || undefined}>
+              <section id="brand-list" className="sc-box cb-master" aria-label={t("Brands")}>
+                {filteredBrands.length ? (
+                  <BrandList
+                    brands={filteredBrands}
+                    selectedId={selected?.id ?? ""}
+                    summary={summary}
+                    filterKey={JSON.stringify([
+                      query,
+                      statusFilter,
+                      homepageFilter,
+                      healthFilter,
+                      sortMode,
+                    ])}
+                    view={view}
+                    sort={sortMode}
+                    getProductCount={productCount}
+                    actions={actions}
+                    onView={changeView}
+                    onSort={setSortMode}
+                    onSelect={(brand) => record.select(brand.id)}
+                    onBulkUpdate={bulkUpdate}
+                  />
+                ) : (
+                  <div className="sc-empty cb-empty-small">
+                    <p>{t("No brands match these filters")}</p>
+                    <button type="button" onClick={resetFilters} className="sc-btn">
+                      {t("Reset filters")}
                     </button>
                   </div>
-                </div>
-              )}
-              {productPageCount > 1 && <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border p-3 text-sm text-muted-foreground">
-                <span>{productPage * 12 + 1}–{Math.min((productPage + 1) * 12, assignedProducts.length)} / {assignedProducts.length}</span>
-                <div className="flex items-center gap-2">
-                  <button type="button" disabled={productPage === 0} onClick={() => changeProductPage(productPage - 1)} className="min-h-11 rounded-lg border border-border px-3 disabled:opacity-40">{lang === "ar" ? "السابق" : "Previous"}</button>
-                  <span aria-live="polite">{productPage + 1} / {productPageCount}</span>
-                  <button type="button" disabled={productPage + 1 >= productPageCount} onClick={() => changeProductPage(productPage + 1)} className="min-h-11 rounded-lg border border-border px-3 disabled:opacity-40">{lang === "ar" ? "التالي" : "Next"}</button>
-                </div>
-              </div>}
-            </section>
+                )}
+              </section>
 
-            <BrandPreview brand={selected} products={assignedProducts} />
-          </div>
+              {selected ? (
+                <section id="brand-details" className="sc-box cb-record">
+                  <button type="button" className="sc-link cb-back" onClick={record.close}>
+                    <ArrowLeft className="dashboard-directional" aria-hidden="true" />
+                    {t("Back to brands")}
+                  </button>
+                  <div className="cb-record-head">
+                    <BrandMark brand={selected} size={48} />
+                    <div className="grow">
+                      <h2 id="catalog-record-name" tabIndex={-1} className="cb-record-name">
+                        <bdi>{selected.name}</bdi>
+                      </h2>
+                      <p className="sc-muted cb-cut">
+                        {productCountText(assignedProducts.length, ar)} ·{" "}
+                        <bdi dir="ltr">/{selected.slug}</bdi>
+                      </p>
+                    </div>
+                  </div>
+                  <nav
+                    aria-label={ar ? "أدوات العلامة السريعة" : "Brand quick actions"}
+                    className="cb-quick"
+                  >
+                    <div className="cb-record-actions">
+                      <button type="button" className="sc-btn" onClick={() => openEdit(selected)}>
+                        <Pencil aria-hidden="true" />
+                        {ar ? "تعديل وSEO" : "Edit & SEO"}
+                      </button>
+                      <MoreMenu
+                        label={ar ? "إجراءات العلامة" : "Brand actions"}
+                        triggerClassName="sc-btn is-icon"
+                        items={recordActions({
+                          record: selected,
+                          addLabel: t("Assign Products"),
+                          storeHref: `/brand/${encodeURIComponent(selected.slug)}`,
+                          deleteLabel: t("Delete Brand"),
+                          canDelete,
+                          onAddProduct: () => setAssignTarget(selected),
+                          onDuplicate: () => actions.onDuplicate(selected),
+                          onDelete: () => requestDelete(selected),
+                          extra: {
+                            key: "export",
+                            label: ar ? "تصدير CSV" : "Export CSV",
+                            icon: Download,
+                            onSelect: () =>
+                              downloadBrandsCsv([selected], () => assignedProducts.length),
+                          },
+                        })}
+                      />
+                    </div>
+                    <div className="cb-switches is-row">
+                      <CatalogSwitch
+                        title={t("Active")}
+                        description={
+                          ar ? "بتبيّن بين علامات المتجر" : "Available for storefront brand browsing"
+                        }
+                        checked={selected.active}
+                        onChange={(active) => void toggleBrand(selected, { active })}
+                      />
+                      <CatalogSwitch
+                        title={t("Featured")}
+                        description={
+                          ar ? "بتبيّن بأقسام الرئيسية" : "Show this brand in homepage sections"
+                        }
+                        checked={selected.featured}
+                        onChange={(featured) => void toggleBrand(selected, { featured })}
+                      />
+                    </div>
+                    {!selected.active && selected.featured ? (
+                      <p className="sc-notice cb-record-notice">
+                        {t(
+                          "Hidden status takes precedence. Featured remains saved but is not effectively visible.",
+                        )}
+                      </p>
+                    ) : null}
+                    <div className="cb-tabs">
+                      {(
+                        [
+                          ["products", t("Products"), assignedProducts.length],
+                          ["health", ar ? "المخزون والاكتمال" : "Stock & health", null],
+                          [
+                            "relations",
+                            ar ? "المجموعات والموردون" : "Collections & suppliers",
+                            null,
+                          ],
+                          ["sales", ar ? "المبيعات" : "Sales", null],
+                          ["details", ar ? "التفاصيل والمعاينة" : "Details & preview", null],
+                        ] as const
+                      ).map(([value, text, count]) => (
+                        <button
+                          key={value}
+                          type="button"
+                          aria-pressed={tab === value}
+                          onClick={() => setTab(value)}
+                        >
+                          {text}
+                          {count === null ? null : <span className="sc-muted">{count}</span>}
+                        </button>
+                      ))}
+                    </div>
+                  </nav>
+                  <div className="cb-record-body">
+                    {tab === "products" ? (
+                      <CatalogProducts
+                        id="brand-products"
+                        ownerId={selected.id}
+                        note={t("Each product belongs to one brand.")}
+                        emptyText={`${t("No products are assigned to")} ${selected.name} ${t("yet.")}`}
+                        moveLabel={t("Move to Brand")}
+                        removeLabel={t("Remove from Brand")}
+                        products={assignedProducts}
+                        detail={(product) => productCategoryName(product, ar) || t("Uncategorized")}
+                        onAssign={() => setAssignTarget(selected)}
+                        onMove={(product) => {
+                          setMoveProduct(product);
+                          setMoveDestination("");
+                        }}
+                        onRemove={(product) => void removeProductFromBrand(product)}
+                      />
+                    ) : tab === "health" ? (
+                      <BrandWorkspaceInsights
+                        brand={selected}
+                        products={assignedProducts}
+                        onEdit={() => openEdit(selected)}
+                      />
+                    ) : tab === "relations" ? (
+                      <BrandRelationshipPanel
+                        key={selected.id}
+                        brand={selected}
+                        products={assignedProducts}
+                      />
+                    ) : tab === "sales" ? (
+                      <BrandSalesPanel brandId={selected.id} onSelect={openBrand} />
+                    ) : (
+                      <>
+                        <CatalogFacts
+                          description={selected.description}
+                          emptyDescription={t("No description has been added for this brand yet.")}
+                          facts={[
+                            {
+                              label: t("Website"),
+                              value: selected.website ? (
+                                <a
+                                  className="sc-link"
+                                  href={selected.website}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                >
+                                  <bdi dir="ltr" className="cb-cut">
+                                    {selected.website}
+                                  </bdi>
+                                </a>
+                              ) : null,
+                            },
+                            { label: t("Sort Order"), value: selected.order },
+                            {
+                              label: t("SEO Title"),
+                              value: selected.seoTitle ? <bdi>{selected.seoTitle}</bdi> : null,
+                            },
+                            {
+                              label: t("Meta Description"),
+                              value: selected.seoDescription ? (
+                                <bdi>{selected.seoDescription}</bdi>
+                              ) : null,
+                            },
+                          ]}
+                        />
+                        <HomepagePreview
+                          id="brand-homepage-preview"
+                          title={t("Brand Preview on Homepage")}
+                          active={selected.active}
+                          featured={selected.featured}
+                          hiddenText={t("This brand is currently hidden from homepage sections.")}
+                          featureText={t(
+                            "Enable Featured to include it in homepage brand sections.",
+                          )}
+                          mark={<BrandMark brand={selected} size={56} />}
+                          cover={selected.coverImage}
+                          name={selected.name}
+                          description={
+                            selected.description ||
+                            t("Explore products from this Space Call brand.")
+                          }
+                          products={assignedProducts}
+                        />
+                      </>
+                    )}
+                  </div>
+                </section>
+              ) : null}
+            </div>
+          </>
         )}
-      </div>
-
       </fieldset>
 
-      {editing && (
+      {editing ? (
         <BrandForm
           key={editing.brand.id}
           brand={editing.brand}
           brands={brands}
           mode={editing.mode}
           onClose={() => {
-              if (!mutationLock.current) setEditing(null);
-            }}
+            if (!mutationLock.current) setEditing(null);
+          }}
           onSave={saveBrand}
         />
-      )}
+      ) : null}
 
-      {importOpen && <BrandImportDialog brands={brands} onClose={() => setImportOpen(false)} onImport={importBrands} />}
-
-      {assignmentOpen && selected && (
-        <BrandAssignmentDialog
-          brand={selected}
-          products={products}
-          onClose={() => {
-            if (!mutationLock.current) setAssignmentOpen(false);
-          }}
-          onAssign={assignProducts}
-          busy={busy}
+      {importOpen ? (
+        <BrandImportDialog
+          brands={brands}
+          onClose={() => setImportOpen(false)}
+          onImport={importBrands}
         />
-      )}
+      ) : null}
 
-      {deleteTarget && (
-        <DashboardModal
-          title={"Delete " + deleteTarget.name + "?"}
+      {assignTarget ? (
+        <AssignProductsDialog
+          kind="brand"
+          name={assignTarget.name}
+          products={products}
+          belongs={(product) => productBelongsToBrand(product, assignTarget)}
+          busy={busy}
+          onClose={() => setAssignTarget(null)}
+          onAssign={(ids) => void assignProducts(ids)}
+        />
+      ) : null}
+
+      {deleteTarget ? (
+        <Dialog
+          title={ar ? `حذف ${deleteTarget.name}؟` : `Delete ${deleteTarget.name}?`}
           subtitle={t(
             "This permanently removes the brand record. Products are never deleted and can be reassigned first.",
           )}
-          onClose={() => {
-            if (!deleting) setDeleteTarget(null);
-          }}
+          busy={deleting}
+          onClose={() => setDeleteTarget(null)}
+          footer={
+            <>
+              <button
+                type="button"
+                className="sc-btn is-tall"
+                onClick={() => setDeleteTarget(null)}
+                disabled={deleting}
+              >
+                {t("Cancel")}
+              </button>
+              <button
+                type="button"
+                className="sc-btn is-tall is-danger"
+                onClick={() => void confirmDelete()}
+                disabled={deleting}
+                aria-busy={deleting}
+              >
+                {deleting ? (
+                  <Loader2 className="animate-spin" aria-hidden="true" />
+                ) : (
+                  <Trash2 aria-hidden="true" />
+                )}
+                {deleting ? t("Deleting…") : t("Delete Brand")}
+              </button>
+            </>
+          }
         >
-          {getBrandProductCount(products, deleteTarget) > 0 ? (
-            <div className="space-y-4">
-              <div className="rounded-xl bg-amber-500/10 p-3 text-xs leading-5 text-amber-800 dark:text-amber-300">
-                <b>
-                  {getBrandProductCount(products, deleteTarget)} {t("products")}
-                </b>{" "}
-                {t("currently use this brand. Choose where they should move before deletion.")}
-              </div>
-              <label className="block">
-                <span className="mb-1.5 block text-xs font-bold text-foreground">
-                  {t("Move products to")}
+          {deleteCount > 0 ? (
+            <div className="cb-stack">
+              <p className="sc-notice">
+                <span>
+                  {ar
+                    ? `فيها ${productCountText(deleteCount, true)}. اختار لوين بينتقلوا قبل ما تحذفها.`
+                    : `${productCountText(deleteCount, false)} currently use this brand. Choose where they should move before deletion.`}
                 </span>
-                <div className="relative">
-                  <select
-                    value={deleteDestination}
-                    onChange={(event) => setDeleteDestination(event.target.value)}
-                    disabled={deleting}
-                    className="h-11 w-full appearance-none rounded-xl border border-border bg-card ps-3 pe-9 text-sm text-foreground outline-none disabled:cursor-not-allowed disabled:opacity-60"
-                  >
-                    <option value="unbranded">{t("Unbranded")}</option>
-                    {brands
-                      .filter((brand) => brand.id !== deleteTarget.id)
-                      .map((brand) => (
-                        <option key={brand.id} value={brand.id}>
-                          {brand.name}
-                        </option>
-                      ))}
-                  </select>
-                  <ChevronDown className="pointer-events-none absolute end-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-                </div>
+              </p>
+              <label className="sc-field-line">
+                <span>{t("Move products to")}</span>
+                <select
+                  value={deleteDestination}
+                  onChange={(event) => setDeleteDestination(event.target.value)}
+                  disabled={deleting}
+                >
+                  <option value="unbranded">{t("Unbranded")}</option>
+                  {brands
+                    .filter((brand) => brand.id !== deleteTarget.id)
+                    .map((brand) => (
+                      <option key={brand.id} value={brand.id}>
+                        {brand.name}
+                      </option>
+                    ))}
+                </select>
               </label>
             </div>
           ) : (
-            <div className="rounded-xl bg-muted/50 p-3 text-xs leading-5 text-foreground">
+            <p className="sc-ink2">
               {t("This brand has no assigned products, so no reassignment is required.")}
-            </div>
+            </p>
           )}
+        </Dialog>
+      ) : null}
 
-          <div className="mt-5 flex justify-end gap-2">
-            <button
-              type="button"
-              onClick={() => setDeleteTarget(null)}
-              disabled={deleting}
-              className="h-10 rounded-xl border border-border px-4 text-sm font-bold text-foreground disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              {t("Cancel")}
-            </button>
-            <button
-              type="button"
-              onClick={confirmDelete}
-              disabled={deleting}
-              aria-busy={deleting}
-              className="flex min-h-11 items-center gap-2 rounded-xl bg-rose-600 px-4 text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              {deleting ? (
-                <Loader2 className="size-4 animate-spin" />
-              ) : (
-                <Trash2 className="size-4" />
-              )}
-              {deleting ? t("Deleting…") : t("Delete Brand")}
-            </button>
-          </div>
-        </DashboardModal>
-      )}
-
-      {moveProduct && (
-        <DashboardModal
-          title={t("Move Product")}
-          subtitle={moveProduct.name + " stays intact; only its brand changes."}
+      {moveProduct ? (
+        <MoveProductDialog
+          productName={moveProduct.name}
+          kind="brand"
+          value={moveDestination}
+          busy={busy}
+          options={[
+            ...brands
+              .filter((brand) => brand.id !== moveProduct.brandId)
+              .map((brand) => ({ value: brand.id, label: brand.name })),
+            { value: "unbranded", label: t("Unbranded") },
+          ]}
+          onChange={setMoveDestination}
           onClose={() => {
-            if (mutationLock.current) return;
             setMoveProduct(null);
             setMoveDestination("");
           }}
-        >
-          <label className="block">
-            <span className="mb-1.5 block text-xs font-bold text-foreground">
-              {t("Destination")}
-            </span>
-            <div className="relative">
-              <select
-                value={moveDestination}
-                disabled={busy}
-                onChange={(event) => setMoveDestination(event.target.value)}
-                className="h-11 w-full appearance-none rounded-xl border border-border bg-card ps-3 pe-9 text-sm text-foreground outline-none"
-              >
-                <option value="">{t("Choose brand")}</option>
-                {brands
-                  .filter((brand) => brand.id !== selected?.id)
-                  .map((brand) => (
-                    <option key={brand.id} value={brand.id}>
-                      {brand.name}
-                    </option>
-                  ))}
-                <option value="unbranded">{t("Unbranded")}</option>
-              </select>
-              <ChevronDown className="pointer-events-none absolute end-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-            </div>
-          </label>
-
-          <div className="mt-5 flex justify-end gap-2">
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => {
-                if (mutationLock.current) return;
-                setMoveProduct(null);
-                setMoveDestination("");
-              }}
-              className="h-10 rounded-xl border border-border px-4 text-sm font-bold text-foreground"
-            >
-              {t("Cancel")}
-            </button>
-            <button
-              type="button"
-              disabled={!moveDestination || busy}
-              aria-busy={busy}
-              onClick={confirmMoveProduct}
-              className="flex min-h-11 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              <MoveRight className="size-4" />
-              {t("Move Product")}
-            </button>
-          </div>
-        </DashboardModal>
-      )}
-    </div>
+          onConfirm={() => void confirmMoveProduct()}
+        />
+      ) : null}
+    </>
   );
 }
