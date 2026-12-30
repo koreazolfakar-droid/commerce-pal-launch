@@ -348,7 +348,7 @@ try {
     .waitFor();
   await quick.getByRole("button", { name: "Collections & suppliers", exact: true }).click();
   const relations = page.locator("#brand-relationships");
-  await relations.getByText("Eid gifts").waitFor();
+  await relations.getByText(/^(New arrivals|وصل حديثاً)$/).first().waitFor();
   await relations.getByText("Beirut Mobile Distribution", { exact: true }).waitFor();
   await relations.getByRole("button", { name: "Create collection", exact: true }).click();
   const collection = page.getByRole("dialog", { name: "Create brand collection" });

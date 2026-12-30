@@ -548,15 +548,12 @@ categories[0].spec_template = {
     },
   ],
 };
-tables.store_collections = [
-  { id: uuid(1101), title: "Eid gifts", handle: "eid-gifts", is_active: true },
-  { id: uuid(1102), title: "Back to school", handle: "back-to-school", is_active: false },
-];
-tables.store_collection_products = [
-  { collection_id: uuid(1101), product_id: products[0].id },
-  { collection_id: uuid(1101), product_id: products[6].id },
-  { collection_id: uuid(1102), product_id: products[6].id },
-];
+tables.store_collection_products = collectionMembers.flatMap((members, index) =>
+  members.map((member) => ({
+    collection_id: collections[index].id,
+    product_id: products[member].id,
+  })),
+);
 tables.store_purchase_order_items = [
   { id: uuid(1201), purchase_order_id: uuid(802), product_id: products[0].id },
   { id: uuid(1202), purchase_order_id: uuid(802), product_id: products[6].id },
@@ -847,8 +844,7 @@ export function dashboardSampleData(url, request) {
     name === "store_product_variants" &&
     url.searchParams.get("product_id") === `eq.${products[2].id}` &&
     (url.searchParams.get("select") || "").includes("store_variant_expected_costs");
-  const filtered = managed ? managedVariants : filterRows(rows, url.searchParams);
-  const kept = filterRows(rows, url.searchParams);
+  const kept = managed ? managedVariants : filterRows(rows, url.searchParams);
   const filtered = name === "store_customers" ? customerRows(kept, url.searchParams) : kept;
   return json(single ? (filtered[0] ?? null) : filtered, filtered.length);
 }
