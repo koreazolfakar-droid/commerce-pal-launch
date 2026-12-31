@@ -582,6 +582,9 @@ try {
   await page.getByRole("navigation", { name: "Workspace navigation" }).getByRole("button", { name: /^Messages(, \d+ Unread messages)?$/ }).click({ timeout: 60000 });
   await page.waitForURL("**/dashboard/messages");
   await page.getByRole("button", { name: new RegExp(buyer.id.slice(0, 8)) }).click({ timeout: 60000 });
+  // At 1440 the panel stands beside the chat, until staff close it.
+  await page.getByTestId("support-customer-profile").waitFor();
+  await page.getByTestId("support-profile-close").click();
   await page.getByTestId("support-customer-profile").waitFor({ state: "hidden" });
 
   // Exercise the real Chromium Clipboard API and permission model against the
@@ -690,7 +693,7 @@ try {
 
 
   await page.getByTestId("support-profile-toggle").click();
-  await page.getByTestId("support-customer-profile").getByText("+96170123456", { exact: true }).waitFor({ timeout: 15000 });
+  await page.getByTestId("support-customer-profile").getByText("+961 70 123 456", { exact: true }).waitFor({ timeout: 15000 });
   await page.getByTestId("support-customer-profile").getByText("Unverified", { exact: true }).waitFor({ timeout: 15000 });
   // Test the actual database RPCs, not only rendered inbox controls.
   const inboxAction = (actor, action, value = null) => actor.rpc("support_inbox_action", {p_customer_id: buyer.id,p_action:action,p_value:value});
@@ -733,6 +736,8 @@ try {
   const profileOrders = page.getByTestId("support-account-orders");
   const accountOrder = profileOrders.getByTestId("support-account-order").filter({ hasText: created.body.order.public_order_number });
   await accountOrder.waitFor({ timeout: 15000 });
+  // The panel shows the newest order; the list and its filters open from there.
+  await profileOrders.getByTestId("support-orders-all").click();
   const orderFilters = profileOrders.getByRole("group", { name: "Filter orders" });
   await orderFilters.getByRole("button", { name: "Active", exact: true }).click();
   await accountOrder.waitFor({ timeout: 15000 });
@@ -905,6 +910,7 @@ try {
   await chatPage.getByRole("log").getByText(inquiryText, { exact: false }).waitFor({ timeout: 20000 });
   await page.getByRole("log").getByText(inquiryText, { exact: false }).waitFor({ timeout: 20000 });
   await page.getByTestId("support-profile-toggle").click();
+  await page.getByTestId("support-current-product").locator("summary").click();
   await page.getByTestId("support-current-product").getByTestId("support-product-card").first().waitFor({ timeout: 15000 });
   await page.getByTestId("support-profile-close").click();
   const typedBrowserInquiry = data(await readProduct(customer), "browser purchased product context").find(item => item.body.endsWith(inquiryText));
@@ -982,6 +988,7 @@ try {
   assert.equal((await row("store_orders", orderId)).id, orderId, "orders survive the block");
   // The chat leaves the inbox; only the Blocked filter still names the customer.
   await buyerRow.waitFor({ state: "detached", timeout: 15000 });
+  await page.getByTestId("support-filters-toggle").click();
   await page.getByTestId("support-inbox-more-filters").selectOption("blocked");
   await buyerRow.getByText("Chat deleted", { exact: true }).waitFor({ timeout: 15000 });
   await buyerRow.click();

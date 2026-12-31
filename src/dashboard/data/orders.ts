@@ -6,6 +6,7 @@ import { looseSupabase } from "@/integrations/supabase/looseClient";
 import type { Tables } from "@/integrations/supabase/types";
 import { getDashboardRole } from "@/dashboard/data/catalog";
 import { loadDashboardProductThumbnails } from "@/dashboard/data/home";
+import { loadAllRows } from "@/dashboard/lib/loadAllRows";
 
 type OrderRow = Tables<"store_orders"> & {
   public_order_number: string;
@@ -397,6 +398,38 @@ export async function listSupportAccountOrders(customerId: string, page = 0, fil
     total: result.count ?? 0,
     hasMore: (result.count ?? 0) > start + size,
   };
+}
+
+/** The first two product pictures of each order, for the order cards beside a chat. */
+export async function loadSupportOrderPictures(orderIds: string[]): Promise<Record<string, string[]>> {
+  if (!orderIds.length) return {};
+  await requireDashboardStaff();
+  const { data, error } = await supabase
+    .from("store_order_items")
+    .select("order_id,product_id")
+    .in("order_id", orderIds)
+    .order("created_at", { ascending: true });
+  throwIfError(error, "Loading order pictures failed");
+  const lines = data ?? [];
+  const pictures = await loadDashboardProductThumbnails(lines.map((line) => line.product_id ?? ""));
+  const byOrder: Record<string, string[]> = {};
+  for (const line of lines) (byOrder[line.order_id] ??= []).push(pictures[line.product_id ?? ""] ?? "");
+  return byOrder;
+}
+
+/** What the account paid for completed orders, counted as the customer records count it. */
+export async function loadSupportAccountSpend(customerId: string): Promise<number> {
+  await requireDashboardStaff();
+  const { data, error } = await loadAllRows<{ total: number }>(
+    supabase
+      .from("store_orders")
+      .select("id,total")
+      .eq("customer_user_id", customerId)
+      .eq("status", "done")
+      .neq("payment_status", "refunded"),
+  );
+  if (error) throw new Error("Loading the account's spend failed");
+  return (data ?? []).reduce((sum, order) => sum + (Number(order.total) || 0), 0);
 }
 
 /** Every order that matches the list's filters, page after page, for the CSV export. */

@@ -960,17 +960,198 @@ const openOrderItems = [
 }));
 if (!tables.store_purchase_order_items?.some((item) => item.expected_quantity))
   (tables.store_purchase_order_items ??= []).push(...openOrderItems);
+// Support chats, as in the approved picture. Only the Messages page gets them:
+// elsewhere an unread chat would put the reply alert over every screenshot.
+const ago = (minutes) => new Date(Date.now() - minutes * 60_000).toISOString();
+const chatSeed = [
+  { person: 0, minutes: 2, body: "طيب والفضي فيكن توصلولي ياه بكرا؟", unread: 2, product_inquiry: true },
+  { person: 1, minutes: 65, body: "تمام وصل الطلب شكراً كتير", unread: 0, category: "delivery", sender: "support" },
+  { person: 2, minutes: 185, body: "قديش التوصيل لجبيل؟", unread: 1 },
+  { person: 3, minutes: 1500, body: "فيك تبعتلي فاتورة بإسم الشركة؟", unread: 0, category: "order" },
+  { person: null, minutes: 1700, body: "هل عندكن تقسيط؟", unread: 0, closed: true },
+];
+const chatAccount = (chat, index) => uuid(chat.person === null ? 559 : 551 + index);
+const chatProduct = (index) => ({
+  product_id: products[index].id,
+  variant_id: variants[index].id,
+  handle: products[index].handle,
+  title: products[index].title,
+  title_ar: null,
+  image: picture(index),
+  variant: "Black",
+  options: {},
+  price: products[index].base_price,
+  compare_at: products[index].compare_at_price,
+  currency: "USD",
+  available: true,
+});
+const chatMessage = (n, customer, sender, minutes, body, extra = {}) => ({
+  id: uuid(n),
+  customer_id: customer,
+  sender,
+  body,
+  created_at: ago(minutes),
+  delivered_at: ago(minutes - 1),
+  read_at: ago(minutes - 1),
+  ...extra,
+});
+Object.assign(rpcs, {
+  support_inbox_v2: (args) => {
+    if (args.p_offset) return [];
+    const term = (args.p_search ?? "").toLowerCase();
+    return chatSeed
+      .map((chat, index) => ({
+        customer_id: chatAccount(chat, index),
+        sender: chat.sender ?? "customer",
+        body: chat.body,
+        created_at: ago(chat.minutes),
+        unread_count: chat.unread,
+        product_inquiry: Boolean(chat.product_inquiry),
+        category: chat.category ?? "",
+        closed: Boolean(chat.closed),
+        blocked: false,
+        pinned: false,
+        archived: false,
+      }))
+      .filter((row, index) => {
+        const name = customers[chatSeed[index].person]?.name ?? "";
+        if (term && !(row.body + name).toLowerCase().includes(term)) return false;
+        if (args.p_filter === "needs_reply") return row.sender === "customer" && !row.closed;
+        if (args.p_filter === "unread") return row.unread_count > 0;
+        if (args.p_filter === "open") return !row.closed;
+        if (args.p_filter === "closed") return row.closed;
+        return args.p_filter === "all";
+      });
+  },
+  support_customer_profiles: (args) =>
+    chatSeed
+      .map((chat, index) => {
+        const person = customers[chat.person];
+        return {
+          customer_id: chatAccount(chat, index),
+          full_name: person?.name ?? "",
+          phone: person?.phone ?? "",
+          email: person?.email ?? "",
+          phone_verified: index !== 2,
+          google_account: index === 1,
+          avatar_url: "",
+          order_count: [2, 2, 1, 1, 0][index],
+          account_created_at: iso(200 - index * 30),
+        };
+      })
+      .filter((row) => args.p_customer_ids.includes(row.customer_id)),
+  read_store_support_thread: (args) => {
+    const index = chatSeed.findIndex((chat, n) => chatAccount(chat, n) === args.p_customer_id);
+    const chat = chatSeed[index];
+    const customer = args.p_customer_id;
+    const messages = !chat
+      ? []
+      : index
+        ? [chatMessage(1300 + index, customer, chat.sender ?? "customer", chat.minutes, chat.body)]
+        : [
+            chatMessage(1400, customer, "customer", 5, "مرحبا، بدي اعرف إذا الـ S25 Ultra متوفر بالأخضر؟", {
+              product_context: chatProduct(0),
+            }),
+            chatMessage(1401, customer, "support", 3, "أهلين Rami، الأخضر خلص هلق، بس الأسود والفضي متوفرين بنفس السعر"),
+            chatMessage(1402, customer, "customer", 2, chat.body),
+          ];
+    return { messages, has_older: false, has_newer: false, media_available: false };
+  },
+  support_conversation_lifecycle: (args) => {
+    const closed = chatSeed.some((chat, index) => chat.closed && chatAccount(chat, index) === args.p_customer_id);
+    return {
+      blocked: false,
+      closure_id: closed ? uuid(1500) : null,
+      closed_at: closed ? ago(1600) : null,
+      closed_by: closed ? "support" : null,
+      rating: null,
+    };
+  },
+  support_inbox_action: () => ({
+    pinned: false,
+    archived: false,
+    category: "",
+    note: "",
+  }),
+  support_security_log: () => ({
+    alerts: 0,
+    events: [
+      { id: 1, kind: "turned_on", who: "reviewer@example.test", account: true, attempts: 1, at: iso(20), alert: false },
+    ],
+    renewals: [{ id: uuid(1701), chat: "Rami Haddad", version: 2, at: iso(3) }],
+  }),
+  support_access_log: () => [
+    { who: "reviewer@example.test", purpose: "open", messages: 3, first_at: iso(1), last_at: ago(4) },
+  ],
+  support_quick_replies: () => [{ id: uuid(1600), body: "المحل فاتح من 10 لـ 8." }],
+});
+// The storefront's product lookup, for "the product they ask about": green has sold out.
+function chatProductLookup(url) {
+  const handle = url.searchParams.get("handle")?.replace(/^eq\./, "");
+  const product = products.find((row) => row.handle === handle);
+  if (!product || !(url.searchParams.get("select") ?? "").includes("variants:")) return undefined;
+  const variant = variants.find((row) => row.product_id === product.id);
+  const pictures = productImages.filter((row) => row.product_id === product.id);
+  return {
+    ...product,
+    currency: "USD",
+    variants: [
+      { ...variant, title: "Black", is_active: true, track_inventory: true, allow_backorder: false, stock_quantity: product.stock_quantity },
+      { ...variant, id: uuid(1700), title: "Green", is_active: true, track_inventory: true, allow_backorder: false, stock_quantity: 0 },
+    ],
+    images: pictures.map((row) => ({ ...row, alt_text: row.alt, thumbnail_url: null })),
+    links: [],
+    brand: brands.find((row) => row.id === product.brand_id) ?? null,
+    category: categories.find((row) => row.id === product.category_id) ?? null,
+  };
+}
+const chatSecurity = {
+  enabled: true,
+  master_id: "sample",
+  worker_key: "sample",
+  messages: 9,
+  waiting: 0,
+  old_keys: 0,
+  missing_keys: 0,
+  alerts: 0,
+  slots: [],
+};
+// Reviews and questions waiting for the shop.
+const feedbackRows = [
+  ["review", 5, "التوصيل كان سريع والجهاز أصلي مع كفالة. شكراً Space Call!", "pending", null, null, 0, 0.1, 0],
+  ["question", null, "هل الشاحن بيشحن آيفون 16 بسرعة؟", "pending", null, null, 0, 0.6, 3],
+  ["review", 2, "الكابل وقف بعد أسبوعين، بدي بدّله.", "pending", null, null, 2, 1.4, 4],
+  ["review", 4, "Great sound, the case is a little big.", "published", "Thank you! The case also holds a full extra charge.", null, 0, 6, 6],
+  ["review", 1, "Buy cheaper at another-shop.example", "hidden", null, "Advertising for another shop", 1, 9, 2],
+].map(([kind, rating, body, state, reply, reason, reports, days, product], index) => ({
+  id: uuid(1801 + index),
+  kind,
+  rating,
+  body,
+  state,
+  reply,
+  moderation_reason: reason,
+  updated_at: ago(days * 1440),
+  product_title: products[product].title,
+  reports,
+}));
+rpcs.list_product_feedback_admin = (args) =>
+  args.p_offset ? [] : feedbackRows.filter((row) => !args.p_state || row.state === args.p_state);
+const chatRpcs = new Set(["support_inbox_v2", "support_customer_profiles", "read_store_support_thread"]);
 
 export function dashboardSampleData(url, request) {
   const drawing = url.pathname.match(/^\/__sample-art\/(\d+)\.svg$/);
   if (drawing)
     return { status: 200, contentType: "image/svg+xml", body: artwork[Number(drawing[1])] ?? "" };
+  if (url.pathname === "/api/support-chat" && request.method() === "POST" && request.postDataJSON()?.action === "status")
+    return json(chatSecurity);
   const match = url.pathname.match(/\/rest\/v1\/(rpc\/)?([a-z0-9_]+)$/);
   if (!match) return undefined;
   const [, rpc, name] = match;
   if (rpc) {
     const answer = rpcs[name];
     if (!answer) return undefined;
+    if (chatRpcs.has(name) && !request.frame().url().includes("/dashboard/messages")) return undefined;
     let args = {};
     try {
       args = request.postDataJSON() ?? {};
@@ -979,6 +1160,8 @@ export function dashboardSampleData(url, request) {
     }
     return json(answer(args));
   }
+  const lookedUp = name === "store_products" && request.method() === "GET" ? chatProductLookup(url) : undefined;
+  if (lookedUp) return json(lookedUp);
   const rows = tables[name];
   if (!rows || (request.method() !== "GET" && request.method() !== "HEAD")) return undefined;
   if (Number(url.searchParams.get("offset") || 0) > 0) return json([], rows.length);

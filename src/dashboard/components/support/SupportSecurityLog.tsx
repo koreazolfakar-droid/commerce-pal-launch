@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { BellRing } from "lucide-react";
+import { BellRing, ChevronDown } from "lucide-react";
 import { dashboardLocale } from "@/dashboard/lib/format";
 import { looseSupabase } from "@/integrations/supabase/looseClient";
 import { secondary } from "./SupportChatKey";
@@ -128,9 +128,10 @@ export function SupportSecurityLog({
           </button>
         </section>
       )}
-      <details className="rounded-lg border border-border px-3">
-        <summary className="min-h-11 cursor-pointer content-center font-semibold">
+      <details className="scm-fold is-boxed">
+        <summary>
           {ar ? "سجل الأمان" : "Security record"}
+          <ChevronDown aria-hidden="true" />
         </summary>
         <div className="space-y-3 pb-3">
           {log.isError || seen.isError ? (

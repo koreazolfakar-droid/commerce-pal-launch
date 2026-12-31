@@ -33,7 +33,7 @@ test("storefront remembers 'not released' for the rest of the page session", () 
 });
 
 test("dashboard Reviews page shows a neutral 'not switched on yet' state for PGRST202, in English and Arabic", () => {
-  const queryFn = page.slice(page.indexOf("queryFn:async"), page.indexOf("retry:false"));
+  const queryFn = page.slice(page.indexOf("queryFn: async"), page.indexOf("retry: false"));
   assert.match(queryFn, /Promise<FeedbackRow\[\] \| null>/);
   assert.match(queryFn, /if \(isFeedbackNotReleasedError\(error\)\) return null;\s*if \(error\) throw new Error\("Feedback unavailable"\);/);
   // the not-released branch is rendered before the error branch

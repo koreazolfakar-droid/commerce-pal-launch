@@ -19,7 +19,13 @@ const say = (user, sender, body, customer = user) =>
   });
 const inbox = (page) => page.goto(`${BASE_URL}/dashboard/messages?customer=${buyer.user.id}`);
 const text = (page, value) => page.getByRole("log").getByText(value, { exact: true });
-const seal = (page) => page.getByTestId("support-seal-open");
+/** Chat security is an entry of the inbox's tools menu; it shows once its status is known. */
+async function openSeal(page) {
+  const entry = page.getByTestId("support-seal-open");
+  await entry.waitFor({ state: "attached", timeout: 90_000 });
+  if (!(await entry.isVisible())) await page.getByTestId("support-filters-toggle").click();
+  await entry.click();
+}
 const unsealed = async () =>
   (
     await sql`select count(*)::int as n from public.store_support_messages where get_byte(body_ciphertext,0) <> 1`
@@ -133,7 +139,7 @@ test("without a key at the Worker nothing changes, and the owner can create one"
   assert.ok(seen.worker >= 1);
   assert.ok(!seen.requests.join("\n").includes(plain), "the page sent text to the database");
   assert.deepEqual([seen.failed, seen.errors], [[], []]);
-  await seal(page).click();
+  await openSeal(page);
   await snap(page, "seal-1-start");
   await page.getByRole("button", { name: "إنشاء مفتاح" }).click();
   masterKey = await page.getByTestId("support-seal-key").textContent();
@@ -149,7 +155,7 @@ test("the backup is checked before sealing starts, then older messages are moved
   ui = await start(masterKey);
   const page = await staffPage(ui.browser, admin.client, { lang: "ar" });
   await inbox(page);
-  await seal(page).click({ timeout: 90_000 });
+  await openSeal(page);
   const backup = page.getByTestId("support-seal-backup");
   // More than turning on moves by itself; the open page does the rest. That fails at first, and
   // must continue without anyone touching the page.
@@ -238,7 +244,7 @@ test("search, notes and the access record work on sealed chats", async () => {
   await row(second).waitFor({ state: "detached", timeout: wait });
   await row(buyer).waitFor({ timeout: wait });
   await snap(page, "seal-5-search");
-  await page.getByTestId("support-profile-toggle").click();
+  await page.getByTestId("support-organization").locator("summary").click();
   const note = page.getByRole("textbox", { name: "ملاحظة داخلية (للإدارة فقط)" });
   await note.fill("زبون مميز");
   await page.getByRole("button", { name: "حفظ الملاحظة" }).click();
@@ -272,7 +278,7 @@ test("when the Worker is unreachable the chat says so and recovers by itself", a
 test("a tab that was open before protection was turned on never sends text to the database", async () => {
   const staff = await staffPage(ui.browser, admin.client, { lang: "ar" });
   await inbox(staff);
-  await seal(staff).click({ timeout: 90_000 });
+  await openSeal(staff);
   await advanced(staff).click();
   await turnOff(staff);
   await staff.getByTestId("support-seal-setup").waitFor({ timeout: wait });
@@ -329,7 +335,7 @@ test("attempts by another account alert the owner, who can put the alert away", 
     const seen = watch(page);
     await page.goto(`${BASE_URL}/dashboard/messages`);
     await page.getByTestId("support-seal-alerts").waitFor({ timeout: 90_000 });
-    await seal(page).click();
+    await openSeal(page);
     const alert = page.getByTestId("support-security-alert");
     await alert.getByText(second.user.email).waitFor({ timeout: wait });
     await snap(page, `seal-11-alert-${lang}`);
@@ -350,7 +356,7 @@ test("the owner replaces the key step by step, and a chat goes on all the time",
   await sql`delete from private.support_security_events`;
   let page = await staffPage(ui.browser, admin.client, { lang: "ar", mobile: true });
   await page.goto(`${BASE_URL}/dashboard/messages`);
-  await seal(page).click({ timeout: 90_000 });
+  await openSeal(page);
   await advanced(page).click();
   await snap(page, "seal-13-advanced");
   await page.getByTestId("support-seal-change").click();
@@ -377,7 +383,7 @@ test("the owner replaces the key step by step, and a chat goes on all the time",
   };
   await say(`قبل المفتاح الجديد ${prefix}`);
   await page.goto(`${BASE_URL}/dashboard/messages`);
-  await seal(page).click({ timeout: 90_000 });
+  await openSeal(page);
   // The change is not finished, so its step is open by itself. The old copy is not accepted.
   const backup = page.getByTestId("support-seal-backup");
   await backup.fill(masterKey, { timeout: wait });
@@ -403,7 +409,7 @@ test("the owner replaces the key step by step, and a chat goes on all the time",
   await text(page, "مرحبا، بدي أسأل عن آيفون").waitFor({ timeout: 90_000 });
   await text(page, `بعد المفتاح الجديد ${prefix}`).waitFor({ timeout: wait });
   assert.equal(await page.getByTestId("support-message-unavailable").count(), 0);
-  await seal(page).click();
+  await openSeal(page);
   // Changing the key always leaves an alert.
   await page.getByTestId("support-security-alert").waitFor({ timeout: wait });
   await advanced(page).click();
@@ -416,7 +422,7 @@ test("with the key missing the owner can still turn protection off, and chats go
   await restart("");
   const page = await staffPage(ui.browser, admin.client, { lang: "ar" });
   await inbox(page);
-  await seal(page).click({ timeout: 90_000 });
+  await openSeal(page);
   await page.getByText("المفتاح ناقص من Cloudflare", { exact: false }).waitFor({ timeout: wait });
   await snap(page, "seal-8-missing");
   await turnOff(page);
@@ -434,7 +440,7 @@ test("a lost key needs a clear confirmation, and putting it back opens everythin
   await restart(next);
   let page = await staffPage(ui.browser, admin.client, { lang: "ar" });
   await inbox(page);
-  await seal(page).click({ timeout: 90_000 });
+  await openSeal(page);
   await page.getByTestId("support-seal-backup").fill(next);
   await page.getByTestId("support-seal-enable").click();
   const lost = page.getByTestId("support-seal-lost");
@@ -467,7 +473,7 @@ test("a server that the database does not trust is reported to the owner", async
     route.fulfill({ status: 503, json: { code: "SEAL_PROOF", message: "refused" } }),
   );
   await inbox(page);
-  await seal(page).click({ timeout: 90_000 });
+  await openSeal(page);
   await page.getByTestId("support-seal-unreachable").waitFor({ timeout: wait });
   await page.unroute("**/api/support-chat");
   await page.getByRole("button", { name: "جرّب مرة تانية" }).click();

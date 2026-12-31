@@ -1,0 +1,202 @@
+/*
+ * Reviews & questions: the list, and beside it the chosen one with the store's
+ * answer. On smaller screens it opens in a dialog. Built on pages.css.
+ */
+
+.dashboard-theme-scope .sc-feedback .sc-split {
+  --side: 400px;
+}
+.dashboard-theme-scope .sc-feedback .grow {
+  flex: 1;
+  min-width: 0;
+}
+.dashboard-theme-scope .sc-feedback .sc-empty > svg {
+  width: 24px;
+  height: 24px;
+}
+.dashboard-theme-scope .sc-feedback .sc-empty > strong {
+  color: var(--color-foreground);
+  font-weight: 600;
+}
+.dashboard-theme-scope .sc-feedback .sc-empty > p {
+  max-width: 34rem;
+}
+
+.dashboard-theme-scope .sc-feedback-list {
+  overflow: hidden;
+}
+.dashboard-theme-scope .sc-feedback-list > li + li {
+  border-block-start: 1px solid var(--ds-line-soft);
+}
+.dashboard-theme-scope .sc-feedback-list > li > button {
+  display: grid;
+  width: 100%;
+  gap: 4px;
+  padding: 12px 16px;
+  color: var(--color-foreground);
+  text-align: start;
+}
+.dashboard-theme-scope .sc-feedback-list > li > button:hover {
+  background: var(--ds-hover);
+}
+.dashboard-theme-scope .sc-feedback-list > li > button[aria-pressed="true"] {
+  background: var(--color-accent);
+}
+.dashboard-theme-scope .sc-feedback-list > li > button:focus-visible {
+  outline: 2px solid var(--color-ring);
+  outline-offset: -2px;
+}
+.dashboard-theme-scope .sc-feedback-line {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+.dashboard-theme-scope .sc-feedback-name {
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+[dir="rtl"] .dashboard-theme-scope :is(.sc-feedback-name, .sc-feedback-text) {
+  text-align: right;
+}
+[dir="ltr"] .dashboard-theme-scope :is(.sc-feedback-name, .sc-feedback-text) {
+  text-align: left;
+}
+.dashboard-theme-scope .sc-feedback-text {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  color: var(--sc-ink2);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.dashboard-theme-scope .sc-feedback-kind {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--sc-ink2);
+  font-size: 12px;
+}
+.dashboard-theme-scope .sc-feedback-kind > svg {
+  width: 15px;
+  height: 15px;
+}
+.dashboard-theme-scope .sc-feedback-stars {
+  display: inline-flex;
+  gap: 1px;
+}
+.dashboard-theme-scope .sc-feedback-stars > svg {
+  width: 14px;
+  height: 14px;
+  color: var(--color-input);
+}
+.dashboard-theme-scope .sc-feedback-stars > svg[data-on] {
+  color: var(--sc-warn);
+  fill: currentColor;
+}
+
+.dashboard-theme-scope .sc-feedback-editor {
+  display: grid;
+  gap: 14px;
+}
+.dashboard-theme-scope .sc-side > .sc-feedback-editor {
+  padding: 16px 18px 18px;
+}
+.dashboard-theme-scope .sc-feedback-about {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.dashboard-theme-scope .sc-feedback-body {
+  font-size: 14px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.dashboard-theme-scope .sc-feedback-editor .sc-field-line :is(input, textarea) {
+  width: 100%;
+  min-height: 36px;
+  padding: 7px 11px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-card);
+  color: var(--color-foreground);
+  font-size: 13.5px;
+}
+.dashboard-theme-scope .sc-feedback-editor .sc-field-line textarea {
+  min-height: 96px;
+}
+.dashboard-theme-scope .sc-feedback-editor .sc-field-line :is(input, textarea):focus-visible {
+  border-color: var(--color-primary);
+  outline: none;
+  box-shadow: 0 0 0 3px var(--color-accent);
+}
+.dashboard-theme-scope .sc-feedback-editor .sc-field-line > small {
+  margin-block-start: 5px;
+}
+.dashboard-theme-scope .sc-feedback-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.dashboard-theme-scope .sc-feedback-skeleton > li {
+  display: grid;
+  gap: 10px;
+  padding: 16px;
+}
+.dashboard-theme-scope .sc-feedback-skeleton > li + li {
+  border-block-start: 1px solid var(--ds-line-soft);
+}
+.dashboard-theme-scope .sc-feedback-skeleton span {
+  width: 35%;
+  height: 12px;
+  border-radius: 6px;
+  background: var(--color-muted);
+}
+.dashboard-theme-scope .sc-feedback-skeleton span + span {
+  width: 70%;
+}
+
+@media (min-width: 1024px) {
+  .dashboard-theme-scope .sc-feedback > .sc-tabs-row.sc-tabs-row {
+    margin: 0;
+    padding: 0;
+  }
+}
+@media (max-width: 1023px) {
+  .dashboard-theme-scope .sc-feedback > .sc-tabs-row.sc-tabs-row {
+    gap: 8px;
+    margin: 0 -14px;
+    padding: 0 14px;
+    border: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .dashboard-theme-scope .sc-feedback .sc-feedback-list {
+    margin-inline: -14px;
+    border: 0;
+    border-radius: 0;
+  }
+  .dashboard-theme-scope .sc-feedback-list > li > button {
+    padding: 12px 14px;
+  }
+  .dashboard-theme-scope .sc-feedback-list > li:last-child {
+    border-block-end: 1px solid var(--ds-line-soft);
+  }
+  .dashboard-theme-scope .sc-feedback-editor .sc-field-line :is(input, textarea) {
+    min-height: 44px;
+    font-size: 16px;
+  }
+  .dashboard-theme-scope .sc-feedback-actions > .is-primary {
+    flex-basis: 100%;
+  }
+  .dashboard-theme-scope .sc-feedback-actions > .sc-btn {
+    flex-grow: 1;
+  }
+}

@@ -8,7 +8,10 @@ import { useDashboardIdentity } from "@/dashboard/contexts/DashboardIdentityCont
 import { useLanguage } from "@/dashboard/i18n";
 import { loadSupportInbox, SUPPORT_ERROR_REFRESH_MS } from "@/lib/supportChat";
 
-const Thread = lazy(() => import("@/components/support/SupportThread").then(module => ({ default: module.SupportThread })));
+const Thread = lazy(async () => {
+  const [module] = await Promise.all([import("@/components/support/SupportThread"), import("@/dashboard/styles/messages-customer.css")]);
+  return { default: module.SupportThread };
+});
 
 export default function DashboardChatAlerts() {
   const { user } = useCustomerAuth();

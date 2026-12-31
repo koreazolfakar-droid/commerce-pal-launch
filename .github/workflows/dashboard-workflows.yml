@@ -81,6 +81,8 @@ jobs:
           node e2e/dashboard-ai-responsive-browser.mjs
           node e2e/dashboard-sidebar-responsive-browser.mjs
           node e2e/dashboard-messages-layout-browser.mjs
+          node e2e/dashboard-messages-browser.mjs
+          node e2e/dashboard-feedback-browser.mjs
           node e2e/dashboard-pages-width-browser.mjs
           SPACE_CALL_DASHBOARD_VIEWS=phone-ar,desktop-en node e2e/dashboard-all-pages-browser.mjs
           node e2e/dashboard-analytics-browser.mjs

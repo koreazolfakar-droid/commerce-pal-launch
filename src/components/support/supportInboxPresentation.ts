@@ -3,29 +3,6 @@
  * Pure functions only: no network, no storage, no customer data leaves the page.
  */
 
-/** Up to two initials from a display name; falls back to the e-mail's first letter. */
-export function supportInitials(name?: string | null, email?: string | null) {
-  const words = (name ?? "").trim().split(/\s+/).filter(Boolean);
-  if (words.length >= 2) return (Array.from(words[0])[0] + Array.from(words[1])[0]).toUpperCase();
-  if (words.length === 1) return Array.from(words[0]).slice(0, 2).join("").toUpperCase();
-  const mail = (email ?? "").trim();
-  return mail ? Array.from(mail)[0].toUpperCase() : "SC";
-}
-
-/** Stable hue per customer so the same person keeps the same avatar colour. */
-export function supportAvatarHue(id: string) {
-  // FNV-1a with a final mix, so ids that differ by one character still spread out.
-  let hash = 0x811c9dc5;
-  for (let index = 0; index < id.length; index += 1) {
-    hash ^= id.charCodeAt(index);
-    hash = Math.imul(hash, 0x01000193);
-  }
-  hash ^= hash >>> 16;
-  hash = Math.imul(hash, 0x45d9f3b);
-  hash ^= hash >>> 16;
-  return (hash >>> 0) % 360;
-}
-
 export type SupportWaitTone = "fresh" | "due" | "late";
 
 /** Minutes a customer has been waiting since their latest message. */
@@ -104,7 +81,7 @@ export function writeSupportInboxSort(sort: SupportInboxSort) {
 }
 
 /** Wide enough for the inbox, the conversation and the customer panel side by side. */
-export const SUPPORT_PROFILE_DOCK_QUERY = "(min-width: 1536px)";
+export const SUPPORT_PROFILE_DOCK_QUERY = "(min-width: 1440px)";
 const PROFILE_DOCK_KEY = "space-call:support-profile-dock";
 
 /** Whether the customer panel opens with the conversation: on wide screens, unless staff closed it. */
