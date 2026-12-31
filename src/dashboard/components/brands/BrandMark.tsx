@@ -1,5 +1,5 @@
 import { Building2 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import type { CatalogBrand } from "@/dashboard/data/brands";
 
 export default function BrandMark({
@@ -10,14 +10,8 @@ export default function BrandMark({
   className?: string;
 }) {
   const [imageFailed, setImageFailed] = useState(false);
-  const [imageShape, setImageShape] = useState<"square" | "wide" | "tall">("square");
-
-  useEffect(() => {
-    setImageFailed(false);
-    setImageShape("square");
-  }, [brand.logo]);
   const initials = brand.name
-    .split(/\s+/)
+    .split(/\\s+/)
     .filter(Boolean)
     .slice(0, 2)
     .map((part) => part[0]?.toUpperCase())
@@ -36,19 +30,7 @@ export default function BrandMark({
           loading="lazy"
           decoding="async"
           alt={`${brand.name} logo`}
-          className={
-            "object-contain transition-transform " +
-            (imageShape === "wide"
-              ? "max-h-[68%] max-w-[96%]"
-              : imageShape === "tall"
-                ? "max-h-[88%] max-w-[72%]"
-                : "max-h-[86%] max-w-[86%]")
-          }
-          onLoad={(event) => {
-            const image = event.currentTarget;
-            const ratio = image.naturalHeight > 0 ? image.naturalWidth / image.naturalHeight : 1;
-            setImageShape(ratio >= 1.8 ? "wide" : ratio <= 0.78 ? "tall" : "square");
-          }}
+          className="h-[96%] w-[96%] object-contain"
           onError={() => setImageFailed(true)}
         />
       ) : initials ? (
