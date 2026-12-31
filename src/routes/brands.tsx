@@ -86,9 +86,9 @@ function BrandsPage() {
                   <BrandLogo
                     slug={brand.slug}
                     label={brand.label}
-                    size={48}
+                    size={56}
                     wordmark
-                    className="!w-full max-w-[8.5rem] !rounded-none [&>span]:!text-[clamp(0.875rem,4.3vw,1.0625rem)] [&>span]:!font-bold [&>span]:tracking-[-0.02em]"
+                    className="!w-full max-w-[9.5rem] !rounded-none [&>span]:!text-[clamp(0.875rem,4.3vw,1.0625rem)] [&>span]:!font-bold [&>span]:tracking-[-0.02em]"
                     {...(brand.image ? { imageUrl: brand.image } : {})}
                   />
                 </span>

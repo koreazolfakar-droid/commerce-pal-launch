@@ -158,7 +158,7 @@ function SmartImageEditorDialog({
   const isProduct = options.previewContext === "product";
   const initialFit = options.defaultFit ?? (preset === "cover" || fillsFrame ? "cover" : "contain");
   // The storefront adds its own spacing around products, so none is baked in.
-  const initialPadding = preset === "logo" ? 10 : preset === "square" && !isProduct ? 5 : 0;
+  const initialPadding = preset === "square" && !isProduct ? 5 : 0;
 
   const [picture, setPicture] = useState<LoadedPicture | null>(null);
   const [history, setHistory] = useState<EditHistory | null>(null);

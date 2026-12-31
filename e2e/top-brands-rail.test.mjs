@@ -7,10 +7,10 @@ const source = () => readFile(new URL("../src/components/TopBrands.tsx", import.
 test("Top Brands uses carded logos on the shared rail rhythm with a clear centered emphasis", async () => {
   const topBrands = await source();
 
-  assert.match(topBrands, /Math\.min\(104, Math\.max\(88, 80 \+ compactLength \* 2\)\)/);
+  assert.match(topBrands, /Math\.min\(116, Math\.max\(100, 92 \+ compactLength \* 2\.5\)\)/);
   // Cycle padding is half the gap at every breakpoint so the infinite seam is invisible.
   assert.match(topBrands, /gap-3 px-1\.5 sm:gap-4 sm:px-2 lg:gap-5 lg:px-2\.5/);
-  assert.match(topBrands, /h-14[\s\S]*rounded-xl border bg-white[\s\S]*sm:h-16/);
+  assert.match(topBrands, /h-16[\s\S]*rounded-xl border bg-white/);
   assert.match(topBrands, /className="home-rail-section min-w-0/);
   assert.doesNotMatch(topBrands, /-mt-2|-mb-4|!mb-0/);
   assert.match(topBrands, /const isHighlighted = isActive \|\| \(!activeSlug && isFeatured\)/);
@@ -18,7 +18,7 @@ test("Top Brands uses carded logos on the shared rail rhythm with a clear center
   assert.match(topBrands, /scale-\[1\.06\] opacity-100/);
   assert.match(topBrands, /isHighlighted \? "border-primary\/30" : "border-border\/45"/);
   assert.match(topBrands, /opacity-\[0\.78\] sm:opacity-\[0\.84\]/);
-  assert.match(topBrands, /const BRAND_LOGO_SIZE = 28;/);
+  assert.match(topBrands, /const BRAND_LOGO_SIZE = 34;/);
   assert.match(topBrands, /size=\{BRAND_LOGO_SIZE\}/);
 });
 

@@ -191,43 +191,56 @@ export default function BrandForm({
     }
 
     const now = new Date().toISOString();
+    if (name.length > 120 || slug.length > 120 || draft.description.trim().length > 5000 ||
+        (draft.website?.trim().length ?? 0) > 500 ||
+        (draft.seoTitle?.trim().length ?? 0) > 160 ||
+        (draft.seoDescription?.trim().length ?? 0) > 500) {
+      toast.error("Brand details exceed the supported field limits.");
+      return;
+    }
+
     setSaving(true);
-    const saved = await onSave(
-      {
-        ...draft,
-        name,
-        slug,
-        description: draft.description.trim(),
-        active: Boolean(draft.active),
-        featured: Boolean(draft.featured),
-        order: Math.floor(order),
-        logo: draft.logo?.trim() || undefined,
-        coverImage: draft.coverImage?.trim() || undefined,
-        website: draft.website?.trim() || undefined,
-        seoTitle: draft.seoTitle?.trim() || undefined,
-        seoDescription: draft.seoDescription?.trim() || undefined,
-        createdAt: draft.createdAt || now,
-        updatedAt: now,
-      },
-      {
-        ...(pendingLogo ? { logoFile: pendingLogo } : {}),
-        ...(pendingCover ? { coverFile: pendingCover } : {}),
-        ...(removeLogo ? { removeLogo: true } : {}),
-        ...(removeCover ? { removeCover: true } : {}),
-        ...(pendingLogo
-          ? {
-              logoBackgroundRemoval: {
-                enabled: removeLogoBackground,
-                tolerance: logoBackgroundTolerance,
-              },
-            }
-          : {}),
-      },
-    );
-    setSaving(false);
-    if (saved) {
-      markSaved();
-      onClose();
+    try {
+      const saved = await onSave(
+        {
+          ...draft,
+          name,
+          slug,
+          description: draft.description.trim(),
+          active: Boolean(draft.active),
+          featured: Boolean(draft.featured),
+          order: Math.floor(order),
+          logo: draft.logo?.trim() || undefined,
+          coverImage: draft.coverImage?.trim() || undefined,
+          website: draft.website?.trim() || undefined,
+          seoTitle: draft.seoTitle?.trim() || undefined,
+          seoDescription: draft.seoDescription?.trim() || undefined,
+          createdAt: draft.createdAt || now,
+          updatedAt: now,
+        },
+        {
+          ...(pendingLogo ? { logoFile: pendingLogo } : {}),
+          ...(pendingCover ? { coverFile: pendingCover } : {}),
+          ...(removeLogo ? { removeLogo: true } : {}),
+          ...(removeCover ? { removeCover: true } : {}),
+          ...(pendingLogo
+            ? {
+                logoBackgroundRemoval: {
+                  enabled: removeLogoBackground,
+                  tolerance: logoBackgroundTolerance,
+                },
+              }
+            : {}),
+        },
+      );
+      if (saved) {
+        markSaved();
+        onClose();
+      }
+    } catch (cause) {
+      toast.error(cause instanceof Error ? cause.message : "Brand save failed.");
+    } finally {
+      setSaving(false);
     }
   };
 

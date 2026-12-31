@@ -17,16 +17,16 @@ const ACTIVE_MEASURE_INTERVAL_MS = 160;
 const INFINITE_CYCLES = [0, 1, 2] as const;
 
 /** Logo frame height inside a brand card; leaves 14px of air above and below on phones. */
-const BRAND_LOGO_SIZE = 28;
+const BRAND_LOGO_SIZE = 34;
 
 /**
- * Card width for one brand. Bounded to 88–104px so about three and a half
- * cards show on a 375px phone (12px gaps), while the widest normalized wordmark frame
- * (28px × 2.8 ≈ 78px) still keeps at least 5px of padding on each side.
+ * Card width for one brand. Bounded to 100–116px so roughly three cards
+ * show on a 375px phone (12px gaps), while the widest normalized wordmark frame
+ * (34px × 2.8 ≈ 95px) still keeps about 10px of padding on each side.
  */
 function brandSlotWidth(brand: StoreBrand) {
   const compactLength = brand.label.replace(/[^a-z0-9]/gi, "").length;
-  return Math.min(104, Math.max(88, 80 + compactLength * 2));
+  return Math.min(116, Math.max(100, 92 + compactLength * 2.5));
 }
 
 /**
@@ -402,7 +402,7 @@ export function TopBrands({ brands }: { brands: StoreBrand[] }) {
                       onClick={() => {
                         interactionRef.current.resumeAt = Number.POSITIVE_INFINITY;
                       }}
-                      className={`group flex h-14 shrink-0 select-none items-center justify-center overflow-hidden rounded-xl border bg-white px-2 shadow-[0_1px_3px_rgba(15,23,42,0.05)] transition-[border-color,box-shadow,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary active:translate-y-px motion-reduce:transform-none motion-reduce:transition-none sm:h-16 md:hover:-translate-y-0.5 md:hover:border-primary/25 md:hover:shadow-[0_6px_16px_-12px_rgba(15,23,42,0.28)] ${
+                      className={`group flex h-16 shrink-0 select-none items-center justify-center overflow-hidden rounded-xl border bg-white px-2 shadow-[0_1px_3px_rgba(15,23,42,0.05)] transition-[border-color,box-shadow,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary active:translate-y-px motion-reduce:transform-none motion-reduce:transition-none md:hover:-translate-y-0.5 md:hover:border-primary/25 md:hover:shadow-[0_6px_16px_-12px_rgba(15,23,42,0.28)] ${
                         isHighlighted ? "border-primary/30" : "border-border/45"
                       }`}
                     >
