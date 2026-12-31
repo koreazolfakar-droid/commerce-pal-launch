@@ -420,6 +420,9 @@ export function TopBrands({ brands }: { brands: StoreBrand[] }) {
                           wordmark
                           frameless
                           normalizeForRail
+                          logoScale={brand.logoScale}
+                          logoOffsetX={brand.logoOffsetX}
+                          logoOffsetY={brand.logoOffsetY}
                           className="max-w-full"
                           {...(brand.image ? { imageUrl: brand.image } : {})}
                         />
