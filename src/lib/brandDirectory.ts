@@ -8,6 +8,9 @@ import { safeStoreHref } from "@/lib/safeUrl";
 
 export interface StoreBrand extends CatalogFacet {
   image?: string;
+  logoScale?: number;
+  logoOffsetX?: number;
+  logoOffsetY?: number;
   imageAlt?: string;
   collectionHandle?: string;
   href?: string;
@@ -116,6 +119,7 @@ export function applyCmsBrands(storeBrands: StoreBrand[], cmsBrands: CmsBrand[])
       ...brand,
       ...(override?.name?.trim() ? { label: override.name.trim() } : {}),
       ...(override?.logo_url?.trim() ? { image: override.logo_url.trim() } : {}),
+      ...(override ? { logoScale: Math.min(2.5, Math.max(0.5, Number(override.logo_scale ?? 1))), logoOffsetX: Math.min(50, Math.max(-50, Number(override.logo_offset_x ?? 0))), logoOffsetY: Math.min(50, Math.max(-50, Number(override.logo_offset_y ?? 0))) } : {}),
       ...(safeStoreHref(override?.href) ? { href: safeStoreHref(override?.href)! } : {}),
       ...(override && typeof override.is_featured === "boolean"
         ? { featured: override.is_featured }
@@ -131,6 +135,9 @@ export function applyCmsBrands(storeBrands: StoreBrand[], cmsBrands: CmsBrand[])
       label: brand.name,
       count: 0,
       ...(brand.logo_url ? { image: brand.logo_url } : {}),
+      logoScale: Math.min(2.5, Math.max(0.5, Number(brand.logo_scale ?? 1))),
+      logoOffsetX: Math.min(50, Math.max(-50, Number(brand.logo_offset_x ?? 0))),
+      logoOffsetY: Math.min(50, Math.max(-50, Number(brand.logo_offset_y ?? 0))),
       ...(safeStoreHref(brand.href) ? { href: safeStoreHref(brand.href)! } : {}),
       ...(typeof brand.is_featured === "boolean" ? { featured: brand.is_featured } : {}),
       __cmsOrder: brand.sort_order,

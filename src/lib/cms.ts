@@ -82,6 +82,9 @@ export type CmsBrand = {
   name: string;
   slug: string;
   logo_url: string | null;
+  logo_scale?: number;
+  logo_offset_x?: number;
+  logo_offset_y?: number;
   href: string | null;
   sort_order: number;
   is_visible: boolean;

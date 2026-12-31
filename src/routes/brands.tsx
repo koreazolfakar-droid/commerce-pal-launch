@@ -88,6 +88,9 @@ function BrandsPage() {
                     label={brand.label}
                     size={56}
                     wordmark
+                    logoScale={brand.logoScale}
+                    logoOffsetX={brand.logoOffsetX}
+                    logoOffsetY={brand.logoOffsetY}
                     className="!w-full max-w-[9.5rem] !rounded-none [&>span]:!text-[clamp(0.875rem,4.3vw,1.0625rem)] [&>span]:!font-bold [&>span]:tracking-[-0.02em]"
                     {...(brand.image ? { imageUrl: brand.image } : {})}
                   />

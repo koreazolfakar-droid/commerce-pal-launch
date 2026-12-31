@@ -118,6 +118,9 @@ export type Database = {
           is_featured: boolean
           is_visible: boolean
           logo_url: string | null
+          logo_scale: number
+          logo_offset_x: number
+          logo_offset_y: number
           name: string
           seo_description: string | null
           seo_title: string | null
@@ -135,6 +138,9 @@ export type Database = {
           is_featured?: boolean
           is_visible?: boolean
           logo_url?: string | null
+          logo_scale?: number
+          logo_offset_x?: number
+          logo_offset_y?: number
           name: string
           seo_description?: string | null
           seo_title?: string | null
@@ -152,6 +158,9 @@ export type Database = {
           is_featured?: boolean
           is_visible?: boolean
           logo_url?: string | null
+          logo_scale?: number
+          logo_offset_x?: number
+          logo_offset_y?: number
           name?: string
           seo_description?: string | null
           seo_title?: string | null
