@@ -79,9 +79,9 @@ test("home cards cut names at their own end and show real labels only", async ()
   assert.match(market, /!inStock\s*\? null\s*: discount !== null/);
   assert.match(market, /isNewProduct\(node\.createdAt\)/);
   assert.match(market, /data-card-swatch/);
-  assert.doesNotMatch(card, /Only \\$\\{.*\\} left|Last one|متبقٍ .* فقط|آخر قطعة|data-card-low-stock/);
-  assert.doesNotMatch(productPage, /Only \\$\\{.*\\} left|متبقٍ .* فقط|data-stock=.*low/);
-  assert.match(productPage, /data-stock=\\{!inStock \\? "out" : "in"\\}/);
+  assert.doesNotMatch(card, /Only .* left|Last one|متبقٍ .* فقط|آخر قطعة|data-card-low-stock/);
+  assert.doesNotMatch(productPage, /Only .* left|متبقٍ .* فقط|data-stock=.*low/);
+  assert.match(productPage, /data-stock=\{!inStock \? "out" : "in"\}/);
   // A shorter photo stage keeps each home section closer to half a phone screen.
   assert.match(market, /aspect-\[5\/4\] !bg-\(--home-card-stage\)/);
   // The section link says what it does.
