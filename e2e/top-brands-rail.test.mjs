@@ -18,7 +18,7 @@ test("Top Brands uses carded logos on the shared rail rhythm with a clear center
   assert.match(topBrands, /scale-\[1\.06\] opacity-100/);
   assert.match(topBrands, /isHighlighted \? "border-primary\/30" : "border-border\/45"/);
   assert.match(topBrands, /opacity-\[0\.78\] sm:opacity-\[0\.84\]/);
-  assert.match(topBrands, /const BRAND_LOGO_SIZE = 28;/);
+  assert.match(topBrands, /const BRAND_LOGO_SIZE = 34;/);
   assert.match(topBrands, /size=\{BRAND_LOGO_SIZE\}/);
 });
 
