@@ -643,12 +643,12 @@ function ProductDetails({ product }: { product: StoreProduct }) {
                   aria-label={brand.label}
                   title={brand.label}
                   data-testid="product-brand-logo"
-                  className="inline-flex size-7 items-center justify-start rounded-md transition-opacity hover:opacity-75 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2"
+                  className="inline-flex size-9 items-center justify-start rounded-md transition-opacity hover:opacity-75 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2"
                 >
                   <BrandLogo
                     slug={brand.slug}
                     label={brand.label}
-                    size={24}
+                    size={32}
                     frameless
                     {...(brandLogoUrl ? { imageUrl: brandLogoUrl } : {})}
                   />
