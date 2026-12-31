@@ -19,6 +19,7 @@ const LOCAL_LOGOS: Record<string, string> = {
   cmf: "/brand-logos/cmf.svg",
   dell: "/brand-logos/dell.svg",
   honor: "/brand-logos/honor.svg",
+  jbl: "/brand-logos/jbl.svg",
   infinix: "/brand-logos/infinix.svg",
   lenovo: "/brand-logos/lenovo.svg",
   "mark-ryden": "/brand-logos/mark-ryden.svg",

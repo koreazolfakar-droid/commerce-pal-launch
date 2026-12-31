@@ -134,9 +134,10 @@
   "overrides": {
     "cross-spawn": "7.1.1",
     "picomatch": "file:./vendor/picomatch",
-    "ws": "8.23.0",
+    "ws": "8.23.4",
     "@esbuild-kit/core-utils": {
       "esbuild": "0.25.12"
-    }
+    },
+    "js-yaml": "4.3.3"
   }
 }

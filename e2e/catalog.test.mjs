@@ -374,3 +374,9 @@ test("brand-new managed category slugs are not coerced into legacy category name
   assert.equal(applyFilters([assigned], catalog, { category: ["game"] }).length, 1);
   assert.equal(applyFilters([assigned], catalog, { category: ["smartphones"] }).length, 0);
 });
+
+
+const { brandLogoSources } = await import(await sourceUrl("brands"));
+test("JBL product brand resolves to its local logo asset", () => {
+  assert.deepEqual(brandLogoSources("jbl", "JBL"), ["/brand-logos/jbl.svg"]);
+});
