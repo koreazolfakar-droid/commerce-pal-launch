@@ -552,13 +552,6 @@ function ProductDetails({ product }: { product: StoreProduct }) {
       ? Math.max(0, Math.min(99, Math.trunc(selectedVariant.stockQuantity ?? 0)))
       : 99;
 
-  const lowStock =
-    inStock &&
-    Boolean(selectedVariant?.trackInventory) &&
-    !selectedVariant?.allowBackorder &&
-    maxQuantity > 0 &&
-    maxQuantity <= 5;
-
   // On phones the inline buttons often sit below the first screen. A slim bar above
   // the bottom navigation offers the same action whenever they are out of view.
   const purchaseActionsRef = useRef<HTMLDivElement>(null);
@@ -687,19 +680,10 @@ function ProductDetails({ product }: { product: StoreProduct }) {
               </div>
               <p
                 data-testid="product-stock-status"
-                data-stock={!inStock ? "out" : lowStock ? "low" : "in"}
-                className={cn(
-                  "text-sm font-medium",
-                  inStock && !lowStock ? "text-success" : "text-amber-700 dark:text-amber-400",
-                )}
+                data-stock={!inStock ? "out" : "in"}
+                className={cn("text-sm font-medium", inStock ? "text-success" : "text-amber-700 dark:text-amber-400")}
               >
-                {!inStock
-                  ? t("outOfStock")
-                  : lowStock
-                    ? language === "ar"
-                      ? `متبقٍ ${maxQuantity} فقط`
-                      : `Only ${maxQuantity} left`
-                    : t("inStock")}
+                {inStock ? t("inStock") : t("outOfStock")}
               </p>
             </div>
 
