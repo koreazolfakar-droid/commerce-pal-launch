@@ -12,7 +12,7 @@ export default function BrandMark({
   const [failedLogo, setFailedLogo] = useState<string | null>(null);
   const logo = brand.logo;
   const initials = brand.name
-    .split(/\\s+/)
+    .split(/\s+/)
     .filter(Boolean)
     .slice(0, 2)
     .map((part) => part[0]?.toUpperCase())
