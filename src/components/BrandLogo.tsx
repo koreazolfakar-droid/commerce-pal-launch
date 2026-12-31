@@ -13,6 +13,9 @@ type BrandLogoProps = {
   wordmark?: boolean;
   frameless?: boolean;
   normalizeForRail?: boolean;
+  logoScale?: number;
+  logoOffsetX?: number;
+  logoOffsetY?: number;
 };
 
 const PADDED_SQUARE_WORDMARKS = new Set(["ugreen"]);
@@ -61,7 +64,7 @@ export function BrandLogo({ size = 40, ...props }: BrandLogoProps) {
   // Reset loading/error state when a card is reused for a different brand or source.
   return (
     <LogoImage
-      key={`${props.slug}:${props.label}:${props.imageUrl ?? ""}:${size}:${props.wordmark ?? false}:${props.frameless ?? false}:${props.normalizeForRail ?? false}`}
+      key={`${props.slug}:${props.label}:${props.imageUrl ?? ""}:${size}:${props.wordmark ?? false}:${props.frameless ?? false}:${props.normalizeForRail ?? false}:${props.logoScale ?? 1}:${props.logoOffsetX ?? 0}:${props.logoOffsetY ?? 0}`}
       {...props}
       size={size}
     />
@@ -77,6 +80,9 @@ function LogoImage({
   wordmark = false,
   frameless = false,
   normalizeForRail = false,
+  logoScale = 1,
+  logoOffsetX = 0,
+  logoOffsetY = 0,
 }: BrandLogoProps) {
   const merchantSource = safeImageSource(imageUrl);
   const sources = useMemo(() => {
@@ -122,7 +128,7 @@ function LogoImage({
     imageAspectRatio <= 1.15,
   );
   const opticalScale = normalizeForRail ? railOpticalScale(slug, label) : 1;
-  const displayScale = paddedSquareMerchantWordmark ? Math.max(opticalScale, 1.08) : opticalScale;
+  const displayScale = (paddedSquareMerchantWordmark ? Math.max(opticalScale, 1.08) : opticalScale) * Math.min(2.5, Math.max(0.5, logoScale));
   const compactLabelLength = label.replace(/[^a-z0-9]/gi, "").length;
   const normalizedWordmarkRatio = paddedSquareMerchantWordmark
     ? 2.8
@@ -192,7 +198,7 @@ function LogoImage({
             width: "100%",
             height: "100%",
             opacity: loaded ? 1 : 0,
-            transform: displayScale === 1 ? undefined : `scale(${displayScale})`,
+            transform: `translate(${Math.min(50, Math.max(-50, logoOffsetX))}%, ${Math.min(50, Math.max(-50, logoOffsetY))}%) scale(${displayScale})`,
             transformOrigin: "center",
           }}
           onLoad={(event) => {
