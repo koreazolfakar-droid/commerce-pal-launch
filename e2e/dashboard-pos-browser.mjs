@@ -377,6 +377,12 @@ try {
   assert.equal(payload.change_currency, "LBP");
   assert.ok(payload.idempotency_key.length >= 16);
   await receipt.getByText("INV-000001").first().waitFor();
+  const downloadEvent = page.waitForEvent("download");
+  await receipt.getByRole("button", { name: "Download PDF", exact: true }).click();
+  const receiptPdf = await downloadEvent;
+  assert.equal(receiptPdf.suggestedFilename(), "Space-Call-Invoice-INV-000001.pdf");
+  assert.ok((await receiptPdf.path()), "receipt PDF must download");
+  assert.equal(await receipt.getByRole("button", { name: "Share PDF", exact: true }).count(), 1);
   if (shots) await page.screenshot({ path: `${shots}/pos-desktop-receipt.png` });
   await receipt.getByRole("button", { name: "New sale" }).click();
   await page.getByText("The cart is empty").waitFor();

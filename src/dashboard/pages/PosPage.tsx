@@ -35,6 +35,7 @@ import {
 import { toast } from "@/dashboard/lib/toast";
 import { PageHeader } from "@/dashboard/components/layout/PageTitle";
 import DashboardModal from "@/dashboard/components/DashboardModal";
+import { InvoicePdfActions } from "@/dashboard/components/billing/PdfFileActions";
 import { BillingPrintRoot, InvoiceDocument } from "@/dashboard/components/billing/InvoiceDocument";
 import {
   printBillingDocument,
@@ -1588,6 +1589,7 @@ export function ReceiptDialog({
         <Link href={`/dashboard/invoices/${invoice.id}`} className="dashboard-button h-11">
           <FileText className="size-4" aria-hidden="true" /> {ar ? "فتح الفاتورة" : "Open invoice"}
         </Link>
+        <InvoicePdfActions invoice={invoice} settings={settings} lang={lang} docLang={docLang} />
         <button
           type="button"
           className="dashboard-button h-11"
