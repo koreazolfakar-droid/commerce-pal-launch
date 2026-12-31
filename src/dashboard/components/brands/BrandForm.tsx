@@ -191,7 +191,8 @@ export default function BrandForm({
     }
 
     const now = new Date().toISOString();
-    if (name.length > 120 || draft.description.trim().length > 5000 ||
+    if (name.length > 120 || slug.length > 120 || draft.description.trim().length > 5000 ||
+        (draft.website?.trim().length ?? 0) > 500 ||
         (draft.seoTitle?.trim().length ?? 0) > 160 ||
         (draft.seoDescription?.trim().length ?? 0) > 500) {
       toast.error("Brand details exceed the supported field limits.");
