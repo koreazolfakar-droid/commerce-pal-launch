@@ -3,8 +3,6 @@ import { productOptionKind, productOptionValue } from "@/lib/productOptionDispla
 import type { StoreProductNode } from "@/lib/storeTypes";
 
 type SelectedOption = { name: string; value: string };
-type CardVariant = StoreProductNode["variants"]["edges"][number]["node"];
-
 export type ProductCardOption = SelectedOption & {
   /** What the card prints: a localized colour name, or the value with its unit. */
   text: string;
@@ -38,20 +36,8 @@ export function productCardSummary(options: ProductCardOption[]) {
   return options.map((option) => option.text).join(" • ");
 }
 
-/** Same limit as the "Only 3 left" line of the product page. */
-export const LOW_STOCK_LIMIT = 5;
 /** A product counts as new for this many days after staff created it. */
 export const NEW_PRODUCT_DAYS = 30;
-
-/**
- * How many are left when stock is tracked, cannot be back-ordered and is
- * between 1 and LOW_STOCK_LIMIT; otherwise null. Mirrors the product page.
- */
-export function productLowStockCount(variant: CardVariant | undefined): number | null {
-  if (!variant?.availableForSale || !variant.trackInventory || variant.allowBackorder) return null;
-  const left = Math.trunc(variant.stockQuantity ?? 0);
-  return left > 0 && left <= LOW_STOCK_LIMIT ? left : null;
-}
 
 /** True only for a real creation date within the last NEW_PRODUCT_DAYS. */
 export function isNewProduct(createdAt: string | undefined, now = Date.now()) {

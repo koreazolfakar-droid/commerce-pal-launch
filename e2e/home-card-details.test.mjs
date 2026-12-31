@@ -12,18 +12,6 @@ test.after(() => server.close());
 
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), "utf8");
 const load = () => server.ssrLoadModule("/src/lib/productCardOptions.ts");
-const variant = (patch = {}) => ({
-  id: "v1",
-  title: "Black",
-  price: { amount: "9", currencyCode: "USD" },
-  availableForSale: true,
-  trackInventory: true,
-  allowBackorder: false,
-  stockQuantity: 3,
-  selectedOptions: [],
-  ...patch,
-});
-
 test("card colours read in the shopper's language and keep the stored value", async () => {
   const { productCardOptions, productCardSummary } = await load();
   const options = [
@@ -63,19 +51,6 @@ test("card colours read in the shopper's language and keep the stored value", as
   assert.deepEqual(productCardOptions([{ name: "Title", value: "Default Title" }], "ar"), []);
 });
 
-test("low stock follows the product page rule and only real stock counts", async () => {
-  const { productLowStockCount } = await load();
-  assert.equal(productLowStockCount(variant()), 3);
-  assert.equal(productLowStockCount(variant({ stockQuantity: 1 })), 1);
-  assert.equal(productLowStockCount(variant({ stockQuantity: 5 })), 5);
-  assert.equal(productLowStockCount(variant({ stockQuantity: 6 })), null);
-  assert.equal(productLowStockCount(variant({ stockQuantity: 0, availableForSale: false })), null);
-  assert.equal(productLowStockCount(variant({ trackInventory: false })), null);
-  assert.equal(productLowStockCount(variant({ allowBackorder: true })), null);
-  assert.equal(productLowStockCount(variant({ stockQuantity: undefined })), null);
-  assert.equal(productLowStockCount(undefined), null);
-});
-
 test("new means created by staff within the last 30 days", async () => {
   const { isNewProduct } = await load();
   const now = Date.parse("2026-12-25T12:00:00Z");
@@ -88,10 +63,11 @@ test("new means created by staff within the last 30 days", async () => {
 });
 
 test("home cards cut names at their own end and show real labels only", async () => {
-  const [card, css, showcase] = await Promise.all([
+  const [card, css, showcase, productPage] = await Promise.all([
     read("src/components/CompactProductCard.tsx"),
     read("src/storefront-refresh.css"),
     read("src/components/BrandShowcaseSections.tsx"),
+    read("src/routes/product.$handle.tsx"),
   ]);
   const market = card.slice(card.indexOf("if (market) {"));
   assert.match(market, /<h3\s+dir="auto"\s+className="product-card-title line-clamp-2/);
@@ -102,8 +78,10 @@ test("home cards cut names at their own end and show real labels only", async ()
   // Corner label: a saving first, then "new"; nothing on a sold out card.
   assert.match(market, /!inStock\s*\? null\s*: discount !== null/);
   assert.match(market, /isNewProduct\(node\.createdAt\)/);
-  assert.match(market, /productLowStockCount\(variant\)/);
   assert.match(market, /data-card-swatch/);
+  assert.doesNotMatch(card, /Only .* left|Last one|متبقٍ .* فقط|آخر قطعة|data-card-low-stock/);
+  assert.doesNotMatch(productPage, /Only .* left|متبقٍ .* فقط|data-stock=.*low/);
+  assert.match(productPage, /data-stock=\{!inStock \? "out" : "in"\}/);
   // A shorter photo stage keeps each home section closer to half a phone screen.
   assert.match(market, /aspect-\[5\/4\] !bg-\(--home-card-stage\)/);
   // The section link says what it does.
