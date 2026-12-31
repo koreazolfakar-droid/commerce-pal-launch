@@ -20,9 +20,9 @@ const INFINITE_CYCLES = [0, 1, 2] as const;
 const BRAND_LOGO_SIZE = 34;
 
 /**
- * Card width for one brand. Bounded to 88–104px so about three and a half
- * cards show on a 375px phone (12px gaps), while the widest normalized wordmark frame
- * (28px × 2.8 ≈ 78px) still keeps at least 5px of padding on each side.
+ * Card width for one brand. Bounded to 100–116px so roughly three cards
+ * show on a 375px phone (12px gaps), while the widest normalized wordmark frame
+ * (34px × 2.8 ≈ 95px) still keeps about 10px of padding on each side.
  */
 function brandSlotWidth(brand: StoreBrand) {
   const compactLength = brand.label.replace(/[^a-z0-9]/gi, "").length;
