@@ -99,7 +99,7 @@ export default function BrandRelationshipPanel({
                     }
                   >
                     <span className="grow">
-                      <bdi className="sc-one-line sc-strong">{item.title}</bdi>
+                      <bdi className="sc-one-line sc-strong">{(ar && item.title_ar) || item.title}</bdi>
                       <span className="sc-sub-line">
                         {count(
                           item.brandProductCount,

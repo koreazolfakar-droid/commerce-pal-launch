@@ -1,6 +1,6 @@
 import { toast as sonner, type ExternalToast } from "sonner";
 import type { ReactNode } from "react";
-import { messagePatternsAr, messageTranslationsAr } from "@/dashboard/messageTranslations";
+import { failureInArabic, messagePatternsAr, messageTranslationsAr } from "@/dashboard/messageTranslations";
 
 /** A short dashboard message in the language on screen; unknown ones stay as written. */
 export function localizeMessage(message: string, lang = document.documentElement.lang) {
@@ -14,7 +14,7 @@ export function localizeMessage(message: string, lang = document.documentElement
       return filled.replace("\u2068\u2069", "").trim();
     }
   }
-  return message;
+  return failureInArabic(message) ?? message;
 }
 
 const localize = (message: ReactNode) =>

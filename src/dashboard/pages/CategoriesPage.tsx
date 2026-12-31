@@ -357,6 +357,7 @@ export default function CategoriesPage() {
       ...category,
       id: "",
       name: category.name + " Copy",
+      nameAr: category.nameAr ? `${category.nameAr} (نسخة)` : category.nameAr,
       slug: createUniqueCategorySlug(category.slug + "-copy", categories),
       active: false,
       featured: false,

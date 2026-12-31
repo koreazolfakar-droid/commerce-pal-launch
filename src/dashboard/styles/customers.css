@@ -236,9 +236,10 @@
   opacity: 1;
 }
 .dashboard-theme-scope :is(textarea.sc-customer-note, .sc-customer-tag-form > input):focus-visible {
-  border-color: var(--color-primary);
+  border-color: var(--color-primary) !important;
   outline: none;
-  box-shadow: 0 0 0 3px var(--color-accent);
+  /* The general field rule in pro.css is more specific and sets no shadow. */
+  box-shadow: 0 0 0 3px var(--color-accent) !important;
 }
 .dashboard-theme-scope .sc-customer-panel .sc-customer-field {
   margin-block-start: 12px;

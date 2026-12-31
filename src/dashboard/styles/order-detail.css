@@ -288,9 +288,10 @@
   font-size: 13.5px;
 }
 .dashboard-theme-scope :is(.sc-od-field input, .sc-od-field select, .sc-od-input):focus-visible {
-  border-color: var(--color-primary);
+  border-color: var(--color-primary) !important;
   outline: none;
-  box-shadow: 0 0 0 3px var(--color-accent);
+  /* The general field rule in pro.css is more specific and sets no shadow. */
+  box-shadow: 0 0 0 3px var(--color-accent) !important;
 }
 .dashboard-theme-scope :is(.sc-od-field input, .sc-od-field select):disabled {
   background: var(--sc-sub);

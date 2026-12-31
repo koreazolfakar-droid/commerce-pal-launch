@@ -74,7 +74,9 @@ export default function CustomerSidePanel({
   const saveLock = useRef(false);
 
   const shown = customer?.id === customerId ? customer : null;
-  const dirty = Boolean(shown) && note !== null && note !== (shown?.internalNotes ?? "");
+  const dirty =
+    Boolean(shown) &&
+    ((note !== null && note !== (shown?.internalNotes ?? "")) || Boolean(tag?.trim()));
   useDashboardUnsavedChanges(dirty);
   const reportDirty = useRef(onDirtyChange);
   reportDirty.current = onDirtyChange;
@@ -82,6 +84,13 @@ export default function CustomerSidePanel({
     reportDirty.current(dirty);
     return () => reportDirty.current(false);
   }, [dirty]);
+
+  /** Closes the tag field and gives the focus back to the button that opened it. */
+  const tagArea = useRef<HTMLDivElement>(null);
+  const closeTag = () => {
+    setTag(null);
+    requestAnimationFrame(() => tagArea.current?.querySelector("button")?.focus());
+  };
 
   const load = useCallback(async () => {
     // A refresh must not replace the result of a change that is being saved.
@@ -298,7 +307,7 @@ export default function CustomerSidePanel({
         <div className="sc-customer-label">
           <h3>{t("Tags")}</h3>
         </div>
-        <div className="sc-customer-tags">
+        <div className="sc-customer-tags" ref={tagArea}>
           <CustomerTags isVip={shown.isVip} tags={shown.tags} />
           {tag === null ? (
             <button
@@ -326,7 +335,7 @@ export default function CustomerSidePanel({
                 aria-label={ar ? "وسم جديد" : "New tag"}
                 onChange={(event) => setTag(event.target.value)}
                 onKeyDown={(event) => {
-                  if (event.key === "Escape") setTag(null);
+                  if (event.key === "Escape") closeTag();
                 }}
               />
               <button type="submit" className="sc-link" disabled={busy || !tag.trim()}>
@@ -339,7 +348,7 @@ export default function CustomerSidePanel({
                 type="button"
                 className="sc-link sc-customer-quiet"
                 disabled={busy}
-                onClick={() => setTag(null)}
+                onClick={closeTag}
               >
                 {t("Cancel")}
               </button>

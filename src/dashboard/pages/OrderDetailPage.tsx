@@ -199,6 +199,7 @@ export default function OrderDetailPage({ id }: { id: string }) {
   const currentOrderId = useRef(id);
   currentOrderId.current = id;
 
+  const deliveryTyped = useRef(false);
   const load = useCallback(async () => {
     // A refresh must not replace the result of a pending version-checked mutation.
     if (mutationOrderId.current === id) return;
@@ -210,7 +211,8 @@ export default function OrderDetailPage({ id }: { id: string }) {
       const next = await getDashboardOrder(id);
       if (request !== requestVersion.current || currentOrderId.current !== id) return;
       setOrder(next);
-      if (next) {
+      // A fee typed but not saved yet survives a refresh of the same order.
+      if (next && !deliveryTyped.current) {
         setDeliveryType(next.deliveryType === "paid" ? "paid" : "free");
         setDeliveryFee(String(next.shippingTotal));
       }
@@ -226,6 +228,7 @@ export default function OrderDetailPage({ id }: { id: string }) {
 
   useEffect(() => {
     mounted.current = true;
+    deliveryTyped.current = false;
     setCancelOrderId(null);
     void load();
     return () => {
@@ -441,6 +444,7 @@ export default function OrderDetailPage({ id }: { id: string }) {
   const allowedPaymentStatuses = paymentStatusOptions(order.paymentStatus);
   const deliveryChanged = deliveryType !== order.deliveryType ||
     (deliveryType === "free" ? 0 : Number(deliveryFee)) !== order.shippingTotal;
+  deliveryTyped.current = deliveryChanged;
   const money = (value: number) => formatMoney(value, order.currency || "USD");
   const canDownloadInvoice = order.status === "delivered" || order.status === "done";
   const unitCount = order.items.reduce((sum, item) => sum + item.quantity, 0);

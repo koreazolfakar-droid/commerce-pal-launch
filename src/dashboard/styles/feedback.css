@@ -132,9 +132,10 @@
   min-height: 96px;
 }
 .dashboard-theme-scope .sc-feedback-editor .sc-field-line :is(input, textarea):focus-visible {
-  border-color: var(--color-primary);
+  border-color: var(--color-primary) !important;
   outline: none;
-  box-shadow: 0 0 0 3px var(--color-accent);
+  /* The general field rule in pro.css is more specific and sets no shadow. */
+  box-shadow: 0 0 0 3px var(--color-accent) !important;
 }
 .dashboard-theme-scope .sc-feedback-editor .sc-field-line > small {
   margin-block-start: 5px;
