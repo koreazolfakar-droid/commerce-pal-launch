@@ -1,0 +1,426 @@
+/*
+ * Brands: master-detail workspace (sc-brand-*).
+ * Colours, controls and list rows come from catalog.css / list-pages.css;
+ * the layout rules that belong only to this page live here, following the
+ * pattern collections.css sets for Collections.
+ */
+
+.dashboard-theme-scope .sc-brand {
+  --brand-line: var(--color-border);
+  --brand-ink: var(--color-foreground);
+  --brand-quiet: var(--color-muted-foreground);
+  --brand-soft: color-mix(in oklab, var(--color-muted) 55%, var(--color-card));
+  --brand-danger: color-mix(in oklab, var(--color-destructive) 82%, var(--color-foreground));
+  --brand-warning: color-mix(in oklab, var(--color-warning) 50%, var(--color-foreground));
+  /* Height of the phone bar at the bottom of the screen. */
+  --brand-nav: calc(4.5rem + env(safe-area-inset-bottom, 0px));
+}
+
+/* ---------- Master-detail layout ---------- */
+.dashboard-theme-scope .sc-brand-workspace {
+  display: grid;
+  min-width: 0;
+  gap: 1rem;
+  align-items: start;
+}
+.dashboard-theme-scope .sc-brand-list-panel {
+  min-width: 0;
+  scroll-margin-top: 6.5rem;
+  padding: 0.75rem;
+  border: 1px solid var(--brand-line);
+  border-radius: 0.75rem;
+  background: var(--color-card);
+}
+.dashboard-theme-scope .sc-brand-details {
+  display: grid;
+  min-width: 0;
+  gap: 1rem;
+  scroll-margin-top: 6.5rem;
+}
+.dashboard-theme-scope .sc-brand-panel {
+  min-width: 0;
+  border: 1px solid var(--brand-line);
+  border-radius: 0.75rem;
+  background: var(--color-card);
+}
+@media (min-width: 1280px) {
+  .dashboard-theme-scope .sc-brand-workspace {
+    grid-template-columns: minmax(0, 0.7fr) minmax(0, 1fr);
+  }
+  .dashboard-theme-scope .sc-brand-list-panel {
+    position: sticky;
+    inset-block-start: 6.5rem;
+    max-height: calc(100dvh - 8rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
+
+/* ---------- Selected brand header ---------- */
+.dashboard-theme-scope .sc-brand-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.25rem;
+}
+.dashboard-theme-scope .sc-brand-head-main {
+  display: flex;
+  min-width: 0;
+  align-items: flex-start;
+  gap: 0.875rem;
+}
+.dashboard-theme-scope .sc-brand-head-mark {
+  width: 3.5rem;
+  height: 3.5rem;
+  border-radius: 0.75rem;
+}
+.dashboard-theme-scope .sc-brand-head-title {
+  overflow-wrap: anywhere;
+  color: var(--brand-ink);
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+}
+.dashboard-theme-scope .sc-brand-head-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem 0.75rem;
+  margin-block-start: 0.375rem;
+  color: var(--brand-quiet);
+  font-size: 0.8125rem;
+}
+.dashboard-theme-scope .sc-brand-head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.dashboard-theme-scope .sc-brand-fields {
+  display: grid;
+  gap: 1rem;
+  padding: 1rem 1.25rem 1.25rem;
+  border-block-start: 1px solid var(--brand-line);
+}
+.dashboard-theme-scope .sc-brand-field-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+.dashboard-theme-scope .sc-brand-description {
+  margin-block-start: 0.25rem;
+  overflow-wrap: anywhere;
+  color: var(--brand-ink);
+  font-size: 0.8125rem;
+  line-height: 1.6;
+}
+.dashboard-theme-scope .sc-brand-switches {
+  display: grid;
+  gap: 0.75rem;
+}
+.dashboard-theme-scope .sc-brand-notice {
+  padding: 0.625rem 0.875rem;
+  border: 1px solid color-mix(in oklab, var(--color-warning) 45%, var(--brand-line));
+  border-radius: 0.5rem;
+  background: color-mix(in oklab, var(--color-warning) 9%, var(--color-card));
+  color: var(--brand-ink);
+  font-size: 0.75rem;
+  line-height: 1.55;
+}
+
+/* ---------- Quick actions ---------- */
+.dashboard-theme-scope .sc-brand-quick {
+  display: flex;
+  gap: 0.25rem;
+  overflow-x: auto;
+  padding: 0.375rem;
+  border: 1px solid var(--brand-line);
+  border-radius: 0.75rem;
+  background: var(--color-card);
+  scrollbar-width: none;
+}
+.dashboard-theme-scope .sc-brand-quick::-webkit-scrollbar {
+  display: none;
+}
+.dashboard-theme-scope .sc-brand-quick button {
+  flex: none;
+  min-height: 2.5rem;
+  padding-inline: 0.75rem;
+  border-radius: 0.5rem;
+  color: var(--brand-quiet);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  white-space: nowrap;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
+}
+.dashboard-theme-scope .sc-brand-quick button:hover {
+  background: var(--color-muted);
+  color: var(--brand-ink);
+}
+.dashboard-theme-scope .sc-brand-quick button:focus-visible {
+  outline: 2px solid var(--color-ring);
+  outline-offset: 1px;
+}
+
+/* ---------- Products of the selected brand ---------- */
+.dashboard-theme-scope .sc-brand-products-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+  padding: 1rem 1.25rem;
+  border-block-end: 1px solid var(--brand-line);
+}
+.dashboard-theme-scope .sc-brand-products-title {
+  color: var(--brand-ink);
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+.dashboard-theme-scope .sc-brand-products-sub {
+  margin-block-start: 0.125rem;
+  color: var(--brand-quiet);
+  font-size: 0.75rem;
+}
+.dashboard-theme-scope .sc-brand-product-row {
+  position: relative;
+  display: grid;
+  grid-template:
+    "main main actions" auto
+    "facts facts facts" auto
+    / minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.875rem 1.25rem;
+}
+.dashboard-theme-scope .sc-brand-product-main {
+  grid-area: main;
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.75rem;
+}
+.dashboard-theme-scope .sc-brand-product-thumb {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  overflow: hidden;
+  border: 1px solid var(--brand-line);
+  border-radius: 0.5rem;
+  background: var(--brand-soft);
+  color: var(--brand-quiet);
+  font-size: 0.6875rem;
+  font-weight: 600;
+}
+.dashboard-theme-scope .sc-brand-product-thumb img {
+  width: 100%;
+  height: 100%;
+  padding: 0.25rem;
+  object-fit: contain;
+}
+.dashboard-theme-scope .sc-brand-product-name {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  color: var(--brand-ink);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.dashboard-theme-scope .sc-brand-product-category {
+  margin-block-start: 0.125rem;
+  overflow: hidden;
+  color: var(--brand-quiet);
+  font-size: 0.75rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dashboard-theme-scope .sc-brand-product-facts {
+  grid-area: facts;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem 1rem;
+  padding: 0.75rem;
+  border-radius: 0.5rem;
+  background: var(--brand-soft);
+}
+.dashboard-theme-scope .sc-brand-product-actions {
+  grid-area: actions;
+  justify-self: end;
+}
+.dashboard-theme-scope .sc-brand-product-menu-button {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 0.5rem;
+  color: var(--brand-quiet);
+  transition: background-color 0.15s ease;
+}
+.dashboard-theme-scope .sc-brand-product-menu-button:hover {
+  background: var(--color-muted);
+  color: var(--brand-ink);
+}
+.dashboard-theme-scope .sc-brand-product-menu-button:focus-visible {
+  outline: 2px solid var(--color-ring);
+  outline-offset: 1px;
+}
+.dashboard-theme-scope .sc-brand-pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  padding: 0.625rem 1.25rem;
+  border-block-start: 1px solid var(--brand-line);
+  color: var(--brand-quiet);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+.dashboard-theme-scope .sc-brand-pager-buttons {
+  display: flex;
+  gap: 0.5rem;
+}
+
+/* ---------- Reorder banner ---------- */
+.dashboard-theme-scope .sc-brand-reorder-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  margin-block-end: 0.75rem;
+  padding: 0.875rem 1rem;
+  border: 1px solid var(--brand-line);
+  border-radius: 0.75rem;
+  background: var(--color-card);
+}
+.dashboard-theme-scope .sc-brand-reorder-banner > svg {
+  flex: none;
+  margin-block-start: 0.125rem;
+  color: var(--brand-quiet);
+}
+
+/* ---------- Switches (Active / Featured) ---------- */
+.dashboard-theme-scope .sc-brand-switch-row {
+  border-radius: 0.5rem;
+}
+.dashboard-theme-scope .sc-brand-switch-track {
+  transition: background-color 0.15s ease;
+}
+.dashboard-theme-scope .sc-brand-switch-thumb {
+  transition:
+    inset-inline-start 0.15s ease,
+    inset-inline-end 0.15s ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-theme-scope .sc-brand-switch-track,
+  .dashboard-theme-scope .sc-brand-switch-thumb {
+    transition: none;
+  }
+}
+
+/* ---------- Brand list pagination ---------- */
+.dashboard-theme-scope .sc-brand-list-pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  padding-block-start: 0.75rem;
+  border-block-start: 1px solid var(--brand-line);
+  color: var(--brand-quiet);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+.dashboard-theme-scope .sc-brand-list-pager select {
+  min-height: 2.75rem;
+  padding-inline: 0.5rem;
+  border: 1px solid var(--brand-line);
+  border-radius: 0.5rem;
+  background: var(--color-card);
+  color: var(--brand-ink);
+}
+.dashboard-theme-scope .sc-brand-list-pager select:focus-visible {
+  outline: 2px solid var(--color-ring);
+  outline-offset: 1px;
+}
+.dashboard-theme-scope .sc-brand-reorder-button {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 1px solid var(--brand-line);
+  border-radius: 0.5rem;
+  background: var(--color-card);
+  color: var(--brand-quiet);
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
+}
+.dashboard-theme-scope .sc-brand-reorder-button:hover:not(:disabled) {
+  background: var(--color-muted);
+  color: var(--brand-ink);
+}
+.dashboard-theme-scope .sc-brand-reorder-button:focus-visible {
+  outline: 2px solid var(--color-ring);
+  outline-offset: 1px;
+}
+.dashboard-theme-scope .sc-brand-reorder-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.35;
+}
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-theme-scope .sc-brand-reorder-button {
+    transition: none;
+  }
+}
+
+/* ---------- Phones ---------- */
+@media (max-width: 1023px), (pointer: coarse) {
+  .dashboard-theme-scope .sc-brand .sc-catalog-button,
+  .dashboard-theme-scope .sc-brand .sc-catalog-icon-button {
+    min-height: 2.75rem;
+  }
+  .dashboard-theme-scope .sc-brand .sc-catalog-icon-button {
+    width: 2.75rem;
+    border-color: transparent;
+  }
+}
+@media (max-width: 639px) {
+  .dashboard-theme-scope .sc-brand-head {
+    padding: 1rem;
+  }
+  .dashboard-theme-scope .sc-brand-head-actions {
+    width: 100%;
+  }
+  .dashboard-theme-scope .sc-brand-head-actions > * {
+    flex: 1 1 auto;
+  }
+  .dashboard-theme-scope .sc-brand-fields {
+    padding: 1rem;
+  }
+  .dashboard-theme-scope .sc-brand-product-row {
+    padding: 0.875rem 1rem;
+  }
+  .dashboard-theme-scope .sc-brand-products-head {
+    padding: 1rem;
+  }
+  .dashboard-theme-scope .sc-brand-pager {
+    padding-inline: 1rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-theme-scope .sc-brand-quick button,
+  .dashboard-theme-scope .sc-brand-product-menu-button {
+    transition: none;
+  }
+}

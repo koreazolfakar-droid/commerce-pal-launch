@@ -104,7 +104,7 @@ export default function BrandList({
                 <span className="w-full min-w-0 flex-1">
                   <span className="flex min-w-0 flex-wrap items-center gap-1.5">
                     <span className="max-w-full min-w-0 break-words [overflow-wrap:anywhere] text-[13px] font-medium text-foreground">
-                      {brand.name}
+                      <bdi>{brand.name}</bdi>
                     </span>
                     {brand.featured && (
                       <span className="sc-catalog-flag">
@@ -130,7 +130,7 @@ export default function BrandList({
                 onClick={() => onAddProduct(brand)}
                 aria-label={t("Add product to") + " " + brand.name}
                 title={t("Add product to") + " " + brand.name}
-                className="col-span-3 row-start-3 flex min-h-10 justify-self-start items-center gap-1.5 rounded-lg border border-border px-3 text-[13px] font-medium text-foreground transition hover:bg-muted focus-visible:outline-2 focus-visible:outline-primary"
+                className="sc-catalog-button col-span-3 row-start-3 min-h-11 justify-self-start"
               >
                 <Plus className="size-3.5" aria-hidden="true" />
                 {t("Product")}
@@ -146,18 +146,18 @@ export default function BrandList({
                     disabled={index === 0}
                     onClick={() => onMove(brand.id, -1)}
                     aria-label={isArabic ? "نقل " + brand.name + " إلى الأعلى" : "Move " + brand.name + " up"}
-                    className="grid size-11 place-items-center rounded-xl border border-border bg-card text-muted-foreground transition hover:bg-muted disabled:opacity-35"
+                    className="sc-brand-reorder-button"
                   >
-                    <ChevronUp className="size-3.5" />
+                    <ChevronUp className="size-3.5" aria-hidden="true" />
                   </button>
                   <button
                     type="button"
                     disabled={index === brands.length - 1}
                     onClick={() => onMove(brand.id, 1)}
                     aria-label={isArabic ? "نقل " + brand.name + " إلى الأسفل" : "Move " + brand.name + " down"}
-                    className="grid size-11 place-items-center rounded-xl border border-border bg-card text-muted-foreground transition hover:bg-muted disabled:opacity-35"
+                    className="sc-brand-reorder-button"
                   >
-                    <ChevronDown className="size-3.5" />
+                    <ChevronDown className="size-3.5" aria-hidden="true" />
                   </button>
                 </div>
               ) : (
@@ -202,9 +202,9 @@ export default function BrandList({
       })}
       </div>
       {!reorderMode && (
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3 text-xs text-muted-foreground">
-          <label className="flex items-center gap-2">{isArabic ? "في الصفحة" : "Per page"}<select value={pageSize} onChange={(event) => { setPageSize(Number(event.target.value)); changePage(0); }} className="min-h-11 rounded-lg border border-border bg-card px-2 text-foreground">{[12,24,48].map((size) => <option key={size} value={size}>{size}</option>)}</select></label>
-          <div className="flex items-center gap-2"><button type="button" disabled={currentPage === 0} onClick={() => changePage(currentPage - 1)} className="min-h-11 rounded-lg border border-border px-3 disabled:opacity-40">{isArabic ? "السابق" : "Previous"}</button><span aria-live="polite">{currentPage + 1} / {pageCount}</span><button type="button" disabled={currentPage + 1 >= pageCount} onClick={() => changePage(currentPage + 1)} className="min-h-11 rounded-lg border border-border px-3 disabled:opacity-40">{isArabic ? "التالي" : "Next"}</button></div>
+        <div className="sc-brand-list-pager">
+          <label className="flex items-center gap-2">{isArabic ? "في الصفحة" : "Per page"}<select value={pageSize} onChange={(event) => { setPageSize(Number(event.target.value)); changePage(0); }}>{[12,24,48].map((size) => <option key={size} value={size}>{size}</option>)}</select></label>
+          <div className="flex items-center gap-2"><button type="button" disabled={currentPage === 0} onClick={() => changePage(currentPage - 1)} className="sc-catalog-button min-h-11">{isArabic ? "السابق" : "Previous"}</button><span aria-live="polite">{currentPage + 1} / {pageCount}</span><button type="button" disabled={currentPage + 1 >= pageCount} onClick={() => changePage(currentPage + 1)} className="sc-catalog-button min-h-11">{isArabic ? "التالي" : "Next"}</button></div>
         </div>
       )}
     </div>
