@@ -9,7 +9,8 @@ export default function BrandMark({
   brand: CatalogBrand;
   className?: string;
 }) {
-  const [imageFailed, setImageFailed] = useState(false);
+  const [failedLogo, setFailedLogo] = useState<string | null>(null);
+  const logo = brand.logo;
   const initials = brand.name
     .split(/\\s+/)
     .filter(Boolean)
@@ -24,14 +25,14 @@ export default function BrandMark({
         className
       }
     >
-      {brand.logo && !imageFailed ? (
+      {logo && failedLogo !== logo ? (
         <img
-          src={brand.logo}
+          src={logo}
           loading="lazy"
           decoding="async"
           alt={`${brand.name} logo`}
           className="h-[96%] w-[96%] object-contain"
-          onError={() => setImageFailed(true)}
+          onError={() => setFailedLogo(logo)}
         />
       ) : initials ? (
         initials
