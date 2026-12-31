@@ -5,6 +5,7 @@ import {
   hasColorChange,
   layout,
   removeFlatBackground,
+  trimmedLogoFrame,
   type Bounds,
   type EditState,
   type FlatBackground,
@@ -92,13 +93,20 @@ export async function exportPicture({
   state,
   frame,
   type,
+  trimToContent = false,
 }: {
   picture: LoadedPicture;
   cutout: HTMLCanvasElement | null;
   state: EditState;
   frame: Size;
-  type: "image/png" | "image/webp";
-}): Promise<Blob> {
+  type: string;
+  /**
+   * Crop transparent padding around the visible artwork (brand logos). The
+   * editor works in a fixed square frame, so a wordmark would otherwise be
+   * saved with large empty bands that shrink it everywhere it renders.
+   */
+  trimToContent?: boolean;
+}) {
   const canvas = document.createElement("canvas");
   canvas.width = frame.width;
   canvas.height = frame.height;
@@ -132,8 +140,23 @@ export async function exportPicture({
     context.fillRect(0, 0, frame.width, frame.height);
   }
 
-  return new Promise((resolve, reject) => {
-    canvas.toBlob(
+  let output: HTMLCanvasElement = canvas;
+  if (trimToContent && !state.fill) {
+    const pixels = context.getImageData(0, 0, frame.width, frame.height);
+    const crop = trimmedLogoFrame(frame, contentBounds(pixels));
+    if (crop.width < frame.width || crop.height < frame.height) {
+      const cropped = document.createElement("canvas");
+      cropped.width = crop.width;
+      cropped.height = crop.height;
+      const cropContext = cropped.getContext("2d");
+      if (!cropContext) throw new Error("Image canvas is unavailable.");
+      cropContext.drawImage(canvas, crop.x, crop.y, crop.width, crop.height, 0, 0, crop.width, crop.height);
+      output = cropped;
+    }
+  }
+
+  return new Promise<Blob>((resolve, reject) => {
+    output.toBlob(
       (blob) => (blob ? resolve(blob) : reject(new Error("Could not create the edited image."))),
       type,
       0.94,

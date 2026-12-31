@@ -250,6 +250,9 @@ export function SiteHeader() {
                           slug={brand.slug}
                           label={brand.label}
                           size={24}
+                          logoScale={brand.logoScale}
+                          logoOffsetX={brand.logoOffsetX}
+                          logoOffsetY={brand.logoOffsetY}
                           {...(brand.image ? { imageUrl: brand.image } : {})}
                         />
                         <span className="min-w-0 flex-1 truncate">{brand.label}</span>
