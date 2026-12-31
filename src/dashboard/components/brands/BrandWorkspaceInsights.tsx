@@ -40,20 +40,20 @@ export function BrandCatalogAlerts({ brands, counts, onSelect, onMerge }: { bran
   }
   const duplicates = [...groups.values()].filter((group) => group.length > 1);
   return (
-    <details className="rounded-xl border border-border bg-card p-3">
-      <summary className="cursor-pointer text-sm font-semibold text-foreground">
+    <details className="sc-brand-panel p-4">
+      <summary className="cursor-pointer text-sm font-semibold text-foreground focus-visible:outline-2 focus-visible:outline-primary">
         {ar ? "مركز متابعة العلامات" : "Brand health center"} · {missing.length} {ar ? "تحتاج مراجعة" : "need review"}
       </summary>
       <div className="mt-3 grid gap-3 md:grid-cols-2">
         <div>
           <p className="mb-2 flex items-center gap-2 text-sm font-medium text-foreground"><AlertTriangle className="size-4 text-amber-600" />{ar ? "بيانات ناقصة أو لا توجد منتجات" : "Missing data or products"}</p>
           <div className="max-h-52 space-y-1 overflow-auto">
-            {missing.length ? missing.map((brand) => <button type="button" key={brand.id} onClick={() => onSelect(brand)} className="block w-full rounded-md px-2 py-2 text-start text-sm hover:bg-muted">{brand.name}</button>) : <p className="text-xs text-muted-foreground">{ar ? "لا توجد تنبيهات" : "No alerts"}</p>}
+            {missing.length ? missing.map((brand) => <button type="button" key={brand.id} onClick={() => onSelect(brand)} className="block min-h-11 w-full rounded-lg px-2 py-2 text-start text-sm hover:bg-muted focus-visible:outline-2 focus-visible:outline-primary"><bdi>{brand.name}</bdi></button>) : <p className="text-xs text-muted-foreground">{ar ? "لا توجد تنبيهات" : "No alerts"}</p>}
           </div>
         </div>
         <div>
           <p className="mb-2 text-sm font-medium text-foreground">{ar ? "أسماء مكررة محتملة" : "Potential duplicate names"}</p>
-          {duplicates.length ? duplicates.map((group) => <div key={group[0].id} className="mb-2 flex flex-wrap gap-1">{group.map((brand) => <button type="button" key={brand.id} onClick={() => onSelect(brand)} className="rounded-md border border-border px-2 py-1 text-xs hover:bg-muted">{brand.name} /{brand.slug}</button>)}<div className="w-full space-y-1">{group.slice(1).map((source) => <button type="button" key={source.id} onClick={() => onMerge(source, group[0])} className="block rounded-md border border-border px-2 py-2 text-start text-xs font-medium hover:bg-muted">{ar ? "مراجعة دمج" : "Review merge"} /{source.slug} → /{group[0].slug}</button>)}</div></div>) : <p className="text-xs text-muted-foreground">{ar ? "لا توجد أسماء متطابقة بعد التطبيع" : "No matching normalized names"}</p>}
+          {duplicates.length ? duplicates.map((group) => <div key={group[0].id} className="mb-2 flex flex-wrap gap-1">{group.map((brand) => <button type="button" key={brand.id} onClick={() => onSelect(brand)} className="min-h-11 rounded-lg border border-border px-2 py-1 text-xs hover:bg-muted focus-visible:outline-2 focus-visible:outline-primary"><bdi>{brand.name}</bdi> <bdi dir="ltr">/{brand.slug}</bdi></button>)}<div className="w-full space-y-1">{group.slice(1).map((source) => <button type="button" key={source.id} onClick={() => onMerge(source, group[0])} className="block min-h-11 w-full rounded-lg border border-border px-2 py-2 text-start text-xs font-medium hover:bg-muted focus-visible:outline-2 focus-visible:outline-primary">{ar ? "مراجعة دمج" : "Review merge"} <bdi dir="ltr">/{source.slug} → /{group[0].slug}</bdi></button>)}</div></div>) : <p className="text-xs text-muted-foreground">{ar ? "لا توجد أسماء متطابقة بعد التطبيع" : "No matching normalized names"}</p>}
         </div>
       </div>
     </details>
@@ -77,21 +77,21 @@ export function BrandWorkspaceInsights({ brand, products, onEdit, onExport }: { 
     [ar ? "قيمة المخزون بالتكلفة المعروفة" : "Stock value at known cost", costQuery.isSuccess && (costed || !stocked) ? "$" + value.toLocaleString(undefined, { maximumFractionDigits: 2 }) : "—"],
   ];
   return (
-    <section id="brand-insights" className="scroll-mt-24 space-y-4 rounded-xl border border-border bg-card p-4">
+    <section id="brand-insights" className="sc-brand-panel scroll-mt-24 space-y-4 p-4 sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="flex items-center gap-2 text-base font-semibold text-foreground"><Package className="size-5 text-primary" />{ar ? "نظرة عامة على العلامة" : "Brand overview"}</h3>
-        <button type="button" onClick={onExport} className="flex min-h-10 items-center gap-2 rounded-lg border border-border px-3 text-xs font-medium hover:bg-muted"><Download className="size-4" />{ar ? "تصدير CSV" : "Export CSV"}</button>
+        <h3 className="text-base font-semibold text-foreground">{ar ? "نظرة عامة على العلامة" : "Brand overview"}</h3>
+        <button type="button" onClick={onExport} className="sc-catalog-button min-h-11"><Download className="size-4" aria-hidden="true" />{ar ? "تصدير CSV" : "Export CSV"}</button>
       </div>
-      <div className="grid grid-cols-2 gap-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-4">
         {stats.map(([label, amount]) => <div key={label} className="min-w-0 rounded-lg border border-border bg-muted/30 p-3"><p className="text-xs text-muted-foreground">{label}</p><p className="mt-1 text-lg font-semibold tabular-nums text-foreground">{amount}</p></div>)}
       </div>
       {costQuery.isPending && <p role="status" className="text-xs text-muted-foreground">{ar ? "جارٍ تحميل تكلفة المخزون…" : "Loading inventory cost…"}</p>}
       {costQuery.isError && <p role="alert" className="text-xs text-muted-foreground">{ar ? "تعذر تحميل تكلفة المخزون" : "Unable to load inventory cost"} <button type="button" onClick={() => void costQuery.refetch()} className="underline">{ar ? "إعادة المحاولة" : "Retry"}</button></p>}
       {costQuery.isSuccess && costed < stocked && <p className="text-xs text-muted-foreground">{ar ? "القيمة جزئية؛ التكلفة متوفرة لـ" : "Partial value; known cost for"} {costed}/{stocked} {ar ? "من المنتجات المتوفرة" : "stocked products"}.</p>}
-      <div className="flex items-center justify-between gap-2"><h4 className="text-sm font-semibold text-foreground">{ar ? "اكتمال بيانات العلامة" : "Brand completeness"} · {Math.round(complete / health.length * 100)}%</h4><button type="button" onClick={onEdit} className="flex min-h-10 items-center gap-1.5 rounded-md px-2 text-xs font-medium text-primary hover:bg-muted"><Pencil className="size-4" />{ar ? "تعديل" : "Edit"}</button></div>
+      <div className="flex items-center justify-between gap-2"><h4 className="text-sm font-semibold text-foreground">{ar ? "اكتمال بيانات العلامة" : "Brand completeness"} · <span className="tabular-nums">{Math.round(complete / health.length * 100)}%</span></h4><button type="button" onClick={onEdit} className="sc-catalog-button min-h-11"><Pencil className="size-4" aria-hidden="true" />{ar ? "تعديل" : "Edit"}</button></div>
       <progress value={complete} max={health.length} aria-label={ar ? "اكتمال البيانات" : "Brand completeness"} className="h-2 w-full accent-primary" />
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-        {health.map((item) => <div key={item.key} className="flex items-center gap-2 text-sm text-muted-foreground">{item.complete ? <CheckCircle2 className="size-4 shrink-0 text-emerald-600 dark:text-emerald-300" /> : <AlertTriangle className="size-4 shrink-0 text-amber-600 dark:text-amber-300" />}<span>{ar ? item.ar : item.en}</span><span className="sr-only">{item.complete ? (ar ? "مكتمل" : "Complete") : (ar ? "ناقص" : "Missing")}</span></div>)}
+        {health.map((item) => <div key={item.key} className="flex items-center gap-2 text-sm text-muted-foreground">{item.complete ? <CheckCircle2 className="size-4 shrink-0 text-emerald-600 dark:text-emerald-300" aria-hidden="true" /> : <AlertTriangle className="size-4 shrink-0 text-amber-600 dark:text-amber-300" aria-hidden="true" />}<span>{ar ? item.ar : item.en}</span><span className="sr-only">{item.complete ? (ar ? "مكتمل" : "Complete") : (ar ? "ناقص" : "Missing")}</span></div>)}
       </div>
     </section>
   );
@@ -110,17 +110,17 @@ export function BrandSalesPanel({ onSelect }: { onSelect: (id: string) => void }
     retry: false,
   });
   return (
-    <details id="brand-sales" onToggle={(event) => setExpanded(event.currentTarget.open)} className="scroll-mt-24 rounded-xl border border-border bg-card p-3">
-      <summary className="cursor-pointer text-sm font-semibold text-foreground">{ar ? "أفضل العلامات مبيعاً" : "Top selling brands"}</summary>
+    <details id="brand-sales" onToggle={(event) => setExpanded(event.currentTarget.open)} className="sc-brand-panel scroll-mt-24 p-4">
+      <summary className="cursor-pointer text-sm font-semibold text-foreground focus-visible:outline-2 focus-visible:outline-primary">{ar ? "أفضل العلامات مبيعاً" : "Top selling brands"}</summary>
       {expanded && <div className="mt-3 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-xs text-muted-foreground">{ar ? "قيمة المبيعات المكتملة بالدولار حسب تصنيف المنتج الحالي" : "Completed sales value in USD, by current product brand"}</p>
-          <select aria-label={ar ? "الفترة" : "Period"} value={period} onChange={(event) => setPeriod(event.target.value as AnalyticsPeriod)} className="min-h-10 rounded-lg border border-border bg-card px-2 text-sm">
+          <select aria-label={ar ? "الفترة" : "Period"} value={period} onChange={(event) => setPeriod(event.target.value as AnalyticsPeriod)} className="sc-catalog-input w-auto min-h-11">
             <option value="7D">7 {ar ? "أيام" : "days"}</option><option value="30D">30 {ar ? "يوماً" : "days"}</option><option value="90D">90 {ar ? "يوماً" : "days"}</option><option value="12M">12 {ar ? "شهراً" : "months"}</option>
           </select>
         </div>
         {result.isPending ? <p role="status" className="text-sm text-muted-foreground">{ar ? "جارٍ تحميل المبيعات…" : "Loading sales…"}</p> : result.isError ? <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">{ar ? "تعذر تحميل التحليلات" : "Unable to load analytics"}<button type="button" onClick={() => void result.refetch()} className="rounded-lg border border-border px-3 py-2">{ar ? "إعادة المحاولة" : "Retry"}</button></div> : result.data?.topBrands.length ? <div className="divide-y divide-border">
-          {result.data.topBrands.map((brand, index) => <button type="button" key={brand.brandId} onClick={() => onSelect(brand.brandId)} className="flex w-full items-center justify-between gap-2 px-1 py-3 text-start hover:bg-muted"><span className="text-sm font-medium">{index + 1}. {brand.name}</span><span className="text-sm tabular-nums">{new Intl.NumberFormat(undefined, { style: "currency", currency: "USD" }).format(brand.revenue)}</span></button>)}
+          {result.data.topBrands.map((brand, index) => <button type="button" key={brand.brandId} onClick={() => onSelect(brand.brandId)} className="flex min-h-11 w-full items-center justify-between gap-2 rounded-lg px-2 py-3 text-start hover:bg-muted focus-visible:outline-2 focus-visible:outline-primary"><span className="text-sm font-medium"><span className="tabular-nums">{index + 1}.</span> <bdi>{brand.name}</bdi></span><span className="text-sm tabular-nums">{new Intl.NumberFormat(undefined, { style: "currency", currency: "USD" }).format(brand.revenue)}</span></button>)}
         </div> : <p className="text-sm text-muted-foreground">{ar ? "لا توجد مبيعات مكتملة لهذه الفترة" : "No completed sales in this period"}</p>}
       </div>}
     </details>

@@ -30,12 +30,17 @@ test("brand and category rows share the same responsive action surface", async (
 });
 
 test("Brands use adaptive master-detail layout while Categories retain their existing navigation", async () => {
-  const [brands, categories] = await Promise.all([
+  const [brands, categories, brandsCss] = await Promise.all([
     read("src/dashboard/pages/BrandsPage.tsx"),
     read("src/dashboard/pages/CategoriesPage.tsx"),
+    read("src/dashboard/styles/brands.css"),
   ]);
 
-  assert.match(brands, /xl:grid-cols-\[minmax\(0,0\.7fr\)_minmax\(0,1fr\)\]/);
+  // The Brands workspace grid now lives in brands.css (sc-brand-workspace),
+  // sticky list panel on wide screens, stacked below xl.
+  assert.match(brands, /className="sc-brand-workspace"/);
+  assert.match(brandsCss, /grid-template-columns: minmax\(0, 0\.7fr\) minmax\(0, 1fr\)/);
+  assert.match(brandsCss, /position: sticky/);
   assert.doesNotMatch(brands, /lg:sticky lg:top-\[6\.5rem\]/);
   assert.match(brands, /id="brand-list"/);
   assert.match(brands, /id="brand-details"/);

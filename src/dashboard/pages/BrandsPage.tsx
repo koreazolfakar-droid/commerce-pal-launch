@@ -1,4 +1,5 @@
 import "@/dashboard/styles/catalog.css";
+import "@/dashboard/styles/brands.css";
 import { PageHeader, PageTitle } from "@/dashboard/components/layout/PageTitle";
 import ListStatusTabs from "@/dashboard/components/layout/ListStatusTabs";
 import { useLanguage } from "@/dashboard/i18n";
@@ -84,21 +85,22 @@ function Toggle({
       role="switch"
       aria-checked={checked}
       aria-label={t(title)}
-      className="flex w-full items-center justify-between gap-4 rounded-xl border border-border bg-card px-3.5 py-3 text-start transition hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+      className="sc-brand-switch-row flex w-full items-center justify-between gap-4 rounded-lg border border-border bg-card px-3.5 py-3 text-start transition hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
     >
       <span className="min-w-0">
         <span className="block text-sm font-bold text-foreground">{t(title)}</span>
         <span className="mt-0.5 block text-xs leading-4 text-muted-foreground">{t(description)}</span>
       </span>
       <span
+        aria-hidden="true"
         className={
-          "relative h-6 w-11 shrink-0 rounded-full transition " +
+          "sc-brand-switch-track relative h-6 w-11 shrink-0 rounded-full transition " +
           (checked ? "bg-primary" : "bg-muted-foreground/30")
         }
       >
         <span
           className={
-            "absolute top-1 size-4 rounded-full bg-white shadow-sm transition-all " +
+            "sc-brand-switch-thumb absolute top-1 size-4 rounded-full bg-white shadow-sm transition-all " +
             (checked ? "end-1" : "start-1")
           }
         />
@@ -609,7 +611,7 @@ export default function BrandsPage() {
 
   if (loading) {
     return (
-      <div role="status" aria-label={lang === "ar" ? "جارٍ تحميل العلامات التجارية" : "Loading brands"} className="sc-catalog grid min-h-[360px] place-items-center rounded-xl border border-border bg-card">
+      <div role="status" aria-label={lang === "ar" ? "جارٍ تحميل العلامات التجارية" : "Loading brands"} className="sc-catalog sc-brand grid min-h-[360px] place-items-center rounded-xl border border-border bg-card">
         <Loader2 className="size-6 animate-spin text-primary" aria-hidden="true" />
       </div>
     );
@@ -617,7 +619,7 @@ export default function BrandsPage() {
 
   if (error) {
     return (
-      <div role="alert" className="sc-catalog rounded-xl border border-destructive/30 bg-destructive/10 p-6 text-sm text-destructive dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-200">
+      <div role="alert" className="sc-catalog sc-brand rounded-xl border border-destructive/30 bg-destructive/10 p-6 text-sm text-destructive dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-200">
         <p className="font-semibold">{lang === "ar" ? "تعذّر تحميل العلامات التجارية." : "Brands could not be loaded."}</p>
         <p className="mt-1 break-words text-xs">{error}</p>
         <button type="button" onClick={() => setLoadVersion((current) => current + 1)} className="mt-4 min-h-10 rounded-xl border border-current px-4 font-semibold">
@@ -629,15 +631,15 @@ export default function BrandsPage() {
 
   if (!brands.length) {
     return (
-      <div className="sc-catalog">
+      <div className="sc-catalog sc-brand">
         <div className="mb-6">
           <PageTitle eyebrow="Commerce / Catalog" title="Brands" description="Manage Space Call brands, identity, visibility, order, SEO, and product assignments." />
         </div>
-        <div className="grid min-h-[320px] place-items-center rounded-xl border border-dashed border-border bg-card p-8 text-center">
+        <div className="sc-catalog-empty min-h-[320px] rounded-xl border border-dashed border-border bg-card">
           <div>
             <Globe2 className="mx-auto size-8 text-muted-foreground" />
-            <h2 className="mt-4 text-sm font-semibold text-foreground">{t("No brands yet")}</h2>
-            <p className="mt-1 text-xs text-muted-foreground">
+            <h2 className="sc-catalog-empty-title mt-4">{t("No brands yet")}</h2>
+            <p className="sc-catalog-empty-text mt-1">
               {t("Create the first brand for the Space Call catalog.")}
             </p>
             <button
@@ -668,7 +670,7 @@ export default function BrandsPage() {
   }
 
   return (
-    <div className="sc-catalog pb-4 sm:pb-8" aria-busy={busy}>
+    <div className="sc-catalog sc-brand pb-4 sm:pb-8" aria-busy={busy}>
       {busy && (
         <p role="status" className="mb-3 flex items-center gap-2 rounded-lg border border-border bg-muted/50 px-3 py-2 text-[13px] text-muted-foreground">
           <Loader2 className="size-4 animate-spin" aria-hidden="true" />
@@ -780,7 +782,7 @@ export default function BrandsPage() {
       )}
 
       {reorderMode && (
-        <div role="status" className="mb-3 flex items-start gap-3 rounded-xl border border-border bg-card p-3.5">
+        <div role="status" className="sc-brand-reorder-banner">
           <GripVertical className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
           <div>
             <div className="text-[13px] font-semibold text-foreground">{t("Reorder Brands")}</div>
@@ -791,10 +793,10 @@ export default function BrandsPage() {
         </div>
       )}
 
-      <div className={reorderMode ? "space-y-4" : "grid min-w-0 gap-4 xl:grid-cols-[minmax(0,0.7fr)_minmax(0,1fr)] xl:items-start"}>
+      <div className="sc-brand-workspace">
         <section
           id="brand-list"
-          className="min-w-0 scroll-mt-[6.5rem] rounded-xl border border-border bg-card p-2.5 sm:p-3"
+          className="sc-brand-list-panel"
         >
           {listBrands.length ? (
             <BrandList
@@ -850,7 +852,7 @@ export default function BrandsPage() {
         </section>
 
         {selected && !reorderMode && (
-          <div id="brand-details" className="min-w-0 scroll-mt-[6.5rem] space-y-4">
+          <div id="brand-details" className="sc-brand-details">
             <div className="xl:hidden">
               <button
                 type="button"
@@ -866,14 +868,14 @@ export default function BrandsPage() {
                 {t("Back to brands")}
               </button>
             </div>
-            <section className="sc-catalog-card p-4 sm:p-5">
-              <div className="flex flex-col gap-3">
-                <div className="flex min-w-0 items-start gap-3">
-                  <BrandMark brand={selected} className="size-12" />
+            <section className="sc-brand-panel">
+              <div className="sc-brand-head">
+                <div className="sc-brand-head-main">
+                  <BrandMark brand={selected} className="sc-brand-head-mark" />
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <h2 className="min-w-0 break-words text-lg font-semibold tracking-tight text-foreground">
-                        {selected.name}
+                      <h2 className="sc-brand-head-title">
+                        <bdi>{selected.name}</bdi>
                       </h2>
                       <span
                         className={"sc-catalog-status " + (selected.active ? "is-on" : "is-off")}
@@ -886,33 +888,43 @@ export default function BrandsPage() {
                         </span>
                       )}
                     </div>
-                    <p className="mt-1 break-all text-[13px] text-muted-foreground">
-                      <bdi dir="ltr">/{selected.slug}</bdi> · <span className="tabular-nums">{assignedProducts.length}</span> {t("assigned products")}
+                    <p className="sc-brand-head-meta">
+                      <bdi dir="ltr">/{selected.slug}</bdi>
+                      <span aria-hidden="true">·</span>
+                      <span><span className="tabular-nums">{assignedProducts.length}</span> {t("assigned products")}</span>
                     </p>
                   </div>
                 </div>
-
-                <div className="flex flex-wrap gap-2">
+                <div className="sc-brand-head-actions">
+                  <button
+                    type="button"
+                    onClick={() => openEdit(selected)}
+                    className="sc-catalog-button is-primary"
+                  >
+                    <Pencil className="size-3.5" aria-hidden="true" />
+                    {t("Edit Brand")}
+                  </button>
                   <button
                     type="button"
                     onClick={() => requestDelete(selected)}
                     className="sc-catalog-button is-danger"
                   >
-                    <Trash2 className="size-3.5" />
+                    <Trash2 className="size-3.5" aria-hidden="true" />
                     {t("Delete Brand")}
                   </button>
                 </div>
               </div>
 
-              <div className="mt-5 grid min-w-0 gap-3">
-                <div className="min-w-0 rounded-lg border border-border bg-muted/30 p-4">
+              <div className="sc-brand-fields">
+                <div className="min-w-0">
                   <div className="sc-catalog-field-label">
                     {t("Description")}
                   </div>
-                  <p className="mt-1 break-words text-[13px] leading-5 text-foreground">
+                  <p className="sc-brand-description">
                     {selected.description || t("No description has been added for this brand yet.")}
                   </p>
-                  <div className="mt-4 grid grid-cols-2 gap-3">
+                </div>
+                <div className="sc-brand-field-grid">
                     <div>
                       <div className="sc-catalog-field-label">
                         {t("Status")}
@@ -945,10 +957,9 @@ export default function BrandsPage() {
                         {selected.website || "—"}
                       </div>
                     </div>
-                  </div>
                 </div>
 
-                <div className="space-y-2.5">
+                <div className="sc-brand-switches">
                   <Toggle
                     checked={selected.active}
                     onChange={(active) => toggleBrand(selected, { active })}
@@ -962,7 +973,7 @@ export default function BrandsPage() {
                     description="Show this brand in homepage sections"
                   />
                   {!selected.active && selected.featured && (
-                    <div className="rounded-xl bg-amber-500/10 px-3 py-2 text-xs leading-4 text-amber-700 dark:text-amber-300">
+                    <div className="sc-brand-notice" role="note">
                       {t(
                         "Hidden status takes precedence. Featured remains saved but is not effectively visible.",
                       )}
@@ -972,7 +983,7 @@ export default function BrandsPage() {
               </div>
             </section>
 
-            <nav aria-label={lang === "ar" ? "أدوات العلامة السريعة" : "Brand quick actions"} className="sc-catalog-quick flex gap-1 overflow-x-auto rounded-xl border border-border bg-card p-1.5">
+            <nav aria-label={lang === "ar" ? "أدوات العلامة السريعة" : "Brand quick actions"} className="sc-brand-quick">
               {[
                 { label: lang === "ar" ? "تعديل وSEO" : "Edit & SEO", action: () => openEdit(selected) },
                 { label: lang === "ar" ? "ربط المنتجات" : "Assign products", action: () => setAssignmentOpen(true) },
@@ -981,22 +992,22 @@ export default function BrandsPage() {
                 { label: lang === "ar" ? "المجموعات والموردون" : "Collections & suppliers", action: () => { const details = document.getElementById("brand-relationships-details"); if (details instanceof HTMLDetailsElement) details.open = true; document.getElementById("brand-relationships")?.scrollIntoView({ block: "start", behavior: "smooth" }); } },
                 { label: lang === "ar" ? "المعاينة" : "Preview", action: () => document.getElementById("brand-homepage-preview")?.scrollIntoView({ block: "start", behavior: "smooth" }) },
                 { label: lang === "ar" ? "تصدير" : "Export CSV", action: () => downloadBrandsCsv([selected], () => assignedProducts.length) },
-              ].map(({ label, action }) => <button type="button" key={label} onClick={action} className="min-h-10 shrink-0 whitespace-nowrap rounded-lg px-3 text-[13px] font-medium text-muted-foreground transition hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-primary">{label}</button>)}
+              ].map(({ label, action }) => <button type="button" key={label} onClick={action}>{label}</button>)}
             </nav>
             <BrandRelationshipPanel key={selected.id} brand={selected} products={assignedProducts} />
             <BrandWorkspaceInsights brand={selected} products={assignedProducts} onEdit={() => openEdit(selected)} onExport={() => downloadBrandsCsv([selected], () => assignedProducts.length)} />
 
             <section
               id="brand-products"
-              className="sc-catalog-card @container min-w-0 scroll-mt-[6.5rem]"
+              className="sc-brand-panel @container min-w-0 scroll-mt-[6.5rem]"
             >
-              <div className="flex flex-col gap-3 border-b border-border p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+              <div className="sc-brand-products-head">
                 <div>
-                  <div className="sc-catalog-card-title">
+                  <div className="sc-brand-products-title">
                     {t("Products by")} {selected.name}{" "}
                     <span className="sc-list-tab-count ms-1 inline-block">{assignedProducts.length}</span>
                   </div>
-                  <div className="mt-1 text-xs text-muted-foreground">
+                  <div className="sc-brand-products-sub">
                     {t(
                       "Each product belongs to one brand.",
                     )}
@@ -1005,9 +1016,9 @@ export default function BrandsPage() {
                 <button
                   type="button"
                   onClick={() => setAssignmentOpen(true)}
-                  className="flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-primary px-3 text-xs font-bold text-primary-foreground"
+                  className="sc-catalog-button is-primary min-h-11"
                 >
-                  <Plus className="size-3.5" />
+                  <Plus className="size-3.5" aria-hidden="true" />
                   {t("Assign Products")}
                 </button>
               </div>
@@ -1017,60 +1028,59 @@ export default function BrandsPage() {
                   {visibleProducts.map((product) => (
                     <div
                       key={product.id}
-                      className="relative grid gap-3 p-4 @min-[720px]:grid-cols-[minmax(0,1.5fr)_minmax(90px,.8fr)_80px_80px_82px_36px] @min-[720px]:items-center @min-[720px]:px-5"
+                      className="sc-brand-product-row"
                     >
-                      <div className="flex min-w-0 items-center gap-3 pe-12 @min-[720px]:pe-0">
-                        <div className="grid size-14 shrink-0 place-items-center overflow-hidden rounded-lg border border-border bg-muted/40 @min-[720px]:size-10">
+                      <div className="sc-brand-product-main">
+                        <div className="sc-brand-product-thumb">
                           {product.image ? (
                             <img
                               src={product.image}
                               loading="lazy"
                               decoding="async"
                               alt=""
-                              className="h-full w-full object-contain p-1.5 @min-[720px]:p-1"
                             />
                           ) : (
-                            <div className="text-xs font-bold text-muted-foreground">
+                            <span>
                               {t("No image")}
-                            </div>
+                            </span>
                           )}
                         </div>
                         <div className="min-w-0 flex-1">
-                          <div className="line-clamp-2 text-[13px] font-semibold leading-5 text-foreground @min-[720px]:truncate @min-[720px]:text-sm @min-[720px]:leading-normal">
+                          <div className="sc-brand-product-name">
                             {product.name}
                           </div>
-                          <div className="mt-1 truncate text-xs font-medium text-muted-foreground @min-[720px]:text-xs">
+                          <div className="sc-brand-product-category">
                             {product.category || t("Uncategorized")}
                           </div>
                         </div>
                       </div>
 
-                      <div className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-lg bg-muted/30 p-3 @min-[720px]:contents">
+                      <div className="sc-brand-product-facts">
                         <div className="min-w-0">
-                          <div className="sc-catalog-field-label @min-[720px]:hidden">
+                          <div className="sc-catalog-field-label">
                             {t("SKU")}
                           </div>
-                          <div className="mt-1 truncate font-mono text-xs font-semibold text-foreground @min-[720px]:mt-0 @min-[720px]:text-xs @min-[720px]:font-normal @min-[720px]:text-muted-foreground">
+                          <div className="mt-1 truncate font-mono text-xs text-foreground">
                             {product.sku || "—"}
                           </div>
                         </div>
 
                         <div className="min-w-0">
-                          <div className="sc-catalog-field-label @min-[720px]:hidden">
+                          <div className="sc-catalog-field-label">
                             {t("Price")}
                           </div>
-                          <div className="mt-1 text-sm font-semibold text-foreground @min-[720px]:mt-0 @min-[720px]:text-xs @min-[720px]:font-bold">
+                          <div className="mt-1 text-sm font-semibold tabular-nums text-foreground">
                             {"$" + product.price.toLocaleString()}
                           </div>
                         </div>
 
                         <div className="min-w-0">
-                          <div className="sc-catalog-field-label @min-[720px]:hidden">
+                          <div className="sc-catalog-field-label">
                             {t("Stock")}
                           </div>
                           <div
                             className={
-                              "mt-1 text-sm font-semibold @min-[720px]:mt-0 @min-[720px]:text-xs @min-[720px]:font-bold " +
+                              "mt-1 text-sm font-semibold tabular-nums " +
                               (product.stock < 10 ? "text-rose-600 dark:text-rose-300" : "text-foreground")
                             }
                           >
@@ -1079,25 +1089,27 @@ export default function BrandsPage() {
                         </div>
 
                         <div className="min-w-0">
-                          <div className="sc-catalog-field-label @min-[720px]:hidden">
+                          <div className="sc-catalog-field-label">
                             {t("Status")}
                           </div>
-                          <div className="mt-1 @min-[720px]:mt-0">
+                          <div className="mt-1">
                             <ProductStatus status={product.status} />
                           </div>
                         </div>
                       </div>
 
-                      <div className="absolute end-3 top-3 @min-[720px]:static">
+                      <div className="sc-brand-product-actions">
                         <button
                           type="button"
                           aria-label={lang === "ar" ? "إجراءات " + product.name : "Actions for " + product.name}
+                          aria-haspopup="menu"
+                          aria-expanded={productMenuId === product.id}
                           onClick={() =>
                             setProductMenuId((current) =>
                               current === product.id ? null : product.id,
                             )
                           }
-                          className="grid size-11 place-items-center rounded-xl text-muted-foreground transition hover:bg-muted lg:size-8 lg:rounded-lg"
+                          className="sc-brand-product-menu-button"
                         >
                           <MoreHorizontal className="size-4" />
                         </button>
@@ -1113,7 +1125,7 @@ export default function BrandsPage() {
                             <div
                               role="menu"
                               aria-label={"Actions for " + product.name}
-                              className="fixed inset-x-3 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-[80] max-h-[70dvh] overflow-y-auto rounded-2xl border border-border bg-card p-2 shadow-2xl lg:absolute lg:inset-x-auto lg:bottom-auto lg:end-12 lg:top-1/2 lg:max-h-none lg:w-52 lg:-translate-y-1/2 lg:overflow-hidden lg:rounded-xl lg:p-1.5 lg:shadow-xl"
+                              className="sc-brand-product-menu fixed inset-x-3 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-[80] max-h-[70dvh] overflow-y-auto rounded-2xl border border-border bg-card p-2 shadow-2xl lg:absolute lg:inset-x-auto lg:bottom-auto lg:end-12 lg:top-1/2 lg:max-h-none lg:w-52 lg:-translate-y-1/2 lg:overflow-hidden lg:rounded-xl lg:p-1.5 lg:shadow-xl"
                             >
                               <div className="px-2.5 pb-2 pt-1 lg:hidden">
                                 <div className="mx-auto mb-3 h-1 w-9 rounded-full bg-muted-foreground/30" />
@@ -1184,29 +1196,29 @@ export default function BrandsPage() {
                   ))}
                 </div>
               ) : (
-                <div className="grid min-h-52 place-items-center p-6 text-center">
+                <div className="sc-catalog-empty min-h-52">
                   <div>
                     <BrandMark brand={selected} className="mx-auto size-12" />
-                    <div className="mt-3 text-sm font-bold text-foreground">
+                    <div className="sc-catalog-empty-title mt-3">
                       {t("No products are assigned to")} {selected.name} {t("yet.")}
                     </div>
                     <button
                       type="button"
                       onClick={() => setAssignmentOpen(true)}
-                      className="mt-3 inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-primary/30 bg-primary/10 px-3 text-xs font-bold text-primary"
+                      className="sc-catalog-button is-primary mt-3 min-h-11"
                     >
-                      <Plus className="size-3.5" />
+                      <Plus className="size-3.5" aria-hidden="true" />
                       {t("Assign Products")}
                     </button>
                   </div>
                 </div>
               )}
-              {productPageCount > 1 && <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border p-3 text-sm text-muted-foreground">
+              {productPageCount > 1 && <div className="sc-brand-pager">
                 <span>{productPage * 12 + 1}–{Math.min((productPage + 1) * 12, assignedProducts.length)} / {assignedProducts.length}</span>
-                <div className="flex items-center gap-2">
-                  <button type="button" disabled={productPage === 0} onClick={() => changeProductPage(productPage - 1)} className="min-h-11 rounded-lg border border-border px-3 disabled:opacity-40">{lang === "ar" ? "السابق" : "Previous"}</button>
+                <div className="sc-brand-pager-buttons">
+                  <button type="button" disabled={productPage === 0} onClick={() => changeProductPage(productPage - 1)} className="sc-catalog-button min-h-11">{lang === "ar" ? "السابق" : "Previous"}</button>
                   <span aria-live="polite">{productPage + 1} / {productPageCount}</span>
-                  <button type="button" disabled={productPage + 1 >= productPageCount} onClick={() => changeProductPage(productPage + 1)} className="min-h-11 rounded-lg border border-border px-3 disabled:opacity-40">{lang === "ar" ? "التالي" : "Next"}</button>
+                  <button type="button" disabled={productPage + 1 >= productPageCount} onClick={() => changeProductPage(productPage + 1)} className="sc-catalog-button min-h-11">{lang === "ar" ? "التالي" : "Next"}</button>
                 </div>
               </div>}
             </section>
