@@ -243,6 +243,7 @@ for (const [handler, args] of [
       const dependencies = {
         id: original.id, order: original, saving: false, loading: false, lang: "en",
         deliveryType: "free", deliveryFee: "0",
+        deliveryTyped: { current: false },
         mutationOrderId: { current: null },
         mounted: { current: true },
         requestVersion: { current: 0 },
