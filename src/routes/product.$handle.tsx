@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 
+import { BrandLogo } from "@/components/BrandLogo";
 import { CompareButton } from "@/components/CompareButton";
 import { ProductGallery } from "@/components/product/ProductGallery";
 import { ProductInformation } from "@/components/product/ProductInformation";
@@ -433,6 +434,9 @@ function ProductDetails({ product }: { product: StoreProduct }) {
   const inStock = Boolean(selectedVariant?.availableForSale);
   const brand = resolveBrand(product);
   const category = primaryCategory(product);
+  const brandLogoUrl = brand
+    ? cms?.brands.find((managedBrand) => managedBrand.slug === brand.slug)?.logo_url?.trim() || undefined
+    : undefined;
   const busy = pending !== null || cartLoading;
   const isPhone = category?.slug === "smartphone" || category?.slug === "smartphones";
   const whatsappOrderUrl = productWhatsAppUrl({
@@ -636,9 +640,18 @@ function ProductDetails({ product }: { product: StoreProduct }) {
                 <Link
                   to="/brand/$slug"
                   params={{ slug: brand.slug }}
-                  className="text-sm font-medium text-muted-foreground transition-colors hover:text-primary hover:underline underline-offset-4"
+                  aria-label={brand.label}
+                  title={brand.label}
+                  data-testid="product-brand-logo"
+                  className="inline-flex size-7 items-center justify-start rounded-md transition-opacity hover:opacity-75 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2"
                 >
-                  {brand.label}
+                  <BrandLogo
+                    slug={brand.slug}
+                    label={brand.label}
+                    size={24}
+                    frameless
+                    {...(brandLogoUrl ? { imageUrl: brandLogoUrl } : {})}
+                  />
                 </Link>
               )}
               <h1 className="mt-1.5 max-w-3xl text-balance break-words text-[1.45rem] font-semibold leading-[1.24] tracking-[-0.025em] text-foreground sm:text-3xl lg:text-[2rem] lg:leading-[1.16]">
