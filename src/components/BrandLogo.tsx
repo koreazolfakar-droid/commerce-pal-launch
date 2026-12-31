@@ -64,7 +64,7 @@ export function BrandLogo({ size = 40, ...props }: BrandLogoProps) {
   // Reset loading/error state when a card is reused for a different brand or source.
   return (
     <LogoImage
-      key={`${props.slug}:${props.label}:${props.imageUrl ?? ""}:${size}:${props.wordmark ?? false}:${props.frameless ?? false}:${props.normalizeForRail ?? false}:${props.logoScale ?? 1}:${props.logoOffsetX ?? 0}:${props.logoOffsetY ?? 0}`}
+      key={`${props.slug}:${props.label}:${props.imageUrl ?? ""}:${size}:${props.wordmark ?? false}:${props.frameless ?? false}:${props.normalizeForRail ?? false}`}
       {...props}
       size={size}
     />
