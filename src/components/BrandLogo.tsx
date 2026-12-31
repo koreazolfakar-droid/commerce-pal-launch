@@ -157,7 +157,7 @@ function LogoImage({
         "relative inline-grid shrink-0 place-items-center",
         frameless
           ? normalizeForRail
-            ? "overflow-hidden rounded-none bg-transparent"
+            ? "overflow-visible rounded-none bg-transparent"
             : "overflow-visible rounded-none bg-transparent"
           : normalizeForRail
             ? "overflow-hidden rounded-md bg-white"
