@@ -389,6 +389,25 @@ export default function BrandForm({
               {t("Brand identity")}
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
+              <div className="sm:col-span-2 rounded-2xl border border-border bg-muted/20 p-3">
+                <div className="mb-3 flex items-center justify-between gap-3">
+                  <div>
+                    <div className="text-sm font-bold text-foreground">{t("Logo display")}</div>
+                    <p className="mt-0.5 text-xs text-muted-foreground">{t("Adjust how large and where the logo appears inside its frame.")}</p>
+                  </div>
+                  <button type="button" onClick={() => patch({ logoScale: 1, logoOffsetX: 0, logoOffsetY: 0 })} className="text-xs font-bold text-primary">{t("Reset")}</button>
+                </div>
+                <div className="mb-4 grid min-h-28 place-items-center overflow-hidden rounded-xl border border-border bg-white">
+                  <div className="relative grid size-24 place-items-center overflow-hidden">
+                    {draft.logo ? <img src={draft.logo} alt={t("Logo preview")} className="size-full object-contain" style={{ transform: `translate(${draft.logoOffsetX ?? 0}%, ${draft.logoOffsetY ?? 0}%) scale(${draft.logoScale ?? 1})` }} /> : <span className="text-xs font-bold text-muted-foreground">{pendingLogo ? t("Save to preview the uploaded logo") : t("Upload a logo to preview")}</span>}
+                  </div>
+                </div>
+                <div className="grid gap-3 sm:grid-cols-3">
+                  <label className="text-xs font-semibold text-muted-foreground">{t("Zoom")} · {(draft.logoScale ?? 1).toFixed(2)}×<input type="range" min="0.5" max="2.5" step="0.05" value={draft.logoScale ?? 1} onChange={(event) => patch({ logoScale: Number(event.target.value) })} className="mt-2 w-full accent-primary" /></label>
+                  <label className="text-xs font-semibold text-muted-foreground">{t("Horizontal position")} · {draft.logoOffsetX ?? 0}<input type="range" min="-50" max="50" step="1" value={draft.logoOffsetX ?? 0} onChange={(event) => patch({ logoOffsetX: Number(event.target.value) })} className="mt-2 w-full accent-primary" /></label>
+                  <label className="text-xs font-semibold text-muted-foreground">{t("Vertical position")} · {draft.logoOffsetY ?? 0}<input type="range" min="-50" max="50" step="1" value={draft.logoOffsetY ?? 0} onChange={(event) => patch({ logoOffsetY: Number(event.target.value) })} className="mt-2 w-full accent-primary" /></label>
+                </div>
+              </div>
               <div className="rounded-2xl border border-border bg-muted/30 p-3">
                 <div className="mb-2 text-sm font-bold text-muted-foreground">{t("Logo")}</div>
                 <div className="flex items-center gap-3">
