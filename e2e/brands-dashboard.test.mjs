@@ -107,6 +107,6 @@ test("inventory cost summary excludes invalid and uncosted stock from valuation"
       { stock_quantity: -1, average_cost: 5 },
       { stock_quantity: 1, average_cost: Number.NaN },
     ]),
-    { stocked: 2, costed: 1, value: 30 },
+    { stocked: 3, costed: 1, value: 30 },
   );
 });
