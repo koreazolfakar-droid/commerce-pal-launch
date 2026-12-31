@@ -23,7 +23,7 @@ test("brand and category rows share the same responsive action surface", async (
   assert.match(brands, /aria-pressed=\{view === value\}/);
   assert.match(brands, /grid-cols-1 gap-3 @min-\[360px\]:grid-cols-2 @min-\[660px\]:grid-cols-3 @min-\[900px\]:grid-cols-4/);
   assert.match(brands, /min-h-\[140px\]/);
-  assert.match(brands, /aria-label=\{t\("Add product to"\)/);
+  assert.match(brands, /aria-label=\{t\("Add product to"/);
   assert.match(brands, /Assign Products/);
   assert.match(categories, /min-h-\[72px\]/);
   assert.match(categories, /size-11 shrink-0/);
@@ -67,7 +67,8 @@ test("catalog editors and brand marks stay visually consistent across viewports"
   ]);
 
   assert.match(brandMark, /className="h-\[96%\] w-\[96%\] object-contain"/);
-  assert.match(brandMark, /setImageFailed\(false\)/);
+  assert.match(brandMark, /failedLogo !== logo/);
+  assert.match(brandMark, /onError=\{\(\) => setFailedLogo\(logo\)\}/);
 
   for (const form of [brandForm, categoryForm]) {
     assert.match(form, /sticky bottom-0 grid grid-cols-2 gap-2/);
