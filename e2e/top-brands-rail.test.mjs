@@ -7,7 +7,7 @@ const source = () => readFile(new URL("../src/components/TopBrands.tsx", import.
 test("Top Brands uses carded logos on the shared rail rhythm with a clear centered emphasis", async () => {
   const topBrands = await source();
 
-  assert.match(topBrands, /Math\.min\(116, Math\.max\(100, 92 \+ compactLength \* 2\.5\)\)/);
+  assert.match(topBrands, /Math\\.min\\(132, Math\\.max\\(104, 100 \\+ compactLength \\* 2\\.8\\)\\)/);
   // Cycle padding is half the gap at every breakpoint so the infinite seam is invisible.
   assert.match(topBrands, /gap-3 px-1\.5 sm:gap-4 sm:px-2 lg:gap-5 lg:px-2\.5/);
   assert.match(topBrands, /h-16[\s\S]*rounded-xl border bg-white/);
