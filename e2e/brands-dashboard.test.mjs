@@ -61,8 +61,9 @@ test("brand import creates hidden brands and enforces field limits", () => {
   assert.equal(created.active, false);
   assert.equal(created.featured, false);
   assert.equal(created.order, 2);
+  const tooLong = "x".repeat(5001);
   assert.throws(
-    () => prepareBrandImport("Name,Slug,Description\nSamsung,samsung,${"x".repeat(5001)}", []),
+    () => prepareBrandImport("Name,Slug,Description\\nSamsung,samsung," + tooLong, []),
     /metadata is too long/i,
   );
 });
