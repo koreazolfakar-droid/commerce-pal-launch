@@ -50,7 +50,7 @@ function railOpticalScale(slug: string, label: string) {
     apple: 0.88,
     xiaomi: 0.96,
     samsung: 1,
-    anker: 1.12,
+    anker: 1,
     lenovo: 0.98,
     oneplus: 0.96,
     sony: 0.92,
