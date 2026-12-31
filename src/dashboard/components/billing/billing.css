@@ -246,47 +246,6 @@
   padding: 10mm;
 }
 
-/* Register. */
-.pos-shell {
-  display: grid;
-  gap: 16px;
-}
-@media (min-width: 1024px) {
-  .pos-shell {
-    grid-template-columns: minmax(0, 1fr) 380px;
-    align-items: start;
-  }
-  .pos-side {
-    position: sticky;
-    top: 16px;
-  }
-}
-.pos-scan input {
-  font-size: 16px;
-}
-.pos-key {
-  display: inline-grid;
-  place-items: center;
-  min-width: 22px;
-  height: 18px;
-  padding: 0 4px;
-  border: 1px solid currentColor;
-  border-radius: 4px;
-  font-size: 10px;
-  font-weight: 700;
-  opacity: 0.6;
-}
-.pos-charge-bar {
-  position: sticky;
-  bottom: calc(env(safe-area-inset-bottom, 0px) + 72px);
-  z-index: 20;
-}
-@media (min-width: 1024px) {
-  .pos-charge-bar {
-    display: none;
-  }
-}
-
 /* Taking or giving back money: what is due, how it is paid, the amounts so far. */
 .dashboard-theme-scope .te-sums {
   display: grid;

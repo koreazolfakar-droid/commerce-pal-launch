@@ -346,7 +346,10 @@ test("the phone bar reaches every main place, POS and messages included, and cov
 test("a sale at the counter on an Arabic phone: amounts readable, change due shown", async () => {
   const page = await open({ lang: "ar", phone: true });
   await visit(page, "pos");
-  await page.locator("#dashboard-main dd").getByText(REGISTER).waitFor();
+  // The register's name is in the shift's details, behind the "open" mark.
+  await page.getByRole("button", { name: /^تفاصيل الوردية/ }).click();
+  await page.getByRole("dialog").getByText(REGISTER).waitFor();
+  await page.keyboard.press("Escape");
   await page.getByTestId("pos-scan").fill(`${prefix}-IP17PM`);
   await page.locator("#pos-results button:not([disabled])").first().click();
   await page

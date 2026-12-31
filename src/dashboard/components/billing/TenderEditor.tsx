@@ -34,6 +34,7 @@ export function TenderEditor({
   mode,
   lang,
   autoFocus = true,
+  initialOption,
 }: {
   amountDue: number;
   settings: BillingSettings;
@@ -42,6 +43,8 @@ export function TenderEditor({
   mode: "sale" | "exact";
   lang: "en" | "ar";
   autoFocus?: boolean;
+  /** The way to pay chosen first: "cash-usd" (default), "card", "whish"… */
+  initialOption?: string;
 }) {
   const ar = lang === "ar";
   const secondary = settings.secondaryCurrency;
@@ -55,16 +58,16 @@ export function TenderEditor({
     ],
     [secondary],
   );
-  const [selected, setSelected] = useState<Option>(options[0]);
+  const [selected, setSelected] = useState<Option>(
+    () => options.find((option) => option.id === initialOption) ?? options[0],
+  );
   const summary = summarizeTenders(tenders, amountDue, settings);
   const remainingUsd = summary.remaining;
   const suggestion = (option: Option) =>
     option.currency === "USD"
       ? roundMoney(remainingUsd)
       : fromUsd(remainingUsd, settings.exchangeRate, settings.secondaryRounding);
-  const [input, setInput] = useState(() =>
-    remainingUsd > 0 ? String(suggestion(options[0])) : "",
-  );
+  const [input, setInput] = useState(() => (remainingUsd > 0 ? String(suggestion(selected)) : ""));
   const [reference, setReference] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
 

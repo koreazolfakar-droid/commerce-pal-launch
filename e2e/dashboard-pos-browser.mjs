@@ -414,7 +414,7 @@ try {
   // 8. Arabic, right to left.
   await page.setViewportSize({ width: 1280, height: 860 });
   await switchDashboardLanguage(page);
-  await page.getByRole("heading", { name: "نقطة البيع" }).waitFor();
+  await page.getByRole("heading", { name: "الكاشير", exact: true }).waitFor();
   assert.equal(await page.evaluate(() => document.documentElement.dir || document.body.dir), "rtl");
   await noHorizontalOverflow(page, "arabic");
   if (shots) await page.screenshot({ path: `${shots}/pos-arabic.png` });

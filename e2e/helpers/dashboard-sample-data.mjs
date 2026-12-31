@@ -763,6 +763,93 @@ const listInvoices = (args) => {
   };
 };
 
+// The register: one open shift, and the same products to scan or search.
+products.forEach((product, index) =>
+  Object.assign(product, { currency: "USD", best_seller: index === 0 || index === 6 }),
+);
+const openedToday = new Date();
+openedToday.setHours(9, 2, 0, 0);
+let posShift = {
+  id: uuid(1201),
+  number: 7,
+  registerLabel: "Main",
+  status: "open",
+  openedAt: openedToday.toISOString(),
+  openingUsd: 100,
+  openingSecondary: 2000000,
+  secondaryCurrency: "LBP",
+  closedAt: null,
+  countedUsd: null,
+  countedSecondary: null,
+  expectedUsd: 120,
+  expectedSecondary: 2000000,
+  notes: null,
+  salesCount: 3,
+  returnsCount: 0,
+  salesTotal: 372.99,
+  returnsTotal: 0,
+  byMethod: [
+    { method: "cash", currency: "USD", kind: "payment", amount: 45, amountUsd: 45 },
+    { method: "card", currency: "USD", kind: "payment", amount: 329, amountUsd: 329 },
+    { method: "cash", currency: "USD", kind: "change", amount: 1.01, amountUsd: 1.01 },
+  ],
+  cashMovements: [
+    {
+      id: uuid(1211),
+      kind: "pay_out",
+      currency: "USD",
+      amount: 25,
+      reason: "توصيل",
+      createdAt: openedToday.toISOString(),
+    },
+  ],
+};
+const posItem = (product, serial = null) => {
+  const index = products.indexOf(product);
+  const variant = variants.find((row) => row.product_id === product.id);
+  return {
+    productId: product.id,
+    variantId: variant.id,
+    title: product.title,
+    titleAr: product.title_ar,
+    variantTitle: variant.title,
+    sku: variant.sku,
+    barcode: variant.barcode,
+    price: variant.price,
+    currency: "USD",
+    stock: variant.stock_quantity,
+    trackInventory: true,
+    allowBackorder: false,
+    serialTracking: index < 3,
+    imageUrl: picture(index),
+    matchedSerial: serial,
+  };
+};
+Object.assign(rpcs, {
+  pos_current_shift: () => posShift,
+  pos_shift_summary: () => posShift,
+  pos_open_shift: (args) =>
+    (posShift = {
+      ...posShift,
+      registerLabel: args.p_register_label,
+      openingUsd: args.p_opening_usd,
+      openingSecondary: args.p_opening_secondary,
+    }),
+  pos_catalog_search: (args) => {
+    const words = (args.p_query ?? "").trim().toLowerCase();
+    if (words === "356789100004821") return [posItem(products[0], words)];
+    return products
+      .filter(
+        (product) =>
+          product.status === "active" &&
+          [product.title, product.sku, product.barcode].some((value) =>
+            value.toLowerCase().includes(words),
+          ),
+      )
+      .map((product) => posItem(product));
+  },
+});
+
 const json = (body, total) => ({
   status: 200,
   contentType: "application/json",
