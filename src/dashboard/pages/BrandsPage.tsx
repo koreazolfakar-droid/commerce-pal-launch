@@ -47,6 +47,7 @@ import {
   importDashboardBrands,
   type BrandBulkPatch,
   uploadDashboardBrandImage,
+  removeDashboardBrandImage,
   type CatalogBrand,
 } from "@/dashboard/data/brands";
 import type { DashboardProduct } from "@/dashboard/data/catalog";
