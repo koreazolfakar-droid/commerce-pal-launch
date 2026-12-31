@@ -123,7 +123,7 @@ test("brand logo editor uses the full logo canvas and storefront marks are easie
   assert.match(editor, /const initialPadding = preset === "square"/);
   assert.doesNotMatch(editor, /preset === "logo" \? 10/);
   assert.match(dashboardMark, /className="h-\[96%\] w-\[96%\] object-contain"/);
-  assert.match(homepage, /const BRAND_LOGO_SIZE = 34/);
+  assert.match(homepage, /const BRAND_LOGO_SIZE = 44/);
   assert.match(homepage, /group flex h-16 shrink-0/);
   assert.match(directory, /size=\{56\}/);
 });

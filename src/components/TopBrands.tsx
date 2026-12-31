@@ -16,17 +16,16 @@ const AUTO_SCROLL_START_DELAY_MS = 5000;
 const ACTIVE_MEASURE_INTERVAL_MS = 160;
 const INFINITE_CYCLES = [0, 1, 2] as const;
 
-/** Logo frame height inside a brand card; leaves 14px of air above and below on phones. */
-const BRAND_LOGO_SIZE = 34;
+/** Larger logo frame; the card retains a clean 10px vertical breathing space. */
+const BRAND_LOGO_SIZE = 44;
 
 /**
- * Card width for one brand. Bounded to 100–116px so roughly three cards
- * show on a 375px phone (12px gaps), while the widest normalized wordmark frame
- * (34px × 2.8 ≈ 95px) still keeps about 10px of padding on each side.
+ * Card width grows with the logo frame while preserving a compact mobile rail.
+ * A 44px wordmark frame (up to 123px) fits inside the 132px maximum card.
  */
 function brandSlotWidth(brand: StoreBrand) {
   const compactLength = brand.label.replace(/[^a-z0-9]/gi, "").length;
-  return Math.min(116, Math.max(100, 92 + compactLength * 2.5));
+  return Math.min(132, Math.max(104, 100 + compactLength * 2.8));
 }
 
 /**
