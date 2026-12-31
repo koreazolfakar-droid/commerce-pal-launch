@@ -25,9 +25,9 @@ export type CatalogBrand = {
   featured: boolean;
   order: number;
   logo?: string;
-  logoScale: number;
-  logoOffsetX: number;
-  logoOffsetY: number;
+  logoScale?: number;
+  logoOffsetX?: number;
+  logoOffsetY?: number;
   coverImage?: string;
   website?: string;
   seoTitle?: string;
