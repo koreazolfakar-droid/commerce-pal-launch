@@ -1,6 +1,7 @@
 import { Building2 } from "lucide-react";
 import { useState } from "react";
 import type { CatalogBrand } from "@/dashboard/data/brands";
+import { brandLogoDisplay } from "@/lib/brandLogoDisplay";
 
 export default function BrandMark({
   brand,
@@ -11,6 +12,7 @@ export default function BrandMark({
 }) {
   const [failedLogo, setFailedLogo] = useState<string | null>(null);
   const logo = brand.logo;
+  const { logoScale, logoOffsetX, logoOffsetY } = brandLogoDisplay(brand);
   const initials = brand.name
     .split(/\s+/)
     .filter(Boolean)
@@ -32,6 +34,9 @@ export default function BrandMark({
           decoding="async"
           alt={`${brand.name} logo`}
           className="h-[96%] w-[96%] object-contain"
+          style={{
+            transform: `translate(${logoOffsetX}%, ${logoOffsetY}%) scale(${logoScale})`,
+          }}
           onError={() => setFailedLogo(logo)}
         />
       ) : initials ? (

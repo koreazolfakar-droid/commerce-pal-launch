@@ -191,6 +191,15 @@ export default function BrandForm({
       return;
     }
 
+    const duplicateName = brands.some(
+      (item) =>
+        item.id !== draft.id && item.name.trim().toLowerCase() === name.toLowerCase(),
+    );
+    if (duplicateName) {
+      toast.error("A brand with that name already exists.");
+      return;
+    }
+
     const order = Number(draft.order);
     if (!Number.isFinite(order) || order < 1) {
       toast.error("Sort order must be a positive number.");
@@ -404,8 +413,11 @@ export default function BrandForm({
                   </div>
                   <button type="button" onClick={() => patch({ logoScale: 1, logoOffsetX: 0, logoOffsetY: 0 })} className="text-xs font-bold text-primary">{t("Reset")}</button>
                 </div>
-                <div className="mb-4 grid min-h-28 place-items-center overflow-hidden rounded-xl border border-border bg-white">
-                  <div className="relative grid size-24 place-items-center overflow-hidden">
+                <div className="mb-4 grid min-h-28 place-items-center overflow-hidden rounded-xl border border-border bg-white px-3 py-3">
+                  {/* Same wide frame the homepage rail renders into (34px tall wordmark slot),
+                      so zoom/position here match what shoppers see. The old square frame
+                      made wide wordmarks look correct while they rendered tiny on the rail. */}
+                  <div className="relative grid h-[68px] w-full max-w-[260px] place-items-center overflow-hidden">
                     {(pendingLogoPreview || draft.logo) ? <img src={pendingLogoPreview || draft.logo!} alt={t("Logo preview")} className="size-full object-contain" style={{ transform: `translate(${draft.logoOffsetX ?? 0}%, ${draft.logoOffsetY ?? 0}%) scale(${draft.logoScale ?? 1})` }} /> : <span className="text-xs font-bold text-muted-foreground">{t("Upload a logo to preview")}</span>}
                   </div>
                 </div>

@@ -7,6 +7,7 @@ import {
   type DashboardProduct,
 } from "@/dashboard/data/catalog";
 import { broadcastStorefrontRefresh, invalidateNativeStoreCache } from "@/lib/nativeStore";
+import { brandLogoDisplay } from "@/lib/brandLogoDisplay";
 import { safeStoreHref } from "@/lib/safeUrl";
 import {
   convertProductImageToWebp,
@@ -116,9 +117,7 @@ function mapBrand(row: BrandRow): CatalogBrand {
     featured: row.is_featured,
     order: row.sort_order,
     ...(row.logo_url ? { logo: row.logo_url } : {}),
-    logoScale: Math.min(2.5, Math.max(0.5, Number(row.logo_scale ?? 1))),
-    logoOffsetX: Math.min(50, Math.max(-50, Number(row.logo_offset_x ?? 0))),
-    logoOffsetY: Math.min(50, Math.max(-50, Number(row.logo_offset_y ?? 0))),
+    ...brandLogoDisplay(row),
     ...(row.cover_image_url ? { coverImage: row.cover_image_url } : {}),
     ...(safeWebsite ? { website: safeWebsite } : {}),
     ...(row.seo_title ? { seoTitle: row.seo_title } : {}),
@@ -145,9 +144,14 @@ function toBrandPayload(brand: CatalogBrand) {
     is_featured: brand.featured,
     sort_order: Math.max(0, Math.trunc(brand.order)),
     logo_url: brand.logo?.trim() || null,
-    logo_scale: Math.min(2.5, Math.max(0.5, Number(brand.logoScale ?? 1))),
-    logo_offset_x: Math.min(50, Math.max(-50, Number(brand.logoOffsetX ?? 0))),
-    logo_offset_y: Math.min(50, Math.max(-50, Number(brand.logoOffsetY ?? 0))),
+    ...(() => {
+      const display = brandLogoDisplay(brand);
+      return {
+        logo_scale: display.logoScale,
+        logo_offset_x: display.logoOffsetX,
+        logo_offset_y: display.logoOffsetY,
+      };
+    })(),
     cover_image_url: brand.coverImage?.trim() || null,
     href: safeWebsite,
     seo_title: brand.seoTitle?.trim() || null,

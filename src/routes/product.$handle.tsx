@@ -434,9 +434,10 @@ function ProductDetails({ product }: { product: StoreProduct }) {
   const inStock = Boolean(selectedVariant?.availableForSale);
   const brand = resolveBrand(product);
   const category = primaryCategory(product);
-  const brandLogoUrl = brand
-    ? cms?.brands.find((managedBrand) => managedBrand.slug === brand.slug)?.logo_url?.trim() || undefined
+  const managedBrand = brand
+    ? cms?.brands.find((managedBrand) => managedBrand.slug === brand.slug)
     : undefined;
+  const brandLogoUrl = managedBrand?.logo_url?.trim() || undefined;
   const busy = pending !== null || cartLoading;
   const isPhone = category?.slug === "smartphone" || category?.slug === "smartphones";
   const whatsappOrderUrl = productWhatsAppUrl({
@@ -643,6 +644,9 @@ function ProductDetails({ product }: { product: StoreProduct }) {
                     label={brand.label}
                     size={32}
                     frameless
+                    logoScale={managedBrand?.logo_scale}
+                    logoOffsetX={managedBrand?.logo_offset_x}
+                    logoOffsetY={managedBrand?.logo_offset_y}
                     {...(brandLogoUrl ? { imageUrl: brandLogoUrl } : {})}
                   />
                 </Link>

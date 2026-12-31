@@ -314,6 +314,9 @@ function SmartImageEditorDialog({
         state,
         frame: frameFor(picture, state.quarter),
         type,
+        // Logos are fitted into a square frame; crop the transparent bands so
+        // the saved file is the artwork itself, not mostly empty padding.
+        trimToContent: preset === "logo",
       });
       onDone(new File([blob], outputName(source, outputFormat), { type }));
     } catch (cause) {

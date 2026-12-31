@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { brandLogoSources, brandMonogram } from "@/lib/brands";
+import { clampLogoOffset, clampLogoScale } from "@/lib/brandLogoDisplay";
 import { cdnImage, cdnSrcSet } from "@/lib/image";
 import { cn } from "@/lib/utils";
 
@@ -128,7 +129,9 @@ function LogoImage({
     imageAspectRatio <= 1.15,
   );
   const opticalScale = normalizeForRail ? railOpticalScale(slug, label) : 1;
-  const displayScale = (paddedSquareMerchantWordmark ? Math.max(opticalScale, 1.08) : opticalScale) * Math.min(2.5, Math.max(0.5, logoScale));
+  const displayScale = (paddedSquareMerchantWordmark ? Math.max(opticalScale, 1.08) : opticalScale) * clampLogoScale(logoScale);
+  const displayOffsetX = clampLogoOffset(logoOffsetX);
+  const displayOffsetY = clampLogoOffset(logoOffsetY);
   const compactLabelLength = label.replace(/[^a-z0-9]/gi, "").length;
   const normalizedWordmarkRatio = paddedSquareMerchantWordmark
     ? 2.8
@@ -198,7 +201,7 @@ function LogoImage({
             width: "100%",
             height: "100%",
             opacity: loaded ? 1 : 0,
-            transform: `translate(${Math.min(50, Math.max(-50, logoOffsetX))}%, ${Math.min(50, Math.max(-50, logoOffsetY))}%) scale(${displayScale})`,
+            transform: `translate(${displayOffsetX}%, ${displayOffsetY}%) scale(${displayScale})`,
             transformOrigin: "center",
           }}
           onLoad={(event) => {
