@@ -294,8 +294,9 @@ describe("work and record pages", { concurrency: 2 }, () => {
             lang === "ar" ? "rtl" : "ltr",
           );
           if (record) {
-            const crumb = page.locator(".dashboard-breadcrumb [aria-current=page]");
-            await crumb.getByText(record).waitFor();
+            // The trail names the record; phones show its own top bar instead of a trail.
+            const names = page.locator(".dashboard-breadcrumb [aria-current=page], main h1, header h1");
+            await names.getByText(record).filter({ visible: true }).first().waitFor();
           }
           for (const width of phone ? PHONE_WIDTHS : DESKTOP_WIDTHS) {
             await page.setViewportSize({ width, height: phone && width < 768 ? 844 : 900 });

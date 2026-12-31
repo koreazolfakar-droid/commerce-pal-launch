@@ -1478,6 +1478,15 @@ export default function ProductFormPage({ id }: { id?: string }) {
     target.focus({ preventScroll: true });
   };
 
+  /**
+   * Focus now when the field shows. Only one that is still opening waits for the
+   * next frame: a late focus could pull the person out of the field they moved to.
+   */
+  const focusField = (field: HTMLElement | null) => {
+    if (field?.offsetParent) field.focus();
+    else requestAnimationFrame(() => field?.focus());
+  };
+
   /** Folds around a section open too, and on phones the fields behind "Stock codes". */
   const openAround = (target: HTMLElement | null, fieldKey?: string) => {
     for (let around = target?.parentElement; around; around = around.parentElement)
@@ -1605,7 +1614,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
         const section = field?.closest("details");
         if (section) section.open = true;
         openAround(field?.closest<HTMLElement>("[data-product-section]") ?? null, firstField);
-        requestAnimationFrame(() => field?.focus());
+        focusField(field);
       });
       return;
     }
@@ -1995,7 +2004,7 @@ export default function ProductFormPage({ id }: { id?: string }) {
         requestAnimationFrame(() => {
           const input = document.querySelector<HTMLInputElement>(`[data-product-field="${field}"]`);
           openAround(input?.closest<HTMLElement>("[data-product-section]") ?? null, field);
-          requestAnimationFrame(() => input?.focus());
+          focusField(input);
         });
       }
       if (automatic) {

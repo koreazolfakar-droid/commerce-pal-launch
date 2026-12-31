@@ -81,7 +81,7 @@ test("every advanced section is kept, grouped by what it describes", () => {
 });
 
 test("a save error inside a folded section opens it first", () => {
-  assert.match(form, /const section = field\?\.closest\("details"\);\s+if \(section\) section\.open = true;\s+openAround\([^;]+;\s+requestAnimationFrame\(\(\) => field\?\.focus\(\)\)/);
+  assert.match(form, /const section = field\?\.closest\("details"\);\s+if \(section\) section\.open = true;\s+openAround\([^;]+;\s+focusField\(field\)/);
   assert.match(form, /if \(target instanceof HTMLDetailsElement\) target\.open = true;\s+return target;/);
   assert.equal(form.split('revealSection("product-variants")').length - 1, 2);
   assert.match(form, /revealSection\("product-kind"\)/);
