@@ -39,10 +39,10 @@ export default function BrandMark({
           className={
             "object-contain transition-transform " +
             (imageShape === "wide"
-              ? "max-h-[52%] max-w-[90%]"
+              ? "max-h-[68%] max-w-[96%]"
               : imageShape === "tall"
-                ? "max-h-[82%] max-w-[62%]"
-                : "max-h-[76%] max-w-[76%]")
+                ? "max-h-[88%] max-w-[72%]"
+                : "max-h-[86%] max-w-[86%]")
           }
           onLoad={(event) => {
             const image = event.currentTarget;
