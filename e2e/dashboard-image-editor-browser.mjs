@@ -245,9 +245,11 @@ try {
   // 7. The saved logo is arranged, transparent where the background was, turned and mirrored.
   {
     const page = await openLogo();
-    // Subject 300..1100 x 300..700: 80% wide and 40% high, centred.
+    // Subject 300..1100 x 300..700: 80% wide and 40% high, centred. The saved
+    // logo is trimmed to that artwork (1200 wide, 638 tall incl. padding),
+    // so the % sample points below still land on the same colours.
     const plain = await save(page, [[15, 50], [80, 50], [50, 20], [2, 2]]);
-    assert.deepEqual([plain.type, plain.size], ["image/png", [1200, 1200]]);
+    assert.deepEqual([plain.type, plain.size], ["image/png", [1200, 638]]);
     assert.ok(close(plain.pixels[0], BLUE), `left is blue ${plain.pixels[0]}`);
     assert.ok(close(plain.pixels[1], ORANGE), `right is orange ${plain.pixels[1]}`);
     assert.ok(close(plain.pixels[2], [255, 255, 255, 255]), "white background is kept unless removed");
