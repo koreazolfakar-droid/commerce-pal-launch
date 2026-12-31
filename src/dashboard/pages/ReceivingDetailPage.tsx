@@ -1,36 +1,16 @@
-import { useDashboardRecordLabel } from "@/dashboard/lib/recordLabel";
-import "@/dashboard/styles/receiving.css";
-import { dashboardListHref } from "@/dashboard/lib/listContext";
-import { formatDateTime } from "@/dashboard/lib/format";
-import { ReceiptStatus } from "@/dashboard/components/receiving/ReceivingOverview";
 import { BillingPrintRoot } from "@/dashboard/components/billing/InvoiceDocument";
 import { printBillingDocument } from "@/dashboard/components/billing/billingPrint";
+import RecordPage, { RecordCard, RecordSkeleton } from "@/dashboard/components/orders/RecordPage";
+import {
+  ReasonDialog,
+  RecordDocuments,
+  RecordFacts,
+  RecordTimeline,
+} from "@/dashboard/components/purchasing/ProcurementRecord";
+import { PurchaseInput } from "@/dashboard/components/purchasing/PurchaseField";
 import { ReceivingGifts } from "@/dashboard/components/receiving/ReceivingGifts";
 import { ReceivingNote } from "@/dashboard/components/receiving/ReceivingNote";
-import { loadReceivingGifts, type ReceivingGift } from "@/dashboard/data/receivingTerms";
-import { knownScanError } from "@/dashboard/lib/receivingScan";
-import {
-  adminReasons,
-  effectiveUnitCost,
-  expectedFree,
-  paidAmount,
-  type AdminReason,
-} from "@/dashboard/lib/receivingTerms";
-import { useLanguage } from "@/dashboard/i18n";
-import {
-  ArrowLeft,
-  CheckCircle2,
-  FileText,
-  PackageCheck,
-  Plus,
-  Printer,
-  Save,
-  Trash2,
-  XCircle,
-} from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useLocation } from "wouter";
-import { localizeMessage, toast } from "@/dashboard/lib/toast";
+import { ReceiptStatus } from "@/dashboard/components/receiving/ReceivingOverview";
 import {
   approveReceiving,
   deleteProcurementAttachment,
@@ -42,10 +22,41 @@ import {
   type ProcurementAttachment,
   type ProcurementEventSummary,
   type ReceivingPurchaseOrderBaseline,
+  type ReceivingLineSummary,
   type ReceivingSerialDraft,
   type ReceivingSummary,
 } from "@/dashboard/data/receiving";
+import { loadReceivingGifts, type ReceivingGift } from "@/dashboard/data/receivingTerms";
+import { useDashboardUnsavedChanges } from "@/dashboard/hooks/useDashboardUnsavedChanges";
+import { useLanguage } from "@/dashboard/i18n";
+import { formatDateTime, formatMoney } from "@/dashboard/lib/format";
+import { dashboardListHref } from "@/dashboard/lib/listContext";
 import { PROCUREMENT_ATTACHMENT_ACCEPT } from "@/dashboard/lib/procurementAttachments";
+import { knownScanError } from "@/dashboard/lib/receivingScan";
+import {
+  adminReasons,
+  effectiveUnitCost,
+  expectedFree,
+  paidAmount,
+  type AdminReason,
+} from "@/dashboard/lib/receivingTerms";
+import { useDashboardRecordLabel } from "@/dashboard/lib/recordLabel";
+import { localizeMessage, toast } from "@/dashboard/lib/toast";
+import {
+  ChevronDown,
+  CircleSlash,
+  FileText,
+  Loader2,
+  PackageCheck,
+  Plus,
+  Printer,
+  Trash2,
+} from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useLocation } from "wouter";
+import "@/dashboard/styles/order-detail.css";
+import "@/dashboard/styles/purchase-orders.css";
+import "@/dashboard/styles/receiving.css";
 
 type SerialDraftRow = ReceivingSerialDraft & { key: string };
 
@@ -62,12 +73,61 @@ type ReceivingLineDraft = {
   overageReason: string;
 };
 
-function money(value: number, currency = "USD") {
-  return new Intl.NumberFormat("en-US", { style: "currency", currency }).format(value);
+const DOCUMENT_TYPES = ["supplier_invoice", "packing_list", "other"] as const;
+
+const employeeOf = (receipt: ReceivingSummary) =>
+  receipt.employee === "Authenticated staff" ? "" : receipt.employee;
+
+function lineDraftsOf(receipt: ReceivingSummary): Record<string, ReceivingLineDraft> {
+  return Object.fromEntries(
+    receipt.items.map((line) => [
+      line.id,
+      {
+        received: String(line.receivedQuantity),
+        damaged: String(line.damagedQuantity),
+        free: String(line.freeQuantity),
+        freeTyped: false,
+        rejected: String(line.rejectedQuantity),
+        rejectionReason: line.rejectionReason ?? "",
+        unitCost: String(line.unitCost),
+        overageConfirmed: line.overageQuantity > 0,
+        overageReason: line.overageReason ?? "",
+      },
+    ]),
+  );
 }
+
+function serialDraftsOf(receipt: ReceivingSummary): Record<string, SerialDraftRow[]> {
+  return Object.fromEntries(
+    receipt.items.map((line) => [
+      line.id,
+      line.serials.map((serial) => ({
+        key: serial.id,
+        serialNumber: serial.serialNumber,
+        imei1: serial.imei1,
+        imei2: serial.imei2,
+        condition: serial.condition,
+      })),
+    ]),
+  );
+}
+
+/** The typed values alone, to see whether something waits to be saved. */
+const typedValues = (
+  lines: Record<string, ReceivingLineDraft>,
+  serials: Record<string, SerialDraftRow[]>,
+) =>
+  JSON.stringify([
+    Object.entries(lines).map(([id, line]) => [id, { ...line, freeTyped: false }]),
+    Object.entries(serials).map(([id, rows]) => [
+      id,
+      rows.map((row) => [row.serialNumber, row.imei1, row.imei2, row.condition]),
+    ]),
+  ]);
 
 export default function ReceivingDetailPage({ id }: { id: string }) {
   const { t, lang } = useLanguage();
+  const ar = lang === "ar";
   const [, navigate] = useLocation();
   const [receipt, setReceipt] = useState<ReceivingSummary | null>(null);
   useDashboardRecordLabel(receipt ? `#${receipt.receiptNumber}` : null);
@@ -84,6 +144,7 @@ export default function ReceivingDetailPage({ id }: { id: string }) {
   const activeId = useRef<string | null>(id);
   activeId.current = id;
   const [error, setError] = useState("");
+  const [voiding, setVoiding] = useState(false);
   const [invoiceNumber, setInvoiceNumber] = useState("");
   const [employeeLabel, setEmployeeLabel] = useState("");
   const [receivingNotes, setReceivingNotes] = useState("");
@@ -117,40 +178,10 @@ export default function ReceivingDetailPage({ id }: { id: string }) {
         // Document and serial operations must not discard other unsaved invoice/line edits.
         if (!preserveDrafts) {
           setInvoiceNumber(found.invoiceNumber);
-          setEmployeeLabel(found.employee === "Authenticated staff" ? "" : found.employee);
+          setEmployeeLabel(employeeOf(found));
           setReceivingNotes(found.notes ?? "");
-          setLineDrafts(
-            Object.fromEntries(
-              found.items.map((line) => [
-                line.id,
-                {
-                  received: String(line.receivedQuantity),
-                  damaged: String(line.damagedQuantity),
-                  free: String(line.freeQuantity),
-                  freeTyped: false,
-                  rejected: String(line.rejectedQuantity),
-                  rejectionReason: line.rejectionReason ?? "",
-                  unitCost: String(line.unitCost),
-                  overageConfirmed: line.overageQuantity > 0,
-                  overageReason: line.overageReason ?? "",
-                },
-              ]),
-            ),
-          );
-          setSerialDrafts(
-            Object.fromEntries(
-              found.items.map((line) => [
-                line.id,
-                line.serials.map((serial) => ({
-                  key: serial.id,
-                  serialNumber: serial.serialNumber,
-                  imei1: serial.imei1,
-                  imei2: serial.imei2,
-                  condition: serial.condition,
-                })),
-              ]),
-            ),
-          );
+          setLineDrafts(lineDraftsOf(found));
+          setSerialDrafts(serialDraftsOf(found));
         } else {
           // Free units that follow the order take the number the database settled on.
           setLineDrafts((current) =>
@@ -458,7 +489,7 @@ export default function ReceivingDetailPage({ id }: { id: string }) {
     }
   };
 
-  const voidDraft = async () => {
+  const voidDraft = async (reason: string) => {
     if (
       !receipt ||
       receipt.id !== id ||
@@ -468,14 +499,13 @@ export default function ReceivingDetailPage({ id }: { id: string }) {
       mutationLock.current
     )
       return;
-    const reason = window.prompt("Reason for voiding this receiving draft?")?.trim();
-    if (!reason) return;
     mutationLock.current = true;
     setSaving(true);
     try {
       await voidReceiving(receipt.id, receipt.updatedAt, reason);
       if (!mounted.current || activeId.current !== id) return;
       toast.success("Receiving draft voided.");
+      setVoiding(false);
       await load();
     } catch (cause) {
       if (!mounted.current || activeId.current !== id) return;
@@ -527,844 +557,647 @@ export default function ReceivingDetailPage({ id }: { id: string }) {
     }
   };
 
-  if (loading) {
+  const dirty =
+    receipt?.status === "draft" &&
+    !loading &&
+    (invoiceNumber !== receipt.invoiceNumber ||
+      employeeLabel !== employeeOf(receipt) ||
+      receivingNotes !== (receipt.notes ?? "") ||
+      typedValues(lineDrafts, serialDrafts) !==
+        typedValues(lineDraftsOf(receipt), serialDraftsOf(receipt)));
+  const markSaved = useDashboardUnsavedChanges(dirty);
+  const go = (path: string) => {
+    if (mutationLock.current || (dirty && !window.confirm(t("Discard unsaved changes?")))) return;
+    markSaved();
+    navigate(path);
+  };
+  const backToList = () => go(dashboardListHref("/dashboard/receiving"));
+
+  if (!receipt || receipt.id !== id) {
     return (
-      <div role="status" aria-label={t("Loading…")} className="rc-skeleton">
-        <div className="rc-skeleton-bar h-16 max-w-md" />
-        <div className="rc-detail-grid">
-          <div className="rc-skeleton-bar h-96" />
-          <div className="rc-skeleton-bar h-72" />
-        </div>
-      </div>
+      <RecordPage
+        title={loading ? t("Receiving") : t("Receiving could not be opened.")}
+        onBack={backToList}
+        backLabel={t("Back to Receiving")}
+        busy={loading}
+      >
+        {loading ? (
+          <RecordSkeleton label={t("Loading…")} />
+        ) : (
+          <div className="sc-box sc-empty" role="alert">
+            <CircleSlash className="size-8" aria-hidden="true" />
+            <p className="sc-strong text-foreground">{localizeMessage(error, lang)}</p>
+            <div className="sc-pu-row">
+              <button type="button" className="sc-btn is-primary" onClick={() => void load()}>
+                {t("Retry")}
+              </button>
+              <button type="button" className="sc-btn" onClick={backToList}>
+                {t("Back to Receiving")}
+              </button>
+            </div>
+          </div>
+        )}
+      </RecordPage>
     );
   }
 
-  if (error || !receipt || receipt.id !== id) {
-    return (
-      <div role="alert" className="rc-alert">
-        <div className="rc-alert-title">{t("Receiving could not be opened.")}</div>
-        <div className="rc-alert-text">{error}</div>
-        <div className="rc-form-actions">
-          <button
-            type="button"
-            onClick={() => void load(receipt?.id === id)}
-            className="dashboard-button dashboard-button-primary"
-          >
-            {t("Retry")}
-          </button>
-          <button
-            type="button"
-            onClick={() => navigate(dashboardListHref("/dashboard/receiving"))}
-            className="dashboard-button"
-          >
-            {t("Back to Receiving")}
-          </button>
-        </div>
-      </div>
-    );
-  }
-
-  const currency = po?.currency ?? "USD";
+  const busy = saving || loading;
+  const money = (value: number) => formatMoney(value, po?.currency ?? "USD");
   const priceVariance = invoiceTotal - poBaselineTotal;
   const isDraft = receipt.status === "draft";
-  const variance = (value: number) =>
-    value === 0
-      ? t("Matches PO")
-      : `${value > 0 ? "+" : ""}${money(value, currency)} / ${lang === "ar" ? "قطعة" : "unit"}`;
+  const setLine = (lineId: string, part: Partial<ReceivingLineDraft>) =>
+    setLineDrafts((current) => ({ ...current, [lineId]: { ...current[lineId], ...part } }));
+  const setSerials = (lineId: string, update: (rows: SerialDraftRow[]) => SerialDraftRow[]) =>
+    setSerialDrafts((current) => ({ ...current, [lineId]: update(current[lineId] ?? []) }));
+  const variance = (value: number) => (
+    <span className={value === 0 ? "sc-muted" : "rc-warn"}>
+      {value === 0 ? (
+        t("Matches PO")
+      ) : (
+        <>
+          <bdi dir="ltr">
+            {value > 0 ? "+" : ""}
+            {money(value)}
+          </bdi>{" "}
+          / {ar ? "قطعة" : "unit"}
+        </>
+      )}
+    </span>
+  );
+  const printNote = () => printBillingDocument("a4");
+  const openPo = () => go(`/dashboard/purchase-orders/${receipt.purchaseOrderId}`);
+  const printLabel = ar ? "طباعة سند الاستلام" : "Print receiving note";
+
+  /** The count of one line while the receipt is a draft. */
+  const draftFields = (line: ReceivingLineSummary) => {
+    const draft = lineDrafts[line.id];
+    if (!draft) return null;
+    const poLine = po?.items.find((item) => item.id === line.purchaseOrderItemId);
+    const received = Number(draft.received);
+    const damaged = Number(draft.damaged);
+    const delivered =
+      (Number.isFinite(received) ? received : 0) + (Number.isFinite(damaged) ? damaged : 0);
+    const missing = Math.max(0, line.remainingQuantityBefore - delivered);
+    const difference = delivered - line.remainingQuantityBefore;
+    const typedCost = Number(draft.unitCost);
+    const unitCost = Number.isFinite(typedCost) ? typedCost : line.unitCost;
+    const count = { type: "number", min: 0, step: 1, inputMode: "numeric" } as const;
+    return (
+      <>
+        <div className="rc-tally-fields is-seven">
+          <PurchaseInput
+            {...count}
+            label={t("Received")}
+            value={draft.received}
+            onChange={(event) => {
+              const units = Number(event.target.value);
+              setLine(line.id, {
+                received: event.target.value,
+                // Free units follow the order until someone types them.
+                ...(draft.freeTyped || !poLine
+                  ? {}
+                  : {
+                      free: String(
+                        units === line.receivedQuantity
+                          ? line.freeQuantity
+                          : expectedFree(
+                              poLine,
+                              line.remainingQuantityBefore,
+                              Math.max(0, units || 0),
+                            ),
+                      ),
+                    }),
+              });
+            }}
+          />
+          <PurchaseInput
+            {...count}
+            label={ar ? "منها مجاني" : "Of which free"}
+            value={draft.free}
+            onChange={(event) => setLine(line.id, { free: event.target.value, freeTyped: true })}
+          />
+          <PurchaseInput
+            {...count}
+            label={t("Damaged")}
+            value={draft.damaged}
+            onChange={(event) => setLine(line.id, { damaged: event.target.value })}
+          />
+          <PurchaseInput
+            {...count}
+            label={ar ? "مرفوض" : "Rejected"}
+            value={draft.rejected}
+            onChange={(event) => setLine(line.id, { rejected: event.target.value })}
+          />
+          <PurchaseInput
+            {...count}
+            step="0.01"
+            inputMode="decimal"
+            label={t("Invoice cost")}
+            value={draft.unitCost}
+            onChange={(event) => setLine(line.id, { unitCost: event.target.value })}
+          />
+          <dl>
+            <div>
+              <dt>{t("Difference")}</dt>
+              <dd className={difference > 0 ? "rc-warn" : ""}>
+                <bdi dir="ltr">{difference}</bdi>
+              </dd>
+            </div>
+            <div>
+              <dt>{t("Missing")}</dt>
+              <dd className={missing > 0 ? "sc-bad" : ""}>{missing}</dd>
+            </div>
+          </dl>
+        </div>
+        <p className="rc-price">
+          {variance(unitCost - (poLine?.unitCost ?? line.unitCost))}
+          {Number(draft.free) > 0 && received > 0 ? (
+            <span className="sc-muted">
+              {ar ? "بعد توزيع المجاني" : "With free units"}{" "}
+              <bdi dir="ltr">
+                {money(effectiveUnitCost(received, Number(draft.free), unitCost))}
+              </bdi>
+            </span>
+          ) : null}
+        </p>
+        {Number(draft.rejected) > 0 ? (
+          <PurchaseInput
+            className="rc-tally-reason"
+            label={ar ? "سبب الرفض" : "Why were they rejected?"}
+            value={draft.rejectionReason}
+            maxLength={500}
+            dir="auto"
+            onChange={(event) => setLine(line.id, { rejectionReason: event.target.value })}
+          />
+        ) : null}
+        {difference > 0 ? (
+          <div className="rc-excess">
+            <label className="sc-pu-tick">
+              <input
+                type="checkbox"
+                className="sc-check"
+                checked={draft.overageConfirmed}
+                onChange={(event) => setLine(line.id, { overageConfirmed: event.target.checked })}
+              />
+              {t("Confirm excess delivery")}
+            </label>
+            <input
+              className="sc-od-input"
+              value={draft.overageReason}
+              maxLength={500}
+              dir="auto"
+              aria-label={t("Reason required for receiving above remaining PO quantity")}
+              placeholder={t("Reason required for receiving above remaining PO quantity")}
+              onChange={(event) => setLine(line.id, { overageReason: event.target.value })}
+            />
+          </div>
+        ) : null}
+      </>
+    );
+  };
+
+  /** The same line once the receipt is approved or voided. */
+  const savedFields = (line: ReceivingLineSummary) => {
+    const poLine = po?.items.find((item) => item.id === line.purchaseOrderItemId);
+    return (
+      <>
+        <dl className="rc-result">
+          {(
+            [
+              [t("Received"), line.receivedQuantity, line.receivedQuantity > 0 ? "sc-good" : ""],
+              [ar ? "منها مجاني" : "Of which free", line.freeQuantity, ""],
+              [t("Damaged"), line.damagedQuantity, line.damagedQuantity > 0 ? "sc-bad" : ""],
+              [ar ? "مرفوض" : "Rejected", line.rejectedQuantity, ""],
+              [t("Difference"), line.difference, line.difference > 0 ? "rc-warn" : ""],
+              [t("Missing"), line.missingQuantity, line.missingQuantity > 0 ? "sc-bad" : ""],
+              [t("Invoice cost"), money(line.unitCost), ""],
+            ] as const
+          ).map(([label, value, tone]) => (
+            <div key={label}>
+              <dt>{label}</dt>
+              <dd className={tone}>
+                <bdi dir="ltr">{value}</bdi>
+              </dd>
+            </div>
+          ))}
+        </dl>
+        <p className="rc-price">
+          {variance(line.unitCost - (poLine?.unitCost ?? line.unitCost))}
+          {line.rejectionReason ? (
+            <span className="sc-ink2">
+              {ar ? "سبب الرفض" : "Rejected because"}: {line.rejectionReason}
+            </span>
+          ) : null}
+          {line.overageReason ? (
+            <span className="sc-ink2">
+              {ar ? "سبب الزيادة" : "Excess because"}: {line.overageReason}
+            </span>
+          ) : null}
+        </p>
+      </>
+    );
+  };
+
+  const serialRows = (line: ReceivingLineSummary) => {
+    const rows = serialDrafts[line.id] ?? [];
+    if (!isDraft && !rows.length) return null;
+    const tracked = rows.filter(
+      (row) => row.serialNumber?.trim() || row.imei1?.trim() || row.imei2?.trim(),
+    ).length;
+    return (
+      <details className="sc-fold rc-serials" open={rows.length > 0 || undefined}>
+        <summary>
+          {t("Serial / IMEI tracking")}
+          <span className="sc-muted">
+            {tracked} {t("of")} {line.deliveredQuantity}
+          </span>
+          <ChevronDown aria-hidden="true" />
+        </summary>
+        {rows.map((row) => {
+          const text = (
+            key: "serialNumber" | "imei1" | "imei2",
+            label: string,
+            maxLength: number,
+          ) => (
+            <input
+              className="sc-od-input"
+              dir="ltr"
+              value={row[key] ?? ""}
+              readOnly={!isDraft}
+              aria-label={label}
+              placeholder={label}
+              autoComplete="off"
+              maxLength={maxLength}
+              inputMode={key === "serialNumber" ? undefined : "numeric"}
+              onChange={(event) =>
+                setSerials(line.id, (current) =>
+                  current.map((item) =>
+                    item.key === row.key ? { ...item, [key]: event.target.value } : item,
+                  ),
+                )
+              }
+            />
+          );
+          return (
+            <div key={row.key} className="rc-serial">
+              {text("serialNumber", t("Serial number"), 160)}
+              {text("imei1", t("IMEI 1"), 15)}
+              {text("imei2", t("IMEI 2"), 15)}
+              <span className="sc-od-select">
+                <select
+                  className="sc-od-input"
+                  value={row.condition ?? "usable"}
+                  disabled={!isDraft}
+                  aria-label={ar ? "الحالة" : "Condition"}
+                  onChange={(event) =>
+                    setSerials(line.id, (current) =>
+                      current.map((item) =>
+                        item.key === row.key
+                          ? { ...item, condition: event.target.value as "usable" | "damaged" }
+                          : item,
+                      ),
+                    )
+                  }
+                >
+                  <option value="usable">{t("Usable")}</option>
+                  <option value="damaged">{t("Damaged")}</option>
+                </select>
+                <ChevronDown aria-hidden="true" />
+              </span>
+              {isDraft ? (
+                <button
+                  type="button"
+                  className="sc-btn is-icon is-ghost"
+                  aria-label={t("Remove serial")}
+                  title={t("Remove serial")}
+                  onClick={() =>
+                    setSerials(line.id, (current) => current.filter((item) => item.key !== row.key))
+                  }
+                >
+                  <Trash2 aria-hidden="true" />
+                </button>
+              ) : null}
+            </div>
+          );
+        })}
+        {isDraft ? (
+          <div className="rc-serial-foot">
+            <button
+              type="button"
+              className="sc-btn"
+              onClick={() =>
+                setSerials(line.id, (current) => [
+                  ...current,
+                  {
+                    key: crypto.randomUUID(),
+                    serialNumber: "",
+                    imei1: "",
+                    imei2: "",
+                    condition: "usable",
+                  },
+                ])
+              }
+            >
+              <Plus aria-hidden="true" />
+              {t("Add serial")}
+            </button>
+            <button
+              type="button"
+              className="sc-btn is-ghost"
+              disabled={busy}
+              onClick={() => void saveSerials(line.id)}
+            >
+              {t("Save serials")}
+            </button>
+          </div>
+        ) : null}
+      </details>
+    );
+  };
 
   return (
-    <fieldset
-      disabled={saving || loading}
-      aria-busy={saving || loading}
-      className="rc-page min-w-0"
-    >
-      {saving ? (
-        <p role="status" className="mb-3 text-sm text-muted-foreground">
-          {lang === "ar"
-            ? "جارٍ حفظ الاستلام… انتظر اكتمال العملية."
-            : "Saving receiving… Wait for the operation to complete."}
-        </p>
-      ) : null}
-      <header className="rc-detail-head">
-        <div className="min-w-0">
-          <button
-            type="button"
-            onClick={() => navigate(dashboardListHref("/dashboard/receiving"))}
-            className="rc-back"
-          >
-            <ArrowLeft className="size-3.5" aria-hidden="true" /> {t("Receiving")}
-          </button>
-          <div className="rc-detail-title">
-            <h1>
-              {t("Receipt #")} {receipt.receiptNumber}
-            </h1>
-            <ReceiptStatus status={receipt.status} />
-          </div>
-          <div className="rc-detail-meta">
-            <span>
-              {t("Invoice")} <bdi>{receipt.invoiceNumber || "—"}</bdi>
-            </span>
-            <span>
-              {lang === "ar" ? "أمر الشراء" : t("PO")} <bdi>{receipt.poNumber}</bdi>
-            </span>
-            <bdi>{receipt.supplierName}</bdi>
-          </div>
-        </div>
-
-        <div className="rc-detail-actions">
-          <button
-            type="button"
-            onClick={() => navigate(`/dashboard/purchase-orders/${receipt.purchaseOrderId}`)}
-            className="dashboard-button"
-          >
-            <FileText className="size-3.5" aria-hidden="true" /> {t("Open PO")}
-          </button>
-          <button
-            type="button"
-            onClick={() => printBillingDocument("a4")}
-            title={
-              isDraft
-                ? lang === "ar"
-                  ? "تُطبع آخر نسخة محفوظة"
-                  : "Prints the last saved version"
-                : undefined
-            }
-            className="dashboard-button"
-          >
-            <Printer className="size-3.5" aria-hidden="true" />
-            {lang === "ar" ? "طباعة سند الاستلام" : "Print receiving note"}
-          </button>
-          {isDraft ? (
+    <>
+      <fieldset disabled={busy} className="min-w-0">
+        <RecordPage
+          title={
             <>
-              <button
-                type="button"
-                onClick={() => void voidDraft()}
-                disabled={saving}
-                className="dashboard-button rc-danger"
-              >
-                <XCircle className="size-3.5" aria-hidden="true" /> {t("Void draft")}
-              </button>
-              <button
-                type="button"
-                onClick={() => void saveReceivingDraft()}
-                disabled={saving}
-                className="dashboard-button"
-              >
-                <Save className="size-3.5" aria-hidden="true" /> {t("Save draft")}
-              </button>
-              <button
-                type="button"
-                onClick={() => void approve()}
-                disabled={saving}
-                className="dashboard-button dashboard-button-primary"
-              >
-                <CheckCircle2 className="size-3.5" aria-hidden="true" /> {t("Approve receiving")}
-              </button>
+              {t("Receipt #")} {receipt.receiptNumber}
             </>
-          ) : null}
-        </div>
-      </header>
-
-      {adminLimits.length ? (
-        <div role="status" data-testid="receiving-admin-limits" className="rc-limits">
-          <p>
-            {lang === "ar"
-              ? "هذا الاستلام يحتاج اعتماد المدير. احفظ المسودة وأبلغه."
-              : "An admin must approve this receipt. Save the draft and let them know."}
-          </p>
-          <ul>
-            {adminLimits.map((line) => (
-              <li key={line.id}>
-                <b>{line.title}</b>:{" "}
-                {line.reasons.map((reason) => reasonText[reason]).join(lang === "ar" ? "، " : ", ")}
-              </li>
-            ))}
-          </ul>
-        </div>
-      ) : null}
-
-      {receipt.status === "approved" ? (
-        <div className="rc-banner" role="note">
-          <PackageCheck aria-hidden="true" />
-          {t("Stock and inventory movements were recorded when this receiving was approved.")}
-        </div>
-      ) : null}
-
-      <div className="rc-detail-grid">
-        <div className="rc-stack">
-          {isDraft ? (
-            <section className="rc-card" aria-labelledby="rc-draft-title">
-              <div className="rc-card-head">
-                <div>
-                  <h2 id="rc-draft-title" className="rc-card-title">
-                    {t("Draft receiving details")}
-                  </h2>
-                  <div className="rc-card-sub">
-                    {t("Update invoice, employee, notes and receiving quantities before approval.")}
-                  </div>
-                </div>
-              </div>
-              <div className="rc-card-body rc-fields">
-                <label className="rc-field">
-                  <span className="rc-label">{t("Invoice number")}</span>
-                  <input
-                    value={invoiceNumber}
-                    onChange={(event) => setInvoiceNumber(event.target.value)}
-                    className="rc-input"
-                  />
-                </label>
-                <label className="rc-field">
-                  <span className="rc-label">{t("Receiving employee")}</span>
-                  <input
-                    value={employeeLabel}
-                    onChange={(event) => setEmployeeLabel(event.target.value)}
-                    placeholder={t("Optional display name")}
-                    className="rc-input"
-                  />
-                </label>
-                <label className="rc-field">
-                  <span className="rc-label">{t("Notes")}</span>
-                  <input
-                    value={receivingNotes}
-                    onChange={(event) => setReceivingNotes(event.target.value)}
-                    placeholder={t("Optional receiving notes")}
-                    className="rc-input"
-                  />
-                </label>
-              </div>
-            </section>
-          ) : null}
-
-          <section className="rc-card" aria-labelledby="rc-lines-title">
-            <div className="rc-card-head">
-              <div>
-                <h2 id="rc-lines-title" className="rc-card-title">
-                  {t("Receiving lines & invoice matching")}{" "}
-                  <span className="rc-count">{receipt.items.length}</span>
-                </h2>
-                <div className="rc-card-sub">
-                  {t("PO cost vs invoice cost, quantity variance and serial / IMEI tracking.")}
-                </div>
-              </div>
-            </div>
-            {!receipt.items.length ? (
-              <div className="rc-empty">
-                <div className="rc-empty-text">
-                  {lang === "ar" ? "ما في بنود بهالاستلام." : "This receipt has no lines."}
-                </div>
-              </div>
-            ) : null}
-            <div>
-              {receipt.items.map((line) => {
-                const poLine = po?.items.find((item) => item.id === line.purchaseOrderItemId);
-                const rowPriceVariance = line.unitCost - (poLine?.unitCost ?? line.unitCost);
-                const rows = serialDrafts[line.id] ?? [];
-                const trackedCount = rows.filter(
-                  (row) => row.serialNumber?.trim() || row.imei1?.trim() || row.imei2?.trim(),
-                ).length;
-                return (
-                  <article key={line.id} className="rc-line">
-                    <div className="rc-line-title">{line.title}</div>
-                    <div className="rc-line-sku">{line.sku || t("No SKU")}</div>
-
-                    {isDraft ? (
-                      (() => {
-                        const draft = lineDrafts[line.id];
-                        const received = Number(draft?.received ?? 0);
-                        const damaged = Number(draft?.damaged ?? 0);
-                        const delivered =
-                          (Number.isFinite(received) ? received : 0) +
-                          (Number.isFinite(damaged) ? damaged : 0);
-                        const missing = Math.max(0, line.remainingQuantityBefore - delivered);
-                        const difference = delivered - line.remainingQuantityBefore;
-                        const unitCost = Number(draft?.unitCost ?? line.unitCost);
-                        const draftPriceVariance =
-                          (Number.isFinite(unitCost) ? unitCost : line.unitCost) -
-                          (poLine?.unitCost ?? line.unitCost);
-                        const requiresOverage = delivered > line.remainingQuantityBefore;
-
-                        return (
-                          <>
-                            <div className="rc-metrics">
-                              <div>
-                                <span className="rc-metric-label">{t("Expected")}</span>
-                                <span className="rc-metric-value">{line.expectedQuantity}</span>
-                              </div>
-                              <div>
-                                <span className="rc-metric-label">{t("Remaining before")}</span>
-                                <span className="rc-metric-value">
-                                  {line.remainingQuantityBefore}
-                                </span>
-                              </div>
-                              <label>
-                                <span className="rc-metric-label">{t("Received")}</span>
-                                <input
-                                  type="number"
-                                  min={0}
-                                  step={1}
-                                  inputMode="numeric"
-                                  value={draft?.received ?? ""}
-                                  onChange={(event) =>
-                                    setLineDrafts((current) => ({
-                                      ...current,
-                                      [line.id]: {
-                                        ...current[line.id],
-                                        received: event.target.value,
-                                        free:
-                                          current[line.id].freeTyped || !poLine
-                                            ? current[line.id].free
-                                            : String(
-                                                Number(event.target.value) === line.receivedQuantity
-                                                  ? line.freeQuantity
-                                                  : expectedFree(
-                                                      poLine,
-                                                      line.remainingQuantityBefore,
-                                                      Math.max(0, Number(event.target.value) || 0),
-                                                    ),
-                                              ),
-                                      },
-                                    }))
-                                  }
-                                  className="rc-input"
-                                />
-                              </label>
-                              <label>
-                                <span className="rc-metric-label">
-                                  {lang === "ar" ? "منها مجاني" : "Of which free"}
-                                </span>
-                                <input
-                                  type="number"
-                                  min={0}
-                                  step={1}
-                                  inputMode="numeric"
-                                  value={draft?.free ?? ""}
-                                  onChange={(event) =>
-                                    setLineDrafts((current) => ({
-                                      ...current,
-                                      [line.id]: {
-                                        ...current[line.id],
-                                        free: event.target.value,
-                                        freeTyped: true,
-                                      },
-                                    }))
-                                  }
-                                  className="rc-input"
-                                />
-                              </label>
-                              <label>
-                                <span className="rc-metric-label">{t("Damaged")}</span>
-                                <input
-                                  type="number"
-                                  min={0}
-                                  step={1}
-                                  inputMode="numeric"
-                                  value={draft?.damaged ?? ""}
-                                  onChange={(event) =>
-                                    setLineDrafts((current) => ({
-                                      ...current,
-                                      [line.id]: {
-                                        ...current[line.id],
-                                        damaged: event.target.value,
-                                      },
-                                    }))
-                                  }
-                                  className="rc-input"
-                                />
-                              </label>
-                              <label>
-                                <span className="rc-metric-label">
-                                  {lang === "ar" ? "مرفوض" : "Rejected"}
-                                </span>
-                                <input
-                                  type="number"
-                                  min={0}
-                                  step={1}
-                                  inputMode="numeric"
-                                  value={draft?.rejected ?? ""}
-                                  onChange={(event) =>
-                                    setLineDrafts((current) => ({
-                                      ...current,
-                                      [line.id]: {
-                                        ...current[line.id],
-                                        rejected: event.target.value,
-                                      },
-                                    }))
-                                  }
-                                  className="rc-input"
-                                />
-                              </label>
-                              <div>
-                                <span className="rc-metric-label">{t("Missing")}</span>
-                                <span className={`rc-metric-value ${missing > 0 ? "rc-loss" : ""}`}>
-                                  {missing}
-                                </span>
-                              </div>
-                              <div>
-                                <span className="rc-metric-label">{t("Difference")}</span>
-                                <span
-                                  className={`rc-metric-value ${difference > 0 ? "rc-variance is-off" : ""}`}
-                                >
-                                  <bdi dir="ltr">{difference}</bdi>
-                                </span>
-                              </div>
-                              <label>
-                                <span className="rc-metric-label">{t("Invoice cost")}</span>
-                                <input
-                                  type="number"
-                                  min={0}
-                                  step="0.01"
-                                  inputMode="decimal"
-                                  value={draft?.unitCost ?? ""}
-                                  onChange={(event) =>
-                                    setLineDrafts((current) => ({
-                                      ...current,
-                                      [line.id]: {
-                                        ...current[line.id],
-                                        unitCost: event.target.value,
-                                      },
-                                    }))
-                                  }
-                                  className="rc-input"
-                                />
-                                <span
-                                  className={`rc-variance ${draftPriceVariance === 0 ? "is-match" : "is-off"}`}
-                                >
-                                  {variance(draftPriceVariance)}
-                                </span>
-                                {Number(draft?.free) > 0 &&
-                                received > 0 &&
-                                Number.isFinite(unitCost) ? (
-                                  <span className="rc-effective">
-                                    {lang === "ar" ? "بعد توزيع المجاني" : "With free units"}{" "}
-                                    <bdi>
-                                      {money(
-                                        effectiveUnitCost(received, Number(draft?.free), unitCost),
-                                        currency,
-                                      )}
-                                    </bdi>
-                                  </span>
-                                ) : null}
-                              </label>
-                            </div>
-
-                            {Number(draft?.rejected) > 0 ? (
-                              <label className="rc-field rc-reject">
-                                <span className="rc-label">
-                                  {lang === "ar" ? "سبب الرفض" : "Why were they rejected?"}
-                                </span>
-                                <input
-                                  value={draft?.rejectionReason ?? ""}
-                                  maxLength={500}
-                                  onChange={(event) =>
-                                    setLineDrafts((current) => ({
-                                      ...current,
-                                      [line.id]: {
-                                        ...current[line.id],
-                                        rejectionReason: event.target.value,
-                                      },
-                                    }))
-                                  }
-                                  className="rc-input"
-                                />
-                              </label>
-                            ) : null}
-
-                            {requiresOverage ? (
-                              <div className="rc-overage">
-                                <label>
-                                  <input
-                                    type="checkbox"
-                                    checked={draft?.overageConfirmed ?? false}
-                                    onChange={(event) =>
-                                      setLineDrafts((current) => ({
-                                        ...current,
-                                        [line.id]: {
-                                          ...current[line.id],
-                                          overageConfirmed: event.target.checked,
-                                        },
-                                      }))
-                                    }
-                                  />
-                                  {t("Confirm excess delivery")}
-                                </label>
-                                <input
-                                  value={draft?.overageReason ?? ""}
-                                  maxLength={500}
-                                  aria-label={t(
-                                    "Reason required for receiving above remaining PO quantity",
-                                  )}
-                                  onChange={(event) =>
-                                    setLineDrafts((current) => ({
-                                      ...current,
-                                      [line.id]: {
-                                        ...current[line.id],
-                                        overageReason: event.target.value,
-                                      },
-                                    }))
-                                  }
-                                  placeholder={t(
-                                    "Reason required for receiving above remaining PO quantity",
-                                  )}
-                                  className="rc-input"
-                                />
-                              </div>
-                            ) : null}
-                          </>
-                        );
-                      })()
-                    ) : (
-                      <dl className="rc-metrics">
-                        {[
-                          ["Expected", line.expectedQuantity],
-                          ["Remaining before", line.remainingQuantityBefore],
-                          ["Received", line.receivedQuantity],
-                          [lang === "ar" ? "منها مجاني" : "Of which free", line.freeQuantity],
-                          ["Damaged", line.damagedQuantity],
-                          [lang === "ar" ? "مرفوض" : "Rejected", line.rejectedQuantity],
-                          ["Missing", line.missingQuantity],
-                          ["Difference", line.difference],
-                        ].map(([label, value]) => (
-                          <div key={label}>
-                            <dt>{t(String(label))}</dt>
-                            <dd>
-                              <bdi dir="ltr">{value}</bdi>
-                            </dd>
-                          </div>
-                        ))}
-                        <div>
-                          <dt>{t("Invoice cost")}</dt>
-                          <dd>{money(line.unitCost, currency)}</dd>
-                          <dd
-                            className={`rc-variance ${rowPriceVariance === 0 ? "is-match" : "is-off"}`}
-                          >
-                            {variance(rowPriceVariance)}
-                          </dd>
-                        </div>
-                      </dl>
-                    )}
-                    {!isDraft && line.rejectionReason ? (
-                      <p className="rc-reject-note">
-                        {lang === "ar" ? "سبب الرفض" : "Rejected because"}: {line.rejectionReason}
-                      </p>
-                    ) : null}
-
-                    <div className="rc-serials">
-                      <div className="rc-serials-head">
-                        <div>
-                          <div className="rc-serials-title">{t("Serial / IMEI tracking")}</div>
-                          <div className="rc-card-sub rc-num">
-                            {trackedCount} {t("identifier row(s) · physical delivered qty")}{" "}
-                            {line.deliveredQuantity}
-                          </div>
-                        </div>
-                        {isDraft ? (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setSerialDrafts((current) => ({
-                                ...current,
-                                [line.id]: [
-                                  ...(current[line.id] ?? []),
-                                  {
-                                    key: crypto.randomUUID(),
-                                    serialNumber: "",
-                                    imei1: "",
-                                    imei2: "",
-                                    condition: "usable",
-                                  },
-                                ],
-                              }))
-                            }
-                            className="dashboard-button"
-                          >
-                            <Plus className="size-3.5" aria-hidden="true" /> {t("Add serial")}
-                          </button>
-                        ) : null}
-                      </div>
-
-                      <div className="rc-serials-body">
-                        {rows.map((row) => (
-                          <div key={row.key} className="rc-serial-row">
-                            <input
-                              value={row.serialNumber ?? ""}
-                              readOnly={!isDraft}
-                              onChange={(e) =>
-                                setSerialDrafts((current) => ({
-                                  ...current,
-                                  [line.id]: (current[line.id] ?? []).map((item) =>
-                                    item.key === row.key
-                                      ? { ...item, serialNumber: e.target.value }
-                                      : item,
-                                  ),
-                                }))
-                              }
-                              aria-label={t("Serial number")}
-                              autoComplete="off"
-                              maxLength={160}
-                              placeholder={t("Serial number")}
-                              className="rc-input"
-                            />
-                            <input
-                              value={row.imei1 ?? ""}
-                              readOnly={!isDraft}
-                              onChange={(e) =>
-                                setSerialDrafts((current) => ({
-                                  ...current,
-                                  [line.id]: (current[line.id] ?? []).map((item) =>
-                                    item.key === row.key
-                                      ? { ...item, imei1: e.target.value }
-                                      : item,
-                                  ),
-                                }))
-                              }
-                              aria-label={t("IMEI 1")}
-                              inputMode="numeric"
-                              autoComplete="off"
-                              maxLength={15}
-                              placeholder={t("IMEI 1")}
-                              className="rc-input"
-                            />
-                            <input
-                              value={row.imei2 ?? ""}
-                              readOnly={!isDraft}
-                              onChange={(e) =>
-                                setSerialDrafts((current) => ({
-                                  ...current,
-                                  [line.id]: (current[line.id] ?? []).map((item) =>
-                                    item.key === row.key
-                                      ? { ...item, imei2: e.target.value }
-                                      : item,
-                                  ),
-                                }))
-                              }
-                              aria-label={t("IMEI 2")}
-                              inputMode="numeric"
-                              autoComplete="off"
-                              maxLength={15}
-                              placeholder={t("IMEI 2")}
-                              className="rc-input"
-                            />
-                            <select
-                              value={row.condition ?? "usable"}
-                              disabled={!isDraft}
-                              aria-label={lang === "ar" ? "الحالة" : "Condition"}
-                              onChange={(e) =>
-                                setSerialDrafts((current) => ({
-                                  ...current,
-                                  [line.id]: (current[line.id] ?? []).map((item) =>
-                                    item.key === row.key
-                                      ? {
-                                          ...item,
-                                          condition: e.target.value as "usable" | "damaged",
-                                        }
-                                      : item,
-                                  ),
-                                }))
-                              }
-                              className="rc-input"
-                            >
-                              <option value="usable">{t("Usable")}</option>
-                              <option value="damaged">{t("Damaged")}</option>
-                            </select>
-                            {isDraft ? (
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  setSerialDrafts((current) => ({
-                                    ...current,
-                                    [line.id]: (current[line.id] ?? []).filter(
-                                      (item) => item.key !== row.key,
-                                    ),
-                                  }))
-                                }
-                                className="rc-icon-button"
-                                aria-label={t("Remove serial")}
-                              >
-                                <Trash2 className="size-3.5" />
-                              </button>
-                            ) : (
-                              <span />
-                            )}
-                          </div>
-                        ))}
-                        {!rows.length ? (
-                          <div className="rc-card-sub">
-                            {t("No serial / IMEI data recorded for this line.")}
-                          </div>
-                        ) : null}
-                      </div>
-
-                      {isDraft ? (
-                        <div className="rc-serials-foot">
-                          <button
-                            type="button"
-                            onClick={() => void saveSerials(line.id)}
-                            disabled={saving}
-                            className="dashboard-button"
-                          >
-                            <Save className="size-3.5" aria-hidden="true" /> {t("Save serials")}
-                          </button>
-                        </div>
-                      ) : null}
-                    </div>
-                  </article>
-                );
-              })}
-            </div>
-          </section>
-
-          <ReceivingGifts
-            receivingId={receipt.id}
-            gifts={gifts}
-            editable={isDraft}
-            onChanged={() => void load(true)}
-          />
-        </div>
-
-        <aside className="rc-stack">
-          <section className="rc-card" aria-labelledby="rc-summary-title">
-            <div className="rc-card-head">
-              <h2 id="rc-summary-title" className="rc-card-title">
-                {lang === "ar" ? "ملخّص الاستلام" : "Receipt summary"}
-              </h2>
-            </div>
-            <dl className="rc-dl">
-              {[
-                ["Supplier", receipt.supplierName],
-                ["PO Number", receipt.poNumber],
-                ["Invoice Number", receipt.invoiceNumber],
-                ["Receiving Employee", receipt.employee],
-                ["Received At", formatDateTime(receipt.receivedAt, lang)],
-                [
-                  "Approved At",
-                  receipt.approvedAt ? formatDateTime(receipt.approvedAt, lang) : "—",
-                ],
-                ["Usable Units", String(receipt.stockUnits)],
-                ["Damaged Units", String(receipt.damagedUnits)],
-              ].map(([label, value]) => (
-                <div key={label}>
-                  <dt>{t(String(label))}</dt>
-                  <dd>{value || "—"}</dd>
-                </div>
-              ))}
-            </dl>
-          </section>
-
-          <section className="rc-card" aria-labelledby="rc-matching-title">
-            <div className="rc-card-head">
-              <h2 id="rc-matching-title" className="rc-card-title">
-                {lang === "ar" ? "مطابقة الفاتورة" : "Invoice matching"}
-              </h2>
-            </div>
-            <dl className="rc-dl">
-              <div>
-                <dt>{t("Supplier invoice value")}</dt>
-                <dd>{money(invoiceTotal, currency)}</dd>
-              </div>
-              <div>
-                <dt>{t("PO baseline for delivered qty")}</dt>
-                <dd>{money(poBaselineTotal, currency)}</dd>
-              </div>
-              <div className="is-total">
-                <dt>{t("Price variance")}</dt>
-                <dd className={`rc-variance ${priceVariance === 0 ? "is-match" : "is-off"}`}>
-                  {priceVariance >= 0 ? "+" : ""}
-                  {money(priceVariance, currency)}
-                </dd>
-              </div>
-            </dl>
-          </section>
-
-          <section className="rc-card" aria-labelledby="rc-docs-title">
-            <div className="rc-card-head">
-              <div>
-                <h2 id="rc-docs-title" className="rc-card-title">
-                  {t("Receiving documents")}
-                </h2>
-                <div className="rc-card-sub">
-                  {t("Supplier invoice and packing-list attachments.")}
-                </div>
-              </div>
-            </div>
-            <div className="rc-upload">
-              <select
-                value={attachmentType}
-                onChange={(e) => setAttachmentType(e.target.value as typeof attachmentType)}
-                aria-label={lang === "ar" ? "نوع المستند" : "Document type"}
-                className="rc-input"
-              >
-                <option value="supplier_invoice">{t("Supplier invoice")}</option>
-                <option value="packing_list">{t("Packing list")}</option>
-                <option value="other">{t("Other")}</option>
-              </select>
-              <label className="dashboard-button rc-upload-button">
-                {t("Upload")}
-                <input
-                  type="file"
-                  accept={PROCUREMENT_ATTACHMENT_ACCEPT}
-                  disabled={saving}
-                  aria-label={t("Upload")}
-                  onChange={(e) => {
-                    const file = e.target.files?.[0] ?? null;
-                    void uploadAttachment(file);
-                    e.currentTarget.value = "";
-                  }}
-                />
-              </label>
-            </div>
-            <ul className="rc-docs">
-              {attachments.map((attachment: ProcurementAttachment) => (
-                <li key={attachment.id}>
-                  <a href={attachment.url} target="_blank" rel="noreferrer" className="rc-link">
-                    {attachment.fileName}
-                  </a>
-                  {isAdmin ? (
-                    <button
-                      type="button"
-                      onClick={() => void removeAttachment(attachment)}
-                      disabled={saving || loading}
-                      className="rc-text-button is-danger"
-                    >
-                      {t("Delete")}
-                    </button>
-                  ) : null}
-                </li>
-              ))}
-              {!attachments.length ? (
-                <li className="rc-card-sub">{t("No receiving documents yet.")}</li>
-              ) : null}
-            </ul>
-          </section>
-
-          <section className="rc-card" aria-labelledby="rc-timeline-title">
-            <div className="rc-card-head">
-              <div>
-                <h2 id="rc-timeline-title" className="rc-card-title">
-                  {t("Receiving timeline")}
-                </h2>
-                <div className="rc-card-sub">{t("Draft, approval and void events.")}</div>
-              </div>
-            </div>
-            {events.length ? (
-              <ol className="rc-timeline">
-                {events.map((event) => (
-                  <li key={event.id}>
-                    <div className="rc-timeline-type">{t(event.type.replaceAll("_", " "))}</div>
-                    <div className="rc-timeline-time">{formatDateTime(event.createdAt, lang)}</div>
-                  </li>
-                ))}
-              </ol>
+          }
+          onBack={backToList}
+          backLabel={t("Back to Receiving")}
+          busy={busy}
+          pills={<ReceiptStatus status={receipt.status} />}
+          meta={
+            <>
+              <bdi>{receipt.supplierName}</bdi> · <bdi dir="ltr">{receipt.poNumber}</bdi> ·{" "}
+              {t("Invoice")} <bdi dir="ltr">{receipt.invoiceNumber || "—"}</bdi>
+            </>
+          }
+          menuLabel={ar ? "إجراءات الاستلام" : "Receipt actions"}
+          menu={
+            isDraft
+              ? [
+                  { key: "po", label: t("Open PO"), icon: FileText, onSelect: openPo },
+                  {
+                    key: "print",
+                    label: printLabel,
+                    title: ar ? "بتنطبع آخر نسخة محفوظة" : "Prints the last saved version",
+                    icon: Printer,
+                    onSelect: printNote,
+                  },
+                  {
+                    key: "void",
+                    label: t("Void draft"),
+                    icon: CircleSlash,
+                    danger: true,
+                    disabled: busy,
+                    onSelect: () => setVoiding(true),
+                  },
+                ]
+              : []
+          }
+          actions={
+            isDraft ? (
+              <>
+                <button
+                  type="button"
+                  className="sc-btn"
+                  disabled={busy}
+                  onClick={() => void saveReceivingDraft()}
+                >
+                  {t("Save draft")}
+                </button>
+                <button
+                  type="button"
+                  className="sc-btn is-primary"
+                  disabled={busy}
+                  onClick={() => void approve()}
+                >
+                  {saving ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}
+                  {t("Approve receiving")}
+                </button>
+              </>
             ) : (
-              <div className="rc-empty">
-                <div className="rc-empty-text">{t("No events yet.")}</div>
+              <>
+                <button type="button" className="sc-btn" onClick={openPo}>
+                  <FileText aria-hidden="true" />
+                  {t("Open PO")}
+                </button>
+                <button type="button" className="sc-btn" onClick={printNote}>
+                  <Printer aria-hidden="true" />
+                  {printLabel}
+                </button>
+              </>
+            )
+          }
+        >
+          {error ? (
+            <div role="alert" className="sc-notice">
+              <span className="grow break-words">
+                {t("Last refresh warning:")} {localizeMessage(error, lang)}
+              </span>
+              <button type="button" className="sc-link" onClick={() => void load(true)}>
+                {t("Retry")}
+              </button>
+            </div>
+          ) : null}
+          {adminLimits.length ? (
+            <div role="status" data-testid="receiving-admin-limits" className="sc-notice">
+              <div className="grow">
+                <p>
+                  {ar
+                    ? "هالاستلام بدّو اعتماد المدير. احفظ المسودة وخبّره."
+                    : "An admin must approve this receipt. Save the draft and let them know."}
+                </p>
+                <ul>
+                  {adminLimits.map((line) => (
+                    <li key={line.id}>
+                      <bdi className="sc-strong">{line.title}</bdi>:{" "}
+                      {line.reasons.map((reason) => reasonText[reason]).join(ar ? "، " : ", ")}
+                    </li>
+                  ))}
+                </ul>
               </div>
-            )}
-          </section>
-        </aside>
-      </div>
+            </div>
+          ) : null}
+          {receipt.status === "approved" ? (
+            <div className="sc-notice" data-tone="good" role="note">
+              <PackageCheck aria-hidden="true" />
+              <span className="grow">
+                {t("Stock and inventory movements were recorded when this receiving was approved.")}
+              </span>
+            </div>
+          ) : null}
+
+          <div className="sc-od-grid sc-pu-form">
+            <div className="sc-od-col">
+              {isDraft ? (
+                <RecordCard title={t("Draft receiving details")}>
+                  <div className="sc-pu-fields is-three">
+                    <PurchaseInput
+                      label={t("Invoice number")}
+                      value={invoiceNumber}
+                      dir="ltr"
+                      autoComplete="off"
+                      onChange={(event) => setInvoiceNumber(event.target.value)}
+                    />
+                    <PurchaseInput
+                      label={t("Receiving employee")}
+                      value={employeeLabel}
+                      dir="auto"
+                      placeholder={t("Optional display name")}
+                      onChange={(event) => setEmployeeLabel(event.target.value)}
+                    />
+                    <PurchaseInput
+                      label={t("Notes")}
+                      value={receivingNotes}
+                      dir="auto"
+                      placeholder={t("Optional receiving notes")}
+                      onChange={(event) => setReceivingNotes(event.target.value)}
+                    />
+                  </div>
+                </RecordCard>
+              ) : null}
+              <RecordCard
+                title={ar ? "الأصناف المستلمة" : "Received items"}
+                aside={<span className="sc-muted">{receipt.items.length}</span>}
+                flush
+              >
+                {receipt.items.length ? (
+                  <div className="rc-tally">
+                    {receipt.items.map((line) => (
+                      <article key={line.id} className="rc-line">
+                        <div className="rc-tally-head">
+                          <div className="grow">
+                            <span className="sc-od-line-title" dir="auto">
+                              {line.title}
+                            </span>
+                            <span className="sc-sub-line">
+                              {line.sku ? <bdi dir="ltr">SKU {line.sku}</bdi> : t("No SKU")}
+                              {" · "}
+                              {t("Expected")} {line.expectedQuantity}
+                              {" · "}
+                              {t("Remaining before")} {line.remainingQuantityBefore}
+                            </span>
+                          </div>
+                        </div>
+                        {isDraft ? draftFields(line) : savedFields(line)}
+                        {serialRows(line)}
+                      </article>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="sc-pu-none">
+                    {ar ? "ما في أصناف بهالاستلام." : "This receipt has no lines."}
+                  </p>
+                )}
+              </RecordCard>
+              <ReceivingGifts
+                receivingId={receipt.id}
+                gifts={gifts}
+                editable={isDraft}
+                onChanged={() => void load(true)}
+              />
+            </div>
+
+            <div className="sc-od-col">
+              <RecordCard title={ar ? "مطابقة الفاتورة" : "Invoice matching"}>
+                <dl className="sc-pu-facts">
+                  <div>
+                    <dt>{t("Supplier invoice value")}</dt>
+                    <dd>
+                      <bdi dir="ltr">{money(invoiceTotal)}</bdi>
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>{t("PO baseline for delivered qty")}</dt>
+                    <dd>
+                      <bdi dir="ltr">{money(poBaselineTotal)}</bdi>
+                    </dd>
+                  </div>
+                  <div className="is-total">
+                    <dt>{t("Price variance")}</dt>
+                    <dd className={priceVariance === 0 ? "" : "rc-warn"}>
+                      <bdi dir="ltr">
+                        {priceVariance > 0 ? "+" : ""}
+                        {money(priceVariance)}
+                      </bdi>
+                    </dd>
+                  </div>
+                </dl>
+              </RecordCard>
+              <RecordCard title={ar ? "ملخّص الاستلام" : "Receipt summary"}>
+                <RecordFacts
+                  facts={[
+                    [t("Supplier"), <bdi key="supplier">{receipt.supplierName}</bdi>],
+                    [
+                      t("PO Number"),
+                      <bdi key="po" dir="ltr">
+                        {receipt.poNumber}
+                      </bdi>,
+                    ],
+                    isDraft
+                      ? null
+                      : [
+                          t("Invoice Number"),
+                          <bdi key="invoice" dir="ltr">
+                            {receipt.invoiceNumber || "—"}
+                          </bdi>,
+                        ],
+                    isDraft
+                      ? null
+                      : [
+                          t("Receiving Employee"),
+                          <bdi key="employee">
+                            {employeeOf(receipt) || (ar ? "موظف مسجّل" : "Authenticated staff")}
+                          </bdi>,
+                        ],
+                    [t("Received At"), formatDateTime(receipt.receivedAt, lang)],
+                    [
+                      t("Approved At"),
+                      receipt.approvedAt ? formatDateTime(receipt.approvedAt, lang) : "—",
+                    ],
+                    [t("Usable Units"), receipt.stockUnits],
+                    [t("Damaged Units"), receipt.damagedUnits],
+                    !isDraft && receipt.notes
+                      ? [t("Notes"), <bdi key="notes">{receipt.notes}</bdi>]
+                      : null,
+                  ]}
+                />
+              </RecordCard>
+              <RecordDocuments
+                title={t("Receiving documents")}
+                files={attachments}
+                types={DOCUMENT_TYPES}
+                type={attachmentType}
+                onTypeChange={setAttachmentType}
+                accept={PROCUREMENT_ATTACHMENT_ACCEPT}
+                busy={busy}
+                onUpload={(file) => void uploadAttachment(file)}
+                onDelete={isAdmin ? (file) => void removeAttachment(file) : undefined}
+              />
+              <RecordTimeline title={t("Receiving timeline")} events={events} />
+            </div>
+          </div>
+        </RecordPage>
+      </fieldset>
       <BillingPrintRoot>
-        <ReceivingNote receipt={receipt} gifts={gifts} lang={lang === "ar" ? "ar" : "en"} />
+        <ReceivingNote receipt={receipt} gifts={gifts} lang={lang} />
       </BillingPrintRoot>
-    </fieldset>
+      {voiding ? (
+        <ReasonDialog
+          title={
+            ar
+              ? `إلغاء مسودة الاستلام ${receipt.receiptNumber}`
+              : `Void receiving draft ${receipt.receiptNumber}`
+          }
+          confirmLabel={t("Void draft")}
+          busy={saving}
+          onClose={() => setVoiding(false)}
+          onConfirm={(reason) => void voidDraft(reason)}
+        />
+      ) : null}
+    </>
   );
 }

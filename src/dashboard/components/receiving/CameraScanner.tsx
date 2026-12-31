@@ -72,65 +72,52 @@ export function CameraScanner({
 
   const failed = status === "blocked" || status === "missing";
   return (
-    <div className="overflow-hidden rounded-xl border border-border bg-slate-950 text-white">
+    <div className="rc-camera">
       {failed ? (
-        <div role="alert" className="grid gap-3 p-4 text-sm">
+        <div role="alert" className="rc-camera-failed">
           <p>
             {status === "blocked"
               ? L(
                   "The camera is blocked. Allow it in the browser settings, then reload this page.",
-                  "الكاميرا محجوبة. اسمح باستخدامها من إعدادات المتصفح ثم أعد تحميل الصفحة.",
+                  "الكاميرا محجوبة. اسمح باستخدامها من إعدادات المتصفح وارجع حمّل الصفحة.",
                 )
               : L(
                   "No camera was found. You can keep using the scanner or type the code.",
-                  "لم نجد كاميرا. يمكنك متابعة المسح بالقارئ أو كتابة الكود.",
+                  "ما لقينا كاميرا. فيك تكمّل المسح بالقارئ أو تكتب الكود.",
                 )}
           </p>
-          <div className="flex gap-2">
+          <div className="rc-item-actions">
             {status === "blocked" ? (
               // A full reload also picks up the dashboard camera permission when
               // this page was reached from the storefront without one.
-              <button
-                type="button"
-                className="dashboard-button"
-                onClick={() => window.location.reload()}
-              >
+              <button type="button" className="sc-btn" onClick={() => window.location.reload()}>
                 {L("Reload page", "إعادة تحميل الصفحة")}
               </button>
             ) : null}
-            <button type="button" className="dashboard-button" onClick={onClose}>
+            <button type="button" className="sc-btn" onClick={onClose}>
               {L("Close camera", "إغلاق الكاميرا")}
             </button>
           </div>
         </div>
       ) : (
-        <div className="relative">
-          <video
-            ref={videoRef}
-            muted
-            playsInline
-            aria-label={L("Camera view", "صورة الكاميرا")}
-            className="h-40 w-full object-cover sm:h-64"
-          />
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-x-[12%] inset-y-[28%] rounded-lg border-2 border-white/80"
-          />
-          <p className="absolute inset-x-0 bottom-0 bg-slate-950/70 px-3 py-2 text-center text-xs">
+        <>
+          <video ref={videoRef} muted playsInline aria-label={L("Camera view", "صورة الكاميرا")} />
+          <span aria-hidden="true" className="rc-camera-frame" />
+          <p>
             {status === "starting"
               ? L("Starting the camera…", "جارٍ تشغيل الكاميرا…")
               : L(
                   "To count the same item again, move it away and back.",
-                  "لعدّ نفس الصنف مرة ثانية، أبعده ثم قرّبه من جديد.",
+                  "لتعدّ نفس الصنف مرة تانية، بعّده وقرّبه من جديد.",
                 )}
           </p>
-          <div className="absolute end-2 top-2 flex gap-2">
+          <div className="rc-camera-tools">
             {torch !== null ? (
               <button
                 type="button"
                 aria-pressed={torch}
                 aria-label={L("Flashlight", "الضوء")}
-                className="grid size-11 place-items-center rounded-lg bg-slate-950/70"
+                title={L("Flashlight", "الضوء")}
                 onClick={() => {
                   const next = !torch;
                   void controlsRef.current?.switchTorch?.(next).then(
@@ -139,19 +126,19 @@ export function CameraScanner({
                   );
                 }}
               >
-                <Flashlight className="size-5" />
+                <Flashlight aria-hidden="true" />
               </button>
             ) : null}
             <button
               type="button"
               aria-label={L("Close camera", "إغلاق الكاميرا")}
-              className="grid size-11 place-items-center rounded-lg bg-slate-950/70"
+              title={L("Close camera", "إغلاق الكاميرا")}
               onClick={onClose}
             >
-              <X className="size-5" />
+              <X aria-hidden="true" />
             </button>
           </div>
-        </div>
+        </>
       )}
     </div>
   );

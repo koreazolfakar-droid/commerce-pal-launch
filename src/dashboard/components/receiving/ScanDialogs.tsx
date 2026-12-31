@@ -1,6 +1,11 @@
-import { useState, type FormEvent } from "react";
+import { useState } from "react";
 import { toast } from "@/dashboard/lib/toast";
-import DashboardModal from "@/dashboard/components/DashboardModal";
+import FormDialog from "@/dashboard/components/purchasing/FormDialog";
+import {
+  PurchaseInput,
+  PurchaseSelect,
+  PurchaseTextarea,
+} from "@/dashboard/components/purchasing/PurchaseField";
 import {
   dismissScanException,
   saveProductBarcode,
@@ -10,9 +15,6 @@ import {
 } from "@/dashboard/data/receivingScan";
 import { useLanguage } from "@/dashboard/i18n";
 import { scanErrorMessage } from "@/dashboard/lib/receivingScan";
-
-const field =
-  "mt-1.5 h-11 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/20";
 
 export function LinkBarcodeDialog({
   code,
@@ -42,8 +44,7 @@ export function LinkBarcodeDialog({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
-  async function submit(event: FormEvent) {
-    event.preventDefault();
+  async function submit() {
     setSaving(true);
     setError("");
     try {
@@ -67,85 +68,68 @@ export function LinkBarcodeDialog({
   }
 
   return (
-    <DashboardModal
+    <FormDialog
       title={L("Link this code to a product", "ربط الكود بمنتج")}
       subtitle={
         isAdmin
-          ? L("It works for every scan from now on.", "سيعمل في كل عمليات المسح من الآن.")
-          : L("An admin approves it before it works.", "يوافق عليه المدير قبل أن يعمل.")
+          ? L("It works for every scan from now on.", "رح يشتغل بكل مسحة من هلق.")
+          : L("An admin approves it before it works.", "المدير بيوافق عليه قبل ما يشتغل.")
       }
+      submitLabel={isAdmin ? L("Link code", "ربط الكود") : L("Send for approval", "إرسال للموافقة")}
+      busy={saving}
+      typed={Boolean(variantId || packageLabel)}
+      error={error}
       onClose={onClose}
+      onSubmit={() => void submit()}
     >
-      <form onSubmit={submit} className="grid gap-4 text-sm">
-        <p className="rounded-lg bg-muted px-3 py-2.5 font-mono text-base" dir="ltr">
-          {code}
-        </p>
-        <label className="font-medium">
-          {L("Product on this order", "المنتج ضمن هذا الطلب")}
-          <select
-            required
-            value={variantId}
-            onChange={(event) => setVariantId(event.target.value)}
-            className={field}
-          >
-            <option value="">{L("Choose a product", "اختر منتجاً")}</option>
-            {linkable.map((line) => (
-              <option key={line.poItemId} value={line.variantId ?? ""}>
-                {line.title}
-                {line.sku ? ` (${line.sku})` : ""}
-              </option>
-            ))}
-          </select>
-        </label>
-        <div className="grid grid-cols-2 gap-3">
-          <label className="font-medium">
-            {L("Pieces per scan", "عدد القطع بالمسحة")}
-            <input
-              required
-              type="number"
-              min={1}
-              max={10000}
-              step={1}
-              inputMode="numeric"
-              value={units}
-              onChange={(event) => setUnits(event.target.value)}
-              className={field}
-            />
-          </label>
-          <label className="font-medium">
-            {L("Package (optional)", "نوع العبوة (اختياري)")}
-            <input
-              value={packageLabel}
-              maxLength={60}
-              placeholder={L("Box of 12", "علبة 12 قطعة")}
-              onChange={(event) => setPackageLabel(event.target.value)}
-              className={field}
-            />
-          </label>
-        </div>
-        <label className="flex min-h-11 items-center gap-3">
-          <input
-            type="checkbox"
-            className="size-5"
-            checked={supplierOnly}
-            onChange={(event) => setSupplierOnly(event.target.checked)}
-          />
-          {L(`This code is used only by ${supplierName}`, `هذا الكود خاص بالمورّد ${supplierName}`)}
-        </label>
-        {error ? (
-          <p role="alert" className="text-sm font-medium text-destructive">
-            {error}
-          </p>
-        ) : null}
-        <button
-          type="submit"
-          disabled={saving}
-          className="dashboard-button dashboard-button-primary"
-        >
-          {isAdmin ? L("Link code", "ربط الكود") : L("Send for approval", "إرسال للموافقة")}
-        </button>
-      </form>
-    </DashboardModal>
+      <p className="rc-code">
+        <bdi dir="ltr">{code}</bdi>
+      </p>
+      <PurchaseSelect
+        label={L("Product on this order", "المنتج ضمن هذا الطلب")}
+        required
+        value={variantId}
+        onChange={(event) => setVariantId(event.target.value)}
+      >
+        <option value="">{L("Choose a product", "اختر منتجاً")}</option>
+        {linkable.map((line) => (
+          <option key={line.poItemId} value={line.variantId ?? ""}>
+            {line.title}
+            {line.sku ? ` (${line.sku})` : ""}
+          </option>
+        ))}
+      </PurchaseSelect>
+      <div className="sc-pu-fields">
+        <PurchaseInput
+          label={L("Pieces per scan", "عدد القطع بالمسحة")}
+          required
+          type="number"
+          min={1}
+          max={10000}
+          step={1}
+          inputMode="numeric"
+          value={units}
+          onChange={(event) => setUnits(event.target.value)}
+        />
+        <PurchaseInput
+          label={L("Package (optional)", "نوع العبوة (اختياري)")}
+          value={packageLabel}
+          maxLength={60}
+          dir="auto"
+          placeholder={L("Box of 12", "علبة 12 قطعة")}
+          onChange={(event) => setPackageLabel(event.target.value)}
+        />
+      </div>
+      <label className="sc-pu-tick">
+        <input
+          type="checkbox"
+          className="sc-check"
+          checked={supplierOnly}
+          onChange={(event) => setSupplierOnly(event.target.checked)}
+        />
+        {L(`This code is used only by ${supplierName}`, `هذا الكود خاص بالمورّد ${supplierName}`)}
+      </label>
+    </FormDialog>
   );
 }
 
@@ -165,8 +149,7 @@ export function DismissExceptionDialog({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
-  async function submit(event: FormEvent) {
-    event.preventDefault();
+  async function submit() {
     setSaving(true);
     setError("");
     try {
@@ -179,46 +162,33 @@ export function DismissExceptionDialog({
   }
 
   return (
-    <DashboardModal
+    <FormDialog
       title={L("Close this refused item", "إغلاق العنصر المرفوض")}
-      subtitle={L("Your note stays in the receiving log.", "تبقى ملاحظتك في سجل الاستلام.")}
+      subtitle={L("Your note stays in the receiving log.", "ملاحظتك بتبقى بسجل الاستلام.")}
+      submitLabel={L("Close item", "إغلاق العنصر")}
+      busy={saving}
+      typed={Boolean(note)}
+      error={error}
       onClose={onClose}
+      onSubmit={() => void submit()}
     >
-      <form onSubmit={submit} className="grid gap-4 text-sm">
-        <p className="rounded-lg bg-muted px-3 py-2.5">
-          {exception.product?.title ?? L("Unknown product", "منتج غير معروف")}
-          {exception.code ? (
-            <span className="block font-mono text-xs text-muted-foreground" dir="ltr">
-              {exception.code}
-            </span>
-          ) : null}
-        </p>
-        <label className="font-medium">
-          {L("What happened to it?", "ماذا حصل له؟")}
-          <textarea
-            required
-            maxLength={500}
-            rows={3}
-            value={note}
-            placeholder={L("Sent back with the driver", "أُعيد مع السائق")}
-            onChange={(event) => setNote(event.target.value)}
-            className={`${field} h-auto py-2.5`}
-          />
-        </label>
-        {error ? (
-          <p role="alert" className="text-sm font-medium text-destructive">
-            {error}
-          </p>
+      <p className="rc-code">
+        <bdi>{exception.product?.title ?? L("Unknown product", "منتج غير معروف")}</bdi>
+        {exception.code ? (
+          <span className="sc-sub-line">
+            <bdi dir="ltr">{exception.code}</bdi>
+          </span>
         ) : null}
-        <button
-          type="submit"
-          disabled={saving}
-          className="dashboard-button dashboard-button-primary"
-        >
-          {L("Close item", "إغلاق العنصر")}
-        </button>
-      </form>
-    </DashboardModal>
+      </p>
+      <PurchaseTextarea
+        label={L("What happened to it?", "شو صار فيه؟")}
+        required
+        rows={3}
+        value={note}
+        placeholder={L("Sent back with the driver", "رجع مع السائق")}
+        onChange={(event) => setNote(event.target.value)}
+      />
+    </FormDialog>
   );
 }
 
@@ -242,67 +212,50 @@ export function RejectUnitsDialog({
   const [reason, setReason] = useState("");
 
   return (
-    <DashboardModal
+    <FormDialog
       title={L("Record rejected units", "تسجيل قطع مرفوضة")}
       subtitle={L(
         "They go back to the supplier and do not enter stock.",
-        "ترجع للمورّد ولا تدخل المخزون.",
+        "بترجع للمورّد وما بتدخل المخزون.",
       )}
+      submitLabel={L("Add to receipt", "إضافة للاستلام")}
+      typed={Boolean(poItemId || reason)}
       onClose={onClose}
+      onSubmit={() => {
+        if (reason.trim()) onAdd({ poItemId, quantity: Number(quantity), reason: reason.trim() });
+      }}
     >
-      <form
-        className="grid gap-4 text-sm"
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (reason.trim()) onAdd({ poItemId, quantity: Number(quantity), reason: reason.trim() });
-        }}
+      <PurchaseSelect
+        label={L("Product", "المنتج")}
+        required
+        value={poItemId}
+        onChange={(event) => setPoItemId(event.target.value)}
       >
-        <label className="font-medium">
-          {L("Product", "المنتج")}
-          <select
-            required
-            value={poItemId}
-            onChange={(event) => setPoItemId(event.target.value)}
-            className={field}
-          >
-            <option value="">{L("Choose a product", "اختر منتجاً")}</option>
-            {lines.map((line) => (
-              <option key={line.poItemId} value={line.poItemId}>
-                {line.title}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="font-medium">
-          {L("Rejected quantity", "الكمية المرفوضة")}
-          <input
-            required
-            type="number"
-            min={1}
-            max={10000}
-            step={1}
-            inputMode="numeric"
-            value={quantity}
-            onChange={(event) => setQuantity(event.target.value)}
-            className={field}
-          />
-        </label>
-        <label className="font-medium">
-          {L("Reason", "السبب")}
-          <textarea
-            required
-            maxLength={500}
-            rows={2}
-            value={reason}
-            placeholder={L("Wrong color", "لون غير مطابق")}
-            onChange={(event) => setReason(event.target.value)}
-            className={`${field} h-auto py-2.5`}
-          />
-        </label>
-        <button type="submit" className="dashboard-button dashboard-button-primary">
-          {L("Add to receipt", "إضافة للاستلام")}
-        </button>
-      </form>
-    </DashboardModal>
+        <option value="">{L("Choose a product", "اختر منتجاً")}</option>
+        {lines.map((line) => (
+          <option key={line.poItemId} value={line.poItemId}>
+            {line.title}
+          </option>
+        ))}
+      </PurchaseSelect>
+      <PurchaseInput
+        label={L("Rejected quantity", "الكمية المرفوضة")}
+        required
+        type="number"
+        min={1}
+        max={10000}
+        step={1}
+        inputMode="numeric"
+        value={quantity}
+        onChange={(event) => setQuantity(event.target.value)}
+      />
+      <PurchaseTextarea
+        label={L("Reason", "السبب")}
+        required
+        value={reason}
+        placeholder={L("Wrong color", "لون غير مطابق")}
+        onChange={(event) => setReason(event.target.value)}
+      />
+    </FormDialog>
   );
 }

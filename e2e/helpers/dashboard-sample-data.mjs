@@ -266,43 +266,234 @@ const suppliers = [
     notes: "Weekly delivery",
     is_active: true,
   },
+  {
+    id: uuid(703),
+    name: "UGREEN ME",
+    code: "UGR",
+    phone: null,
+    email: null,
+    notes: null,
+    is_active: true,
+  },
+  {
+    id: uuid(704),
+    name: "Old Port Trading",
+    code: "OPT",
+    phone: "+9611000004",
+    email: null,
+    notes: null,
+    is_active: false,
+  },
 ];
+// number, supplier, status, lines [product, units, free, cost], expected and created days ago
 const purchaseOrders = [
-  {
-    id: uuid(801),
-    supplier_id: uuid(702),
-    location_id: uuid(901),
-    po_number: "PO-2026-0012",
-    status: "ordered",
-    currency: "USD",
-    expected_at: iso(-3),
-    ordered_at: iso(4),
-    created_at: iso(5),
-    updated_at: iso(4),
-    discount_amount: 0,
-    tax_amount: 0,
-    shipping_amount: 0,
-    subtotal: 420,
-    total: 420,
-  },
-  {
-    id: uuid(802),
-    supplier_id: uuid(701),
-    location_id: uuid(901),
-    po_number: "PO-2026-0011",
-    status: "received",
-    currency: "USD",
-    expected_at: iso(8),
-    ordered_at: iso(14),
-    created_at: iso(15),
-    updated_at: iso(8),
-    discount_amount: 10,
-    tax_amount: 0,
-    shipping_amount: 5,
-    subtotal: 2300,
-    total: 2295,
-  },
-];
+  [
+    810,
+    "PO-2026-0014",
+    702,
+    "draft",
+    [
+      [3, 40, 0, 16],
+      [4, 80, 0, 6],
+    ],
+    null,
+    0.2,
+  ],
+  [
+    811,
+    "PO-2026-0013",
+    701,
+    "pending_approval",
+    [
+      [0, 6, 0, 940],
+      [2, 12, 2, 300],
+    ],
+    -19,
+    1,
+  ],
+  [
+    801,
+    "PO-2026-0012",
+    702,
+    "ordered",
+    [
+      [3, 30, 2, 17.5],
+      [4, 10, 0, 49],
+    ],
+    1.2,
+    5,
+  ],
+  [
+    812,
+    "PO-2026-0011",
+    701,
+    "partially_received",
+    [
+      [1, 6, 0, 875],
+      [6, 4, 0, 300],
+    ],
+    -12,
+    7,
+  ],
+  [
+    802,
+    "PO-2026-0010",
+    703,
+    "received",
+    [
+      [0, 12, 0, 66],
+      [6, 12, 0, 42],
+    ],
+    18,
+    25,
+  ],
+].map(([id, number, supplier, status, lines, expected, created]) => ({
+  id: uuid(id),
+  supplier_id: uuid(supplier),
+  location_id: uuid(901),
+  po_number: number,
+  status,
+  currency: "USD",
+  expected_at: expected === null ? null : iso(expected),
+  ordered_at: ["draft", "pending_approval"].includes(status) ? null : iso(created - 1),
+  approved_at: ["draft", "pending_approval"].includes(status) ? null : iso(created - 0.5),
+  rejected_at: null,
+  rejection_reason: null,
+  cancelled_at: null,
+  cancellation_reason: null,
+  created_at: iso(created),
+  updated_at: iso(created),
+  notes: status === "partially_received" ? "Second box comes next week" : null,
+  discount_amount: 0,
+  tax_amount: 0,
+  shipping_amount: 0,
+  exchange_rate: 1,
+  store_suppliers: { name: suppliers.find((row) => row.id === uuid(supplier)).name },
+  lines,
+}));
+const purchaseOrderItems = purchaseOrders.flatMap((po, row) =>
+  po.lines.map(([product, units, free, cost], line) => ({
+    id: uuid(1201 + row * 4 + line),
+    purchase_order_id: po.id,
+    product_id: products[product].id,
+    variant_id: variants[product].id,
+    sku_snapshot: products[product].sku,
+    title_snapshot: products[product].title,
+    expected_quantity: units,
+    foc_quantity: free,
+    unit_cost: cost,
+  })),
+);
+// receipt, order, status, received per line, days ago
+const receivings = [
+  [14, 812, "draft", [1, 1], 0.3],
+  [13, 812, "approved", [4, 2], 2],
+  [12, 802, "approved", [12, 12], 17],
+].map(([number, po, status, received, days]) => ({
+  id: uuid(1300 + number),
+  receipt_number: number,
+  purchase_order_id: uuid(po),
+  invoice_number: `BMD-${2200 + number}`,
+  status,
+  receiving_employee_label: "Hadi",
+  received_at: iso(days),
+  approved_at: status === "approved" ? iso(days - 0.1) : null,
+  updated_at: iso(days),
+  notes: null,
+  received,
+}));
+const receivingItems = receivings.flatMap((receipt, row) =>
+  purchaseOrderItems
+    .filter((item) => item.purchase_order_id === receipt.purchase_order_id)
+    .map((item, line) => {
+      const units = receipt.received[line];
+      const before = receipt.receipt_number === 14 ? [2, 2][line] : item.expected_quantity;
+      const damaged = receipt.receipt_number === 13 && line === 1 ? 1 : 0;
+      return {
+        id: uuid(1340 + row * 4 + line),
+        receiving_id: receipt.id,
+        purchase_order_item_id: item.id,
+        expected_quantity_snapshot: item.expected_quantity,
+        remaining_quantity_before: before,
+        received_quantity: units,
+        foc_quantity: 0,
+        damaged_quantity: damaged,
+        rejected_quantity: 0,
+        rejection_reason: null,
+        unit_cost: item.unit_cost,
+        delivered_quantity: units + damaged,
+        difference: units + damaged - before,
+        missing_quantity: Math.max(0, before - units - damaged),
+        overage_quantity: 0,
+        overage_reason: null,
+        store_purchase_order_items: item,
+      };
+    }),
+);
+const procurementEvents = [
+  [812, 1314, "receiving_draft_created", 0.3],
+  [812, 1313, "receiving_approved", 1.9],
+  [812, 1313, "receiving_draft_created", 2],
+  [812, null, "purchase_order_issued", 6],
+  [812, null, "purchase_order_approved", 6.5],
+  [812, null, "purchase_order_submitted_for_approval", 6.8],
+  [812, null, "purchase_order_created", 7],
+].map(([po, receiving, type, days], index) => ({
+  id: uuid(1360 + index),
+  purchase_order_id: uuid(po),
+  receiving_id: receiving && uuid(receiving),
+  event_type: type,
+  details: {},
+  actor_id: null,
+  created_at: iso(days),
+}));
+/** What the scan page reads for one order: nothing counted yet in this visit. */
+const scanState = (args) => {
+  const po = purchaseOrders.find((row) => row.id === args?.p_po_id) ?? purchaseOrders[2];
+  const draft = receivings.find((row) => row.purchase_order_id === po.id && row.status === "draft");
+  return {
+    poId: po.id,
+    poNumber: po.po_number,
+    status: po.status,
+    currency: po.currency,
+    supplierId: po.supplier_id,
+    supplierName: po.store_suppliers.name,
+    draftId: draft?.id ?? null,
+    blockedReason: !["ordered", "partially_received"].includes(po.status)
+      ? "not_open"
+      : draft
+        ? "draft_exists"
+        : null,
+    lines: purchaseOrderItems
+      .filter((item) => item.purchase_order_id === po.id)
+      .map((item, line) => {
+        const product = products.find((row) => row.id === item.product_id);
+        const before = po.po_number === "PO-2026-0011" ? [4, 2][line] : 0;
+        return {
+          poItemId: item.id,
+          productId: item.product_id,
+          variantId: item.variant_id,
+          title: item.title_snapshot,
+          sku: item.sku_snapshot,
+          barcode: product.barcode,
+          imageUrl: product.featured_image_url ?? null,
+          ordered: item.expected_quantity,
+          freeOrdered: item.foc_quantity,
+          minStock: null,
+          maxStock: null,
+          previouslyReceived: before,
+          remaining: item.expected_quantity - before,
+          counted: 0,
+          usable: 0,
+          damaged: 0,
+          unitCost: item.unit_cost,
+          currentStock: product.stock_quantity,
+          serialTracking: line === 0 && po.po_number === "PO-2026-0011",
+        };
+      }),
+    recent: [],
+  };
+};
 const locations = [
   { id: uuid(901), name: "Main shop", code: "MAIN", address: "Hamra, Beirut", is_active: true },
 ];
@@ -497,6 +688,35 @@ const managedVariants = [
   updated_at: iso(index),
 }));
 
+/** Two linked products: one with two suppliers, one whose link is paused. */
+const supplierLink = (n, supplier, product, cost, extra = {}) => ({
+  id: uuid(1400 + n),
+  supplier_id: suppliers[supplier].id,
+  product_id: products[product].id,
+  variant_id: null,
+  supplier_sku: null,
+  supplier_product_name: null,
+  unit_cost: cost,
+  currency: "USD",
+  min_order_quantity: 1,
+  lead_time_days: null,
+  is_preferred: false,
+  is_active: true,
+  notes: null,
+  updated_at: iso(40),
+  ...extra,
+});
+const supplierLinks = [
+  supplierLink(1, 1, 3, 14, {
+    is_preferred: true,
+    supplier_sku: "ANK-30W",
+    min_order_quantity: 10,
+    lead_time_days: 7,
+  }),
+  supplierLink(2, 0, 3, 15.5),
+  supplierLink(3, 2, 5, 31, { is_active: false }),
+];
+
 const tables = {
   store_collections: collections,
   cms_brands: brands,
@@ -510,6 +730,15 @@ const tables = {
   store_suppliers: suppliers,
   store_purchase_orders: purchaseOrders,
   store_procurement_locations: locations,
+  store_purchase_order_items: purchaseOrderItems,
+  store_receivings: receivings,
+  store_receiving_items: receivingItems,
+  store_procurement_events: procurementEvents,
+  store_supplier_products: supplierLinks,
+  store_stock_levels: [
+    { variant_id: variants[1].id, min_quantity: 5, max_quantity: 12 },
+    { variant_id: variants[4].id, min_quantity: 10, max_quantity: 40 },
+  ],
 };
 
 // Categories and brands as their own pages read them.
@@ -571,10 +800,6 @@ tables.store_collection_products = collectionMembers.flatMap((members, index) =>
     product_id: products[member].id,
   })),
 );
-tables.store_purchase_order_items = [
-  { id: uuid(1201), purchase_order_id: uuid(802), product_id: products[0].id },
-  { id: uuid(1202), purchase_order_id: uuid(802), product_id: products[6].id },
-];
 
 const rpcs = {
   get_dashboard_home_snapshot: home,
@@ -885,6 +1110,20 @@ const customerOrders = (args) => {
   return [...own, ...older].slice(args.p_offset, args.p_offset + args.p_limit);
 };
 rpcs.get_store_customer_orders_page = customerOrders;
+rpcs.receiving_scan_state = scanState;
+rpcs.receiving_scan_exceptions = () => [];
+rpcs.dashboard_supplier_mapping_suggestions = () => [
+  {
+    supplier_id: suppliers[0].id,
+    product_id: products[0].id,
+    variant_id: null,
+    last_unit_cost: 905,
+    currency: "USD",
+    last_ordered_at: iso(200),
+    order_count: 2,
+    total_quantity: 14,
+  },
+];
 
 /** The customers list in the order it asks for, with its own filters. */
 function customerRows(rows, params) {
