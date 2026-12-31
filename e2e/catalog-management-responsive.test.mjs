@@ -68,7 +68,7 @@ test("catalog editors and brand marks stay visually consistent across viewports"
 
   assert.match(brandMark, /imageShape/);
   assert.match(brandMark, /ratio >= 1\.8/);
-  assert.match(brandMark, /max-h-\[52%\] max-w-\[90%\]/);
+  assert.match(brandMark, /max-h-\[68%\] max-w-\[96%\]/);
   assert.match(brandMark, /setImageFailed\(false\)/);
 
   for (const form of [brandForm, categoryForm]) {
