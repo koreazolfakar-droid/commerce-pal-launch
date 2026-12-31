@@ -361,7 +361,7 @@ const homeNow = (args) => ({
   })),
 });
 
-const inventoryPage = () =>
+const inventoryRows = () =>
   products.map((product, index) => ({
     product_id: product.id,
     product_name: productName(product),
@@ -386,6 +386,23 @@ const inventoryPage = () =>
       },
     ],
   }));
+/** The stock list with the filters it is asked for. */
+const inventoryPage = (args) => {
+  const search = (args.p_search ?? "").toLowerCase();
+  const rows = inventoryRows().filter(
+    (row) =>
+      `${row.product_name} ${row.brand} ${row.variants[0].sku} ${row.variants[0].barcode}`
+        .toLowerCase()
+        .includes(search) &&
+      (!args.p_category_id || row.category_id === args.p_category_id) &&
+      !args.p_uncategorized &&
+      (!args.p_only_low || row.variants[0].stock <= args.p_threshold),
+  );
+  const from = ((args.p_page ?? 1) - 1) * (args.p_page_size ?? 20);
+  return rows
+    .slice(from, from + (args.p_page_size ?? 20))
+    .map((row) => ({ ...row, total_count: rows.length }));
+};
 
 // Collections, and the products in each (numbers of `products`).
 const collectionMembers = [[0, 1, 2, 6], [3, 5, 4, 7], [6, 0, 3], [], [2]];
@@ -582,11 +599,12 @@ const rpcs = {
   support_inbox_unread: () => 2,
   search_collection_products: collectionProducts,
   dashboard_inventory_products_page: inventoryPage,
-  dashboard_inventory_summary: () => ({
+  dashboard_inventory_summary: ({ p_threshold }) => ({
     total_units: 72,
     variant_count: variants.length,
-    low_count: 3,
-    out_count: 1,
+    low_count: variants.filter((row) => row.stock_quantity > 0 && row.stock_quantity <= p_threshold)
+      .length,
+    out_count: variants.filter((row) => row.stock_quantity <= 0).length,
   }),
 };
 
@@ -816,6 +834,45 @@ function filterRows(rows, params) {
   }
   return kept;
 }
+
+// What the inventory page reads around the stock: costs, movements and open purchase orders.
+variants.forEach((variant, index) => {
+  variant.average_cost = Math.round(products[index].base_price * 78) / 100;
+});
+tables.store_inventory_movements ??= [
+  [0, "sale", -1, "order", "60336-23430", null, 0.4],
+  [0, "purchase", 5, "receiving", "GRN-0031", "Box opened, all sealed", 8],
+  [0, "adjustment", -2, "manual_dashboard", null, "Inventory dashboard decrease", 12],
+  [1, "sale", -1, "order", "60336-23434", null, 8],
+  [3, "adjustment", 5, "manual_dashboard", null, "Inventory dashboard increase", 1.2],
+].map(([product, type, delta, source, reference, note, days], index) => ({
+  id: uuid(1901 + index),
+  product_id: products[product].id,
+  variant_id: variants[product].id,
+  movement_type: type,
+  quantity_delta: delta,
+  reference_type: source,
+  reference_id: reference,
+  note,
+  created_by: index % 2 ? uuid(1) : null,
+  created_at: iso(days),
+}));
+const openOrderItems = [
+  [1, 4, 857],
+  [4, 10, 9],
+].map(([product, units, cost], index) => ({
+  id: uuid(1931 + index),
+  purchase_order_id: purchaseOrders.find((po) => po.status === "ordered").id,
+  product_id: products[product].id,
+  variant_id: variants[product].id,
+  sku_snapshot: products[product].sku,
+  title_snapshot: products[product].title,
+  expected_quantity: units,
+  foc_quantity: 0,
+  unit_cost: cost,
+}));
+if (!tables.store_purchase_order_items?.some((item) => item.expected_quantity))
+  (tables.store_purchase_order_items ??= []).push(...openOrderItems);
 
 export function dashboardSampleData(url, request) {
   const drawing = url.pathname.match(/^\/__sample-art\/(\d+)\.svg$/);

@@ -3,6 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { looseSupabase } from "@/integrations/supabase/looseClient";
 import type { Json, Tables } from "@/integrations/supabase/types";
 import { getDashboardRole } from "@/dashboard/data/catalog";
+import { loadAllRows, loadRowsByIds } from "@/dashboard/lib/loadAllRows";
 import { broadcastStorefrontRefresh, invalidateNativeStoreCache } from "@/lib/nativeStore";
 
 type ProductRow = Tables<"store_products">;
@@ -34,6 +35,7 @@ type InventoryVariantRow = Pick<
   | "track_inventory"
   | "is_active"
   | "options"
+  | "sort_order"
 >;
 type InventoryImageRow = Pick<ImageRow, "product_id" | "url" | "is_primary" | "sort_order">;
 type InventoryLatestMovementRow = Pick<MovementRow, "variant_id" | "created_at" | "quantity_delta">;
@@ -145,26 +147,35 @@ function firstImageByProduct(images: InventoryImageRow[]) {
   return byProduct;
 }
 
-export async function loadInventoryWorkspace(): Promise<InventoryRow[]> {
+/** Every variant, or those of the given products, by product name and variant order. */
+export async function loadInventoryWorkspace(productIds?: string[]): Promise<InventoryRow[]> {
   await requireDashboardStaff();
+  const readProducts = () =>
+    supabase
+      .from("store_products")
+      .select("id,title,brand_id,category_id,product_type,sku,barcode,stock_quantity,status");
+  const readVariants = () =>
+    supabase
+      .from("store_product_variants")
+      .select(
+        "id,product_id,title,sku,barcode,image_url,stock_quantity,track_inventory,is_active,options,sort_order",
+      );
+  const readImages = () =>
+    supabase.from("store_product_images").select("product_id,url,is_primary,sort_order");
 
   const [productResult, variantResult, imageResult, brandResult, categoryResult] =
     await Promise.all([
-      supabase
-        .from("store_products")
-        .select("id,title,brand_id,category_id,product_type,sku,barcode,stock_quantity,status")
-        .order("title", { ascending: true }),
-      supabase
-        .from("store_product_variants")
-        .select(
-          "id,product_id,title,sku,barcode,image_url,stock_quantity,track_inventory,is_active,options",
-        )
-        .order("product_id", { ascending: true })
-        .order("sort_order", { ascending: true }),
-      supabase
-        .from("store_product_images")
-        .select("product_id,url,is_primary,sort_order")
-        .order("sort_order", { ascending: true }),
+      productIds
+        ? loadRowsByIds<InventoryProductRow>(productIds, (ids) => readProducts().in("id", ids))
+        : loadAllRows<InventoryProductRow>(readProducts()),
+      productIds
+        ? loadRowsByIds<InventoryVariantRow>(productIds, (ids) =>
+            readVariants().in("product_id", ids),
+          )
+        : loadAllRows<InventoryVariantRow>(readVariants()),
+      productIds
+        ? loadRowsByIds<InventoryImageRow>(productIds, (ids) => readImages().in("product_id", ids))
+        : loadAllRows<InventoryImageRow>(readImages()),
       supabase.from("cms_brands").select("id,name"),
       supabase.from("store_categories").select("id,name"),
     ]);
@@ -176,15 +187,22 @@ export async function loadInventoryWorkspace(): Promise<InventoryRow[]> {
   throwIfError(categoryResult.error, "Loading inventory categories failed");
 
   const products = new Map(
-    ((productResult.data ?? []) as InventoryProductRow[]).map((product) => [product.id, product]),
+    (productResult.data ?? []).map((product) => [product.id, product] as const),
   );
   const brands = new Map((brandResult.data ?? []).map((brand) => [brand.id, brand.name]));
   const categories = new Map(
     (categoryResult.data ?? []).map((category) => [category.id, category.name]),
   );
-  const productImages = firstImageByProduct((imageResult.data ?? []) as InventoryImageRow[]);
+  const productImages = firstImageByProduct(imageResult.data ?? []);
+  const title = (variant: InventoryVariantRow) => products.get(variant.product_id)?.title ?? "";
 
-  return ((variantResult.data ?? []) as InventoryVariantRow[])
+  return [...(variantResult.data ?? [])]
+    .sort(
+      (a, b) =>
+        title(a).toLowerCase().localeCompare(title(b).toLowerCase()) ||
+        a.product_id.localeCompare(b.product_id) ||
+        a.sort_order - b.sort_order,
+    )
     .map((variant): InventoryRow | null => {
       const product = products.get(variant.product_id);
       if (!product) return null;
@@ -236,6 +254,8 @@ export type InventorySummary = {
 export type InventoryCategoryOption = {
   id: string;
   name: string;
+  /** Empty when the category has no Arabic name. */
+  nameAr: string;
 };
 
 export type InventoryCategoryOptions = {
@@ -438,7 +458,7 @@ export async function loadInventoryCategoryOptions(): Promise<InventoryCategoryO
   await requireDashboardStaff();
 
   const [categoryResult, uncategorizedResult] = await Promise.all([
-    supabase.from("store_categories").select("id,name").order("name", { ascending: true }),
+    supabase.from("store_categories").select("id,name,name_ar").order("name", { ascending: true }),
     supabase.from("store_products").select("id").is("category_id", null).limit(1),
   ]);
 
@@ -449,6 +469,7 @@ export async function loadInventoryCategoryOptions(): Promise<InventoryCategoryO
     items: (categoryResult.data ?? []).map((item) => ({
       id: item.id,
       name: item.name,
+      nameAr: item.name_ar ?? "",
     })),
     hasUncategorized: Boolean(uncategorizedResult.data?.length),
   };

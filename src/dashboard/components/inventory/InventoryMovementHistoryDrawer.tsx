@@ -1,5 +1,5 @@
 import { useLanguage } from "@/dashboard/i18n";
-import { AlertCircle, History, Loader2, RefreshCw, Search, X } from "lucide-react";
+import { Loader2, Search, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import {
@@ -19,6 +19,8 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { formatDateTime } from "@/dashboard/lib/format";
+import { shownVariantName } from "@/dashboard/lib/inventoryRows";
+import { localizeMessage } from "@/dashboard/lib/toast";
 
 const PAGE_SIZE = 25;
 
@@ -77,6 +79,13 @@ function displayReferenceName(value: string, lang?: string) {
   return movementName(value, lang);
 }
 
+/** Notes this dashboard writes by itself; a note typed by a person stays as written. */
+const OWN_NOTES_AR: Record<string, string> = {
+  "Inventory dashboard increase": "زيادة من صفحة المخزون",
+  "Inventory dashboard decrease": "إنقاص من صفحة المخزون",
+  "Inventory dashboard manual stock set": "كمية انكتبت بصفحة المخزون",
+};
+
 function formatActor(value: string | null, lang?: string) {
   const ar = lang === "ar";
   if (!value) return ar ? "النظام" : "System";
@@ -85,10 +94,9 @@ function formatActor(value: string | null, lang?: string) {
 
 function MovementSkeleton() {
   return (
-    <div className="sc-inv-move sc-inv-move-skeleton" aria-hidden="true">
-      <span className="sc-inv-move-line w-28" />
-      <span className="sc-inv-move-line w-10" />
-      <span className="sc-inv-move-line col-span-2 w-2/3" />
+    <div className="sc-inv-move is-wait animate-pulse" aria-hidden="true">
+      <i />
+      <i />
     </div>
   );
 }
@@ -96,48 +104,47 @@ function MovementSkeleton() {
 function MovementCard({ movement }: { movement: DashboardInventoryMovement }) {
   const { t, lang } = useLanguage();
   const positive = movement.quantityDelta > 0;
-  const neutral = movement.quantityDelta === 0;
-  const deltaClass = neutral ? "is-flat" : positive ? "is-up" : "is-down";
   const delta = positive ? "+" + movement.quantityDelta : String(movement.quantityDelta);
 
   return (
     <article className="sc-inv-move">
-      <div className="sc-inv-move-main">
-        <div className="sc-inv-move-type">{movementName(movement.movementType, lang)}</div>
-        <time className="sc-inv-move-date" dateTime={movement.createdAt}>
-          {formatDateTime(movement.createdAt, lang)}
-        </time>
+      <div className="grow">
+        <div className="sc-strong">{movementName(movement.movementType, lang)}</div>
+        <div className="sc-sub-line">
+          <time dateTime={movement.createdAt}>{formatDateTime(movement.createdAt, lang)}</time>
+          {" · "}
+          <span className="sr-only">{lang === "ar" ? "المنفّذ" : t("Actor")}: </span>
+          {formatActor(movement.createdBy, lang)}
+        </div>
+        <div className="sc-sub-line">
+          <span className="sr-only">{lang === "ar" ? "المرجع" : t("Reference")}: </span>
+          {movement.referenceType ? (
+            <>
+              {displayReferenceName(movement.referenceType, lang)}
+              {movement.referenceId ? (
+                <>
+                  {" · "}
+                  <bdi dir="ltr">{movement.referenceId}</bdi>
+                </>
+              ) : null}
+            </>
+          ) : (
+            t("Manual / none")
+          )}
+        </div>
+        {movement.note ? (
+          <p className="sc-inv-move-note" dir="auto">
+            {(lang === "ar" && OWN_NOTES_AR[movement.note]) || movement.note}
+          </p>
+        ) : null}
       </div>
-      <span className={"sc-inv-move-delta " + deltaClass} dir="ltr">
+      <bdi
+        dir="ltr"
+        className="sc-inv-delta"
+        data-way={positive ? "up" : movement.quantityDelta < 0 ? "down" : undefined}
+      >
         {delta}
-      </span>
-
-      {movement.note ? <p className="sc-inv-move-note">{movement.note}</p> : null}
-
-      <dl className="sc-inv-move-meta">
-        <div>
-          <dt>{lang === "ar" ? "المنفّذ" : t("Actor")}</dt>
-          <dd>{formatActor(movement.createdBy, lang)}</dd>
-        </div>
-        <div>
-          <dt>{lang === "ar" ? "المرجع" : t("Reference")}</dt>
-          <dd>
-            {movement.referenceType ? (
-              <>
-                {displayReferenceName(movement.referenceType, lang)}
-                {movement.referenceId ? (
-                  <>
-                    {" · "}
-                    <bdi dir="ltr">{movement.referenceId}</bdi>
-                  </>
-                ) : null}
-              </>
-            ) : (
-              t("Manual / none")
-            )}
-          </dd>
-        </div>
-      </dl>
+      </bdi>
     </article>
   );
 }
@@ -269,33 +276,51 @@ export default function InventoryMovementHistoryDrawer({
   const unfiltered =
     movementType === "all" && referenceType === "all" && period === "all" && !debouncedSearch;
 
+  const select = <T extends string>(
+    label: string,
+    value: T,
+    set: (value: T) => void,
+    options: { value: T; label: string }[],
+  ) => (
+    <label className="sc-field-line">
+      <select value={value} aria-label={label} onChange={(event) => set(event.target.value as T)}>
+        {options.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
         side="right"
         className="dashboard-theme-scope sc-inv-drawer w-full max-w-none overflow-hidden p-0 sm:w-[560px] sm:max-w-[92vw]"
       >
-        <div className="flex h-full min-h-0 flex-col bg-background">
+        <div className="sc-page sc-inv-drawer-page">
           <SheetHeader className="sc-inv-drawer-head text-start sm:text-start">
-            <div className="sc-inv-drawer-kicker">
-              <History className="size-3.5" aria-hidden="true" />
-              {t("Inventory history")}
-            </div>
-            <SheetTitle className="sc-inv-drawer-title">
-              {row?.productName ?? t("Movement history")}
-            </SheetTitle>
-            <SheetDescription className="sc-inv-drawer-desc">
+            <SheetTitle>{ar ? "سجل الحركة" : t("Movement history")}</SheetTitle>
+            <SheetDescription>
               {row ? (
                 <>
-                  <span>{row.variantTitle || (ar ? "النسخة الافتراضية" : "Default variant")}</span>
-                  {row.sku ? (
-                    <span>
-                      SKU <bdi dir="ltr">{row.sku}</bdi>
-                    </span>
-                  ) : null}
-                  <span>
-                    <span className="sc-inv-strong">{row.stock}</span>{" "}
-                    {ar ? "في المخزون" : "on hand"}
+                  <bdi className="sc-one-line sc-strong" dir="auto">
+                    {row.productName}
+                  </bdi>
+                  <span className="sc-sub-line">
+                    {[
+                      shownVariantName(row) || (ar ? "النسخة الافتراضية" : "Default variant"),
+                      row.sku,
+                      ar ? `${row.stock} بالمخزون` : `${row.stock} on hand`,
+                    ]
+                      .filter(Boolean)
+                      .map((fact, index) => (
+                        <span key={fact}>
+                          {index ? " · " : ""}
+                          <bdi>{fact}</bdi>
+                        </span>
+                      ))}
                   </span>
                 </>
               ) : (
@@ -305,18 +330,7 @@ export default function InventoryMovementHistoryDrawer({
           </SheetHeader>
 
           <div className="sc-inv-drawer-filters">
-            <div className="flex items-center justify-between gap-3">
-              <div className="sc-inv-drawer-filters-title">
-                {t("History filters")}
-                <span className="sc-inv-drawer-filters-hint">{t("Applied before paging")}</span>
-              </div>
-              {filtersActive ? (
-                <button type="button" onClick={resetFilters} className="sc-list-text-button">
-                  {t("Reset")}
-                </button>
-              ) : null}
-            </div>
-            <div className="sc-list-search mt-2">
+            <div className="sc-search">
               <Search aria-hidden="true" />
               <input
                 value={searchInput}
@@ -325,7 +339,6 @@ export default function InventoryMovementHistoryDrawer({
                 autoComplete="off"
                 placeholder={t("Search reference ID or note")}
                 aria-label={t("Search inventory movement history")}
-                className="sc-list-control sc-inv-search-input"
               />
               {searchInput ? (
                 <button
@@ -337,121 +350,101 @@ export default function InventoryMovementHistoryDrawer({
                   aria-label={t("Clear inventory movement history search")}
                   className="sc-inv-search-clear"
                 >
-                  <X className="size-3.5" />
+                  <X aria-hidden="true" />
                 </button>
               ) : null}
             </div>
-            <div className="mt-2 grid gap-2 sm:grid-cols-3">
-              <label className="sc-list-select is-plain">
-                <select
-                  value={movementType}
-                  onChange={(event) => setMovementType(event.target.value as MovementTypeFilter)}
-                  className="sc-list-control"
-                  aria-label={t("Filter inventory movement history by type")}
-                >
-                  <option value="all">{t("All movement types")}</option>
-                  {INVENTORY_MOVEMENT_TYPES.map((type) => (
-                    <option key={type} value={type}>
-                      {movementName(type, lang)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="sc-list-select is-plain">
-                <select
-                  value={referenceType}
-                  onChange={(event) => setReferenceType(event.target.value as ReferenceTypeFilter)}
-                  className="sc-list-control"
-                  aria-label={t("Filter inventory movement history by source")}
-                >
-                  <option value="all">{t("All sources")}</option>
-                  {INVENTORY_REFERENCE_TYPES.map((type) => (
-                    <option key={type} value={type}>
-                      {referenceName(type, lang)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="sc-list-select is-plain">
-                <select
-                  value={period}
-                  onChange={(event) => setPeriod(event.target.value as MovementPeriod)}
-                  className="sc-list-control"
-                  aria-label={t("Filter inventory movement history by date range")}
-                >
-                  <option value="all">{t("All time")}</option>
-                  <option value="7d">{t("Last 7 days")}</option>
-                  <option value="30d">{t("Last 30 days")}</option>
-                  <option value="90d">{t("Last 90 days")}</option>
-                </select>
-              </label>
+            <div className="grid gap-2 sm:grid-cols-3">
+              {select<MovementTypeFilter>(
+                t("Filter inventory movement history by type"),
+                movementType,
+                setMovementType,
+                [
+                  { value: "all", label: t("All movement types") },
+                  ...INVENTORY_MOVEMENT_TYPES.map((type) => ({
+                    value: type,
+                    label: movementName(type, lang),
+                  })),
+                ],
+              )}
+              {select<ReferenceTypeFilter>(
+                t("Filter inventory movement history by source"),
+                referenceType,
+                setReferenceType,
+                [
+                  { value: "all", label: t("All sources") },
+                  ...INVENTORY_REFERENCE_TYPES.map((type) => ({
+                    value: type,
+                    label: referenceName(type, lang),
+                  })),
+                ],
+              )}
+              {select<MovementPeriod>(
+                t("Filter inventory movement history by date range"),
+                period,
+                setPeriod,
+                [
+                  { value: "all", label: t("All time") },
+                  { value: "7d", label: t("Last 7 days") },
+                  { value: "30d", label: t("Last 30 days") },
+                  { value: "90d", label: t("Last 90 days") },
+                ],
+              )}
             </div>
+            {filtersActive ? (
+              <button type="button" onClick={resetFilters} className="sc-link">
+                {ar ? "مسح الفلاتر" : t("Reset")}
+              </button>
+            ) : null}
           </div>
 
-          <div
-            className="sc-inv-drawer-body min-h-0 flex-1 overflow-y-auto"
-            aria-live="polite"
-            aria-busy={loading || loadingMore}
-          >
+          <div className="sc-inv-drawer-body" aria-live="polite" aria-busy={loading || loadingMore}>
             {loading ? (
-              <div className="sc-inv-move-list" aria-label={t("Loading movement history")}>
+              <div role="status" aria-label={t("Loading movement history")}>
                 {Array.from({ length: 5 }, (_, index) => (
                   <MovementSkeleton key={index} />
                 ))}
               </div>
             ) : error && !items.length ? (
               <div className="sc-inv-drawer-state" role="alert">
-                <AlertCircle
-                  className="size-5 text-rose-600 dark:text-rose-300"
-                  aria-hidden="true"
-                />
-                <div className="sc-inv-drawer-state-title">
-                  {t("Movement history could not be loaded")}
-                </div>
-                <p className="sc-inv-drawer-state-text">{error}</p>
-                <button type="button" onClick={retry} className="dashboard-button">
-                  <RefreshCw className="size-3.5" />
+                <b>{t("Movement history could not be loaded")}</b>
+                <p className="sc-muted">{localizeMessage(error, lang)}</p>
+                <button type="button" onClick={retry} className="sc-btn">
                   {t("Retry")}
                 </button>
               </div>
             ) : !items.length ? (
               <div className="sc-inv-drawer-state">
-                <History className="size-5 text-muted-foreground" aria-hidden="true" />
-                <div className="sc-inv-drawer-state-title">
+                <b>
                   {unfiltered
                     ? t("No inventory movements yet")
                     : t("No movements match these filters")}
-                </div>
-                <p className="sc-inv-drawer-state-text">
+                </b>
+                <p className="sc-muted">
                   {unfiltered
                     ? t("Stock changes for this variant will appear here automatically.")
                     : t(
                         "Try clearing the search or using a broader movement type, source, or time range.",
                       )}
                 </p>
-                {!unfiltered ? (
-                  <button type="button" onClick={resetFilters} className="dashboard-button">
-                    {t("Reset")}
-                  </button>
-                ) : null}
               </div>
             ) : (
-              <div className="sc-inv-move-list">
+              <>
                 {items.map((movement) => (
                   <MovementCard key={movement.id} movement={movement} />
                 ))}
 
                 {error ? (
-                  <div className="sc-inv-move-error" role="alert">
-                    <div className="font-semibold">{t("Could not load more movements.")}</div>
-                    <div className="mt-1 break-words">{error}</div>
+                  <div className="sc-notice sc-inv-move-error" data-tone="bad" role="alert">
+                    <span className="grow break-words">
+                      {t("Could not load more movements.")} {localizeMessage(error, lang)}
+                    </span>
                     <button
                       type="button"
                       onClick={retry}
                       disabled={loadingMore}
-                      className="dashboard-button mt-2"
+                      className="sc-link"
                     >
-                      <RefreshCw className={"size-3.5 " + (loadingMore ? "animate-spin" : "")} />
                       {t("Retry")}
                     </button>
                   </div>
@@ -462,17 +455,17 @@ export default function InventoryMovementHistoryDrawer({
                     type="button"
                     onClick={() => void loadPage(page + 1, true)}
                     disabled={loadingMore}
-                    className="sc-inv-load-more"
+                    className="sc-btn sc-inv-load-more"
                   >
-                    {loadingMore ? <Loader2 className="size-4 animate-spin" /> : null}
+                    {loadingMore ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}
                     {loadingMore ? t("Loading more…") : t("Load more")}
                   </button>
                 ) : null}
 
                 {!hasMore && !error ? (
-                  <div className="sc-inv-move-end">{t("End of movement history")}</div>
+                  <p className="sc-muted sc-inv-move-end">{t("End of movement history")}</p>
                 ) : null}
-              </div>
+              </>
             )}
           </div>
         </div>

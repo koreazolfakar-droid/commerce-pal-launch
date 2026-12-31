@@ -2,7 +2,7 @@
 // direct quantity editing, the -5/+5 menu, sticky search and touch-size controls.
 // Nothing reaches a real backend.
 import assert from "node:assert/strict";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import { createDashboardBrowser } from "./helpers/dashboard-browser.mjs";
 
 const origin = process.env.SPACE_CALL_DASHBOARD_ORIGIN || "http://127.0.0.1:5173";
@@ -114,7 +114,13 @@ const pageRequests = [];
 const rpc = (name, handler) =>
   context.route(
     (url) => url.pathname.endsWith(`/rest/v1/rpc/${name}`),
-    async (route) => route.fulfill({ json: await handler(route.request().postDataJSON() ?? {}) }),
+    async (route) => {
+      try {
+        await route.fulfill({ json: await handler(route.request().postDataJSON() ?? {}) });
+      } catch (error) {
+        await route.fulfill({ status: 400, json: { message: error.message } });
+      }
+    },
   );
 await rpc("dashboard_inventory_products_page", (args) => {
   pageRequests.push(args);
@@ -142,8 +148,10 @@ await rpc("dashboard_inventory_summary", ({ p_threshold }) => {
     },
   ];
 });
+let refuseStock = "";
 const write = (kind, apply) => (args) => {
   writes.push({ kind, ...args });
+  if (refuseStock) throw new Error(refuseStock);
   const row = variants.find((item) => item.variant_id === args.p_variant_id);
   row.stock = apply(row, args);
   return [{ new_stock: row.stock }];
@@ -159,13 +167,91 @@ await rpc(
 const table = (name, json) =>
   context.route(
     (url) => url.pathname.endsWith(`/rest/v1/${name}`),
-    (route) => route.fulfill({ json }),
+    (route) =>
+      route.fulfill({
+        json: typeof json === "function" ? json(new URL(route.request().url())) : json,
+      }),
   );
 await table("store_inventory_movements", movements);
 await table("store_stock_levels", [
   { variant_id: uuid(101), min_quantity: 5, max_quantity: 20 },
   { variant_id: uuid(108), min_quantity: 2, max_quantity: 10 },
 ]);
+
+// One open purchase order (6 of 10 received) and one confirmed order.
+await table("store_products", (url) =>
+  catalog
+    .filter((item) => (url.searchParams.get("id") ?? item.product_id).includes(item.product_id))
+    .map((item) => ({
+      id: item.product_id,
+      title: item.product_name,
+      brand_id: null,
+      category_id: null,
+      product_type: item.category,
+      sku: null,
+      barcode: null,
+      stock_quantity: 0,
+      status: "active",
+    })),
+);
+await table("store_product_variants", (url) =>
+  catalog
+    .filter((item) =>
+      (url.searchParams.get("product_id") ?? item.product_id).includes(item.product_id),
+    )
+    .flatMap((item) =>
+      item.variants.map((row, index) => ({
+        id: row.variant_id,
+        product_id: item.product_id,
+        title: row.variant_title,
+        sku: row.sku || null,
+        barcode: row.barcode || null,
+        image_url: null,
+        stock_quantity: row.stock,
+        track_inventory: row.track_inventory,
+        is_active: true,
+        options: row.options,
+        sort_order: index,
+      })),
+    ),
+);
+await table("store_purchase_orders", [
+  {
+    id: uuid(700),
+    po_number: "PO-7",
+    supplier_id: uuid(750),
+    status: "partially_received",
+    created_at: minutesAgo(999),
+  },
+]);
+await table("store_purchase_order_items", [
+  {
+    id: uuid(701),
+    purchase_order_id: uuid(700),
+    product_id: uuid(6),
+    variant_id: uuid(106),
+    expected_quantity: 10,
+  },
+]);
+await table("store_receivings", [{ id: uuid(702) }]);
+await table("store_receiving_items", [
+  { id: uuid(703), purchase_order_item_id: uuid(701), received_quantity: 6 },
+]);
+await table("store_suppliers", [{ id: uuid(750), name: "Alfa Supplies" }]);
+await table("store_orders", [{ id: uuid(710) }]);
+await table("store_order_items", [
+  { id: uuid(711), product_id: uuid(7), variant_id: uuid(107), quantity: 2 },
+]);
+let failLevels = true;
+await context.route(
+  (url) => url.pathname.endsWith("/rest/v1/rpc/set_stock_level"),
+  async (route) => {
+    writes.push({ kind: "level", ...route.request().postDataJSON() });
+    return failLevels
+      ? route.fulfill({ status: 400, json: { message: "stock levels refused" } })
+      : route.fulfill({ json: null });
+  },
+);
 
 const page = await context.newPage();
 page.setDefaultTimeout(12_000);
@@ -182,9 +268,12 @@ const open = async (query = "") => {
   await page.waitForTimeout(400);
 };
 const setLanguage = async (lang) => {
-  await page.setViewportSize({ width: 1440, height: 1000 });
-  const button = page.getByRole("button", { name: lang, exact: true });
-  if (await button.count()) await button.click();
+  await page.evaluate(
+    (value) => localStorage.setItem("spacecall-language", value),
+    lang.toLowerCase(),
+  );
+  await open();
+  assert.equal(await page.evaluate(() => document.documentElement.lang), lang.toLowerCase());
 };
 
 try {
@@ -222,6 +311,10 @@ try {
     assert.equal(await page.getByText("Default Title").count(), 0);
     assert.equal(await page.getByRole("region", { name: "List views" }).count(), 0);
     await page.getByText("22 variants").waitFor();
+
+    // On phones a row opens to its codes, levels and menu; the quantity stays on the row.
+    await bank.locator(".sc-inv-group-toggle").click();
+    await bank.getByRole("button", { name: /^More actions/ }).waitFor();
 
     // Finger-size controls on phones, tablets and a phone showing the desktop site.
     for (const width of [390, 984]) {
@@ -309,6 +402,85 @@ try {
     await page.waitForTimeout(400);
     assert.equal(pageRequests.at(-1).p_threshold, 0);
     await row("alfa").waitFor();
+
+    // What is on its way: 4 of the 10 ordered, in its own tab and column, with a ready order.
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await page.getByRole("button", { name: /^Incoming/ }).click();
+    await page.waitForTimeout(400);
+    assert.equal(await page.locator(".sc-inv-group").count(), 1);
+    await row("alfa").getByText("+4").waitFor();
+    assert.equal(
+      await row("alfa")
+        .getByRole("link", { name: /^Order from supplier/ })
+        .getAttribute("href"),
+      `/dashboard/purchase-orders/new?variant=${uuid(106)}&supplier=${uuid(750)}`,
+    );
+    await shot("en-1440-incoming");
+    // Reset leads back to everything.
+    await page.getByRole("button", { name: "Reset filters" }).click();
+    await row("iPhone 17 Pro").waitFor();
+    assert.equal(new URL(page.url()).search, "");
+    const phoneCells = row("iPhone 17 Pro").locator("tr").first().locator("td");
+    assert.equal(await phoneCells.nth(3).innerText(), "2");
+
+    // A typed code searches everything, whatever the tab was.
+    await page.getByRole("button", { name: /^Out of stock/ }).click();
+    await page.getByRole("button", { name: "Scan barcode" }).click();
+    await page.getByLabel("Barcode or SKU").fill("alfa");
+    await page.getByRole("button", { name: "Find item" }).click();
+    await page.waitForTimeout(600);
+    assert.deepEqual(
+      [pageRequests.at(-1).p_search, pageRequests.at(-1).p_only_low],
+      ["alfa", false],
+    );
+    await page.getByRole("button", { name: "Clear inventory search" }).click();
+
+    // Every low item under its supplier, each with its own purchase order.
+    await page.getByRole("button", { name: "Order what is low" }).click();
+    const order = page.getByRole("dialog");
+    await order.getByRole("heading", { name: /Alfa Supplies/ }).waitFor();
+    assert.equal(await order.getByRole("link", { name: /^Purchase order/ }).count(), 7);
+    await shot("en-1440-order");
+    await page.keyboard.press("Escape");
+
+    // The file holds the variants of the chosen tab.
+    await page.getByRole("button", { name: /^Out of stock/ }).click();
+    const download = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Export" }).click();
+    const csv = readFileSync(await (await download).path(), "utf8");
+    assert.equal(csv.trim().split("\r\n").length, 3);
+    assert.match(csv, /"alfa".*"0","Out of stock"/);
+    await page.getByRole("button", { name: /^All stock/ }).click();
+
+    // A refused change says so and keeps the number that was there, or the one typed.
+    await open();
+    refuseStock = "inventory_stock_conflict";
+    const cable = row("ACEFAST C24-03");
+    await cable.getByRole("button", { name: /^Increase stock for/ }).click();
+    await page.getByText(/Adjusting inventory failed/).first().waitFor();
+    assert.equal(await quantity(cable).inputValue(), "3");
+    await quantity(cable).fill("8");
+    await quantity(cable).press("Enter");
+    await page.getByText(/Inventory changed in another session/).first().waitFor();
+    assert.equal(await quantity(cable).inputValue(), "8");
+    await cable.getByRole("button", { name: /^Save quantity/ }).waitFor();
+    refuseStock = "";
+    await page.getByRole("button", { name: "Discard edits" }).click();
+    assert.equal(await quantity(cable).inputValue(), "3");
+
+    // Levels: a refusal stays in the dialog with what was typed.
+    await cable.getByRole("button", { name: /^More actions/ }).click();
+    await page.getByRole("menuitem", { name: "Set min / max" }).click();
+    await page.getByRole("spinbutton", { name: "Minimum" }).fill("4");
+    await page.getByRole("button", { name: "Save levels" }).click();
+    await page.getByRole("dialog").getByRole("alert").waitFor();
+    failLevels = false;
+    await page.getByRole("button", { name: "Save levels" }).click();
+    await cable.getByText("Below min 4").waitFor();
+    assert.deepEqual(
+      [writes.at(-1).p_variant_id, writes.at(-1).p_min, writes.at(-1).p_max],
+      [uuid(105), 4, null],
+    );
     await open();
     await page.evaluate(() => document.documentElement.classList.add("dark"));
     await shot("en-1440-dark");
