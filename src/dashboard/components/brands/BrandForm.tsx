@@ -2,7 +2,7 @@ import { useLanguage } from "@/dashboard/i18n";
 import { useDashboardModal } from "@/dashboard/hooks/useDashboardModal";
 import { useDashboardUnsavedChanges } from "@/dashboard/hooks/useDashboardUnsavedChanges";
 import { Check, Image as ImageIcon, Loader2, UploadCloud, X } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "@/dashboard/lib/toast";
 import AiAssistPanel from "@/dashboard/components/ai/AiAssistPanel";
 import ImageOptimizationPreview from "@/dashboard/components/ImageOptimizationPreview";
@@ -109,6 +109,13 @@ export default function BrandForm({
   const [draft, setDraft] = useState<CatalogBrand>({ ...brand });
   const [saving, setSaving] = useState(false);
   const [pendingLogo, setPendingLogo] = useState<File | null>(null);
+  const [pendingLogoPreview, setPendingLogoPreview] = useState<string | null>(null);
+  useEffect(() => {
+    if (!pendingLogo) { setPendingLogoPreview(null); return; }
+    const previewUrl = URL.createObjectURL(pendingLogo);
+    setPendingLogoPreview(previewUrl);
+    return () => URL.revokeObjectURL(previewUrl);
+  }, [pendingLogo]);
   const [pendingCover, setPendingCover] = useState<File | null>(null);
   const [removeLogo, setRemoveLogo] = useState(false);
   const [removeCover, setRemoveCover] = useState(false);
@@ -399,7 +406,7 @@ export default function BrandForm({
                 </div>
                 <div className="mb-4 grid min-h-28 place-items-center overflow-hidden rounded-xl border border-border bg-white">
                   <div className="relative grid size-24 place-items-center overflow-hidden">
-                    {draft.logo ? <img src={draft.logo} alt={t("Logo preview")} className="size-full object-contain" style={{ transform: `translate(${draft.logoOffsetX ?? 0}%, ${draft.logoOffsetY ?? 0}%) scale(${draft.logoScale ?? 1})` }} /> : <span className="text-xs font-bold text-muted-foreground">{pendingLogo ? t("Save to preview the uploaded logo") : t("Upload a logo to preview")}</span>}
+                    {(pendingLogoPreview || draft.logo) ? <img src={pendingLogoPreview || draft.logo!} alt={t("Logo preview")} className="size-full object-contain" style={{ transform: `translate(${draft.logoOffsetX ?? 0}%, ${draft.logoOffsetY ?? 0}%) scale(${draft.logoScale ?? 1})` }} /> : <span className="text-xs font-bold text-muted-foreground">{t("Upload a logo to preview")}</span>}
                   </div>
                 </div>
                 <div className="grid gap-3 sm:grid-cols-3">
