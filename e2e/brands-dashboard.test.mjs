@@ -110,3 +110,21 @@ test("inventory cost summary excludes invalid and uncosted stock from valuation"
     { stocked: 3, costed: 1, value: 30 },
   );
 });
+
+test("brand logo editor uses the full logo canvas and storefront marks are easier to read", async () => {
+  const [editor, dashboardMark, homepage, directory] = await Promise.all([
+    readFile(new URL("../src/dashboard/components/SmartImageEditor.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../src/dashboard/components/brands/BrandMark.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../src/components/TopBrands.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../src/routes/brands.tsx", import.meta.url), "utf8"),
+  ]);
+
+  assert.match(editor, /logo: \[1200, 1200\]/);
+  assert.match(editor, /const initialPadding = preset === "square"/);
+  assert.doesNotMatch(editor, /preset === "logo" \? 10/);
+  assert.match(dashboardMark, /max-h-\[68%\] max-w-\[96%\]/);
+  assert.match(dashboardMark, /max-h-\[86%\] max-w-\[86%\]/);
+  assert.match(homepage, /const BRAND_LOGO_SIZE = 34/);
+  assert.match(homepage, /group flex h-16 shrink-0/);
+  assert.match(directory, /size=\{56\}/);
+});
